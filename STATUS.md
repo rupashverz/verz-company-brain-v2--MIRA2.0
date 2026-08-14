@@ -1,6 +1,6 @@
 # Where things stand — plain-language status
 
-Last updated: 2026-08-15 (morning). This is the quick-read version.
+Last updated: 2026-08-15 (midday). This is the quick-read version.
 For full technical detail see [`CLAUDE.md`](CLAUDE.md) and
 [`docs/DATA_SOURCES.md`](docs/DATA_SOURCES.md). For the full checklist across
 all four Brains (not just Maintenance) see [`ROADMAP.md`](ROADMAP.md).
@@ -18,8 +18,13 @@ and it's working.
 
 - **A real database** holding real data from three systems: 4,096 clients,
   3,581 websites, 4,538 maintenance records (Laravel), 6,214 domain/
-  hosting/SSL/CDN records (Lark), 14,993 support tickets (Freshdesk, last 12
-  months). All synced read-only — nothing on any source system was touched.
+  hosting/SSL/CDN records (Lark), **~30,000 support tickets (Freshdesk,
+  full history back to Aug 2022)**. All synced read-only — nothing on any
+  source system was touched.
+- **The nine core questions now have an automated, repeatable test** —
+  9/9 passing, checked against real answer content (not just "did it
+  respond"). This is what "the AI actually works" now rests on, not manual
+  spot-checks.
 - **All three link up automatically where the same client appears** —
   matched by domain. Just tested this on a real client: asked for the full
   picture before contacting them, and it correctly combined 5 maintenance
@@ -96,12 +101,14 @@ rather than be polled.
 
 ## What's next, in order
 
-1. Real knowledge base — Lark Docs / Google Drive SOPs (currently one test
-   fixture only).
-2. A formal, repeatable test of the nine core questions against real data
-   (so far checked by hand, question by question).
-3. Dify and n8n get stood up when the plan actually needs them — including
+1. Dify and n8n get stood up when the plan actually needs them — including
    turning Laravel/Lark from manual into scheduled.
+2. Real knowledge base — currently KIV on your call (Google Drive doesn't
+   have much yet). Lark Docs is a separate, still-open question.
+3. If it ever matters: the ~2,000+ Freshdesk tickets older than Aug 2022
+   that a single sync pass couldn't reach (Freshdesk's own API caps a list
+   at 30,000) — would need a small follow-up (date-chunked fetching), not
+   started since it's unlikely to matter for day-to-day support context.
 
 ## Things only you can do (not a technical blocker, just needs your say-so)
 
