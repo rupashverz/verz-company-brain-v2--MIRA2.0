@@ -468,8 +468,41 @@ short name, contact person's name, client email, a colleague on the same
 - All three source-system syncs (Laravel, Lark, Freshdesk) are done. Real
   knowledge base ingestion (Lark Docs / Google Drive SOPs) is the next
   concrete build item — currently one fixture SOP only.
-- `type_of_hosting`/`type_of_projects` mapping and the client-dedup
-  decision are still open (see the discovery/schema section above).
+- `type_of_projects` is now RESOLVED (migration 0013, `project_types`) —
+  see below. `type_of_hosting` is still open and the client-dedup decision
+  is still Rupash's to make (see the discovery/schema section above).
+
+**`type_of_projects` resolved from data, not from PHP (2026-08-15):**
+Rupash pointed out the full mysqldump was already in the project folder, so
+every DB avenue got exhausted properly: all 31 tables enumerated — the only
+lookup tables are `maintenance_types`, `services`, `category`, `stages`,
+`modules`, and none carries these values (`services` is
+WordPress/Magento/Custom/Mobile App/Copywriting/… at ids 1,2,3,9,11,16,19-24,
+a different list used for documents, ids don't line up). No Telescope data
+in the dump either.
+
+What DID resolve it was correlating against a signal that has nothing to do
+with `type_of_projects`: **`maintenance_types` titles name the platform**
+("Shopify Maintenance (Turquoise)", "WP Maintenance (Basic)"). Joining them:
+WordPress-named plans land on `project_type_raw = 1` (710/718, 98.9%) and
+Shopify-named plans on `3` (170/171, 99.4%) — exactly the dropdown's
+positions 1 and 3, over 880 records. Combined with the range being exactly
+1–7 contiguous over 3,329 rows against a 7-item dropdown, that's enough.
+Migration 0013 records a per-row `confidence` column ('corroborated' for 1
+and 3, 'inferred' for the rest) so nobody later mistakes display-order
+inference for source-verified fact. **No FK on purpose** — the lookup can't
+be synced from Laravel, so an FK would break the sync if Laravel added an
+eighth type; `sync-verify.mjs` check 12 catches unmapped values instead.
+`client360.ts` now returns a readable `project_type` alongside the raw int.
+
+**`type_of_hosting` is NOT resolvable this way and needs the labels.** The
+equivalent correlation fails: hosting names do appear in `remarks`/
+`maintenance_history` (108 rows mention Business 40 / ISV20 / GCE), but they
+are narrative ("migrated from Business 40 to…"), so "Business 40" maps to
+ints 10, 1 AND 4 and "ISV20" to 4, 3, 2 AND 12 — describing history, not the
+row's own type. `hosting_type_raw` is 1–15 with 13 distinct values in use (9
+and 14 never used). Needs the "Type of Hosting Plan" option list as text, or
+better, the `value=` attributes from the dropdown's HTML.
 - No AI actions (Phase 8) — unchanged from before.
 
 **Environment gotchas hit and fixed this round (2026-08-14 evening) — worth knowing before touching this app again:**

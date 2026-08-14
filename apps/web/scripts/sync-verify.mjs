@@ -69,7 +69,7 @@ export async function verifySync(supabase, { verbose = true } = {}) {
     fetchAll(supabase, "clients", "id, name"),
     fetchAll(supabase, "websites", "id, client_id, primary_url, domain"),
     fetchAll(supabase, "contacts", "id, client_id, email"),
-    fetchAll(supabase, "maintenance_plans", "id, client_id, website_id, project_url, plan_type, laravel_type_id, laravel_maintenance_id"),
+    fetchAll(supabase, "maintenance_plans", "id, client_id, website_id, project_url, plan_type, laravel_type_id, laravel_maintenance_id, project_type_raw"),
     fetchAll(supabase, "service_lines", "id, client_id, website_id, lark_record_id, domain_linked, domain_from_description"),
     fetchAll(supabase, "tickets", "id, client_id"),
     fetchAll(supabase, "maintenance_types", "id, title"),
@@ -254,6 +254,26 @@ export async function verifySync(supabase, { verbose = true } = {}) {
     "service_line and its website agree on the client",
     crossClient.length <= 260,
     `${crossClient.length} service_lines whose website belongs to another client (unmerged duplicate clients, not a split family)`
+  );
+
+  // 12. Every project_type_raw must have a label. There is deliberately no
+  // FK here (migration 0013: the lookup is reconstructed, not synced from
+  // Laravel, so an FK would make the sync fail outright if Laravel added an
+  // eighth project type). This check is what replaces the FK — a new
+  // unmapped value surfaces loudly instead of silently becoming an
+  // unlabelled integer in every answer the reasoner gives.
+  const { data: projectTypes, error: ptError } = await supabase.from("project_types").select("id");
+  if (ptError) throw new Error(`reading project_types: ${ptError.message}`);
+  const knownProjectTypes = new Set((projectTypes ?? []).map((t) => t.id));
+  const unmappedProjectTypes = [
+    ...new Set(plans.filter((p) => p.project_type_raw != null && !knownProjectTypes.has(p.project_type_raw)).map((p) => p.project_type_raw)),
+  ];
+  check(
+    "every project_type_raw has a label in project_types",
+    unmappedProjectTypes.length === 0,
+    unmappedProjectTypes.length
+      ? `unmapped values: ${unmappedProjectTypes.join(", ")} — Laravel likely added a project type; add it to project_types`
+      : `all values 1-${Math.max(...knownProjectTypes)} mapped`
   );
 
   const failed = checks.filter((c) => !c.ok);

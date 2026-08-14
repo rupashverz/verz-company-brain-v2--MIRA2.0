@@ -131,6 +131,40 @@ records across 116 client pairs**. Merging them would make search noticeably
 more accurate, but merging clients is the decision you paused earlier, so
 I've left it alone and the integrity check now reports the number.
 
+## Project type is now solved — and checking your SQL dump is what did it
+
+You said the full SQL dump was already in the project folder. Checking it
+properly paid off, though not the way either of us expected: there's no
+hosting/project-type lookup table in there (I went through all 31 tables).
+
+What actually cracked it was noticing that your **maintenance type names
+already say the platform** — "Shopify Maintenance (Turquoise)", "WP
+Maintenance (Basic)". That's completely independent of the project-type
+number, so lining the two up is real evidence rather than a guess:
+
+- WordPress-named plans → project type **1** on 710 of 718 records (98.9%)
+- Shopify-named plans → project type **3** on 170 of 171 records (99.4%)
+
+Those are exactly positions 1 and 3 in your Type of Project dropdown, across
+880 records — versus the 8 overlapping records I had to work with last time.
+The numbers also run 1–7 with no gaps against a 7-item dropdown, and the
+resulting split matches what you'd expect from the business:
+
+| # | Type | Records |
+|---|---|---|
+| 1 | Wordpress | 2,418 |
+| 2 | Magento | 299 |
+| 3 | Shopify | 411 |
+| 4 | Custom | 153 |
+| 5 | Enterprise | 2 |
+| 6 | Mobile | 1 |
+| 7 | Others | 45 |
+
+The AI now says "Shopify" instead of "3". I've recorded, per row, which
+entries are backed by that evidence (1 and 3) and which follow dropdown
+order without independent confirmation — so nobody later mistakes one for
+the other.
+
 ## What's actually running right now
 
 - **A real database** holding real data from three systems: 3,053 clients
@@ -241,13 +275,21 @@ are technical blockers.
    client merging earlier, so I've left it and the integrity check reports
    the count. **Say the word and I'll show you the pairs before doing
    anything.**
-2. **The hosting-type / project-type numbers** (`type_of_hosting`,
-   `type_of_projects`). Still unlabelled integers. I tried to decode them
-   from your data and there isn't enough overlap to do it honestly. Someone
-   with access to the Laravel codebase can settle it in one message: search
-   the code for `type_of_hosting` and paste the list that maps the numbers
-   to names. The dropdown screenshots show display order, which is not proof
-   of the stored numbers.
+2. **Hosting type numbers** — I need one small thing from you (project
+   type is now solved, see below). Paste the options in the **"Type of
+   Hosting Plan"** dropdown as text, in order. Even better and completely
+   definitive: right-click that dropdown → Inspect, and copy what you see —
+   the HTML shows `value="4"` next to each label, which settles it outright
+   rather than me inferring from position.
+
+   You were right that the SQL dump was worth checking. I went through all
+   31 tables in it: there is genuinely no hosting-type lookup table
+   anywhere. I also tried decoding it from your own records — hosting names
+   *do* appear in the remarks and history fields on 108 maintenance
+   records — but those turned out to be narrative ("migrated from Business
+   40 to…"), so "Business 40" shows up against four different numbers. It
+   describes history, not that record's own plan. I'd rather tell you that
+   than write a mapping I can't stand behind.
 3. **Production Lark base.** Still pointed at the test base (which holds
    real client data). One-line change once you give me the real one.
 4. **The 209 flagged client records** the cleanup deliberately did not

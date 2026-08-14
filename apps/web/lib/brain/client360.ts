@@ -45,11 +45,21 @@ export async function getClient360(supabase: SupabaseClient, id: string) {
       .limit(5),
   ]);
 
-  const { data: serviceLines } = await supabase
-    .from("service_lines")
-    .select("*")
-    .eq("client_id", client.id)
-    .order("expires_at", { ascending: true });
+  const [{ data: serviceLines }, { data: projectTypes }] = await Promise.all([
+    supabase
+      .from("service_lines")
+      .select("*")
+      .eq("client_id", client.id)
+      .order("expires_at", { ascending: true }),
+    // Fetched separately rather than embedded: there is deliberately no FK
+    // from maintenance_plans.project_type_raw to project_types (see
+    // migration 0013 — the lookup isn't synced from Laravel, so an FK would
+    // let an unexpected new Laravel value break the sync), and PostgREST
+    // can only auto-embed across a real FK. Seven rows, so the extra round
+    // trip costs nothing.
+    supabase.from("project_types").select("id, title"),
+  ]);
+  const projectTypeById = new Map((projectTypes ?? []).map((t) => [t.id, t.title]));
 
   const lines = serviceLines ?? [];
   const byType = (t: string) => lines.filter((l) => l.line_type === t);
@@ -63,7 +73,14 @@ export async function getClient360(supabase: SupabaseClient, id: string) {
     const { maintenance_types: type, ...rest } = plan as typeof plan & {
       maintenance_types?: { id: number; title: string } | null;
     };
-    return { ...rest, plan_type: type?.title ?? rest.plan_type };
+    return {
+      ...rest,
+      plan_type: type?.title ?? rest.plan_type,
+      // Readable label alongside the raw int, so the reasoner can say
+      // "Shopify" instead of "3". hosting_type_raw has no equivalent yet —
+      // its labels are still unknown (see migration 0013's header).
+      project_type: rest.project_type_raw != null ? projectTypeById.get(rest.project_type_raw) ?? null : null,
+    };
   });
 
   return {
