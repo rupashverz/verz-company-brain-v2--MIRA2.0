@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { supabaseService } from "@/lib/supabase";
 import { answerQuestion } from "@/lib/brain/reasoner";
+import { MIRA_INTRODUCTION, isIdentityQuestion } from "@/lib/brain/introduction";
 
 // See the comment in app/api/brain/client/[id]/route.ts — without this, the
 // Supabase reads the reasoner's tools make (and the Moonshot call itself)
@@ -78,7 +79,23 @@ export async function POST(req: NextRequest) {
   let answer: string;
   let modelUsed: string;
 
-  if (reasoner === "dify") {
+  // "Who are you?" is answered from a fixed script, not by the model.
+  //
+  // It is the first thing everyone asks, and it is the only part of MIRA that
+  // is really internal communication — it sets expectations about what to ask
+  // and carries the caveats about not relying on it blindly. Rupash wrote that
+  // copy deliberately. Letting the model paraphrase it would give a different
+  // answer every time and would eventually trim the caveats, which are the
+  // part that matters most.
+  //
+  // Placed here rather than in the Lark route so the web UI gets it too, and
+  // still logged to ai_conversations below like any other answer — an
+  // introduction is a real interaction and should show up in the usage
+  // figures, not vanish because it was cheap to produce.
+  if (isIdentityQuestion(body.question)) {
+    answer = MIRA_INTRODUCTION;
+    modelUsed = "static:introduction";
+  } else if (reasoner === "dify") {
     const difyBaseUrl = process.env.DIFY_API_BASE_URL;
     const difyApiKey = process.env.DIFY_APP_API_KEY;
 
