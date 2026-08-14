@@ -6,7 +6,7 @@ answer "what's done, what's pending" at a glance. For narrative detail see
 [`STATUS.md`](STATUS.md); for technical detail see [`CLAUDE.md`](CLAUDE.md)
 and [`docs/PROGRAMME_PLAN.md`](docs/PROGRAMME_PLAN.md).
 
-Last updated: 2026-08-14 (night).
+Last updated: 2026-08-14 (late night).
 
 ## Foundation (shared underneath all four Brains)
 
@@ -21,7 +21,7 @@ Last updated: 2026-08-14 (night).
 | Risk-tier permission model | ✅ Documented | Not yet enforced — nothing to gate yet |
 | Dify | ⬜ Not started | Zero infrastructure |
 | n8n | ⬜ Not started | Zero infrastructure |
-| Real Laravel data sync | ⬜ Not started | Sync code is a stub |
+| Real Laravel data sync | ✅ Done | Direct read-only MySQL, not a push endpoint — see below |
 | Real Lark data sync (production base) | ⬜ Not started | Only a test base read so far; swap is a one-line config change |
 | Real Freshdesk data sync | ⬜ Not started | Sync code is a stub |
 | Google Drive knowledge ingestion | ⬜ Not started | |
@@ -35,7 +35,7 @@ Last updated: 2026-08-14 (night).
 | Lark base structure confirmed | ✅ Done | 29 fields, hierarchy, reminder fields, live |
 | Brain schema corrected to match real data | ✅ Done | Migrations 0001, 0005, 0006 |
 | `type_of_hosting`/`type_of_projects`/`expiry_type`/`email_type` mapping | ⬜ Open | Needs Laravel's PHP source, not resolvable from the DB alone |
-| Client dedup policy | ⬜ Open | Decision not yet made |
+| Client dedup policy | 🟡 Partial | The sync never auto-merges an ambiguous name match — it links nothing and reports it instead. 15 of 4,537 rows had neither a name nor a URL to match on at all. What a human should actually *do* with a flagged row is still undecided |
 
 ## Maintenance Brain — v1 reasoner (reliable Q&A)
 
@@ -43,10 +43,10 @@ Last updated: 2026-08-14 (night).
 |---|---|---|
 | Client-360 endpoint | ✅ Done | Verified against live data |
 | Reasoner wired (`BRAIN_REASONER=direct`) | ✅ Done | Verified end-to-end with real questions |
-| Verified against real client data | ⬜ Blocked | Tested on seed data only — needs the Laravel sync below |
+| Verified against real client data | ✅ Done | Spot-checked a real synced client (not the seed fixture) through both the client-360 endpoint and the reasoner |
+| Laravel read-only sync | ✅ Done | 1,961 clients / 2,548 websites / 1,813 contacts / 4,537 maintenance plans synced from live MySQL. `apps/web/scripts/sync-laravel.mjs`, re-runnable, confirmed idempotent |
 | Formal eval suite (9 v1 questions) | ⬜ Not started | So far only manually spot-tested |
-| Laravel read-only sync | ⬜ Not started | Stub only — **next concrete build item** |
-| Lark renewals sync | ⬜ Not started | |
+| Lark renewals sync | ⬜ Not started | **Next concrete build item** |
 | Freshdesk ticket sync | ⬜ Not started | Stub only |
 | Real knowledge base (Lark Docs + Google Drive SOPs) | ⬜ Not started | One fixture SOP exists for testing only |
 
