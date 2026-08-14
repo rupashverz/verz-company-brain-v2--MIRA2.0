@@ -446,13 +446,44 @@ header block and into `docs/DATA_SOURCES.md`. `canonical_domain()` returning
 NULL for free text is what stops "Will not renew anymore" being treated as a
 domain — that exact value used to create a junk website on every run.
 
-Known, tracked, deliberately NOT auto-fixed: 203 service_lines across 116
-client pairs have a website belonging to a different client row. A shared
-Lark family plus a shared domain is near-proof those are one company
-(Laravel holds a person's name, Lark the company — "Eileen"/"Swee Heng
-Bakery Pte Ltd"). Client merging is the decision Rupash paused, so
-`sync-verify.mjs` check 11 reports the count and fails if it grows rather
-than silently merging.
+**Client merging — 63 done, 38 held (2026-08-15, Rupash approved "if the
+company names matches and you know that this is really the same company then
+merge.. if any doubt then let me know").**
+`apps/web/scripts/merge-duplicate-clients.mjs`. Design points that matter:
+- **Joins ONLY on a shared canonical domain, never on a name.** Name
+  matching is what produced the fictional "Ace" client from three unrelated
+  businesses. A domain belongs to one company; that is the whole evidence
+  base.
+- **Connected components before merging.** Merging pair-by-pair chains
+  transitively (A-B, B-C, C-D fuses four companies), so pairs are grouped
+  into components and anything larger than a clean pair is held back.
+- **Held back:** components of 3+, components spanning several distinct Lark
+  company names, and org-vs-org pairs with no shared contact email domain
+  and no shared word — a shared domain between two *companies* can mean a
+  vendor/parent relationship rather than identity ("Dr. Mortgage" vs
+  "OneStop Professional Consultancy"). Person-vs-company is unambiguous and
+  merges.
+- **Survivor = the more company-like name**, dominated by whether the name
+  appears in the shared domain (this is what stops "Steven and Brain"
+  beating "Spillstation Asia" on a naive word-count heuristic).
+- **Second signal recorded for audit**: 55 of 63 also share a contact email
+  domain (`aileen.ong@halcyonagri.com` under both sides of the Halcyon
+  pair). Written to `merge-clients-report.json`.
+Result: cross-client mismatches 203 → 99, Laravel↔Lark same-domain merge
+rate 95.8% → 98.3%, clients 3,057 → 2,995.
+
+**MERGING IS NOT DURABLE WITHOUT AN ALIAS TABLE — learned the hard way.**
+Laravel's `maintenances` rows still carry the old `client_name` text, so the
+first sync after the merge recreated a client that had just been merged away
+("Agnes", whose row's project_url doesn't resolve to any website, so it fell
+to name matching, found nothing, and created her again). Every merge would
+undo itself on every run. Migration 0014 `client_aliases` records the
+discarded name against the survivor; both syncs consult it in their
+name-fallback step *before* the similarity match, because a recorded alias
+is a verified human decision. Verified after: both syncs re-run create 0
+clients / 0 websites / 0 contacts. Searching the old name still works —
+the discarded name survives as a contact too (tested live: "Lee Min Jia"
+returns Yamato Transport with both systems' data merged).
 
 **Search coverage is now an eval, not a claim — 16/16 passing** —
 `apps/web/evals/search-combinations.mjs`, 16 cases against the DEPLOYED API

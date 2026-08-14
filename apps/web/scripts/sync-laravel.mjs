@@ -145,6 +145,17 @@ async function main() {
     clientsByName.get(key).push(c);
   }
 
+  // Former names of clients that have been merged away (migration 0014).
+  // Laravel's maintenances rows still carry the OLD client_name text, so
+  // without this a merged-away name whose project_url doesn't resolve to a
+  // website falls through to "unseen name" and gets recreated as a fresh
+  // duplicate — undoing the merge on every single run. Confirmed for real:
+  // "Agnes" came straight back on the first sync after being merged into
+  // "Hong Seh Marine Pte Ltd".
+  const aliasRows = await fetchAll(supabase, "client_aliases", "alias, client_id");
+  const clientIdByAlias = new Map(aliasRows.map((a) => [a.alias, a.client_id]));
+  console.log(`  ${clientIdByAlias.size} client aliases loaded`);
+
   const newClients = new Map(); // key: normalized name -> pending client object
   const newWebsites = new Map(); // key: normalized url -> pending website object
   const clientEmailByClientKey = new Map(); // first non-null email seen per resolved client
@@ -176,6 +187,13 @@ async function main() {
     // Checking both without double-counting is what lets a client created
     // earlier in this same run be found and reused on a later row instead
     // of being flagged as a false "ambiguous" match against itself.
+    // A recorded alias is a decision a human already made and verified, so
+    // it outranks the name-similarity fallback below.
+    if (!clientId && nameKey && clientIdByAlias.has(nameKey)) {
+      clientId = clientIdByAlias.get(nameKey);
+      resolvedVia = "alias";
+    }
+
     let ambiguousName = false;
     if (!clientId && nameKey) {
       const candidates = clientsByName.get(nameKey) ?? [];

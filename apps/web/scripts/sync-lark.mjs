@@ -290,6 +290,13 @@ async function main() {
     clientsByName.get(key).push(c);
   }
 
+  // Former names of merged-away clients (migration 0014) — same reasoning
+  // as the Laravel sync: without this, a merge is undone on the next run
+  // for any family that resolves by name rather than by domain.
+  const aliasRows = await fetchAll(supabase, "client_aliases", "alias, client_id");
+  const clientIdByAlias = new Map(aliasRows.map((a) => [a.alias, a.client_id]));
+  console.log(`  ${clientIdByAlias.size} client aliases loaded`);
+
   const newClients = new Map();
   const newWebsites = new Map();
   const recordClientId = new Map(); // lark record_id -> resolved client id (temp or real)
@@ -421,6 +428,12 @@ async function main() {
         clientId = existing.client_id ?? existing.tempClientId;
         break;
       }
+    }
+
+    // A recorded alias is a verified human decision — it outranks the
+    // name-similarity fallback below.
+    if (!clientId && nameKey && clientIdByAlias.has(nameKey)) {
+      clientId = clientIdByAlias.get(nameKey);
     }
 
     let ambiguousName = false;

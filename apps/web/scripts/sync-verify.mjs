@@ -239,11 +239,16 @@ export async function verifySync(supabase, { verbose = true } = {}) {
   // company — almost always Laravel holding a person's name ("Eileen")
   // where Lark holds the company ("Swee Heng Bakery Pte Ltd").
   //
-  // Not auto-merged: merging clients is the decision Rupash explicitly
-  // paused, so this reports the size of the problem instead of silently
-  // resolving it. The threshold is set at today's real count so it catches
-  // GROWTH — a rise means the sync started splitting families, which would
-  // be a genuine regression rather than pre-existing duplicate clients.
+  // 63 of these were merged on 2026-08-15 once Rupash approved doing so
+  // where the evidence is conclusive (scripts/merge-duplicate-clients.mjs),
+  // taking this from 203 to 99. The remainder are the pairs that script
+  // deliberately holds back: components of 3+ clients where transitive
+  // chaining could fuse unrelated companies, families spanning several
+  // distinct company names, and org-vs-org pairs where a shared domain
+  // could equally mean a vendor or parent relationship. Those need a human.
+  // The threshold sits just above today's count so it catches GROWTH — a
+  // rise means the sync started splitting families again, a real
+  // regression, rather than pre-existing duplicates.
   const websiteById = new Map(websites.map((w) => [w.id, w]));
   const crossClient = lines.filter((l) => {
     if (!l.client_id || !l.website_id) return false;
@@ -252,7 +257,7 @@ export async function verifySync(supabase, { verbose = true } = {}) {
   });
   check(
     "service_line and its website agree on the client",
-    crossClient.length <= 260,
+    crossClient.length <= 110,
     `${crossClient.length} service_lines whose website belongs to another client (unmerged duplicate clients, not a split family)`
   );
 

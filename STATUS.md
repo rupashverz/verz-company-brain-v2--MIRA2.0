@@ -122,14 +122,53 @@ I've written this rule into the sync code and the data-source docs rather
 than leaving it as something I happened to get right, so a future change
 can't quietly break it.
 
-**One related thing I found and am NOT acting on without your say-so.** When
-a family's second domain already belongs to a *different* client record,
-that's near-proof the two records are the same company — Laravel usually has
-a person's name where Lark has the company ("Eileen" vs "Swee Heng Bakery
-Pte Ltd", "Linkesh Kumar" vs "HSM Marine Engineering"). That's **203
-records across 116 client pairs**. Merging them would make search noticeably
-more accurate, but merging clients is the decision you paused earlier, so
-I've left it alone and the integrity check now reports the number.
+## Duplicate clients: 63 merged, 38 left for you
+
+You asked me to verify properly and merge where I'm sure. Here's what I did
+and, more importantly, where I stopped.
+
+The only thing I matched on is a **shared domain** — never a name. That
+distinction matters: matching on names is exactly what created the fictional
+"Ace" client that bundled three unrelated businesses together. A domain
+belongs to one company, so two records holding the same domain are the same
+company.
+
+I also checked each one a second way. For **55 of the 63**, both records
+share a contact email domain as well — for example `aileen.ong@halcyonagri.com`
+appears under both "Halcyon Agri Corporation Limited" and "Aileen Ong and
+Vince Tan". Two independent signals, no doubt. The remaining 8 are the
+obvious ones where a company sits opposite a person's first name ("Lexikon
+Pte Ltd" vs "Ann", "Ubac Pte Ltd" vs "Heidi").
+
+**What I deliberately did NOT merge — the 38 you should look at:**
+
+- **Groups of 3+ records that chain together.** Merging A-B, then B-C, then
+  C-D quietly collapses four companies into one; that's precisely how the
+  "Ace" mess formed. Example held back: "Irene Chiang / Singapore National
+  Employers Federation / Mr Heng / Singapore National Stroke Association /
+  Yen Nee" — five records covering two genuinely different associations.
+- **Records spanning several different companies in Lark**, where merging
+  would drag unrelated businesses along.
+- **Two cases where both sides are companies** with no shared email and no
+  word in common: "Dr. Mortgage" vs "OneStop Professional Consultancy", and
+  "MultiNine Corporation Pte Ltd" vs "Emporio Team". A shared domain here
+  could equally mean one is the other's agency or parent rather than the
+  same firm. **These two are worth 30 seconds of your time.**
+
+Nothing was lost. The discarded name survives as a contact *and* as a
+recorded alias, so searching "Lee Min Jia" still returns Yamato Transport —
+I tested exactly that against the live system.
+
+**One thing I got wrong and had to fix.** Merging alone doesn't stick. Your
+Laravel records still carry the old name, so the very next sync recreated a
+client I'd just merged away — "Agnes" came straight back. I've added a table
+that remembers "Agnes now means Hong Seh Marine Pte Ltd", wired both syncs
+to consult it, and re-ran them to confirm nothing gets recreated. Without
+that, every merge would have quietly undone itself on the next sync.
+
+Result: cross-linked records that disagreed about who the client is dropped
+from 203 to 99, and Laravel/Lark records for the same domain now land on one
+client 98.3% of the time (was 95.8%).
 
 ## Project type is now solved — and checking your SQL dump is what did it
 
@@ -268,13 +307,12 @@ rather than be polled.
 These are the things I've deliberately stopped on rather than guessed. None
 are technical blockers.
 
-1. **Client merging (203 records, 116 client pairs).** Where a Lark family's
-   second domain already sits under a different client record, they're
-   almost certainly one company — Laravel has a person's name, Lark has the
-   company. Merging would make search meaningfully more accurate. You paused
-   client merging earlier, so I've left it and the integrity check reports
-   the count. **Say the word and I'll show you the pairs before doing
-   anything.**
+1. **The 38 client groups I held back from merging** (63 were merged — see
+   above). They're in `apps/web/merge-clients-report.json` under
+   `needsReview`, each with the reason. The two quickest wins are the
+   org-vs-org pairs: is "Dr. Mortgage" the same business as "OneStop
+   Professional Consultancy", and is "Emporio Team" the same as "MultiNine
+   Corporation Pte Ltd"? Tell me yes/no and I'll merge them.
 2. **Hosting type numbers** — I need one small thing from you (project
    type is now solved, see below). Paste the options in the **"Type of
    Hosting Plan"** dropdown as text, in order. Even better and completely
