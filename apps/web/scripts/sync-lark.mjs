@@ -51,22 +51,36 @@ const REVIEW_FILE = new URL("../sync-lark-review.json", import.meta.url);
 // carries the SPREADSHEET token, not the base token) to base
 // ONS5b3T0RaFxcjsdq5buaQP1smd / table tblXOwOgQnqtrMxs.
 //
-// That turned out to be THE SAME BASE this sync has always read. Both
-// tokens return exactly 6,211 records with identical record ids - zero on
-// either side only - identical 29-field definitions, and identical values.
-// The base below was mislabelled test; it has been production data all
-// along.
+// The two bases share all 6,211 record ids and the same 29-field
+// definitions, which made them look like one Base viewed two ways. They are
+// NOT. A full paginated fetch of each, compared record by record, shows the
+// OLD base (PObYbXjrPao8Pmsg2w1ldp8UgSe / tble3mRutryUkkRL) is a STALE COPY
+// that misses renewals the team has already processed:
 //
-// The token is NOT switched to ONS5b3..., deliberately. Reading through
-// that token returns NOTHING for the two FORMULA fields, Status and
-// Yrs Purchased, while this one computes them. Probed on the same records:
-//   PObYb… -> Status Expired, Yrs Purchased 2
-//   ONS5b… -> both undefined, even when requested with --field-id
-// Status is what says Active vs Expired, and it is populated on 3,954
-// records. Switching would blank all of them to gain nothing, since the
-// underlying records are identical either way.
-const BASE_TOKEN = "PObYbXjrPao8Pmsg2w1ldp8UgSe";
-const TABLE_ID = "tble3mRutryUkkRL";
+//   recukbhhfdS7mL  old: expiry 2026-07-31, "No Reply"
+//                   new: expiry 2027-07-31, "Renewed"
+//   recvsapGKdwZbb  old: expiry 2026-08-14
+//                   new: expiry 2027-08-14
+//   rec9ZLKL6n      same expiry, note "Renewed" vs "No Reply"
+//
+// Syncing the old base was quietly serving expiry dates a year out of date
+// on live renewals. Hence this token.
+//
+// THE CATCH, and why the two formula fields are computed below: reading
+// through the production token returns NOTHING for Status or Yrs Purchased
+// (both `formula` type), even when requested explicitly with --field-id.
+// Rather than lose Status — which drives Active vs Expired on ~4,000
+// records — both are derived here from the underlying dates. Verified
+// against the old base's own computed values before relying on it:
+//   Status:        Expired when Date of Expiry <= today, else Active.
+//                  Confirmed exactly — Active spans 2026-08-16..2030-04-23
+//                  and Expired 2011-03-22..2026-08-15, a clean boundary on
+//                  today with today counting as Expired.
+//   Yrs Purchased: whole years between Start Date and Date of Expiry.
+//                  Confirmed — the mean gap per bucket is 1.06, 2.03, 3.05,
+//                  4.03, 5.06 … years for values 1, 2, 3, 4, 5.
+const BASE_TOKEN = "ONS5b3T0RaFxcjsdq5buaQP1smd";
+const TABLE_ID = "tblXOwOgQnqtrMxs";
 
 /**
  * Lark fields that already have a dedicated column on service_lines.
@@ -156,6 +170,39 @@ function parseYears(raw) {
   if (raw == null || raw === "") return null;
   const n = Number(raw);
   return Number.isFinite(n) ? n : null;
+}
+
+/**
+ * Lark's `Status` formula, reproduced.
+ *
+ * The production base returns nothing for `Status` (it is a formula field
+ * and the API does not evaluate it through this token), so it is derived
+ * from the same input Lark's own formula uses. The rule was reverse-engineered
+ * from ~4,000 records the old base HAD computed, and the boundary is exact:
+ * every "Active" row expires 2026-08-16 or later, every "Expired" row
+ * 2026-08-15 or earlier — i.e. expiry on or before today counts as expired.
+ *
+ * Returns null when there is no expiry date, matching Lark, which leaves
+ * Status empty on the company header rows that carry no dates.
+ */
+function deriveStatus(expiryDate) {
+  if (!expiryDate) return null;
+  const today = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Singapore" }).format(new Date());
+  return expiryDate <= today ? "Expired" : "Active"; // ISO dates compare correctly as strings
+}
+
+/**
+ * Lark's `Yrs Purchased` formula, reproduced — whole years between Start
+ * Date and Date of Expiry. Verified against the old base's computed values:
+ * the mean gap for each bucket is 1.06, 2.03, 3.05, 4.03, 5.06 … years for
+ * stored values 1, 2, 3, 4, 5, so rounding the span to whole years
+ * reproduces it.
+ */
+function deriveYears(startDate, expiryDate) {
+  if (!startDate || !expiryDate) return null;
+  const days = (new Date(expiryDate).getTime() - new Date(startDate).getTime()) / 86400000;
+  if (!Number.isFinite(days) || days < 0) return null;
+  return Math.round(days / 365.25);
 }
 
 function parseEmails(raw) {
@@ -574,9 +621,11 @@ async function main() {
       provider: row["Provider"]?.[0] ?? null,
       start_date: parseLarkDate(row["Start Date"]),
       expires_at: parseLarkDate(row["Date of Expiry"]),
-      status: row["Status"] || null,
+      status: row["Status"] || deriveStatus(parseLarkDate(row["Date of Expiry"])),
       renew_note: row["Renew Note"]?.[0] ?? null,
-      years_purchased: parseYears(row["Yrs Purchased"]),
+      years_purchased:
+        parseYears(row["Yrs Purchased"]) ??
+        deriveYears(parseLarkDate(row["Start Date"]), parseLarkDate(row["Date of Expiry"])),
       price: parsePrice(row["Price"]),
       currency: "SGD",
       last_purchased_at: parseLarkDate(row["Last purchased Date"]),

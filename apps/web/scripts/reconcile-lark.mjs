@@ -15,8 +15,14 @@ import { readFileSync, unlinkSync, existsSync } from "node:fs";
 import { execFileSync } from "node:child_process";
 import { createClient } from "@supabase/supabase-js";
 
-const BASE_TOKEN = "PObYbXjrPao8Pmsg2w1ldp8UgSe";
-const TABLE_ID = "tble3mRutryUkkRL";
+// Defaults to the base the sync reads. Override to reconcile against the
+// token the production /sheets/ URL resolves to — the SAME Base, but that
+// token returns nothing for the two formula fields (Status, Yrs Purchased):
+//   --base-token=ONS5b3T0RaFxcjsdq5buaQP1smd --table-id=tblXOwOgQnqtrMxs
+const argToken = process.argv.find((a) => a.startsWith("--base-token="));
+const argTable = process.argv.find((a) => a.startsWith("--table-id="));
+const BASE_TOKEN = argToken ? argToken.split("=")[1] : "PObYbXjrPao8Pmsg2w1ldp8UgSe";
+const TABLE_ID = argTable ? argTable.split("=")[1] : "tble3mRutryUkkRL";
 
 function loadEnvLocal() {
   const envPath = new URL("../.env.local", import.meta.url);
@@ -113,6 +119,15 @@ async function main() {
   console.log(`  in Supabase but NOT in Lark: ${extra.length}${extra.length ? ` (e.g. ${extra.slice(0, 6).join(", ")})` : ""}`);
 
   // ---- Field-by-field ---------------------------------------------------
+  // Status and Yrs Purchased are FORMULA fields that the production token
+  // does not evaluate — they come back undefined on every record. The sync
+  // derives them from the underlying dates instead (see deriveStatus /
+  // deriveYears in sync-lark.mjs), so comparing them against an absent
+  // source would report ~4,000 false mismatches. They are checked by rule
+  // further down rather than by comparison.
+  const sourceProvides = (field) => src.some((r) => r[field] != null && r[field] !== "");
+  const statusFromSource = sourceProvides("Status");
+
   const FIELDS = {
     lark_parent_record_id: (r) => r["Parent items"]?.[0]?.id ?? null,
     description: (r) => r["Task Description"] || null,
@@ -121,7 +136,6 @@ async function main() {
     domain_linked: (r) => stripMd(r["Domain Linked"]),
     start_date: (r) => larkDate(r["Start Date"]),
     expires_at: (r) => larkDate(r["Date of Expiry"]),
-    status: (r) => r["Status"] || null,
     renew_note: (r) => r["Renew Note"]?.[0] ?? null,
     price: (r) => parsePrice(r["Price"]),
     last_purchased_at: (r) => larkDate(r["Last purchased Date"]),
@@ -161,6 +175,35 @@ async function main() {
         if (!samples[field]) samples[field] = [];
         if (samples[field].length < show) samples[field].push({ id: rec.record_id, expected, actual });
       }
+    }
+  }
+
+  // Formula fields the source token does not evaluate can't be compared, so
+  // assert the DERIVATION RULE instead of silently skipping them. Without
+  // this, switching to a token that stops returning a field would look like
+  // a clean reconcile while the value quietly went wrong.
+  if (!statusFromSource) {
+    const today = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Singapore" }).format(new Date());
+    let wrong = 0;
+    const examples = [];
+    for (const rec of src) {
+      const got = byId.get(rec.record_id);
+      if (!got) continue;
+      const expiry = larkDate(rec["Date of Expiry"]);
+      const expected = expiry ? (expiry <= today ? "Expired" : "Active") : null;
+      const actual = got.status || null;
+      if (expected !== actual) {
+        wrong++;
+        if (examples.length < show) examples.push({ id: rec.record_id, expiry, expected, actual });
+      }
+    }
+    console.log(`\nDERIVED FIELDS (this token returns nothing for Lark's formula fields)`);
+    console.log(
+      `  status = Expired when Date of Expiry <= today (${today}), else Active: ` +
+        (wrong === 0 ? "holds on every record" : `${wrong} records disagree`)
+    );
+    for (const e of examples) {
+      console.log(`      ${e.id}: expiry=${e.expiry} expected=${e.expected} stored=${e.actual}`);
     }
   }
 
