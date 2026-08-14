@@ -49,9 +49,9 @@ and two Phase-1 components — Dify and n8n — were never stood up.
 | Lark read-only sync | ✅ | 6,211 records from the **production** base, 0 mismatches |
 | Freshdesk sync + real-time | ✅ | ~30,000 tickets; two Automation Rules pushing live |
 | Read-only guarantee | ✅ | Verified in code; SELECT-only at the database grant |
-| **Dify** | ⬜ | **Nothing exists** — no VPS, no container. `ai/dify/` holds an unverified app template only |
-| **n8n** | ⬜ | **Nothing exists.** `automation/n8n/` holds workflow templates only |
-| **Scheduled syncing** | 🟡 Freshdesk only | GitHub Actions runs Freshdesk nightly at 02:00 SGT — verified green, 1,356 tickets, 15/15 checks. **Laravel cannot run there**: its MySQL only accepts whitelisted IPs and runners get a fresh one each time (real error: "Host '64.236.134.56' is not allowed"). **Lark cannot either**: it runs under a personal OAuth token. Both need the VPS / app scopes |
+| **Dify** | 🟡 code ready / ⬜ not running | The piece that mattered is built and live: `POST /api/knowledge/retrieval` serves Dify's External Knowledge contract from Supabase, so Verz's SOPs are never copied into Dify. Verified in production. Standing Dify itself up needs the server |
+| **n8n** | 🟡 code ready / ⬜ not running | Three workflows rewritten against the real schema (the originals queried tables deleted in migration 0005 and an endpoint deleted in 0010). Every query and every Code node run against live data. `infra/vps/` holds the full stack. Needs the server |
+| **Scheduled syncing** | 🟡 Freshdesk only, Laravel ready | GitHub Actions runs Freshdesk nightly at 02:00 SGT — verified green, 1,356 tickets, 15/15 checks. **Laravel cannot run there**: its MySQL only accepts whitelisted IPs and runners get a fresh one each time (real error: "Host '64.236.134.56' is not allowed"). **Lark cannot run anywhere**: `sync-lark.mjs` shells out to `lark-cli`, which authenticates as a user through interactive OAuth and caches the token in an OS keychain — a container has neither, so this needs the Base fetch rewritten against the app's `tenant_access_token`. Laravel's cron entry is written and waiting on the server |
 
 ## Phase 2 — Maintenance Brain v1 ✅
 
@@ -114,6 +114,7 @@ against real client data.
 | AI analysis as a **private note** | ⬜ | Nothing client-visible, ever |
 | Draft replies for human approval | ⬜ | |
 | `ticket_similarities` populated | ⬜ | Table exists but empty — needs an embedding job, which needs n8n |
+| Ticket briefing workflow | 🟡 built | `02-freshdesk-ticket-briefing.json` — calls `/api/brain/ask`, posts a **private note**, skips tickets with no resolved client. The handoff from the Freshdesk route now carries `clientId` (it never did) and a shared secret (there was none). Runs the moment n8n exists |
 
 ## Phase 6 — Human + AI support tiers ⬜
 
@@ -166,8 +167,13 @@ Long-term. Not before 7–9 are proven.
 
 ## Cost stage
 
-**Stage A** — $0–30/month plus small AI usage. Nothing has forced Stage B yet.
-Standing up Dify and n8n on a VPS is what moves us to Stage B (~$75–300/month).
+**Stage A** — $0–30/month plus small AI usage. Still Stage A: nothing is
+running on a server yet.
+
+Stage B starts the day the VPS is created (~$25–50/month for 8 GB / 4 vCPU in
+Singapore, plus AI usage). Everything that runs on it is written and
+committed — see `infra/vps/README.md`. 4 GB would save about $20 a month and
+then swap under any real Dify load, which is not a saving.
 
 ---
 
@@ -183,5 +189,13 @@ Standing up Dify and n8n on a VPS is what moves us to Stage B (~$75–300/month)
 ## What I'm building next
 
 1. ~~Cross-client query tools~~ ✅ **done** — see Phase 2
-2. **Scheduled syncing** — so those answers stay true without someone remembering to run three scripts
-3. **Then** either Dify/n8n (unblocks Phases 5–9) or the Lark Maintenance Agent app (Phase 4, the interface staff actually use) — Rupash's call on which matters more
+2. ~~Scheduled syncing~~ ✅ Freshdesk nightly; Laravel's cron written and waiting on the server
+3. ~~Dify + n8n~~ ✅ **everything that does not need a server is done** — retrieval endpoint live in production, three workflows rewritten and tested against real data, the VPS stack committed
+
+The next build item is **knowledge ingestion**: `knowledge_documents` holds
+one fixture SOP. The retrieval endpoint, the ranking and the Dify wiring are
+all finished and will answer almost nothing until the real SOPs are in — that
+is now a content gap, not a code gap, and it is the largest remaining one.
+
+After that, two things blocked on Rupash rather than on me: the VPS, and the
+Lark app's credentials.

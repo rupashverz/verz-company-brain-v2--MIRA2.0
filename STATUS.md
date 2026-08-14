@@ -1,6 +1,6 @@
 # Where things stand — plain-language status
 
-Last updated: 2026-08-15 (evening).
+Last updated: 2026-08-15 (late).
 
 Quick-read version. Technical detail is in [`CLAUDE.md`](CLAUDE.md), the
 milestone checklist in [`ROADMAP.md`](ROADMAP.md), and the rules the sync
@@ -89,6 +89,22 @@ records safely merged.
 rows) and a column pair that could never be filled, which our own docs
 described as the key join to Laravel.
 
+**"Today" meant today in London, not Singapore.** Found while rendering the
+morning renewal digest against your real data: `pohmeng.com` expired on the
+14th and the system reported it as expiring *today*. The database computes
+"today" in UTC, so for the eight hours between Singapore midnight and 8am —
+which is most of the early shift — every "days until expiry" was one too
+high, and every "expires today" actually meant "expired yesterday". A
+renewal would have looked savable after the date it lapsed.
+
+**Man-hours were quoted against the wrong column.** The same digest showed
+"5 hours left out of a total of 0". Laravel has four man-hours columns; the
+contracted allowance is `man_hours` (filled on 3,216 of 4,538 records, and
+used + remaining adds up to it), while `total_man_hours` is filled on 75 and
+is effectively a legacy column. We were showing the empty one as the total.
+Now fixed everywhere, so "6 hours left of 10" is a sentence the Brain can
+say correctly.
+
 ---
 
 ## Renewal history is safe
@@ -162,12 +178,39 @@ a blocker, since scheduled sync covers it.
 
 ---
 
+**6. A server.** This is the new one, and it unblocks the most.
+
+Everything else in this system is serverless — the app is on Vercel, the
+database is Supabase, the Freshdesk sync runs on GitHub. Three things
+genuinely cannot be, and one of them is more important than it sounds.
+
+Your Laravel MySQL server only accepts connections from IP addresses you've
+whitelisted. GitHub's machines get a different address every single run, so
+the Laravel sync was refused outright when I tried to schedule it there.
+**A fixed IP address is the real thing the server buys.** Dify and n8n
+needing somewhere to live is almost a side benefit.
+
+What I need from you: an 8 GB Ubuntu server in Singapore (roughly $25–50 a
+month), two DNS records, and your server's IP added to cPanel → Remote
+MySQL. Everything that runs on it is already written and committed — one
+script installs and configures the lot. Instructions are in
+`infra/vps/README.md`.
+
+---
+
 ## What I'd do next
 
-**Scheduled syncing.** Everything runs manually today. Renewal dates are
-the whole point of this system and they go stale silently. This is the
-single highest-value next step, and it doesn't need anything from you.
+**Get the SOPs in.** The knowledge search is finished — real relevance
+ranking, and the endpoint Dify will read from is live and tested in
+production. It currently searches **one** document, a placeholder about
+Cloudflare caching. So "how do we handle X" works mechanically and answers
+almost nothing.
 
-Then, in order: apply the bundle split once you approve it; stand up the
-knowledge base so the AI can answer "how do we handle X"; then Xero for the
-"are they paid up" half of a client picture.
+That is now a content problem rather than a code problem: it needs your
+actual SOPs and troubleshooting guides out of Lark Docs and Google Drive.
+It's the largest remaining gap, and the one where the work is mostly
+getting hold of the documents.
+
+Then, in order: apply the bundle split once you approve it; stand the server
+up so the renewal digest and the Laravel sync start running on their own;
+then Xero, for the "are they paid up" half of a client picture.

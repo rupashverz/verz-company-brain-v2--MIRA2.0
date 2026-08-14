@@ -565,6 +565,27 @@ amount of reading the sync code had caught:
   EXCLUSION so a new Lark column lands automatically rather than silently
   disappearing.
 
+**Two more date/column defects, found by RENDERING the morning digest against
+real data rather than by reading code (2026-08-15 night):**
+
+- **`current_date` is the session's date, and Supabase's session is UTC.**
+  `pohmeng.com` expired 2026-08-14 and `v_service_expiry` reported
+  `days_until_expiry = 0` on 2026-08-15 SGT. For the eight hours between
+  Singapore midnight and 08:00 SGT every days-until number was one too high
+  and every "expires today" meant "expired yesterday". Same class as the
+  Laravel one-day error (rule S1) but **invisible to both reconcilers**,
+  because the stored dates were always correct — only the arithmetic against
+  "now" was wrong. Migration 0025 pins both views to
+  `(now() at time zone 'Asia/Singapore')::date`.
+- **`total_man_hours` is not the total.** The digest rendered "5/0h left".
+  The sync is faithful (Laravel row 4087 matches exactly); the view read the
+  wrong column. `man_hours` is the contracted allowance — 3,216 of 4,537
+  rows populated, and `used + bal` reconciles to it on 2,060 —
+  while `total_man_hours` is populated on 75 and reconciles on 32. Migration
+  0026 exposes it as `contracted_man_hours` and stops surfacing
+  `total_man_hours` at all; `client360.ts` now returns hours_contracted /
+  hours_used / hours_remaining together.
+
 Confirmed as NOT bugs, having checked rather than assumed: `date_of_expiry`
 really is a tinyint flag despite the name; `clinet_email_toggle` and
 `custom_expiry` only ever hold 0/1/null so the boolean cast loses nothing;
@@ -600,12 +621,51 @@ a blocker; scheduled sync covers the same ground. Setup steps in
 `docs/LARK_BASE_AUTOMATION_SETUP.md`; the shared secret is deliberately not
 in the repo.
 
+**Dify + n8n: everything that does not need a server is done (2026-08-15
+night).**
+- **`POST /api/knowledge/retrieval`** implements Dify's External Knowledge
+  API against Supabase, so Verz's SOPs are never copied into Dify. Live in
+  production and verified there (wrong key → 1002/403; real query → records).
+  9 contract cases pass locally: 1001 on a malformed header, 1002 on a bad
+  key, 2001 on an unknown knowledge id, 400 on empty query and non-JSON,
+  threshold applied server-side, top_k clamped.
+- Ranking is REAL, not faked. The contract requires a 0–1 score and filters
+  on it; returning a flat 1.0 would make `score_threshold` silently inert
+  while looking correct. Migrations 0022–0024 add a generated tsvector, a GIN
+  index and `search_knowledge()`. **The reasoner's `knowledge_search` calls
+  the same function** — two callers ranking one corpus differently is how a
+  question starts getting two answers depending on which door it came in.
+- Scores are LEXICAL and run low (0.78 / 0.62 / 0.29 / 0.07 are all correct
+  hits on the same document). **Dify's score_threshold must be 0**; its
+  default of 0.5 discards half of those. Written into `docs/DIFY_SETUP.md`.
+- **The three n8n workflows were rewritten** (`automation/n8n/`). All three
+  originals were broken: 01 queried `domains`/`ssl_certificates`/
+  `hosting_plans`, deleted in 0005; 02 read a `clientId` the caller never
+  sent and called Dify directly; 03 POSTed to an endpoint deleted in 0010.
+  All three read `LARK_TENANT_ACCESS_TOKEN` as a static env var — those
+  expire in ~2 hours. Every query and every Code node in the replacements was
+  run against live data before committing.
+- **`infra/vps/`** holds the whole stack: Caddy (automatic TLS), n8n on
+  Postgres, and `brain-sync` as a one-shot image the host's cron invokes.
+  `bootstrap.sh` installs and configures but deliberately does not start.
+
 **Not built:**
-- No live Dify or n8n instance whatsoever — no VPS, no Docker, nothing
-  running. Zero, not "partial." Phase 4 work.
-- All three source-system syncs (Laravel, Lark, Freshdesk) are done. Real
-  knowledge base ingestion (Lark Docs / Google Drive SOPs) is the next
-  concrete build item — currently one fixture SOP only.
+- **No server exists**, so none of the above is running. Rupash must create
+  it; see `infra/vps/README.md`. The under-appreciated reason it matters:
+  the Laravel MySQL host whitelists IPs, so a stable IP is the only way that
+  sync ever runs unattended.
+- **The Lark sync cannot be scheduled anywhere**, VPS included.
+  `sync-lark.mjs` shells out to `npx lark-cli`, which authenticates as a
+  USER through interactive OAuth and caches the token in an OS keychain. A
+  container has neither. Fixing it means granting the app `base:*`,
+  releasing a version, and rewriting the Base fetch against
+  `tenant_access_token` — the Base API's pagination and field encoding
+  differ from lark-cli's ndjson export, so it is a rewrite, not a config
+  change. The cron entry exists, commented out, with the reason inline.
+- **`knowledge_documents` holds ONE fixture document.** The retrieval
+  endpoint, the ranking and the Dify wiring are finished and will answer
+  almost nothing until real SOPs are ingested. That is the largest remaining
+  gap and it is a content gap, not a code gap.
 - `type_of_projects` is now RESOLVED (migration 0013, `project_types`) —
   see below. `type_of_hosting` is still open and the client-dedup decision
   is still Rupash's to make (see the discovery/schema section above).
@@ -788,6 +848,10 @@ move to Lark/Freshdesk automation (Phase 4–5). Building AI actions (Phase
   run, in what order, the merge checkpoints and sync rules, and the
   non-negotiables (history never collapsed, never write back to a source)
 
+- `infra/vps/README.md` — the server: what runs there, why each piece cannot
+  be serverless, and the two things that must be true before first start
+- `docs/DIFY_SETUP.md` — wiring Dify to the Brain's own retrieval endpoint,
+  and the score_threshold that must be 0
 - `docs/ARCHITECTURE.md` — component map, request flow, deployment topology
 - `docs/DATA_MODEL.md` — table-by-table schema reference
 - `docs/PERMISSIONS.md` — risk tiers and audit contract
