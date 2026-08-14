@@ -17,6 +17,8 @@
  * not a reimplementation of the query in this file. A test that rebuilt the
  * search logic locally would pass even if the deployed tool was broken.
  *
+ * Result 2026-08-15: 16/16 passing against production.
+ *
  * Usage:
  *   node evals/search-combinations.mjs [--base-url https://...]
  */

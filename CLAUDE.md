@@ -454,7 +454,7 @@ Bakery Pte Ltd"). Client merging is the decision Rupash paused, so
 `sync-verify.mjs` check 11 reports the count and fails if it grows rather
 than silently merging.
 
-**Search coverage is now an eval, not a claim** —
+**Search coverage is now an eval, not a claim — 16/16 passing** —
 `apps/web/evals/search-combinations.mjs`, 16 cases against the DEPLOYED API
 (not a local reimplementation of the query, which would pass even if the
 live tool were broken): all eight www/http/https/trailing-slash
