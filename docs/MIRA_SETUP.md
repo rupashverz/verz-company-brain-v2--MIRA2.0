@@ -80,8 +80,19 @@ Request URL:
 https://verz-company-brain.vercel.app/api/integrations/lark/webhook
 ```
 
-Lark will immediately send a verification challenge. **It will fail** until
-step 5 — that's expected, since the endpoint doesn't yet know your token.
+Leave **Subscription mode** on *"Send notifications to developer's server"*
+(not "persistent connection" — that mode needs a process holding an open
+socket, which a serverless app cannot do).
+
+Click **Save**. It should verify immediately.
+
+> **If you see "Challenge code didn't get response"** — that was a real bug on
+> our side, fixed on 2026-08-15. Lark refuses to save the URL until the
+> challenge succeeds, and the endpoint used to require the verification token
+> before answering... which is on this same page, behind a Save that will not
+> complete. There was no order in which those two steps worked. The endpoint
+> now answers the challenge when no token is configured yet. Real events are
+> still rejected until the token is set, so nothing is left open.
 
 Then subscribe to: **`im.message.receive_v1`** (Message received).
 

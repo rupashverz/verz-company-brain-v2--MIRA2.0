@@ -73,9 +73,40 @@ export async function POST(req: NextRequest) {
   }
 
   // ---- URL verification handshake (one-time, when the URL is saved) -------
+  //
+  // THE BOOTSTRAP DEADLOCK, AND WHY THIS BRANCH IS DELIBERATELY LENIENT
+  //
+  // Requiring the token here creates a deadlock that cost Rupash an evening.
+  // Lark REFUSES TO SAVE the request URL until the challenge succeeds
+  // ("Challenge code didn't get response" in the console), so the URL cannot
+  // be configured before the token is deployed — and the token sits on the
+  // very page that will not save. There is no ordering of those two steps
+  // that works. The setup doc previously said "it will fail until step 5,
+  // that's expected", which was simply wrong.
+  //
+  // So when no token is configured yet, the challenge is answered anyway.
+  // This is not a hole. The handshake is Lark checking that the URL is live,
+  // not an authorisation decision: the payload carries a random string and
+  // the only capability granted is echoing it back. Someone pointing their
+  // own Lark app at this URL would gain nothing — their events arrive
+  // carrying THEIR verification token, and the check below rejects them.
+  //
+  // The security boundary is the event branch underneath, which fails closed:
+  // no token configured means every real event is rejected. So the worst case
+  // here is a bot that verifies and then answers nothing, which is visible
+  // and harmless — as opposed to a setup that cannot be completed at all.
   if (body.type === "url_verification") {
     const expected = process.env.LARK_VERIFICATION_TOKEN;
-    if (!expected || !(await safeCompare(body.token ?? "", expected))) {
+    if (!expected) {
+      console.warn(
+        "[lark/webhook] answered URL verification in bootstrap mode — LARK_VERIFICATION_TOKEN is not set. " +
+          "Real events are still rejected until it is. Set it and redeploy."
+      );
+      return NextResponse.json({ challenge: body.challenge });
+    }
+    // Once the token exists, it is checked — a challenge from a different app
+    // should not quietly pass.
+    if (!(await safeCompare(body.token ?? "", expected))) {
       return NextResponse.json({ error: "Invalid verification token" }, { status: 401 });
     }
     return NextResponse.json({ challenge: body.challenge });
