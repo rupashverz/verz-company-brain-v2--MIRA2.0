@@ -298,27 +298,47 @@ export async function executeBrainTool(
       const query = String(args.query ?? "").trim();
       if (!query) return { documents: [] };
 
-      // Two plain ilike queries instead of .or(`title.ilike.%${query}%,...`) —
-      // that raw-string filter syntax would let a query containing a comma or
-      // parenthesis change the filter's meaning, not just its match set.
-      const [{ data: byTitle }, { data: byContent }] = await Promise.all([
-        supabase
-          .from("knowledge_documents")
-          .select("id, doc_type, title, content, tags")
-          .ilike("title", `%${query}%`)
-          .limit(5),
-        supabase
-          .from("knowledge_documents")
-          .select("id, doc_type, title, content, tags")
-          .ilike("content", `%${query}%`)
-          .limit(5),
-      ]);
+      // Goes through the same search_knowledge() function as the Dify
+      // retrieval endpoint (migrations 0022-0024), deliberately: two callers
+      // ranking the same corpus differently is how one question starts
+      // getting two answers depending on which door it came in through.
+      //
+      // It replaced two `ilike '%query%'` scans, which returned matches in no
+      // particular order and — being substring matches — could not say which
+      // of them was actually more relevant. Full-text also handles the
+      // stemming those missed ("expiring" finding "expire").
+      const { data, error } = await supabase.rpc("search_knowledge", {
+        search_query: query,
+        match_count: 5,
+      });
 
-      const seen = new Map<string, unknown>();
-      for (const d of [...(byTitle ?? []), ...(byContent ?? [])]) {
-        seen.set((d as { id: string }).id, d);
+      if (error) {
+        console.error("[knowledge_search] failed", error);
+        return { error: "Knowledge search failed" };
       }
-      return { documents: Array.from(seen.values()) };
+
+      return {
+        documents: (data ?? []).map(
+          (d: {
+            document_id: string;
+            doc_type: string | null;
+            title: string;
+            content: string;
+            tags: string[] | null;
+            score: number;
+          }) => ({
+            id: d.document_id,
+            doc_type: d.doc_type,
+            title: d.title,
+            content: d.content,
+            tags: d.tags,
+            // Lexical relevance, not similarity — low absolute values are
+            // normal. Exposed so the reasoner can tell a strong match from a
+            // single incidental word hit.
+            relevance: Number(d.score.toFixed(4)),
+          })
+        ),
+      };
     }
 
     case "expiring_services": {

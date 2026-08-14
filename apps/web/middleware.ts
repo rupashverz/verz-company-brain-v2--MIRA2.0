@@ -12,6 +12,14 @@ import { hasValidServiceToken, isAllowedEmail } from "@/lib/auth";
  * secret, checked with lib/auth.ts's safeCompare. /api/brain/* additionally
  * accepts BRAIN_SERVICE_TOKEN for future machine callers (n8n, Dify) that
  * have no human session to present.
+ *
+ * /api/knowledge/retrieval is likewise not covered, and for a reason that
+ * is easy to get wrong: Dify's External Knowledge contract fixes the header
+ * as `Authorization: Bearer <key>`, which is not a header this middleware
+ * understands and not one it could be taught without weakening the session
+ * check. That route authenticates itself against DIFY_KNOWLEDGE_API_KEY with
+ * the same safeCompare, and denies everything when the variable is unset.
+ * Adding it to the matcher below would break Dify, not harden anything.
  */
 export async function middleware(request: NextRequest) {
   const { pathname } = request.nextUrl;
