@@ -21,3 +21,4 @@ apps/web/cleanup-needs-review.json
 /sync-freshdesk-review.json
 /cleanup-needs-review.json
 /apps/web/merge-clients-report.json
+/apps/web/split-clients-report.json

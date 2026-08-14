@@ -1,0 +1,333 @@
+#!/usr/bin/env node
+/**
+ * Split client records that bundle several unrelated companies.
+ *
+ * THE PROBLEM, confirmed by Rupash from the maintenance portal 2026-08-15
+ *
+ * Laravel's `client_name` is frequently a CONTACT PERSON, not a company:
+ * one portal screen showed "The Plastic & Aesthetic Practice Pte Ltd",
+ * "Taishio", "Sands Global", "Welcia Singapore" and "Aircold Pte Ltd" all
+ * filed under the single client name "Michelle". The real company name is
+ * in `project_name`.
+ *
+ * Because the sync used to resolve client identity on client_name, every
+ * row sharing a first name collapsed into one client. Measured on live
+ * data: 425 client records had absorbed 1,295 distinct companies between
+ * them; the worst single record held 22. Every bundle name is a person —
+ * Michelle, David, Daniel, Nicole, Alvin, Jason.
+ *
+ * sync-laravel.mjs no longer creates these (company name is now the
+ * identity key). This script repairs the records that already exist.
+ *
+ * WHAT IT DOES, per bundled client:
+ *   - groups that client's maintenance_plans by company (project_name)
+ *   - keeps the largest group on the original record and renames it to that
+ *     company, so existing links stay valid for the biggest slice
+ *   - creates one new client per other company and moves its plans,
+ *     websites and service_lines across
+ *   - copies the contact person onto every resulting client, because the
+ *     person genuinely is the contact for all of them — that is why they
+ *     were bundled in the first place
+ *   - records the old bundle name as an alias of the largest group, so a
+ *     search for "Michelle" still lands somewhere sensible, and so the
+ *     Laravel sync's alias step keeps resolving rows that predate the split
+ *
+ * WHAT IT REFUSES TO TOUCH:
+ *   - tickets. A ticket is linked by domain, and re-pointing thousands of
+ *     them is a separate job with its own verification; they stay on the
+ *     original record and are reported.
+ *   - companies whose plans have no usable project_name.
+ *
+ * Usage:
+ *   node scripts/split-bundled-clients.mjs           # dry run + report
+ *   node scripts/split-bundled-clients.mjs --apply
+ */
+
+import { readFileSync, writeFileSync } from "node:fs";
+import { createClient } from "@supabase/supabase-js";
+import { writeAuditLog } from "./audit-log.mjs";
+import { canonicalDomain } from "./canonical-domain.mjs";
+
+const REPORT_FILE = new URL("../split-clients-report.json", import.meta.url);
+
+function loadEnvLocal() {
+  const envPath = new URL("../.env.local", import.meta.url);
+  const env = {};
+  for (const line of readFileSync(envPath, "utf8").split("\n")) {
+    const m = line.match(/^([A-Z_]+)=(.*)$/);
+    if (m) env[m[1]] = m[2].trim();
+  }
+  return env;
+}
+
+async function fetchAll(supabase, table, columns) {
+  const PAGE = 1000;
+  const all = [];
+  for (let from = 0; ; from += PAGE) {
+    const { data, error } = await supabase.from(table).select(columns).range(from, from + PAGE - 1);
+    if (error) throw new Error(`reading ${table}: ${error.message}`);
+    all.push(...data);
+    if (data.length < PAGE) break;
+  }
+  return all;
+}
+
+const cleanName = (s) =>
+  String(s ?? "").replace(/\[([^\]]*)\]\([^)]*\)/g, "$1").replace(/\s+/g, " ").trim();
+
+// Second-level domains that are really part of the suffix, so the
+// registrable name is one label further left. Not the full Public Suffix
+// List — just the ones that actually occur in Verz's Singapore/SEA client
+// base, which is all this needs to get right.
+const SLD = new Set(["com", "edu", "org", "net", "gov", "co", "ac", "biz", "edu", "or", "ne"]);
+
+/**
+ * The company-level domain: math.nus.edu.sg -> nus.edu.sg.
+ *
+ * Grouping on the full hostname over-splits. One client record held ten
+ * plans for math / physics / chemistry / pharmacy .nus.edu.sg — ten
+ * departments of ONE university, which the hostname rule would have turned
+ * into ten separate clients. Meanwhile the genuine bundles are unaffected:
+ * Michelle's companies sit on ampersand-studio.com, seiko-mfg.sg,
+ * sandsglobal.com.sg, welcia.com.sg — already distinct at this level.
+ */
+function registrableDomain(raw) {
+  const host = canonicalDomain(raw);
+  if (!host) return null;
+  const parts = host.split(".");
+  if (parts.length <= 2) return host;
+  const last2 = parts.slice(-2);
+  return SLD.has(last2[0]) ? parts.slice(-3).join(".") : last2.join(".");
+}
+
+async function main() {
+  const apply = process.argv.includes("--apply");
+  const env = loadEnvLocal();
+  const supabase = createClient(env.NEXT_PUBLIC_SUPABASE_URL, env.SUPABASE_SERVICE_ROLE_KEY, {
+    auth: { persistSession: false, autoRefreshToken: false },
+    global: { fetch: (url, init) => fetch(url, { ...init, cache: "no-store" }) },
+  });
+
+  console.log("Reading current state...");
+  const [clients, plans, websites, lines, contacts, tickets] = await Promise.all([
+    fetchAll(supabase, "clients", "id, name, status, notes"),
+    fetchAll(supabase, "maintenance_plans", "id, client_id, website_id, project_name, project_url"),
+    fetchAll(supabase, "websites", "id, client_id, domain, primary_url"),
+    fetchAll(supabase, "service_lines", "id, client_id, website_id"),
+    fetchAll(supabase, "contacts", "id, client_id, full_name, email, phone, role, is_primary"),
+    fetchAll(supabase, "tickets", "id, client_id"),
+  ]);
+  const clientById = new Map(clients.map((c) => [c.id, c]));
+  console.log(`  ${clients.length} clients, ${plans.length} maintenance_plans`);
+
+  // Group each client's plans by company name.
+  const plansByClient = new Map();
+  for (const p of plans) {
+    if (!p.client_id) continue;
+    if (!plansByClient.has(p.client_id)) plansByClient.set(p.client_id, []);
+    plansByClient.get(p.client_id).push(p);
+  }
+
+  // GROUP BY DOMAIN, NOT BY project_name.
+  //
+  // project_name is the company for most rows, but for some clients it is a
+  // per-project or per-department label: one record held "NUS - Maths -
+  // 17.07.2020", "NUS - Physics", "NUS CIRC", "NUS RSU" and so on. Grouping
+  // on the name would have shattered that single university into 22 clients.
+  // The domain is the reliable company boundary — every NUS project shares
+  // nus.edu.sg, while Michelle's companies each have their own domain — so
+  // group on the canonical domain and fall back to project_name only when a
+  // row has no usable url at all.
+  const bundles = [];
+  for (const [clientId, clientPlans] of plansByClient) {
+    const byCompany = new Map();
+    let unnamed = 0;
+    for (const p of clientPlans) {
+      const company = cleanName(p.project_name);
+      const domain = registrableDomain(p.project_url);
+      if (!company && !domain) {
+        unnamed++;
+        continue;
+      }
+      const key = domain ?? `name:${company.toLowerCase()}`;
+      if (!byCompany.has(key)) {
+        byCompany.set(key, { company: company || domain, domain: domain ?? null, plans: [] });
+      }
+      const g = byCompany.get(key);
+      g.plans.push(p);
+      // Prefer a real company name over a bare domain as the label.
+      if (!g.company && company) g.company = company;
+    }
+    if (byCompany.size < 2) continue;
+
+    // Only split out groups that have a real DOMAIN. A group keyed on
+    // project_name alone is not trustworthy evidence of a separate company:
+    // one record's plans read "NUS - Maths - 17.07.2020", "NUS - Physics",
+    // "NUS - Chemistry" — ten separate names, no urls, and obviously one
+    // university. Those stay put and are reported, rather than being
+    // shattered into ten clients on the strength of a label.
+    const all = [...byCompany.values()].sort((a, b) => b.plans.length - a.plans.length);
+    const domainGroups = all.filter((g) => g.domain);
+    const nameOnlyGroups = all.filter((g) => !g.domain);
+    if (domainGroups.length < 2) continue;
+
+    bundles.push({
+      clientId,
+      clientName: clientById.get(clientId)?.name ?? "(missing)",
+      groups: domainGroups,
+      nameOnlyGroups: nameOnlyGroups.map((g) => ({ company: g.company, plans: g.plans.length })),
+      unnamedPlans: unnamed,
+    });
+  }
+
+  bundles.sort((a, b) => b.groups.length - a.groups.length);
+
+  const websitesByClient = new Map();
+  for (const w of websites) {
+    if (!w.client_id) continue;
+    if (!websitesByClient.has(w.client_id)) websitesByClient.set(w.client_id, []);
+    websitesByClient.get(w.client_id).push(w);
+  }
+  const linesByWebsite = new Map();
+  for (const l of lines) {
+    if (!l.website_id) continue;
+    if (!linesByWebsite.has(l.website_id)) linesByWebsite.set(l.website_id, []);
+    linesByWebsite.get(l.website_id).push(l);
+  }
+  const ticketCount = new Map();
+  for (const t of tickets) if (t.client_id) ticketCount.set(t.client_id, (ticketCount.get(t.client_id) ?? 0) + 1);
+
+  const totalNewClients = bundles.reduce((n, b) => n + b.groups.length - 1, 0);
+  console.log(`\n  ${bundles.length} bundled client records`);
+  console.log(`  ${bundles.reduce((n, b) => n + b.groups.length, 0)} companies inside them`);
+  console.log(`  ${totalNewClients} new client records would be created`);
+  console.log(`  ${bundles.reduce((n, b) => n + (ticketCount.get(b.clientId) ?? 0), 0)} tickets stay on the original record (not re-pointed)`);
+
+  const report = bundles.map((b) => ({
+    client: b.clientName,
+    clientId: b.clientId,
+    tickets: ticketCount.get(b.clientId) ?? 0,
+    unnamedPlans: b.unnamedPlans,
+    keepsName: b.groups[0].company,
+    splitsInto: b.groups.map((g) => ({ company: g.company, domain: g.domain, plans: g.plans.length })),
+    leftOnOriginalNoDomain: b.nameOnlyGroups,
+  }));
+  writeFileSync(REPORT_FILE, JSON.stringify(report, null, 2));
+  console.log(`  report written to apps/web/split-clients-report.json`);
+
+  console.log("\nWorst 10 bundles:");
+  for (const b of bundles.slice(0, 10)) {
+    console.log(`  "${b.clientName}" -> ${b.groups.length} companies: ${b.groups.slice(0, 5).map((g) => g.company).join(", ")}${b.groups.length > 5 ? ", …" : ""}`);
+  }
+
+  if (!apply) {
+    console.log("\nDry run — nothing written. Re-run with --apply to split.");
+    return;
+  }
+
+  console.log("\nApplying splits...");
+  let created = 0;
+  let movedPlans = 0;
+  let movedWebsites = 0;
+  let movedLines = 0;
+
+  for (const b of bundles) {
+    const [keep, ...rest] = b.groups;
+    const original = clientById.get(b.clientId);
+    const originalName = original?.name ?? "";
+    const originalContacts = contacts.filter((c) => c.client_id === b.clientId);
+    const clientWebsites = websitesByClient.get(b.clientId) ?? [];
+
+    for (const group of rest) {
+      const { data: newClient, error: cErr } = await supabase
+        .from("clients")
+        .insert({
+          name: group.company,
+          status: original?.status ?? "active",
+          notes: `Split from the bundled client record "${originalName}" on 2026-08-15. Laravel filed several companies under that one contact name; see split-bundled-clients.mjs.`,
+        })
+        .select("id")
+        .single();
+      if (cErr) throw new Error(`creating client "${group.company}": ${cErr.message}`);
+      created++;
+
+      const planIds = group.plans.map((p) => p.id);
+      const { error: pErr } = await supabase.from("maintenance_plans").update({ client_id: newClient.id }).in("id", planIds);
+      if (pErr) throw new Error(`moving plans to "${group.company}": ${pErr.message}`);
+      movedPlans += planIds.length;
+
+      // Move the websites these plans point at, and any service_lines on them.
+      const websiteIds = [...new Set(group.plans.map((p) => p.website_id).filter(Boolean))];
+      const ownWebsiteIds = websiteIds.filter((id) => clientWebsites.some((w) => w.id === id));
+      if (ownWebsiteIds.length) {
+        const { error: wErr } = await supabase.from("websites").update({ client_id: newClient.id }).in("id", ownWebsiteIds);
+        if (wErr) throw new Error(`moving websites to "${group.company}": ${wErr.message}`);
+        movedWebsites += ownWebsiteIds.length;
+
+        const lineIds = ownWebsiteIds.flatMap((id) => (linesByWebsite.get(id) ?? []).map((l) => l.id));
+        if (lineIds.length) {
+          const { error: lErr } = await supabase.from("service_lines").update({ client_id: newClient.id }).in("id", lineIds);
+          if (lErr) throw new Error(`moving service_lines to "${group.company}": ${lErr.message}`);
+          movedLines += lineIds.length;
+        }
+      }
+
+      // The contact person is the contact for every company in the bundle —
+      // that is precisely why Laravel filed them together — so copy rather
+      // than move.
+      for (const c of originalContacts) {
+        const { error: ctErr } = await supabase.from("contacts").insert({
+          client_id: newClient.id,
+          full_name: c.full_name,
+          email: c.email,
+          phone: c.phone,
+          role: c.role,
+          is_primary: c.is_primary,
+        });
+        if (ctErr) throw new Error(`copying contact to "${group.company}": ${ctErr.message}`);
+      }
+    }
+
+    // Rename the original to the company it keeps, and remember the old
+    // bundle name so searches and the sync's alias step still resolve it.
+    if (originalName && cleanName(originalName).toLowerCase() !== keep.company.toLowerCase()) {
+      const { error: rErr } = await supabase.from("clients").update({ name: keep.company }).eq("id", b.clientId);
+      if (rErr) throw new Error(`renaming ${b.clientId}: ${rErr.message}`);
+
+      const alias = cleanName(originalName).toLowerCase();
+      const { data: ex } = await supabase.from("client_aliases").select("client_id").eq("alias", alias).maybeSingle();
+      if (!ex) {
+        await supabase.from("client_aliases").insert({
+          alias,
+          client_id: b.clientId,
+          source: "split-bundled-clients",
+          note: `former bundled record holding ${b.groups.length} companies; renamed to its largest, "${keep.company}"`,
+        });
+      }
+    }
+
+    if (created % 50 === 0 && created) console.log(`  created ${created}/${totalNewClients}`);
+  }
+
+  console.log(`\nDone. ${created} clients created, ${movedPlans} plans / ${movedWebsites} websites / ${movedLines} service_lines moved.`);
+
+  await writeAuditLog(supabase, {
+    actorType: "system",
+    actorId: "split-bundled-clients.mjs",
+    entityTable: "clients,maintenance_plans,websites,service_lines,contacts",
+    action: "update",
+    metadata: {
+      reason: "Laravel filed several companies under one contact person's name; split into one client per company",
+      bundlesSplit: bundles.length,
+      clientsCreated: created,
+      plansMoved: movedPlans,
+      websitesMoved: movedWebsites,
+      serviceLinesMoved: movedLines,
+    },
+  });
+}
+
+main().catch((err) => {
+  console.error("SPLIT FAILED:", err);
+  process.exit(1);
+});

@@ -165,7 +165,31 @@ async function main() {
 
   for (const row of rows) {
     const urlKey = normalizeUrl(row.project_url);
-    const nameKey = normalizeName(row.client_name)?.toLowerCase() ?? null;
+
+    // A CLIENT IS A COMPANY, NOT A CONTACT PERSON.
+    //
+    // Laravel's `client_name` is very often a contact's first name —
+    // "Michelle", "David", "Alvin" — while `project_name` holds the actual
+    // company ("Sands Global", "Welcia Singapore", "Acez Sensing Pte Ltd").
+    // Rupash confirmed this from the maintenance portal on 2026-08-15:
+    // one screen showed six different companies all filed under the single
+    // client name "Michelle".
+    //
+    // Resolving identity on client_name therefore fuses unrelated companies
+    // into one record, because every row sharing a first name matches the
+    // same client. Measured on live data before this fix: 425 client rows
+    // had swallowed 1,295 distinct companies between them, the worst single
+    // record holding 22. That is the same root cause as the earlier
+    // "Ace"/"Vic" problem, just at scale.
+    //
+    // So the company name is the identity key, and the person becomes a
+    // CONTACT on that client (captured below via clientEmailByClientKey).
+    // client_name is only used as a last resort, when there is no company
+    // name and no url to go on at all.
+    const companyName = normalizeName(row.project_name);
+    const personName = normalizeName(row.client_name);
+    const nameKey = (companyName ?? personName)?.toLowerCase() ?? null;
+    const identityIsCompany = Boolean(companyName);
 
     let clientId = null;
     let websiteId = null;
@@ -199,7 +223,11 @@ async function main() {
       const candidates = clientsByName.get(nameKey) ?? [];
       const pendingMatch = newClients.get(nameKey);
       const totalCandidates = candidates.length + (pendingMatch ? 1 : 0);
-      if (totalCandidates === 1) {
+      if (totalCandidates === 1 && identityIsCompany) {
+        // Only match on a COMPANY name. Matching on a person's name is what
+        // built the 425 bundle records — two rows sharing the contact
+        // "Michelle" are not the same client, they are two companies that
+        // happen to share an account manager or a contact person.
         const match = pendingMatch ?? candidates[0];
         clientId = match.id ?? match.tempId;
         resolvedVia = "name";
@@ -207,10 +235,22 @@ async function main() {
         ambiguousName = true;
         needsReview.push({
           maintenance_id: row.id,
-          reason: "ambiguous client_name match",
+          reason: "ambiguous company-name match",
+          company_name: row.project_name,
           client_name: row.client_name,
           project_url: row.project_url,
           candidate_count: totalCandidates,
+        });
+      } else if (totalCandidates === 1 && !identityIsCompany) {
+        // A person-name-only row that matches an existing client. Refuse to
+        // attach it — that is exactly how unrelated companies got fused —
+        // and report it instead.
+        ambiguousName = true;
+        needsReview.push({
+          maintenance_id: row.id,
+          reason: "row has no company name (project_name empty); refusing to attach it to a client by contact name alone",
+          client_name: row.client_name,
+          project_url: row.project_url,
         });
       }
     }
@@ -230,7 +270,11 @@ async function main() {
       if (!pending) {
         pending = {
           tempId: `new:${newClients.size}`,
-          name: row.client_name?.trim() || row.project_name?.trim() || `Unknown (${row.project_url || "no url"})`,
+          // COMPANY first, person only as a last resort — the reverse of
+          // what this used to do. Naming a client after the contact is
+          // what produced records like "Michelle" holding 15 unrelated
+          // companies. The person is still captured, as a contact.
+          name: companyName || personName || `Unknown (${row.project_url || "no url"})`,
           status: "active",
         };
         newClients.set(key, pending);
