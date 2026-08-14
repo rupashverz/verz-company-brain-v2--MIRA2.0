@@ -51,18 +51,28 @@ end to end.
   real client data is synced in** — see `docs/SETUP_CLI.md` "On deploying
   before the auth layer exists" for the rule. Do not run the Lark or Laravel
   importer against this deployment until that's built.
-- **⚠️ GitHub→Vercel auto-deploy is wired but not functional yet.**
-  `vercel git connect` linked the two on Vercel's side, but the Vercel GitHub
-  App was never granted access to this repo on GitHub's side — confirmed via
-  `gh api repos/rupashverz/verz-company-brain/hooks` returning `[]` (zero
-  webhooks) and the commit status showing `"description":"Deployment was
-  blocked"`. Fix (human step, GitHub won't let a token do this): GitHub →
-  Settings → Applications → Installed GitHub Apps → Vercel → Configure →
-  add `verz-company-brain` under Repository access. Until then, deploys only
-  happen via manual `vercel deploy --prod` from this machine. Root Directory
-  is correctly set to `apps/web` (was wrongly `.` right after `vercel link`;
-  fixed via `vercel project update --root-directory apps/web` before this
-  bit anyone).
+- **✅ GitHub→Vercel auto-deploy is live and confirmed**, as of commit
+  `957a045`. Two separate problems, both fixed:
+  1. The Vercel GitHub App had no access to this (brand-new) repo — fixed by
+     Rupash under GitHub → Settings → Applications → Installed GitHub Apps →
+     Vercel → Configure → Repository access. (Note: `gh api .../hooks`
+     returning `[]` is **not** a reliable diagnostic for this — GitHub Apps
+     don't populate classic per-repo webhooks at all, so that check proves
+     nothing either way. Use the commit status instead:
+     `gh api repos/.../commits/<sha>/status`.)
+  2. Separately, Vercel refused to trust the commit author:
+     `"description":"GitHub couldn't verify an account for the commit."` The
+     repo's git config had `user.email` set to `aseem@verzdesign.com` early
+     in the session — not a verified email on the `rupashverz` GitHub
+     account. Fixed by setting `user.email`/`user.name` to GitHub's own
+     `{numeric_id}+rupashverz@users.noreply.github.com` address, which is
+     always pre-verified for that exact account. Every commit from `957a045`
+     onward carries this. If a fresh clone/session ever resets local git
+     config, redo this before assuming a future deploy failure is
+     App-access-related again — check the commit author first.
+  Root Directory is correctly set to `apps/web` (was wrongly `.` right after
+  `vercel link`, which only mattered for CLI-triggered deploys; fixed via
+  `vercel project update --root-directory apps/web`).
 
 **Schema corrected against real sources, not the original guesses:**
 - `0001_core_entities.sql` — `maintenance_plans` rewritten against Laravel's
