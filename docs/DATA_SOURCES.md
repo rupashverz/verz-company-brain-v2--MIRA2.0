@@ -69,16 +69,83 @@ with either.
   satisfaction survey tool. Potentially useful for client-360 context later,
   not urgent now.
 
+### `maintenance_types` — the real lookup, confirmed 2026-08-14
+
+`SELECT * FROM maintenance_types` — 25 rows. `plan_type` in `maintenance_plans`
+stores the resolved title (denormalized); `laravel_type_id` keeps the source
+id so the mapping survives a Laravel-side rename and stays traceable.
+
+| id | title |
+|---|---|
+| 7 | Website Maintenance (Free) |
+| 8 | Annual Renewal Warranty (AWR) |
+| 9 | Search Engine Optimization (SEO) |
+| 10 | Search Engine Marketing (SEM) |
+| 11 | Social Media Marketing (SMM) |
+| 12 | Service Credits (SC) |
+| 13 | Website Maintenance (Gold) |
+| 14 | Website Maintenance (Platinum) |
+| 15 | Shopify Maintenance (Turquoise) |
+| 16 | Shopify Maintenance (Diamond) |
+| 17 | Custom Maintenance |
+| 18 | Custom Service Credits (CSC) |
+| 19 | Shopify Maintenance (Plus) |
+| 20 | Others |
+| 21 | WP Maintenance (Basic) |
+| 22 | WP Maintenance (Optimize) |
+| 23 | WP Maintenance (Compliance) |
+| 24 | WP Maintenance (Secure) |
+| 26 | Trigger Acceptance *(sic — internal marker, likely not a real plan a client is sold)* |
+| 27 | Shopify Guarantee (3-month) |
+| 28 | Shopify Maintenance (Lite) |
+| 29 | Shopify Maintenance (Core) |
+| 30 | Shopify Maintenance (Pro) |
+
+### `status` is a numeric code, not free text — corrected in `0006`
+
+`maintenances.status` is `tinyint`. `0001` originally declared the Brain's
+column as `status text`, which was wrong — caught after actually seeing
+sample rows, where every "Ongoing"-looking record consistently shows `2`.
+Renamed to `status_raw int` in `supabase/migrations/0006_maintenance_plan_corrections.sql`
+(needed as a real migration, not an in-place edit, since `0001` was already
+applied to the live project by the time this was caught). One observed value
+is not a confirmed mapping — do not assume 1/2/3 = draft/ongoing/closed
+without checking `SELECT DISTINCT status FROM maintenances` against the UI's
+own status labels.
+
+### Client identity resolution — email alone is not enough
+
+Real sample rows (id 1–25, an early bulk-imported batch) show `client_name`
+and `client_email` **frequently `NULL`**, while `project_name` and
+`project_url` are populated on nearly every row. Confirmed by Rupash: **in
+practice, Verz staff look maintenance records up by domain name, company
+name, or client name — not email.**
+
+This changes the sync design from what was assumed earlier: matching
+`contacts.email` cannot be the primary resolution path, since a large
+fraction of historical rows have no email to match on at all.
+`websites.primary_url` (matched against `maintenances.project_url`) is the
+more reliably populated key and should be tried first, with `client_name`
+text matching as a fallback and `client_email` as a bonus signal when
+present, not the primary key. The flagged-for-review queue for ambiguous
+matches (same pattern as the `service_lines` unmatched-rows queue) still
+applies — this changes which signal is tried first, not the review-don't-
+silently-merge principle.
+
 ### Open questions before writing the sync migration
 
 1. What do `type_of_hosting` and `type_of_projects` integer values map to?
-   Either the Laravel codebase's enum/config source, or
-   `SELECT DISTINCT type_of_hosting, type_of_projects FROM maintenances;`
-   cross-referenced against the UI's dropdown option lists.
-2. How should the Brain deduplicate client identity across `maintenances` rows
-   that share an email vs. rows that are the same real client with a typo'd or
-   different email? A flagged-for-review queue, same pattern as the
-   `service_lines` unmatched-rows queue, is the default unless told otherwise.
+   `SELECT DISTINCT type_of_hosting, type_of_projects FROM maintenances`
+   was run — 43 distinct pairs came back, but as **bare integers with no
+   accompanying labels**, and no lookup table exists anywhere in this
+   database for either column (confirmed against the full table list). The
+   only way to resolve this is the Laravel codebase's enum/config source
+   (likely a PHP array or enum class, not a migration or seeder). Storing as
+   `hosting_type_raw`/`project_type_raw` (plain int) until then — not guessed
+   at, not blocking anything.
+2. Full confirmation of the `status` numeric scheme (see above) —
+   `SELECT DISTINCT status FROM maintenances` cross-referenced against the
+   UI's status labels.
 
 | Data | Source | Authority |
 |---|---|---|

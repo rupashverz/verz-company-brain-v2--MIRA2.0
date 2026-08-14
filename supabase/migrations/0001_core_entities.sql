@@ -167,7 +167,13 @@ create table if not exists maintenance_plans (
   website_id uuid references websites(id) on delete set null,
 
   -- maintenances.type, FK to Laravel's maintenance_types (title/color).
-  -- "WP Maintenance (Basic)", "Shopify Maintenance (Turquoise)" etc.
+  -- Confirmed 2026-08-14 via SELECT * FROM maintenance_types — 25 real rows,
+  -- e.g. 21 -> "WP Maintenance (Basic)", 15 -> "Shopify Maintenance
+  -- (Turquoise)", 12 -> "Service Credits (SC)". Full list in
+  -- docs/DATA_SOURCES.md. plan_type stores the resolved title (denormalized,
+  -- same pattern as pm_name below); laravel_type_id keeps the source id so
+  -- the resolution is traceable and survives a title rename in Laravel.
+  laravel_type_id int,
   plan_type text,
 
   project_name text,
@@ -216,7 +222,13 @@ create table if not exists maintenance_plans (
   -- field, not something to treat as complete history.
   maintenance_history text,
 
-  status text,
+  -- maintenances.status is `tinyint` in Laravel — a numeric code, not free
+  -- text, same situation as hosting_type_raw/project_type_raw above. Sample
+  -- rows consistently show 2 for what the UI displays as "Ongoing", but that
+  -- is one observed value, not a confirmed full mapping — do not assume a
+  -- 1/2/3 = draft/ongoing/closed scheme without checking DISTINCT values
+  -- against the UI's own status labels first.
+  status_raw int,
   remarks text,
 
   created_at timestamptz not null default now(),

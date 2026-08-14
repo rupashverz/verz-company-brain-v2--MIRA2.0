@@ -55,18 +55,23 @@ begin
   -- pm_id here is a bigint (Laravel's own user id), deliberately NOT v_pm_id
   -- (the Brain's employees.id uuid) — those are two different identifier
   -- spaces until the employees sync resolves one to the other.
+  -- plan_type/laravel_type_id use a real row from maintenance_types
+  -- (id 21, "WP Maintenance (Basic)"), confirmed 2026-08-14. status_raw uses
+  -- 2, the value observed on "Ongoing" rows in the sample data Rupash pulled
+  -- — one observed value, not a confirmed full mapping, see the column
+  -- comment in 0001.
   if not exists (select 1 from maintenance_plans where id = v_maint_id) then
     insert into maintenance_plans (
-      id, client_id, website_id, plan_type, project_name, project_url,
+      id, client_id, website_id, laravel_type_id, plan_type, project_name, project_url,
       start_date, end_date, man_hours, total_man_hours, used_man_hours, bal_man_hours,
       pm_id, pm_name, alert_30_days_before, alert_on_expiry_date,
-      client_email_alerts_enabled, status, maintenance_history
+      client_email_alerts_enabled, status_raw, maintenance_history
     )
     values (
-      v_maint_id, v_client_id, v_website_id, 'WP Maintenance (Standard)', 'ABC Corporate Site', 'https://abc.com',
+      v_maint_id, v_client_id, v_website_id, 21, 'WP Maintenance (Basic)', 'ABC Corporate Site', 'https://abc.com',
       current_date - interval '200 days', current_date + interval '45 days', 10, 10, 4, 6,
       101, 'Priya Menon', true, true,
-      true, 'Ongoing', 'See tickets #12345, #12410'
+      true, 2, 'See tickets #12345, #12410'
     );
   end if;
 
