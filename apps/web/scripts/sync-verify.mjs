@@ -70,7 +70,7 @@ export async function verifySync(supabase, { verbose = true } = {}) {
     fetchAll(supabase, "clients", "id, name"),
     fetchAll(supabase, "websites", "id, client_id, primary_url, domain"),
     fetchAll(supabase, "contacts", "id, client_id, email"),
-    fetchAll(supabase, "maintenance_plans", "id, client_id, website_id, project_url, plan_type, laravel_type_id, laravel_maintenance_id, project_type_raw"),
+    fetchAll(supabase, "maintenance_plans", "id, client_id, website_id, project_url, plan_type, laravel_type_id, laravel_maintenance_id, project_type_raw, hosting_type_raw"),
     fetchAll(supabase, "service_lines", "id, client_id, website_id, lark_record_id, domain_linked, domain_from_description"),
     fetchAll(supabase, "tickets", "id, client_id"),
     fetchAll(supabase, "maintenance_types", "id, title"),
@@ -280,6 +280,24 @@ export async function verifySync(supabase, { verbose = true } = {}) {
     unmappedProjectTypes.length
       ? `unmapped values: ${unmappedProjectTypes.join(", ")} — Laravel likely added a project type; add it to project_types`
       : `all values 1-${Math.max(...knownProjectTypes)} mapped`
+  );
+
+  // Same for hosting. These labels came from Rupash reading Laravel's portal
+  // by hand (migration 0015) — they cannot be re-derived, so a new Laravel
+  // hosting type would otherwise sit in the data as an unexplained integer
+  // and the reasoner would quietly report a client's hosting as unknown.
+  const { data: hostingTypes, error: htError } = await supabase.from("hosting_types").select("id");
+  if (htError) throw new Error(`reading hosting_types: ${htError.message}`);
+  const knownHostingTypes = new Set((hostingTypes ?? []).map((t) => t.id));
+  const unmappedHostingTypes = [
+    ...new Set(plans.filter((p) => p.hosting_type_raw != null && !knownHostingTypes.has(p.hosting_type_raw)).map((p) => p.hosting_type_raw)),
+  ];
+  check(
+    "every hosting_type_raw has a label in hosting_types",
+    unmappedHostingTypes.length === 0,
+    unmappedHostingTypes.length
+      ? `unmapped values: ${unmappedHostingTypes.join(", ")} — Laravel added a hosting type; look it up in the portal and add it to hosting_types`
+      : `all ${knownHostingTypes.size} values in use are mapped`
   );
 
   // 13. RENEWAL HISTORY IS NEVER COLLAPSED. Rupash's concern, verbatim:

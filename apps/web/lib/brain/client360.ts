@@ -45,7 +45,7 @@ export async function getClient360(supabase: SupabaseClient, id: string) {
       .limit(5),
   ]);
 
-  const [{ data: serviceLines }, { data: projectTypes }] = await Promise.all([
+  const [{ data: serviceLines }, { data: projectTypes }, { data: hostingTypes }] = await Promise.all([
     supabase
       .from("service_lines")
       .select("*")
@@ -58,8 +58,10 @@ export async function getClient360(supabase: SupabaseClient, id: string) {
     // can only auto-embed across a real FK. Seven rows, so the extra round
     // trip costs nothing.
     supabase.from("project_types").select("id, title"),
+    supabase.from("hosting_types").select("id, title, provider, is_verz_hosting"),
   ]);
   const projectTypeById = new Map((projectTypes ?? []).map((t) => [t.id, t.title]));
+  const hostingTypeById = new Map((hostingTypes ?? []).map((t) => [t.id, t]));
 
   const lines = serviceLines ?? [];
   const byType = (t: string) => lines.filter((l) => l.line_type === t);
@@ -76,10 +78,17 @@ export async function getClient360(supabase: SupabaseClient, id: string) {
     return {
       ...rest,
       plan_type: type?.title ?? rest.plan_type,
-      // Readable label alongside the raw int, so the reasoner can say
-      // "Shopify" instead of "3". hosting_type_raw has no equivalent yet —
-      // its labels are still unknown (see migration 0013's header).
+      // Readable labels alongside the raw ints, so the reasoner can say
+      // "Shopify" and "Business 40 (GCE)" rather than "3" and "4".
       project_type: rest.project_type_raw != null ? projectTypeById.get(rest.project_type_raw) ?? null : null,
+      hosting_type: rest.hosting_type_raw != null ? hostingTypeById.get(rest.hosting_type_raw)?.title ?? null : null,
+      hosting_provider: rest.hosting_type_raw != null ? hostingTypeById.get(rest.hosting_type_raw)?.provider ?? null : null,
+      // Several hosting values mean "we do NOT host this" — Client's Own
+      // Hosting, Not Available, No Hosting Records. Surfacing that as a
+      // boolean stops the reasoner reading those as a hosting plan Verz
+      // needs to renew.
+      hosted_by_verz:
+        rest.hosting_type_raw != null ? hostingTypeById.get(rest.hosting_type_raw)?.is_verz_hosting ?? null : null,
     };
   });
 
