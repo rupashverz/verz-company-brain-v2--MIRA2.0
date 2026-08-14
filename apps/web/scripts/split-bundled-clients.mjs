@@ -168,7 +168,27 @@ async function main() {
     // shattered into ten clients on the strength of a label.
     const all = [...byCompany.values()].sort((a, b) => b.plans.length - a.plans.length);
     const domainGroups = all.filter((g) => g.domain);
-    const nameOnlyGroups = all.filter((g) => !g.domain);
+    let nameOnlyGroups = all.filter((g) => !g.domain);
+
+    // HISTORY MUST NOT BE TORN IN HALF. Older maintenance rows sometimes
+    // have no project_url while the same company's newer rows do. Splitting
+    // on domain alone would move this year's record to a new client and
+    // strand last year's on the original — destroying exactly the renewal
+    // history Rupash asked to protect ("should not merge else will lose the
+    // history of how many years they are renewing with us"). So a
+    // name-only group is folded into the domain group carrying the same
+    // company name, and its plans travel with it.
+    const remainingNameOnly = [];
+    for (const g of nameOnlyGroups) {
+      const match = domainGroups.find(
+        (d) => cleanName(d.company).toLowerCase() === cleanName(g.company).toLowerCase()
+      );
+      if (match) match.plans.push(...g.plans);
+      else remainingNameOnly.push(g);
+    }
+    nameOnlyGroups = remainingNameOnly;
+    domainGroups.sort((x, y) => y.plans.length - x.plans.length);
+
     if (domainGroups.length < 2) continue;
 
     bundles.push({

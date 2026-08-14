@@ -48,6 +48,7 @@ import { readFileSync, writeFileSync } from "node:fs";
 import { createClient } from "@supabase/supabase-js";
 import { writeAuditLog } from "./audit-log.mjs";
 import { canonicalDomain } from "./canonical-domain.mjs";
+import { evaluateMerge } from "./merge-rules.mjs";
 
 const REPORT_FILE = new URL("../merge-clients-report.json", import.meta.url);
 
@@ -326,45 +327,29 @@ async function main() {
     const sharedDomains = [...new Set(componentPairs.flatMap((p) => [...p.domains]))];
     const evidenceVia = [...new Set(componentPairs.flatMap((p) => [...p.via]))];
 
+    // Every decision goes through the shared rulebook in merge-rules.mjs —
+    // CP1 name-alone-never-enough, CP2 different-companies-are-different-
+    // clients, CP4 no-transitive-chaining, CP5 never-fuse-two-data-holding-
+    // records, CP6 org-vs-org-needs-a-second-signal. Keeping the ladder in
+    // one module means the rules can't drift between this script and
+    // anything else that merges.
+    const ordered = [...memberInfo].sort((x, y) => nameScore(y.name, sharedDomains) - nameScore(x.name, sharedDomains));
+    const [candSurvivor, candVictim] = ordered;
+    const asSide = (m) => ({
+      id: m.id,
+      name: m.name,
+      domains: m.domains,
+      companies: m.larkCompanies,
+      emailDomains: [...(emailDomainsByClient.get(m.id) ?? [])],
+      hasData: counts(m.id).plans + counts(m.id).lines + counts(m.id).tickets > 0,
+    });
+
     const reasons = [];
-    if (ids.length > 2) {
-      reasons.push(`component has ${ids.length} clients, not a simple pair — transitive chaining risk`);
-    }
-    if (allLarkCompanies.size > 1) {
-      reasons.push(`component spans ${allLarkCompanies.size} different Lark company names: ${[...allLarkCompanies].slice(0, 4).join(" | ")}`);
-    }
-    if (sharedDomains.length === 0) {
-      reasons.push("no domain is actually shared between members");
-    }
-
-    // Last guard, applied only to otherwise-clean pairs. A shared domain
-    // between a COMPANY and a PERSON'S NAME is unambiguous — Laravel simply
-    // stored the contact instead of the firm. A shared domain between two
-    // DIFFERENT COMPANY names is not: it can equally mean a vendor, parent,
-    // or agency relationship where both legitimately touch one site. So if
-    // there is no second signal (a shared contact email domain) and the two
-    // names have no word in common, and the discarded side reads as an
-    // organisation rather than a person, hold it for a human.
-    // This is what separates "X Diamond Capital <- Ms. Kang Xu" (merge) from
-    // "Dr. Mortgage <- OneStop Professional Consultancy" (ask).
-    if (reasons.length === 0 && ids.length === 2) {
-      const ORG_WORD = /\b(team|group|consultancy|consulting|services|solutions|technolog\w*|holdings|enterprise|corporation|company|associates|partners|international|agency|studio|systems|ltd|llp|llc|inc|pte)\b/i;
-      const sorted = [...memberInfo].sort((x, y) => nameScore(y.name, sharedDomains) - nameScore(x.name, sharedDomains));
-      const [surv, vict] = sorted;
-      const survEmails = emailDomainsByClient.get(surv.id) ?? new Set();
-      const victEmails = emailDomainsByClient.get(vict.id) ?? new Set();
-      const emailOverlap = [...survEmails].some((d) => victEmails.has(d));
-
-      const tok = (s) => new Set(cleanName(s).toLowerCase().split(/[^a-z0-9]+/).filter((t) => t.length >= 4));
-      const survTokens = tok(surv.name);
-      const nameOverlap = [...tok(vict.name)].some((t) => survTokens.has(t));
-
-      if (!emailOverlap && !nameOverlap && ORG_WORD.test(cleanName(vict.name))) {
-        reasons.push(
-          `both sides look like organisations ("${cleanName(surv.name)}" vs "${cleanName(vict.name)}") with no shared contact email domain and no shared word — a shared domain here could be a vendor/parent relationship rather than the same company`
-        );
-      }
-    }
+    const verdict = evaluateMerge(asSide(candSurvivor), asSide(candVictim ?? candSurvivor), {
+      sharedDomains,
+      componentSize: ids.length,
+    });
+    if (!verdict.merge) reasons.push(`[${verdict.checkpoint}] ${verdict.reason}`);
 
     if (reasons.length > 0) {
       needsReview.push({

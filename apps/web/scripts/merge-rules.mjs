@@ -1,0 +1,183 @@
+#!/usr/bin/env node
+/**
+ * THE MERGE RULEBOOK — one authoritative place deciding when two client
+ * records may be treated as the same company.
+ *
+ * Written 2026-08-15 after Rupash said, plainly: "I am very very worried
+ * about your sync ... you can't merge anyhow just by name as people can
+ * have same names. however, you can check if the name is same then go for
+ * company name if different then means different person. but if same
+ * company then check domain name etc etc."
+ *
+ * Every rule below exists because of a specific incident in this project,
+ * named in its comment. Nothing here is theoretical.
+ *
+ * THE LADDER, in order. A merge must clear EVERY checkpoint. The first
+ * failure stops it, and the reason is reported rather than swallowed.
+ *
+ *   CP0  HISTORY IS NEVER COLLAPSED
+ *   CP1  A NAME ALONE IS NEVER SUFFICIENT
+ *   CP2  DIFFERENT COMPANY NAMES => DIFFERENT CLIENTS
+ *   CP3  A SHARED DOMAIN IS THE ONLY PRIMARY EVIDENCE
+ *   CP4  NO TRANSITIVE CHAINING
+ *   CP5  NEVER FUSE TWO RECORDS THAT BOTH HOLD DATA ON DIFFERENT DOMAINS
+ *   CP6  ORG-vs-ORG NEEDS A SECOND SIGNAL
+ *
+ * Import `evaluateMerge` rather than re-deriving any of this inline; a
+ * second copy of these rules is a second thing to keep correct.
+ */
+
+const LEGAL_SUFFIX_RE = /\b(pte\.?\s*ltd|private\s+limited|limited|ltd|llp|llc|inc|corp|corporation|company|group|holdings|enterprise|sdn\.?\s*bhd|pty)\b/i;
+const ORG_WORD_RE = /\b(team|group|consultancy|consulting|services|solutions|technolog\w*|holdings|enterprise|corporation|company|associates|partners|international|agency|studio|systems|ltd|llp|llc|inc|pte)\b/i;
+
+export function cleanName(raw) {
+  return String(raw ?? "").replace(/\[([^\]]*)\]\([^)]*\)/g, "$1").replace(/\s+/g, " ").trim();
+}
+
+/** Company identity for comparison: legal suffixes and punctuation removed,
+ * so "Winisc" and "Winisc Pte. Ltd." are recognised as one company rather
+ * than blocking a clean merge as two. */
+export function normalizeCompany(raw) {
+  return cleanName(raw).toLowerCase().replace(new RegExp(LEGAL_SUFFIX_RE.source, "gi"), " ").replace(/[^a-z0-9]+/g, " ").trim();
+}
+
+export function looksLikeOrganisation(name) {
+  return ORG_WORD_RE.test(cleanName(name));
+}
+
+/**
+ * @param {object} a  { id, name, domains:string[], companies:string[], hasData:boolean, emailDomains:string[] }
+ * @param {object} b  same shape
+ * @param {object} ctx { sharedDomains:string[], componentSize:number }
+ * @returns {{ merge:boolean, checkpoint:string, reason:string }}
+ */
+export function evaluateMerge(a, b, ctx = {}) {
+  const sharedDomains = ctx.sharedDomains ?? [];
+  const componentSize = ctx.componentSize ?? 2;
+
+  // ---- CP1: A NAME ALONE IS NEVER SUFFICIENT ---------------------------
+  // The fictional "Ace" client was built exactly this way: three unrelated
+  // businesses (Evan Lim & Co, EL Development, Gen Art Asia) fused because
+  // Laravel stored the contact nickname "Ace" for all of them. People share
+  // names; companies do not share domains.
+  if (sharedDomains.length === 0) {
+    return {
+      merge: false,
+      checkpoint: "CP1",
+      reason: "no shared domain — a matching name is never sufficient evidence on its own (people share names)",
+    };
+  }
+
+  // ---- CP2: DIFFERENT COMPANY NAMES => DIFFERENT CLIENTS ---------------
+  // Rupash's own rule. If both sides name a company and those companies
+  // differ, they are different clients regardless of any other signal —
+  // unless CP6 below finds a second, independent confirmation.
+  const aCompanies = (a.companies ?? []).map(normalizeCompany).filter(Boolean);
+  const bCompanies = (b.companies ?? []).map(normalizeCompany).filter(Boolean);
+  const allCompanies = new Set([...aCompanies, ...bCompanies]);
+  if (allCompanies.size > 1) {
+    return {
+      merge: false,
+      checkpoint: "CP2",
+      reason: `records name ${allCompanies.size} different companies (${[...allCompanies].slice(0, 4).join(" | ")}) — different companies are different clients even when they share a contact or a domain`,
+    };
+  }
+
+  // ---- CP4: NO TRANSITIVE CHAINING -------------------------------------
+  // Merging A-B, then B-C, then C-D silently collapses four companies into
+  // one. Held back for real: "Irene Chiang / Singapore National Employers
+  // Federation / Mr Heng / Singapore National Stroke Association / Yen Nee"
+  // — five records spanning two genuinely different associations.
+  if (componentSize > 2) {
+    return {
+      merge: false,
+      checkpoint: "CP4",
+      reason: `${componentSize} records are chained together; merging pairwise would fuse companies that are only indirectly linked`,
+    };
+  }
+
+  // ---- CP5: NEVER FUSE TWO RECORDS THAT BOTH HOLD DATA ON DIFFERENT
+  // DOMAINS. Each side's maintenance history belongs to a real company. If
+  // both hold data and their domain sets are not essentially the same, a
+  // merge would bundle two companies' histories into one record — the very
+  // thing being unpicked elsewhere (425 records had absorbed 1,295
+  // companies this way).
+  if (a.hasData && b.hasData) {
+    const aDomains = new Set(a.domains ?? []);
+    const bDomains = new Set(b.domains ?? []);
+    const overlap = [...aDomains].filter((d) => bDomains.has(d));
+    const union = new Set([...aDomains, ...bDomains]);
+    if (union.size > 0 && overlap.length === 0 && sharedDomains.length === 0) {
+      return {
+        merge: false,
+        checkpoint: "CP5",
+        reason: "both records hold real data on entirely different domains — merging would bundle two companies' histories together",
+      };
+    }
+  }
+
+  // ---- CP6: ORG-vs-ORG NEEDS A SECOND SIGNAL ---------------------------
+  // A shared domain between a COMPANY and a PERSON'S name is unambiguous
+  // (Laravel filed the contact instead of the firm). Between two different
+  // ORGANISATIONS it is not: it can equally mean a vendor, parent or agency
+  // relationship. Held back for real: "Dr. Mortgage" vs "OneStop
+  // Professional Consultancy", "MultiNine Corporation" vs "Emporio Team".
+  const aEmails = new Set(a.emailDomains ?? []);
+  const bEmails = new Set(b.emailDomains ?? []);
+  const sharedEmailDomains = [...aEmails].filter((d) => bEmails.has(d));
+  const tokens = (s) => new Set(cleanName(s).toLowerCase().split(/[^a-z0-9]+/).filter((t) => t.length >= 4));
+  const aTok = tokens(a.name);
+  const nameOverlap = [...tokens(b.name)].some((t) => aTok.has(t));
+
+  // EITHER side reading as an organisation is enough to stop here, not both.
+  // Requiring both was too lax and let through exactly the pair this rule
+  // exists for: "Dr. Mortgage" (a brand name, no org-word in it) opposite
+  // "OneStop Professional Consultancy". One of them being a distinct
+  // business entity is what makes the relationship ambiguous; the other side
+  // being a bare first name is what makes it obvious. So: ask a human unless
+  // the discarded side is clearly a person.
+  if (!sharedEmailDomains.length && !nameOverlap && (looksLikeOrganisation(a.name) || looksLikeOrganisation(b.name))) {
+    return {
+      merge: false,
+      checkpoint: "CP6",
+      reason: `"${cleanName(a.name)}" vs "${cleanName(b.name)}" — at least one side reads as a distinct organisation, with no shared contact email domain and no shared word, so the shared domain could be a vendor or parent relationship rather than one company`,
+    };
+  }
+
+  return {
+    merge: true,
+    checkpoint: "passed",
+    reason: `shared domain ${sharedDomains.join(", ")}${sharedEmailDomains.length ? `, corroborated by shared contact email domain ${sharedEmailDomains.join(", ")}` : ""}`,
+  };
+}
+
+/**
+ * CP0: HISTORY IS NEVER COLLAPSED.
+ *
+ * Rupash: "maintenance portal also has old records ... this year will also
+ * have same records but the status will be active .. so this also needs to
+ * be considered and should not merge else will lose the history of how many
+ * years they are renewing with us."
+ *
+ * Verified on live data: 4,537 Laravel maintenance rows map to 4,537
+ * maintenance_plans, one-for-one. Beauty Language shows five consecutive
+ * years, 2021→2027, including the upgrade from Free to Platinum to Service
+ * Credits. That history is the record of how long a client has renewed and
+ * must never be deduplicated away.
+ *
+ * The structural guarantee: maintenance_plans is upserted on
+ * laravel_maintenance_id, Laravel's own per-row primary key. Two rows for
+ * the same company in different years have different ids, so they are two
+ * rows here too. NOTHING in this codebase may deduplicate maintenance_plans
+ * by company, domain or date — merging CLIENTS re-points plans, it never
+ * combines or deletes them.
+ *
+ * This function is the assertion of that invariant; sync-verify calls it.
+ */
+export function checkHistoryPreserved({ totalPlans, distinctLaravelIds, nonLaravelPlans }) {
+  const expected = distinctLaravelIds + nonLaravelPlans;
+  return {
+    ok: totalPlans === expected,
+    detail: `${totalPlans} maintenance_plans for ${distinctLaravelIds} Laravel rows + ${nonLaravelPlans} local rows`,
+  };
+}

@@ -28,6 +28,7 @@ import { fileURLToPath } from "node:url";
 import { resolve } from "node:path";
 import { createClient } from "@supabase/supabase-js";
 import { canonicalDomain } from "./canonical-domain.mjs";
+import { checkHistoryPreserved } from "./merge-rules.mjs";
 
 function loadEnvLocal() {
   const envPath = new URL("../.env.local", import.meta.url);
@@ -279,6 +280,44 @@ export async function verifySync(supabase, { verbose = true } = {}) {
     unmappedProjectTypes.length
       ? `unmapped values: ${unmappedProjectTypes.join(", ")} — Laravel likely added a project type; add it to project_types`
       : `all values 1-${Math.max(...knownProjectTypes)} mapped`
+  );
+
+  // 13. RENEWAL HISTORY IS NEVER COLLAPSED. Rupash's concern, verbatim:
+  // "maintenance portal also has old records ... this year will also have
+  // same records but the status will be active .. should not merge else
+  // will lose the history of how many years they are renewing with us."
+  //
+  // Laravel's maintenances table holds one row per contract period, so a
+  // client renewing for five years has five rows. maintenance_plans is
+  // upserted on laravel_maintenance_id (Laravel's own per-row key), so the
+  // count here must equal the number of distinct Laravel rows exactly. Any
+  // shortfall means something deduplicated history away.
+  const distinctLaravelIds = new Set(plans.filter((p) => p.laravel_maintenance_id).map((p) => p.laravel_maintenance_id)).size;
+  const nonLaravelPlans = plans.filter((p) => !p.laravel_maintenance_id).length;
+  const history = checkHistoryPreserved({
+    totalPlans: plans.length,
+    distinctLaravelIds,
+    nonLaravelPlans,
+  });
+  check("Renewal history preserved 1:1 with Laravel rows", history.ok, history.detail);
+
+  // 14. Multi-year renewal chains still exist. A blunter companion to the
+  // check above: if some future change started collapsing a client's yearly
+  // rows into one "current" row, check 13 would catch the count, but this
+  // states the business fact directly — plenty of clients HAVE renewed for
+  // several years and that must remain visible.
+  const plansByClientDomain = new Map();
+  for (const p of plans) {
+    if (!p.client_id) continue;
+    const d = normalizeDomain(p.project_url) ?? "(no domain)";
+    const key = `${p.client_id}|${d}`;
+    plansByClientDomain.set(key, (plansByClientDomain.get(key) ?? 0) + 1);
+  }
+  const renewalChains = [...plansByClientDomain.values()].filter((n) => n > 1).length;
+  check(
+    "Multi-year renewal chains intact",
+    renewalChains >= 500,
+    `${renewalChains} client+domain combinations have more than one maintenance period on record`
   );
 
   const failed = checks.filter((c) => !c.ok);
