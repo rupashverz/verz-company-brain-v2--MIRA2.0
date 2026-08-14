@@ -70,7 +70,16 @@ create table if not exists service_lines (
 
   -- Normalised for joining: lowercased, scheme and leading www. stripped.
   -- This is how a sheet row finds its Laravel project.
+  --
+  -- Sourced from BOTH sheet columns, not one: the "Domain Linked" column is
+  -- reliable for hosting lines, while domain lines usually carry the name in
+  -- "Task Description" instead ("Domain: luckyboy.sg"). The importer reads both
+  -- and records a sync warning when they disagree rather than preferring one.
   domain_linked text,
+
+  -- What "Task Description" yielded, kept separate so a disagreement between
+  -- the two columns stays visible instead of being flattened away.
+  domain_from_description text,
 
   provider text,                      -- GCE Hosting | Vodien | Others | Maintenance
   start_date date,
@@ -79,10 +88,19 @@ create table if not exists service_lines (
   -- registrar. See registrar_expires_at below for the verification layer.
   expires_at date,
 
+  -- AUTHORITATIVE, together with expires_at, for deciding whether something is
+  -- expiring. Confirmed with Rupash 2026-08-14.
   status text,                        -- Active | Expired
-  renew_note text,                    -- Renewed | Let Expire | Reply No Renew |
-                                      -- To Renew | No Reply | Migrating out |
-                                      -- Closed Down | Not Under Us
+
+  -- COMMENTARY ONLY. Renewed | Let Expire | Reply No Renew | To Renew |
+  -- No Reply | Migrating out | Closed Down | Not Under Us.
+  --
+  -- A note one human left for another. Show it beside an alert for context;
+  -- never let it decide whether the alert fires. A row reading
+  -- status='Expired' with renew_note='Renewed' is not a contradiction — the
+  -- status column is the answer. Treating the note as evidence the row is fine
+  -- would suppress alerts on genuinely expired services.
+  renew_note text,
   years_purchased numeric(4,1),
   price numeric(12,2),
   currency text not null default 'SGD',

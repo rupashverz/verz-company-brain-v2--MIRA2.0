@@ -111,8 +111,45 @@ table and produces a validation report **before** anything lands in
 8. **Prices carry symbols, separators and truncation** (`$4,500.00`,
    `$10,000…`). Strip to numeric, keep the raw string if it will not parse.
 9. **Status and Renew Note disagree.** Several rows are `Expired` with
-   `Renewed`. That is not necessarily wrong (renewed after lapsing), but it
-   needs a rule before it drives an alert.
+   `Renewed`. Resolved: see the authority rules below. Not a data-quality
+   problem, and not something to reconcile.
+
+## Authoritative rules
+
+Confirmed by Rupash 2026-08-14. These are business rules, not inferences, and
+nothing should quietly diverge from them.
+
+### What decides whether something is expiring
+
+**`Date of Expiry` and `Status`. Nothing else.**
+
+`Renew Note` is a comment field. `Renewed`, `Let Expire`, `Reply No Renew`,
+`To Renew`, `No Reply`, `Migrating out`, `Closed Down`, `Not Under Us` are notes
+a human left for another human. They are useful context to show alongside an
+alert, and they must **never** gate whether the alert fires.
+
+So a row reading `Status: Expired` with `Renew Note: Renewed` is not a
+contradiction to reconcile: the status column is the answer, the note is
+commentary. `v_upcoming_expiries` filters on `status` and `expires_at` only, and
+carries `renew_note` through as display context.
+
+> The tempting mistake is to treat `Renew Note: Renewed` as evidence the row is
+> actually fine and suppress the alert. That inverts the authority: it would
+> hide a genuinely expired service because somebody once typed a note.
+
+### Where the domain name lives
+
+**Both columns, and both must be checked.**
+
+- `Domain Linked` is the dedicated column, and is the reliable source for
+  **hosting** lines: a hosting row's associated domain is recorded there.
+- `Task Description` also carries it, especially for **domain** lines, where the
+  row reads `Domain: luckyboy.sg` or `Domain Name: www.clayable.sg`.
+
+The importer extracts from both and cross-checks, rather than picking one by
+line type: sometimes only one is populated, and when both are, a mismatch is
+worth flagging rather than silently preferring one. Normalisation is the same
+either way: lowercase, strip scheme, strip leading `www.`.
 
 ## Why expiry is stored twice
 
