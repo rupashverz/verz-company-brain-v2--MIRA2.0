@@ -37,6 +37,16 @@ export function supabaseService(): SupabaseClient {
 
   _serviceClient = createClient(url, key, {
     auth: { persistSession: false, autoRefreshToken: false },
+    // Belt-and-suspenders alongside `export const dynamic = "force-dynamic"`
+    // on every route: that alone did not stop stale reads in production
+    // (confirmed 2026-08-14 — a corrected row kept coming back with its
+    // pre-migration values through several redeploys). Passing an explicit
+    // no-store fetch to the client itself means every PostgREST call this
+    // client makes is uncacheable regardless of how Next/Vercel's fetch
+    // patching behaves for this route or deployment.
+    global: {
+      fetch: (input, init) => fetch(input, { ...init, cache: "no-store" }),
+    },
   });
   return _serviceClient;
 }
