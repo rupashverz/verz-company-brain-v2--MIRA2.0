@@ -176,6 +176,35 @@ end to end.
   Rupash, not production. Re-verify the field set against the real one before
   trusting it for import.
 
+**Data sync architecture: pull vs push, and cadence — decided 2026-08-14 late night:**
+- **Laravel**: pull, not push. `apps/web/scripts/sync-laravel.mjs` connects
+  directly to a read-only MySQL user (cPanel-granted, SELECT-only) rather
+  than Laravel pushing to an endpoint — deliberately, so no code ever needs
+  deploying to the live production Laravel app, and no Laravel developer
+  dependency exists for future schema changes. See `docs/DATA_SOURCES.md`
+  and the memory file for the two duplication bugs found and fixed while
+  building it.
+- **Lark**: will be the same pull pattern (poll via API), for the same
+  reasoning — renewal/expiry data doesn't change minute-to-minute, so
+  polling is sufficient and Lark's own webhook/automation triggers would add
+  real complexity (unproven bot identity) for no real freshness gain.
+- **Freshdesk**: push, not pull — the one system actually built for
+  real-time. Freshdesk's own automation rules fire a webhook on ticket
+  create/update straight to `/api/integrations/freshdesk/webhook`. No
+  polling needed here, by design, once wired up.
+- **Xero**: pull, on-demand/periodic — read-only balance data that doesn't
+  need to be fresher than daily.
+- **Cadence, current state: manual/on-demand for every pull-based source.**
+  Rupash chose this explicitly over standing up n8n early or a stopgap
+  Windows Task Scheduler job, **while still verifying the data and the
+  reasoner** — not a permanent decision. His own words: "we will need the
+  proper sync maybe using n8n etc as it can't be manual." Scheduled sync via
+  n8n (§3 of `docs/PROGRAMME_PLAN.md`: "scheduled jobs — morning
+  domain/SSL/hosting checks") is the intended eventual mechanism for
+  Laravel/Lark/Xero — revisit this once n8n is actually being stood up
+  (Phase 4), not before, and don't let "it's just manual for now" quietly
+  become the permanent answer.
+
 **Not built:**
 - No live Dify or n8n instance whatsoever — no VPS, no Docker, nothing
   running. Zero, not "partial." Phase 4 work.
