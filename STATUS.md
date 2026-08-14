@@ -70,49 +70,41 @@ safely identify who they belong to — sitting unlinked with a note rather
 than guessed at (15 Laravel, 20 Lark, ~3,600 of the 14,991 Freshdesk
 tickets, mostly internal or one-off tickets with no client match to find).
 
-## Syncing is manual right now, on purpose — except Freshdesk going forward
+## Syncing: Freshdesk is live and real-time now, Laravel and Lark stay manual
 
-Laravel and Lark: re-running the sync means asking me to do it, same as
-before. Nothing changed there.
+**Freshdesk is done and verified — genuinely real-time, not just built.**
+Two Automation Rules are active in your Freshdesk account (Ticket Updates +
+Ticket Creation), both pointing at the Brain's webhook. Tested with a real
+ticket created and then updated through the actual Freshdesk API (not just
+me calling the webhook directly) — confirmed Freshdesk itself triggered
+both rules, the ticket landed in the Brain correctly linked to the right
+client within seconds of creation, and the status change landed just as
+fast. Test ticket deleted afterward, nothing left behind.
 
-Freshdesk is different by design: **new and updated tickets can flow in
-automatically**, in real time, the moment they happen — Freshdesk pushes to
-us instead of us having to go check. The code side of that is done. **One
-thing only you can do**: add an Automation Rule in Freshdesk pointing at our
-webhook. Steps:
+One thing checked and ruled out: Freshdesk's automatic ticket auto-close
+(after N days of inactivity) can't be caught by a webhook rule on this
+account — the "System" event category only covers mail-delivery failures,
+nothing else. Not a real gap: a ticket only auto-closes after a human
+already resolved it, which the Updates rule already caught. The final
+Resolved → Closed flip is a formality, not new information, and if it ever
+matters the Freshdesk backfill script can be re-run to pick it up.
 
-1. Freshdesk → Admin → **Automations** → **Ticket Updates** (or **Ticket
-   Creation**, or both if you want it on both events)
-2. Add a new rule, condition can be broad (e.g. "Ticket Type is Any")
-3. Action: **Trigger Webhook**
-   - Request type: `POST`
-   - URL: `https://verz-company-brain.vercel.app/api/integrations/freshdesk/webhook`
-   - Add a custom header: `x-freshdesk-webhook-secret` — value is in
-     `apps/web/.env.local` under `FRESHDESK_WEBHOOK_SECRET` (I'll paste it
-     for you directly rather than put it in a doc)
-   - Encoding: JSON, and build the body using Freshdesk's own placeholder
-     picker — include Subject, Status, Priority, Type, and Requester Email
-     at minimum (those four alone get most tickets matched correctly)
-4. Save and activate
-
-Once that's on, Laravel and Lark stay manual until n8n exists — your own
-words, saved: "we will need the proper sync maybe using n8n etc as it can't
-be manual." Freshdesk just doesn't need to wait for that, since it was
-always meant to push rather than be polled.
+Laravel and Lark stay manual until n8n exists — your own words, saved: "we
+will need the proper sync maybe using n8n etc as it can't be manual."
+Freshdesk didn't need to wait for that, since it was always meant to push
+rather than be polled.
 
 ## What's next, in order
 
-1. You add the Freshdesk Automation Rule above.
-2. Real knowledge base — Lark Docs / Google Drive SOPs (currently one test
+1. Real knowledge base — Lark Docs / Google Drive SOPs (currently one test
    fixture only).
-3. A formal, repeatable test of the nine core questions against real data
+2. A formal, repeatable test of the nine core questions against real data
    (so far checked by hand, question by question).
-4. Dify and n8n get stood up when the plan actually needs them — including
+3. Dify and n8n get stood up when the plan actually needs them — including
    turning Laravel/Lark from manual into scheduled.
 
 ## Things only you can do (not a technical blocker, just needs your say-so)
 
-- The Freshdesk Automation Rule above.
 - Point me at the *production* Lark base when you're ready (still on the
   test one — real client data, just not the designated production base).
 - The hosting-type/project-type number mappings — if your Laravel developer
