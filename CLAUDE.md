@@ -185,3 +185,5 @@ move to Lark/Freshdesk automation (Phase 4–5). Building AI actions (Phase
 - `docs/PERMISSIONS.md` — risk tiers and audit contract
 - `docs/PROGRAMME_PLAN.md` — the full narrative roadmap and cost strategy
 - `README.md` — local dev setup steps
+
+<!-- GitHub App access to this repo confirmed by Rupash 2026-08-14T07:56:59Z -->
