@@ -1,0 +1,155 @@
+import { createTokenCache } from "./token-cache";
+
+/**
+ * Lark client, scoped to what the Company Brain needs.
+ *
+ * Tenant is verzdesign.sg.larksuite.com, which is Lark **international**, so the
+ * host is open.larksuite.com. open.feishu.cn is the China product and will not
+ * authenticate these credentials.
+ *
+ * Setup, scopes and the collaborator step: docs/LARK_APP_SETUP.md
+ */
+
+const LARK_HOST = "https://open.larksuite.com";
+
+function requireEnv(name: string): string {
+  const value = process.env[name];
+  if (!value) {
+    throw new Error(
+      `${name} is not set. See docs/LARK_APP_SETUP.md for where to get it, ` +
+        `and put it in apps/web/.env.local (git-ignored).`
+    );
+  }
+  return value;
+}
+
+/**
+ * tenant_access_token, valid 7200s.
+ *
+ * Lark caches this server-side too: asking again with more than 30 minutes left
+ * returns the same string, and a new one is only minted under 30 minutes. So
+ * refetching per request buys nothing and spends rate limit. Cached here at a
+ * 10-minute refresh-ahead.
+ */
+const tenantToken = createTokenCache("lark", async () => {
+  const res = await fetch(`${LARK_HOST}/open-apis/auth/v3/tenant_access_token/internal`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      app_id: requireEnv("LARK_APP_ID"),
+      app_secret: requireEnv("LARK_APP_SECRET"),
+    }),
+  });
+
+  if (!res.ok) {
+    throw new Error(`[lark] token request failed: HTTP ${res.status} ${await res.text()}`);
+  }
+
+  const body = (await res.json()) as {
+    code: number;
+    msg: string;
+    tenant_access_token?: string;
+    expire?: number;
+  };
+
+  // Lark signals failure with HTTP 200 and a non-zero body code, so checking
+  // res.ok alone is not enough.
+  if (body.code !== 0 || !body.tenant_access_token) {
+    throw new Error(
+      `[lark] token request rejected: code=${body.code} msg=${body.msg}. ` +
+        `Usually means wrong credentials, or the app has not been released yet.`
+    );
+  }
+
+  return { token: body.tenant_access_token, expiresInSeconds: body.expire ?? 7200 };
+});
+
+interface LarkEnvelope<T> {
+  code: number;
+  msg: string;
+  data?: T;
+}
+
+async function larkGet<T>(path: string): Promise<T> {
+  const call = async () =>
+    fetch(`${LARK_HOST}${path}`, {
+      headers: { Authorization: `Bearer ${await tenantToken.get()}` },
+    });
+
+  let res = await call();
+
+  // A 401 means the token died earlier than advertised. Drop it and retry once;
+  // anything beyond that is a real failure, not an expiry problem.
+  if (res.status === 401) {
+    tenantToken.invalidate();
+    res = await call();
+  }
+
+  if (res.status === 403) {
+    throw new Error(
+      `[lark] 403 on ${path}. If the scopes are granted and the app is released, ` +
+        `the app has not been added as a collaborator on the document. ` +
+        `See step 6 of docs/LARK_APP_SETUP.md — this is the usual cause and it ` +
+        `is not a scope problem.`
+    );
+  }
+
+  if (!res.ok) {
+    throw new Error(`[lark] GET ${path} failed: HTTP ${res.status} ${await res.text()}`);
+  }
+
+  const body = (await res.json()) as LarkEnvelope<T>;
+  if (body.code !== 0) {
+    throw new Error(`[lark] GET ${path} rejected: code=${body.code} msg=${body.msg}`);
+  }
+
+  return body.data as T;
+}
+
+export interface SheetMeta {
+  sheetId: string;
+  title: string;
+  rowCount: number;
+  columnCount: number;
+}
+
+/** Tabs in a spreadsheet, with their dimensions. */
+export async function getSpreadsheetSheets(spreadsheetToken: string): Promise<SheetMeta[]> {
+  const data = await larkGet<{
+    sheets: Array<{
+      sheetId: string;
+      title: string;
+      rowCount: number;
+      columnCount: number;
+    }>;
+  }>(`/open-apis/sheets/v2/spreadsheets/${spreadsheetToken}/metainfo`);
+
+  return (data.sheets ?? []).map((s) => ({
+    sheetId: s.sheetId,
+    title: s.title,
+    rowCount: s.rowCount,
+    columnCount: s.columnCount,
+  }));
+}
+
+/**
+ * Read an A1 range as a 2D array.
+ *
+ * The renewals sheet is visually hierarchical (a company row with indented child
+ * rows) but the API returns it flat: child rows simply have an empty first cell.
+ * Rebuild the grouping by carrying the last non-empty Task Description forward.
+ * See docs/DATA_SOURCES.md.
+ *
+ * @param a1Range e.g. "A1:N500" — the sheet id is prefixed for you.
+ */
+export async function readSheetRange(
+  spreadsheetToken: string,
+  sheetId: string,
+  a1Range: string
+): Promise<unknown[][]> {
+  const range = encodeURIComponent(`${sheetId}!${a1Range}`);
+  const data = await larkGet<{ valueRange?: { values?: unknown[][] } }>(
+    `/open-apis/sheets/v2/spreadsheets/${spreadsheetToken}/values/${range}`
+  );
+  return data.valueRange?.values ?? [];
+}
