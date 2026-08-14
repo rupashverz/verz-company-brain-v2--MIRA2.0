@@ -205,7 +205,7 @@ end to end.
   (Phase 4), not before, and don't let "it's just manual for now" quietly
   become the permanent answer.
 
-**Real data is in the Brain now — both Laravel and Lark, 2026-08-14/15 night:**
+**Real data is in the Brain now — Laravel, Lark, AND Freshdesk, 2026-08-14/15 night:**
 - `apps/web/scripts/sync-laravel.mjs`: 1,961 clients / 2,548 websites /
   1,813 contacts / 4,537 maintenance_plans, direct read-only MySQL (cPanel
   `SELECT`-only user), confirmed idempotent (three consecutive runs, only
@@ -222,11 +222,44 @@ end to end.
   reasoner into one answer (identified the client had churned, based on
   "Moved Out From Verz" notes on the Lark side combined with the
   maintenance history on the Laravel side).
+- `apps/web/scripts/sync-freshdesk.mjs`: 14,991 tickets, 12-month backfill
+  (Rupash's choice — full history is 30,000+ tickets against Freshdesk's
+  own 300-page list-API cap). 11,389 (76%) resolved to a client. **The
+  webhook route's original design assumed a `client_laravel_id` custom
+  field that does not exist on this account** — confirmed against real
+  tickets: Freshdesk's Companies feature exists but `company_id` is
+  empirically null on every sampled ticket, and the one custom field that
+  could carry a domain (`cf_domain_url`) is real but rarely filled in.
+  What's actually reliable: many ticket subjects embed the client's domain
+  (mostly automated notifications — security digests, site lockouts,
+  uptime monitor alerts), with the requester's email domain as fallback,
+  excluding Verz's own infra vendors (`INFRA_DOMAINS` — the monitoring
+  service, hosting panel, registrar — which show up as the *requester* on
+  notification tickets and are never the client). `/api/integrations/freshdesk/webhook`
+  was rewritten to resolve the same way, so real-time tickets going forward
+  match consistently with the backfill — **this logic is intentionally
+  duplicated between the .mjs script and the TS route** (no clean shared
+  import across that module boundary; both are commented to say they must
+  stay in sync). **Still pending: Rupash needs to add a Freshdesk
+  Automation Rule** pointing at the webhook — the one thing only he can do
+  (Freshdesk admin UI), documented in `STATUS.md`.
+- **All three syncs resolve to the same `clients`/`websites` rows where the
+  domain matches** — confirmed with a real client whose maintenance history
+  (Laravel), service lines (Lark) and support tickets (Freshdesk) all
+  merged correctly by the reasoner into one client-360 answer, including
+  independently flagging a recurring login-access pattern across tickets
+  and a missing SSL/domain record worth checking before contact. This is
+  the actual product the whole programme is built around, working
+  end-to-end on real data across three systems, not a demo against fixtures.
 - Current total: 4,096 clients, 3,581 websites, 6,214 service_lines, 4,538
-  maintenance_plans (each +1 for the `seed.sql` fixture, still present).
-- 15 Laravel rows / 20 Lark rows left unlinked with a reason logged rather
-  than guessed at — `sync-review.json` / `sync-lark-review.json`
-  (git-ignored, regenerated each run).
+  maintenance_plans, 14,993 tickets (each +1/+2 for the `seed.sql` fixture,
+  still present).
+- 15 Laravel rows / 20 Lark rows / ~3,600 Freshdesk tickets left unlinked
+  with a reason logged rather than guessed at — `sync-review.json` /
+  `sync-lark-review.json` / `sync-freshdesk-review.json` (git-ignored,
+  regenerated each run; Freshdesk's unresolved count is mostly internal or
+  one-off tickets from people not yet in the system, not a matching
+  failure).
 - The Lark base Rupash pointed this at, while still called "test," turned
   out to hold 6,211 records of what looks like genuine client data (real
   emails, phone numbers, addresses), not placeholder content — confirmed
@@ -237,8 +270,9 @@ end to end.
 **Not built:**
 - No live Dify or n8n instance whatsoever — no VPS, no Docker, nothing
   running. Zero, not "partial." Phase 4 work.
-- Freshdesk sync code — still a stub. Laravel and Lark sync are both done;
-  Freshdesk tickets are the next concrete build item.
+- All three source-system syncs (Laravel, Lark, Freshdesk) are done. Real
+  knowledge base ingestion (Lark Docs / Google Drive SOPs) is the next
+  concrete build item — currently one fixture SOP only.
 - `type_of_hosting`/`type_of_projects` mapping and the client-dedup
   decision are still open (see the discovery/schema section above).
 - No AI actions (Phase 8) — unchanged from before.
