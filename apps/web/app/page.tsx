@@ -1,18 +1,32 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { supabaseBrowser } from "@/lib/supabase";
 
 /**
  * Minimal internal UI for smoke-testing the Company Brain during Phase 1/2 —
  * not a design deliverable. Looks up a client by their Laravel client id and
  * shows the same "client 360" payload /api/brain/client/:id returns, so you
  * can verify the Supabase schema + sync are working before Lark/Dify exist.
+ * middleware.ts gates this route to signed-in @verzdesign.com sessions.
  */
 export default function Home() {
   const [clientId, setClientId] = useState("");
   const [result, setResult] = useState<unknown>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [userEmail, setUserEmail] = useState<string | null>(null);
+
+  useEffect(() => {
+    supabaseBrowser()
+      .auth.getUser()
+      .then(({ data }) => setUserEmail(data.user?.email ?? null));
+  }, []);
+
+  async function signOut() {
+    await supabaseBrowser().auth.signOut();
+    window.location.href = "/login";
+  }
 
   async function lookup() {
     setLoading(true);
@@ -32,7 +46,17 @@ export default function Home() {
 
   return (
     <main style={{ maxWidth: 720, margin: "48px auto", padding: "0 16px" }}>
-      <h1 style={{ fontSize: 22 }}>Verz Company Brain — Client 360 (dev)</h1>
+      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+        <h1 style={{ fontSize: 22 }}>Verz Company Brain — Client 360 (dev)</h1>
+        {userEmail && (
+          <div style={{ fontSize: 13, color: "#555" }}>
+            {userEmail}{" "}
+            <button onClick={signOut} style={{ marginLeft: 8 }}>
+              Sign out
+            </button>
+          </div>
+        )}
+      </div>
       <p style={{ color: "#555" }}>
         Enter a client UUID or Laravel client id to test the schema and API
         layer. Run <code>supabase/seed.sql</code> and try{" "}

@@ -12,6 +12,7 @@
     "verify:lark": "node scripts/verify-lark.mjs"
   },
   "dependencies": {
+    "@supabase/ssr": "^0.12.4",
     "@supabase/supabase-js": "^2.45.0",
     "next": "^14.2.0",
     "react": "^18.3.0",

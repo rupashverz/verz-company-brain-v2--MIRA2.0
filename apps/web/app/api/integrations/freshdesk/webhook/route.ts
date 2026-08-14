@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { supabaseService } from "@/lib/supabase";
 import { writeAuditLog } from "@/lib/audit";
+import { safeCompare } from "@/lib/auth";
 
 /**
  * POST /api/integrations/freshdesk/webhook
@@ -24,7 +25,11 @@ interface FreshdeskWebhookPayload {
 
 export async function POST(req: NextRequest) {
   const secret = req.headers.get("x-freshdesk-webhook-secret");
-  if (!process.env.FRESHDESK_WEBHOOK_SECRET || secret !== process.env.FRESHDESK_WEBHOOK_SECRET) {
+  if (
+    !process.env.FRESHDESK_WEBHOOK_SECRET ||
+    !secret ||
+    !(await safeCompare(secret, process.env.FRESHDESK_WEBHOOK_SECRET))
+  ) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
 

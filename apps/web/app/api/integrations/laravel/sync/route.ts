@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { supabaseService } from "@/lib/supabase";
 import { writeAuditLog } from "@/lib/audit";
+import { safeCompare } from "@/lib/auth";
 
 /**
  * POST /api/integrations/laravel/sync
@@ -37,7 +38,7 @@ interface LaravelSyncPayload {
 export async function POST(req: NextRequest) {
   const auth = req.headers.get("authorization") ?? "";
   const expected = `Bearer ${process.env.LARAVEL_API_TOKEN ?? ""}`;
-  if (!process.env.LARAVEL_API_TOKEN || auth !== expected) {
+  if (!process.env.LARAVEL_API_TOKEN || !(await safeCompare(auth, expected))) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
 

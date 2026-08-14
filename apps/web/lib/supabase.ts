@@ -1,4 +1,19 @@
 import { createClient, SupabaseClient } from "@supabase/supabase-js";
+import { createBrowserClient } from "@supabase/ssr";
+
+/**
+ * Browser-side Supabase client, anon key only — used by the login page to
+ * call signInWithOtp(). Session cookies are handled by @supabase/ssr, kept
+ * in sync with the server client in middleware.ts and auth/callback.
+ */
+export function supabaseBrowser(): SupabaseClient {
+  const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
+  const anonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+  if (!url || !anonKey) {
+    throw new Error("Missing NEXT_PUBLIC_SUPABASE_URL or NEXT_PUBLIC_SUPABASE_ANON_KEY");
+  }
+  return createBrowserClient(url, anonKey);
+}
 
 /**
  * Server-side Supabase client using the service role key — bypasses RLS.
