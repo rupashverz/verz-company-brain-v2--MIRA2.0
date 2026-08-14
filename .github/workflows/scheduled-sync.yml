@@ -1,0 +1,117 @@
+# Scheduled data sync — Laravel and Freshdesk, daily.
+#
+# WHY GITHUB ACTIONS RATHER THAN n8n
+#
+# The programme plan puts scheduled jobs on n8n, and that remains the target.
+# But n8n needs a VPS that does not exist yet, and meanwhile every sync runs
+# only when someone remembers to run it by hand. Renewal dates are the whole
+# point of this system and they go stale silently — 178 lines expire in the
+# next 30 days, and yesterday's answer is wrong today.
+#
+# Actions is already here, already authenticated to this repo, and costs
+# nothing on a private repo within the free minutes. This is a stopgap that
+# takes an hour, not a replacement for n8n. When n8n arrives, move the same
+# commands there and delete this file.
+#
+# WHY LARK IS NOT IN HERE
+#
+# sync-lark.mjs shells out to `lark-cli` under Rupash's own OAuth (the bot
+# identity still lacks base:* scopes). That token lives in his keychain, not
+# in a secret, so it cannot run unattended. Granting the app Base scopes is
+# what unblocks it — see docs/LARK_MAINTENANCE_AGENT_SETUP.md. Until then
+# Lark stays manual, and this workflow says so rather than pretending
+# everything is covered.
+
+name: Scheduled sync
+
+on:
+  schedule:
+    # 02:00 Singapore = 18:00 UTC the previous day. Chosen so a failure is
+    # visible at the start of the working day rather than overnight, and so
+    # the sync is finished before anyone looks at renewal data.
+    - cron: "0 18 * * *"
+  workflow_dispatch:
+    inputs:
+      freshdesk_months:
+        description: "How many months of Freshdesk history to pull"
+        required: false
+        default: "3"
+
+concurrency:
+  # Two syncs writing at once would fight over the same read-then-write
+  # resolution. Queue rather than cancel: a half-finished sync that is
+  # killed leaves nothing corrupt, but finishing is still preferable.
+  group: scheduled-sync
+  cancel-in-progress: false
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    # Generous: a full Freshdesk pull paces itself against a 100 req/min
+    # rate limit and can take a while.
+    timeout-minutes: 45
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+          cache: npm
+          cache-dependency-path: apps/web/package-lock.json
+
+      - name: Install dependencies
+        working-directory: apps/web
+        run: npm ci
+
+      - name: Write .env.local
+        working-directory: apps/web
+        # The sync scripts read .env.local directly rather than process.env,
+        # because they are also run by hand. Writing the file keeps one code
+        # path instead of adding an Actions-only branch.
+        run: |
+          cat > .env.local <<EOF
+          NEXT_PUBLIC_SUPABASE_URL=${{ secrets.NEXT_PUBLIC_SUPABASE_URL }}
+          SUPABASE_SERVICE_ROLE_KEY=${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+          LARAVEL_DB_HOST=${{ secrets.LARAVEL_DB_HOST }}
+          LARAVEL_DB_PORT=${{ secrets.LARAVEL_DB_PORT }}
+          LARAVEL_DB_USER=${{ secrets.LARAVEL_DB_USER }}
+          LARAVEL_DB_PASSWORD=${{ secrets.LARAVEL_DB_PASSWORD }}
+          LARAVEL_DB_NAME=${{ secrets.LARAVEL_DB_NAME }}
+          FRESHDESK_DOMAIN=${{ secrets.FRESHDESK_DOMAIN }}
+          FRESHDESK_API_KEY=${{ secrets.FRESHDESK_API_KEY }}
+          EOF
+
+      - name: Sync Laravel
+        working-directory: apps/web
+        run: node scripts/sync-laravel.mjs
+
+      - name: Sync Freshdesk
+        working-directory: apps/web
+        run: node scripts/sync-freshdesk.mjs --months-back=${{ inputs.freshdesk_months || '3' }}
+
+      - name: Reconcile against Laravel
+        working-directory: apps/web
+        # The syncs already run the 15 integrity checks and exit non-zero on
+        # failure. This is the stronger check: it re-reads the SOURCE and
+        # compares field by field, which is what caught the off-by-one that
+        # made every expiry date a day early.
+        run: node scripts/reconcile-laravel.mjs
+
+      - name: Report review queues
+        if: always()
+        working-directory: apps/web
+        # Rows the sync could not resolve are written to review files rather
+        # than guessed at. Surfacing the counts here means they get noticed
+        # instead of sitting in a git-ignored file nobody opens.
+        run: |
+          for f in sync-review.json sync-freshdesk-review.json; do
+            if [ -f "$f" ]; then
+              echo "$f: $(node -e "console.log(JSON.parse(require('fs').readFileSync('$f','utf8')).length)") rows need review"
+            fi
+          done
+
+      - name: Remove credentials
+        if: always()
+        working-directory: apps/web
+        run: rm -f .env.local
