@@ -44,6 +44,21 @@ interface FreshdeskWebhookPayload {
   cf_domain_url?: string;
 }
 
+// apps/web/scripts/sync-freshdesk.mjs normalizes Freshdesk's numeric status/
+// priority codes to these same lowercase words. Accepting either the raw
+// code or an already-readable label here (Freshdesk's automation-rule
+// placeholders can render either depending on how the JSON body is built)
+// means a ticket looks identical regardless of which path wrote it.
+const STATUS_MAP: Record<string, string> = { "2": "open", "3": "pending", "4": "resolved", "5": "closed" };
+const PRIORITY_MAP: Record<string, string> = { "1": "low", "2": "medium", "3": "high", "4": "urgent" };
+
+function normalizeStatusOrPriority(raw: string | undefined, map: Record<string, string>): string | null {
+  if (!raw) return null;
+  // Numeric Freshdesk code -> mapped word; anything else (already a label
+  // like "Open") passes through lowercased as-is.
+  return map[raw.trim()] ?? raw.trim().toLowerCase();
+}
+
 function normalizeUrl(raw: string | null | undefined): string | null {
   if (!raw) return null;
   let s = raw.trim().toLowerCase();
@@ -126,8 +141,8 @@ export async function POST(req: NextRequest) {
         client_id: clientId,
         website_id: websiteId,
         subject: payload.subject,
-        status: payload.status ?? "open",
-        priority: payload.priority ?? "medium",
+        status: normalizeStatusOrPriority(payload.status, STATUS_MAP) ?? "open",
+        priority: normalizeStatusOrPriority(payload.priority, PRIORITY_MAP) ?? "medium",
         category: payload.type ?? null,
         requester_email: payload.requester_email ?? null,
       },
