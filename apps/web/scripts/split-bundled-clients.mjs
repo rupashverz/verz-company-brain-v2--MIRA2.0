@@ -84,12 +84,15 @@ const SLD = new Set(["com", "edu", "org", "net", "gov", "co", "ac", "biz", "edu"
 /**
  * The company-level domain: math.nus.edu.sg -> nus.edu.sg.
  *
- * Grouping on the full hostname over-splits. One client record held ten
- * plans for math / physics / chemistry / pharmacy .nus.edu.sg — ten
- * departments of ONE university, which the hostname rule would have turned
- * into ten separate clients. Meanwhile the genuine bundles are unaffected:
- * Michelle's companies sit on ampersand-studio.com, seiko-mfg.sg,
- * sandsglobal.com.sg, welcia.com.sg — already distinct at this level.
+ * Used ONLY to detect that two sites belong to the same domain family, not
+ * to decide they are the same client. Rupash's correction, 2026-08-15:
+ * subdomains "will be treated as two different companies or may be sister
+ * companies and may have different or same client" — so whether
+ * math.nus.edu.sg and physics.nus.edu.sg are one client or ten is a
+ * judgement this script is not entitled to make in either direction.
+ * Collapsing them silently would be as wrong as splitting them silently.
+ * Domain families spanning several subdomains are therefore left exactly as
+ * they are and listed in the report for a human to decide.
  */
 function registrableDomain(raw) {
   const host = canonicalDomain(raw);
@@ -139,12 +142,16 @@ async function main() {
   // group on the canonical domain and fall back to project_name only when a
   // row has no usable url at all.
   const bundles = [];
+  const heldEntirely = [];
   for (const [clientId, clientPlans] of plansByClient) {
     const byCompany = new Map();
     let unnamed = 0;
     for (const p of clientPlans) {
       const company = cleanName(p.project_name);
-      const domain = registrableDomain(p.project_url);
+      // Group on the FULL hostname. The registrable domain is used further
+      // down only to spot that several groups belong to one domain family,
+      // which is then held back rather than decided either way.
+      const domain = canonicalDomain(p.project_url);
       if (!company && !domain) {
         unnamed++;
         continue;
@@ -189,13 +196,45 @@ async function main() {
     nameOnlyGroups = remainingNameOnly;
     domainGroups.sort((x, y) => y.plans.length - x.plans.length);
 
-    if (domainGroups.length < 2) continue;
+    // Subdomain families: several groups sharing one registrable domain
+    // (math./physics./chemistry.nus.edu.sg). Whether those are one client,
+    // sister companies, or separate clients is a business fact this script
+    // cannot infer, so they are NOT split and NOT collapsed — they stay put
+    // and get listed for a decision.
+    const familyCounts = new Map();
+    for (const g of domainGroups) {
+      const fam = registrableDomain(g.domain) ?? g.domain;
+      familyCounts.set(fam, (familyCounts.get(fam) ?? 0) + 1);
+    }
+    const subdomainFamilies = [...familyCounts.entries()].filter(([, n]) => n > 1).map(([fam]) => fam);
+    const undecidable = new Set(subdomainFamilies);
+
+    const splittable = domainGroups.filter((g) => !undecidable.has(registrableDomain(g.domain) ?? g.domain));
+    const heldSubdomainGroups = domainGroups.filter((g) => undecidable.has(registrableDomain(g.domain) ?? g.domain));
+
+    if (splittable.length < 2) {
+      // Nothing here can be split safely — typically because every group
+      // belongs to ONE domain family (all ten of the nus.edu.sg
+      // departments). Record it rather than dropping it silently, so the
+      // "should these be one client or several?" question is visible
+      // instead of just quietly never happening.
+      if (heldSubdomainGroups.length > 1) {
+        heldEntirely.push({
+          client: clientById.get(clientId)?.name ?? "(missing)",
+          clientId,
+          reason: "every site belongs to one domain family — could be one client, sister companies, or separate clients; not a call this script should make",
+          sites: heldSubdomainGroups.map((g) => ({ company: g.company, domain: g.domain, plans: g.plans.length })),
+        });
+      }
+      continue;
+    }
 
     bundles.push({
       clientId,
       clientName: clientById.get(clientId)?.name ?? "(missing)",
-      groups: domainGroups,
+      groups: splittable,
       nameOnlyGroups: nameOnlyGroups.map((g) => ({ company: g.company, plans: g.plans.length })),
+      subdomainFamiliesHeld: heldSubdomainGroups.map((g) => ({ company: g.company, domain: g.domain, plans: g.plans.length })),
       unnamedPlans: unnamed,
     });
   }
@@ -231,8 +270,9 @@ async function main() {
     keepsName: b.groups[0].company,
     splitsInto: b.groups.map((g) => ({ company: g.company, domain: g.domain, plans: g.plans.length })),
     leftOnOriginalNoDomain: b.nameOnlyGroups,
+    leftOnOriginalSubdomainFamily: b.subdomainFamiliesHeld,
   }));
-  writeFileSync(REPORT_FILE, JSON.stringify(report, null, 2));
+  writeFileSync(REPORT_FILE, JSON.stringify({ toSplit: report, heldForYourDecision: heldEntirely }, null, 2));
   console.log(`  report written to apps/web/split-clients-report.json`);
 
   console.log("\nWorst 10 bundles:");
