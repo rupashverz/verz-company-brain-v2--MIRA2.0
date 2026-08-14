@@ -30,6 +30,19 @@ follows in [`apps/web/scripts/merge-rules.mjs`](apps/web/scripts/merge-rules.mjs
 - **DMs are now restricted to you.** Anyone else who messages MIRA privately
   is redirected to a group. Group questions still have no per-person check —
   see "Who can ask MIRA" below.
+- **MIRA answers in a thread** in group chats, and acknowledges with 👀 within
+  a second so nobody is left wondering whether it heard them.
+- **"Who are you?" returns your script**, word for word, rather than a
+  paraphrase the model reinvents each time — including the caveats about
+  verifying important details.
+- **Service credits are now understood properly.** Man-hours *are* service
+  credits, and MIRA distinguishes the ones a client **paid** for (a Service
+  Credits record) from the ones that came **free** inside a maintenance
+  package. It reports them separately instead of adding them together.
+- **Answers render properly in Lark.** Bold was arriving as literal asterisks
+  and tables as walls of pipes, because plain Lark messages don't render
+  markdown at all. Fixed at both ends — rich text on the wire, and no tables
+  in what MIRA writes.
 
 ---
 
