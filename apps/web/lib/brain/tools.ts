@@ -34,7 +34,7 @@ export const brainTools: LlmToolDef[] = [
   {
     name: "client_360",
     description:
-      "Get everything Verz knows about one client: contacts, websites, maintenance plan(s) with man-hours used/remaining, domain/hosting/SSL/CDN expiry dates, and their 5 most recent support tickets. Use the client id from search_clients.",
+      "Get everything Verz knows about one client: contacts, websites, maintenance contracts, domain/hosting/SSL/CDN lines and recent tickets. Starts with a `summary` giving the company name(s), the primary contact with email and phone, how many maintenance contracts are active vs expired, WHICH contract is current and when it ends, and the next service expiry date. Every maintenance contract also carries contract_status (active/expired/not started) and days_until_end — always state which are expired and which is live, with its date, rather than listing bare periods. Use the client id from search_clients.",
     parameters: {
       type: "object",
       properties: {
@@ -333,7 +333,7 @@ export async function executeBrainTool(
       let q = supabase
         .from("v_service_expiry")
         .select(
-          "client_name, line_type, domain, description, provider, expires_at, days_until_expiry, status, renew_note, price, currency, owner_raw, final_done_2"
+          "client_name, line_type, domain, description, provider, expires_at, days_until_expiry, status, renew_note, price, currency"
         )
         .gte("days_until_expiry", lo)
         .lte("days_until_expiry", hi)

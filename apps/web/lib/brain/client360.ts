@@ -5,6 +5,29 @@ import type { SupabaseClient } from "@supabase/supabase-js";
  * Shared by GET /api/brain/client/:id and the client_360 tool the reasoner
  * calls, so there's exactly one place that knows the query shape.
  */
+/** Today in Singapore — the business's own calendar, not the server's. */
+function todaySgt(): string {
+  return new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Singapore" }).format(new Date());
+}
+
+/**
+ * Is this contract period current, finished, or not started yet?
+ *
+ * ISO date strings compare correctly as strings, so no Date objects are
+ * involved — the same discipline that fixed the off-by-one where every
+ * expiry landed a day early.
+ */
+function contractStatus(startDate: string | null, endDate: string | null) {
+  const today = todaySgt();
+  if (!endDate) return { contract_status: "unknown" as const, days_until_end: null };
+  const days = Math.round(
+    (Date.parse(`${endDate}T00:00:00Z`) - Date.parse(`${today}T00:00:00Z`)) / 86400000
+  );
+  if (endDate < today) return { contract_status: "expired" as const, days_until_end: days };
+  if (startDate && startDate > today) return { contract_status: "not started" as const, days_until_end: days };
+  return { contract_status: "active" as const, days_until_end: days };
+}
+
 export async function getClient360(supabase: SupabaseClient, id: string) {
   const isUuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id);
 
@@ -89,10 +112,81 @@ export async function getClient360(supabase: SupabaseClient, id: string) {
       // needs to renew.
       hosted_by_verz:
         rest.hosting_type_raw != null ? hostingTypeById.get(rest.hosting_type_raw)?.is_verz_hosting ?? null : null,
+      // Whether THIS contract period is live, stated outright.
+      //
+      // Laravel keeps one row per renewal year, so a long-standing client
+      // has several rows of which usually exactly one is current. Left as
+      // bare dates, an answer lists five contracts and leaves the reader to
+      // work out which one actually applies — Rupash asked for the status
+      // and the expiry date to be said explicitly. Computed here rather
+      // than left to the model so it cannot be got wrong.
+      ...contractStatus(rest.start_date, rest.end_date),
     };
   });
 
+  // A stated summary rather than one the reader has to assemble.
+  //
+  // The raw arrays already contain all of this, but an answer built from
+  // them alone tends to list five contracts and leave the reader to work
+  // out which is current, and to name whichever contact appears first.
+  // Rupash asked for the company, the contact, and which contract is live
+  // with its expiry date to be said outright — so they are computed here.
+  const activePlans = plans.filter((p) => p.contract_status === "active");
+  const expiredPlans = plans.filter((p) => p.contract_status === "expired");
+  const activeLines = lines.filter((l) => l.status === "Active");
+
+  // The primary contact, preferring one that is flagged primary and has an
+  // email; a contact with no way to reach them is a poor headline.
+  const primaryContact =
+    (contacts ?? []).find((c) => c.is_primary && c.email) ??
+    (contacts ?? []).find((c) => c.email) ??
+    (contacts ?? [])[0] ??
+    null;
+
+  // Laravel's project_name is the COMPANY on most rows, while clients.name
+  // is often a contact person — so offer both rather than pretending the
+  // client record's name is necessarily the company.
+  const companyNames = [...new Set(plans.map((p) => p.project_name).filter(Boolean))];
+
+  const summary = {
+    client_record_name: client.name,
+    company_names_on_file: companyNames,
+    primary_contact: primaryContact
+      ? { name: primaryContact.full_name, email: primaryContact.email, phone: primaryContact.phone }
+      : null,
+    contact_count: (contacts ?? []).length,
+    maintenance: {
+      total_contracts: plans.length,
+      active: activePlans.length,
+      expired: expiredPlans.length,
+      current_contract: activePlans.length
+        ? activePlans
+            .map((p) => ({
+              plan_type: p.plan_type,
+              project_name: p.project_name,
+              ends_on: p.end_date,
+              days_until_end: p.days_until_end,
+              hours_remaining: p.bal_man_hours,
+            }))
+            .sort((a, b) => (a.days_until_end ?? 0) - (b.days_until_end ?? 0))
+        : null,
+    },
+    services_with_verz: {
+      domains: byType("domain").length,
+      hosting: byType("hosting").length,
+      ssl: byType("ssl").length,
+      cdn: byType("cdn").length,
+      active_renewal_lines: activeLines.length,
+      next_expiry: activeLines
+        .map((l) => l.expires_at)
+        .filter(Boolean)
+        .sort()[0] ?? null,
+    },
+    ticket_count_recent: (tickets ?? []).length,
+  };
+
   return {
+    summary,
     client,
     contacts: contacts ?? [],
     websites: websites ?? [],
