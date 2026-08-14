@@ -1,3 +1,11 @@
+> **⚠️ SUPERSEDED — historical record only.**
+> This was the worksheet written BEFORE the real systems were read. Several
+> of its assumptions turned out wrong: there is no `laravel_client_id` or
+> `laravel_project_id` (dropped in migration 0010 — Laravel has no client or
+> project id at all), and client identity resolves on the COMPANY, never on
+> a contact name. For what is actually true now see `docs/DATA_SOURCES.md`,
+> `docs/SYNC_RUNBOOK.md` and `CLAUDE.md`.
+
 # Phase 1: discovery worksheet
 
 ## Why this exists

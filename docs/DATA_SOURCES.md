@@ -66,18 +66,30 @@ This invalidates a foundational assumption in `supabase/migrations/0001`.
 ### There is no `clients` table
 
 Client identity is **denormalized onto every `maintenances` row**:
-`client_name`, `client_email`, `client_mobile` live there directly. There is no
-client id anywhere in this database for `clients.laravel_client_id` to
-reference.
+`client_name`, `client_email`, `client_mobile` live there directly. There is
+no client id anywhere in this database.
 
 **Consequence:** the Brain cannot receive a pre-resolved client id from
-Laravel. It has to derive its own client identity, most plausibly by matching
-`client_email` across `maintenances` rows — which means near-duplicates
-(typos, a client with two email addresses, a rebrand) are something the sync
-must surface for review, not something it can silently auto-merge. `0001`'s
-`clients` table and its `laravel_client_id` column stay — nothing in Laravel
-populates the join column yet, so this is a sync-design problem, not a schema
-one — but the sync cannot assume Laravel hands over a stable id.
+Laravel; it derives its own. How that is done has been corrected twice
+against real data, and both corrections matter more than the original note:
+
+- **A client is a COMPANY, not a contact person.** `client_name` is
+  frequently a person ("Michelle", "David"); the company is in
+  `project_name`. Resolving on the person fused unrelated firms — 425 client
+  records had absorbed 1,295 companies between them. The sync now keys on
+  the company and refuses to attach a person-name-only row to an existing
+  client.
+- **Never resolve or merge on a name.** A shared DOMAIN is the only primary
+  evidence; see the checkpoints in `apps/web/scripts/merge-rules.mjs`.
+  Matching on the name "Ace" once fused three unrelated businesses into one
+  fictional client.
+
+`clients.laravel_client_id` and `websites.laravel_project_id` were **dropped
+in migration 0010** — they could never be populated, since neither a client
+id nor a project id exists in Laravel, yet code had begun to depend on them.
+The real join key back to Laravel is
+`maintenance_plans.laravel_maintenance_id`, at maintenance-record grain,
+because that is the only grain Laravel actually has.
 
 ### `maintenances` — the real shape, replacing 0001's `maintenance_plans` guess
 

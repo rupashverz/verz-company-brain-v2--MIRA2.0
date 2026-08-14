@@ -41,6 +41,34 @@ maintenance record, not a ticket's own fields. If Verz wants a hard rule of
 "never write anything anywhere", Phases 5 and 6 need rescoping — that's a
 business decision, not a technical constraint, and it hasn't been made yet.
 
+## READ THIS BEFORE TOUCHING ANY SYNC
+
+Two files carry the accumulated rules. Both exist because the mistake in
+question was actually made here, on real client data.
+
+- **`apps/web/scripts/merge-rules.mjs`** — the merge checkpoints (CP0–CP6)
+  and the sync rules (S1–S5). Import `evaluateMerge`; do not re-derive any
+  of it inline.
+- **`apps/web/scripts/sync-verify.mjs`** — 15 integrity checks, run
+  automatically at the end of all three syncs, exiting non-zero on failure.
+
+The two identity rules underneath everything, both of which were wrong at
+first and both of which Rupash caught:
+
+1. **A CLIENT IS A COMPANY, NOT A CONTACT PERSON.** Laravel's `client_name`
+   is frequently a person; `project_name` holds the company. Resolving
+   identity on the person fused unrelated firms — 425 client records had
+   absorbed 1,295 companies, the worst holding 22.
+2. **A CONTACT IS IDENTIFIED BY EMAIL, NEVER BY NAME.** Rows named
+   "Michelle" carry ten different email addresses at nine companies; 294
+   client names cover more than one email.
+
+And the verification discipline that found what code review could not:
+**reconcile against the source, never against your own mapping.** Run
+`reconcile-laravel.mjs` and `reconcile-lark.mjs` after changing either sync.
+A test that imports the sync's transformation only proves the sync agrees
+with itself — that is how a one-day date error survived on every row.
+
 ## The one architectural rule not to break
 
 Never wire two external tools directly to each other (Lark → Dify, or
@@ -517,6 +545,61 @@ permutations, the sibling domain in the same Lark family, company full and
 short name, contact person's name, client email, a colleague on the same
 `@company-domain`, and project name.
 
+**Regression testing against the sources (2026-08-15 evening) — what it
+found, and why it exists.** Rupash asked for a real comparison rather than
+more assurances: "check in the laravel database and see some results, now
+check if you get same result in your supabase". `reconcile-laravel.mjs` and
+`reconcile-lark.mjs` do exactly that, re-deriving every expected value from
+the raw source row. Three defects surfaced immediately, none of which any
+amount of reading the sync code had caught:
+
+- **Every date was a day early** — 4,464 start_dates, 4,450 end_dates.
+  `new Date(mysqlValue).toISOString()` reinterprets a plain calendar date as
+  a local-midnight instant, and Singapore is UTC+8. Every expiry date in the
+  system was wrong. Fixed with `dateStrings: true` and a `laravelDate()`
+  helper that never touches a Date object.
+- **`project_manager` was never synced** (4,514/4,537 populated) —
+  migration 0017.
+- **13 Lark fields were dropped**, including the whole renewal-reminder
+  trail and `Owner`. Now captured in `service_lines.details`, built by
+  EXCLUSION so a new Lark column lands automatically rather than silently
+  disappearing.
+
+Confirmed as NOT bugs, having checked rather than assumed: `date_of_expiry`
+really is a tinyint flag despite the name; `clinet_email_toggle` and
+`custom_expiry` only ever hold 0/1/null so the boolean cast loses nothing;
+and the two price "mismatches" are Postgres correctly rounding 336.0012023
+(a price with a date typed into it) to cents.
+
+**The Lark base being synced was a STALE COPY — switched 2026-08-15.**
+The old base (`PObYbXjrPao8Pmsg2w1ldp8UgSe`) shares all 6,211 record ids and
+the identical 29-field schema with production
+(`ONS5b3T0RaFxcjsdq5buaQP1smd` / `tblXOwOgQnqtrMxs`), which is why it looked
+like one Base viewed two ways — a conclusion stated too confidently at
+first, on ids and schema alone. A full record-by-record value comparison
+showed the copy missing renewals already processed: two hosting lines still
+at 2026 expiry where production says 2027, and a "Renewed" note the copy had
+as "No Reply". **Identical ids and identical schema are not evidence of
+identical data.**
+
+The production token does not evaluate Lark's two `formula` fields, so
+`Status` and `Yrs Purchased` are now derived in `sync-lark.mjs`, with the
+rules reverse-engineered from the ~4,000 values the old base had computed
+and verified against them: Status is Expired when Date of Expiry <= today
+(boundary confirmed exact), Yrs Purchased is whole years between start and
+expiry. `reconcile-lark.mjs` asserts the derivation RULE for such fields
+rather than skipping them, so a token that quietly stops returning a field
+can't still look like a clean reconcile.
+
+**Lark real-time push is built but not wired up.**
+`/api/integrations/lark/base-webhook` accepts Lark Base Automation's "Send
+HTTP request", tested against production (auth rejects, partial payload
+updates only what it sent, timezone verified, test record restored). Rupash
+could not find Automations in the Lark UI — possibly a plan limitation. Not
+a blocker; scheduled sync covers the same ground. Setup steps in
+`docs/LARK_BASE_AUTOMATION_SETUP.md`; the shared secret is deliberately not
+in the repo.
+
 **Not built:**
 - No live Dify or n8n instance whatsoever — no VPS, no Docker, nothing
   running. Zero, not "partial." Phase 4 work.
@@ -687,13 +770,23 @@ move to Lark/Freshdesk automation (Phase 4–5). Building AI actions (Phase
 - Server-side Supabase access always goes through `supabaseService()` in
   `apps/web/lib/supabase.ts` (service role, bypasses RLS) — never expose
   the service role key to the browser.
-- External system ids (`laravel_client_id`, `laravel_project_id`,
-  `freshdesk_ticket_id`) are the join keys back to source systems — match
-  on those, not on names, when syncing.
+- External system ids are the join keys back to source systems — match on
+  those, never on names. The real ones are
+  `maintenance_plans.laravel_maintenance_id`, `service_lines.lark_record_id`
+  and `tickets.freshdesk_ticket_id`. **`laravel_client_id` and
+  `laravel_project_id` no longer exist** (dropped in migration 0010):
+  Laravel has no clients table and no project id column, so both were 0%
+  populated while this very list called them the join keys — which is
+  precisely how two code paths came to depend on something that could never
+  match.
 - Risk-tiered actions (`docs/PERMISSIONS.md`): low/medium/high, with
   medium+high always requiring human approval regardless of AI confidence.
 
 ## Reference docs in this repo
+
+- `docs/SYNC_RUNBOOK.md` — **start here for anything sync-related**: what to
+  run, in what order, the merge checkpoints and sync rules, and the
+  non-negotiables (history never collapsed, never write back to a source)
 
 - `docs/ARCHITECTURE.md` — component map, request flow, deployment topology
 - `docs/DATA_MODEL.md` — table-by-table schema reference

@@ -69,3 +69,8 @@ and audit trail (`ai_actions`/`audit_logs`) are what actually belong to
 Verz — see `docs/ARCHITECTURE.md` for the integration rule that keeps it
 that way (never wire two external tools directly to each other; always
 route through this API layer).
+
+## Working on the data syncs?
+
+Read [`docs/SYNC_RUNBOOK.md`](docs/SYNC_RUNBOOK.md) first — what to run, the
+rules the syncs follow, and how to verify against the source systems.
