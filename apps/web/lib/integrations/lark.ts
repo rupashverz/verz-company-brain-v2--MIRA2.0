@@ -209,11 +209,44 @@ async function larkPost<T>(path: string, payload: unknown): Promise<T> {
  * un-threaded reply reads as a non-sequitur. Replying to the original message
  * keeps the question and answer together.
  */
-export async function replyToMessage(messageId: string, text: string): Promise<void> {
-  await larkPost(`/open-apis/im/v1/messages/${messageId}/reply`, {
+export async function replyToMessage(
+  messageId: string,
+  text: string,
+  replyInThread = false
+): Promise<void> {
+  const body: Record<string, unknown> = {
     msg_type: "text",
     content: JSON.stringify({ text }),
-  });
+  };
+
+  // `reply_in_thread` puts the reply in a thread stream hanging off the
+  // question, instead of another message in the main chat. In a busy group
+  // that is the difference between a conversation and a wall: MIRA's answers
+  // are long, and several of them interleaved with people talking is worse
+  // than useless.
+  //
+  // Verified against Lark's own request shape rather than assumed:
+  //   lark-cli im +messages-reply --reply-in-thread --dry-run
+  //   -> POST /open-apis/im/v1/messages/:id/reply  {"reply_in_thread": true}
+  //
+  // Threads are a GROUP concept. Callers pass false for a direct message,
+  // where the whole chat is already the thread — see the fallback below for
+  // what happens if that judgement is ever wrong somewhere.
+  if (replyInThread) body.reply_in_thread = true;
+
+  try {
+    await larkPost(`/open-apis/im/v1/messages/${messageId}/reply`, body);
+  } catch (err) {
+    if (!replyInThread) throw err;
+    // Threading is a presentation preference; delivering the answer is not.
+    // If Lark refuses the threaded form in some chat type we have not seen,
+    // send it plainly rather than losing the answer to a formatting choice.
+    console.warn("[lark] threaded reply refused, retrying un-threaded:", err);
+    await larkPost(`/open-apis/im/v1/messages/${messageId}/reply`, {
+      msg_type: "text",
+      content: JSON.stringify({ text }),
+    });
+  }
 }
 
 /**

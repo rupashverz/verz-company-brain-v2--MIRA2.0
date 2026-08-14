@@ -219,6 +219,12 @@ export async function POST(req: NextRequest) {
   // not to MIRA, so pasting it here would match nobody and quietly deny him.
   // His id as MIRA sees it arrives with his first DM and is recorded in
   // lark_events.sender_id.
+  // Threads are a group-chat construct. In a one-to-one chat the whole
+  // conversation is already the thread, and asking Lark to open one there is
+  // at best a no-op. Decided once here and passed down, rather than each
+  // reply site re-deriving it.
+  const inThread = message.chat_type === "group";
+
   const dmAllowlist = (process.env.MIRA_DM_ALLOWED_OPEN_IDS ?? "")
     .split(",")
     .map((id) => id.trim())
@@ -232,7 +238,8 @@ export async function POST(req: NextRequest) {
         await replyToMessage(
           messageId,
           "I only answer direct messages from Rupash. Ask me in a team group instead — " +
-            "add me to the chat and @-mention me, and I'll answer there."
+            "add me to the chat and @-mention me, and I'll answer there.",
+          inThread
         ).catch((err) => console.error("[lark/webhook] could not send DM refusal", err));
       }
       // Recorded, not dropped: who tried to ask privately is worth knowing.
@@ -299,7 +306,7 @@ export async function POST(req: NextRequest) {
         try {
           const reacted = await reactToMessage(messageId, "OnIt");
           if (!reacted) {
-            await replyToMessage(messageId, "👀 Got it — looking that up now.");
+            await replyToMessage(messageId, "👀 Got it — looking that up now.", inThread);
           }
         } catch (ackErr) {
           console.error("[lark/webhook] could not acknowledge receipt", ackErr);
@@ -328,7 +335,9 @@ export async function POST(req: NextRequest) {
 
         // Reply in-thread. After 20–40 seconds the chat has usually moved on,
         // and an un-threaded reply reads as a non-sequitur.
-        if (messageId) await replyToMessage(messageId, answer);
+        // In-thread, so a long answer sits under the question in a group
+        // rather than pushing the conversation off the screen.
+        if (messageId) await replyToMessage(messageId, answer, inThread);
         else if (chatId) await sendMessage(chatId, answer);
 
         await supabase
@@ -346,7 +355,7 @@ export async function POST(req: NextRequest) {
           const sorry =
             "Sorry — MIRA couldn't answer that just now. The error has been logged; " +
             "please try again, or ask a colleague to check the Brain's logs.";
-          if (messageId) await replyToMessage(messageId, sorry);
+          if (messageId) await replyToMessage(messageId, sorry, inThread);
           else if (chatId) await sendMessage(chatId, sorry);
         } catch (replyErr) {
           console.error("[lark/webhook] could not send failure notice", replyErr);
