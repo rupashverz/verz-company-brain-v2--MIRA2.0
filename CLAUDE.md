@@ -187,3 +187,5 @@ move to Lark/Freshdesk automation (Phase 4–5). Building AI actions (Phase
 - `README.md` — local dev setup steps
 
 <!-- GitHub App access to this repo confirmed by Rupash 2026-08-14T07:56:59Z -->
+
+<!-- Commit author corrected to a GitHub-verified address, retrying auto-deploy check -->
