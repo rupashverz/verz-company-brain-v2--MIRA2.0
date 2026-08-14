@@ -1,0 +1,434 @@
+#!/usr/bin/env node
+/**
+ * Lark renewals Base -> Company Brain, read-only sync.
+ *
+ * Reads via `lark-cli` under Rupash's own OAuth (user identity) — the
+ * deployed app's bot identity still lacks the base:* scopes needed for
+ * this (confirmed again 2026-08-14: `app_scope_not_applied` on
+ * base:table:read), so this has to run interactively, not from a
+ * deployed route. Shells out to `lark-cli base +record-list --output
+ * <ndjson>` rather than reimplementing Lark's OAuth/token-refresh in this
+ * script, since the CLI already owns that.
+ *
+ * NEXT_PUBLIC var LARK_SHEET_TOKEN/table id below is the TEST base
+ * (confirmed by Rupash 2026-08-14) — swapping to production later is a
+ * one-line change to BASE_TOKEN/TABLE_ID, not a rebuild. See
+ * docs/DATA_SOURCES.md for the field list and the authority rules this
+ * mapping follows (Status + Date of Expiry decide expiry, Renew Note is
+ * commentary only, domain lives in either Domain Linked or Task
+ * Description depending on line type).
+ *
+ * Client/website resolution matches Laravel's rule (docs/DATA_SOURCES.md):
+ * domain first, name as fallback, never auto-merge an ambiguous name match.
+ * Lark's own parent/child hierarchy (`Parent items`) is a real link field,
+ * not reconstructed — every child inherits its parent's resolved client, so
+ * records are processed in actual chain-depth order (not assumed to be a
+ * single flat level — the documented sample was 2 levels, but the real
+ * base turned out to have at least one genuine 3-level chain).
+ *
+ * Usage: node scripts/sync-lark.mjs [--dry-run] [--limit N]
+ */
+
+import { readFileSync, unlinkSync, existsSync } from "node:fs";
+import { execFileSync } from "node:child_process";
+import { createClient } from "@supabase/supabase-js";
+
+const BASE_TOKEN = "PObYbXjrPao8Pmsg2w1ldp8UgSe";
+const TABLE_ID = "tble3mRutryUkkRL";
+
+function loadEnvLocal() {
+  const envPath = new URL("../.env.local", import.meta.url);
+  const env = {};
+  for (const line of readFileSync(envPath, "utf8").split("\n")) {
+    const m = line.match(/^([A-Z_]+)=(.*)$/);
+    if (m) env[m[1]] = m[2].trim();
+  }
+  return env;
+}
+
+/** [text](url) -> text, leaving any characters outside the brackets in
+ * place. lark-cli's ndjson export renders "text with an embedded link" as
+ * markdown, and does it eagerly enough that a value like
+ * "office@x.com.sg" (only "office@x.com" auto-linked by Lark) comes back
+ * as "[office@x.com](mailto:office@x.com).sg" — stripping the brackets
+ * and dropping the (...) reconstructs the real original string, since the
+ * ".sg" outside the brackets was never touched. */
+function stripMarkdownLinks(raw) {
+  if (raw == null) return null;
+  return String(raw).replace(/\[([^\]]*)\]\([^)]*\)/g, "$1");
+}
+
+function normalizeUrl(raw) {
+  if (!raw) return null;
+  let s = stripMarkdownLinks(raw).trim().toLowerCase();
+  if (!s) return null;
+  if (!/^https?:\/\//.test(s)) s = "https://" + s;
+  try {
+    return new URL(s).hostname.replace(/^www\./, "");
+  } catch {
+    return s.replace(/^https?:\/\//, "").replace(/^www\./, "").replace(/\/$/, "");
+  }
+}
+
+function normalizeName(raw) {
+  if (!raw) return null;
+  const s = String(raw).trim().replace(/\s+/g, " ");
+  return s || null;
+}
+
+/**
+ * Lark date fields come back as ISO instants representing SGT midnight
+ * (e.g. "2025-05-09T16:00:00.000+00:00" = 2025-05-10 00:00 in Singapore) —
+ * taking the UTC calendar date directly would be off by one day. Format in
+ * the Asia/Singapore timezone explicitly instead of doing manual offset
+ * math, so this stays correct regardless of how the instant is expressed.
+ */
+function parseLarkDate(raw) {
+  if (!raw) return null;
+  const d = new Date(raw);
+  if (isNaN(d.getTime())) return null;
+  return new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Singapore" }).format(d); // YYYY-MM-DD
+}
+
+function parsePrice(raw) {
+  if (raw == null || raw === "") return null;
+  if (typeof raw === "number") return raw;
+  const cleaned = String(raw).replace(/[^0-9.]/g, "");
+  const n = Number(cleaned);
+  return Number.isFinite(n) && cleaned !== "" ? n : null;
+}
+
+function parseYears(raw) {
+  if (raw == null || raw === "") return null;
+  const n = Number(raw);
+  return Number.isFinite(n) ? n : null;
+}
+
+function parseEmails(raw) {
+  const stripped = stripMarkdownLinks(raw);
+  if (!stripped) return [];
+  return stripped
+    .split(/[;/,\s]+/)
+    .map((e) => e.trim().toLowerCase())
+    .filter((e) => e.includes("@"));
+}
+
+/**
+ * Rule-based, not an LLM pass — deliberately conservative. The real base
+ * turned out far more varied than the documented sample (mail hosting,
+ * AWS backups, Google Workspace, VPS, dozens of provider names never seen
+ * in the original screenshots), so this only classifies what it can match
+ * with real confidence and leaves everything else as 'other'. Per
+ * docs/DATA_SOURCES.md: never guess 'hosting' as a default, because a
+ * misfiled line silently disappears from renewal sweeps. Widening this
+ * (likely with an LLM classifier, as the doc originally proposed) is
+ * legitimate follow-up work once the 'other' bucket's real size is known.
+ */
+function classifyLineType(description, provider) {
+  const d = (description || "").toLowerCase();
+  const p = (provider || "").toLowerCase();
+
+  if (/^domain\s*:/.test(d) || d.includes("domain name")) return "domain";
+  if (/rapidssl|\bssl\b|certificate/.test(d) || /rapidssl/.test(p)) return "ssl";
+  if (/cloudflare/.test(d) || /cloudflare/.test(p)) return "cdn";
+  if (/annual mt service|maintenance/.test(d)) return "maintenance";
+  if (
+    /^hosting\s*:/.test(d) ||
+    /business\s?\d|isv\s?\d|vps|managed/.test(d) ||
+    /vodien|gce hosting|hostso|hostelite|siteground|web guard|managed (aws|pro)/.test(p)
+  ) {
+    return "hosting";
+  }
+  return "other";
+}
+
+async function fetchAllLarkRecords(env, limit) {
+  const records = [];
+  let offset = 0;
+  const PAGE = 2000;
+  for (;;) {
+    // Relative, not absolute — an absolute path here ("...AI Transformation...")
+    // contains a space that cmd.exe's shell-quoting (via execFileSync's
+    // shell:true) did not escape correctly, splitting it into two args and
+    // breaking the CLI call. A relative path sidesteps that entirely.
+    const tmpFile = `scripts/_lark-page-${offset}.ndjson`;
+    const args = [
+      "lark-cli",
+      "base",
+      "+record-list",
+      "--base-token",
+      BASE_TOKEN,
+      "--table-id",
+      TABLE_ID,
+      "--output",
+      tmpFile,
+      "--limit",
+      String(Math.min(PAGE, limit ? limit - records.length : PAGE)),
+      "--offset",
+      String(offset),
+      "--minimal-stdout",
+    ];
+    // shell: true on Windows — npx resolves to npx.cmd via PATHEXT the way
+    // a shell finds it; execFileSync without a shell doesn't do that
+    // resolution and fails with ENOENT even though `npx ...` works fine
+    // typed directly into a terminal. Node warns that shell:true args are
+    // concatenated rather than escaped — safe here specifically, since
+    // every arg is either a hardcoded flag/token or a number/relative path
+    // this script builds itself, never external input.
+    const out = JSON.parse(
+      execFileSync("npx", args, { encoding: "utf8", maxBuffer: 1024 * 1024 * 64, shell: true })
+    );
+    const lines = readFileSync(tmpFile, "utf8").trim().split("\n").filter(Boolean);
+    for (const line of lines) records.push(JSON.parse(line));
+    unlinkSync(tmpFile);
+    if (existsSync(tmpFile.replace(/\.ndjson$/, ".manifest.json"))) {
+      unlinkSync(tmpFile.replace(/\.ndjson$/, ".manifest.json"));
+    }
+    offset += lines.length;
+    if (!out.has_more || (limit && records.length >= limit)) break;
+  }
+  return records;
+}
+
+async function fetchAll(supabase, table, columns) {
+  const PAGE = 1000;
+  const all = [];
+  for (let from = 0; ; from += PAGE) {
+    const { data, error } = await supabase.from(table).select(columns).range(from, from + PAGE - 1);
+    if (error) throw new Error(`reading ${table}: ${error.message}`);
+    all.push(...data);
+    if (data.length < PAGE) break;
+  }
+  return all;
+}
+
+async function main() {
+  const args = process.argv.slice(2);
+  const dryRun = args.includes("--dry-run");
+  const limitArg = args.find((a) => a.startsWith("--limit"));
+  const limit = limitArg ? Number(limitArg.split("=")[1] ?? args[args.indexOf(limitArg) + 1]) : null;
+
+  const env = loadEnvLocal();
+  const supabase = createClient(env.NEXT_PUBLIC_SUPABASE_URL, env.SUPABASE_SERVICE_ROLE_KEY, {
+    auth: { persistSession: false, autoRefreshToken: false },
+    global: { fetch: (url, init) => fetch(url, { ...init, cache: "no-store" }) },
+  });
+
+  console.log("Fetching Lark records (paginated)...");
+  const records = await fetchAllLarkRecords(env, limit);
+  console.log(`  ${records.length} records`);
+
+  const recordById = new Map(records.map((r) => [r.record_id, r]));
+
+  // Sort by actual chain depth, not a single has-parent/no-parent split.
+  // docs/DATA_SOURCES.md's documented example is 2 levels (company ->
+  // domain/hosting), but the real base turned out to have at least one
+  // genuine 3-level chain (found via the review queue on a first pass: a
+  // record whose own parent was itself a child) — a simple boolean sort
+  // processes every child in one undifferentiated group, so a grandchild
+  // could land before the parent-child it depends on. Walking each
+  // record's real chain depth and sorting ascending handles any depth
+  // correctly instead of assuming a fixed one.
+  function depthOf(record, seen = new Set()) {
+    const parentId = record["Parent items"]?.[0]?.id;
+    if (!parentId || seen.has(record.record_id)) return 0;
+    const parent = recordById.get(parentId);
+    if (!parent) return 0;
+    seen.add(record.record_id);
+    return 1 + depthOf(parent, seen);
+  }
+  const depths = new Map(records.map((r) => [r.record_id, depthOf(r)]));
+  records.sort((a, b) => depths.get(a.record_id) - depths.get(b.record_id));
+
+  console.log("Reading current Supabase clients/websites...");
+  const existingClients = await fetchAll(supabase, "clients", "id, name");
+  const existingWebsites = await fetchAll(supabase, "websites", "id, client_id, primary_url");
+  console.log(`  ${existingClients.length} clients, ${existingWebsites.length} websites`);
+
+  const websiteByUrl = new Map();
+  for (const w of existingWebsites) {
+    const key = normalizeUrl(w.primary_url);
+    if (key) websiteByUrl.set(key, w);
+  }
+  const clientsByName = new Map();
+  for (const c of existingClients) {
+    const key = normalizeName(c.name)?.toLowerCase();
+    if (!key) continue;
+    if (!clientsByName.has(key)) clientsByName.set(key, []);
+    clientsByName.get(key).push(c);
+  }
+
+  const newClients = new Map();
+  const newWebsites = new Map();
+  const recordClientId = new Map(); // lark record_id -> resolved client id (temp or real)
+  const needsReview = [];
+  const lineTypeCounts = {};
+  const lineRows = [];
+
+  for (const row of records) {
+    const recordId = row.record_id;
+    const description = row["Task Description"] || "";
+    const parentId = row["Parent items"]?.[0]?.id ?? null;
+    const domainLinkedRaw = row["Domain Linked"];
+    const domainLinked = stripMarkdownLinks(domainLinkedRaw);
+    const domainFromDescMatch = description.match(/domain\s*(?:name)?\s*:\s*(\S+)/i);
+    const domainFromDescription = domainFromDescMatch ? domainFromDescMatch[1] : null;
+
+    const urlKey = normalizeUrl(domainLinked) ?? normalizeUrl(domainFromDescription);
+    const nameKey = normalizeName(description)?.toLowerCase();
+
+    let clientId = null;
+
+    if (parentId) {
+      // Child record: inherit the parent's resolved client. If the parent
+      // wasn't in this fetch at all (shouldn't happen — flat hierarchy,
+      // single fetch — but defensive), flag rather than orphan silently.
+      clientId = recordClientId.get(parentId) ?? null;
+      if (!clientId) {
+        needsReview.push({ lark_record_id: recordId, reason: "parent record not resolved", parent_id: parentId, description });
+      }
+    } else {
+      // Top-level: try domain match, then name match, then create new.
+      if (urlKey) {
+        const existing = websiteByUrl.get(urlKey) ?? newWebsites.get(urlKey);
+        // .client_id (real) / .tempClientId (pending) — NOT .id/.tempId,
+        // which are the *website's own* identifier, not its owning client's.
+        if (existing) clientId = existing.client_id ?? existing.tempClientId;
+      }
+      if (!clientId && nameKey) {
+        const candidates = clientsByName.get(nameKey) ?? [];
+        const pendingMatch = newClients.get(nameKey);
+        const total = candidates.length + (pendingMatch ? 1 : 0);
+        if (total === 1) {
+          const match = pendingMatch ?? candidates[0];
+          clientId = match.id ?? match.tempId;
+        } else if (total > 1) {
+          needsReview.push({ lark_record_id: recordId, reason: "ambiguous client_name match", description, candidate_count: total });
+        }
+      }
+      if (!clientId && (nameKey || urlKey)) {
+        const key = nameKey ?? urlKey;
+        let pending = newClients.get(key);
+        if (!pending) {
+          pending = { tempId: `newl:${newClients.size}`, name: description.trim() || `Unknown Lark record ${recordId}`, status: "active" };
+          newClients.set(key, pending);
+        }
+        clientId = pending.tempId;
+      }
+      if (!clientId) {
+        needsReview.push({ lark_record_id: recordId, reason: "no description and no domain", description });
+      }
+    }
+
+    recordClientId.set(recordId, clientId);
+
+    let websiteId = null;
+    if (urlKey && clientId) {
+      let pending = websiteByUrl.get(urlKey) ?? newWebsites.get(urlKey);
+      if (!pending) {
+        pending = { tempId: `neww:${newWebsites.size}`, tempClientId: clientId, name: domainLinked || domainFromDescription, primary_url: domainLinked || domainFromDescription, status: "live" };
+        newWebsites.set(urlKey, pending);
+      }
+      websiteId = pending.id ?? pending.tempId;
+    }
+
+    const lineType = classifyLineType(description, row["Provider"]?.[0]);
+    lineTypeCounts[lineType] = (lineTypeCounts[lineType] || 0) + 1;
+
+    // Every record is written every run, including ones already synced —
+    // the upsert on lark_record_id refreshes them with current values, so
+    // a re-run actually picks up a status/note/date change in Lark instead
+    // of silently going stale. Same design as the Laravel sync.
+    lineRows.push({
+      lark_record_id: recordId,
+      _tempClientId: clientId,
+      _tempWebsiteId: websiteId,
+      lark_parent_record_id: parentId,
+      parent_company_name: parentId ? recordById.get(parentId)?.["Task Description"] ?? null : null,
+      line_type: lineType,
+      description: description || `(no description — record ${recordId})`,
+      plan_name: row["Provider"]?.[0] ?? null,
+      domain_linked: domainLinked,
+      domain_from_description: domainFromDescription,
+      provider: row["Provider"]?.[0] ?? null,
+      start_date: parseLarkDate(row["Start Date"]),
+      expires_at: parseLarkDate(row["Date of Expiry"]),
+      status: row["Status"] || null,
+      renew_note: row["Renew Note"]?.[0] ?? null,
+      years_purchased: parseYears(row["Yrs Purchased"]),
+      price: parsePrice(row["Price"]),
+      currency: "SGD",
+      last_purchased_at: parseLarkDate(row["Last purchased Date"]),
+      poc_name: row["POC Name"] || null,
+      poc_emails: parseEmails(row["Email Address"]),
+      address: row["Address"] || null,
+      remarks: row["Remarks"] || null,
+      details: {},
+      synced_at: new Date().toISOString(),
+      sync_warnings: [],
+    });
+  }
+
+  console.log(`Resolved: ${newClients.size} new clients, ${newWebsites.size} new websites, ${lineRows.length} service_lines to write, ${needsReview.length} rows flagged for review`);
+  console.log("Line type distribution:", lineTypeCounts);
+
+  if (dryRun) {
+    const { writeFileSync } = await import("node:fs");
+    writeFileSync("sync-lark-review.json", JSON.stringify(needsReview, null, 2));
+    console.log(`--dry-run: no writes made. Review queue written to sync-lark-review.json (${needsReview.length} rows)`);
+    console.log("Sample new clients:", [...newClients.values()].slice(0, 5));
+    console.log("Sample service_lines:", lineRows.slice(0, 3));
+    return;
+  }
+
+  const INSERT_CHUNK = 500;
+
+  const tempClientIdToReal = new Map();
+  const pendingClients = [...newClients.values()];
+  for (let i = 0; i < pendingClients.length; i += INSERT_CHUNK) {
+    const chunk = pendingClients.slice(i, i + INSERT_CHUNK);
+    const { data, error } = await supabase.from("clients").insert(chunk.map(({ tempId, ...c }) => c)).select("id");
+    if (error) throw new Error(`inserting clients chunk ${i}: ${error.message}`);
+    chunk.forEach((pending, idx) => tempClientIdToReal.set(pending.tempId, data[idx].id));
+  }
+  const resolveClientId = (id) => (typeof id === "string" && id.startsWith("newl:") ? tempClientIdToReal.get(id) : id);
+
+  const tempWebsiteIdToReal = new Map();
+  const pendingWebsites = [...newWebsites.values()];
+  for (let i = 0; i < pendingWebsites.length; i += INSERT_CHUNK) {
+    const chunk = pendingWebsites.slice(i, i + INSERT_CHUNK);
+    const toInsert = chunk.map(({ tempId, tempClientId, ...w }) => ({ ...w, client_id: resolveClientId(tempClientId) }));
+    const { data, error } = await supabase.from("websites").insert(toInsert).select("id");
+    if (error) throw new Error(`inserting websites chunk ${i}: ${error.message}`);
+    chunk.forEach((pending, idx) => tempWebsiteIdToReal.set(pending.tempId, data[idx].id));
+  }
+  const resolveWebsiteId = (id) => (typeof id === "string" && id.startsWith("neww:") ? tempWebsiteIdToReal.get(id) : id);
+
+  let upserted = 0;
+  for (let i = 0; i < lineRows.length; i += INSERT_CHUNK) {
+    const chunk = lineRows.slice(i, i + INSERT_CHUNK).map(({ _tempClientId, _tempWebsiteId, ...line }) => ({
+      ...line,
+      client_id: resolveClientId(_tempClientId),
+      website_id: resolveWebsiteId(_tempWebsiteId),
+    }));
+    const { error } = await supabase.from("service_lines").upsert(chunk, { onConflict: "lark_record_id" });
+    if (error) throw new Error(`upserting service_lines chunk ${i}: ${error.message}`);
+    upserted += chunk.length;
+    console.log(`  upserted ${upserted}/${lineRows.length}`);
+  }
+
+  const { writeFileSync } = await import("node:fs");
+  writeFileSync("sync-lark-review.json", JSON.stringify(needsReview, null, 2));
+
+  console.log("\nDone.");
+  console.log(`  clients created: ${newClients.size}`);
+  console.log(`  websites created: ${newWebsites.size}`);
+  console.log(`  service_lines upserted: ${upserted}`);
+  console.log(`  rows flagged for review: ${needsReview.length} (see sync-lark-review.json)`);
+  console.log(`  line type distribution:`, lineTypeCounts);
+}
+
+main().catch((err) => {
+  console.error("SYNC FAILED:", err);
+  process.exit(1);
+});

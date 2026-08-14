@@ -11,3 +11,4 @@ out/
 supabase/.branches/
 supabase/.temp/
 apps/web/sync-review.json
+apps/web/sync-lark-review.json
