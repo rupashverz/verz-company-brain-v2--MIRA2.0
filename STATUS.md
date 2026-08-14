@@ -1,96 +1,120 @@
 # Where things stand — plain-language status
 
-Last updated: 2026-08-15 (early morning). This is the quick-read version.
+Last updated: 2026-08-15 (morning). This is the quick-read version.
 For full technical detail see [`CLAUDE.md`](CLAUDE.md) and
 [`docs/DATA_SOURCES.md`](docs/DATA_SOURCES.md). For the full checklist across
 all four Brains (not just Maintenance) see [`ROADMAP.md`](ROADMAP.md).
 
 ## The one-line version
 
-Both your Laravel client data and your Lark renewals data are in the system
-now, correctly linked to each other where they overlap — and you can ask a
-real "tell me everything about this client" question and get an answer that
-draws on both systems at once, which is the actual point of this whole
-project.
+All three of your data sources — Laravel, Lark, and Freshdesk — are in the
+system now, correctly linked to each other where they overlap. You can ask
+"tell me everything about this client before I contact them" and get an
+answer that draws on maintenance history, renewals, and support tickets all
+at once. That's the actual product this whole project is meant to deliver,
+and it's working.
 
 ## What's actually running right now
 
-- **A real database** holding real data from two systems: 4,096 clients,
-  3,581 websites, 4,538 maintenance records (from Laravel), 6,214
-  domain/hosting/SSL/CDN records (from Lark). Both synced read-only —
-  nothing on either source system was touched or changed.
-- **The two systems link up automatically where the same client appears in
-  both** — matched by domain name. Just tested this on a real client with
-  history in both systems: asked "give me everything about this client
-  before I contact them," and it correctly combined 7 maintenance records
-  from Laravel with 5 renewal records from Lark into one answer, and on its
-  own noticed the client had actually left (several records were marked
-  "moved out") — reframing the answer as "here's what a win-back
-  conversation would look like" instead of just listing stale data. That's
-  the client-360 view this whole project is meant to deliver.
+- **A real database** holding real data from three systems: 4,096 clients,
+  3,581 websites, 4,538 maintenance records (Laravel), 6,214 domain/
+  hosting/SSL/CDN records (Lark), 14,993 support tickets (Freshdesk, last 12
+  months). All synced read-only — nothing on any source system was touched.
+- **All three link up automatically where the same client appears** —
+  matched by domain. Just tested this on a real client: asked for the full
+  picture before contacting them, and it correctly combined 5 maintenance
+  plans, 2 renewal records, and 5 support tickets into one answer — and on
+  its own flagged a recurring login-access issue across several tickets and
+  a missing SSL/domain record worth checking before the call. That's not a
+  scripted demo, that's the AI actually reading and connecting real records.
 - **A real website**, login required, working end to end.
 
-## Worth flagging: the "test" Lark base has 6,211 real-looking records
+## What was genuinely hard about the Freshdesk piece
 
-You called it a test base that'll be replaced later, but it's not small or
-obviously fake — real client emails, phone numbers, addresses. I checked
-with you before importing all of it rather than assuming. You confirmed it's
-fine to treat as current data for now. **Still on my to-do list**: swap to
-the actual production base once you're ready to point me at it — a one-line
-change on my end, not a rebuild.
+The original plan assumed Freshdesk tickets would carry a field linking
+straight to a Laravel client ID. Checked against your real account: that
+field doesn't exist. What actually works, confirmed against real tickets:
+most of your support tickets are automated notifications whose subject line
+already contains the client's domain (e.g. "[garibaldi.com.sg] Site Lockout
+Notification"), with the person's email as a fallback when it doesn't. Had
+to teach the matching logic to also ignore your own tooling — a monitoring
+service and your hosting panel both show up as the "sender" on notification
+tickets, and treating those as if they were client domains would have
+mislinked things. 76% of the last 12 months' tickets matched to a client
+this way; the rest are things like internal tickets or one-off inquiries
+from people not yet in the system, which is expected, not an error.
 
 ## Mistakes I made and fixed along the way (being upfront, not burying this)
 
-Both sync scripts hit real bugs before working cleanly. None of them lost or
-corrupted data — everything was caught, explained to you, and fixed within
-the same session, and the final numbers are confirmed correct directly in
-the database, not just trusted from a log message.
+All three sync scripts hit real bugs before working cleanly. None of them
+lost or corrupted data — everything was caught, explained to you, and fixed
+within the same session, confirmed correct directly in the database, not
+just trusted from a log message.
 
 - **Laravel sync**: a tool I was using silently only checked the first
   1,000 existing records when deciding what was "already synced," so a
   second run didn't recognize ~961 clients that already existed and made
   second copies. Caught before calling it done, deleted the duplicates with
-  your go-ahead, fixed the actual cause, verified by running it three times
-  with zero duplicates on the second and third runs.
+  your go-ahead, fixed the cause, verified with zero duplicates afterward.
 - **Lark sync**: caught a bug in review, before running anything — a step
-  that resolves "which client does this record belong to" was reading the
-  wrong field in one case, which would have either failed loudly or linked
-  a record to the wrong client. Fixed before the real run, not after.
+  resolving "which client does this belong to" was reading the wrong field,
+  which would have linked a record to the wrong client. Fixed before the
+  real run.
+- **Freshdesk sync**: hit Freshdesk's own rate limit on the first attempt
+  (was moving faster than their API allows) — fixed to pace itself properly
+  and wait when asked to. Also caught that alert emails from your monitoring
+  tool were being mistaken for client domains — fixed before the real run.
 
-**15 Laravel records and 20 Lark records** had too little information to
-safely identify who they belong to (no name, no domain, or a broken
-reference to a record that doesn't exist) — sitting unlinked with a note
-rather than guessed at. Small numbers, not urgent.
+A small number of records in each system had too little information to
+safely identify who they belong to — sitting unlinked with a note rather
+than guessed at (15 Laravel, 20 Lark, ~3,600 of the 14,991 Freshdesk
+tickets, mostly internal or one-off tickets with no client match to find).
 
-## What is NOT running — be precise about this since it matters
+## Syncing is manual right now, on purpose — except Freshdesk going forward
 
-- **Dify: not installed anywhere. Zero.** Later phase (knowledge search).
-- **n8n: same — not installed anywhere. Zero.** Later phase (scheduled
-  automation) — see below, this is also why syncing is still manual.
-- **Freshdesk tickets are still not synced in** — Laravel and Lark were
-  first.
+Laravel and Lark: re-running the sync means asking me to do it, same as
+before. Nothing changed there.
 
-## Syncing is manual right now, on purpose, for now
+Freshdesk is different by design: **new and updated tickets can flow in
+automatically**, in real time, the moment they happen — Freshdesk pushes to
+us instead of us having to go check. The code side of that is done. **One
+thing only you can do**: add an Automation Rule in Freshdesk pointing at our
+webhook. Steps:
 
-Re-running either sync means asking me to do it — nothing runs on a
-schedule yet. You chose this deliberately while the data and the AI answers
-are still being checked by hand, over paying for automation this early. Your
-own words, which I've saved: "we will need the proper sync maybe using n8n
-etc as it can't be manual" — noted as the real answer once n8n is actually
-built, not forgotten.
+1. Freshdesk → Admin → **Automations** → **Ticket Updates** (or **Ticket
+   Creation**, or both if you want it on both events)
+2. Add a new rule, condition can be broad (e.g. "Ticket Type is Any")
+3. Action: **Trigger Webhook**
+   - Request type: `POST`
+   - URL: `https://verz-company-brain.vercel.app/api/integrations/freshdesk/webhook`
+   - Add a custom header: `x-freshdesk-webhook-secret` — value is in
+     `apps/web/.env.local` under `FRESHDESK_WEBHOOK_SECRET` (I'll paste it
+     for you directly rather than put it in a doc)
+   - Encoding: JSON, and build the body using Freshdesk's own placeholder
+     picker — include Subject, Status, Priority, Type, and Requester Email
+     at minimum (those four alone get most tickets matched correctly)
+4. Save and activate
+
+Once that's on, Laravel and Lark stay manual until n8n exists — your own
+words, saved: "we will need the proper sync maybe using n8n etc as it can't
+be manual." Freshdesk just doesn't need to wait for that, since it was
+always meant to push rather than be polled.
 
 ## What's next, in order
 
-1. Freshdesk ticket sync — the next concrete build item.
-2. A formal, repeatable test of the nine core questions against real data
-   (so far checked by hand, question by question — worth automating before
-   trusting it more broadly).
-3. Dify and n8n get stood up when the plan actually needs them — including
-   turning the syncs above from manual into scheduled.
+1. You add the Freshdesk Automation Rule above.
+2. Real knowledge base — Lark Docs / Google Drive SOPs (currently one test
+   fixture only).
+3. A formal, repeatable test of the nine core questions against real data
+   (so far checked by hand, question by question).
+4. Dify and n8n get stood up when the plan actually needs them — including
+   turning Laravel/Lark from manual into scheduled.
 
 ## Things only you can do (not a technical blocker, just needs your say-so)
 
-- Point me at the *production* Lark base when you're ready.
+- The Freshdesk Automation Rule above.
+- Point me at the *production* Lark base when you're ready (still on the
+  test one — real client data, just not the designated production base).
 - The hosting-type/project-type number mappings — if your Laravel developer
   can give me the code that defines them, that closes the last open
   data-mapping question.
