@@ -10,7 +10,10 @@
     "lint": "next lint",
     "typecheck": "tsc --noEmit",
     "verify:lark": "node scripts/verify-lark.mjs",
-    "sync:laravel": "node scripts/sync-laravel.mjs"
+    "sync:laravel": "node scripts/sync-laravel.mjs",
+    "sync:lark": "node scripts/sync-lark.mjs",
+    "sync:freshdesk": "node scripts/sync-freshdesk.mjs",
+    "eval:v1": "node evals/v1-questions.mjs"
   },
   "dependencies": {
     "@supabase/ssr": "^0.12.4",
