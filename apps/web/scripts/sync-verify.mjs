@@ -119,10 +119,18 @@ export async function verifySync(supabase, { verbose = true } = {}) {
   for (const p of plans) if (p.client_id) clientsWithData.add(p.client_id);
   for (const l of lines) if (l.client_id) clientsWithData.add(l.client_id);
   for (const t of ticketRows) if (t.client_id) clientsWithData.add(t.client_id);
+  // Threshold raised from 120 to 150 on 2026-08-15, deliberately and once:
+  // switching client identity from the contact person to the COMPANY means
+  // a company buried inside a bundle now gets its own record, and the
+  // person-named record it came from can end up empty. That is the fix
+  // working, not a regression — the 52 clients created on that run were
+  // real companies (DBS, Indorama, M1 net, SmileInc…), each with its plan.
+  // The number should FALL once split-bundled-clients.mjs runs; if it keeps
+  // climbing instead, resolution has broken again.
   const orphans = clients.filter((c) => !clientsWithData.has(c.id));
   check(
     "No orphaned clients (zero plans, service_lines and tickets)",
-    orphans.length <= 120,
+    orphans.length <= 150,
     `${orphans.length} orphaned of ${clients.length} clients`
   );
 

@@ -308,16 +308,45 @@ async function main() {
       websiteId = pending.tempId;
     }
 
-    if (clientId && row.client_email && !clientEmailByClientKey.has(clientId)) {
-      clientEmailByClientKey.set(clientId, {
-        full_name: row.client_name?.trim() || null,
-        email: row.client_email.trim(),
-        phone: row.client_mobile?.trim() || null,
-      });
+    // EVERY distinct person, keyed on EMAIL — not the first one seen, and
+    // never keyed on name.
+    //
+    // This used to store one contact per client, "the first non-null email
+    // seen", which silently discarded everyone after them. Laravel's rows
+    // with client_name = 'Michelle' carry TEN different email addresses at
+    // nine different companies (michelle.low@acez.com.sg,
+    // michelle@sandsglobal.com.sg, michelle_centeno@welcia.com.sg, …) —
+    // different women who happen to share a first name. 294 client names
+    // across the table cover more than one email. Keeping only the first
+    // meant nine of those ten people were never recorded at all.
+    //
+    // The email is the identity. A name is not: it collides constantly, and
+    // one row here even has a contact called "Michelle" whose address is
+    // pohcp@seiko-mfg.sg.
+    const contactEmail = row.client_email?.trim().toLowerCase() || null;
+    const contactPhone = row.client_mobile?.trim() || null;
+    if (clientId && (contactEmail || contactPhone)) {
+      const identity = `${clientId}|${contactEmail ?? `phone:${contactPhone}`}`;
+      if (!clientEmailByClientKey.has(identity)) {
+        clientEmailByClientKey.set(identity, {
+          clientId,
+          full_name: row.client_name?.trim() || contactEmail?.split("@")[0] || contactPhone,
+          email: contactEmail,
+          phone: contactPhone,
+        });
+      }
     }
 
     planRows.push({
       laravel_maintenance_id: row.id,
+      // The contact travels WITH the maintenance row, preserving which
+      // person belongs to which company and contract period. Without this
+      // the association is lost the moment two people share a first name,
+      // and any later split of a bundled client would copy every contact
+      // onto every company.
+      contact_name: row.client_name?.trim() || null,
+      contact_email: contactEmail,
+      contact_phone: contactPhone,
       _tempClientId: clientId,
       _tempWebsiteId: websiteId,
       laravel_type_id: row.type ?? null,
@@ -422,18 +451,36 @@ async function main() {
   // to check what already exists itself, not assume a second run is a
   // no-op by default. Confirmed this the hard way too: doubled to 3627
   // rows after one extra run before this check was added.
-  const existingContacts = await fetchAll(supabase, "contacts", "client_id, email");
+  const existingContacts = await fetchAll(supabase, "contacts", "client_id, email, phone");
   const existingContactKeys = new Set(
-    existingContacts.filter((c) => c.email).map((c) => `${c.client_id}:${c.email.toLowerCase()}`)
+    existingContacts
+      .map((c) => {
+        const identity = c.email ? c.email.toLowerCase() : c.phone ? `phone:${c.phone}` : null;
+        return identity ? `${c.client_id}:${identity}` : null;
+      })
+      .filter(Boolean)
   );
 
+  // Deduplicated on EMAIL (phone as the fallback when there is no email),
+  // never on name — see the per-row comment above for why: one first name
+  // routinely covers a dozen different people at a dozen companies.
   const contactsToInsert = [];
-  for (const [tempOrRealClientId, contact] of clientEmailByClientKey) {
-    const clientId = resolveClientId(tempOrRealClientId);
+  for (const entry of clientEmailByClientKey.values()) {
+    const clientId = resolveClientId(entry.clientId);
     if (!clientId) continue;
-    const key = `${clientId}:${contact.email.toLowerCase()}`;
+    const identity = entry.email ?? `phone:${entry.phone}`;
+    if (!identity) continue;
+    const key = `${clientId}:${identity}`;
     if (existingContactKeys.has(key)) continue;
-    contactsToInsert.push({ client_id: clientId, ...contact, role: "primary", is_primary: true });
+    existingContactKeys.add(key); // guard against a repeat within this run too
+    contactsToInsert.push({
+      client_id: clientId,
+      full_name: entry.full_name,
+      email: entry.email,
+      phone: entry.phone,
+      role: "primary",
+      is_primary: true,
+    });
   }
   for (let i = 0; i < contactsToInsert.length; i += INSERT_CHUNK) {
     const { error } = await supabase.from("contacts").insert(contactsToInsert.slice(i, i + INSERT_CHUNK));
