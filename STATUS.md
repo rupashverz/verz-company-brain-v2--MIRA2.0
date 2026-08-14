@@ -1,6 +1,6 @@
 # Where things stand — plain-language status
 
-Last updated: 2026-08-15 (afternoon). This is the quick-read version.
+Last updated: 2026-08-15 (evening). This is the quick-read version.
 For full technical detail see [`CLAUDE.md`](CLAUDE.md) and
 [`docs/DATA_SOURCES.md`](docs/DATA_SOURCES.md). For the full checklist across
 all four Brains (not just Maintenance) see [`ROADMAP.md`](ROADMAP.md).
