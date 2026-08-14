@@ -239,6 +239,28 @@ async function main() {
     return 1 + depthOf(parent, seen);
   }
   const depths = new Map(records.map((r) => [r.record_id, depthOf(r)]));
+
+  /**
+   * The TRUE root's Task Description, not just the immediate parent's —
+   * confirmed as a real bug against production-scale data, not theoretical:
+   * for a genuine 3-level chain, the immediate parent is frequently itself
+   * a product/domain line ("Vodien ISV20", "Domain: www.x.com"), not a
+   * company name, so a naive one-hop lookup stored the wrong thing in
+   * `parent_company_name` for every record under it. client_id resolution
+   * was already correct (recordClientId cascades through recursion in the
+   * main loop below) — this only fixes the human-readable display field,
+   * which matters on its own: a field literally named parent_company_name
+   * showing a hosting plan name instead of the company is a real
+   * correctness bug even though it didn't corrupt any client linkage.
+   */
+  function rootDescriptionOf(record, seen = new Set()) {
+    const parentId = record["Parent items"]?.[0]?.id;
+    if (!parentId || seen.has(record.record_id)) return record["Task Description"] || null;
+    const parent = recordById.get(parentId);
+    if (!parent) return record["Task Description"] || null;
+    seen.add(record.record_id);
+    return rootDescriptionOf(parent, seen);
+  }
   records.sort((a, b) => depths.get(a.record_id) - depths.get(b.record_id));
 
   console.log("Reading current Supabase clients/websites...");
@@ -368,7 +390,7 @@ async function main() {
       _tempClientId: clientId,
       _tempWebsiteId: websiteId,
       lark_parent_record_id: parentId,
-      parent_company_name: parentId ? recordById.get(parentId)?.["Task Description"] ?? null : null,
+      parent_company_name: parentId ? rootDescriptionOf(row) : null,
       line_type: lineType,
       description: description || `(no description — record ${recordId})`,
       plan_name: row["Provider"]?.[0] ?? null,
