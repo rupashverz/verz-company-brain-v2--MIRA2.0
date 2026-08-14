@@ -6,7 +6,7 @@ answer "what's done, what's pending" at a glance. For narrative detail see
 [`STATUS.md`](STATUS.md); for technical detail see [`CLAUDE.md`](CLAUDE.md)
 and [`docs/PROGRAMME_PLAN.md`](docs/PROGRAMME_PLAN.md).
 
-Last updated: 2026-08-14 (late night).
+Last updated: 2026-08-15 (early morning).
 
 ## Foundation (shared underneath all four Brains)
 
@@ -22,7 +22,7 @@ Last updated: 2026-08-14 (late night).
 | Dify | ⬜ Not started | Zero infrastructure |
 | n8n | ⬜ Not started | Zero infrastructure |
 | Real Laravel data sync | ✅ Done | Direct read-only MySQL, not a push endpoint — see below |
-| Real Lark data sync (production base) | ⬜ Not started | Only a test base read so far; swap is a one-line config change |
+| Real Lark data sync | ✅ Done (test base) | 6,211 records synced — see below. Production base swap still pending, one-line config change once given |
 | Real Freshdesk data sync | ⬜ Not started | Sync code is a stub |
 | Google Drive knowledge ingestion | ⬜ Not started | |
 | Xero integration (read-only) | ⬜ Not started | |
@@ -46,8 +46,8 @@ Last updated: 2026-08-14 (late night).
 | Verified against real client data | ✅ Done | Spot-checked a real synced client (not the seed fixture) through both the client-360 endpoint and the reasoner |
 | Laravel read-only sync | ✅ Done | 1,961 clients / 2,548 websites / 1,813 contacts / 4,537 maintenance plans synced from live MySQL. `apps/web/scripts/sync-laravel.mjs`, re-runnable, confirmed idempotent |
 | Formal eval suite (9 v1 questions) | ⬜ Not started | So far only manually spot-tested |
-| Lark renewals sync | ⬜ Not started | **Next concrete build item** |
-| Freshdesk ticket sync | ⬜ Not started | Stub only |
+| Lark renewals sync | ✅ Done | 2,134 clients / 1,032 websites / 6,211 service_lines synced from the (test) base. `apps/web/scripts/sync-lark.mjs`, re-runnable, confirmed idempotent. Spot-checked a client with data merged from *both* Laravel and Lark — reasoner correctly synthesized 7 maintenance plans + 5 service lines into one answer and identified the client had churned |
+| Freshdesk ticket sync | ⬜ Not started | Stub only — **next concrete build item** |
 | Real knowledge base (Lark Docs + Google Drive SOPs) | ⬜ Not started | One fixture SOP exists for testing only |
 
 ## Maintenance Brain — beyond v1
