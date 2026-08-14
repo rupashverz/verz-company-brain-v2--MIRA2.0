@@ -204,6 +204,30 @@ entries are backed by that evidence (1 and 3) and which follow dropdown
 order without independent confirmation — so nobody later mistakes one for
 the other.
 
+## We only ever read from your systems — nothing is written back
+
+I checked this in the code rather than going from memory:
+
+- **Laravel (maintenance portal)** — the sync only ever runs `SELECT`, and
+  the database user itself is read-only, so even a bug couldn't write. The
+  old leftover endpoint that could have received pushes has been deleted.
+- **Lark sheet** — only the "list records" command is used. There is no
+  create, update or delete call anywhere in the code.
+- **Freshdesk** — we read tickets, and Freshdesk pushes new ones to us. We
+  never write to a ticket.
+
+**About "and we never will":** two things in the later plan would write
+something *additional* — the Lark bot replying in chat when someone asks it
+a question, and an AI-drafted **private internal note** on a Freshdesk
+ticket for your team to review (never visible to a client, never sent
+without a human). Neither one edits your actual records: not a row in the
+Lark sheet, not a maintenance record, not a ticket's fields.
+
+If you want a firm rule of "never write anything at all, anywhere", that's
+completely doable — it just means dropping those two features later. Worth
+deciding now rather than discovering it at that point. Tell me which you
+prefer and I'll write it down as a rule.
+
 ## What's actually running right now
 
 - **A real database** holding real data from three systems: 3,053 clients
@@ -307,12 +331,20 @@ rather than be polled.
 These are the things I've deliberately stopped on rather than guessed. None
 are technical blockers.
 
-1. **The 38 client groups I held back from merging** (63 were merged — see
-   above). They're in `apps/web/merge-clients-report.json` under
-   `needsReview`, each with the reason. The two quickest wins are the
+1. **The 38 client groups I held back from merging** (161 were merged in
+   total — see above). They're in `apps/web/merge-clients-report.json`
+   under `needsReview`, each with the reason. The two quickest wins are the
    org-vs-org pairs: is "Dr. Mortgage" the same business as "OneStop
    Professional Consultancy", and is "Emporio Team" the same as "MultiNine
    Corporation Pte Ltd"? Tell me yes/no and I'll merge them.
+
+   Related, and worth knowing: some of your Laravel records file a **person's
+   name against several unrelated companies** — "Michelle" holds websites and
+   maintenance for Sands Global, Seiko, Acez, Ampersand and others. I did
+   *not* rename those, because calling that record "Sands Global" would
+   mislabel everyone else under it. Searching any of those company names
+   still works. Splitting them into proper per-company records is a bigger
+   piece of work and I'd want your steer before starting it.
 2. **Hosting type numbers** — I need one small thing from you (project
    type is now solved, see below). Paste the options in the **"Type of
    Hosting Plan"** dropdown as text, in order. Even better and completely

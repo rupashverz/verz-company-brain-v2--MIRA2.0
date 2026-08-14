@@ -17,6 +17,30 @@ planning document — read this for the "why" behind phases, cost staging,
 and the AI model routing strategy). This CLAUDE.md is the "where things
 stand" complement to it.
 
+## Read-only by design: nothing is ever written back to a source system
+
+Verified in code, 2026-08-15, not assumed:
+- **Laravel**: `sync-laravel.mjs` issues only `SELECT`. The DB user is
+  SELECT-only at the cPanel grant level, so this is enforced outside our
+  code too. The old `POST /api/integrations/laravel/sync` push endpoint was
+  **deleted** (migration 0010's header explains why it was broken anyway).
+- **Lark**: `sync-lark.mjs` only ever shells out to `lark-cli base
+  +record-list`. No create/update/delete command appears anywhere.
+- **Freshdesk**: the sync reads via the REST API; the webhook route
+  *receives* pushes from Freshdesk and writes only to Supabase.
+- The three `POST` calls that do exist go to our own infrastructure: an
+  n8n handoff (not configured, so inert), our own `/api/brain/ask`, and
+  Lark's `tenant_access_token` auth endpoint.
+
+**Future intent, stated honestly rather than promised away.** The programme
+plan does anticipate two *additive* writes later — a Lark chat reply when
+someone @-mentions the bot (Phase 5), and an AI-drafted **private note** on
+a Freshdesk ticket, human-approved, never client-visible (Phase 6). Neither
+modifies a source-of-truth record: not a Lark Base row, not a Laravel
+maintenance record, not a ticket's own fields. If Verz wants a hard rule of
+"never write anything anywhere", Phases 5 and 6 need rescoping — that's a
+business decision, not a technical constraint, and it hasn't been made yet.
+
 ## The one architectural rule not to break
 
 Never wire two external tools directly to each other (Lark → Dify, or
