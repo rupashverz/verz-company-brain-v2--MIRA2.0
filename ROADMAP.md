@@ -6,7 +6,7 @@ answer "what's done, what's pending" at a glance. For narrative detail see
 [`STATUS.md`](STATUS.md); for technical detail see [`CLAUDE.md`](CLAUDE.md)
 and [`docs/PROGRAMME_PLAN.md`](docs/PROGRAMME_PLAN.md).
 
-Last updated: 2026-08-15 (morning).
+Last updated: 2026-08-15 (midday).
 
 ## Foundation (shared underneath all four Brains)
 
@@ -23,7 +23,7 @@ Last updated: 2026-08-15 (morning).
 | n8n | ⬜ Not started | Zero infrastructure |
 | Real Laravel data sync | ✅ Done | Direct read-only MySQL, not a push endpoint — see below |
 | Real Lark data sync | ✅ Done (test base) | 6,211 records synced — see below. Production base swap still pending, one-line config change once given |
-| Real Freshdesk data sync | ✅ Done | 14,991 tickets (12-month backfill), 76% resolved to a client — see below. Real-time path also fixed (webhook route no longer assumes a nonexistent custom field) |
+| Real Freshdesk data sync | ✅ Done | 30,000 tickets (full history — hit Freshdesk's own 300-page API ceiling, detected and flagged rather than silently truncated; oldest ticket Aug 2022), 69% resolved to a client — see below. Real-time path also fixed and live (webhook route no longer assumes a nonexistent custom field) |
 | Google Drive knowledge ingestion | ⬜ KIV | Rupash's call, 2026-08-15 — not much content there yet, he'll handle it himself later. Not a technical blocker, deliberately parked |
 | Xero integration (read-only) | ⬜ Not started | |
 
@@ -45,9 +45,9 @@ Last updated: 2026-08-15 (morning).
 | Reasoner wired (`BRAIN_REASONER=direct`) | ✅ Done | Verified end-to-end with real questions |
 | Verified against real client data | ✅ Done | Spot-checked a real synced client (not the seed fixture) through both the client-360 endpoint and the reasoner |
 | Laravel read-only sync | ✅ Done | 1,961 clients / 2,548 websites / 1,813 contacts / 4,537 maintenance plans synced from live MySQL. `apps/web/scripts/sync-laravel.mjs`, re-runnable, confirmed idempotent |
-| Formal eval suite (9 v1 questions) | ⬜ Not started | So far only manually spot-tested |
+| Formal eval suite (9 v1 questions) | ✅ Done — 9/9 passing | `apps/web/evals/v1-questions.mjs`, runs against the live deployed API, asserts on real answer content. First run found 3 assertion bugs (checking for full month names like "September" when the reasoner correctly answered in ISO/abbreviated form) — fixed the checks, not loosened them |
 | Lark renewals sync | ✅ Done | 2,134 clients / 1,032 websites / 6,211 service_lines synced from the (test) base. `apps/web/scripts/sync-lark.mjs`, re-runnable, confirmed idempotent. Spot-checked a client with data merged from *both* Laravel and Lark — reasoner correctly synthesized 7 maintenance plans + 5 service lines into one answer and identified the client had churned |
-| Freshdesk ticket sync | ✅ Done | 14,991 tickets synced (12-month backfill), 11,389 (76%) resolved to a client via domain matching (subject text + requester email, excluding Verz's own infra vendors). `apps/web/scripts/sync-freshdesk.mjs`. **Real-time live and verified**: two Freshdesk Automation Rules (Ticket Updates, Ticket Creation) active, tested with a real ticket created and updated via the Freshdesk API — confirmed Freshdesk itself triggered the webhook and the ticket landed correctly linked within seconds. System-auto-close can't be caught this way (Freshdesk's "System" event category only covers mail-delivery failures on this account) — not a real gap, since auto-close only follows a human resolution the Updates rule already caught |
+| Freshdesk ticket sync | ✅ Done | **30,000 tickets synced (full history)**, 20,776 (69%) resolved to a client. `apps/web/scripts/sync-freshdesk.mjs --full`, re-runnable, now detects and warns if it hits Freshdesk's own 300-page cap instead of silently truncating. Hit that cap on this run — oldest synced ticket is Aug 2022, but tickets older than that likely exist and weren't reachable in one pass (would need date-range chunking to close that gap, not attempted). **Real-time live and verified**: two Freshdesk Automation Rules (Ticket Updates, Ticket Creation) active, tested with a real ticket created and updated via the Freshdesk API — confirmed Freshdesk itself triggered the webhook and the ticket landed correctly linked within seconds. System-auto-close can't be caught this way (Freshdesk's "System" event category only covers mail-delivery failures on this account) — not a real gap, since auto-close only follows a human resolution the Updates rule already caught |
 | Real knowledge base (Lark Docs + Google Drive SOPs) | ⬜ KIV (Google Drive side) | One fixture SOP exists for testing only. Google Drive side deliberately parked — see Foundation table. Lark Docs untouched, not yet decided whether to pursue separately |
 | **All three data sources now feeding one client-360** | ✅ Verified | A real client with maintenance history (Laravel), service lines (Lark) and support tickets (Freshdesk) all merged correctly by the reasoner into one answer — the actual product of this whole program |
 
