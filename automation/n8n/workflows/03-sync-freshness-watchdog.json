@@ -1,0 +1,112 @@
+{
+  "name": "03 - Sync freshness watchdog",
+  "nodes": [
+    {
+      "parameters": {
+        "rule": {
+          "interval": [{ "field": "cronExpression", "expression": "0 9 * * *" }]
+        }
+      },
+      "id": "trigger",
+      "name": "Every morning 09:00 SGT",
+      "notes": "An hour after the expiry digest, so a stale-data warning arrives right after the digest it would call into question.",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [0, 300]
+    },
+    {
+      "parameters": {
+        "method": "GET",
+        "url": "={{$env.SUPABASE_URL}}/rest/v1/audit_logs?select=actor_id,created_at&actor_type=eq.system&actor_id=in.(%22sync-laravel.mjs%22,%22sync-lark.mjs%22,%22sync-freshdesk.mjs%22)&order=created_at.desc&limit=200",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            { "name": "apikey", "value": "={{$env.SUPABASE_SERVICE_ROLE_KEY}}" },
+            { "name": "Authorization", "value": "=Bearer {{$env.SUPABASE_SERVICE_ROLE_KEY}}" }
+          ]
+        },
+        "options": {}
+      },
+      "id": "fetch_runs",
+      "name": "Fetch recent sync runs",
+      "notes": "audit_logs, not max(updated_at) on the data tables. Each sync writes one audit row per RUN, whether or not anything changed - and all three are idempotent, so a healthy Laravel sync over unchanged data touches no updated_at at all. Watching the data would have reported a perfectly working sync as dead.",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "alwaysOutputData": true,
+      "position": [220, 300]
+    },
+    {
+      "parameters": {
+        "jsCode": "// WHY THIS EXISTS\n//\n// Moving the syncs onto a schedule trades one failure mode for another. A\n// manual sync that fails is noticed immediately, because a person is\n// watching it. A scheduled sync that dies fails silently, and the Brain goes\n// on answering renewal questions with month-old dates in a confident tone.\n// Nothing else in the system would notice.\n//\n// A sync that ran and found nothing to change still writes its audit row, so\n// \"quiet\" and \"dead\" are distinguishable here.\n\nconst SOURCES = [\n  { actor: 'sync-laravel.mjs',   label: 'Laravel (maintenance portal)', hours: Number($env.SYNC_STALE_HOURS_LARAVEL   || 36) },\n  { actor: 'sync-lark.mjs',      label: 'Lark (renewals base)',         hours: Number($env.SYNC_STALE_HOURS_LARK      || 36) },\n  { actor: 'sync-freshdesk.mjs', label: 'Freshdesk (tickets)',          hours: Number($env.SYNC_STALE_HOURS_FRESHDESK || 36) },\n];\n\nconst rows = $input.all().map(i => i.json).filter(r => r && r.actor_id);\nconst lastRun = {};\nfor (const r of rows) {\n  if (!lastRun[r.actor_id]) lastRun[r.actor_id] = r.created_at; // already ordered desc\n}\n\nconst now = Date.now();\nconst problems = [];\nfor (const s of SOURCES) {\n  const at = lastRun[s.actor];\n  if (!at) {\n    problems.push(`  \\u2022 ${s.label}: no run has ever been recorded`);\n    continue;\n  }\n  const ageHours = (now - new Date(at).getTime()) / 3600000;\n  if (ageHours > s.hours) {\n    const when = new Date(at).toLocaleString('en-SG', { timeZone: 'Asia/Singapore' });\n    problems.push(`  \\u2022 ${s.label}: last ran ${Math.floor(ageHours)}h ago (${when} SGT), expected within ${s.hours}h`);\n  }\n}\n\n// Silence when healthy, unlike the morning digest. The digest posts daily and\n// is therefore its own proof of life; this workflow has that proof already,\n// so a daily \"all fine\" here would only train people to ignore it.\nif (!problems.length) {\n  console.log('all syncs within their freshness window');\n  return [];\n}\n\nconst message = [\n  '\\u26a0\\ufe0f Company Brain: data is going stale',\n  '',\n  ...problems,\n  '',\n  'The Brain will keep answering, using data from the times above. Check the sync container logs on the VPS, and the scheduled-sync run in GitHub Actions for Freshdesk.',\n].join('\\n');\n\nreturn [{ json: { message } }];"
+      },
+      "id": "check_freshness",
+      "name": "Check freshness",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [440, 300]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://open.larksuite.com/open-apis/auth/v3/tenant_access_token/internal",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ app_id: $env.LARK_APP_ID, app_secret: $env.LARK_APP_SECRET }) }}",
+        "options": {}
+      },
+      "id": "lark_token",
+      "name": "Mint a Lark tenant token",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [660, 300]
+    },
+    {
+      "parameters": {
+        "jsCode": "const r = $input.first().json;\nif (r.code !== 0 || !r.tenant_access_token) {\n  throw new Error(`Lark token request failed: code=${r.code} msg=${r.msg}`);\n}\nreturn [{ json: { token: r.tenant_access_token } }];"
+      },
+      "id": "check_token",
+      "name": "Check the token",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [880, 300]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://open.larksuite.com/open-apis/im/v1/messages?receive_id_type=chat_id",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [{ "name": "Authorization", "value": "=Bearer {{ $json.token }}" }]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ receive_id: $env.LARK_MAINTENANCE_ALERTS_CHAT_ID, msg_type: 'text', content: JSON.stringify({ text: $('Check freshness').first().json.message }) }) }}",
+        "options": {}
+      },
+      "id": "post_alert",
+      "name": "Post the alert to Lark",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [1100, 300]
+    }
+  ],
+  "connections": {
+    "Every morning 09:00 SGT": {
+      "main": [[{ "node": "Fetch recent sync runs", "type": "main", "index": 0 }]]
+    },
+    "Fetch recent sync runs": {
+      "main": [[{ "node": "Check freshness", "type": "main", "index": 0 }]]
+    },
+    "Check freshness": {
+      "main": [[{ "node": "Mint a Lark tenant token", "type": "main", "index": 0 }]]
+    },
+    "Mint a Lark tenant token": {
+      "main": [[{ "node": "Check the token", "type": "main", "index": 0 }]]
+    },
+    "Check the token": {
+      "main": [[{ "node": "Post the alert to Lark", "type": "main", "index": 0 }]]
+    }
+  },
+  "settings": { "executionOrder": "v1", "timezone": "Asia/Singapore" },
+  "meta": { "templateSource": "verz-company-brain" }
+}

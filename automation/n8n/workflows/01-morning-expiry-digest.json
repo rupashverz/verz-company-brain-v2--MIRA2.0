@@ -1,0 +1,139 @@
+{
+  "name": "01 - Morning expiry digest",
+  "nodes": [
+    {
+      "parameters": {
+        "rule": {
+          "interval": [{ "field": "cronExpression", "expression": "0 8 * * *" }]
+        }
+      },
+      "id": "trigger",
+      "name": "Every morning 08:00 SGT",
+      "notes": "The container sets GENERIC_TIMEZONE=Asia/Singapore, so this cron is Singapore time. 08:00 also sits safely clear of the UTC date rollover the expiry views used to be wrong across (migration 0025).",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [0, 300]
+    },
+    {
+      "parameters": {
+        "method": "GET",
+        "url": "={{$env.SUPABASE_URL}}/rest/v1/v_service_expiry?select=client_name,line_type,domain,description,expires_at,days_until_expiry,renew_note,price,currency&days_until_expiry=gte.-7&days_until_expiry=lte.30&order=days_until_expiry.asc&limit=500",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            { "name": "apikey", "value": "={{$env.SUPABASE_SERVICE_ROLE_KEY}}" },
+            { "name": "Authorization", "value": "=Bearer {{$env.SUPABASE_SERVICE_ROLE_KEY}}" }
+          ]
+        },
+        "options": {}
+      },
+      "id": "fetch_services",
+      "name": "Fetch service lines -7..+30d",
+      "notes": "-7 deliberately: something that lapsed three days ago is more urgent than something lapsing in three weeks, and nothing else in the system surfaces it. days_until_expiry is computed against SINGAPORE's date (migration 0025) - it used to use the session's, which is UTC, so every number here was one too high before 08:00 SGT.",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "alwaysOutputData": true,
+      "position": [220, 300]
+    },
+    {
+      "parameters": {
+        "method": "GET",
+        "url": "={{$env.SUPABASE_URL}}/rest/v1/v_maintenance_expiry?select=client_name,project_name,domain,plan_type,end_date,days_until_end,bal_man_hours,contracted_man_hours,contact_name,contact_email&days_until_end=gte.-7&days_until_end=lte.30&order=days_until_end.asc&limit=500",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            { "name": "apikey", "value": "={{$env.SUPABASE_SERVICE_ROLE_KEY}}" },
+            { "name": "Authorization", "value": "=Bearer {{$env.SUPABASE_SERVICE_ROLE_KEY}}" }
+          ]
+        },
+        "options": {}
+      },
+      "id": "fetch_maintenance",
+      "name": "Fetch maintenance -7..+30d",
+      "notes": "executeOnce is required, not cosmetic: the node upstream emits one item per service line, and without it this would fire ~185 identical requests a morning.",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "executeOnce": true,
+      "alwaysOutputData": true,
+      "position": [440, 300]
+    },
+    {
+      "parameters": {
+        "jsCode": "// Reads both fetches by node name rather than through a Merge node.\n// The old version fanned three requests into Merge with mergeByPosition,\n// which pairs row 1 of one result with row 1 of another - meaningless for\n// unrelated lists, and it needed a manual \"set inputs to 3\" step after every\n// import. Referencing the nodes directly has neither problem.\n//\n// alwaysOutputData is set on both fetches so an empty result still produces\n// an item and this node still runs; that item has no fields, hence the\n// filter on a required key rather than a bare length check.\nconst services = $('Fetch service lines -7..+30d').all().map(i => i.json).filter(r => r && r.expires_at);\nconst maintenance = $('Fetch maintenance -7..+30d').all().map(i => i.json).filter(r => r && r.end_date);\n\n// renew_note is the team's own record of where the conversation stands.\n// Chasing a line already marked Renewed wastes someone's morning and makes\n// the digest look wrong, so those are counted but not listed.\nconst SETTLED = /^(renewed|reply no renew|no longer with us|moved out|cancelled|terminated)/i;\nconst open = services.filter(s => !SETTLED.test(s.renew_note || ''));\nconst settled = services.length - open.length;\n\nconst lapsed = open.filter(s => s.days_until_expiry < 0);\nconst today = open.filter(s => s.days_until_expiry === 0);\nconst week = open.filter(s => s.days_until_expiry > 0 && s.days_until_expiry <= 7);\nconst month = open.filter(s => s.days_until_expiry > 7);\n\nconst mLapsed = maintenance.filter(m => m.days_until_end < 0);\nconst mSoon = maintenance.filter(m => m.days_until_end >= 0);\n\nconst money = (r) => (r.price ? ` (${r.currency || ''} ${r.price})` : '');\nconst line = (s) => `  \\u2022 ${s.domain || s.description || '(no domain)'} \\u2014 ${s.line_type} \\u2014 ${s.client_name || 'unknown client'} \\u2014 ${s.expires_at}${s.renew_note ? ` [${s.renew_note}]` : ''}${money(s)}`;\nconst mLine = (m) => `  \\u2022 ${m.project_name || m.domain || '(no project)'} \\u2014 ${m.client_name || 'unknown client'} \\u2014 ends ${m.end_date}${m.bal_man_hours != null ? ` \\u2014 ${m.bal_man_hours}/${m.contracted_man_hours}h left` : ''}${m.contact_email ? ` \\u2014 ${m.contact_email}` : ''}`;\n\n// Cap the listing, but SAY that it is capped. A silently truncated list reads\n// as a complete one, and the count above it would then contradict it.\nconst show = (rows, n, fmt) => {\n  const head = rows.slice(0, n).map(fmt);\n  if (rows.length > n) head.push(`  \\u2026 and ${rows.length - n} more \\u2014 ask the Brain for the full list`);\n  return head.join('\\n');\n};\n\nconst stamp = new Date().toLocaleDateString('en-SG', { timeZone: 'Asia/Singapore', day: 'numeric', month: 'short', year: 'numeric' });\nconst out = [`\\ud83d\\udcc5 Verz renewals \\u2014 ${stamp}`, ''];\n\nif (lapsed.length) out.push(`\\ud83d\\udd34 ALREADY EXPIRED, still open (${lapsed.length})`, show(lapsed, 10, line), '');\nif (today.length) out.push(`\\ud83d\\udfe0 Expires TODAY (${today.length})`, show(today, 10, line), '');\nif (week.length) out.push(`\\ud83d\\udfe1 Next 7 days (${week.length})`, show(week, 10, line), '');\nif (month.length) out.push(`\\u26aa 8\\u201330 days (${month.length})`, show(month, 5, line), '');\nif (mLapsed.length) out.push(`\\ud83d\\udd34 Maintenance contracts already ended (${mLapsed.length})`, show(mLapsed, 5, mLine), '');\nif (mSoon.length) out.push(`\\ud83d\\udd27 Maintenance ending within 30 days (${mSoon.length})`, show(mSoon, 10, mLine), '');\n\nif (out.length === 2) {\n  out.push('\\u2705 Nothing expiring or lapsed in the -7 to +30 day window.');\n}\nif (settled) out.push('', `(${settled} more service line(s) in this window are already marked renewed or closed, so they are not listed.)`);\n\n// Posted every morning even when there is nothing to report. Silence cannot\n// be told apart from a dead scheduler, and this job's whole value is that\n// someone would notice.\nreturn [{ json: { message: out.join('\\n') } }];"
+      },
+      "id": "build_digest",
+      "name": "Build the digest",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [660, 300]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://open.larksuite.com/open-apis/auth/v3/tenant_access_token/internal",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ app_id: $env.LARK_APP_ID, app_secret: $env.LARK_APP_SECRET }) }}",
+        "options": {}
+      },
+      "id": "lark_token",
+      "name": "Mint a Lark tenant token",
+      "notes": "The previous version read LARK_TENANT_ACCESS_TOKEN from the environment as though it were a static secret. Lark tenant tokens expire after about two hours, so that workflow would have worked exactly once - on the day someone pasted a fresh one in - and then failed silently every morning after. Minted here, immediately before use.",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [880, 300]
+    },
+    {
+      "parameters": {
+        "jsCode": "// Lark answers 200 with a non-zero `code` on failure, so an unchecked\n// token flows straight into the send and surfaces as a confusing error from\n// a different API. Fail here, where the message names the actual cause.\nconst r = $input.first().json;\nif (r.code !== 0 || !r.tenant_access_token) {\n  throw new Error(`Lark token request failed: code=${r.code} msg=${r.msg}. Check LARK_APP_ID/LARK_APP_SECRET, and that the app has a released version.`);\n}\nreturn [{ json: { token: r.tenant_access_token } }];"
+      },
+      "id": "check_token",
+      "name": "Check the token",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [1100, 300]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://open.larksuite.com/open-apis/im/v1/messages?receive_id_type=chat_id",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [{ "name": "Authorization", "value": "=Bearer {{ $json.token }}" }]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ receive_id: $env.LARK_MAINTENANCE_ALERTS_CHAT_ID, msg_type: 'text', content: JSON.stringify({ text: $('Build the digest').first().json.message }) }) }}",
+        "options": {}
+      },
+      "id": "post_digest",
+      "name": "Post the digest to Lark",
+      "notes": "content is a JSON STRING inside the JSON body - that double encoding is Lark's contract, not a mistake.",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [1320, 300]
+    }
+  ],
+  "connections": {
+    "Every morning 08:00 SGT": {
+      "main": [[{ "node": "Fetch service lines -7..+30d", "type": "main", "index": 0 }]]
+    },
+    "Fetch service lines -7..+30d": {
+      "main": [[{ "node": "Fetch maintenance -7..+30d", "type": "main", "index": 0 }]]
+    },
+    "Fetch maintenance -7..+30d": {
+      "main": [[{ "node": "Build the digest", "type": "main", "index": 0 }]]
+    },
+    "Build the digest": {
+      "main": [[{ "node": "Mint a Lark tenant token", "type": "main", "index": 0 }]]
+    },
+    "Mint a Lark tenant token": {
+      "main": [[{ "node": "Check the token", "type": "main", "index": 0 }]]
+    },
+    "Check the token": {
+      "main": [[{ "node": "Post the digest to Lark", "type": "main", "index": 0 }]]
+    }
+  },
+  "settings": { "executionOrder": "v1", "timezone": "Asia/Singapore" },
+  "meta": { "templateSource": "verz-company-brain" }
+}

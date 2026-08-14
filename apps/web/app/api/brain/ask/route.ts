@@ -6,6 +6,12 @@ import { answerQuestion } from "@/lib/brain/reasoner";
 // Supabase reads the reasoner's tools make (and the Moonshot call itself)
 // are subject to Next's default fetch caching and can serve stale results.
 export const dynamic = "force-dynamic";
+// A question with several tool rounds takes 20-40s, and the platform default
+// is far shorter than that. It has not bitten yet only because the questions
+// asked so far finished quickly; a client-360 lookup that pulls maintenance,
+// renewals and tickets would be cut off mid-answer. n8n calls this route
+// synchronously (workflow 02) and would surface that as an opaque timeout.
+export const maxDuration = 120;
 
 /**
  * POST /api/brain/ask

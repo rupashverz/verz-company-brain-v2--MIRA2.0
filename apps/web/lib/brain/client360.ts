@@ -166,6 +166,11 @@ export async function getClient360(supabase: SupabaseClient, id: string) {
               project_name: p.project_name,
               ends_on: p.end_date,
               days_until_end: p.days_until_end,
+              // man_hours, NOT total_man_hours — see migration 0026. The
+              // latter is populated on 75 of 4,537 rows, so quoting it as the
+              // contracted total produced answers like "5 hours left of 0".
+              hours_contracted: p.man_hours,
+              hours_used: p.used_man_hours,
               hours_remaining: p.bal_man_hours,
             }))
             .sort((a, b) => (a.days_until_end ?? 0) - (b.days_until_end ?? 0))

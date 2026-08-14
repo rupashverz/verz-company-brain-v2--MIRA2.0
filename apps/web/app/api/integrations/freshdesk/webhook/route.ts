@@ -166,12 +166,43 @@ export async function POST(req: NextRequest) {
 
   // Hand off to n8n for AI classification/investigation — fire and forget,
   // this endpoint's job is just to get the ticket into the Brain reliably.
+  //
+  // Two things this payload gets right that the first version did not, both
+  // found when the receiving workflow was rewritten against it:
+  //
+  //   clientId — workflow 02 reads $json.body.clientId to pull the client
+  //   360 context, and it was never sent. The workflow would have looked up
+  //   client "undefined" on every ticket. It is null for a ticket that
+  //   resolved to no client, and the workflow branches on that rather than
+  //   asking the Brain about a null id.
+  //
+  //   the secret — n8n webhook URLs are guessable-by-design (a fixed path on
+  //   a public host). Unauthenticated, anyone who learned the URL could make
+  //   Verz's AI investigate an arbitrary ticket id and write a note onto that
+  //   Freshdesk ticket. Harmless while N8N_WEBHOOK_BASE_URL is unset, which
+  //   is exactly why it needed fixing BEFORE n8n exists rather than after.
+  //   The n8n webhook node is configured with matching header auth.
   if (process.env.N8N_WEBHOOK_BASE_URL) {
-    fetch(`${process.env.N8N_WEBHOOK_BASE_URL}/freshdesk-ticket-intake`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ ticketId: ticket.id, freshdeskTicketId: ticket.freshdesk_ticket_id }),
-    }).catch((err) => console.error("[freshdesk/webhook] n8n handoff failed", err));
+    const secret = process.env.N8N_WEBHOOK_SECRET;
+    if (!secret) {
+      console.warn(
+        "[freshdesk/webhook] N8N_WEBHOOK_BASE_URL is set but N8N_WEBHOOK_SECRET is not — refusing to call n8n unauthenticated"
+      );
+    } else {
+      fetch(`${process.env.N8N_WEBHOOK_BASE_URL}/freshdesk-ticket-intake`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "x-brain-webhook-secret": secret,
+        },
+        body: JSON.stringify({
+          ticketId: ticket.id,
+          freshdeskTicketId: ticket.freshdesk_ticket_id,
+          clientId: ticket.client_id,
+          subject: ticket.subject,
+        }),
+      }).catch((err) => console.error("[freshdesk/webhook] n8n handoff failed", err));
+    }
   }
 
   return NextResponse.json({ ok: true, ticketId: ticket.id });

@@ -1,0 +1,96 @@
+{
+  "name": "02 - Freshdesk ticket briefing",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "freshdesk-ticket-intake",
+        "authentication": "headerAuth",
+        "options": {}
+      },
+      "id": "webhook",
+      "name": "Ticket handed off by the Brain",
+      "notes": "Called by /api/integrations/freshdesk/webhook after the ticket is stored. Header auth is required, not optional: an n8n webhook path is public and guessable, and without it anyone who learned this URL could make Verz's AI investigate an arbitrary ticket and write a note onto it. Create an 'Header Auth' credential with name 'x-brain-webhook-secret' and the value of N8N_WEBHOOK_SECRET, and select it on this node.",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [0, 300],
+      "webhookId": "freshdesk-ticket-intake"
+    },
+    {
+      "parameters": {
+        "jsCode": "// A Code node rather than an IF node, deliberately: returning zero items\n// halts this branch cleanly, and n8n's IF node has changed parameter shape\n// across typeVersions in a way that breaks on import.\n//\n// ~24% of Freshdesk tickets resolve to no client (internal tickets, one-off\n// senders not in the system). Asking the Brain about a null client id costs\n// a model call and returns nothing useful, so those stop here.\nconst body = $input.first().json.body ?? $input.first().json;\n\nif (!body.clientId) {\n  console.log(`ticket ${body.freshdeskTicketId}: no client resolved, no briefing written`);\n  return [];\n}\n\nreturn [{ json: { ticketId: body.ticketId, freshdeskTicketId: body.freshdeskTicketId, clientId: body.clientId, subject: body.subject || '' } }];"
+      },
+      "id": "require_client",
+      "name": "Skip tickets with no client",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [220, 300]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{$env.BRAIN_API_BASE_URL}}/api/brain/ask",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            { "name": "x-brain-service-token", "value": "={{$env.BRAIN_SERVICE_TOKEN}}" }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ channel: 'api', clientId: $json.clientId, question: `A Freshdesk ticket was just raised or updated for this client. Subject: \"${$json.subject}\". Write a SHORT internal briefing for the Verz engineer who picks it up — never anything client-facing. Cover: what this client has with us (maintenance contract and its man-hours, hosting/domain/SSL lines), whether anything of theirs is expired or expiring soon, whether their recent tickets show a recurring pattern, and what to check first. If the data does not support a point, leave it out rather than guessing.` }) }}",
+        "options": { "timeout": 120000 }
+      },
+      "id": "ask_brain",
+      "name": "Ask the Brain for a briefing",
+      "notes": "Calls the Brain's own /api/brain/ask, NOT Dify directly. Two reasons. The architectural rule in CLAUDE.md: nothing external is wired to anything else external, so the reasoner can be swapped without touching n8n. And the practical one: this route already honours BRAIN_REASONER, so flipping direct->dify changes who answers without editing this workflow at all. The 120s timeout matches the route's own maxDuration.",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [440, 300]
+    },
+    {
+      "parameters": {
+        "jsCode": "// The Brain answers 200 with an `error` field on some failures, so an\n// unchecked answer becomes a Freshdesk note reading \"undefined\". Fail here\n// instead, where the execution log names the cause, and write nothing.\nconst r = $input.first().json;\nif (r.error) throw new Error(`Brain returned an error: ${r.error}`);\nif (!r.answer || !r.answer.trim()) throw new Error('Brain returned an empty answer; no note written.');\nreturn [{ json: { answer: r.answer.trim() } }];"
+      },
+      "id": "check_answer",
+      "name": "Check the answer",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [660, 300]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "=https://{{$env.FRESHDESK_DOMAIN}}/api/v2/tickets/{{ $('Skip tickets with no client').first().json.freshdeskTicketId }}/notes",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpBasicAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ private: true, body: `<b>AI briefing (internal — not sent to the client)</b><br><br>${$json.answer.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/\\n/g,'<br>')}` }) }}",
+        "options": {}
+      },
+      "id": "post_note",
+      "name": "Add a private note",
+      "notes": "private: true is the whole safety property of this workflow — nothing here is ever visible to a client, and no ticket field is modified. Freshdesk notes are HTML, so the answer is escaped before newlines become <br>; escaping after would turn those tags into visible text. Credential: Basic Auth with the Freshdesk API key as the username and literally 'X' as the password.",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [880, 300]
+    }
+  ],
+  "connections": {
+    "Ticket handed off by the Brain": {
+      "main": [[{ "node": "Skip tickets with no client", "type": "main", "index": 0 }]]
+    },
+    "Skip tickets with no client": {
+      "main": [[{ "node": "Ask the Brain for a briefing", "type": "main", "index": 0 }]]
+    },
+    "Ask the Brain for a briefing": {
+      "main": [[{ "node": "Check the answer", "type": "main", "index": 0 }]]
+    },
+    "Check the answer": {
+      "main": [[{ "node": "Add a private note", "type": "main", "index": 0 }]]
+    }
+  },
+  "settings": { "executionOrder": "v1", "timezone": "Asia/Singapore" },
+  "meta": { "templateSource": "verz-company-brain" }
+}
