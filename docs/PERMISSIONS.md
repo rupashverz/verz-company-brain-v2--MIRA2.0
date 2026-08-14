@@ -1,6 +1,6 @@
 # Permissions and audit
 
-Designed in from Phase 1, per the roadmap's Section 21 — not retrofitted
+Designed in from Phase 1, per the roadmap's Section 8 — not retrofitted
 once the AI starts taking actions.
 
 ## The check every AI action goes through
@@ -52,7 +52,7 @@ what a Freshdesk API call "means"). The contract:
 ## What "approval" means in practice
 
 Phase 5 ships approval as a Freshdesk private note a human reviews before
-sending (Section 17 of the roadmap) — no separate approval UI needed yet.
+sending (Section 6 of the roadmap, Phase 5) — no separate approval UI needed yet.
 A dedicated approval UI/inbox only becomes necessary once Phase 8's
 medium/high-risk actions need a faster human review loop than "read a
 private note."

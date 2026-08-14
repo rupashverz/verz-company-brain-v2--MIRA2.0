@@ -21,7 +21,7 @@ verz-company-brain/
 └── docker-compose.yml     Local Postgres+pgvector and n8n for development
 ```
 
-This is Phase 1 + a working slice of Phase 2 (Section 13–14 of the plan):
+This is Phase 1 + a working slice of Phase 2 (Section 6 of the plan):
 enough schema, API surface, and integration scaffolding to stand up the
 foundation and start answering the Maintenance Brain v1 questions
 (`docs/DATA_MODEL.md` §"What's deliberately not modeled yet" and the plan

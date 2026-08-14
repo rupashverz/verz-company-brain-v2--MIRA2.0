@@ -8,7 +8,7 @@ import { NextRequest, NextResponse } from "next/server";
  * genuine message events to /api/brain/ask and posts the answer back to
  * Lark via its message API.
  *
- * This is a Phase 4 endpoint (Section 16 of the roadmap) — safe to leave
+ * This is a Phase 4 endpoint (Section 6 of the roadmap) — safe to leave
  * unconfigured until the Lark app is registered; it degrades to a 503.
  */
 export async function POST(req: NextRequest) {

@@ -13,11 +13,17 @@ model_config:
   name: claude-sonnet
   mode: chat
   completion_params:
+    # WARNING (check before Phase 4): `temperature` is REMOVED on current
+    # Claude models — Opus 5, Sonnet 5, Opus 4.8 and Opus 4.7 all return a
+    # 400 if it is sent. Same for top_p / top_k. If Dify forwards this field
+    # verbatim, this agent will fail on every current Claude model.
+    # Either delete this line when pinning a Claude model, or confirm the
+    # Dify version strips unsupported params. Steer tone via the prompt.
     temperature: 0.2
     max_tokens: 1024
   # NOTE ON MODEL ROUTING: Dify's per-app model_config only sets ONE model
   # for this app. The cheap/medium/strong routing described in the roadmap
-  # (Section 8/AI model strategy) is implemented by running SEPARATE Dify
+  # (Section 5/AI model strategy) is implemented by running SEPARATE Dify
   # apps per tier and having this orchestrator app's agent tools call the
   # cheap/medium apps via Dify's "Workflow as Tool" / app-to-app calling
   # feature for sub-tasks (e.g. ticket classification), while this app's
