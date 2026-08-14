@@ -25,20 +25,21 @@ PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
 15 2 * * * root cd __COMPOSE_DIR__ && docker compose run --rm brain-sync node scripts/sync-laravel.mjs >> /var/log/verz-brain-sync.log 2>&1
 
 # --- Lark: the renewals base ------------------------------------------------
-# COMMENTED OUT, and it will not work if you uncomment it.
+# LIVE as of 2026-08-15. This was the sync that could not run anywhere, because
+# lark-cli defaulted to a USER OAuth token cached in an OS keychain — no
+# keychain and no browser in a container.
 #
-# sync-lark.mjs currently runs lark-cli under a USER OAuth token cached in an
-# OS keychain. A container has neither keychain nor browser, so uncommenting
-# this today produces a nightly failure, not a nightly sync.
+# sync-lark.mjs now passes `--as bot`, which mints a tenant token from the app
+# id and secret instead. Two things had to land on the Lark side, and both were
+# confirmed by the error CHANGING rather than by anyone saying so:
+#   base:record:read granted   ->  99991672 app_scope_not_applied  disappeared
+#   MIRA added to the Base     ->  91403 "you don't have permission" disappeared
+# after which a read as bot returned real records.
 #
-# The fix is small, and smaller than an earlier version of this file said:
-# lark-cli takes `--as bot`, which mints a tenant token from the app secret
-# alone. Probing it on 2026-08-15 returned
-# {"identity":"bot","missing_scopes":["base:record:read"]} — the request
-# reached Lark and was rejected on SCOPE, not on identity. So: apply
-# base:record:read, release a version, add --as bot. Then uncomment this.
-#
-# 45 2 * * * root cd __COMPOSE_DIR__ && docker compose run --rm brain-sync node scripts/sync-lark.mjs >> /var/log/verz-brain-sync.log 2>&1
+# The container needs lark-cli configured with MIRA's credentials
+# (`lark-cli config init --name mira ...`, fed from LARK_APP_ID/SECRET in
+# sync.env) and LARK_CLI_PROFILE=mira set.
+45 2 * * * root cd __COMPOSE_DIR__ && docker compose run --rm brain-sync node scripts/sync-lark.mjs >> /var/log/verz-brain-sync.log 2>&1
 
 # --- Freshdesk: tickets -----------------------------------------------------
 # COMMENTED OUT because it already runs nightly in GitHub Actions

@@ -268,6 +268,27 @@ async function fetchAllLarkRecords(env, limit) {
       "--offset",
       String(offset),
       "--minimal-stdout",
+      // --as bot, and this is what makes the sync SCHEDULABLE.
+      //
+      // Without it lark-cli falls back to user identity: Rupash's own OAuth
+      // token, cached in his OS keychain. That works on his laptop and
+      // nowhere else — no keychain and no browser in a container or a CI
+      // runner — which is why this was the one sync that could not be
+      // automated anywhere, on any host.
+      //
+      // `--as bot` mints a tenant token from the app id and secret in
+      // lark-cli's own config instead, so there is no human session in the
+      // loop. It needed two things on the Lark side, both now done and both
+      // verified by the error CHANGING rather than by anyone's say-so:
+      //   base:record:read granted    99991672 app_scope_not_applied -> gone
+      //   MIRA added to the Base      91403 no permission            -> gone
+      //
+      // The profile carrying MIRA's credentials must be selected by the
+      // caller (LARK_CLI_PROFILE below); the app secret is never passed on
+      // the command line, where it would show up in a process list.
+      "--as",
+      "bot",
+      ...(env.LARK_CLI_PROFILE ? ["--profile", env.LARK_CLI_PROFILE] : []),
     ];
     // shell: true on Windows — npx resolves to npx.cmd via PATHEXT the way
     // a shell finds it; execFileSync without a shell doesn't do that
