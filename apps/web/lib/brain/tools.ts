@@ -34,7 +34,7 @@ export const brainTools: LlmToolDef[] = [
   {
     name: "client_360",
     description:
-      "Get everything Verz knows about one client: contacts, websites, maintenance contracts, domain/hosting/SSL/CDN lines and recent tickets. Starts with a `summary` giving the company name(s), the primary contact with email and phone, how many maintenance contracts are active vs expired, WHICH contract is current and when it ends, and the next service expiry date. Every maintenance contract also carries contract_status (active/expired/not started) and days_until_end — always state which are expired and which is live, with its date, rather than listing bare periods. Use the client id from search_clients.",
+      "Get everything Verz knows about one client: contacts, websites, maintenance contracts (each with service-credit hours and a credit_type of 'paid' or 'free'), domain/hosting/SSL/CDN lines and recent tickets. Starts with a `summary` giving the company name(s), the primary contact with email and phone, how many maintenance contracts are active vs expired, WHICH contract is current and when it ends, and the next service expiry date. Every maintenance contract also carries contract_status (active/expired/not started) and days_until_end — always state which are expired and which is live, with its date, rather than listing bare periods. Use the client id from search_clients.",
     parameters: {
       type: "object",
       properties: {
@@ -92,7 +92,7 @@ export const brainTools: LlmToolDef[] = [
   {
     name: "expiring_maintenance",
     description:
-      "List MAINTENANCE CONTRACTS ending across all clients in a window, with man-hours used and remaining, the platform (WordPress/Shopify/…), the hosting plan and the contact person. Use for 'whose maintenance is up for renewal', 'who has unused hours', 'which contracts ended last quarter'. Different from expiring_services, which covers domains/hosting/SSL.",
+      "List MAINTENANCE CONTRACTS ending across all clients in a window, with service credits (man-hours) used and remaining and whether they are paid or free (credit_type), the platform (WordPress/Shopify/…), the hosting plan and the contact person. Use for 'whose maintenance is up for renewal', 'who has unused service credits', 'which contracts ended last quarter'. credit_type is 'paid' when the client bought the hours as a Service Credits record and 'free' when they came included in a maintenance package — say which, since a balance of bought hours and a balance of bundled hours mean different things. Different from expiring_services, which covers domains/hosting/SSL.",
     parameters: {
       type: "object",
       properties: {
@@ -401,7 +401,7 @@ export async function executeBrainTool(
           // 4,537 rows, and quoting it as the total produced "5 hours left of
           // 0". Selecting a column PostgREST cannot find fails the whole
           // query, so this had to move with the view.
-          "client_name, project_name, domain, plan_type, project_type, hosting_type, hosted_by_verz, start_date, end_date, days_until_end, contracted_man_hours, used_man_hours, bal_man_hours, contact_name, contact_email, maintenance_value"
+          "client_name, project_name, domain, plan_type, credit_type, project_type, hosting_type, hosted_by_verz, start_date, end_date, days_until_end, contracted_man_hours, used_man_hours, bal_man_hours, contact_name, contact_email, maintenance_value"
         )
         .gte("days_until_end", lo)
         .lte("days_until_end", hi)

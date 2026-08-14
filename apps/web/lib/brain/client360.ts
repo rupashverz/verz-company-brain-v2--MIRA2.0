@@ -59,7 +59,10 @@ export async function getClient360(supabase: SupabaseClient, id: string) {
     // isn't re-upserted on the next run keeps a stale plan_type string,
     // while the join always returns the current title. sync-verify.mjs
     // check 4 fails loudly if the two ever disagree.
-    supabase.from("maintenance_plans").select("*, maintenance_types(id, title)").eq("client_id", client.id),
+    supabase
+      .from("maintenance_plans")
+      .select("*, maintenance_types(id, title, is_paid_service_credit)")
+      .eq("client_id", client.id),
     supabase
       .from("tickets")
       .select("*")
@@ -96,11 +99,19 @@ export async function getClient360(supabase: SupabaseClient, id: string) {
   // fields that could disagree.
   const plans = (maintenancePlans ?? []).map((plan) => {
     const { maintenance_types: type, ...rest } = plan as typeof plan & {
-      maintenance_types?: { id: number; title: string } | null;
+      maintenance_types?: { id: number; title: string; is_paid_service_credit?: boolean } | null;
     };
     return {
       ...rest,
       plan_type: type?.title ?? rest.plan_type,
+      // Man-hours ARE service credits at Verz, and the same number means two
+      // different things depending on what bought it: hours on a Service
+      // Credits record were PAID for, hours inside a maintenance package come
+      // FREE with it. Stated per record so the reasoner never has to infer it
+      // from the plan name, and never quotes a balance without saying which
+      // kind it is — "12 hours left" is a drawdown in one case and an upsell
+      // that already happened in the other.
+      credit_type: type ? (type.is_paid_service_credit ? "paid" : "free") : null,
       // Readable labels alongside the raw ints, so the reasoner can say
       // "Shopify" and "Business 40 (GCE)" rather than "3" and "4".
       project_type: rest.project_type_raw != null ? projectTypeById.get(rest.project_type_raw) ?? null : null,
@@ -172,6 +183,9 @@ export async function getClient360(supabase: SupabaseClient, id: string) {
               hours_contracted: p.man_hours,
               hours_used: p.used_man_hours,
               hours_remaining: p.bal_man_hours,
+              // "paid" = service credits the client bought; "free" = credits
+              // included in the maintenance package.
+              credit_type: p.credit_type,
             }))
             .sort((a, b) => (a.days_until_end ?? 0) - (b.days_until_end ?? 0))
         : null,

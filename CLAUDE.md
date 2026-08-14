@@ -41,6 +41,33 @@ maintenance record, not a ticket's own fields. If Verz wants a hard rule of
 "never write anything anywhere", Phases 5 and 6 need rescoping — that's a
 business decision, not a technical constraint, and it hasn't been made yet.
 
+## Paid vs free service credits — Verz's own terminology (2026-08-15)
+
+**Man-hours ARE service credits.** Same quantity, two names; answer either
+wording with the same figures.
+
+**The same number means two different things depending on what bought it**,
+and migration 0028 encodes the rule:
+
+| Where the hours sit | Meaning |
+|---|---|
+| A **Service Credits (SC)** or **Custom Service Credits (CSC)** record (`laravel_type_id` 12, 18) | **PAID** — the client bought them |
+| Inside a **maintenance package** (WP Maintenance Basic/Optimize/…, Shopify …, Website Maintenance Gold/Platinum) | **FREE** — included with the plan |
+
+Confirmed against real data before encoding: paid types are 770 rows of which
+**99%** carry hours (15,111h contracted); packages are 3,768 rows of which 65%
+do (54,855h) — the other 35% being the types that never have hours at all, like
+SEO, SEM, SMM and Annual Renewal Warranty.
+
+`maintenance_types.is_paid_service_credit` is a **generated column** over
+`lower(title) like '%service credit%'`, not a hand-set flag. That matters
+because `maintenance_types` is upserted from Laravel on every sync, so a
+manual boolean could silently disagree with the title beside it — and because
+a new "Extra Service Credits" type added in Laravel gets classified with no
+code change. Surfaced as `credit_type` ('paid' | 'free') on
+`v_maintenance_expiry` and in `client360`, and the reasoner is instructed
+never to quote a balance without saying which kind it is.
+
 ## MIRA is the assistant's name, and `npm run lark:doctor` is how you check it
 
 **MIRA** — *Maintenance Intelligence & Records Assistant, by Rupash Pratap*.
@@ -176,9 +203,13 @@ end to end.
 **Schema corrected against real sources, not the original guesses:**
 - `0001_core_entities.sql` — `maintenance_plans` rewritten against Laravel's
   actual `maintenances` table (confirmed via `INFORMATION_SCHEMA.COLUMNS`
-  against `seove573369_digitalverz_newdb`). `service_credits` removed
-  entirely — no period-based credit system exists at Verz, man-hours are four
-  running-total columns on the maintenance record itself. **Laravel has no
+  against `seove573369_digitalverz_newdb`). the `service_credits` TABLE removed
+  entirely — but **do not repeat the inference that came with it.** That note
+  said "no period-based credit system exists at Verz", which is wrong.
+  Rupash, 2026-08-15: **man-hours ARE service credits**, the same quantity
+  under two names. The table was redundant because the concept already lives
+  in the four man-hours columns on the maintenance record — it was never
+  absent. See "Paid vs free service credits" below. **Laravel has no
   `clients` table** — client identity is denormalized onto every
   `maintenances` row; the sync must resolve `client_id` by matching
   `contacts.email`, not by a Laravel-side id — **and email alone isn't enough
