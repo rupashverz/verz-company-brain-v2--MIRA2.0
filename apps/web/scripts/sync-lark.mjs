@@ -46,6 +46,32 @@ const REVIEW_FILE = new URL("../sync-lark-review.json", import.meta.url);
 const BASE_TOKEN = "PObYbXjrPao8Pmsg2w1ldp8UgSe";
 const TABLE_ID = "tble3mRutryUkkRL";
 
+/**
+ * Lark fields that already have a dedicated column on service_lines.
+ * Everything NOT in this set is preserved verbatim in `details` — see the
+ * details assignment below for why that direction (exclude, don't allow-list)
+ * matters.
+ */
+const LARK_FIELDS_WITH_OWN_COLUMN = new Set([
+  "record_id",
+  "Parent items",
+  "Task Description",
+  "Provider",
+  "Domain Linked",
+  "Start Date",
+  "Date of Expiry",
+  "Status",
+  "Renew Note",
+  "Yrs Purchased",
+  "Price",
+  "Last purchased Date",
+  "POC Name",
+  "Email Address",
+  "Contact No.",
+  "Address",
+  "Remarks",
+]);
+
 function loadEnvLocal() {
   const envPath = new URL("../.env.local", import.meta.url);
   const env = {};
@@ -536,7 +562,23 @@ async function main() {
       poc_emails: parseEmails(row["Email Address"]),
       address: row["Address"] || null,
       remarks: row["Remarks"] || null,
-      details: {},
+      // EVERY Lark field that has no column of its own is captured here, so
+      // a field can never be silently dropped again. reconcile-lark.mjs
+      // found 13 that the sync was ignoring outright, including the whole
+      // renewal-reminder trail — "1 Month Before", "1st Remind",
+      // "2nd Remind", "3rd Reminder", "Final Reminder", "R1/R2/R3 Done",
+      // "Final Done" — and "Owner", the person responsible for chasing the
+      // renewal. That is exactly the state a future proactive expiry sweep
+      // has to read before sending anything, or it will chase renewals the
+      // team has already chased (docs/PROGRAMME_PLAN.md §9 warns about
+      // colliding with the two existing reminder systems).
+      //
+      // Built by exclusion rather than an allow-list on purpose: a new
+      // column added in Lark lands here automatically instead of being
+      // invisible until someone notices.
+      details: Object.fromEntries(
+        Object.entries(row).filter(([k]) => !LARK_FIELDS_WITH_OWN_COLUMN.has(k))
+      ),
       synced_at: new Date().toISOString(),
       sync_warnings: [],
     });

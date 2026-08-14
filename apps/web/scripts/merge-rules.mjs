@@ -25,6 +25,43 @@
  *
  * Import `evaluateMerge` rather than re-deriving any of this inline; a
  * second copy of these rules is a second thing to keep correct.
+ *
+ * ===================================================================
+ * SYNC RULES — the non-merge half, learned the same way
+ * ===================================================================
+ *
+ * S1. NEVER ROUTE A CALENDAR DATE THROUGH A Date OBJECT.
+ *     `new Date(mysqlDate).toISOString()` reinterprets a plain date as a
+ *     local-midnight instant, so in UTC+8 every date lands a day earlier.
+ *     This silently shifted 4,464 start dates and 4,450 end dates —
+ *     including expiry dates. Use the driver's `dateStrings: true` and take
+ *     the first ten characters, or read local Date components. Found only by
+ *     comparing both databases directly; no unit test would have caught it,
+ *     because the sync's own helper was the thing that was wrong.
+ *
+ * S2. CAPTURE UNMAPPED SOURCE FIELDS, DON'T DROP THEM.
+ *     Build the "extras" blob by EXCLUSION (everything without its own
+ *     column) rather than an allow-list, so a new field in the source lands
+ *     automatically. 13 Lark fields were being dropped outright, including
+ *     the whole renewal-reminder trail (R1/R2/R3 Done, 1st/2nd/3rd Remind,
+ *     Final Reminder) and Owner — precisely the state a future expiry sweep
+ *     must read before chasing a renewal someone already chased.
+ *
+ * S3. RECONCILE AGAINST THE SOURCE, NOT AGAINST YOUR OWN MAPPING.
+ *     scripts/reconcile-laravel.mjs and reconcile-lark.mjs re-derive every
+ *     expected value from the raw source row. A test that imports the sync's
+ *     transformation can only ever confirm the sync agrees with itself.
+ *     Run both after touching either sync.
+ *
+ * S4. CHECK COLUMN PRECISION BEFORE CALLING A DIFFERENCE A BUG.
+ *     `price` is numeric(_,2), so Postgres rounds to cents on write. Two
+ *     Lark rows hold 336.0012023 (a price with a date typed into it) and
+ *     storing 336.00 is correct behaviour, not data loss.
+ *
+ * S5. A ONE-TO-MANY RELATIONSHIP NEVER GETS "FIRST ONE WINS".
+ *     Storing "the first email seen per client" discarded nine of the ten
+ *     people behind the name "Michelle". Any `if (!map.has(key))` over a
+ *     one-to-many is a data-loss bug until proven otherwise.
  */
 
 const LEGAL_SUFFIX_RE = /\b(pte\.?\s*ltd|private\s+limited|limited|ltd|llp|llc|inc|corp|corporation|company|group|holdings|enterprise|sdn\.?\s*bhd|pty)\b/i;

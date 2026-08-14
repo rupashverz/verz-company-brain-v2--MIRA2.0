@@ -55,6 +55,25 @@ function loadEnvLocal() {
 // supposedly no-op re-run created 6 clients and 16 websites as a result.
 const normalizeUrl = canonicalDomain;
 
+/**
+ * A Laravel DATE/TIMESTAMP as the calendar date it actually is.
+ *
+ * With `dateStrings: true` the driver hands back "2016-02-20 00:00:00", so
+ * the first ten characters are the answer. Guarded against a Date sneaking
+ * through (a future driver option change) by reading LOCAL components, not
+ * UTC ones — the whole off-by-one bug came from UTC conversion.
+ */
+function laravelDate(v) {
+  if (!v) return null;
+  if (v instanceof Date) {
+    const y = v.getFullYear();
+    const m = String(v.getMonth() + 1).padStart(2, "0");
+    const d = String(v.getDate()).padStart(2, "0");
+    return `${y}-${m}-${d}`;
+  }
+  return String(v).slice(0, 10);
+}
+
 function normalizeName(raw) {
   if (!raw) return null;
   const s = String(raw).trim().replace(/\s+/g, " ");
@@ -96,6 +115,17 @@ async function main() {
     password: env.LARAVEL_DB_PASSWORD,
     database: env.LARAVEL_DB_NAME,
     connectTimeout: 15000,
+    // DATE/TIMESTAMP columns come back as plain strings, not JS Dates.
+    //
+    // This is the fix for an off-by-one-day error on EVERY date in the
+    // system, found by reconcile-laravel.mjs comparing both databases
+    // directly: 4,464 start_dates and 4,450 end_dates were each one day
+    // earlier in Supabase than in Laravel. mysql2 builds a JS Date in the
+    // machine's local timezone (Singapore, UTC+8), so 2016-02-20 00:00 SGT
+    // became 2016-02-19T16:00Z, and writing that into a `date` column
+    // truncated it to 2016-02-19. Every maintenance start and expiry date
+    // was a day early — which for expiry dates is not cosmetic.
+    dateStrings: true,
   });
 
   const supabase = createClient(env.NEXT_PUBLIC_SUPABASE_URL, env.SUPABASE_SERVICE_ROLE_KEY, {
@@ -353,8 +383,11 @@ async function main() {
       plan_type: typeById.get(row.type) ?? (row.type != null ? `Unknown type ${row.type}` : null),
       project_name: row.project_name,
       project_url: row.project_url,
-      start_date: row.start_date ? new Date(row.start_date).toISOString() : null,
-      end_date: row.end_date ? new Date(row.end_date).toISOString() : null,
+      // Take the calendar date Laravel stores, verbatim. Never route a
+      // date through a Date object and .toISOString() — that reinterprets
+      // a plain calendar date as a local-midnight instant and shifts it.
+      start_date: laravelDate(row.start_date),
+      end_date: laravelDate(row.end_date),
       man_hours: row.man_hours,
       total_man_hours: row.total_man_hours,
       used_man_hours: row.used_man_hours,
@@ -362,6 +395,7 @@ async function main() {
       sales_id: row.sales_id,
       pm_id: row.pm_id,
       pm_name: row.pm_name,
+      project_manager_raw: row.project_manager ?? null,
       // All four are `not null` on maintenance_plans (confirmed against the
       // live schema after the first run failed on this) — Laravel's source
       // columns can be NULL, so a missing value defaults to false (alerts
