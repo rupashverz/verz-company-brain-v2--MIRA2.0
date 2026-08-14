@@ -10,9 +10,8 @@
  * <ndjson>` rather than reimplementing Lark's OAuth/token-refresh in this
  * script, since the CLI already owns that.
  *
- * NEXT_PUBLIC var LARK_SHEET_TOKEN/table id below is the TEST base
- * (confirmed by Rupash 2026-08-14) — swapping to production later is a
- * one-line change to BASE_TOKEN/TABLE_ID, not a rebuild. See
+ * The base token below is PRODUCTION — verified 2026-08-15 against the
+ * production URL Rupash supplied; see the note above BASE_TOKEN. See
  * docs/DATA_SOURCES.md for the field list and the authority rules this
  * mapping follows (Status + Date of Expiry decide expiry, Renew Note is
  * commentary only, domain lives in either Domain Linked or Task
@@ -43,6 +42,29 @@ import { canonicalDomain } from "./canonical-domain.mjs";
 const REVIEW_FILE = new URL("../sync-lark-review.json", import.meta.url);
 
 
+// PRODUCTION. Verified 2026-08-15, not assumed.
+//
+// Rupash supplied the production URL:
+//   verzdesign.sg.larksuite.com/sheets/NF4SsIDuqhPYRjtOOO7uAegBs6d
+//     ?sheet=aGF9OW&table=tblXOwOgQnqtrMxs
+// which resolves (via the sheets workbook-info call, because a /sheets/ URL
+// carries the SPREADSHEET token, not the base token) to base
+// ONS5b3T0RaFxcjsdq5buaQP1smd / table tblXOwOgQnqtrMxs.
+//
+// That turned out to be THE SAME BASE this sync has always read. Both
+// tokens return exactly 6,211 records with identical record ids - zero on
+// either side only - identical 29-field definitions, and identical values.
+// The base below was mislabelled test; it has been production data all
+// along.
+//
+// The token is NOT switched to ONS5b3..., deliberately. Reading through
+// that token returns NOTHING for the two FORMULA fields, Status and
+// Yrs Purchased, while this one computes them. Probed on the same records:
+//   PObYb… -> Status Expired, Yrs Purchased 2
+//   ONS5b… -> both undefined, even when requested with --field-id
+// Status is what says Active vs Expired, and it is populated on 3,954
+// records. Switching would blank all of them to gain nothing, since the
+// underlying records are identical either way.
 const BASE_TOKEN = "PObYbXjrPao8Pmsg2w1ldp8UgSe";
 const TABLE_ID = "tble3mRutryUkkRL";
 
