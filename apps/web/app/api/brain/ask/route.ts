@@ -2,6 +2,11 @@ import { NextRequest, NextResponse } from "next/server";
 import { supabaseService } from "@/lib/supabase";
 import { answerQuestion } from "@/lib/brain/reasoner";
 
+// See the comment in app/api/brain/client/[id]/route.ts — without this, the
+// Supabase reads the reasoner's tools make (and the Moonshot call itself)
+// are subject to Next's default fetch caching and can serve stale results.
+export const dynamic = "force-dynamic";
+
 /**
  * POST /api/brain/ask
  *

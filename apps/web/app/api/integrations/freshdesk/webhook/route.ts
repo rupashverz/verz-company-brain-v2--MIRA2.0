@@ -3,6 +3,12 @@ import { supabaseService } from "@/lib/supabase";
 import { writeAuditLog } from "@/lib/audit";
 import { safeCompare } from "@/lib/auth";
 
+// See app/api/brain/client/[id]/route.ts for why this matters — this route's
+// clients lookup by laravel_client_id must never serve a stale fetch-cached
+// result, or a ticket could get filed against the wrong (or a since-renamed)
+// client.
+export const dynamic = "force-dynamic";
+
 /**
  * POST /api/integrations/freshdesk/webhook
  *

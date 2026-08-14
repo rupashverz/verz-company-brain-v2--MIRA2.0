@@ -1,5 +1,10 @@
 import { NextRequest, NextResponse } from "next/server";
 
+// See app/api/brain/client/[id]/route.ts — every route that calls out to
+// Supabase or another API route must opt out of Next's default fetch
+// caching, this one included once it stops being a stub.
+export const dynamic = "force-dynamic";
+
 /**
  * POST /api/integrations/lark/webhook
  *

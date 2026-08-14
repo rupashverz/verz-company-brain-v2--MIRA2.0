@@ -2,6 +2,13 @@ import { NextRequest, NextResponse } from "next/server";
 import { supabaseService } from "@/lib/supabase";
 import { getClient360 } from "@/lib/brain/client360";
 
+// Every request must hit Supabase live. Without this, Next's default fetch
+// caching (supabase-js calls fetch() under the hood) serves the *first*
+// response forever — confirmed the hard way: this route kept returning a
+// pre-migration-0006 row shape long after the DB was corrected, surviving
+// even a schema-cache reload and a redeploy, until this was added.
+export const dynamic = "force-dynamic";
+
 /**
  * GET /api/brain/client/:id
  *

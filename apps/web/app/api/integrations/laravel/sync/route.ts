@@ -3,6 +3,11 @@ import { supabaseService } from "@/lib/supabase";
 import { writeAuditLog } from "@/lib/audit";
 import { safeCompare } from "@/lib/auth";
 
+// See app/api/brain/client/[id]/route.ts — this route's own client lookups
+// (matching websites to their parent client) must read live, not a stale
+// fetch-cached result from an earlier sync run.
+export const dynamic = "force-dynamic";
+
 /**
  * POST /api/integrations/laravel/sync
  *
