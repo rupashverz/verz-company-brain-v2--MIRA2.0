@@ -1,92 +1,87 @@
 # Where things stand — plain-language status
 
-Last updated: 2026-08-14 (night). This is the quick-read version. For full
-technical detail see [`CLAUDE.md`](CLAUDE.md) and [`docs/DATA_SOURCES.md`](docs/DATA_SOURCES.md).
+Last updated: 2026-08-14 (late night). This is the quick-read version. For
+full technical detail see [`CLAUDE.md`](CLAUDE.md) and
+[`docs/DATA_SOURCES.md`](docs/DATA_SOURCES.md). For the full checklist across
+all four Brains (not just Maintenance) see [`ROADMAP.md`](ROADMAP.md).
 
 ## The one-line version
 
-The foundation is live, has a login screen now, and you can actually ask it
-questions and get correct answers back — tested for real, not just deployed.
-Real client data still isn't synced in yet (that's next); what's live right
-now answers against a small test client only.
+Your real Laravel client data is in the system now — 1,961 clients synced
+from the live database — and you can ask real questions about real clients
+and get correct answers back. Tested end to end, not just deployed.
 
 ## What's actually running right now
 
-- **A real database** (Supabase, Singapore region) — live, correct schema,
-  currently holds one test client's data, not yet your real client data.
+- **A real database** holding your real data: 1,961 clients, 2,548 websites,
+  4,537 maintenance records, synced directly from Laravel's live database
+  (read-only — nothing on the Laravel side was touched or changed).
 - **A real website** — https://verz-company-brain.vercel.app — deployed,
-  auto-updates on every GitHub push, confirmed working end to end.
-- **A login screen.** Only `@verzdesign.com` emails can sign in (magic link,
-  no password). Tried to access the app or its data without signing in?
-  Confirmed blocked — tested with real requests, not just reading the code.
-- **You can ask it questions and get correct answers.** Tested just now with
-  real questions against the test client:
-  - *"How many man-hours does ABC Pte Ltd have left, and when does their
-    domain expire?"* → correctly answered 6 of 10 hours remaining, domain
-    expiry date, and it noticed on its own that their SSL cert expires even
-    sooner and flagged it — nobody asked about SSL.
-  - *"How do we handle Cloudflare cache issues?"* → correctly pulled your
-    actual internal troubleshooting steps.
-  - Asked about a client that doesn't exist → said so honestly instead of
-    making something up.
-  This is against test data only right now, but the machinery — asking a
-  question, looking up the real record, answering from what it actually
-  finds — works.
+  auto-updates on every push, login required.
+- **A login screen**, `@verzdesign.com` only, fully working end to end
+  including the sign-in email redirect (the step you completed).
+- **You can ask it real questions about real clients.** Just tested with a
+  client picked at random from the sync (not a test fixture): asked about
+  their maintenance plan and expiry, and it correctly reported the man-hours,
+  dates, and even caught an inconsistency in their own records worth a
+  second look (the plan is labelled "WP Maintenance" but the notes say the
+  site isn't WordPress) — the kind of thing a person skimming the record
+  might miss.
+
+## How the sync works, and two mistakes I made and fixed along the way
+
+You gave me a read-only database login (cPanel) rather than needing your
+Laravel developer to build and deploy anything — I connect directly, read,
+and write into Supabase. Laravel is never written to.
+
+Being upfront about what went wrong before it worked cleanly, since you'd
+rather know than not:
+
+1. The first real run wrote your data correctly, then failed partway through
+   on an unexpected rule in the database (a field that couldn't be left
+   blank). Small fix, but I re-ran the whole thing to pick up where it left
+   off — except the "check what's already there" step silently only checked
+   the first 1,000 records (a default limit in the tool I was using I hadn't
+   accounted for), so it didn't recognize ~961 clients that already existed
+   and created second copies of them.
+2. I caught this before calling it done, explained it to you, deleted the
+   duplicates with your go-ahead, fixed the actual cause, and verified it
+   properly this time — ran the whole sync three times in a row and
+   confirmed the second and third runs created zero duplicates.
+
+Nothing was lost or corrupted; this was caught and corrected within the same
+session before any real use, and the final numbers are confirmed correct in
+the database, not just in a log message.
+
+**15 records out of 4,537** had neither a client name nor a website address
+to identify who they belong to — too little information to safely guess, so
+those are sitting unlinked with a note rather than attached to the wrong
+client. Not urgent, just flagging that a tiny number exist.
 
 ## What is NOT running — be precise about this since it matters
 
-- **Dify: not installed anywhere. Zero.** Planned for a later phase
-  (document/knowledge search), not started.
-- **n8n: same — not installed anywhere. Zero.** Planned for automation later
-  (scheduled expiry-check emails, syncing data on a schedule), not started.
-- **No real client data synced in yet.** The login screen was the blocker for
-  this and it's done now — this is the next real piece of work.
-
-## One thing I couldn't safely finish myself
-
-Sign-in emails work, but the link inside them needs two web addresses typed
-into your Supabase account's settings (Authentication → URL Configuration) so
-it knows where to send people back to after they click. I could only do this
-safely through a broader tool that also touches other unrelated project
-settings I can't fully verify first, so I'm not doing that blind. It's a
-2-minute manual step:
-  1. Open your Supabase project → Authentication → URL Configuration
-  2. Site URL: `https://verz-company-brain.vercel.app`
-  3. Add to Redirect URLs: `https://verz-company-brain.vercel.app/auth/callback`
-     and `http://localhost:3000/auth/callback`
-Tell me once it's done, or paste a screenshot if anything looks unfamiliar.
-
-## What I just finished
-
-- **Full database export analysis** (from your 42MB Laravel backup) — read
-  safely, structure only, no client data exposed. Confirmed everything
-  already built matches your real system. Found that your existing renewal
-  emails also handle a PDF quote + client e-signature acceptance, more than
-  a plain reminder — noted so nothing new collides with it later.
-- **Login/security layer** — built and verified live.
-- **Wired the AI to actually answer questions**, using your Moonshot key —
-  built and verified live with real questions against real (test) data.
-- **Found and fixed a real bug along the way**: right after wiring the AI up,
-  I noticed the API was quietly serving out-of-date data — a leftover from
-  how the website framework caches things by default. Not a data-loss risk,
-  but it would have made the AI's answers stale without any error to notice.
-  Fixed and confirmed the fix with a live test.
+- **Dify: not installed anywhere. Zero.** Later phase (knowledge search).
+- **n8n: same — not installed anywhere. Zero.** Later phase (scheduled
+  automation).
+- **Lark and Freshdesk data are still not synced in** — Laravel was first.
 
 ## What's next, in order
 
-1. You do the 2-minute Supabase step above (only genuinely manual item left).
-2. **First real data sync**, read-only, from Laravel.
-3. Then Lark renewals sync, then Freshdesk tickets.
+1. **Lark renewals sync** (domain/hosting/SSL expiry data) — the next
+   concrete build item.
+2. Freshdesk ticket sync.
+3. A formal, repeatable test of the nine core questions against real data
+   (so far checked by hand, question by question — worth automating before
+   trusting it more broadly).
 4. Dify and n8n get stood up when the plan actually needs them — not before.
 
 ## Things only you can do (not a technical blocker, just needs your say-so)
 
-- The Supabase URL step above.
-- Confirm who should be able to log in (right now: anyone with a
-  `@verzdesign.com` email — say if it should be narrower).
 - When you're ready to point this at the *production* Lark base instead of
   the test one you gave me — one-line config change on my end, just needs
   you to say go.
 - The hosting-type/project-type number mappings — if your Laravel developer
   can give me the code that defines them, that closes the last open
   data-mapping question.
+- Confirm who should be able to log in (right now: anyone with a
+  `@verzdesign.com` email — say if it should be narrower).
