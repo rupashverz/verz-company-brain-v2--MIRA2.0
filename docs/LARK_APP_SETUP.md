@@ -4,6 +4,22 @@ Complete walkthrough, with Verz's actual values filled in. This app serves two
 purposes and is built once: reading the domain/hosting/SSL sheet (Phase 2), and
 the Maintenance Brain bot (Phase 5).
 
+> **Faster route: use the official CLI instead of the console.**
+> `npx @larksuite/cli@latest install`, then
+> `lark-cli config init --new --brand lark`. That creates and configures the app
+> through a device-code browser flow and stores credentials in the OS keychain,
+> replacing steps 1, 2 and 4 below. **`--brand lark` is not optional**: the
+> default is `feishu`, which generates an `open.feishu.cn` URL that will never
+> authenticate a `larksuite.com` account.
+>
+> Missing scopes then surface as error `99991672` with a console link that
+> pre-fills exactly what to grant, which is more reliable than picking scopes by
+> hand. The Verz app created this way is `cli_aaf4124798f89ee6`.
+>
+> The manual walkthrough below still applies if the CLI is unavailable, and
+> steps 5 and 6 (release approval, document collaborator) are required either
+> way.
+
 ## Your values
 
 | Thing | Value |
@@ -50,8 +66,13 @@ git-ignored, or into Vercel's environment variables. Never into the repo.
 
 | Scope | Why |
 |---|---|
-| `sheets:spreadsheet:readonly` | Read spreadsheet values. Read-only on purpose: nothing we build should be able to write to the renewals sheet. |
+| `sheets:spreadsheet:read` | Read spreadsheet values. Read-only on purpose: nothing we build should be able to write to the renewals sheet. |
 | `drive:drive:readonly` | Lark checks Drive-level permission on the containing file as well as the sheet scope. Without it you get a 403 that looks like a sheets problem. |
+
+> The exact string is `sheets:spreadsheet:read`. Not `:readonly`, which is what
+> the general docs imply and what this file said before the API corrected it
+> with `99991672 app_scope_not_applied`. Worth trusting the error over the docs
+> here: it names the exact missing scope and links straight to the grant page.
 
 **Needed for Phase 5, add now to avoid a second approval round:**
 
