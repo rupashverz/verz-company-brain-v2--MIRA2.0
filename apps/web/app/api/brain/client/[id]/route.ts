@@ -51,25 +51,30 @@ export async function GET(
       .limit(5),
   ]);
 
-  const websiteIds = (websites ?? []).map((w) => w.id);
-  let domains: unknown[] = [];
-  let hosting: unknown[] = [];
+  // Domains, hosting, SSL and Cloudflare all live in service_lines now, synced
+  // from the Lark Sheet — see supabase/migrations/0005_service_lines.sql for
+  // why the four-table split from 0001 was collapsed. One read instead of four.
+  const { data: serviceLines } = await supabase
+    .from("service_lines")
+    .select("*")
+    .eq("client_id", client.id)
+    .order("expires_at", { ascending: true });
 
-  if (websiteIds.length > 0) {
-    const [{ data: d }, { data: h }] = await Promise.all([
-      supabase.from("domains").select("*").in("website_id", websiteIds),
-      supabase.from("hosting_plans").select("*").in("website_id", websiteIds),
-    ]);
-    domains = d ?? [];
-    hosting = h ?? [];
-  }
+  const lines = serviceLines ?? [];
+  const byType = (t: string) => lines.filter((l) => l.line_type === t);
 
   return NextResponse.json({
     client,
     contacts: contacts ?? [],
     websites: websites ?? [],
-    domains,
-    hosting,
+    // Split by type for readability at the call site. `service_lines` carries
+    // everything including types that fit none of the buckets below, so a new
+    // product in the sheet is never silently dropped from the payload.
+    domains: byType("domain"),
+    hosting: byType("hosting"),
+    ssl: byType("ssl"),
+    cdn: byType("cdn"),
+    service_lines: lines,
     maintenance_plans: maintenancePlans ?? [],
     recent_tickets: tickets ?? [],
   });

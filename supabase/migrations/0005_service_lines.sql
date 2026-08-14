@@ -1,0 +1,203 @@
+-- Verz Company Brain — 0005: service lines
+--
+-- Replaces the domains / hosting_plans / ssl_certificates / cloudflare_configs
+-- split from 0001 with a single table, because that split did not match the
+-- source data.
+--
+-- SOURCE: the Lark Sheet at
+-- verzdesign.sg.larksuite.com/sheets/EQg5sSWnehTZmmtsvodlGmObg4c
+-- It is hierarchical: a parent row is a company, and its child rows are the
+-- individual things Verz renews for that company. Every child carries the same
+-- core fields regardless of what it is:
+--
+--   Season Culture Pte Ltd                              <- parent (company)
+--     Business 40         17/05/2024  17/05/2025  Expired  Let Expire
+--     Domain: luckyboy.sg 17/05/2024  17/05/2027  Active   Renewed
+--
+-- Why one table instead of four:
+--   1. The sync is lossless. A sheet row maps to a service_lines row with no
+--      decision about which of four tables it belongs in.
+--   2. "What expires in the next N days" is the core proactive-maintenance
+--      query. Here it is one indexed scan, not a four-way UNION.
+--   3. New product types appear in this sheet regularly (Cloudflare Pro,
+--      Annual MT Service, RapidSSL). Those need no schema change.
+--   4. The type-specific fields are sparse and low-cardinality, which is what
+--      jsonb is for.
+--
+-- The four original tables are dropped rather than migrated: nothing has ever
+-- been written to them.
+
+-- ---------------------------------------------------------------------------
+-- Drop the superseded split. Safe: these tables have never held a row.
+-- ---------------------------------------------------------------------------
+drop table if exists cloudflare_configs cascade;
+drop table if exists ssl_certificates cascade;
+drop table if exists hosting_plans cascade;
+drop table if exists domains cascade;
+
+-- ---------------------------------------------------------------------------
+-- service_lines
+-- ---------------------------------------------------------------------------
+create table if not exists service_lines (
+  id uuid primary key default gen_random_uuid(),
+
+  -- Join keys. lark_row_id makes the sync idempotent; without a stable id from
+  -- the sheet every re-sync would duplicate. If Lark exposes no row id, fall
+  -- back to a deterministic hash of (parent_company_name, description,
+  -- start_date) and record that choice here.
+  lark_row_id text unique,
+  client_id uuid references clients(id) on delete set null,
+  website_id uuid references websites(id) on delete set null,
+
+  -- The sheet's parent row. Kept verbatim even after client_id resolves, so an
+  -- unmatched line is still attributable to a company by name.
+  parent_company_name text,
+
+  -- What kind of thing this is. Derived from the free-text description, which
+  -- is why the raw text is kept alongside: classification is reversible and
+  -- auditable rather than lossy.
+  --   hosting      Business 40 / Business 80 / ISV20 / VPS Managed GCE / ...
+  --   domain       "Domain: luckyboy.sg", "Domain Name: www.clayable.sg"
+  --   ssl          RapidSSL
+  --   cdn          Cloudflare Pro
+  --   maintenance  Annual MT Service
+  --   other        anything unclassified — must never silently become 'hosting'
+  line_type text not null default 'other'
+    check (line_type in ('hosting','domain','ssl','cdn','maintenance','other')),
+
+  description text not null,          -- raw sheet text, never edited
+  plan_name text,                     -- normalised, e.g. 'Business 40'
+
+  -- Normalised for joining: lowercased, scheme and leading www. stripped.
+  -- This is how a sheet row finds its Laravel project.
+  domain_linked text,
+
+  provider text,                      -- GCE Hosting | Vodien | Others | Maintenance
+  start_date date,
+
+  -- BILLING SOURCE OF TRUTH. Verz invoices against this date, not against the
+  -- registrar. See registrar_expires_at below for the verification layer.
+  expires_at date,
+
+  status text,                        -- Active | Expired
+  renew_note text,                    -- Renewed | Let Expire | Reply No Renew |
+                                      -- To Renew | No Reply | Migrating out |
+                                      -- Closed Down | Not Under Us
+  years_purchased numeric(4,1),
+  price numeric(12,2),
+  currency text not null default 'SGD',
+  last_purchased_at date,
+
+  -- Contact detail lives on the line in the sheet, not in a contacts table.
+  -- Modelled as an array because one cell routinely holds several addresses
+  -- separated by ';', '/' or whitespace.
+  poc_name text,
+  poc_emails text[] not null default '{}',
+  address text,
+  remarks text,
+
+  -- Type-specific extras: registrar, ssl issuer, cloudflare zone id, and so on.
+  details jsonb not null default '{}'::jsonb,
+
+  -- ---- Verification layer -------------------------------------------------
+  -- Independently observed truth, for domains and SSL only. The sheet stays
+  -- authoritative for billing; these exist so drift is detectable rather than
+  -- discovered by a client. A gap between expires_at and one of these is a
+  -- data-quality alarm, which is worth more than either figure alone.
+  registrar_expires_at date,          -- RDAP lookup
+  tls_expires_at date,                -- live TLS handshake
+  verified_at timestamptz,
+  verification_error text,            -- why the last check failed, if it did
+
+  -- ---- Sync bookkeeping ---------------------------------------------------
+  synced_at timestamptz,
+  sync_warnings text[] not null default '{}',
+
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
+);
+
+-- Expiry sweeps are the hot path: "everything expiring in N days", usually
+-- filtered to lines still considered active.
+create index if not exists idx_service_lines_expiry
+  on service_lines(expires_at)
+  where status is distinct from 'Expired';
+
+create index if not exists idx_service_lines_client on service_lines(client_id);
+create index if not exists idx_service_lines_website on service_lines(website_id);
+create index if not exists idx_service_lines_domain on service_lines(domain_linked);
+create index if not exists idx_service_lines_type_expiry on service_lines(line_type, expires_at);
+
+-- Lines that have not been matched to a client yet. Expected to be non-empty
+-- after the first sync; it is the manual reconciliation queue, not an error.
+create index if not exists idx_service_lines_unmatched
+  on service_lines(parent_company_name)
+  where client_id is null;
+
+drop trigger if exists trg_set_updated_at on service_lines;
+create trigger trg_set_updated_at before update on service_lines
+  for each row execute function set_updated_at();
+
+-- ---------------------------------------------------------------------------
+-- Views
+-- ---------------------------------------------------------------------------
+
+-- Everything due in the next 60 days, newest expiry last. Drives the morning
+-- sweep and the "what needs renewing" question.
+create or replace view v_upcoming_expiries as
+select
+  sl.id,
+  sl.client_id,
+  coalesce(c.name, sl.parent_company_name) as company,
+  sl.line_type,
+  sl.description,
+  sl.plan_name,
+  sl.domain_linked,
+  sl.provider,
+  sl.expires_at,
+  (sl.expires_at - current_date) as days_left,
+  sl.status,
+  sl.renew_note,
+  sl.price,
+  sl.poc_name,
+  sl.poc_emails
+from service_lines sl
+left join clients c on c.id = sl.client_id
+where sl.expires_at is not null
+  and sl.status is distinct from 'Expired'
+  and sl.expires_at between current_date - interval '30 days'
+                        and current_date + interval '60 days'
+order by sl.expires_at;
+
+-- The alarm. Any line where our record and independently observed reality
+-- disagree by more than a week, or where the sheet says active but the
+-- registrar says it already lapsed.
+create or replace view v_expiry_discrepancies as
+select
+  sl.id,
+  coalesce(c.name, sl.parent_company_name) as company,
+  sl.line_type,
+  sl.description,
+  sl.domain_linked,
+  sl.expires_at             as our_record,
+  sl.registrar_expires_at,
+  sl.tls_expires_at,
+  abs(sl.expires_at - sl.registrar_expires_at) as registrar_gap_days,
+  abs(sl.expires_at - sl.tls_expires_at)       as tls_gap_days,
+  sl.verified_at
+from service_lines sl
+left join clients c on c.id = sl.client_id
+where sl.verified_at is not null
+  and (
+        (sl.registrar_expires_at is not null
+          and abs(sl.expires_at - sl.registrar_expires_at) > 7)
+     or (sl.tls_expires_at is not null
+          and abs(sl.expires_at - sl.tls_expires_at) > 7)
+     or (sl.registrar_expires_at is not null
+          and sl.registrar_expires_at < current_date
+          and sl.status = 'Active')
+      )
+order by registrar_gap_days desc nulls last;
+
+comment on table service_lines is
+  'Renewable service lines synced from the Lark Sheet. One row per sheet child row. expires_at is the billing source of truth; registrar_expires_at and tls_expires_at are independent verification, not overrides.';

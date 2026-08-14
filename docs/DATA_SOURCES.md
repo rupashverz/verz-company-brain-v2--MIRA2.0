@@ -1,0 +1,125 @@
+# Data sources
+
+Confirmed 2026-08-14 against the live systems. This supersedes the guesses in
+`docs/DATA_MODEL.md`, which assumed everything came from Laravel.
+
+| Data | Source | Authority |
+|---|---|---|
+| Maintenance contracts, clients, projects, PM/sales/designer assignment, man-hours | **Laravel** (`digital.verzdesign.com/maintenance-listing`) | System of record |
+| Domain, hosting, SSL, Cloudflare renewals and expiry | **Lark Sheet** (`EQg5sSWnehTZmmtsvodlGmObg4c`) | System of record, and the basis for billing |
+| Ticket history | **Freshdesk** | System of record. Laravel's `Maintenance History` field holds only a partial extract with ticket refs like `[#29462]` |
+| Registrar expiry, live certificate expiry | RDAP / TLS handshake | Verification only, never overrides the sheet |
+
+## Laravel: the maintenance record
+
+Field list taken from the View Maintenance form. Column names still to be
+confirmed from the schema dump; see `docs/PHASE1_DISCOVERY.md` step 2.
+
+Package type combines platform and tier in one value: `WP Maintenance (Basic)`,
+`WP Maintenance (Optimize)`, `Shopify Maintenance (Turquoise)`. Status is
+`Ongoing`. Man-hours are tracked as total / used / balance, which answers what
+the scaffold's `service_credits` table was guessing at: **the credit unit is
+man-hours**.
+
+Three things sit on the maintenance record that the scaffold modelled
+elsewhere, and the scaffold was wrong:
+
+- Client name, email and mobile are denormalised onto the record, not in a
+  separate `contacts` table.
+- `Type of Hosting Plan` (for example `Client's Own Hosting`) is a field here,
+  not a row in a hosting table.
+- `Designer/HTML/CMS Name` is one free-text blob (`Designer - … / HTML - Hmy /
+  CMS - Chandan`), not three employee foreign keys.
+
+**Expiry alerting already exists.** Each record has `Expiry (30 Days Before)`
+and `Expiry (On Date)` toggles plus a per-row Trigger URL, and the ticketing
+system emails the client from these today. The AI risk-scoring layer in Phase 9
+is additive to this, not a replacement. Understand the existing path before
+touching it.
+
+## Lark Sheet: service lines
+
+The sheet is **hierarchical**. A parent row is a company; child rows are the
+individual renewable things belonging to it.
+
+```
+Season Culture Pte Ltd                                        <- parent
+  Business 40          17/05/2024  17/05/2025  Expired  Let Expire
+  Domain: luckyboy.sg  17/05/2024  17/05/2027  Active   Renewed
+```
+
+Columns: Task Description, Start Date, Date of Expiry, Status, Domain Linked,
+Renew Note, Last Purchased, Yrs Purchased, Price, Provider, Address, Remarks,
+POC Name, Email Address.
+
+Controlled vocabularies observed:
+
+- **Status**: `Active`, `Expired`
+- **Renew Note**: `Renewed`, `Let Expire`, `Reply No Renew`, `To Renew`,
+  `No Reply`, `Migrating out`, `Closed Down`, `Not Under Us`
+- **Provider**: `GCE Hosting`, `Vodien`, `Others`, `Maintenance`
+
+Line type is **not** a column. It is encoded in the free-text description and
+must be classified on import:
+
+| Description pattern | `line_type` |
+|---|---|
+| `Business 40`, `Business 80`, `Business 40 PLUS`, `ISV20`, `Vodien 1SV20`, `Vodien 15GB Web Value`, `VPS Managed GCE` | `hosting` |
+| `Domain: …`, `Domain Name: …` | `domain` |
+| `RapidSSL` | `ssl` |
+| `Cloudflare Pro` | `cdn` |
+| `Annual MT Service` | `maintenance` |
+
+This is a good fit for the cheap model tier (`claude-haiku-4-5`) with a strict
+enum output, over a few hundred rows, once. Anything the classifier is not
+confident about lands as `other` and gets reviewed by hand. It must never guess
+`hosting` as a default, because a misfiled line silently disappears from renewal
+sweeps.
+
+### Joining a sheet row to a Laravel client
+
+Via the `Domain Linked` column, normalised: lowercase, strip scheme, strip
+leading `www.`. Matched against the Laravel project URL. Expect this to fail for
+a meaningful minority of rows on the first pass, which is what
+`service_lines.client_id is null` and the unmatched index are for. That queue
+gets worked by hand, not guessed at.
+
+### Data quality to expect on import
+
+All of these are visible in the current sheet. The importer writes to a staging
+table and produces a validation report **before** anything lands in
+`service_lines`; none of them should be silently coerced.
+
+1. **Orphan rows.** Row 11 has an expiry date and a status but no description
+   and no parent. Rows 4, 5 and 6 (`Domain: www.niubify.sg`, `Business 20`,
+   `ISV15 Vodien`) sit at top level with no parent company.
+2. **Near-duplicate parents.** `Mount Faber Leisure Group` and `Mount Faber
+   Leisure Group (Ticketing Portal)` are separate parents. One row is literally
+   labelled `SimplyWills (Duplicate)`.
+3. **Multi-value cells.** Email Address regularly holds several addresses
+   separated by `;`, `/` or whitespace. Hence `poc_emails text[]`.
+4. **Annotations inside the description.** `(added recently John)`,
+   `(renew until 2026)`, `(Duplicate)`. These carry real information and belong
+   in `remarks`, not in `plan_name`.
+5. **Stray values in typed columns.** `Season Culture Pte Ltd` has `richmond` in
+   Domain Linked, which is not a domain and looks like a cross-reference to the
+   separate `Richmond RB` company.
+6. **Dates are `DD/MM/YYYY`.** Parse explicitly. Never let a library infer, or
+   `04/01/2022` silently becomes 4 January in one place and 1 April in another.
+7. **Mixed link and plain text** in Domain Linked: some cells are hyperlinks,
+   some are bare text (`www.momentum.asia`).
+8. **Prices carry symbols, separators and truncation** (`$4,500.00`,
+   `$10,000…`). Strip to numeric, keep the raw string if it will not parse.
+9. **Status and Renew Note disagree.** Several rows are `Expired` with
+   `Renewed`. That is not necessarily wrong (renewed after lapsing), but it
+   needs a rule before it drives an alert.
+
+## Why expiry is stored twice
+
+`expires_at` is Verz's record and is what billing runs on. `registrar_expires_at`
+(RDAP) and `tls_expires_at` (live handshake) are observed independently.
+
+Neither overrides the other. The point is the **gap**: a domain the sheet calls
+Active until 2027 that the registrar says lapsed last month is a problem worth
+surfacing today, and no single source would have told you. `v_expiry_discrepancies`
+in `0005` is that report.
