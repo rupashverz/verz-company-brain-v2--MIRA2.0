@@ -89,20 +89,21 @@ If any row is not "In Laravel", say where it is and who maintains it:
 > needs a source of truth created. Flag it here and we will design for it
 > rather than pretend the column is populated.
 
-### A4. Maintenance plans and service credits
+### A4. Maintenance plans and service credits — ANSWERED 2026-08-14
 
-| Brain column | Laravel column? | Notes |
-|---|---|---|
-| `plan_tier` | | Brain assumes basic / standard / premium. Real tier names? |
-| `status` | | active / expired / cancelled |
-| `started_at`, `expires_at` | | |
-| `monthly_ticket_allowance` | | Does Verz cap tickets per month? |
+Confirmed against `INFORMATION_SCHEMA.COLUMNS`. No credit system exists —
+man-hours are four running totals directly on the maintenance record
+(`man_hours`, `total_man_hours`, `used_man_hours`, `bal_man_hours`), not a
+period-based ledger. `service_credits` is removed from the schema rather than
+carried as a fiction; the real shape is `maintenance_plans` in
+`supabase/migrations/0001_core_entities.sql`, documented column-by-column in
+`docs/DATA_SOURCES.md` "Laravel: confirmed schema".
 
-`service_credits` tracks `credits_total` / `credits_used` per billing period.
-
-- Does Verz actually run a credit system? Yes / No
-- If yes, what is the unit: hours, tickets, dollars? `______________`
-- If no, we drop the table rather than carry a fiction.
+One thing still open from this section: `type_of_hosting`/`type_of_projects`
+are plain integers with no lookup table anywhere in the Laravel schema — the
+mapping lives in PHP code, not the database. Still need either the Laravel
+enum/config source, or `SELECT DISTINCT type_of_hosting, type_of_projects FROM
+maintenances;` cross-referenced against the UI's dropdown option lists.
 
 ### A5. Sync mechanics
 

@@ -25,41 +25,92 @@ layer (`apps/web/app/api`) and data layer (`supabase/`). This is what lets
 Dify, n8n, or the AI model vendor be swapped later without touching
 Freshdesk/Laravel/Lark configuration. See `docs/ARCHITECTURE.md`.
 
-## Current status (as of 2026-08-14)
+## Current status (as of 2026-08-14, afternoon)
 
-**Built and verified:**
-- Full Supabase/Postgres schema (`supabase/migrations/0001`–`0004`) —
-  ran clean against real Postgres 16 + pgvector. RLS migration (0004)
-  requires Supabase's `authenticated`/`anon`/`service_role` roles; it will
-  error on bare Postgres unless you create those roles first (see the
-  comment at the top of that file).
-- `supabase/seed.sql` — sample "ABC Pte Ltd" client with the exact
-  domain/hosting/SSL/ticket data used as the worked example throughout
-  `docs/PROGRAMME_PLAN.md`.
-- Next.js app (`apps/web`) — `/api/brain/ask`, `/api/brain/client/:id`
-  (client-360 lookup), and webhook stubs for Laravel/Freshdesk/Lark.
-  `next build` and `tsc --noEmit` both pass clean.
-- n8n workflow templates (`automation/n8n/workflows/*.json`) — valid JSON,
-  not yet imported into a running n8n instance.
-- Dify agent app template (`ai/dify/apps/maintenance-brain-agent.yml`) —
-  written from documented Dify DSL structure, **not verified against a
-  live Dify export**. `ai/dify/README.md` explains why and what to do
-  before trusting it (export a blank app from your actual Dify instance,
-  diff the structure, then reapply this template's content).
+Everything below in "Built and verified" was actually run, not just written —
+see git log for the session that did it. Earlier same-day CLAUDE.md claims
+about a clean `next build`/`tsc --noEmit` referred to a sandbox that produced
+the original scaffold zip, not a real machine; that distinction no longer
+matters because this has since been genuinely built, deployed, and queried
+end to end.
 
-**Not built — still placeholder/stub:**
-- No live Supabase project, Dify instance, or n8n instance exists yet.
-  `apps/web/.env.example` lists every credential needed; nothing real is
-  configured.
-- Laravel/Freshdesk/Lark integration code is stubbed with clear TODOs
-  (see `integrations/*/README.md` for exactly what's missing on each
-  side — e.g. Lark's reply-sending isn't implemented, Freshdesk's
-  client-id custom field doesn't exist yet).
-- No AI actions (Phase 8) — the Dify agent's system prompt explicitly
-  tells it not to take actions yet. `ai_actions`/`docs/PERMISSIONS.md`
-  define the contract for when that phase starts, but nothing calls it.
-- No auth on the Next.js UI itself (the `/` page is an unauthenticated
-  dev tool for smoke-testing the schema, not meant to ship as-is).
+**Live infrastructure:**
+- **Supabase project `verz-company-brain`**, ref `ykrlztftkfzpgulyulgk`,
+  region `ap-southeast-1` (Singapore). Created via `supabase projects create`.
+  All five migrations applied (`supabase migration list` confirms `local` ==
+  `remote` on every row) and `seed.sql` run against it.
+- **Deployed to Vercel**: https://verz-company-brain.vercel.app
+  (`verz-ai/verz-company-brain`). Confirmed live by curling
+  `/api/brain/client/00000000-0000-0000-0000-000000000001` against the
+  production URL and getting back real data from the Singapore database, not
+  just a successful build.
+- Repo pushed to `github.com/rupashverz/verz-company-brain`, private, CI green.
+- **⚠️ `/api/brain/client/[id]` and `/api/brain/ask` still have no
+  authentication.** Deploying was acceptable only because the database holds
+  nothing but the fictional `seed.sql` fixture. **Auth must land before any
+  real client data is synced in** — see `docs/SETUP_CLI.md` "On deploying
+  before the auth layer exists" for the rule. Do not run the Lark or Laravel
+  importer against this deployment until that's built.
+
+**Schema corrected against real sources, not the original guesses:**
+- `0001_core_entities.sql` — `maintenance_plans` rewritten against Laravel's
+  actual `maintenances` table (confirmed via `INFORMATION_SCHEMA.COLUMNS`
+  against `seove573369_digitalverz_newdb`). `service_credits` removed
+  entirely — no period-based credit system exists at Verz, man-hours are four
+  running-total columns on the maintenance record itself. **Laravel has no
+  `clients` table** — client identity is denormalized onto every
+  `maintenances` row; the sync must resolve `client_id` by matching
+  `contacts.email`, not by a Laravel-side id. Two things still open before the
+  Laravel sync can be written: what `type_of_hosting`/`type_of_projects`
+  integers map to (no lookup table exists anywhere in that schema), and the
+  client-dedup strategy. See `docs/DATA_SOURCES.md` "Laravel: confirmed
+  schema".
+- `0005_service_lines.sql` — collapsed the `domains`/`hosting_plans`/
+  `ssl_certificates`/`cloudflare_configs` split into one `service_lines`
+  table, because the renewals data turned out to live in a **Lark Base**
+  (not a plain Sheet, despite the `/sheets/` URL — see
+  `docs/LARK_APP_SETUP.md`), where every record already has this shape. The
+  parent/child hierarchy is a real `link` field (`Parent items`), not
+  something to reconstruct. `Status` is a `formula` field computed by Lark
+  from `Date of Expiry` — confirms, rather than just assumes, that `Status`
+  is authoritative and `Renew Note` is commentary only.
+- `0004_rls_policies.sql` — its RLS array is kept in sync with what actually
+  exists; `service_lines` gets its own RLS block inside `0005` since it
+  postdates `0004`.
+
+**Provider-neutral LLM layer, built but not yet wired into the reasoner:**
+- `apps/web/lib/brain/llm/` — `LlmProvider` interface plus a working
+  Moonshot/Kimi adapter (`api.moonshot.ai`, verified live: `kimi-k3` returns
+  correct tool calls). Selected via `BRAIN_LLM_PROVIDER` env var; the
+  Anthropic adapter deliberately throws rather than being stubbed, landing
+  with the eval suite in Phase 3 so the two can be benchmarked against each
+  other on the nine v1 questions, per Section 5 of the programme plan.
+- **`/api/brain/ask` does not use this yet** — it's still the original
+  Dify-only route and will 503 without `DIFY_API_BASE_URL`/`DIFY_APP_API_KEY`
+  configured. Wiring `BRAIN_REASONER=direct` through to this route is Phase 3
+  work, not done.
+
+**Lark: two identity paths, only one proven:**
+- Exploration and one-off scripting work today via `lark-cli` under **user
+  identity** (Rupash's own OAuth, keychain-stored) — this is what read the
+  real Base structure and is documented in `docs/DATA_SOURCES.md`.
+- The deployed app's **bot identity** path (`LARK_APP_ID`/`LARK_APP_SECRET` →
+  `tenant_access_token`) is unproven for Base access — the one bot-identity
+  scope tested needed a version-release approval, and was never retried with
+  the `base:*` scopes. Don't assume it inherits what worked under user
+  identity. See `docs/LARK_APP_SETUP.md` "Bot identity vs. user identity".
+- The Lark base read so far is **explicitly a test base**, confirmed by
+  Rupash, not production. Re-verify the field set against the real one before
+  trusting it for import.
+
+**Not built:**
+- No live Dify or n8n instance. n8n workflow JSON and the Dify agent template
+  are unverified as before.
+- Laravel/Freshdesk sync code — still stubs. Blocked on the two Laravel
+  schema questions above, plus the auth layer.
+- Auth layer on the Next.js app — see the live-infrastructure warning above.
+  This is the next concrete piece of work.
+- No AI actions (Phase 8) — unchanged from before.
 
 ## Build order (don't parallelize phases)
 

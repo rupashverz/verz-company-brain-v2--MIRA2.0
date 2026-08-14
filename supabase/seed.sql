@@ -2,13 +2,18 @@
 -- Mirrors the worked example used in the roadmap doc ("Tell me about ABC")
 -- so the Maintenance Brain v1 questions have something real to answer.
 -- Safe to re-run: guarded with a fixed UUID + not-exists checks.
+--
+-- Rewritten 2026-08-14 against the schema as it now stands: domains /
+-- hosting_plans / ssl_certificates were replaced by service_lines in 0005,
+-- and maintenance_plans / service_credits were rewritten in 0001 to match
+-- Laravel's real `maintenances` table rather than a guessed shape. See
+-- docs/DATA_SOURCES.md "Laravel: confirmed schema" for why.
 
 do $$
 declare
   v_client_id uuid := '00000000-0000-0000-0000-000000000001';
   v_pm_id uuid := '00000000-0000-0000-0000-0000000000a1';
   v_website_id uuid := '00000000-0000-0000-0000-000000000002';
-  v_domain_id uuid := '00000000-0000-0000-0000-000000000003';
   v_maint_id uuid := '00000000-0000-0000-0000-000000000004';
 begin
   if not exists (select 1 from employees where id = v_pm_id) then
@@ -30,27 +35,40 @@ begin
     values (v_website_id, v_client_id, 'ABC Corporate Site', 'https://abc.com', 'WordPress', v_pm_id, 'live');
   end if;
 
-  if not exists (select 1 from domains where id = v_domain_id) then
-    insert into domains (id, website_id, domain_name, registrar, expires_at, managed_by)
-    values (v_domain_id, v_website_id, 'abc.com', 'GoDaddy', current_date + interval '65 days', 'verz');
-  end if;
+  -- Domain / hosting / SSL, now service_lines rows rather than three separate
+  -- tables. lark_record_id is left null — this is fixture data, not synced
+  -- from the real base, and the column allows multiple nulls under its
+  -- unique constraint.
+  insert into service_lines (client_id, website_id, line_type, description, domain_linked, provider, expires_at, status)
+  select v_client_id, v_website_id, 'domain', 'Domain: abc.com', 'abc.com', 'GoDaddy', current_date + interval '65 days', 'Active'
+  where not exists (select 1 from service_lines where client_id = v_client_id and line_type = 'domain' and domain_linked = 'abc.com');
 
-  insert into hosting_plans (website_id, provider, plan_name, expires_at, managed_by)
-  select v_website_id, 'DigitalOcean', 'Managed WordPress', current_date + interval '103 days', 'verz'
-  where not exists (select 1 from hosting_plans where website_id = v_website_id);
+  insert into service_lines (client_id, website_id, line_type, description, domain_linked, provider, plan_name, expires_at, status)
+  select v_client_id, v_website_id, 'hosting', 'Managed WordPress', 'abc.com', 'DigitalOcean', 'Managed WordPress', current_date + interval '103 days', 'Active'
+  where not exists (select 1 from service_lines where client_id = v_client_id and line_type = 'hosting' and domain_linked = 'abc.com');
 
-  insert into ssl_certificates (domain_id, issuer, expires_at, auto_renew)
-  select v_domain_id, 'Let''s Encrypt', current_date + interval '12 days', true
-  where not exists (select 1 from ssl_certificates where domain_id = v_domain_id);
+  insert into service_lines (client_id, website_id, line_type, description, domain_linked, provider, expires_at, status)
+  select v_client_id, v_website_id, 'ssl', 'Let''s Encrypt SSL', 'abc.com', 'Let''s Encrypt', current_date + interval '12 days', 'Active'
+  where not exists (select 1 from service_lines where client_id = v_client_id and line_type = 'ssl' and domain_linked = 'abc.com');
 
+  -- maintenance_plans: real Laravel column shapes, not the old guessed ones.
+  -- pm_id here is a bigint (Laravel's own user id), deliberately NOT v_pm_id
+  -- (the Brain's employees.id uuid) — those are two different identifier
+  -- spaces until the employees sync resolves one to the other.
   if not exists (select 1 from maintenance_plans where id = v_maint_id) then
-    insert into maintenance_plans (id, client_id, website_id, plan_tier, status, started_at, expires_at, monthly_ticket_allowance)
-    values (v_maint_id, v_client_id, v_website_id, 'standard', 'active', current_date - interval '200 days', current_date + interval '45 days', 5);
+    insert into maintenance_plans (
+      id, client_id, website_id, plan_type, project_name, project_url,
+      start_date, end_date, man_hours, total_man_hours, used_man_hours, bal_man_hours,
+      pm_id, pm_name, alert_30_days_before, alert_on_expiry_date,
+      client_email_alerts_enabled, status, maintenance_history
+    )
+    values (
+      v_maint_id, v_client_id, v_website_id, 'WP Maintenance (Standard)', 'ABC Corporate Site', 'https://abc.com',
+      current_date - interval '200 days', current_date + interval '45 days', 10, 10, 4, 6,
+      101, 'Priya Menon', true, true,
+      true, 'Ongoing', 'See tickets #12345, #12410'
+    );
   end if;
-
-  insert into service_credits (maintenance_plan_id, credits_total, credits_used, period_start, period_end)
-  select v_maint_id, 5, 2, date_trunc('month', current_date), (date_trunc('month', current_date) + interval '1 month' - interval '1 day')
-  where not exists (select 1 from service_credits where maintenance_plan_id = v_maint_id);
 
   insert into tickets (freshdesk_ticket_id, client_id, website_id, subject, status, priority, category, ai_summary, ai_sentiment, created_at, resolved_at)
   select '12345', v_client_id, v_website_id, 'Contact form not sending emails', 'resolved', 'medium', 'bug',

@@ -195,6 +195,16 @@ drop trigger if exists trg_set_updated_at on service_lines;
 create trigger trg_set_updated_at before update on service_lines
   for each row execute function set_updated_at();
 
+-- 0004 (RLS baseline) predates this table, so it isn't in that migration's
+-- policy loop. Same shape as every table there: RLS on, authenticated reads
+-- everything, no write policy (writes go through the service role only).
+-- See 0004's header comment for the full rationale.
+alter table service_lines enable row level security;
+
+drop policy if exists service_lines_read_authenticated on service_lines;
+create policy service_lines_read_authenticated on service_lines
+  for select to authenticated using (true);
+
 -- ---------------------------------------------------------------------------
 -- Views
 -- ---------------------------------------------------------------------------

@@ -137,32 +137,102 @@ create table if not exists cloudflare_configs (
 );
 create index if not exists idx_cloudflare_domain on cloudflare_configs(domain_id);
 
+-- maintenance_plans — rewritten 2026-08-14 against the real Laravel schema
+-- (database seove573369_digitalverz_newdb, table `maintenances`), replacing a
+-- guessed shape that did not match. See docs/DATA_SOURCES.md "Laravel:
+-- confirmed schema" for the full column-by-column source. Table name kept
+-- unchanged so docs/migrations/0004's RLS policy loop needs no edit.
+--
+-- Two things this table cannot resolve on its own:
+--   client_id: Laravel has no client id — client_name/client_email/
+--     client_mobile are denormalized onto every maintenances row. The sync
+--     must resolve client_id by matching contacts.email (case-insensitive),
+--     creating a new clients+contacts pair when no match exists. Near-
+--     duplicate emails for the same real company are expected and should be
+--     surfaced for review, not silently merged — see DATA_SOURCES.md.
+--   hosting_type / project_type: Laravel stores these as plain integers with
+--     no lookup table anywhere in its schema — the mapping lives in PHP code
+--     we have not read. Stored here as-is (int) rather than guessed at as an
+--     enum/check constraint. Do not add a check constraint on these until the
+--     real mapping is confirmed.
 create table if not exists maintenance_plans (
   id uuid primary key default gen_random_uuid(),
-  client_id uuid not null references clients(id) on delete cascade,
+
+  -- maintenances.id in Laravel is a real, stable auto-increment PK — unlike
+  -- clients.laravel_client_id, this join key genuinely exists on the source
+  -- side.
+  laravel_maintenance_id bigint unique,
+
+  client_id uuid references clients(id) on delete set null,
   website_id uuid references websites(id) on delete set null,
-  plan_tier text, -- e.g. 'basic', 'standard', 'premium'
-  status text not null default 'active', -- active | expired | cancelled
-  started_at date,
-  expires_at date,
-  monthly_ticket_allowance integer,
+
+  -- maintenances.type, FK to Laravel's maintenance_types (title/color).
+  -- "WP Maintenance (Basic)", "Shopify Maintenance (Turquoise)" etc.
+  plan_type text,
+
+  project_name text,
+  project_url text,
+  start_date date,
+  end_date date,                      -- the real expiry; NOT before_expiry/date_of_expiry below
+
+  -- Running totals, not a period-based credit system. Laravel has no
+  -- credits-per-billing-period table — confirms docs/PHASE1_DISCOVERY.md A4:
+  -- there is no separate credit system, just these four columns on the
+  -- maintenance record itself.
+  man_hours numeric(10,2),
+  total_man_hours numeric(10,2),
+  used_man_hours numeric(10,2),
+  bal_man_hours numeric(10,2),
+
+  sales_id bigint,                    -- Laravel users.id, not yet FK'd — employees sync is separate
+  pm_id bigint,
+  pm_name text,
+
+  -- maintenances.before_expiry / date_of_expiry are `tinyint NOT NULL` in
+  -- Laravel — TOGGLES, not dates, despite the names. Almost certainly the
+  -- "Expiry (30 Days Before)" / "Expiry (On Date)" switches on the form.
+  -- Do not confuse either with end_date, which is the actual expiry.
+  alert_30_days_before boolean not null default false,   -- maintenances.before_expiry
+  alert_on_expiry_date boolean not null default false,    -- maintenances.date_of_expiry
+  client_email_alerts_enabled boolean not null default false, -- maintenances.clinet_email_toggle (sic)
+  custom_expiry boolean not null default false,
+
+  -- Unmapped, see the table comment above. int, not an enum, until the
+  -- Laravel-side mapping is confirmed.
+  hosting_type_raw int,
+  project_type_raw int,
+
+  contract_value numeric(12,2),
+  maintenance_value numeric(12,2),
+  renewal_rate numeric(10,2),
+  renewal_rate_amount numeric(12,2),
+  cr_addon numeric(12,2),
+
+  login_details text,
+  programmer_detail text,             -- "Designer - X / HTML - Y / CMS - Z" free-text blob
+
+  -- Partial ticket history with refs like "[#29462]" — Freshdesk (via
+  -- tickets.freshdesk_ticket_id) is the full source; this is a summary/pointer
+  -- field, not something to treat as complete history.
+  maintenance_history text,
+
+  status text,
+  remarks text,
+
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now()
 );
 create index if not exists idx_maintenance_client on maintenance_plans(client_id);
-create index if not exists idx_maintenance_expiry on maintenance_plans(expires_at);
+create index if not exists idx_maintenance_expiry on maintenance_plans(end_date);
 
-create table if not exists service_credits (
-  id uuid primary key default gen_random_uuid(),
-  maintenance_plan_id uuid not null references maintenance_plans(id) on delete cascade,
-  credits_total numeric(10,2) not null default 0,
-  credits_used numeric(10,2) not null default 0,
-  period_start date,
-  period_end date,
-  created_at timestamptz not null default now(),
-  updated_at timestamptz not null default now()
-);
-create index if not exists idx_service_credits_plan on service_credits(maintenance_plan_id);
+-- service_credits intentionally removed 2026-08-14: it modeled a
+-- period-based credit system (credits_total/credits_used per period_start/
+-- period_end) that does not exist at Verz. The real man-hours tracking is
+-- four running-total columns directly on maintenance_plans above
+-- (man_hours/total_man_hours/used_man_hours/bal_man_hours), confirmed
+-- against Laravel's `maintenances` table. Never created — so it must not
+-- appear in either the RLS policy array (0004) or the updated_at trigger
+-- loop below, and does not get its own index here.
 
 create or replace function set_updated_at() returns trigger as $$
 begin
@@ -175,7 +245,7 @@ do $$
 declare t text;
 begin
   foreach t in array array['clients','websites','domains','hosting_plans','ssl_certificates',
-    'cloudflare_configs','maintenance_plans','service_credits']
+    'cloudflare_configs','maintenance_plans']
   loop
     execute format('drop trigger if exists trg_set_updated_at on %I;', t);
     execute format('create trigger trg_set_updated_at before update on %I

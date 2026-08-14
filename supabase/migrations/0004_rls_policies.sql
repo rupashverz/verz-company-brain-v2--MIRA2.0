@@ -20,15 +20,22 @@
 -- authenticated; create role anon; create role service_role;` before
 -- running this file).
 
+-- 'domains','hosting_plans','ssl_certificates','cloudflare_configs' and
+-- 'service_credits' were in this array originally. Removed 2026-08-14:
+-- the first four are replaced by service_lines in 0005 (which enables its
+-- own RLS, since this migration predates that table); service_credits was
+-- never created at all (see the comment in 0001 replacing it with running
+-- totals on maintenance_plans). Listing a table here that 0005 goes on to
+-- drop would still succeed — RLS/policies are dropped along with the table —
+-- but it reads as if those four tables persist, which they do not.
 do $$
 declare t text;
 begin
   foreach t in array array[
-    'employees','teams','clients','contacts','websites','domains',
-    'hosting_plans','ssl_certificates','cloudflare_configs','maintenance_plans',
-    'service_credits','tickets','ticket_notes','ticket_similarities','incidents',
-    'knowledge_documents','knowledge_chunks','ai_conversations','ai_decisions',
-    'ai_actions','audit_logs'
+    'employees','teams','clients','contacts','websites',
+    'maintenance_plans','tickets','ticket_notes','ticket_similarities',
+    'incidents','knowledge_documents','knowledge_chunks','ai_conversations',
+    'ai_decisions','ai_actions','audit_logs'
   ]
   loop
     execute format('alter table %I enable row level security;', t);
