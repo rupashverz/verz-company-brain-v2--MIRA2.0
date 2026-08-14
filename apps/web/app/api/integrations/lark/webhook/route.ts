@@ -1,71 +1,200 @@
 import { NextRequest, NextResponse } from "next/server";
+import { waitUntil } from "@vercel/functions";
+import { supabaseService } from "@/lib/supabase";
+import { replyToMessage, sendMessage } from "@/lib/integrations/lark";
+import { safeCompare } from "@/lib/auth";
 
-// See app/api/brain/client/[id]/route.ts — every route that calls out to
-// Supabase or another API route must opt out of Next's default fetch
-// caching, this one included once it stops being a stub.
 export const dynamic = "force-dynamic";
+// The ack returns in milliseconds, but the work that continues after it can
+// run for the length of a multi-tool question plus the model's reply.
+export const maxDuration = 120;
 
 /**
- * POST /api/integrations/lark/webhook
+ * POST /api/integrations/lark/webhook — the Maintenance Agent in Lark chat.
  *
- * Receives Lark bot events (e.g. an employee @-mentions the Maintenance AI
- * in a chat). Handles Lark's URL verification handshake, then forwards
- * genuine message events to /api/brain/ask and posts the answer back to
- * Lark via its message API.
+ * An employee @-mentions the bot, this receives the event, and the answer is
+ * posted back into the same thread.
  *
- * This is a Phase 4 endpoint (Section 6 of the roadmap) — safe to leave
- * unconfigured until the Lark app is registered; it degrades to a 503.
+ * THE 3-SECOND RULE, WHICH SHAPES THE WHOLE ROUTE
+ *
+ * Lark retries the webhook if it does not get a 200 within THREE SECONDS. A
+ * real question takes 20–40 seconds to answer — several tool calls against
+ * Supabase plus model time. The previous version of this route awaited the
+ * full answer before responding, so it was guaranteed to be retried, and
+ * every question would have been answered two or three times in the chat.
+ *
+ * So: acknowledge first, work afterwards. `waitUntil` keeps the function
+ * alive after the response is sent, which is the supported way to do this on
+ * Vercel — returning early without it means the work is killed mid-flight.
+ *
+ * Acking fast is necessary but NOT sufficient: Lark can still redeliver an
+ * event. The actual guarantee is the INSERT into `lark_events`, whose primary
+ * key is the event id. A duplicate delivery loses the insert race and stops.
+ * Checking-then-writing would leave a gap where two concurrent retries both
+ * read "unseen" and both answer.
  */
-export async function POST(req: NextRequest) {
-  const body = await req.json();
 
-  // Lark's one-time URL verification challenge.
+interface LarkMessageEvent {
+  schema?: string;
+  header?: { event_id?: string; event_type?: string; token?: string };
+  event?: {
+    message?: {
+      message_id?: string;
+      chat_id?: string;
+      message_type?: string;
+      content?: string;
+      mentions?: Array<{ key?: string; name?: string }>;
+    };
+    sender?: { sender_id?: { open_id?: string; union_id?: string; user_id?: string } };
+  };
+  // v1 (legacy) shape
+  type?: string;
+  challenge?: string;
+  token?: string;
+}
+
+/**
+ * Strip the @-mention placeholders Lark puts in message text.
+ *
+ * Lark sends "@_user_1 when does abc.com expire?" with the real names in a
+ * separate `mentions` array. Left in, the placeholder becomes part of the
+ * question and the search tool hunts for a client called "@_user_1".
+ */
+function cleanQuestion(text: string): string {
+  return text.replace(/@_user_\d+/g, "").replace(/\s+/g, " ").trim();
+}
+
+export async function POST(req: NextRequest) {
+  let body: LarkMessageEvent;
+  try {
+    body = (await req.json()) as LarkMessageEvent;
+  } catch {
+    return NextResponse.json({ error: "Body must be JSON" }, { status: 400 });
+  }
+
+  // ---- URL verification handshake (one-time, when the URL is saved) -------
   if (body.type === "url_verification") {
-    if (body.token !== process.env.LARK_VERIFICATION_TOKEN) {
+    const expected = process.env.LARK_VERIFICATION_TOKEN;
+    if (!expected || !(await safeCompare(body.token ?? "", expected))) {
       return NextResponse.json({ error: "Invalid verification token" }, { status: 401 });
     }
     return NextResponse.json({ challenge: body.challenge });
   }
 
-  if (!process.env.LARK_APP_ID || !process.env.LARK_APP_SECRET) {
-    return NextResponse.json(
-      { error: "Lark app is not configured yet (LARK_APP_ID / LARK_APP_SECRET missing)." },
-      { status: 503 }
-    );
+  // ---- Authenticate the event itself -------------------------------------
+  // The old route only checked the token on the handshake, which left the
+  // endpoint open: anyone could POST a fake event and make the bot speak.
+  const token = body.header?.token ?? body.token ?? "";
+  const expectedToken = process.env.LARK_VERIFICATION_TOKEN;
+  if (!expectedToken || !(await safeCompare(token, expectedToken))) {
+    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
 
-  const event = body.event;
-  if (!event || event.message?.message_type !== "text") {
-    // Ignore anything that isn't a plain text message for now (reactions,
-    // file shares, etc.) — ack with 200 so Lark doesn't retry.
+  const eventId = body.header?.event_id;
+  const message = body.event?.message;
+  const messageId = message?.message_id;
+  const chatId = message?.chat_id;
+  const senderId = body.event?.sender?.sender_id?.open_id ?? null;
+
+  // Anything that isn't plain text is acked and dropped — a 200 stops Lark
+  // retrying something we are never going to answer.
+  if (!eventId || !message || message.message_type !== "text") {
     return NextResponse.json({ ok: true, ignored: true });
   }
 
   let question = "";
   try {
-    question = JSON.parse(event.message.content).text ?? "";
+    question = cleanQuestion(JSON.parse(message.content ?? "{}").text ?? "");
   } catch {
     return NextResponse.json({ ok: true, ignored: true });
   }
+  if (!question) return NextResponse.json({ ok: true, ignored: "empty after removing mentions" });
 
-  const askUrl = new URL("/api/brain/ask", req.url);
-  const askResponse = await fetch(askUrl, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({
-      question,
-      channel: "lark",
-      employeeEmail: event.sender?.sender_id?.union_id, // map to employee via Lark user id in production
-    }),
+  const supabase = supabaseService();
+
+  // ---- Claim the event ---------------------------------------------------
+  // The insert IS the lock. A duplicate delivery hits the primary key and is
+  // rejected atomically, however close together the two arrive.
+  const { error: claimError } = await supabase.from("lark_events").insert({
+    event_id: eventId,
+    event_type: body.header?.event_type ?? null,
+    chat_id: chatId ?? null,
+    message_id: messageId ?? null,
+    sender_id: senderId,
+    question,
+    status: "processing",
   });
 
-  const { answer } = await askResponse.json();
+  if (claimError) {
+    // 23505 = unique_violation: a retry of something already in flight or
+    // done. Ack so Lark stops, and answer nothing.
+    if (claimError.code === "23505") {
+      return NextResponse.json({ ok: true, duplicate: true });
+    }
+    console.error("[lark/webhook] could not claim event", claimError);
+    return NextResponse.json({ ok: true, error: "claim failed" });
+  }
 
-  // TODO: post `answer` back to the originating Lark chat via
-  // POST https://open.larksuite.com/open-apis/im/v1/messages using a
-  // tenant_access_token obtained from LARK_APP_ID/LARK_APP_SECRET.
-  // Left as a stub since it needs a real Lark app to test against.
-  console.log("[lark/webhook] would reply:", answer);
+  // ---- Answer after responding ------------------------------------------
+  const origin = new URL(req.url).origin;
+  const serviceToken = process.env.BRAIN_SERVICE_TOKEN;
 
+  waitUntil(
+    (async () => {
+      let answer = "";
+      try {
+        const askRes = await fetch(`${origin}/api/brain/ask`, {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            // /api/brain/ask sits behind auth, so the call needs the machine
+            // token. Without it this silently answered a redirect page.
+            ...(serviceToken ? { "x-brain-service-token": serviceToken } : {}),
+          },
+          body: JSON.stringify({ question, channel: "lark", employeeExternalId: senderId }),
+        });
+
+        const payload = (await askRes.json()) as { answer?: string; error?: string };
+        if (!askRes.ok || payload.error) {
+          throw new Error(payload.error ?? `HTTP ${askRes.status}`);
+        }
+        answer = payload.answer ?? "";
+        if (!answer) throw new Error("empty answer");
+
+        // Reply in-thread. After 20–40 seconds the chat has usually moved on,
+        // and an un-threaded reply reads as a non-sequitur.
+        if (messageId) await replyToMessage(messageId, answer);
+        else if (chatId) await sendMessage(chatId, answer);
+
+        await supabase
+          .from("lark_events")
+          .update({ status: "answered", answered_at: new Date().toISOString() })
+          .eq("event_id", eventId);
+      } catch (err) {
+        const detail = err instanceof Error ? err.message : String(err);
+        console.error("[lark/webhook] failed to answer", detail);
+
+        // Say something rather than leave the person waiting on silence.
+        // Best-effort: if Lark itself is the thing that's broken, this fails
+        // too, and the row still records why.
+        try {
+          const sorry =
+            "Sorry — I couldn't answer that just now. The error has been logged; " +
+            "please try again, or ask a colleague to check the Brain's logs.";
+          if (messageId) await replyToMessage(messageId, sorry);
+          else if (chatId) await sendMessage(chatId, sorry);
+        } catch (replyErr) {
+          console.error("[lark/webhook] could not send failure notice", replyErr);
+        }
+
+        await supabase
+          .from("lark_events")
+          .update({ status: "failed", error: detail.slice(0, 500) })
+          .eq("event_id", eventId);
+      }
+    })()
+  );
+
+  // Back to Lark well inside its 3-second window.
   return NextResponse.json({ ok: true });
 }

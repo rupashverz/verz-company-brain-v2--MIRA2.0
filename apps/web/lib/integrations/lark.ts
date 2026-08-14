@@ -153,3 +153,78 @@ export async function readSheetRange(
   );
   return data.valueRange?.values ?? [];
 }
+
+// ---------------------------------------------------------------------------
+// Messaging — how the Maintenance Agent answers in chat
+// ---------------------------------------------------------------------------
+
+/**
+ * POST helper. Separate from larkGet rather than generalised into it because
+ * the failure modes differ: a GET 403 is almost always the collaborator step,
+ * while a POST 403 on messaging is almost always a missing `im:message:send_as_bot`
+ * scope. Saying the right thing at the right time is worth the duplication.
+ */
+async function larkPost<T>(path: string, payload: unknown): Promise<T> {
+  const call = async () =>
+    fetch(`${LARK_HOST}${path}`, {
+      method: "POST",
+      headers: {
+        Authorization: `Bearer ${await tenantToken.get()}`,
+        "Content-Type": "application/json; charset=utf-8",
+      },
+      body: JSON.stringify(payload),
+    });
+
+  let res = await call();
+  if (res.status === 401) {
+    tenantToken.invalidate();
+    res = await call();
+  }
+  if (res.status === 403) {
+    throw new Error(
+      `[lark] 403 on ${path}. For messaging this is normally a missing scope — ` +
+        `the bot needs im:message:send_as_bot (and im:message for replies). ` +
+        `Grant it, then RELEASE A NEW VERSION: scope changes do not take effect ` +
+        `until the app version is published.`
+    );
+  }
+  if (!res.ok) {
+    throw new Error(`[lark] POST ${path} failed: HTTP ${res.status} ${await res.text()}`);
+  }
+
+  const body = (await res.json()) as LarkEnvelope<T>;
+  // Lark returns HTTP 200 with a non-zero code on failure, so res.ok is not
+  // sufficient — the same trap the token call above guards against.
+  if (body.code !== 0) {
+    throw new Error(`[lark] POST ${path} rejected: code=${body.code} msg=${body.msg}`);
+  }
+  return body.data as T;
+}
+
+/**
+ * Reply in-thread to the message that triggered us.
+ *
+ * Threading matters for a bot that answers slowly: by the time an answer comes
+ * back (20-40s for a multi-tool question) the chat has usually moved on, and an
+ * un-threaded reply reads as a non-sequitur. Replying to the original message
+ * keeps the question and answer together.
+ */
+export async function replyToMessage(messageId: string, text: string): Promise<void> {
+  await larkPost(`/open-apis/im/v1/messages/${messageId}/reply`, {
+    msg_type: "text",
+    content: JSON.stringify({ text }),
+  });
+}
+
+/** Send a new message to a chat or user, when there's nothing to reply to. */
+export async function sendMessage(
+  receiveId: string,
+  text: string,
+  receiveIdType: "chat_id" | "open_id" | "user_id" | "email" = "chat_id"
+): Promise<void> {
+  await larkPost(`/open-apis/im/v1/messages?receive_id_type=${receiveIdType}`, {
+    receive_id: receiveId,
+    msg_type: "text",
+    content: JSON.stringify({ text }),
+  });
+}

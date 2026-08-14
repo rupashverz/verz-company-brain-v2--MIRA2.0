@@ -28,6 +28,8 @@ interface AskRequestBody {
   question: string;
   channel: "lark" | "web_ui" | "api";
   employeeEmail?: string;
+  /** Lark open_id of the asker, when the question came from Lark chat. */
+  employeeExternalId?: string;
   clientId?: string; // optional hint if the asker already has a client in context
 }
 
@@ -41,12 +43,27 @@ export async function POST(req: NextRequest) {
   const supabase = supabaseService();
   const startedAt = Date.now();
 
+  // Attribute the question to a real employee where we can.
+  //
+  // From Lark we get an open_id, NOT an email. The documented bug in
+  // integrations/lark/README.md was passing that id through as an email —
+  // it matches nobody and quietly attributes every Lark question to
+  // "anonymous". Matching on employees.lark_user_id is the correct join;
+  // it is empty until the team is mapped, so an unmatched asker stays
+  // anonymous rather than being mislabelled.
   let employee = null;
   if (body.employeeEmail) {
     const { data } = await supabase
       .from("employees")
       .select("id, full_name, email")
       .eq("email", body.employeeEmail)
+      .maybeSingle();
+    employee = data;
+  } else if (body.employeeExternalId) {
+    const { data } = await supabase
+      .from("employees")
+      .select("id, full_name, email")
+      .eq("lark_user_id", body.employeeExternalId)
       .maybeSingle();
     employee = data;
   }
@@ -81,7 +98,11 @@ export async function POST(req: NextRequest) {
         inputs: { client_id: body.clientId ?? "" },
         query: body.question,
         response_mode: "blocking",
-        user: body.employeeEmail ?? "anonymous",
+        // Prefer the resolved employee — a Lark asker has no email in the
+        // request, only an open_id, so falling back to employeeEmail alone
+        // would label every Lark question "anonymous" even when we know who
+        // it was.
+        user: employee?.email ?? body.employeeEmail ?? body.employeeExternalId ?? "anonymous",
       }),
     });
 
