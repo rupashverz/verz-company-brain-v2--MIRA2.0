@@ -657,11 +657,17 @@ night).**
 - **The Lark sync cannot be scheduled anywhere**, VPS included.
   `sync-lark.mjs` shells out to `npx lark-cli`, which authenticates as a
   USER through interactive OAuth and caches the token in an OS keychain. A
-  container has neither. Fixing it means granting the app `base:*`,
-  releasing a version, and rewriting the Base fetch against
-  `tenant_access_token` — the Base API's pagination and field encoding
-  differ from lark-cli's ndjson export, so it is a rewrite, not a config
-  change. The cron entry exists, commented out, with the reason inline.
+  container has neither. **CORRECTION to an earlier claim in this same file:
+  this is NOT a rewrite.** lark-cli takes `--as bot`, and probing it against
+  the production base returned `{"identity":"bot","code":99991672,
+  "missing_scopes":["base:record:read"]}` — the request reached Lark's API
+  and was rejected purely on SCOPE, so `--as bot` already mints a tenant
+  token from the stored app secret with no user session. Fix: apply
+  `base:record:read` (that exact scope, not the `base:record:retrieve` /
+  `base:table:read` pair the docs used to name), release a version, add
+  `--as bot`. Possibly also add the app as a collaborator on the Base
+  document, which Lark gates separately — unverified, the scope check fails
+  first. The cron entry exists, commented out, with the reason inline.
 - **`knowledge_documents` holds ONE fixture document.** The retrieval
   endpoint, the ranking and the Dify wiring are finished and will answer
   almost nothing until real SOPs are ingested. That is the largest remaining

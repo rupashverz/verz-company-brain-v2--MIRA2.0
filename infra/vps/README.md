@@ -150,17 +150,26 @@ the scheduled one.
 
 ## What this box does *not* do, stated plainly
 
-**The Lark sync still cannot be scheduled.** `sync-lark.mjs` shells out to
-`npx lark-cli`, which authenticates as a *user* through an interactive OAuth
-flow and caches the token in an OS keychain. A container has neither a
-keychain nor a browser. The cron entry for it is present but commented out,
-with the reason inline, because a nightly failure is worse than an honest gap.
+**The Lark sync cannot be scheduled *yet*.** `sync-lark.mjs` runs lark-cli
+under a *user* OAuth token cached in an OS keychain, and a container has
+neither keychain nor browser. Its cron entry is present but commented out.
 
-Unblocking it is real work, not configuration: grant the Lark app
-`base:record:retrieve` and `base:table:read`, release a version, and rewrite
-the Base read to use the app's `tenant_access_token`. The Base API's
-pagination and field encoding differ from lark-cli's ndjson export, so that
-is a rewrite of the fetch layer.
+An earlier version of this file called the fix "a rewrite of the fetch
+layer". That was wrong, and probing it settled the matter — lark-cli accepts
+`--as bot`:
+
+```
+lark-cli base +record-list --base-token <production> --table-id <t> --as bot
+-> {"identity":"bot","code":99991672,"missing_scopes":["base:record:read"]}
+```
+
+The request reached Lark's API and was rejected **purely on scope**, which
+means `--as bot` already mints a tenant token from the app secret with no
+user session involved. The fix is three steps: apply `base:record:read` in
+the developer console, release a version, add `--as bot` to the sync's
+arguments. Probably a fourth — adding the app as a collaborator on the Base
+document, which Lark gates separately from API scopes; unverified, because
+the scope check fails first.
 
 **Freshdesk stays in GitHub Actions.** It works there and needs no fixed IP.
 Its cron entry here is commented out. Run it in one place — two syncs writing

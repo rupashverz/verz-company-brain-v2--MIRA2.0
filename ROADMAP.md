@@ -99,7 +99,7 @@ against real client data.
 |---|---|---|
 | Webhook route | ✅ | `/api/integrations/lark/webhook` handles the verification handshake and forwards to `/api/brain/ask` |
 | Lark app registered + published | ⬜ **Rupash** | No app exists — the credentials in `.env.local` are literally `FILL_ME`. Placeholders were briefly pushed to production and removed: a guessable verification token would let anyone make the bot speak |
-| Bot identity for Base access | ⬜ | Still missing `base:*` scopes, which is why the sync runs under Rupash's user identity |
+| Bot identity for Base access | 🟡 one scope away | Probed 2026-08-15: `--as bot` authenticates fine and fails only on the missing `base:record:read` scope. Applying it + releasing a version is what moves the renewals sync off Rupash's personal login and onto the schedule |
 | @-mention answering in chat | ✅ code | Replies in-thread, strips `@_user_1` placeholders, apologises in-chat on failure and logs why. Verified end-to-end locally — the only step that failed was the final Lark call, on placeholder credentials |
 | 3-second ack + async reply | ✅ | Fixed. Acks in **0.82s** measured, then answers via `waitUntil`. Duplicate delivery is blocked by `lark_events` (migration 0021) whose PRIMARY KEY is the event id — the insert IS the lock, so two concurrent retries cannot both answer |
 | `open_id` → employee mapping | ✅ code / 🟡 data | Now matches `employees.lark_user_id` instead of passing the id through as an email (which matched nobody and labelled every Lark question "anonymous"). `employees` has 1 row, so nobody is attributed yet |
@@ -183,7 +183,7 @@ then swap under any real Dify load, which is not a saving.
 2. **4 sister-company cases** — Kumon `id.`/`au.`, Solis `benelux.`/`swiss.`, 10 NUS departments, HCLI
 3. **2 ambiguous merges** — Dr. Mortgage vs OneStop; Emporio Team vs MultiNine
 4. **~163 flagged records** — 36 merge groups + ~127 leftovers
-5. **Lark app publishing** — tenant-admin approval, and `base:*` scopes for the bot
+5. **Lark app publishing** — tenant-admin approval, plus the `base:record:read` scope (which is the whole fix for the unschedulable renewals sync) and a released version
 6. **A decision on writes** — Phases 5 and 8 involve writing *additive* things (a private note, a chat reply). Not source-of-truth edits, but not read-only either
 
 ## What I'm building next

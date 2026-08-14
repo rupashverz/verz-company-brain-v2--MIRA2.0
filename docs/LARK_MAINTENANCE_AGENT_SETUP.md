@@ -47,9 +47,10 @@ Create a **Custom App**. Call it something staff will recognise —
 | `im:chat:readonly` | resolve which chat a message came from |
 | `contact:user.base:readonly` | *optional* — map an asker to an employee |
 
-If you also want the renewals sheet read by the app rather than by my login,
-add `base:record:retrieve` and `base:table:read`. Not required for the chat
-bot; see the note at the bottom.
+**Also tick `base:record:read`.** It is not needed for the chat bot, but it
+is the single thing standing between the renewals sync and running
+unattended — see the note at the bottom. One extra tick-box now saves a
+second approval round later.
 
 ### 4. Point events at the endpoint
 
@@ -137,10 +138,29 @@ redeliver anyway. The `lark_events` primary key is the actual guarantee.
 with the team's `lark_user_id` is a small job worth doing once the bot is
 live and you can see who's asking.
 
-## Separately: the bot and the renewals Base
+## Separately: the bot and the renewals Base — one tick-box, real payoff
 
-The sync currently reads Lark under **my login**, not the app's identity,
-because the bot has never had `base:*` scopes. That works but isn't ideal
-long-term — it ties a scheduled sync to one person's account. Granting the
-Base scopes in step 3 lets that move to the app. Not urgent, and not needed
-for the chat bot.
+The renewals sync reads Lark under **your login**, not the app's, which is
+why it is the one sync that cannot be scheduled anywhere: it depends on a
+token sitting in your keychain.
+
+Verified 2026-08-15 by running it, not by reading documentation:
+
+    lark-cli base +record-list --base-token <production> --table-id <t> --as bot
+
+    -> {"ok":false,"identity":"bot","error":{"subtype":"app_scope_not_applied",
+        "code":99991672,"missing_scopes":["base:record:read"], ...}}
+
+The request REACHED Lark's API and was rejected purely on scope. So --as bot
+already mints a tenant token from the stored app secret, with no user session
+and no keychain involved. The only thing missing is the scope.
+
+So `base:record:read` in step 3 is not housekeeping — it is the whole fix.
+After that: release the version, I add `--as bot` to the sync, and Lark
+joins the schedule alongside Laravel and Freshdesk.
+
+You may also need to add the app as a **collaborator on the Base itself**
+(open the Base → Share → add the app). Lark gates Base documents separately
+from API scopes. I could not check that from here because the scope check
+fails first — so if the sync still gets a permission error once the scopes
+are live, this is the reason.

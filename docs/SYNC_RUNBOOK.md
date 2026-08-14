@@ -14,7 +14,7 @@ All scripts live in `apps/web/scripts/` and are run with
 |---|---|
 | **Freshdesk** | ✅ Nightly, 02:00 SGT — `.github/workflows/scheduled-sync.yml`. Also pushes in real time via Automation Rules |
 | **Laravel** | ❌ Manual. The MySQL server whitelists IPs and GitHub runners have dynamic ones — needs a machine with a stable IP (the VPS) |
-| **Lark** | ❌ Manual. `lark-cli` runs under a personal OAuth token that cannot be automated — needs the app granted `base:*` scopes |
+| **Lark** | ❌ Manual, but one tick-box away. `lark-cli` runs under a personal OAuth token today; `--as bot` mints a tenant token from the app secret instead and was rejected only on the missing `base:record:read` scope. Apply it, release a version, add `--as bot` |
 
 A green scheduled run means "Freshdesk is fresh", not "everything is fresh".
 
