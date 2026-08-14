@@ -25,7 +25,7 @@ layer (`apps/web/app/api`) and data layer (`supabase/`). This is what lets
 Dify, n8n, or the AI model vendor be swapped later without touching
 Freshdesk/Laravel/Lark configuration. See `docs/ARCHITECTURE.md`.
 
-## Current status (as of 2026-08-14, afternoon)
+## Current status (as of 2026-08-14, evening)
 
 Everything below in "Built and verified" was actually run, not just written —
 see git log for the session that did it. Earlier same-day CLAUDE.md claims
@@ -45,12 +45,27 @@ end to end.
   production URL and getting back real data from the Singapore database, not
   just a successful build.
 - Repo pushed to `github.com/rupashverz/verz-company-brain`, private, CI green.
-- **⚠️ `/api/brain/client/[id]` and `/api/brain/ask` still have no
-  authentication.** Deploying was acceptable only because the database holds
-  nothing but the fictional `seed.sql` fixture. **Auth must land before any
-  real client data is synced in** — see `docs/SETUP_CLI.md` "On deploying
-  before the auth layer exists" for the rule. Do not run the Lark or Laravel
-  importer against this deployment until that's built.
+- **✅ Auth layer is live**, `/` and `/api/brain/*` gated by middleware.ts.
+  Supabase magic-link sign-in restricted to `@verzdesign.com`
+  (`BRAIN_ALLOWED_EMAIL_DOMAINS`), re-checked server-side in
+  `app/auth/callback/route.ts` — not just at the client-side `signInWithOtp`
+  call — so a policy change can't be bypassed by a stale session. Confirmed
+  in production, not just read: unauthenticated `curl` to `/`,
+  `/api/brain/client/:id` and `POST /api/brain/ask` all correctly return a
+  redirect/401. Machine callers (n8n, Dify, later) authenticate instead with
+  an `x-brain-service-token` header checked against `BRAIN_SERVICE_TOKEN` —
+  also confirmed: right token → 200, wrong token → 401. **One manual step
+  still open**: Supabase's Auth → URL Configuration (Site URL +
+  Redirect URLs) needs `https://verz-company-brain.vercel.app/auth/callback`
+  and `http://localhost:3000/auth/callback` added by hand in the dashboard —
+  not safely scriptable from here (see "Environment gotchas" below). Until
+  that's done, magic-link emails will send but the link may not redirect
+  cleanly back into the app.
+- The Freshdesk and Laravel webhook routes' secret comparisons were
+  `!==` on a raw string (timing side-channel); now `safeCompare()` in
+  `apps/web/lib/auth.ts`, constant-time via Web Crypto rather than Node's
+  `crypto.timingSafeEqual` — see "Environment gotchas" for why Web Crypto,
+  not Node crypto, was the right call here specifically.
 - **✅ GitHub→Vercel auto-deploy is live and confirmed**, as of commit
   `957a045`. Two separate problems, both fixed:
   1. The Vercel GitHub App had no access to this (brand-new) repo — fixed by
@@ -125,17 +140,28 @@ end to end.
   remaining detail (mainly: the Laravel reminder system is more than an
   alert, it includes a PDF quote + e-signature acceptance flow).
 
-**Provider-neutral LLM layer, built but not yet wired into the reasoner:**
+**Reasoner: wired and verified end-to-end against real (seeded) data, not just deployed:**
 - `apps/web/lib/brain/llm/` — `LlmProvider` interface plus a working
   Moonshot/Kimi adapter (`api.moonshot.ai`, verified live: `kimi-k3` returns
   correct tool calls). Selected via `BRAIN_LLM_PROVIDER` env var; the
   Anthropic adapter deliberately throws rather than being stubbed, landing
   with the eval suite in Phase 3 so the two can be benchmarked against each
   other on the nine v1 questions, per Section 5 of the programme plan.
-- **`/api/brain/ask` does not use this yet** — it's still the original
-  Dify-only route and will 503 without `DIFY_API_BASE_URL`/`DIFY_APP_API_KEY`
-  configured. Wiring `BRAIN_REASONER=direct` through to this route is Phase 3
-  work, not done.
+- `apps/web/lib/brain/reasoner.ts` — a hand-written tool-use loop against
+  `LlmProvider` (Anthropic's tool runner doesn't apply — the provider isn't
+  pinned to Anthropic). Three tools in `apps/web/lib/brain/tools.ts`:
+  `search_clients`, `client_360` (shares its query with
+  `GET /api/brain/client/:id` via `lib/brain/client360.ts`, not duplicated),
+  `knowledge_search`.
+- **`BRAIN_REASONER=direct` now answers for real** — `POST /api/brain/ask`
+  routes to this reasoner instead of the Dify-only 503. Verified against
+  production with real questions: correctly pulled ABC Pte Ltd's man-hours
+  (6 remaining of 10), domain expiry (18 Oct 2026) and proactively flagged
+  the nearer SSL expiry (26 Aug 2026) unprompted; correctly retrieved the
+  seeded Cloudflare-cache SOP via `knowledge_search`; correctly said "no
+  match" for a nonexistent client instead of guessing. `BRAIN_REASONER=dify`
+  still switches to the original Dify branch, contract unchanged, for
+  Phase 4+.
 
 **Lark: two identity paths, only one proven:**
 - Exploration and one-off scripting work today via `lark-cli` under **user
@@ -153,12 +179,52 @@ end to end.
 **Not built:**
 - No live Dify or n8n instance whatsoever — no VPS, no Docker, nothing
   running. Zero, not "partial." Phase 4 work.
-- Laravel/Freshdesk sync code — still stubs. Blocked on `type_of_hosting`/
-  `type_of_projects` mapping and the client-dedup decision, plus the auth
-  layer.
-- Auth layer on the Next.js app — the next concrete piece of work, in
-  progress.
+- Laravel/Freshdesk sync code — still stubs. Auth is no longer the blocker
+  (done); `type_of_hosting`/`type_of_projects` mapping and the client-dedup
+  decision still are.
 - No AI actions (Phase 8) — unchanged from before.
+
+**Environment gotchas hit and fixed this round (2026-08-14 evening) — worth knowing before touching this app again:**
+- **A Route Handler returning stale Supabase data is not a PostgREST
+  schema-cache problem — check Next.js's fetch cache first.** Spent real
+  time chasing this the wrong way: `GET /api/brain/client/:id` kept
+  returning a pre-migration-0006 row (old `status` value, old `plan_type`)
+  long after the database was verifiably correct (checked with a direct SQL
+  query, bypassing the API entirely). Ruled out, in order: a stale
+  PostgREST schema cache (sent `NOTIFY pgrst, 'reload schema'` — no change),
+  Vercel's CDN (checked response headers — `X-Vercel-Cache: MISS`, so the
+  CDN was never the layer caching it). Actual cause: Next.js App Router
+  caches `fetch()` calls by default, `supabase-js` calls `fetch()`
+  internally, and nothing in this app had opted out. Fix required **two**
+  changes, not one — `export const dynamic = "force-dynamic"` on every
+  `app/api/**/route.ts` file was necessary but **not sufficient on its own**
+  (confirmed: redeployed with just that change, still stale); the fix that
+  actually worked was passing an explicit `global: { fetch: (url, init) =>
+  fetch(url, { ...init, cache: "no-store" }) }` into `createClient()` in
+  `apps/web/lib/supabase.ts`, pinning every PostgREST call this client makes
+  to no-store regardless of route-level config. If a future data-freshness
+  bug shows up anywhere else in this app, check this pattern is present
+  before assuming it's a database or RLS issue.
+- **Vercel "Sensitive" environment variables are not available to Edge
+  Middleware** — only to serverless functions. `BRAIN_SERVICE_TOKEN` and
+  `BRAIN_ALLOWED_EMAIL_DOMAINS` were added via `vercel env add` (which
+  defaults to Sensitive) and silently never reached `middleware.ts` — the
+  service-token bypass returned 401 for the *correct* token until both vars
+  were removed and re-added with `--no-sensitive`. If a future env var needs
+  to be read inside `middleware.ts` specifically, add it with
+  `vercel env add NAME production --no-sensitive`, not the default.
+- **`vercel deploy --prod` must run from the repo root, not from
+  `apps/web`.** Project Root Directory is correctly set to `apps/web` (for
+  GitHub-triggered builds, which clone the full repo). Running the CLI
+  deploy from inside `apps/web` double-applies that root directory and fails
+  with `The specified Root Directory "apps/web" does not exist` — the CLI
+  needs to see the full repo so it can apply Root Directory itself.
+- `lib/auth.ts`'s constant-time secret comparison is built on Web Crypto
+  (`crypto.subtle.digest`), not Node's `crypto.timingSafeEqual` — deliberate,
+  not a style choice. `middleware.ts` imports it and middleware always runs
+  on the Edge Runtime, which has no Node `crypto` module; Web Crypto is a
+  global in both Edge and Node 19+, so one implementation covers both the
+  middleware and the two Node-runtime webhook routes that also use it.
 
 **Open questions, not blocking, don't guess at them:**
 - The Laravel reminder system's **structure** is now understood (confirmed
@@ -181,11 +247,14 @@ end to end.
   near-duplicates.
 
 **Sync pipeline, as it actually stands:** local commits push to GitHub
-automatically (every commit in this session's git log did). GitHub→Vercel
-auto-deploy is broken until the App-access step above happens — right now
-deploys are manual (`vercel deploy --prod`). GitHub→Supabase is deliberately
+automatically. GitHub→Vercel auto-deploy is live and confirmed (see above) —
+a push to `main` deploys to production without a manual `vercel deploy`
+step, though the CLI remains available for out-of-band deploys (e.g. to pick
+up a just-added env var without waiting on a new commit — must be run from
+the repo root, see "Environment gotchas"). GitHub→Supabase is deliberately
 manual always — migrations are applied by hand (`supabase db push`) and the
-result is checked before moving on, not run unattended in CI.
+result is checked against the live database directly, not assumed from the
+migration file's intent.
 
 ## Build order (don't parallelize phases)
 
