@@ -15,14 +15,18 @@ import { readFileSync, unlinkSync, existsSync } from "node:fs";
 import { execFileSync } from "node:child_process";
 import { createClient } from "@supabase/supabase-js";
 
-// Defaults to the base the sync reads. Override to reconcile against the
-// token the production /sheets/ URL resolves to — the SAME Base, but that
-// token returns nothing for the two formula fields (Status, Yrs Purchased):
-//   --base-token=ONS5b3T0RaFxcjsdq5buaQP1smd --table-id=tblXOwOgQnqtrMxs
+// MUST default to whatever sync-lark.mjs actually reads — currently the
+// PRODUCTION base. This defaulted to the old base for one commit after the
+// sync was switched, and running it plainly then reported 5 "mismatches"
+// that were really the OLD base being stale. A verifier pointed at a
+// different source than the thing it verifies is worse than no verifier.
+//
+// Override to inspect any other base, e.g. the superseded copy:
+//   --base-token=PObYbXjrPao8Pmsg2w1ldp8UgSe --table-id=tble3mRutryUkkRL
 const argToken = process.argv.find((a) => a.startsWith("--base-token="));
 const argTable = process.argv.find((a) => a.startsWith("--table-id="));
-const BASE_TOKEN = argToken ? argToken.split("=")[1] : "PObYbXjrPao8Pmsg2w1ldp8UgSe";
-const TABLE_ID = argTable ? argTable.split("=")[1] : "tble3mRutryUkkRL";
+const BASE_TOKEN = argToken ? argToken.split("=")[1] : "ONS5b3T0RaFxcjsdq5buaQP1smd";
+const TABLE_ID = argTable ? argTable.split("=")[1] : "tblXOwOgQnqtrMxs";
 
 function loadEnvLocal() {
   const envPath = new URL("../.env.local", import.meta.url);
