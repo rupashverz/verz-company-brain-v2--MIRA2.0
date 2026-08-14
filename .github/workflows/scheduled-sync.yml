@@ -68,7 +68,12 @@ jobs:
 
       - uses: actions/setup-node@v4
         with:
-          node-version: "20"
+          # 22, not 20: @supabase/supabase-js needs a native WebSocket, which
+          # Node 20 does not have. Locally this passed on Node 24, so the
+          # first Actions run was where it surfaced — "Node.js detected but
+          # native WebSocket not found". Worth pinning rather than tracking
+          # "lts", so the runtime cannot drift under the syncs unnoticed.
+          node-version: "22"
           cache: npm
           cache-dependency-path: apps/web/package-lock.json
 
