@@ -209,44 +209,65 @@ async function larkPost<T>(path: string, payload: unknown): Promise<T> {
  * un-threaded reply reads as a non-sequitur. Replying to the original message
  * keeps the question and answer together.
  */
+/**
+ * Lark's rich-text envelope for a markdown body.
+ *
+ * `msg_type: "text"` does NOT render markdown — asterisks show up as
+ * asterisks, and a markdown table arrives as a wall of pipes. That is what
+ * MIRA's first answers looked like in the chat. Markdown needs the `post`
+ * type with a single `md` tag.
+ *
+ * Verified against Lark's own request shape rather than inferred:
+ *   lark-cli im +messages-reply --markdown "**bold**" --dry-run
+ *   -> {"msg_type":"post",
+ *       "content":"{\"zh_cn\":{\"content\":[[{\"tag\":\"md\",\"text\":\"**bold**\"}]]}}"}
+ *
+ * The `zh_cn` key is a locale bucket, not a language choice — Lark falls back
+ * to it for every locale, and it is what Lark's own CLI emits. English text
+ * inside it renders as English.
+ */
+function markdownPost(text: string): Record<string, unknown> {
+  return {
+    msg_type: "post",
+    content: JSON.stringify({ zh_cn: { content: [[{ tag: "md", text }]] } }),
+  };
+}
+
+/**
+ * Send the same text three ways, cheapest concession first.
+ *
+ * Each fallback drops one nicety and keeps the message: rich text becomes
+ * plain, threaded becomes un-threaded. None of this is worth losing an answer
+ * over — a badly formatted answer is annoying, a missing one is a broken bot.
+ */
+function replyAttempts(text: string, replyInThread: boolean): Record<string, unknown>[] {
+  const thread = replyInThread ? { reply_in_thread: true } : {};
+  const plain = { msg_type: "text", content: JSON.stringify({ text }) };
+  const attempts = [
+    { ...markdownPost(text), ...thread }, // what we want
+    { ...plain, ...thread }, // markdown refused
+  ];
+  if (replyInThread) attempts.push(plain); // threading refused too
+  return attempts;
+}
+
 export async function replyToMessage(
   messageId: string,
   text: string,
   replyInThread = false
 ): Promise<void> {
-  const body: Record<string, unknown> = {
-    msg_type: "text",
-    content: JSON.stringify({ text }),
-  };
-
-  // `reply_in_thread` puts the reply in a thread stream hanging off the
-  // question, instead of another message in the main chat. In a busy group
-  // that is the difference between a conversation and a wall: MIRA's answers
-  // are long, and several of them interleaved with people talking is worse
-  // than useless.
-  //
-  // Verified against Lark's own request shape rather than assumed:
-  //   lark-cli im +messages-reply --reply-in-thread --dry-run
-  //   -> POST /open-apis/im/v1/messages/:id/reply  {"reply_in_thread": true}
-  //
-  // Threads are a GROUP concept. Callers pass false for a direct message,
-  // where the whole chat is already the thread — see the fallback below for
-  // what happens if that judgement is ever wrong somewhere.
-  if (replyInThread) body.reply_in_thread = true;
-
-  try {
-    await larkPost(`/open-apis/im/v1/messages/${messageId}/reply`, body);
-  } catch (err) {
-    if (!replyInThread) throw err;
-    // Threading is a presentation preference; delivering the answer is not.
-    // If Lark refuses the threaded form in some chat type we have not seen,
-    // send it plainly rather than losing the answer to a formatting choice.
-    console.warn("[lark] threaded reply refused, retrying un-threaded:", err);
-    await larkPost(`/open-apis/im/v1/messages/${messageId}/reply`, {
-      msg_type: "text",
-      content: JSON.stringify({ text }),
-    });
+  const attempts = replyAttempts(text, replyInThread);
+  let lastError: unknown;
+  for (const [i, body] of attempts.entries()) {
+    try {
+      await larkPost(`/open-apis/im/v1/messages/${messageId}/reply`, body);
+      if (i > 0) console.warn(`[lark] reply fell back to attempt ${i + 1}:`, lastError);
+      return;
+    } catch (err) {
+      lastError = err;
+    }
   }
+  throw lastError;
 }
 
 /**
@@ -281,9 +302,17 @@ export async function sendMessage(
   text: string,
   receiveIdType: "chat_id" | "open_id" | "user_id" | "email" = "chat_id"
 ): Promise<void> {
-  await larkPost(`/open-apis/im/v1/messages?receive_id_type=${receiveIdType}`, {
-    receive_id: receiveId,
-    msg_type: "text",
-    content: JSON.stringify({ text }),
-  });
+  // Same markdown-then-plain fallback as replyToMessage: rich text if Lark
+  // accepts it, plain if it does not, never nothing.
+  const path = `/open-apis/im/v1/messages?receive_id_type=${receiveIdType}`;
+  try {
+    await larkPost(path, { receive_id: receiveId, ...markdownPost(text) });
+  } catch (err) {
+    console.warn("[lark] markdown send refused, falling back to plain text:", err);
+    await larkPost(path, {
+      receive_id: receiveId,
+      msg_type: "text",
+      content: JSON.stringify({ text }),
+    });
+  }
 }
