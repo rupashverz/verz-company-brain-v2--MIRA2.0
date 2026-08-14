@@ -396,7 +396,12 @@ export async function executeBrainTool(
       let q = supabase
         .from("v_maintenance_expiry")
         .select(
-          "client_name, project_name, domain, plan_type, project_type, hosting_type, hosted_by_verz, start_date, end_date, days_until_end, total_man_hours, used_man_hours, bal_man_hours, contact_name, contact_email, maintenance_value"
+          // contracted_man_hours, not total_man_hours — migration 0026. The
+          // view stopped exposing the latter because it is populated on 75 of
+          // 4,537 rows, and quoting it as the total produced "5 hours left of
+          // 0". Selecting a column PostgREST cannot find fails the whole
+          // query, so this had to move with the view.
+          "client_name, project_name, domain, plan_type, project_type, hosting_type, hosted_by_verz, start_date, end_date, days_until_end, contracted_man_hours, used_man_hours, bal_man_hours, contact_name, contact_email, maintenance_value"
         )
         .gte("days_until_end", lo)
         .lte("days_until_end", hi)
