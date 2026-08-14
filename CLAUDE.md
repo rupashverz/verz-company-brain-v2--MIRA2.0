@@ -25,7 +25,7 @@ layer (`apps/web/app/api`) and data layer (`supabase/`). This is what lets
 Dify, n8n, or the AI model vendor be swapped later without touching
 Freshdesk/Laravel/Lark configuration. See `docs/ARCHITECTURE.md`.
 
-## Current status (as of 2026-08-14, evening)
+## Current status (as of 2026-08-15, afternoon)
 
 Everything below in "Built and verified" was actually run, not just written —
 see git log for the session that did it. Earlier same-day CLAUDE.md claims
@@ -221,7 +221,11 @@ end to end.
   maintenance history and Lark service lines, correctly merged by the
   reasoner into one answer (identified the client had churned, based on
   "Moved Out From Verz" notes on the Lark side combined with the
-  maintenance history on the Laravel side).
+  maintenance history on the Laravel side). **This claim was true for that
+  one spot-checked client and badly wrong as a general statement** — see
+  "Laravel ↔ Lark bridging was broken at scale" below, fixed 2026-08-15.
+  One correct example doesn't prove a sync step works; check the
+  aggregate, not just the example you happened to pick.
 - `apps/web/scripts/sync-freshdesk.mjs`: 14,991 tickets, 12-month backfill
   (Rupash's choice — full history is 30,000+ tickets against Freshdesk's
   own 300-page list-API cap). 11,389 (76%) resolved to a client. **The
@@ -251,9 +255,76 @@ end to end.
   and a missing SSL/domain record worth checking before contact. This is
   the actual product the whole programme is built around, working
   end-to-end on real data across three systems, not a demo against fixtures.
-- Current total: 4,096 clients, 3,581 websites, 6,214 service_lines, 4,538
-  maintenance_plans, 14,993 tickets (each +1/+2 for the `seed.sql` fixture,
-  still present).
+- Current total: 3,053 clients (post-cleanup, see below), 3,583 websites,
+  6,214 service_lines, 4,538 maintenance_plans, 30,001 tickets (each +1/+2
+  for the `seed.sql` fixture, still present).
+
+**Laravel ↔ Lark bridging was broken at scale — found and fixed 2026-08-15:**
+Rupash explicitly doubted the domain-based cross-linking between Laravel
+(active maintenance) and Lark (domain/hosting/SSL renewals), since they
+track genuinely different things. He was right: only 22 of ~1,962 Laravel
+maintenance clients were correctly linked to their Lark counterpart, and a
+direct check of domains present in both systems found 304/308 (98.7%)
+resolved to two different `client_id`s instead of one.
+
+Root cause, confirmed against real data (`beautylanguage.com` — Laravel had
+client "Suryadi", a contact person's name, per the already-known pattern;
+Lark independently created a new client "Beauty Language"): `sync-lark.mjs`
+only ever tried a `websiteByUrl` domain match on **top-level** (parent-less)
+Lark records. Every child record just inherited `recordClientId.get(parentId)`
+with no domain check of its own — but the real domain almost always lives
+on the *child* row (the actual hosting/SSL/domain line), not the top-level
+company-header row, which frequently has no domain field populated at all.
+So the one signal meant to bridge the two systems silently never ran for
+the majority of records.
+
+Fixed by replacing the parent-cascades-to-children model with a two-pass,
+family-based resolution: every Lark record's true root (`familyRootId()`,
+same walk-up shape as the existing `depthOf()`/`rootDescriptionOf()`) is
+computed first, records are grouped by root, and **every family member's
+domain is tried against `websiteByUrl`** (root first, then children in
+fetch order — first match wins) before falling back to name-matching the
+root's own description. One client is resolved per family, not per record.
+Re-ran the sync: correctly-linked clients went from 22 to 1,061; domains
+present in both systems went from 4/308 to 289/304 correctly merged.
+
+The old bug's ~1,255 now-orphaned duplicate clients (zero service_lines,
+zero maintenance_plans, zero tickets after the re-sync) were cleaned up
+with a new one-off script, `apps/web/scripts/cleanup-orphaned-lark-clients.mjs`
+— only deletes a client if every contact/website still attached to it is a
+verified duplicate of data that already exists correctly under another
+client with real data; 1,046 met that bar and were deleted, 209 had unique
+data not found anywhere else and were left alone, written to
+`cleanup-needs-review.json` (git-ignored) for manual review.
+`contacts`/`websites` cascade-delete with their client
+(`ON DELETE CASCADE`, confirmed via `pg_constraint` before writing this);
+`maintenance_plans`/`tickets`/`service_lines` are `ON DELETE NO ACTION`, so
+Postgres itself would have refused the delete if this classification were
+ever wrong and something with real data was still attached — a real
+backstop, not just this script's own logic.
+
+15 domains are still split after the fix — inspected all of them, and every
+one shows Laravel's `client_name` holding one contact person's name across
+what are, per Lark's data, genuinely different real companies (e.g.
+"Karyn" spanning both `specialneedstutoring.com.sg` and
+`agc-asiapacific.com`). This is the same root cause as the already-flagged,
+explicitly-paused Ace/Vic dedup issue below, not a new bug in this fix —
+fixing that (once Rupash gives the go-ahead, still on hold) should close
+most or all of these too.
+
+**`search_clients` broadened to match how staff actually search**
+(`apps/web/lib/brain/tools.ts`), per Rupash's explicit spec: company name
+(full or short), a contact person's name, website URL in any combination
+of `https://`/`www.`/trailing-slash (normalized before matching, not
+required to match exactly), project name, a contact's email, and —
+searching one person's email also surfaces every other contact at the same
+`@company-domain` ("client colleagues"). Previously only searched
+`clients.name` and `websites.primary_url` as plain substrings. Verified
+live against the exact Beauty Language/Suryadi case above (not just unit
+logic) — a full URL with `https://www.` and a trailing slash, the bare
+contact name "Suryadi", and a colleague's email address all now correctly
+resolve to the one merged client and surface Laravel's maintenance plan,
+Lark's hosting/SSL, and both systems' contacts together.
 - 15 Laravel rows / 20 Lark rows / ~3,600 Freshdesk tickets left unlinked
   with a reason logged rather than guessed at — `sync-review.json` /
   `sync-lark-review.json` / `sync-freshdesk-review.json` (git-ignored,

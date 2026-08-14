@@ -6,7 +6,7 @@ answer "what's done, what's pending" at a glance. For narrative detail see
 [`STATUS.md`](STATUS.md); for technical detail see [`CLAUDE.md`](CLAUDE.md)
 and [`docs/PROGRAMME_PLAN.md`](docs/PROGRAMME_PLAN.md).
 
-Last updated: 2026-08-15 (midday).
+Last updated: 2026-08-15 (afternoon).
 
 ## Foundation (shared underneath all four Brains)
 
@@ -36,6 +36,8 @@ Last updated: 2026-08-15 (midday).
 | Brain schema corrected to match real data | ✅ Done | Migrations 0001, 0005, 0006 |
 | `maintenance_types` real lookup table + FK | ✅ Done | Migrations 0007/0008 — `laravel_type_id` now has a real FK target instead of being a bare int, so a Laravel-side rename can't desync `plan_type` |
 | Lark parent/child data — contacts + company name | ✅ Fixed | Rupash caught both: POC info only lived on parent rows (2,144/2,155 clients had zero contacts, now fixed — 2,098 contacts added); `parent_company_name` only walked one hop, not to the true root (confirmed at scale, fixed with a proper root-walk). `client_id` linkage itself was never affected — verified directly |
+| Laravel ↔ Lark client bridging (domain matching) | ✅ Fixed | Rupash doubted this too, and was right — child records never got their own chance at domain matching (only top-level "company header" rows did), so 304/308 (98.7%) of domains present in both systems resolved to two different client rows instead of one. Fixed in `sync-lark.mjs` (family-based resolution — every record checks its own domain, not just the top-level one); re-sync took correctly-linked clients from 22 to 1,061. Cleaned up 1,046 now-orphaned duplicate clients left over from the bug (`scripts/cleanup-orphaned-lark-clients.mjs`), 209 left for manual review (had unique data not found elsewhere). 15 domains still split — same root cause as the Ace/Vic contact-name issue below, not a new bug |
+| `search_clients` tool — real search coverage | ✅ Broadened | Was name + URL substring only. Now also matches contact name, contact/colleague email (searching one person's email surfaces colleagues at the same @domain), project name, and normalizes URL variants (https/www/trailing-slash) before matching — verified live against the exact client this was found broken on |
 | `type_of_hosting`/`type_of_projects`/`expiry_type`/`email_type` mapping | ⬜ Open | Needs Laravel's PHP source, not resolvable from the DB alone |
 | Client dedup policy | 🟡 Partial | The sync never auto-merges an ambiguous name match — it links nothing and reports it instead. 15 of 4,537 rows had neither a name nor a URL to match on at all. What a human should actually *do* with a flagged row is still undecided |
 | Audit log contract | ✅ Exercised | Wired into all three sync scripts (was already live on the webhook routes); verified with a real audit_logs row, not just code review |

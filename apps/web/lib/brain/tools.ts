@@ -18,13 +18,14 @@ export const brainTools: LlmToolDef[] = [
   {
     name: "search_clients",
     description:
-      "Search for Verz clients by name or by a domain/URL associated with their website. Returns id, name and status for each match. Use this first when the question names a client but you don't have their id yet.",
+      "Search for Verz clients. Matches broadly and on purpose, the way staff actually search: company name (full or short — 'ABC' finds 'ABC Pte Ltd'), a contact person's name (Laravel sometimes stores the contact instead of the company as the client name), website/domain in any format (with or without https://, www., or a trailing slash — all normalized before matching), project name, a contact's email address, or a colleague's email — searching one person's email also surfaces everyone else at the same @company-domain. Returns id, name, status and which signal(s) matched for each result. Use this first when the question names a client but you don't have their id yet, then pass the id to client_360 to pull all their domain/hosting/maintenance/ticket records together.",
     parameters: {
       type: "object",
       properties: {
         query: {
           type: "string",
-          description: "Client name, company name, or domain (e.g. 'ABC', 'abc.com').",
+          description:
+            "Company name, contact name, domain/URL in any format, project name, or email address (e.g. 'ABC', 'Suryadi', 'www.abc.com/', 'jane@abc.com').",
         },
       },
       required: ["query"],
@@ -69,26 +70,135 @@ export async function executeBrainTool(
 ): Promise<unknown> {
   switch (name) {
     case "search_clients": {
-      const query = String(args.query ?? "").trim();
-      if (!query) return { matches: [] };
+      const rawQuery = String(args.query ?? "").trim();
+      if (!rawQuery) return { matches: [] };
 
-      const [{ data: byName }, { data: byWebsite }] = await Promise.all([
-        supabase.from("clients").select("id, name, status").ilike("name", `%${query}%`).limit(10),
-        supabase
-          .from("websites")
-          .select("client_id, primary_url, clients!inner(id, name, status)")
-          .ilike("primary_url", `%${query}%`)
-          .limit(10),
-      ]);
+      type ClientRow = { id: string; name: string; status: string };
+      const seen = new Map<string, ClientRow & { matched_via: string[] }>();
+      const addMatch = (client: ClientRow | null | undefined, via: string) => {
+        if (!client?.id) return;
+        const existing = seen.get(client.id);
+        if (existing) {
+          if (!existing.matched_via.includes(via)) existing.matched_via.push(via);
+        } else {
+          seen.set(client.id, { ...client, matched_via: [via] });
+        }
+      };
 
-      const seen = new Map<string, { id: string; name: string; status: string }>();
-      for (const c of byName ?? []) seen.set(c.id, c);
-      for (const w of (byWebsite ?? []) as unknown as Array<{
-        clients: { id: string; name: string; status: string };
-      }>) {
-        if (w.clients) seen.set(w.clients.id, w.clients);
+      // Domains arrive in every combination staff actually type — with/without
+      // https://, www., a trailing slash. Stored values (websites.primary_url,
+      // maintenance_plans.project_url) are raw and just as inconsistent, so
+      // strip the query down to the bare domain and match it as a substring
+      // rather than requiring an exact normalized match on both sides.
+      const looksLikeDomain = /\./.test(rawQuery) && !rawQuery.includes("@");
+      const bareDomain = looksLikeDomain
+        ? rawQuery.toLowerCase().replace(/^https?:\/\//, "").replace(/^www\./, "").replace(/\/+$/, "")
+        : null;
+      const emailMatch = rawQuery.match(/^[^\s@]+@([^\s@]+\.[^\s@]+)$/);
+      const emailDomain = emailMatch ? emailMatch[1].toLowerCase() : null;
+
+      // Supabase's query builder is a PromiseLike, not a real Promise (no
+      // .catch/.finally), so Promise.all rejects it outright — this helper
+      // both normalizes that and gives every branch below one shared shape.
+      // `any` on the row/data types matches the rest of this file's existing
+      // approach (see the original byWebsite cast this replaced): without a
+      // generated Database schema, supabase-js can't infer that a `!inner`
+      // embed of a to-one relation is a single object, not an array.
+      function runMatch(
+        builder: PromiseLike<{ data: any[] | null }>,
+        pick: (row: any) => ClientRow | null | undefined,
+        via: string
+      ): Promise<void> {
+        return Promise.resolve(builder).then(({ data }) => {
+          for (const row of data ?? []) addMatch(pick(row), via);
+        });
       }
 
+      const queries: Array<Promise<void>> = [
+        // Company name, full or short — also catches the cases where
+        // Laravel's client_name is actually a contact person's name.
+        runMatch(
+          supabase.from("clients").select("id, name, status").ilike("name", `%${rawQuery}%`).limit(15),
+          (c: ClientRow) => c,
+          "client_name"
+        ),
+        // Contact person's name.
+        runMatch(
+          supabase
+            .from("contacts")
+            .select("full_name, clients!inner(id, name, status)")
+            .ilike("full_name", `%${rawQuery}%`)
+            .limit(15),
+          (c: { clients: ClientRow }) => c.clients,
+          "contact_name"
+        ),
+        // Project name — often the company name, sometimes differs from
+        // both clients.name and websites.name since Laravel denormalizes it.
+        runMatch(
+          supabase
+            .from("maintenance_plans")
+            .select("project_name, clients!inner(id, name, status)")
+            .ilike("project_name", `%${rawQuery}%`)
+            .limit(15),
+          (p: { clients: ClientRow }) => p.clients,
+          "project_name"
+        ),
+      ];
+
+      if (bareDomain) {
+        queries.push(
+          runMatch(
+            supabase
+              .from("websites")
+              .select("primary_url, clients!inner(id, name, status)")
+              .ilike("primary_url", `%${bareDomain}%`)
+              .limit(15),
+            (w: { clients: ClientRow }) => w.clients,
+            "website_url"
+          ),
+          runMatch(
+            supabase
+              .from("maintenance_plans")
+              .select("project_url, clients!inner(id, name, status)")
+              .ilike("project_url", `%${bareDomain}%`)
+              .limit(15),
+            (p: { clients: ClientRow }) => p.clients,
+            "project_url"
+          )
+        );
+      }
+
+      if (emailDomain) {
+        // One query covers both a direct email lookup and "client
+        // colleagues" — anyone else at the same @company-domain — since
+        // staff commonly search by a colleague's address rather than the
+        // POC's own.
+        queries.push(
+          runMatch(
+            supabase
+              .from("contacts")
+              .select("email, clients!inner(id, name, status)")
+              .ilike("email", `%@${emailDomain}%`)
+              .limit(20),
+            (c: { clients: ClientRow }) => c.clients,
+            "contact_email_or_colleague"
+          )
+        );
+      } else if (rawQuery.includes("@")) {
+        queries.push(
+          runMatch(
+            supabase
+              .from("contacts")
+              .select("email, clients!inner(id, name, status)")
+              .ilike("email", `%${rawQuery}%`)
+              .limit(15),
+            (c: { clients: ClientRow }) => c.clients,
+            "contact_email"
+          )
+        );
+      }
+
+      await Promise.all(queries);
       return { matches: Array.from(seen.values()) };
     }
 

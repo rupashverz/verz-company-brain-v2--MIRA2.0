@@ -298,62 +298,106 @@ async function main() {
   const lineTypeCounts = {};
   const lineRows = [];
 
+  // Resolve client identity per FAMILY, not per record. Fixed 2026-08-14
+  // after Rupash flagged doubt about Laravel/Lark cross-linking and it was
+  // confirmed at scale: the old logic only tried a domain match on
+  // top-level (parent-less) records, and had every child blindly inherit
+  // whatever client the parent resolved to. But the domain that should
+  // bridge to Laravel's website almost always lives on a CHILD row (the
+  // actual hosting/SSL/domain line) — the parent is usually just a bare
+  // company-name header with no domain of its own. Verified against real
+  // data before this fix: of 308 domains present in both Laravel and Lark,
+  // 304 (98.7%) resolved to two different client rows instead of one,
+  // because the child's own matching domain was never even checked.
+  function familyRootId(record, seen = new Set()) {
+    const parentId = record["Parent items"]?.[0]?.id;
+    if (!parentId || seen.has(record.record_id)) return record.record_id;
+    const parent = recordById.get(parentId);
+    if (!parent) return record.record_id;
+    seen.add(record.record_id);
+    return familyRootId(parent, seen);
+  }
+
+  const recordInfo = new Map();
+  const familyMembers = new Map(); // rootId -> recordId[], root always first (depth-sorted fetch order)
   for (const row of records) {
     const recordId = row.record_id;
     const description = row["Task Description"] || "";
     const parentId = row["Parent items"]?.[0]?.id ?? null;
-    const domainLinkedRaw = row["Domain Linked"];
-    const domainLinked = stripMarkdownLinks(domainLinkedRaw);
+    const domainLinked = stripMarkdownLinks(row["Domain Linked"]);
     const domainFromDescMatch = description.match(/domain\s*(?:name)?\s*:\s*(\S+)/i);
     const domainFromDescription = domainFromDescMatch ? domainFromDescMatch[1] : null;
-
     const urlKey = normalizeUrl(domainLinked) ?? normalizeUrl(domainFromDescription);
-    const nameKey = normalizeName(description)?.toLowerCase();
+    recordInfo.set(recordId, { row, description, parentId, domainLinked, domainFromDescription, urlKey });
 
+    // A parentId that isn't in this fetch at all is a genuine gap in the
+    // Lark source data (confirmed twice via the Lark API directly returning
+    // "Record not found"), not a sync bug — flag it distinctly rather than
+    // folding it into the generic "no domain and no name" reason below.
+    if (parentId && !recordById.has(parentId)) {
+      needsReview.push({ lark_record_id: recordId, reason: "dangling parent reference (confirmed gap in Lark source data)", parent_id: parentId, description });
+    }
+
+    const rootId = familyRootId(row);
+    if (!familyMembers.has(rootId)) familyMembers.set(rootId, []);
+    familyMembers.get(rootId).push(recordId);
+  }
+
+  for (const [rootId, memberIds] of familyMembers) {
+    const rootDescription = recordInfo.get(rootId)?.description ?? "";
+    const nameKey = normalizeName(rootDescription)?.toLowerCase();
+
+    // Try every family member's domain, root first then children in fetch
+    // order — first match against an existing (or this-run-created) website
+    // wins. Only if NOTHING in the whole family has a usable domain do we
+    // fall back to name-matching the root's own description.
     let clientId = null;
-
-    if (parentId) {
-      // Child record: inherit the parent's resolved client. If the parent
-      // wasn't in this fetch at all (shouldn't happen — flat hierarchy,
-      // single fetch — but defensive), flag rather than orphan silently.
-      clientId = recordClientId.get(parentId) ?? null;
-      if (!clientId) {
-        needsReview.push({ lark_record_id: recordId, reason: "parent record not resolved", parent_id: parentId, description });
-      }
-    } else {
-      // Top-level: try domain match, then name match, then create new.
-      if (urlKey) {
-        const existing = websiteByUrl.get(urlKey) ?? newWebsites.get(urlKey);
-        // .client_id (real) / .tempClientId (pending) — NOT .id/.tempId,
-        // which are the *website's own* identifier, not its owning client's.
-        if (existing) clientId = existing.client_id ?? existing.tempClientId;
-      }
-      if (!clientId && nameKey) {
-        const candidates = clientsByName.get(nameKey) ?? [];
-        const pendingMatch = newClients.get(nameKey);
-        const total = candidates.length + (pendingMatch ? 1 : 0);
-        if (total === 1) {
-          const match = pendingMatch ?? candidates[0];
-          clientId = match.id ?? match.tempId;
-        } else if (total > 1) {
-          needsReview.push({ lark_record_id: recordId, reason: "ambiguous client_name match", description, candidate_count: total });
-        }
-      }
-      if (!clientId && (nameKey || urlKey)) {
-        const key = nameKey ?? urlKey;
-        let pending = newClients.get(key);
-        if (!pending) {
-          pending = { tempId: `newl:${newClients.size}`, name: description.trim() || `Unknown Lark record ${recordId}`, status: "active" };
-          newClients.set(key, pending);
-        }
-        clientId = pending.tempId;
-      }
-      if (!clientId) {
-        needsReview.push({ lark_record_id: recordId, reason: "no description and no domain", description });
+    for (const memberId of memberIds) {
+      const info = recordInfo.get(memberId);
+      if (!info.urlKey) continue;
+      const existing = websiteByUrl.get(info.urlKey) ?? newWebsites.get(info.urlKey);
+      // .client_id (real) / .tempClientId (pending) — NOT .id/.tempId,
+      // which are the *website's own* identifier, not its owning client's.
+      if (existing) {
+        clientId = existing.client_id ?? existing.tempClientId;
+        break;
       }
     }
 
-    recordClientId.set(recordId, clientId);
+    if (!clientId && nameKey) {
+      const candidates = clientsByName.get(nameKey) ?? [];
+      const pendingMatch = newClients.get(nameKey);
+      const total = candidates.length + (pendingMatch ? 1 : 0);
+      if (total === 1) {
+        const match = pendingMatch ?? candidates[0];
+        clientId = match.id ?? match.tempId;
+      } else if (total > 1) {
+        needsReview.push({ lark_record_id: rootId, reason: "ambiguous client_name match", description: rootDescription, candidate_count: total });
+      }
+    }
+
+    const anyUrlKey = memberIds.map((id) => recordInfo.get(id).urlKey).find(Boolean);
+    if (!clientId && (nameKey || anyUrlKey)) {
+      const key = nameKey ?? anyUrlKey;
+      let pending = newClients.get(key);
+      if (!pending) {
+        pending = { tempId: `newl:${newClients.size}`, name: rootDescription.trim() || `Unknown Lark record ${rootId}`, status: "active" };
+        newClients.set(key, pending);
+      }
+      clientId = pending.tempId;
+    }
+
+    if (!clientId) {
+      needsReview.push({ lark_record_id: rootId, reason: "no description and no domain anywhere in the family", description: rootDescription, family_size: memberIds.length });
+    }
+
+    for (const memberId of memberIds) recordClientId.set(memberId, clientId);
+  }
+
+  for (const row of records) {
+    const recordId = row.record_id;
+    const { description, parentId, domainLinked, domainFromDescription, urlKey } = recordInfo.get(recordId);
+    const clientId = recordClientId.get(recordId) ?? null;
 
     if (clientId && !clientContacts.has(clientId)) {
       const pocName = row["POC Name"]?.trim() || null;

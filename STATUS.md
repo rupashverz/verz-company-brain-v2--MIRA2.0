@@ -1,6 +1,6 @@
 # Where things stand — plain-language status
 
-Last updated: 2026-08-15 (midday). This is the quick-read version.
+Last updated: 2026-08-15 (afternoon). This is the quick-read version.
 For full technical detail see [`CLAUDE.md`](CLAUDE.md) and
 [`docs/DATA_SOURCES.md`](docs/DATA_SOURCES.md). For the full checklist across
 all four Brains (not just Maintenance) see [`ROADMAP.md`](ROADMAP.md).
@@ -14,24 +14,71 @@ answer that draws on maintenance history, renewals, and support tickets all
 at once. That's the actual product this whole project is meant to deliver,
 and it's working.
 
+## You were right to doubt the linking (fixed 2026-08-15)
+
+You asked me to check whether Laravel (who has active maintenance) and Lark
+(domain/hosting/SSL renewals) were actually being cross-referenced properly,
+since they serve different purposes. Good call — they weren't, and the scale
+of it was bad: **98.7% of domains that exist in both systems (304 of 308)
+had been split into two separate client records instead of one.** Only 22
+clients out of ~2,000 Laravel maintenance clients were correctly linked to
+their Lark data before this fix.
+
+Root cause: the Lark sync only ever checked a domain match on the top-level
+"company header" record. The actual domain almost always lives on a *child*
+record underneath it (the real hosting/SSL/domain line), and children were
+just blindly inheriting whatever client the parent had already resolved to
+— never getting their own chance to match. Concrete example: Laravel had a
+client called "Suryadi" (a contact person's name) with website
+`beautylanguage.com`. Lark's own top-level record for the same company had
+no domain on it at all, so it created a brand-new client called "Beauty
+Language" — and the child record that *did* carry the domain
+(`www.beautylanguage.com`, on the hosting line) never got to correct that,
+because children didn't check domains at all.
+
+Fixed by having every record — parent or child — check its own domain
+against what already exists before falling back to name-matching or
+creating anything new. Re-ran the sync: correctly-linked clients went from
+22 to 1,061. Then cleaned up 1,046 now-empty duplicate client records left
+over from the old bug (verified each one was a pure duplicate of data that
+now exists correctly elsewhere before deleting anything — 209 more were
+left alone because they had contact or website info not found anywhere
+else, flagged for manual review rather than guessed at).
+
+Also broadened how the AI searches for a client, since real staff search by
+company name, a contact's name, a website URL in any format
+(`https://www.x.com/`, `x.com`, `www.x.com` — all now treated the same),
+project name, or an email — including searching by a colleague's email to
+find everyone else at the same company domain. Tested live against the
+Beauty Language/Suryadi case above and it now correctly surfaces everything
+for that client no matter which of those you search by.
+
+A separate, smaller version of this same underlying problem still exists on
+15 domains, where Laravel's own `client_name` field holds one contact
+person's name across genuinely different real companies (the same issue as
+the Ace/Vic case flagged earlier, which is still on hold pending your
+decision on how to handle it).
+
 ## What's actually running right now
 
-- **A real database** holding real data from three systems: 4,096 clients,
-  3,581 websites, 4,538 maintenance records (Laravel), 6,214 domain/
-  hosting/SSL/CDN records (Lark), **~30,000 support tickets (Freshdesk,
-  full history back to Aug 2022)**. All synced read-only — nothing on any
-  source system was touched.
+- **A real database** holding real data from three systems: 3,053 clients
+  (deduplicated — see below), 3,583 websites, 4,538 maintenance records
+  (Laravel), 6,214 domain/hosting/SSL/CDN records (Lark), **~30,000 support
+  tickets (Freshdesk, full history back to Aug 2022)**. All synced
+  read-only — nothing on any source system was touched.
 - **The nine core questions now have an automated, repeatable test** —
   9/9 passing, checked against real answer content (not just "did it
   respond"). This is what "the AI actually works" now rests on, not manual
   spot-checks.
 - **All three link up automatically where the same client appears** —
-  matched by domain. Just tested this on a real client: asked for the full
-  picture before contacting them, and it correctly combined 5 maintenance
-  plans, 2 renewal records, and 5 support tickets into one answer — and on
-  its own flagged a recurring login-access issue across several tickets and
-  a missing SSL/domain record worth checking before the call. That's not a
-  scripted demo, that's the AI actually reading and connecting real records.
+  matched by domain. This is genuinely true now, but it wasn't when I first
+  said so — see "You were right to doubt the linking" below, you caught a
+  real gap here. Just re-tested on the exact client I originally found
+  broken: asked for their maintenance, hosting and support history all at
+  once, and it correctly combined the Laravel maintenance plan, the Lark
+  hosting/SSL records, and both systems' separate contacts into one answer.
+  That's not a scripted demo, that's the AI actually reading and connecting
+  real records.
 - **A real website**, login required, working end to end.
 
 ## What was genuinely hard about the Freshdesk piece
