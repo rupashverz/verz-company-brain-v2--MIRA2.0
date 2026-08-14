@@ -61,6 +61,73 @@ export const brainTools: LlmToolDef[] = [
       required: ["query"],
     },
   },
+
+  // ---- Cross-client tools -------------------------------------------------
+  // Everything above answers about ONE client. These answer about the book of
+  // business, which is what most renewal and reporting questions actually
+  // need — and what the reasoner had to refuse before these existed.
+  {
+    name: "expiring_services",
+    description:
+      "List domains, hosting, SSL or CDN lines expiring across ALL clients in a given window — the answer to 'what's expiring this month', 'which SSLs lapse next week', 'what did we let expire'. Returns the client, domain, expiry date, days remaining, price, and which renewal reminders have already been sent, so you never chase something the team has already chased. Use a negative days_ahead to look at things that ALREADY expired (e.g. -30 for the last month).",
+    parameters: {
+      type: "object",
+      properties: {
+        days_ahead: {
+          type: "number",
+          description: "Window in days from today. 30 = expiring within a month. Negative looks backwards at already-expired lines, e.g. -60.",
+        },
+        line_type: {
+          type: "string",
+          description: "Optional filter: 'domain', 'hosting', 'ssl', 'cdn' or 'maintenance'. Omit for all.",
+        },
+        status: {
+          type: "string",
+          description: "Optional: 'Active' (still live, needs renewing) or 'Expired' (already lapsed). Omit for both.",
+        },
+        not_yet_chased: {
+          type: "boolean",
+          description: "When true, return only lines where no renewal reminder has been sent yet — the genuine to-do list.",
+        },
+      },
+      required: ["days_ahead"],
+    },
+  },
+  {
+    name: "expiring_maintenance",
+    description:
+      "List MAINTENANCE CONTRACTS ending across all clients in a window, with man-hours used and remaining, the platform (WordPress/Shopify/…), the hosting plan and the contact person. Use for 'whose maintenance is up for renewal', 'who has unused hours', 'which contracts ended last quarter'. Different from expiring_services, which covers domains/hosting/SSL.",
+    parameters: {
+      type: "object",
+      properties: {
+        days_ahead: {
+          type: "number",
+          description: "Window in days from today. Negative looks at contracts that already ended.",
+        },
+        max_remaining_hours: {
+          type: "number",
+          description: "Optional: only contracts with at most this many man-hours left — finds clients about to run out.",
+        },
+      },
+      required: ["days_ahead"],
+    },
+  },
+  {
+    name: "portfolio_summary",
+    description:
+      "Counts across the whole book of business for one dimension — 'how many clients are on Shopify', 'how many on Business 40 hosting', 'how many domains vs hosting lines', 'how many renewals are active vs expired'. Returns every bucket with its count, not a sample.",
+    parameters: {
+      type: "object",
+      properties: {
+        dimension: {
+          type: "string",
+          description:
+            "One of: 'hosting_type' (hosting plan), 'project_type' (platform: WordPress/Shopify/Magento/…), 'plan_type' (maintenance package), 'line_type' (domain/hosting/ssl/cdn), 'renewal_status' (Active/Expired).",
+        },
+      },
+      required: ["dimension"],
+    },
+  },
 ];
 
 export async function executeBrainTool(
@@ -256,6 +323,107 @@ export async function executeBrainTool(
         seen.set((d as { id: string }).id, d);
       }
       return { documents: Array.from(seen.values()) };
+    }
+
+    case "expiring_services": {
+      const daysAhead = Number(args.days_ahead ?? 30);
+      if (!Number.isFinite(daysAhead)) return { error: "days_ahead must be a number" };
+
+      // A negative window means "already expired", so the bounds swap. Doing
+      // this explicitly beats asking callers to order the range correctly.
+      const lo = Math.min(0, daysAhead);
+      const hi = Math.max(0, daysAhead);
+
+      let q = supabase
+        .from("v_service_expiry")
+        .select(
+          "client_name, line_type, domain, description, provider, expires_at, days_until_expiry, status, renew_note, price, currency, r1_done, r2_done, r3_done, final_done, owner_raw"
+        )
+        .gte("days_until_expiry", lo)
+        .lte("days_until_expiry", hi)
+        .order("days_until_expiry", { ascending: true })
+        // Capped so a wide window can't return thousands of rows into a
+        // prompt. total_matching below reports the real number so the answer
+        // can say "showing 100 of 524" rather than implying 100 is all.
+        .limit(100);
+
+      if (args.line_type) q = q.eq("line_type", String(args.line_type));
+      if (args.status) q = q.eq("status", String(args.status));
+      if (args.not_yet_chased === true) {
+        q = q.eq("r1_done", false).eq("r2_done", false).eq("r3_done", false);
+      }
+
+      const { data, error } = await q;
+      if (error) return { error: error.message };
+
+      let countQ = supabase
+        .from("v_service_expiry")
+        .select("id", { count: "exact", head: true })
+        .gte("days_until_expiry", lo)
+        .lte("days_until_expiry", hi);
+      if (args.line_type) countQ = countQ.eq("line_type", String(args.line_type));
+      if (args.status) countQ = countQ.eq("status", String(args.status));
+      if (args.not_yet_chased === true) {
+        countQ = countQ.eq("r1_done", false).eq("r2_done", false).eq("r3_done", false);
+      }
+      const { count } = await countQ;
+
+      return {
+        window_days: daysAhead,
+        total_matching: count ?? data?.length ?? 0,
+        returned: data?.length ?? 0,
+        services: data ?? [],
+        note: "r1_done/r2_done/r3_done/final_done show which renewal reminders the team has ALREADY sent — check before chasing.",
+      };
+    }
+
+    case "expiring_maintenance": {
+      const daysAhead = Number(args.days_ahead ?? 30);
+      if (!Number.isFinite(daysAhead)) return { error: "days_ahead must be a number" };
+      const lo = Math.min(0, daysAhead);
+      const hi = Math.max(0, daysAhead);
+
+      let q = supabase
+        .from("v_maintenance_expiry")
+        .select(
+          "client_name, project_name, domain, plan_type, project_type, hosting_type, hosted_by_verz, start_date, end_date, days_until_end, total_man_hours, used_man_hours, bal_man_hours, contact_name, contact_email, maintenance_value"
+        )
+        .gte("days_until_end", lo)
+        .lte("days_until_end", hi)
+        .order("days_until_end", { ascending: true })
+        .limit(100);
+
+      if (args.max_remaining_hours != null) {
+        q = q.lte("bal_man_hours", Number(args.max_remaining_hours));
+      }
+
+      const { data, error } = await q;
+      if (error) return { error: error.message };
+
+      return {
+        window_days: daysAhead,
+        returned: data?.length ?? 0,
+        contracts: data ?? [],
+        note: "Laravel keeps every renewal year as its own row, so a client renewing for years appears several times with different periods. That is history, not duplication.",
+      };
+    }
+
+    case "portfolio_summary": {
+      const dimension = String(args.dimension ?? "").trim();
+      const allowed = ["hosting_type", "project_type", "plan_type", "line_type", "renewal_status"];
+      if (!allowed.includes(dimension)) {
+        return { error: `dimension must be one of: ${allowed.join(", ")}` };
+      }
+      const { data, error } = await supabase.rpc("portfolio_summary", { dimension });
+      if (error) return { error: error.message };
+      return {
+        dimension,
+        buckets: data ?? [],
+        note:
+          dimension === "hosting_type" || dimension === "project_type"
+            ? "Counts are per maintenance record, not per client — a client with several years of history is counted once per period. 'Unknown' means the source row had no value set."
+            : undefined,
+      };
     }
 
     default:
