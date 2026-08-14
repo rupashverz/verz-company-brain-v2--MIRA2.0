@@ -149,18 +149,86 @@ async function main() {
   // that exact domain) belongs to client B is the signal: the Lark family
   // put this domain under A, Laravel put the same domain under B.
   const pairKey = (a, b) => (a < b ? `${a}|${b}` : `${b}|${a}`);
-  const pairEvidence = new Map(); // "a|b" -> { a, b, domains:Set }
+  const pairEvidence = new Map(); // "a|b" -> { a, b, domains:Set, via:Set }
+  const addPair = (a, b, domain, via) => {
+    const key = pairKey(a, b);
+    if (!pairEvidence.has(key)) pairEvidence.set(key, { a, b, domains: new Set(), via: new Set() });
+    const p = pairEvidence.get(key);
+    if (domain) p.domains.add(domain);
+    p.via.add(via);
+  };
+
   for (const l of lines) {
     if (!l.client_id || !l.website_id) continue;
     const w = websiteById.get(l.website_id);
     if (!w?.client_id || w.client_id === l.client_id) continue;
-    const key = pairKey(l.client_id, w.client_id);
-    if (!pairEvidence.has(key)) {
-      pairEvidence.set(key, { a: l.client_id, b: w.client_id, domains: new Set() });
-    }
-    if (w.domain) pairEvidence.get(key).domains.add(w.domain);
+    addPair(l.client_id, w.client_id, w.domain, "shared-website-domain");
   }
-  console.log(`  ${pairEvidence.size} candidate client pairs sharing a domain`);
+  const viaWebsite = pairEvidence.size;
+
+  // ---- Second evidence class: a STUB client whose contact's email domain
+  // is another client's website domain ------------------------------------
+  // Same principle (a domain identifies one company), applied to the email
+  // rather than the website. Real shape: Lark created "SANDS GLOBAL PTE.
+  // LTD." with contact michelle@sandsglobal.com.sg and nothing else, while
+  // Laravel's records for sandsglobal.com.sg sit under a client called
+  // "Michelle". One company, two rows, no service_line to connect them —
+  // so the first rule above can't see it.
+  //
+  // Restricted to STUB clients (no maintenance_plans, service_lines or
+  // tickets) on purpose. Between two clients that both hold real data, a
+  // shared email domain is much weaker — staff email addresses get reused
+  // across group companies, and a big client would chain into many others.
+  // A stub has nothing to lose and everything to gain from being folded in.
+  // Free email providers are excluded: @gmail.com identifies a person, not
+  // a company.
+  const FREE_EMAIL = new Set([
+    "gmail.com", "yahoo.com", "yahoo.com.sg", "hotmail.com", "outlook.com",
+    "icloud.com", "live.com", "qq.com", "163.com", "me.com",
+  ]);
+  const hasRealData = new Set();
+  for (const p of plans) if (p.client_id) hasRealData.add(p.client_id);
+  for (const l of lines) if (l.client_id) hasRealData.add(l.client_id);
+  for (const t of tickets) if (t.client_id) hasRealData.add(t.client_id);
+
+  const realClientsByWebsiteDomain = new Map(); // domain -> Set(clientId)
+  for (const w of websites) {
+    if (!w.domain || !w.client_id || !hasRealData.has(w.client_id)) continue;
+    if (!realClientsByWebsiteDomain.has(w.domain)) realClientsByWebsiteDomain.set(w.domain, new Set());
+    realClientsByWebsiteDomain.get(w.domain).add(w.client_id);
+  }
+
+  // Stub merges are handled SEPARATELY from the component analysis below,
+  // and deliberately so. Connected components exist to stop transitive
+  // chaining fusing unrelated firms — but that risk only arises when both
+  // sides hold real data. A stub holds none, so folding stub S into real
+  // client R cannot merge R with anything else. Treating them as edges in
+  // the same graph actively caused harm: several stubs pointing at one
+  // bundle client ("Michelle", who holds websites for several unrelated
+  // companies) produced a single 7-client component that was then rightly
+  // rejected wholesale — losing every individually-valid stub merge with it.
+  // Each stub is judged on its own, and skipped if its contacts point at
+  // more than one real client.
+  const stubTargets = new Map(); // stubId -> Map(realClientId -> Set(domain))
+  for (const c of contacts) {
+    if (!c.client_id || hasRealData.has(c.client_id) || !c.email) continue;
+    for (const m of String(c.email).matchAll(/[\w.+-]+@([\w.-]+\.[a-z]{2,})/gi)) {
+      const edom = m[1].toLowerCase();
+      if (FREE_EMAIL.has(edom)) continue;
+      const owners = realClientsByWebsiteDomain.get(edom);
+      // Exactly one owner, or the domain is ambiguous and gets left alone.
+      if (!owners || owners.size !== 1) continue;
+      const owner = [...owners][0];
+      if (owner === c.client_id) continue;
+      if (!stubTargets.has(c.client_id)) stubTargets.set(c.client_id, new Map());
+      const t = stubTargets.get(c.client_id);
+      if (!t.has(owner)) t.set(owner, new Set());
+      t.get(owner).add(edom);
+    }
+  }
+
+  console.log(`  ${pairEvidence.size} candidate client pairs via a shared website domain`);
+  console.log(`  ${stubTargets.size} stub clients linked to a real client by contact email domain`);
 
   // ---- Connected components, so transitive chains can't silently blob ----
   const parent = new Map();
@@ -254,13 +322,9 @@ async function main() {
     // candidate), so a recomputation would find no shared domain anywhere
     // and hold back every single pair.
     const idSet = new Set(ids);
-    const sharedDomains = [
-      ...new Set(
-        [...pairEvidence.values()]
-          .filter((p) => idSet.has(p.a) && idSet.has(p.b))
-          .flatMap((p) => [...p.domains])
-      ),
-    ];
+    const componentPairs = [...pairEvidence.values()].filter((p) => idSet.has(p.a) && idSet.has(p.b));
+    const sharedDomains = [...new Set(componentPairs.flatMap((p) => [...p.domains]))];
+    const evidenceVia = [...new Set(componentPairs.flatMap((p) => [...p.via]))];
 
     const reasons = [];
     if (ids.length > 2) {
@@ -307,6 +371,7 @@ async function main() {
         reason: reasons.join("; "),
         members: memberInfo.map((m) => ({ ...m, ...counts(m.id) })),
         sharedDomains,
+        evidenceVia,
       });
       continue;
     }
@@ -329,10 +394,62 @@ async function main() {
       victim: { ...victim, ...counts(victim.id) },
       renameTo: cleanedName !== survivor.name ? cleanedName : null,
       sharedDomains,
+      evidenceVia,
       sharedEmailDomains,
       corroboratedByEmail: sharedEmailDomains.length > 0,
       larkCompany: [...allLarkCompanies][0] ?? null,
     });
+  }
+
+  // ---- Stub merges, judged one at a time (see the note above) ------------
+  const mergedAway = new Set(toMerge.map((m) => m.victim.id));
+  const survivingFrom = new Set(toMerge.map((m) => m.survivor.id));
+  for (const [stubId, targets] of stubTargets) {
+    const stub = clientById.get(stubId);
+    if (!stub) continue;
+    // Don't touch anything the website-domain pass already claimed — those
+    // decisions were made with different (component-aware) evidence.
+    if (mergedAway.has(stubId) || survivingFrom.has(stubId)) continue;
+
+    if (targets.size !== 1) {
+      needsReview.push({
+        reason: `stub client's contact emails point at ${targets.size} different real clients — ambiguous`,
+        members: [{ id: stubId, name: stub.name, ...counts(stubId) }],
+        sharedDomains: [...new Set([...targets.values()].flatMap((s) => [...s]))],
+        evidenceVia: ["stub-contact-email-domain"],
+      });
+      continue;
+    }
+
+    const [targetId, domains] = [...targets.entries()][0];
+    if (mergedAway.has(targetId)) continue; // target itself is being merged away
+    const target = clientById.get(targetId);
+    if (!target) continue;
+
+    // The real client always survives — it holds the data — and is NEVER
+    // renamed here, even though the stub usually carries the nicer company
+    // name ("SANDS GLOBAL PTE. LTD." vs "Michelle"). The reason is that
+    // several of these survivors are BUNDLE rows: Laravel filed a person's
+    // name against websites for many unrelated companies, so "Michelle"
+    // legitimately holds 23 maintenance plans across several firms.
+    // Renaming her to "Ampersand Design Pte Ld" because one stub matched
+    // would mislabel every other company's records underneath her.
+    //
+    // The company name is preserved as an ALIAS instead, so searching for
+    // it still resolves to the client that actually holds the data —
+    // search_clients queries client_aliases for exactly this reason.
+    const domainList = [...domains];
+    toMerge.push({
+      survivor: { id: targetId, name: target.name, domains: [...(domainsByClient.get(targetId) ?? [])], larkCompanies: [], ...counts(targetId) },
+      victim: { id: stubId, name: stub.name, domains: [], larkCompanies: [], ...counts(stubId) },
+      renameTo: null,
+      sharedDomains: domainList,
+      evidenceVia: ["stub-contact-email-domain"],
+      sharedEmailDomains: domainList,
+      corroboratedByEmail: true,
+      larkCompany: null,
+    });
+    mergedAway.add(stubId);
   }
 
   const emailBacked = toMerge.filter((m) => m.corroboratedByEmail).length;
@@ -377,7 +494,19 @@ async function main() {
 
     // Contacts: move, then drop any that duplicate one already on the
     // survivor (same email, or same name when there's no email).
-    const survivorContacts = contacts.filter((c) => c.client_id === to);
+    //
+    // The survivor's contacts are re-read from the database, NOT taken from
+    // the `contacts` snapshot fetched before this loop. Several stubs can
+    // merge into the SAME survivor in one run, and the snapshot doesn't
+    // include contacts an earlier iteration already moved there — so the
+    // second merge sees no clash and inserts a duplicate. That produced 4
+    // duplicate (client_id, email) rows before this was fixed, caught by
+    // sync-verify check 7 rather than by reading the code.
+    const { data: survivorContacts, error: scError } = await supabase
+      .from("contacts")
+      .select("id, client_id, full_name, email")
+      .eq("client_id", to);
+    if (scError) throw new Error(`reading survivor contacts ${to}: ${scError.message}`);
     const victimContacts = contacts.filter((c) => c.client_id === from);
     const survivorKeys = new Set(survivorContacts.map((c) => (c.email || c.full_name || "").toLowerCase()));
     for (const c of victimContacts) {

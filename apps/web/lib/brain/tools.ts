@@ -150,6 +150,21 @@ export async function executeBrainTool(
           (p: { clients: ClientRow }) => p.clients,
           "project_name"
         ),
+        // Former names of clients that were merged into another record.
+        // Essential, not a nicety: when a duplicate is folded into the row
+        // that holds the data, the surviving row often keeps a person's
+        // name (Laravel filed "Michelle" against several companies'
+        // websites), so the company name would otherwise become
+        // unsearchable the moment the duplicate was removed.
+        runMatch(
+          supabase
+            .from("client_aliases")
+            .select("alias, clients!inner(id, name, status)")
+            .ilike("alias", `%${rawQuery}%`)
+            .limit(15),
+          (a: { clients: ClientRow }) => a.clients,
+          "former_name"
+        ),
       ];
 
       if (bareDomain) {

@@ -38,6 +38,7 @@ import { readFileSync, writeFileSync } from "node:fs";
 import { createClient } from "@supabase/supabase-js";
 import { writeAuditLog } from "./audit-log.mjs";
 import { verifySync } from "./sync-verify.mjs";
+import { canonicalDomain } from "./canonical-domain.mjs";
 
 // Written next to the app, not to process.cwd() — these files were
 // previously created wherever the script happened to be launched from, so
@@ -62,17 +63,15 @@ function loadEnvLocal() {
   return env;
 }
 
-function normalizeUrl(raw) {
-  if (!raw) return null;
-  let s = String(raw).trim().toLowerCase();
-  if (!s) return null;
-  if (!/^https?:\/\//.test(s)) s = "https://" + s;
-  try {
-    return new URL(s).hostname.replace(/^www\./, "");
-  } catch {
-    return s.replace(/^https?:\/\//, "").replace(/^www\./, "").replace(/\/$/, "");
-  }
-}
+// The shared helper, exactly as the Laravel and Lark syncs use it, and the
+// exact twin of the websites.domain generated column. Previously this file
+// had its own new URL()-based version, which meant Freshdesk resolved
+// domains by a DIFFERENT rule from the other two syncs — so a website whose
+// primary_url carried Lark's markdown link syntax ("[www.x.com](http://…)",
+// 230 real rows) or several urls in one field was invisible to ticket
+// matching even though the other syncs resolved it fine. All three now
+// canonicalize identically and match on the database's own `domain` column.
+const normalizeUrl = canonicalDomain;
 
 const FREE_EMAIL_DOMAINS = new Set(["gmail.com", "yahoo.com", "hotmail.com", "outlook.com", "icloud.com"]);
 
@@ -209,10 +208,13 @@ async function main() {
   console.log(`  ${tickets.length} tickets${truncated ? " (INCOMPLETE — see warning above)" : ""}`);
 
   console.log("Reading current Supabase websites...");
-  const existingWebsites = await fetchAll(supabase, "websites", "id, client_id, primary_url");
+  // Key on the database's own generated `domain` column, not on a locally
+  // re-normalized primary_url — same rule as the Laravel and Lark syncs, so
+  // all three resolve a given website identically.
+  const existingWebsites = await fetchAll(supabase, "websites", "id, client_id, primary_url, domain");
   const websiteByUrl = new Map();
   for (const w of existingWebsites) {
-    const key = normalizeUrl(w.primary_url);
+    const key = w.domain || normalizeUrl(w.primary_url);
     if (key) websiteByUrl.set(key, w);
   }
   console.log(`  ${existingWebsites.length} websites`);

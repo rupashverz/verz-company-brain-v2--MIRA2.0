@@ -121,7 +121,7 @@ export async function verifySync(supabase, { verbose = true } = {}) {
   const orphans = clients.filter((c) => !clientsWithData.has(c.id));
   check(
     "No orphaned clients (zero plans, service_lines and tickets)",
-    orphans.length <= 250,
+    orphans.length <= 120,
     `${orphans.length} orphaned of ${clients.length} clients`
   );
 
@@ -257,7 +257,7 @@ export async function verifySync(supabase, { verbose = true } = {}) {
   });
   check(
     "service_line and its website agree on the client",
-    crossClient.length <= 110,
+    crossClient.length <= 100,
     `${crossClient.length} service_lines whose website belongs to another client (unmerged duplicate clients, not a split family)`
   );
 
