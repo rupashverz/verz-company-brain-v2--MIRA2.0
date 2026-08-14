@@ -64,7 +64,7 @@ against real client data.
 | The nine v1 questions | ✅ **9/9** | `apps/web/evals/v1-questions.mjs` asserts on answer content against live data |
 | Search coverage | ✅ **16/16** | Every form staff use: company name, contact name, all 8 URL permutations, colleague email, project name |
 | Cross-source client-360 | ✅ | One answer blending Laravel + Lark + Freshdesk, proven on real clients |
-| **Cross-client query tools** | ⬜ | **Gap found by live testing** — the AI can only look up one client at a time, so it cannot answer "what expires this month?". Next build |
+| **Cross-client query tools** | ✅ | Gap found by live testing and closed same day. Migration 0018 (two views + an aggregate function) plus three tools: `expiring_services`, `expiring_maintenance`, `portfolio_summary`. Verified live — the question the AI previously refused now returns 178 renewals, flags which are unchased, and cross-references the renew note to separate "declined" from "needs chasing" |
 
 ## Phase 2.5 — Data quality (not in the original plan; earned its place)
 
@@ -143,7 +143,7 @@ infrastructure data.
 |---|---|---|
 | Expiry data complete + verified | ✅ | 2,108 active renewals; **178 expire within 30 days** |
 | Existing reminder trail captured | ✅ | Lark's R1/R2/R3 Done, 1st/2nd/3rd Remind and Owner are now stored — a sweep must read these or it will chase renewals already chased |
-| Cross-client query tools | ⬜ | **Building next** |
+| Cross-client query tools | ✅ | Done — `expiring_services` exposes the reminder trail so a sweep can filter to `not_yet_chased` |
 | Daily sweep + risk scoring | ⬜ | Needs a scheduler |
 | Lark alerts | ⬜ | Depends on Phase 4 |
 | Collision check with the two existing reminder systems | 🟡 | Both understood (Laravel `maientance_email_trigger`, Lark's own fields); what actually *fires* Laravel's cron is still unknown — **must not become a third** |
@@ -182,6 +182,6 @@ Standing up Dify and n8n on a VPS is what moves us to Stage B (~$75–300/month)
 
 ## What I'm building next
 
-1. **Cross-client query tools** — closes the Phase 2 gap and unlocks Phase 9
-2. **Scheduled syncing** — so those answers stay true
-3. **Then** Dify/n8n, or Phase 3 knowledge, depending on Rupash's priority
+1. ~~Cross-client query tools~~ ✅ **done** — see Phase 2
+2. **Scheduled syncing** — so those answers stay true without someone remembering to run three scripts
+3. **Then** either Dify/n8n (unblocks Phases 5–9) or the Lark Maintenance Agent app (Phase 4, the interface staff actually use) — Rupash's call on which matters more
