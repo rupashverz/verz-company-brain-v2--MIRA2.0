@@ -1,0 +1,249 @@
+#!/usr/bin/env node
+/**
+ * Freshdesk -> Company Brain, read-only backfill.
+ *
+ * Pull-based, one-time/periodic — NOT the real-time path. Freshdesk's own
+ * automation rules push new/updated tickets to
+ * /api/integrations/freshdesk/webhook in real time; this script exists to
+ * backfill history from before that webhook existed, and can be re-run to
+ * catch anything the webhook missed. Both this script and the webhook route
+ * must resolve client identity the same way — see the comment above
+ * resolveDomain() in app/api/integrations/freshdesk/webhook/route.ts.
+ *
+ * Real Freshdesk data, checked before building this (2026-08-15): the
+ * webhook route this repo shipped with assumed a `client_laravel_id`
+ * custom field that does not exist. Real signal, confirmed against live
+ * tickets: `cf_domain_url` exists but is empirically unpopulated on every
+ * sampled ticket; Freshdesk's own "Company" feature exists (5 real
+ * companies) but company_id is null on every sampled ticket too. What IS
+ * consistently present: many automated ticket subjects embed the client's
+ * domain in brackets ("[garibaldi.com.sg] Site Lockout Notification"), and
+ * every ticket has a requester email. Resolution order: cf_domain_url (in
+ * case it's populated on some tickets) -> subject-bracket domain -> the
+ * requester's email domain -> unresolved, flagged for review, never
+ * guessed.
+ *
+ * Backfill window: last 12 months (Rupash's choice — recent tickets carry
+ * the support context that actually matters; full history is 30,000+
+ * tickets given the newest ticket id is already ~32,235, which is also at
+ * Freshdesk's own 300-page list-API cap). Widening this later is a
+ * one-line change to MONTHS_BACK below.
+ *
+ * Usage: node scripts/sync-freshdesk.mjs [--dry-run] [--limit N]
+ */
+
+import { readFileSync, writeFileSync } from "node:fs";
+import { createClient } from "@supabase/supabase-js";
+
+const MONTHS_BACK = 12;
+const PER_PAGE = 100;
+
+const STATUS_MAP = { 2: "open", 3: "pending", 4: "resolved", 5: "closed" };
+const PRIORITY_MAP = { 1: "low", 2: "medium", 3: "high", 4: "urgent" };
+
+function loadEnvLocal() {
+  const envPath = new URL("../.env.local", import.meta.url);
+  const env = {};
+  for (const line of readFileSync(envPath, "utf8").split("\n")) {
+    const m = line.match(/^([A-Z_]+)=(.*)$/);
+    if (m) env[m[1]] = m[2].trim();
+  }
+  return env;
+}
+
+function normalizeUrl(raw) {
+  if (!raw) return null;
+  let s = String(raw).trim().toLowerCase();
+  if (!s) return null;
+  if (!/^https?:\/\//.test(s)) s = "https://" + s;
+  try {
+    return new URL(s).hostname.replace(/^www\./, "");
+  } catch {
+    return s.replace(/^https?:\/\//, "").replace(/^www\./, "").replace(/\/$/, "");
+  }
+}
+
+const FREE_EMAIL_DOMAINS = new Set(["gmail.com", "yahoo.com", "hotmail.com", "outlook.com", "icloud.com"]);
+
+// Verz's own infrastructure/tooling vendors — a ticket FROM one of these is
+// never identifying a client, it's a notification about a client, and the
+// vendor's own domain must never be mistaken for the client's. Found by
+// inspecting the real review queue on a first pass (uptime monitoring
+// alerts, the hosting panel's own notification sender, the domain
+// registrar); likely incomplete — extend as more turn up.
+const INFRA_DOMAINS = new Set(["verzdesign.com", "uptimerobot.com", "gocloudeasy.com", "webvis.net", "vodien.com"]);
+
+// Loose but TLD-anchored — deliberately permissive since anything it finds
+// still has to match a REAL website.primary_url before being used, so a
+// false-positive "domain-looking" extraction just falls through to review
+// like today, no worse than not trying.
+const DOMAIN_IN_TEXT = /\b([a-z0-9]([a-z0-9-]*[a-z0-9])?\.)+(com|net|org|sg|co|io|edu|gov|biz|info)(\.[a-z]{2})?\b/i;
+
+function isInfraDomain(domain) {
+  return !domain || [...INFRA_DOMAINS].some((d) => domain === d || domain.endsWith(`.${d}`));
+}
+
+/**
+ * cf_domain_url -> a domain-looking token anywhere in the subject ->
+ * requester email domain. A bracketed subject prefix is checked first
+ * within that tier since it's the most explicit signal when present
+ * ("[garibaldi.com.sg] Site Lockout Notification"), but the same
+ * DOMAIN_IN_TEXT pattern also catches it unbracketed
+ * ("Monitor is UP: vereduslabs.com", "stolz.com.sg - Stolz Account...") —
+ * both matched against the SAME regex so there's one rule, not two. Any
+ * hit against an infra vendor's own domain (the monitoring service, the
+ * hosting panel, the registrar — never the client) is skipped, whether it
+ * comes from the subject or the requester's email.
+ */
+function resolveDomain(ticket) {
+  const cf = normalizeUrl(ticket.custom_fields?.cf_domain_url);
+  if (cf && !isInfraDomain(cf)) return { domain: cf, source: "cf_domain_url" };
+
+  const subjectMatch = ticket.subject?.match(DOMAIN_IN_TEXT);
+  const subjectDomain = subjectMatch ? normalizeUrl(subjectMatch[0]) : null;
+  if (subjectDomain && !isInfraDomain(subjectDomain)) {
+    return { domain: subjectDomain, source: "subject" };
+  }
+
+  const email = ticket.requester?.email;
+  const emailDomain = email?.split("@")[1]?.toLowerCase();
+  if (emailDomain && !FREE_EMAIL_DOMAINS.has(emailDomain) && !isInfraDomain(emailDomain)) {
+    return { domain: emailDomain, source: "requester_email" };
+  }
+
+  return { domain: null, source: null };
+}
+
+async function fetchAll(supabase, table, columns) {
+  const PAGE = 1000;
+  const all = [];
+  for (let from = 0; ; from += PAGE) {
+    const { data, error } = await supabase.from(table).select(columns).range(from, from + PAGE - 1);
+    if (error) throw new Error(`reading ${table}: ${error.message}`);
+    all.push(...data);
+    if (data.length < PAGE) break;
+  }
+  return all;
+}
+
+async function fetchFreshdeskTickets(env, limit) {
+  const since = new Date();
+  since.setMonth(since.getMonth() - MONTHS_BACK);
+  const auth = "Basic " + Buffer.from(`${env.FRESHDESK_API_KEY}:X`).toString("base64");
+  const base = `https://${env.FRESHDESK_DOMAIN}/api/v2`;
+
+  const tickets = [];
+  for (let page = 1; page <= 300; page++) {
+    const url = `${base}/tickets?per_page=${PER_PAGE}&page=${page}&include=requester&updated_since=${since.toISOString()}`;
+
+    let res = await fetch(url, { headers: { Authorization: auth } });
+    if (res.status === 429) {
+      // Freshdesk's own rate-limit response — honor Retry-After rather
+      // than guessing a backoff. 100/min confirmed via x-ratelimit-total
+      // on this account; the fixed 200ms delay below implied ~300/min and
+      // tripped this on a real run, so this path isn't hypothetical.
+      const retryAfter = Number(res.headers.get("retry-after")) || 30;
+      console.log(`  rate limited, waiting ${retryAfter}s...`);
+      await new Promise((r) => setTimeout(r, retryAfter * 1000));
+      res = await fetch(url, { headers: { Authorization: auth } });
+    }
+    if (!res.ok) {
+      const text = await res.text();
+      throw new Error(`Freshdesk API ${res.status}: ${text.slice(0, 300)}`);
+    }
+    const batch = await res.json();
+    tickets.push(...batch);
+    console.log(`  page ${page}: ${tickets.length} tickets so far`);
+    if (batch.length < PER_PAGE || (limit && tickets.length >= limit)) break;
+    await new Promise((r) => setTimeout(r, 700)); // ~85 req/min, under the 100/min cap
+  }
+  return limit ? tickets.slice(0, limit) : tickets;
+}
+
+async function main() {
+  const args = process.argv.slice(2);
+  const dryRun = args.includes("--dry-run");
+  const limitArg = args.find((a) => a.startsWith("--limit"));
+  const limit = limitArg ? Number(limitArg.split("=")[1] ?? args[args.indexOf(limitArg) + 1]) : null;
+
+  const env = loadEnvLocal();
+  const supabase = createClient(env.NEXT_PUBLIC_SUPABASE_URL, env.SUPABASE_SERVICE_ROLE_KEY, {
+    auth: { persistSession: false, autoRefreshToken: false },
+    global: { fetch: (url, init) => fetch(url, { ...init, cache: "no-store" }) },
+  });
+
+  console.log(`Fetching Freshdesk tickets updated in the last ${MONTHS_BACK} months...`);
+  const tickets = await fetchFreshdeskTickets(env, limit);
+  console.log(`  ${tickets.length} tickets`);
+
+  console.log("Reading current Supabase websites...");
+  const existingWebsites = await fetchAll(supabase, "websites", "id, client_id, primary_url");
+  const websiteByUrl = new Map();
+  for (const w of existingWebsites) {
+    const key = normalizeUrl(w.primary_url);
+    if (key) websiteByUrl.set(key, w);
+  }
+  console.log(`  ${existingWebsites.length} websites`);
+
+  const rows = [];
+  const needsReview = [];
+  const resolvedBySource = {};
+
+  for (const t of tickets) {
+    const { domain, source } = resolveDomain(t);
+    const website = domain ? websiteByUrl.get(domain) : null;
+
+    if (website) {
+      resolvedBySource[source] = (resolvedBySource[source] || 0) + 1;
+    } else {
+      needsReview.push({ freshdesk_ticket_id: t.id, subject: t.subject, domain_tried: domain, requester_email: t.requester?.email ?? null });
+    }
+
+    rows.push({
+      freshdesk_ticket_id: String(t.id),
+      client_id: website?.client_id ?? null,
+      website_id: website?.id ?? null,
+      subject: t.subject || `(no subject — ticket ${t.id})`,
+      status: STATUS_MAP[t.status] ?? null,
+      priority: PRIORITY_MAP[t.priority] ?? null,
+      category: t.type ?? null,
+      requester_email: t.requester?.email ?? null,
+      created_at: t.created_at,
+      resolved_at: t.status >= 4 ? t.updated_at : null, // resolved/closed
+      updated_at: t.updated_at,
+    });
+  }
+
+  console.log(`Resolved: ${rows.length - needsReview.length}/${rows.length} tickets matched to a client`);
+  console.log("Resolved by signal:", resolvedBySource);
+  console.log(`Unresolved: ${needsReview.length}`);
+
+  if (dryRun) {
+    writeFileSync("sync-freshdesk-review.json", JSON.stringify(needsReview.slice(0, 200), null, 2));
+    console.log(`--dry-run: no writes made. Review sample written to sync-freshdesk-review.json (first 200 of ${needsReview.length})`);
+    console.log("Sample resolved ticket:", rows.find((r) => r.client_id));
+    return;
+  }
+
+  const CHUNK = 500;
+  let upserted = 0;
+  for (let i = 0; i < rows.length; i += CHUNK) {
+    const chunk = rows.slice(i, i + CHUNK);
+    const { error } = await supabase.from("tickets").upsert(chunk, { onConflict: "freshdesk_ticket_id" });
+    if (error) throw new Error(`upserting tickets chunk ${i}: ${error.message}`);
+    upserted += chunk.length;
+    console.log(`  upserted ${upserted}/${rows.length}`);
+  }
+
+  writeFileSync("sync-freshdesk-review.json", JSON.stringify(needsReview.slice(0, 200), null, 2));
+
+  console.log("\nDone.");
+  console.log(`  tickets upserted: ${upserted}`);
+  console.log(`  resolved to a client: ${rows.length - needsReview.length}`);
+  console.log(`  unresolved: ${needsReview.length} (sample in sync-freshdesk-review.json)`);
+}
+
+main().catch((err) => {
+  console.error("SYNC FAILED:", err);
+  process.exit(1);
+});
