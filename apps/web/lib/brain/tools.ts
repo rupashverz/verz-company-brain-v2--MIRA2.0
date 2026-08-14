@@ -69,7 +69,7 @@ export const brainTools: LlmToolDef[] = [
   {
     name: "expiring_services",
     description:
-      "List domains, hosting, SSL or CDN lines expiring across ALL clients in a given window — the answer to 'what's expiring this month', 'which SSLs lapse next week', 'what did we let expire'. Returns the client, domain, expiry date, days remaining, price, and which renewal reminders have already been sent, so you never chase something the team has already chased. Use a negative days_ahead to look at things that ALREADY expired (e.g. -30 for the last month).",
+      "List domains, hosting, SSL or CDN lines expiring across ALL clients in a given window — the answer to 'what's expiring this month', 'which SSLs lapse next week', 'what did we let expire'. Returns the client, domain, expiry date, days remaining, price and the renew note. Use a negative days_ahead to look at what ALREADY expired (e.g. -30 for the last month). The renew note is the best signal of where a renewal conversation stands — values like 'Renewed', 'No Reply', 'Reply No Renew' or 'To Renew' say what the team has already established.",
     parameters: {
       type: "object",
       properties: {
@@ -84,10 +84,6 @@ export const brainTools: LlmToolDef[] = [
         status: {
           type: "string",
           description: "Optional: 'Active' (still live, needs renewing) or 'Expired' (already lapsed). Omit for both.",
-        },
-        not_yet_chased: {
-          type: "boolean",
-          description: "When true, return only lines where no renewal reminder has been sent yet — the genuine to-do list.",
         },
       },
       required: ["days_ahead"],
@@ -337,7 +333,7 @@ export async function executeBrainTool(
       let q = supabase
         .from("v_service_expiry")
         .select(
-          "client_name, line_type, domain, description, provider, expires_at, days_until_expiry, status, renew_note, price, currency, r1_done, r2_done, r3_done, final_done, owner_raw"
+          "client_name, line_type, domain, description, provider, expires_at, days_until_expiry, status, renew_note, price, currency, owner_raw, final_done_2"
         )
         .gte("days_until_expiry", lo)
         .lte("days_until_expiry", hi)
@@ -349,9 +345,6 @@ export async function executeBrainTool(
 
       if (args.line_type) q = q.eq("line_type", String(args.line_type));
       if (args.status) q = q.eq("status", String(args.status));
-      if (args.not_yet_chased === true) {
-        q = q.eq("r1_done", false).eq("r2_done", false).eq("r3_done", false);
-      }
 
       const { data, error } = await q;
       if (error) return { error: error.message };
@@ -363,9 +356,6 @@ export async function executeBrainTool(
         .lte("days_until_expiry", hi);
       if (args.line_type) countQ = countQ.eq("line_type", String(args.line_type));
       if (args.status) countQ = countQ.eq("status", String(args.status));
-      if (args.not_yet_chased === true) {
-        countQ = countQ.eq("r1_done", false).eq("r2_done", false).eq("r3_done", false);
-      }
       const { count } = await countQ;
 
       return {
@@ -373,7 +363,7 @@ export async function executeBrainTool(
         total_matching: count ?? data?.length ?? 0,
         returned: data?.length ?? 0,
         services: data ?? [],
-        note: "r1_done/r2_done/r3_done/final_done show which renewal reminders the team has ALREADY sent — check before chasing.",
+        note: "Lark's reminder-tracking columns were deleted at source on 2026-08-15, so there is no longer a record of which reminders were sent. Use renew_note ('Renewed', 'No Reply', 'Reply No Renew', 'To Renew') to judge where a conversation stands.",
       };
     }
 
