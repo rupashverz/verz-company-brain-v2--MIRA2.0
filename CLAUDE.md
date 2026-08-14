@@ -51,6 +51,18 @@ end to end.
   real client data is synced in** — see `docs/SETUP_CLI.md` "On deploying
   before the auth layer exists" for the rule. Do not run the Lark or Laravel
   importer against this deployment until that's built.
+- **⚠️ GitHub→Vercel auto-deploy is wired but not functional yet.**
+  `vercel git connect` linked the two on Vercel's side, but the Vercel GitHub
+  App was never granted access to this repo on GitHub's side — confirmed via
+  `gh api repos/rupashverz/verz-company-brain/hooks` returning `[]` (zero
+  webhooks) and the commit status showing `"description":"Deployment was
+  blocked"`. Fix (human step, GitHub won't let a token do this): GitHub →
+  Settings → Applications → Installed GitHub Apps → Vercel → Configure →
+  add `verz-company-brain` under Repository access. Until then, deploys only
+  happen via manual `vercel deploy --prod` from this machine. Root Directory
+  is correctly set to `apps/web` (was wrongly `.` right after `vercel link`;
+  fixed via `vercel project update --root-directory apps/web` before this
+  bit anyone).
 
 **Schema corrected against real sources, not the original guesses:**
 - `0001_core_entities.sql` — `maintenance_plans` rewritten against Laravel's
@@ -60,11 +72,26 @@ end to end.
   running-total columns on the maintenance record itself. **Laravel has no
   `clients` table** — client identity is denormalized onto every
   `maintenances` row; the sync must resolve `client_id` by matching
-  `contacts.email`, not by a Laravel-side id. Two things still open before the
-  Laravel sync can be written: what `type_of_hosting`/`type_of_projects`
-  integers map to (no lookup table exists anywhere in that schema), and the
-  client-dedup strategy. See `docs/DATA_SOURCES.md` "Laravel: confirmed
-  schema".
+  `contacts.email`, not by a Laravel-side id — **and email alone isn't enough
+  either**: real sample rows show `client_name`/`client_email` frequently
+  `NULL` while `project_name`/`project_url` are populated almost everywhere.
+  Rupash confirmed staff actually look records up by domain/company/client
+  name, not email. Match `websites.primary_url` first, `client_name` as
+  fallback, `client_email` as a bonus signal — not the primary key.
+- `0006_maintenance_plan_corrections.sql` — two corrections caught *after*
+  `0001` was already live, so they needed a real migration rather than an
+  in-place edit (applied + verified against the live DB). `status` was wrongly
+  declared `text`; Laravel's `maintenances.status` is `tinyint`, renamed to
+  `status_raw int` (one observed value, `2` = "Ongoing"-looking rows, is not a
+  confirmed full mapping). `maintenance_types` is now a **real, confirmed
+  25-row lookup** (id 21 = "WP Maintenance (Basic)", 15 = "Shopify
+  Maintenance (Turquoise)", full list in `docs/DATA_SOURCES.md`) —
+  `laravel_type_id` added alongside the denormalized `plan_type` title.
+  **`type_of_hosting`/`type_of_projects` are still genuinely unresolved**:
+  the requested `SELECT DISTINCT` came back with 43 bare integer pairs and no
+  labels, and no lookup table exists anywhere in the database for either
+  column — only the Laravel PHP source can resolve this, stored as raw ints
+  (`hosting_type_raw`/`project_type_raw`) until then, not guessed at.
 - `0005_service_lines.sql` — collapsed the `domains`/`hosting_plans`/
   `ssl_certificates`/`cloudflare_configs` split into one `service_lines`
   table, because the renewals data turned out to live in a **Lark Base**
@@ -104,13 +131,30 @@ end to end.
   trusting it for import.
 
 **Not built:**
-- No live Dify or n8n instance. n8n workflow JSON and the Dify agent template
-  are unverified as before.
-- Laravel/Freshdesk sync code — still stubs. Blocked on the two Laravel
-  schema questions above, plus the auth layer.
-- Auth layer on the Next.js app — see the live-infrastructure warning above.
-  This is the next concrete piece of work.
+- No live Dify or n8n instance whatsoever — no VPS, no Docker, nothing
+  running. Zero, not "partial." Phase 4 work.
+- Laravel/Freshdesk sync code — still stubs. Blocked on `type_of_hosting`/
+  `type_of_projects` mapping and the client-dedup decision, plus the auth
+  layer.
+- Auth layer on the Next.js app — the next concrete piece of work, in
+  progress.
 - No AI actions (Phase 8) — unchanged from before.
+
+**Open questions, not blocking, don't guess at them:**
+- What drives the reminder-tracking fields in both systems — the Lark base's
+  `1 Month Before`/`R1 Done`/etc. and Laravel's `maintenance_email_trigger` +
+  `maintenance_email_templates`. Two existing systems now; understand both
+  before Phase 9 adds a third that might disagree with either.
+- `type_of_hosting`/`type_of_projects` integer mapping (see above).
+- Client dedup policy when `websites.primary_url` matching still finds
+  near-duplicates.
+
+**Sync pipeline, as it actually stands:** local commits push to GitHub
+automatically (every commit in this session's git log did). GitHub→Vercel
+auto-deploy is broken until the App-access step above happens — right now
+deploys are manual (`vercel deploy --prod`). GitHub→Supabase is deliberately
+manual always — migrations are applied by hand (`supabase db push`) and the
+result is checked before moving on, not run unattended in CI.
 
 ## Build order (don't parallelize phases)
 
