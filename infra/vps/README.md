@@ -41,7 +41,7 @@ yourself, which is the only way to run Dify for free:
 | **Vultr** | up to $300 | 30 days | Singapore | Yes, but only a month |
 | **Linode** | $100 | 60 days | Singapore | Tight at 8 GB; fine at 4 GB |
 
-**Recommended: DigitalOcean.** 60 days is enough to get Dify genuinely
+**Chosen, 2026-08-15: DigitalOcean.** 60 days is enough to get Dify genuinely
 evaluated rather than merely installed, an 8 GB droplet costs well under the
 credit, the Singapore region is one dropdown, and a droplet's public IP is
 stable for its lifetime — no separate reserved-IP resource to remember, which
