@@ -23,8 +23,13 @@ follows in [`apps/web/scripts/merge-rules.mjs`](apps/web/scripts/merge-rules.mjs
 - **Two live data defects were found and fixed**: renewals looked savable for
   a day after they had lapsed, and man-hours were quoted against a column
   that is empty on 98% of records.
-- **One gap was found and is not fixed**: anyone in your Lark tenant who can
-  reach MIRA can ask it anything. See "Who can ask MIRA" below.
+- **MIRA answered its first real questions.** "When is SNM Hosting expiring?"
+  came back with Sree Narayana Mission's VPS plan, the linked domain, the
+  1 March 2027 expiry, and the fact that it is already marked renewed — in 27
+  seconds.
+- **DMs are now restricted to you.** Anyone else who messages MIRA privately
+  is redirected to a group. Group questions still have no per-person check —
+  see "Who can ask MIRA" below.
 
 ---
 
@@ -227,10 +232,13 @@ script installs and configures the lot. Instructions are in
 
 ## Who can ask MIRA — worth knowing before you tell the team
 
-**Right now, anyone in your Lark tenant who can reach MIRA can ask it
-anything about any client** — contracts, prices, contacts, tickets. There is
-no per-person check. The bot verifies that a message genuinely came from
-Lark; it does not check *who* sent it.
+**Private messages are now yours alone** — anyone else who DMs MIRA gets
+redirected to a group. That is live and verified.
+
+**But group questions still have no per-person check.** Anyone in a group with
+MIRA can ask it anything about any client — contracts, prices, contacts,
+tickets. The bot verifies that a message genuinely came from Lark; in a group
+it does not check *who* sent it.
 
 That is different from the web version, which is locked to
 `@verzdesign.com` sign-in.

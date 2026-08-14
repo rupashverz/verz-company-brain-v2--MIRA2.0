@@ -22,7 +22,7 @@ Legend: ✅ done and verified · 🟡 partly done · ⬜ not started · ⏸ deli
 | **1 — Foundation** | 🟡 **~70%** | Database, auth, API, logging, permissions and data sync are live and verified. **Dify and n8n do not exist yet** — that is the gap. |
 | **2 — Maintenance Brain v1** | ✅ **Done** | All nine questions answer correctly against real data, 9/9 automated. |
 | **3 — Knowledge Brain** | ⬜ **Not started** | One fixture SOP only. Google Drive parked by Rupash; Lark Docs untouched. |
-| **4 — Lark AI (@-mention)** | 🟢 **~95%** | **MIRA is live and fully configured.** `npm run lark:doctor` passes every configuration check — credentials, published version, event subscription (`["接收消息"]`), all 20 scopes, Base access as the app. Warm ack 0.59-0.81s against Lark's 3s limit; duplicate delivery refused; forged token 401; acknowledges receipt with a 👀 reaction before answering. Remaining: a first real message, and **no per-user authorisation** — see Waiting on Rupash |
+| **4 — Lark AI (@-mention)** | 🟢 **~95%** | **MIRA is live and fully configured.** `npm run lark:doctor` passes every configuration check — credentials, published version, event subscription (`["接收消息"]`), all 20 scopes, Base access as the app. Warm ack 0.59-0.81s against Lark's 3s limit; duplicate delivery refused; forged token 401; acknowledges receipt with a 👀 reaction before answering. **Answering real questions in production since 2026-08-15**: "who are you?" (7.8s), "When is SNM Hosting expiring?" (26.8s, correctly resolving SNM → Sree Narayana Mission and quoting the plan, linked domain, status and renew note), "hello MIRA" (7.9s). DM access restricted to Rupash; group questions still have no per-user check — see Waiting on Rupash |
 | **5 — Freshdesk AI assistant** | ⬜ **Not started** | Ticket data is in and real-time; no AI analysis or draft replies. |
 | **6 — Human + AI support tiers** | ⬜ **Not started** | Risk tiers documented, never enforced. |
 | **7 — AI investigation agent** | ⬜ **Not started** | Needs Phase 3 and richer infrastructure data. |
@@ -181,7 +181,14 @@ then swap under any real Dify load, which is not a saving.
 
 ## Waiting on Rupash
 
-1. **Access policy — DECIDED 2026-08-15, implementation staged.**
+1. ~~**Access policy — DM restriction**~~ ✅ **DONE 2026-08-15, live and
+   verified in production.** Rupash's `open_id` under MIRA's app came in with
+   his first message (`ou_e8d9…`, cross-checked against the app's own
+   `creator_id`), `MIRA_DM_ALLOWED_OPEN_IDS` is set, and the three cases behave:
+   a stranger's DM is refused with a redirect, Rupash's DM is accepted, and a
+   stranger in a group is accepted. Original note kept below.
+
+   <details><summary>How it was built</summary>
    Rupash's rule: **only Rupash may chat with MIRA privately. Everyone else
    must ask in a group.** A one-to-one chat carries no witnesses; a group does,
    and that is the point — client financials and contact details get quoted in
@@ -197,6 +204,7 @@ then swap under any real Dify load, which is not a saving.
    not to MIRA, so hardcoding it would silently match nobody. His id *as MIRA
    sees it* arrives with his first DM and is recorded in
    `lark_events.sender_id`. One env var then closes it.
+   </details>
 
 2. **🔴 THE WIDER ACCESS QUESTION — still open, and broader than the above.**
    There is no per-user check. The webhook authenticates the *event*, never the
