@@ -8,11 +8,15 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 export async function getClient360(supabase: SupabaseClient, id: string) {
   const isUuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id);
 
-  const { data: client, error: clientError } = await supabase
-    .from("clients")
-    .select("*")
-    .eq(isUuid ? "id" : "laravel_client_id", id)
-    .maybeSingle();
+  // Non-uuid falls back to an exact (case-insensitive) name match. It used
+  // to look up `laravel_client_id`, which could never match anything —
+  // Laravel has no clients table and no client id to sync, so that column
+  // was always null and was dropped in migration 0010. A name match is at
+  // least reachable; for anything fuzzier the caller should use
+  // search_clients first and pass back a real uuid.
+  const { data: client, error: clientError } = isUuid
+    ? await supabase.from("clients").select("*").eq("id", id).maybeSingle()
+    : await supabase.from("clients").select("*").ilike("name", id).limit(1).maybeSingle();
 
   if (clientError) throw new Error(clientError.message);
   if (!client) return null;
@@ -25,7 +29,14 @@ export async function getClient360(supabase: SupabaseClient, id: string) {
   ] = await Promise.all([
     supabase.from("contacts").select("*").eq("client_id", client.id),
     supabase.from("websites").select("*").eq("client_id", client.id),
-    supabase.from("maintenance_plans").select("*").eq("client_id", client.id),
+    // Embed maintenance_types so the plan's type name is resolved through
+    // the FK (laravel_type_id) rather than read from the denormalized
+    // plan_type text. Both are kept in step by the sync, but only the
+    // lookup is authoritative: if Laravel renames a type, any plan row that
+    // isn't re-upserted on the next run keeps a stale plan_type string,
+    // while the join always returns the current title. sync-verify.mjs
+    // check 4 fails loudly if the two ever disagree.
+    supabase.from("maintenance_plans").select("*, maintenance_types(id, title)").eq("client_id", client.id),
     supabase
       .from("tickets")
       .select("*")
@@ -43,6 +54,18 @@ export async function getClient360(supabase: SupabaseClient, id: string) {
   const lines = serviceLines ?? [];
   const byType = (t: string) => lines.filter((l) => l.line_type === t);
 
+  // Resolve plan_type from the joined lookup, falling back to the
+  // denormalized column only when a plan has no laravel_type_id at all
+  // (the seed fixture). The embedded object itself is dropped from the
+  // response — callers get one authoritative plan_type string, not two
+  // fields that could disagree.
+  const plans = (maintenancePlans ?? []).map((plan) => {
+    const { maintenance_types: type, ...rest } = plan as typeof plan & {
+      maintenance_types?: { id: number; title: string } | null;
+    };
+    return { ...rest, plan_type: type?.title ?? rest.plan_type };
+  });
+
   return {
     client,
     contacts: contacts ?? [],
@@ -52,7 +75,7 @@ export async function getClient360(supabase: SupabaseClient, id: string) {
     ssl: byType("ssl"),
     cdn: byType("cdn"),
     service_lines: lines,
-    maintenance_plans: maintenancePlans ?? [],
+    maintenance_plans: plans,
     recent_tickets: tickets ?? [],
   };
 }

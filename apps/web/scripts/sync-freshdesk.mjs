@@ -37,6 +37,14 @@
 import { readFileSync, writeFileSync } from "node:fs";
 import { createClient } from "@supabase/supabase-js";
 import { writeAuditLog } from "./audit-log.mjs";
+import { verifySync } from "./sync-verify.mjs";
+
+// Written next to the app, not to process.cwd() — these files were
+// previously created wherever the script happened to be launched from, so
+// running from the repo root produced an untracked copy outside the
+// .gitignore rule that only covered apps/web/.
+const REVIEW_FILE = new URL("../sync-freshdesk-review.json", import.meta.url);
+
 
 const PER_PAGE = 100;
 const MAX_PAGES = 300; // Freshdesk's own hard cap on the list endpoint
@@ -243,7 +251,7 @@ async function main() {
   console.log(`Unresolved: ${needsReview.length}`);
 
   if (dryRun) {
-    writeFileSync("sync-freshdesk-review.json", JSON.stringify(needsReview.slice(0, 200), null, 2));
+    writeFileSync(REVIEW_FILE, JSON.stringify(needsReview.slice(0, 200), null, 2));
     console.log(`--dry-run: no writes made. Review sample written to sync-freshdesk-review.json (first 200 of ${needsReview.length})`);
     console.log("Sample resolved ticket:", rows.find((r) => r.client_id));
     return;
@@ -259,7 +267,7 @@ async function main() {
     console.log(`  upserted ${upserted}/${rows.length}`);
   }
 
-  writeFileSync("sync-freshdesk-review.json", JSON.stringify(needsReview.slice(0, 200), null, 2));
+  writeFileSync(REVIEW_FILE, JSON.stringify(needsReview.slice(0, 200), null, 2));
 
   console.log("\nDone.");
   console.log(`  tickets upserted: ${upserted}`);
@@ -284,6 +292,15 @@ async function main() {
       truncated,
     },
   });
+
+  console.log("\nPost-sync integrity checks:");
+  const verdict = await verifySync(supabase);
+  console.log(`\n  ${verdict.passed} passed, ${verdict.failed} failed.`);
+  if (verdict.failed > 0) {
+    console.error("\n  WARNING: the sync completed but data integrity checks FAILED.");
+    console.error("  See scripts/sync-verify.mjs for what each check means and why it exists.");
+    process.exitCode = 1;
+  }
 }
 
 main().catch((err) => {

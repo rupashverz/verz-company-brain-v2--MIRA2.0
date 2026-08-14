@@ -27,6 +27,15 @@ import { readFileSync, writeFileSync } from "node:fs";
 import mysql from "mysql2/promise";
 import { createClient } from "@supabase/supabase-js";
 import { writeAuditLog } from "./audit-log.mjs";
+import { verifySync } from "./sync-verify.mjs";
+import { canonicalDomain } from "./canonical-domain.mjs";
+
+// Written next to the app, not to process.cwd() — these files were
+// previously created wherever the script happened to be launched from, so
+// running from the repo root produced an untracked copy outside the
+// .gitignore rule that only covered apps/web/.
+const REVIEW_FILE = new URL("../sync-review.json", import.meta.url);
+
 
 function loadEnvLocal() {
   const envPath = new URL("../.env.local", import.meta.url);
@@ -38,18 +47,13 @@ function loadEnvLocal() {
   return env;
 }
 
-function normalizeUrl(raw) {
-  if (!raw) return null;
-  let s = String(raw).trim().toLowerCase();
-  if (!s) return null;
-  if (!/^https?:\/\//.test(s)) s = "https://" + s;
-  try {
-    const u = new URL(s);
-    return u.hostname.replace(/^www\./, "");
-  } catch {
-    return s.replace(/^https?:\/\//, "").replace(/^www\./, "").replace(/\/$/, "");
-  }
-}
+// Deliberately the shared helper, not a local normalizer. It is the exact
+// twin of the websites.domain generated column, so a key computed here
+// always matches what Postgres stored. A previous local version built on
+// new URL() disagreed with the database on Laravel's malformed project_url
+// values (multiple urls in one field, free text like "Mobile App") and a
+// supposedly no-op re-run created 6 clients and 16 websites as a result.
+const normalizeUrl = canonicalDomain;
 
 function normalizeName(raw) {
   if (!raw) return null;
@@ -112,7 +116,17 @@ async function main() {
 
   console.log("Reading current Supabase clients/websites...");
   const existingClients = await fetchAll(supabase, "clients", "id, name");
-  const existingWebsites = await fetchAll(supabase, "websites", "id, client_id, primary_url");
+  // Read the generated `domain` column (migration 0009), not just
+  // primary_url. This script's own normalizeUrl() deliberately does NOT
+  // strip markdown link syntax — Laravel's MySQL values never contain any —
+  // but websites CREATED BY THE LARK SYNC can, because Lark's ndjson export
+  // emits "[www.x.com](http://www.x.com)". Normalizing those with this
+  // file's normalizeUrl produced a garbage key that could never match, so
+  // Laravel rows silently failed to find a Lark-created website for the
+  // same real domain and created a duplicate client instead. Matching on
+  // the database's own canonical column removes that whole class of
+  // cross-source mismatch.
+  const existingWebsites = await fetchAll(supabase, "websites", "id, client_id, primary_url, domain");
   console.log(`  ${existingClients.length} existing clients, ${existingWebsites.length} existing websites`);
 
   // In-memory indexes, seeded from Supabase's current state and updated as
@@ -120,7 +134,7 @@ async function main() {
   // a run and a second run finds what this one created.
   const websiteByUrl = new Map();
   for (const w of existingWebsites ?? []) {
-    const key = normalizeUrl(w.primary_url);
+    const key = w.domain || normalizeUrl(w.primary_url);
     if (key) websiteByUrl.set(key, w);
   }
   const clientsByName = new Map();
@@ -162,6 +176,7 @@ async function main() {
     // Checking both without double-counting is what lets a client created
     // earlier in this same run be found and reused on a later row instead
     // of being flagged as a false "ambiguous" match against itself.
+    let ambiguousName = false;
     if (!clientId && nameKey) {
       const candidates = clientsByName.get(nameKey) ?? [];
       const pendingMatch = newClients.get(nameKey);
@@ -171,6 +186,7 @@ async function main() {
         clientId = match.id ?? match.tempId;
         resolvedVia = "name";
       } else if (totalCandidates > 1) {
+        ambiguousName = true;
         needsReview.push({
           maintenance_id: row.id,
           reason: "ambiguous client_name match",
@@ -182,7 +198,15 @@ async function main() {
     }
 
     // 3. Genuinely new client — create it (not ambiguous, just unseen).
-    if (!clientId && (nameKey || urlKey)) {
+    // `ambiguousName` is what makes that parenthetical true. Without it,
+    // step 2 would flag the row for review and then fall straight into this
+    // block and create yet another client under the same contested name —
+    // which makes the name MORE ambiguous on the next run, so the same rows
+    // create another client again, compounding every time the sync runs.
+    // The documented contract (see this file's header) is that an ambiguous
+    // name is left unlinked for a human, not silently resolved by inventing
+    // a new client.
+    if (!clientId && !ambiguousName && (nameKey || urlKey)) {
       const key = nameKey ?? urlKey;
       let pending = newClients.get(key);
       if (!pending) {
@@ -276,7 +300,7 @@ async function main() {
     console.log("--dry-run: no writes made. Sample of what would happen:");
     console.log("New clients (first 5):", [...newClients.values()].slice(0, 5));
     console.log("Review queue (first 10):", needsReview.slice(0, 10));
-    writeFileSync("sync-review.json", JSON.stringify(needsReview, null, 2));
+    writeFileSync(REVIEW_FILE, JSON.stringify(needsReview, null, 2));
     console.log(`Full review list written to sync-review.json (${needsReview.length} rows)`);
     return;
   }
@@ -369,7 +393,7 @@ async function main() {
     console.log(`  upserted ${upserted}/${planRows.length}`);
   }
 
-  writeFileSync("sync-review.json", JSON.stringify(needsReview, null, 2));
+  writeFileSync(REVIEW_FILE, JSON.stringify(needsReview, null, 2));
 
   console.log("\nDone.");
   console.log(`  clients created: ${newClients.size}`);
@@ -392,6 +416,15 @@ async function main() {
       flaggedForReview: needsReview.length,
     },
   });
+
+  console.log("\nPost-sync integrity checks:");
+  const verdict = await verifySync(supabase);
+  console.log(`\n  ${verdict.passed} passed, ${verdict.failed} failed.`);
+  if (verdict.failed > 0) {
+    console.error("\n  WARNING: the sync completed but data integrity checks FAILED.");
+    console.error("  See scripts/sync-verify.mjs for what each check means and why it exists.");
+    process.exitCode = 1;
+  }
 }
 
 main().catch((err) => {

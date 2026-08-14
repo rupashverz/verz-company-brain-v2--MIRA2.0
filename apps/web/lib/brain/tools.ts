@@ -40,7 +40,7 @@ export const brainTools: LlmToolDef[] = [
       properties: {
         clientId: {
           type: "string",
-          description: "The client's Supabase id (uuid) or Laravel client id, from search_clients.",
+          description: "The client's Supabase id (uuid), from search_clients. An exact client name also works, but the uuid is preferred.",
         },
       },
       required: ["clientId"],
@@ -85,14 +85,21 @@ export async function executeBrainTool(
         }
       };
 
-      // Domains arrive in every combination staff actually type — with/without
-      // https://, www., a trailing slash. Stored values (websites.primary_url,
-      // maintenance_plans.project_url) are raw and just as inconsistent, so
-      // strip the query down to the bare domain and match it as a substring
-      // rather than requiring an exact normalized match on both sides.
+      // Domains arrive in every combination staff actually type — with or
+      // without https://, www., a trailing slash. `websites.domain` is a
+      // generated column holding the canonical bare hostname (migration
+      // 0009), so the stored side is already normalized; normalize the
+      // query the same way and the two meet in the middle.
+      // maintenance_plans.project_url has no such column, so that one still
+      // needs a substring match against the raw value.
       const looksLikeDomain = /\./.test(rawQuery) && !rawQuery.includes("@");
       const bareDomain = looksLikeDomain
-        ? rawQuery.toLowerCase().replace(/^https?:\/\//, "").replace(/^www\./, "").replace(/\/+$/, "")
+        ? rawQuery
+            .toLowerCase()
+            .trim()
+            .replace(/^https?:\/\//, "")
+            .replace(/^www\./, "")
+            .replace(/[/?#\s].*$/, "")
         : null;
       const emailMatch = rawQuery.match(/^[^\s@]+@([^\s@]+\.[^\s@]+)$/);
       const emailDomain = emailMatch ? emailMatch[1].toLowerCase() : null;
@@ -150,8 +157,8 @@ export async function executeBrainTool(
           runMatch(
             supabase
               .from("websites")
-              .select("primary_url, clients!inner(id, name, status)")
-              .ilike("primary_url", `%${bareDomain}%`)
+              .select("domain, clients!inner(id, name, status)")
+              .ilike("domain", `%${bareDomain}%`)
               .limit(15),
             (w: { clients: ClientRow }) => w.clients,
             "website_url"

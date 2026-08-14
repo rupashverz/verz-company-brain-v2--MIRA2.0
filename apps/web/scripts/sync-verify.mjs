@@ -1,0 +1,260 @@
+#!/usr/bin/env node
+/**
+ * Post-sync data integrity checks.
+ *
+ * Every check here exists because the corresponding bug ACTUALLY HAPPENED
+ * and was found by hand, usually only because Rupash doubted a claim and
+ * asked. The point of this file is that none of them can silently come back
+ * on a future sync run: each sync script calls verifySync() at the end, and
+ * a regression prints a loud FAIL rather than being discovered months later.
+ *
+ * Design rules for anything added here:
+ *  - Check the AGGREGATE, never a single spot-checked example. The
+ *    Laravel<->Lark bridging bug survived a "verified with a real client"
+ *    claim precisely because one working example proves nothing about the
+ *    other 99%.
+ *  - Thresholds are set just below what the data does TODAY after a
+ *    known-good sync, so drift trips them. They are not aspirational.
+ *  - A check that can't fail is worse than no check — it reads as coverage
+ *    while providing none.
+ *
+ * Usage:
+ *   node scripts/sync-verify.mjs              # run all checks standalone
+ *   import { verifySync } from "./sync-verify.mjs"   # called by sync scripts
+ */
+
+import { readFileSync } from "node:fs";
+import { fileURLToPath } from "node:url";
+import { resolve } from "node:path";
+import { createClient } from "@supabase/supabase-js";
+import { canonicalDomain } from "./canonical-domain.mjs";
+
+function loadEnvLocal() {
+  const envPath = new URL("../.env.local", import.meta.url);
+  const env = {};
+  for (const line of readFileSync(envPath, "utf8").split("\n")) {
+    const m = line.match(/^([A-Z_]+)=(.*)$/);
+    if (m) env[m[1]] = m[2].trim();
+  }
+  return env;
+}
+
+async function fetchAll(supabase, table, columns) {
+  const PAGE = 1000;
+  const all = [];
+  for (let from = 0; ; from += PAGE) {
+    const { data, error } = await supabase.from(table).select(columns).range(from, from + PAGE - 1);
+    if (error) throw new Error(`reading ${table}: ${error.message}`);
+    all.push(...data);
+    if (data.length < PAGE) break;
+  }
+  return all;
+}
+
+const normalizeDomain = canonicalDomain;
+
+/**
+ * Returns { passed, failed, checks: [{name, ok, detail}] }. Never throws on
+ * a failed CHECK (that's a data problem to report, not a crash) — only on an
+ * error actually reading the database.
+ */
+export async function verifySync(supabase, { verbose = true } = {}) {
+  const checks = [];
+  const check = (name, ok, detail) => {
+    checks.push({ name, ok, detail });
+    if (verbose) console.log(`  ${ok ? "PASS" : "FAIL"}  ${name}${detail ? ` — ${detail}` : ""}`);
+  };
+
+  const [clients, websites, contacts, plans, lines, ticketRows, types] = await Promise.all([
+    fetchAll(supabase, "clients", "id, name"),
+    fetchAll(supabase, "websites", "id, client_id, primary_url, domain"),
+    fetchAll(supabase, "contacts", "id, client_id, email"),
+    fetchAll(supabase, "maintenance_plans", "id, client_id, website_id, project_url, plan_type, laravel_type_id, laravel_maintenance_id"),
+    fetchAll(supabase, "service_lines", "id, client_id, website_id, lark_record_id, domain_linked, domain_from_description"),
+    fetchAll(supabase, "tickets", "id, client_id"),
+    fetchAll(supabase, "maintenance_types", "id, title"),
+  ]);
+
+  // 1. Laravel <-> Lark bridging. THE regression that mattered most: child
+  // Lark records used to never try their own domain, so a domain present in
+  // both systems resolved to two different clients. Was 4/308 correct
+  // (98.7% broken); is 289/304 now. Anything below 90% means the
+  // family-based resolution in sync-lark.mjs has regressed.
+  const laravelDomainToClients = new Map();
+  for (const p of plans) {
+    const d = normalizeDomain(p.project_url);
+    if (!d || !p.client_id) continue;
+    if (!laravelDomainToClients.has(d)) laravelDomainToClients.set(d, new Set());
+    laravelDomainToClients.get(d).add(p.client_id);
+  }
+  const larkDomainToClients = new Map();
+  for (const l of lines) {
+    const d = normalizeDomain(l.domain_linked ?? l.domain_from_description);
+    if (!d || !l.client_id) continue;
+    if (!larkDomainToClients.has(d)) larkDomainToClients.set(d, new Set());
+    larkDomainToClients.get(d).add(l.client_id);
+  }
+  let shared = 0;
+  let merged = 0;
+  const splitExamples = [];
+  for (const [domain, laravelClients] of laravelDomainToClients) {
+    const larkClients = larkDomainToClients.get(domain);
+    if (!larkClients) continue;
+    shared++;
+    const overlaps = [...laravelClients].some((c) => larkClients.has(c));
+    if (overlaps) merged++;
+    else if (splitExamples.length < 5) splitExamples.push(domain);
+  }
+  const mergeRate = shared ? merged / shared : 1;
+  check(
+    "Laravel<->Lark domains resolve to ONE client",
+    mergeRate >= 0.9,
+    `${merged}/${shared} shared domains merged (${(mergeRate * 100).toFixed(1)}%)${splitExamples.length ? `; still split e.g. ${splitExamples.join(", ")}` : ""}`
+  );
+
+  // 2. Orphaned clients — a client nothing points at is the fingerprint of
+  // the same bridging bug creating duplicates instead of merging.
+  const clientsWithData = new Set();
+  for (const p of plans) if (p.client_id) clientsWithData.add(p.client_id);
+  for (const l of lines) if (l.client_id) clientsWithData.add(l.client_id);
+  for (const t of ticketRows) if (t.client_id) clientsWithData.add(t.client_id);
+  const orphans = clients.filter((c) => !clientsWithData.has(c.id));
+  check(
+    "No orphaned clients (zero plans, service_lines and tickets)",
+    orphans.length <= 250,
+    `${orphans.length} orphaned of ${clients.length} clients`
+  );
+
+  // 3. Duplicate websites for one domain — two rows for the same real
+  // domain means the resolver failed to reuse an existing website.
+  const domainToWebsites = new Map();
+  for (const w of websites) {
+    const d = w.domain || normalizeDomain(w.primary_url);
+    if (!d) continue;
+    if (!domainToWebsites.has(d)) domainToWebsites.set(d, []);
+    domainToWebsites.get(d).push(w);
+  }
+  const dupeDomains = [...domainToWebsites.entries()].filter(([, ws]) => ws.length > 1);
+  check(
+    "No duplicate website rows for the same domain",
+    dupeDomains.length <= 25,
+    `${dupeDomains.length} domains with >1 website row${dupeDomains.length ? ` e.g. ${dupeDomains.slice(0, 3).map(([d]) => d).join(", ")}` : ""}`
+  );
+
+  // 4. plan_type text must agree with what laravel_type_id points at. The
+  // whole reason the FK exists: a Laravel-side rename must not leave the
+  // denormalized text saying something different from the real lookup.
+  const typeById = new Map(types.map((t) => [t.id, t.title]));
+  const mismatched = plans.filter(
+    (p) => p.laravel_type_id != null && typeById.has(p.laravel_type_id) && p.plan_type !== typeById.get(p.laravel_type_id)
+  );
+  check(
+    "plan_type text matches laravel_type_id's real title",
+    mismatched.length === 0,
+    `${mismatched.length} rows disagree with maintenance_types`
+  );
+
+  // 5. Every laravel_type_id resolves. The FK enforces this at write time,
+  // so a failure here means the FK was dropped or maintenance_types was
+  // emptied — worth catching explicitly rather than assuming.
+  const unresolvedTypes = plans.filter((p) => p.laravel_type_id != null && !typeById.has(p.laravel_type_id));
+  check(
+    "Every laravel_type_id resolves to a maintenance_types row",
+    unresolvedTypes.length === 0,
+    `${unresolvedTypes.length} unresolved of ${plans.length} plans`
+  );
+
+  // 6. Lark contact extraction. POC info lives on parent rows only; before
+  // that fix 2,144 of 2,155 Lark-linked clients had zero contacts.
+  const clientsWithContacts = new Set(contacts.map((c) => c.client_id));
+  const larkClients = new Set(lines.map((l) => l.client_id).filter(Boolean));
+  const larkWithoutContact = [...larkClients].filter((c) => !clientsWithContacts.has(c));
+  const contactRate = larkClients.size ? 1 - larkWithoutContact.length / larkClients.size : 1;
+  check(
+    "Lark-linked clients have contacts extracted from parent rows",
+    contactRate >= 0.5,
+    `${larkClients.size - larkWithoutContact.length}/${larkClients.size} have at least one contact (${(contactRate * 100).toFixed(1)}%)`
+  );
+
+  // 7. Duplicate contacts. contacts has no unique constraint to upsert
+  // against, so a sync that forgets to read-before-write doubles the table
+  // on its second run — happened for real on both the Laravel and Lark syncs.
+  const contactKeys = new Set();
+  let dupeContacts = 0;
+  for (const c of contacts) {
+    if (!c.email) continue;
+    const key = `${c.client_id}:${c.email.toLowerCase()}`;
+    if (contactKeys.has(key)) dupeContacts++;
+    else contactKeys.add(key);
+  }
+  check("No duplicate (client_id, email) contacts", dupeContacts === 0, `${dupeContacts} duplicates`);
+
+  // 8. Unique-key coverage — the real join keys back to each source system.
+  // A null here means a row was written outside the normal sync path.
+  // seed.sql contributes 1 maintenance_plan and 3 service_lines with no
+  // source-system id (they're fixtures for the eval suite, not synced
+  // records), so the thresholds allow for exactly those.
+  const plansMissingKey = plans.filter((p) => !p.laravel_maintenance_id).length;
+  const linesMissingKey = lines.filter((l) => !l.lark_record_id).length;
+  check(
+    "Source-system unique keys populated (seed fixtures excepted)",
+    plansMissingKey <= 1 && linesMissingKey <= 3,
+    `${plansMissingKey} plans without laravel_maintenance_id, ${linesMissingKey} service_lines without lark_record_id`
+  );
+
+  // 9. Client resolution rate. Rows that couldn't be attributed to any
+  // client are expected in small numbers (genuinely ambiguous source data,
+  // logged to the review files) but a jump means resolution broke.
+  const plansUnresolved = plans.filter((p) => !p.client_id).length;
+  const linesUnresolved = lines.filter((l) => !l.client_id).length;
+  check(
+    "Laravel/Lark rows resolve to a client",
+    plansUnresolved <= 50 && linesUnresolved <= 50,
+    `${plansUnresolved} maintenance_plans and ${linesUnresolved} service_lines unresolved`
+  );
+
+  // 10. Idempotency guard. Every website's stored primary_url must
+  // canonicalize back to the same value Postgres generated, and a website
+  // that carries a real domain must have a non-null one. A row whose
+  // lookup key and stored `domain` disagree is invisible to the next sync
+  // run's "does this already exist" check, so it gets created again on
+  // EVERY run — which is exactly what happened when Lark's "Domain Linked"
+  // held free text ("Will not renew anymore") and the key was taken from
+  // the description field instead. Silent, unbounded row growth otherwise.
+  const roundTripFailures = websites.filter((w) => (canonicalDomain(w.primary_url) ?? null) !== (w.domain ?? null));
+  check(
+    "websites.domain round-trips from primary_url (JS/SQL parity)",
+    roundTripFailures.length === 0,
+    `${roundTripFailures.length} rows where the sync's key and the stored domain disagree${
+      roundTripFailures.length ? ` e.g. ${JSON.stringify(roundTripFailures[0].primary_url)}` : ""
+    }`
+  );
+
+  const failed = checks.filter((c) => !c.ok);
+  return { passed: checks.length - failed.length, failed: failed.length, checks };
+}
+
+async function main() {
+  const env = loadEnvLocal();
+  const supabase = createClient(env.NEXT_PUBLIC_SUPABASE_URL, env.SUPABASE_SERVICE_ROLE_KEY, {
+    auth: { persistSession: false, autoRefreshToken: false },
+    global: { fetch: (url, init) => fetch(url, { ...init, cache: "no-store" }) },
+  });
+
+  console.log("Running post-sync integrity checks...\n");
+  const result = await verifySync(supabase);
+  console.log(`\n${result.passed} passed, ${result.failed} failed.`);
+  if (result.failed > 0) process.exit(1);
+}
+
+// Run main() only when executed directly, not when imported by a sync
+// script. Compare resolved file paths rather than string-building a file://
+// URL — on Windows, import.meta.url is file:///C:/... (three slashes, forward
+// slashes) while process.argv[1] is C:\...\ (backslashes), so naive string
+// comparison silently never matches and the script does nothing.
+if (process.argv[1] && fileURLToPath(import.meta.url) === resolve(process.argv[1])) {
+  main().catch((err) => {
+    console.error("VERIFY FAILED:", err);
+    process.exit(1);
+  });
+}

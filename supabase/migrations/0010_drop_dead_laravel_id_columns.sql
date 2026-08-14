@@ -1,0 +1,35 @@
+-- Verz Company Brain — 0010: drop the Laravel id columns that can never exist
+--
+-- `clients.laravel_client_id` and `websites.laravel_project_id` were written
+-- into 0001 from the original narrative design, before anyone had read
+-- Laravel's real schema. Both are 0% populated (0/3053 and 0/3583 on live
+-- data) and structurally always will be:
+--
+--   * Laravel has NO `clients` table at all — client identity is
+--     denormalized onto every `maintenances` row as client_name /
+--     client_email / client_mobile. There is no client id to store.
+--   * `maintenances` likewise has no project/website id column. Verified
+--     directly against the real schema: its only id columns are `id` (the
+--     maintenance record's own), `type`, `sales_id`, `pm_id` and
+--     `project_manager`.
+--
+-- Keeping them is actively harmful, not merely untidy: 0001's own comments
+-- and docs/DATA_MODEL.md both describe them as "the join keys back to
+-- Laravel", so any future code has every reason to trust and depend on
+-- them, and would silently match nothing. One route already did exactly
+-- that (app/api/integrations/laravel/sync — a push endpoint superseded by
+-- the pull-based scripts/sync-laravel.mjs, deleted in the same commit as
+-- this migration), and lib/brain/client360.ts had a lookup fallback that
+-- could never hit.
+--
+-- The REAL join key back to Laravel is
+-- `maintenance_plans.laravel_maintenance_id` — it exists on the source
+-- table, it is unique, and it is populated on 4,537 of 4,538 rows (the one
+-- exception is the seed.sql fixture). That column stays exactly as it is;
+-- maintenance-record grain is the only grain Laravel actually has.
+--
+-- No data is lost: both columns are entirely NULL. Reversible by re-adding
+-- the columns if Laravel ever grows a real clients table.
+
+alter table clients drop column laravel_client_id;
+alter table websites drop column laravel_project_id;

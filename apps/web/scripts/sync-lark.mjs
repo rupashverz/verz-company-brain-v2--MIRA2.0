@@ -33,6 +33,15 @@ import { readFileSync, unlinkSync, existsSync } from "node:fs";
 import { execFileSync } from "node:child_process";
 import { createClient } from "@supabase/supabase-js";
 import { writeAuditLog } from "./audit-log.mjs";
+import { verifySync } from "./sync-verify.mjs";
+import { canonicalDomain } from "./canonical-domain.mjs";
+
+// Written next to the app, not to process.cwd() — these files were
+// previously created wherever the script happened to be launched from, so
+// running from the repo root produced an untracked copy outside the
+// .gitignore rule that only covered apps/web/.
+const REVIEW_FILE = new URL("../sync-lark-review.json", import.meta.url);
+
 
 const BASE_TOKEN = "PObYbXjrPao8Pmsg2w1ldp8UgSe";
 const TABLE_ID = "tble3mRutryUkkRL";
@@ -59,17 +68,13 @@ function stripMarkdownLinks(raw) {
   return String(raw).replace(/\[([^\]]*)\]\([^)]*\)/g, "$1");
 }
 
-function normalizeUrl(raw) {
-  if (!raw) return null;
-  let s = stripMarkdownLinks(raw).trim().toLowerCase();
-  if (!s) return null;
-  if (!/^https?:\/\//.test(s)) s = "https://" + s;
-  try {
-    return new URL(s).hostname.replace(/^www\./, "");
-  } catch {
-    return s.replace(/^https?:\/\//, "").replace(/^www\./, "").replace(/\/$/, "");
-  }
-}
+// The shared helper, not a local normalizer — it is the exact twin of the
+// websites.domain generated column (it strips markdown itself, so Lark's
+// "[www.x.com](http://www.x.com)" export format is handled). Keys computed
+// here therefore always match what Postgres stored; a local variant that
+// drifted by one character would silently create duplicate clients for the
+// subset of rows where the two disagreed.
+const normalizeUrl = canonicalDomain;
 
 function normalizeName(raw) {
   if (!raw) return null;
@@ -265,12 +270,16 @@ async function main() {
 
   console.log("Reading current Supabase clients/websites...");
   const existingClients = await fetchAll(supabase, "clients", "id, name");
-  const existingWebsites = await fetchAll(supabase, "websites", "id, client_id, primary_url");
+  // `domain` is a generated canonical hostname (migration 0009) — prefer it
+  // over re-normalizing primary_url here, so the sync matches on exactly
+  // the same value the database and the search tool use. Falls back to
+  // local normalization only if the column is somehow absent.
+  const existingWebsites = await fetchAll(supabase, "websites", "id, client_id, primary_url, domain");
   console.log(`  ${existingClients.length} clients, ${existingWebsites.length} websites`);
 
   const websiteByUrl = new Map();
   for (const w of existingWebsites) {
-    const key = normalizeUrl(w.primary_url);
+    const key = w.domain || normalizeUrl(w.primary_url);
     if (key) websiteByUrl.set(key, w);
   }
   const clientsByName = new Map();
@@ -327,8 +336,16 @@ async function main() {
     const domainLinked = stripMarkdownLinks(row["Domain Linked"]);
     const domainFromDescMatch = description.match(/domain\s*(?:name)?\s*:\s*(\S+)/i);
     const domainFromDescription = domainFromDescMatch ? domainFromDescMatch[1] : null;
+    // urlKey and urlSource must come from the SAME field. "Domain Linked"
+    // sometimes holds free text rather than a domain (a real value: "Will
+    // not renew anymore"), in which case the key falls through to the
+    // description. Storing the other field's raw value as primary_url then
+    // produced a website whose generated `domain` was null while the lookup
+    // key was not — so the next run couldn't find it and created it again,
+    // every run, forever.
     const urlKey = normalizeUrl(domainLinked) ?? normalizeUrl(domainFromDescription);
-    recordInfo.set(recordId, { row, description, parentId, domainLinked, domainFromDescription, urlKey });
+    const urlSource = normalizeUrl(domainLinked) ? domainLinked : normalizeUrl(domainFromDescription) ? domainFromDescription : null;
+    recordInfo.set(recordId, { row, description, parentId, domainLinked, domainFromDescription, urlKey, urlSource });
 
     // A parentId that isn't in this fetch at all is a genuine gap in the
     // Lark source data (confirmed twice via the Lark API directly returning
@@ -364,6 +381,7 @@ async function main() {
       }
     }
 
+    let ambiguousName = false;
     if (!clientId && nameKey) {
       const candidates = clientsByName.get(nameKey) ?? [];
       const pendingMatch = newClients.get(nameKey);
@@ -372,12 +390,19 @@ async function main() {
         const match = pendingMatch ?? candidates[0];
         clientId = match.id ?? match.tempId;
       } else if (total > 1) {
+        ambiguousName = true;
         needsReview.push({ lark_record_id: rootId, reason: "ambiguous client_name match", description: rootDescription, candidate_count: total });
       }
     }
 
+    // `ambiguousName` guard: without it, a name flagged as ambiguous above
+    // falls straight into this block and gets a NEW client created under
+    // the same contested name — which makes the name more ambiguous next
+    // run, so the same families create another client again, compounding
+    // on every sync. The documented contract (this file's header) is that
+    // an ambiguous name is left for a human, never auto-resolved.
     const anyUrlKey = memberIds.map((id) => recordInfo.get(id).urlKey).find(Boolean);
-    if (!clientId && (nameKey || anyUrlKey)) {
+    if (!clientId && !ambiguousName && (nameKey || anyUrlKey)) {
       const key = nameKey ?? anyUrlKey;
       let pending = newClients.get(key);
       if (!pending) {
@@ -396,7 +421,7 @@ async function main() {
 
   for (const row of records) {
     const recordId = row.record_id;
-    const { description, parentId, domainLinked, domainFromDescription, urlKey } = recordInfo.get(recordId);
+    const { description, parentId, domainLinked, domainFromDescription, urlKey, urlSource } = recordInfo.get(recordId);
     const clientId = recordClientId.get(recordId) ?? null;
 
     if (clientId && !clientContacts.has(clientId)) {
@@ -416,7 +441,10 @@ async function main() {
     if (urlKey && clientId) {
       let pending = websiteByUrl.get(urlKey) ?? newWebsites.get(urlKey);
       if (!pending) {
-        pending = { tempId: `neww:${newWebsites.size}`, tempClientId: clientId, name: domainLinked || domainFromDescription, primary_url: domainLinked || domainFromDescription, status: "live" };
+        // primary_url MUST be urlSource — the field urlKey was derived
+        // from — so the generated `domain` column round-trips back to
+        // urlKey and the next run finds this row instead of recreating it.
+        pending = { tempId: `neww:${newWebsites.size}`, tempClientId: clientId, name: urlSource, primary_url: urlSource, status: "live" };
         newWebsites.set(urlKey, pending);
       }
       websiteId = pending.id ?? pending.tempId;
@@ -464,7 +492,7 @@ async function main() {
 
   if (dryRun) {
     const { writeFileSync } = await import("node:fs");
-    writeFileSync("sync-lark-review.json", JSON.stringify(needsReview, null, 2));
+    writeFileSync(REVIEW_FILE, JSON.stringify(needsReview, null, 2));
     console.log(`--dry-run: no writes made. Review queue written to sync-lark-review.json (${needsReview.length} rows)`);
     console.log("Sample new clients:", [...newClients.values()].slice(0, 5));
     console.log("Sample service_lines:", lineRows.slice(0, 3));
@@ -531,7 +559,7 @@ async function main() {
   }
 
   const { writeFileSync } = await import("node:fs");
-  writeFileSync("sync-lark-review.json", JSON.stringify(needsReview, null, 2));
+  writeFileSync(REVIEW_FILE, JSON.stringify(needsReview, null, 2));
 
   console.log("\nDone.");
   console.log(`  clients created: ${newClients.size}`);
@@ -555,6 +583,15 @@ async function main() {
       lineTypeCounts,
     },
   });
+
+  console.log("\nPost-sync integrity checks:");
+  const verdict = await verifySync(supabase);
+  console.log(`\n  ${verdict.passed} passed, ${verdict.failed} failed.`);
+  if (verdict.failed > 0) {
+    console.error("\n  WARNING: the sync completed but data integrity checks FAILED.");
+    console.error("  See scripts/sync-verify.mjs for what each check means and why it exists.");
+    process.exitCode = 1;
+  }
 }
 
 main().catch((err) => {

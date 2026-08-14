@@ -59,6 +59,48 @@ person's name across genuinely different real companies (the same issue as
 the Ace/Vic case flagged earlier, which is still on hold pending your
 decision on how to handle it).
 
+## You pushed back again, and again it was justified (2026-08-15)
+
+You asked why the plan type still looked like text, why so many clients had
+an empty Laravel ID, and told me to deep dive the whole database rather than
+just the one thing I'd fixed. Checking each properly:
+
+- **Plan type was already an ID** — it has a real ID column with a proper
+  database link to the type list, on all 4,538 records, and nothing
+  disagrees with it. What you were seeing is the readable text sitting next
+  to it. I've now made the ID authoritative when the AI reads a record too,
+  so a rename on the Laravel side can't leave a stale label behind.
+- **The empty Laravel client ID was worse than it looked, and is gone.** It
+  could never have been filled in: Laravel has no client table and no client
+  ID anywhere — client details are copied onto each maintenance record. The
+  column was 0% filled while our own docs called it "the join key to
+  Laravel", and two pieces of code were relying on it, including a leftover
+  data-receiving endpoint that also silently ignored its own write errors.
+  Removed all of it. The real link to Laravel (the maintenance record ID) is
+  filled in on 4,537 of 4,538 rows and was never affected.
+- **Website addresses were stored in every format at once** — with and
+  without `https://`, with and without `www.`, with and without a trailing
+  slash, 230 with broken link formatting from the Lark export, some holding
+  several addresses in one field, and some holding text that isn't an
+  address at all ("Mobile App", "Released Live app in App Store"). That's
+  the exact list you described people searching by. The database now works
+  out the clean domain itself for every record, so no piece of code can
+  forget to. It also correctly refuses to treat "Released Live app in App
+  Store" as a web address, which had been making two unrelated clients look
+  like they shared one.
+
+**Your point about the fixes sticking is now built in.** There's an
+automatic integrity check that runs at the end of every sync and fails
+loudly if any of these problems reappear — ten checks, one for each bug
+that actually happened. It looks at totals, not one hand-picked example,
+because that's precisely how the earlier problem hid from me.
+
+It earned its keep immediately: it caught three more real faults, including
+one where a single record was being silently recreated on **every single
+sync run**, forever. I also ran each sync twice and compared, which is the
+only honest way to prove "re-running is safe" — the second run now changes
+nothing at all, which was not true before today.
+
 ## What's actually running right now
 
 - **A real database** holding real data from three systems: 3,053 clients

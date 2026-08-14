@@ -33,6 +33,13 @@ import { readFileSync, writeFileSync } from "node:fs";
 import { createClient } from "@supabase/supabase-js";
 import { writeAuditLog } from "./audit-log.mjs";
 
+// Written next to the app, not to process.cwd() — these files were
+// previously created wherever the script happened to be launched from, so
+// running from the repo root produced an untracked copy outside the
+// .gitignore rule that only covered apps/web/.
+const REVIEW_FILE = new URL("../cleanup-needs-review.json", import.meta.url);
+
+
 function loadEnvLocal() {
   const envPath = new URL("../.env.local", import.meta.url);
   const env = {};
@@ -151,7 +158,7 @@ async function main() {
   console.log(`  safe to delete (fully duplicated elsewhere or empty): ${safeToDelete.length}`);
   console.log(`  needs review (has data not found under any other client): ${needsReview.length}`);
 
-  writeFileSync("cleanup-needs-review.json", JSON.stringify(needsReview, null, 2));
+  writeFileSync(REVIEW_FILE, JSON.stringify(needsReview, null, 2));
   console.log(`  needs-review list written to cleanup-needs-review.json`);
 
   if (dryRun) {

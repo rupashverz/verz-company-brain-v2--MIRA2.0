@@ -14,3 +14,9 @@ apps/web/sync-review.json
 apps/web/sync-lark-review.json
 apps/web/sync-freshdesk-review.json
 apps/web/cleanup-needs-review.json
+# Belt-and-braces: review files are now written script-relative (into
+# apps/web/) but ignore any stray root-level copies from older runs too.
+/sync-review.json
+/sync-lark-review.json
+/sync-freshdesk-review.json
+/cleanup-needs-review.json

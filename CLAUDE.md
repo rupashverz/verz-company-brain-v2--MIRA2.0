@@ -338,6 +338,90 @@ Lark's hosting/SSL, and both systems' contacts together.
   production base** once he provides it — one-line `BASE_TOKEN`/`TABLE_ID`
   change in `sync-lark.mjs`, not a rebuild.
 
+**Schema/logic audit after Rupash pushed back — 2026-08-15 afternoon, later:**
+He asked why `plan_type` still looked like text, why `clients.laravel_client_id`
+was null everywhere, and to "deep dive the database and do the fixing
+properly on all tables (not just this logic but all logic)". Checked every
+claim against the live DB rather than defending prior work. Findings:
+
+- **`plan_type` was already correct** — `laravel_type_id` is populated on
+  all 4,538 rows with a real FK to `maintenance_types` (0007/0008), and 0
+  rows disagree with the lookup. What he was seeing is the denormalized
+  `plan_type` text sitting alongside it. Made the ID genuinely
+  authoritative at READ time too: `client360.ts` now embeds
+  `maintenance_types(id, title)` and resolves `plan_type` from the join,
+  dropping the embedded object from the response so callers get one value,
+  not two that can disagree.
+- **`clients.laravel_client_id` / `websites.laravel_project_id` were
+  structurally impossible to populate, and are now dropped** (migration
+  0010). Verified against the real Laravel schema: `maintenances` has no
+  client id and no project id column — only `client_name`/`client_email`/
+  `client_mobile` — and Laravel has no `clients` table at all. Both columns
+  were 0% populated (0/3053, 0/3583) yet 0001's comments and
+  `docs/DATA_MODEL.md` both called them "the join keys back to Laravel", so
+  code had every reason to trust them. Two things already did:
+  `app/api/integrations/laravel/sync/route.ts` (a push endpoint from the
+  original scaffold, superseded by the pull-based script, upserting on
+  those columns, and silently swallowing every write error — **deleted**),
+  and a `client360.ts` lookup fallback that could never match. The real
+  Laravel join key is `maintenance_plans.laravel_maintenance_id`
+  (4,537/4,538 populated) and is untouched.
+- **`websites.primary_url` was stored in every format at once** — 230 rows
+  with literal markdown link syntax leaked from Lark's ndjson export
+  (`[www.x.com](http://www.x.com)`), 2,217 with a protocol, 782 with
+  `www.`, 1,985 with a trailing slash, some holding several urls in one
+  field, and some holding free text that is not a url at all ("Mobile App",
+  "All Multi9 projects", "Released Live app in App Store"). This is exactly
+  the permutation list Rupash described staff searching by. Fixed
+  structurally rather than in application code: `canonical_domain()` is now
+  an IMMUTABLE Postgres function and `websites.domain` a **generated
+  column** built on it (0009 → 0011 → 0012), so it cannot drift from
+  `primary_url` and no read path can forget to normalize. It returns NULL
+  for free text — important, because "Released Live app in App Store" used
+  to reduce to `released` and behave as a shared domain, false-matching two
+  unrelated clients. Search and both syncs now match on this column.
+
+**Sync integrity is now enforced in code, not by remembering
+(`apps/web/scripts/sync-verify.mjs`)** — Rupash's explicit ask: "these
+issues should not come [back] ... this should be in your code to check all
+these issues properly." Ten checks, each one existing because that exact
+bug actually happened; all three sync scripts call `verifySync()` at the
+end and exit non-zero on failure. It checks the aggregate, never a single
+example — the Laravel↔Lark bridging bug survived an earlier "verified with
+a real client" claim precisely because one working example proves nothing.
+It caught two real problems within minutes of being written, and a third
+(below) that had been silently recreating a row on every single run.
+
+**Idempotency was broken in three separate places, all found by running
+each sync twice and diffing — now proven and guarded:**
+- The JS normalizer and the SQL generated column disagreed on Laravel's
+  malformed `project_url` values (the JS used `new URL()`, which strips
+  embedded newlines and concatenates, where SQL cuts at the first one). A
+  supposedly no-op re-run created 6 clients and 16 websites.
+  `apps/web/scripts/canonical-domain.mjs` is now the single JS twin of the
+  SQL function, and `scripts/check-domain-parity.mjs` proves they agree on
+  every real row (3,599/3,599). **Change one, change the other, run that.**
+- Postgres `btrim()` trims spaces but NOT newlines, so two rows whose
+  `primary_url` began with a newline normalized to NULL in SQL and to a
+  real domain in JS. Fixed in 0012 with an explicit `^[[:space:]]+` strip.
+- The Lark sync derived its lookup key from one field and stored
+  `primary_url` from a different one, so when "Domain Linked" held free
+  text (real value: "Will not renew anymore") the created website's
+  generated domain was NULL while the key was not — invisible to the next
+  run, recreated every run, forever. Fixed by storing the field the key
+  actually came from. Now covered by verify check 10.
+- Both syncs had a latent compounding bug: an ambiguous client-name match
+  was flagged for review and then **fell through and created a new client
+  anyway** under the same contested name — making the name more ambiguous
+  next run, so it created another, every run. Contradicted both scripts'
+  own documented contract. Fixed with an `ambiguousName` guard in each.
+- Review JSON files were written relative to `process.cwd()`, so running a
+  sync from the repo root produced an untracked copy outside the
+  `.gitignore` rule that only covered `apps/web/`. Now script-relative.
+
+Both syncs verified genuinely idempotent afterwards: run A then run B, with
+B creating 0 clients, 0 websites, 0 contacts.
+
 **Not built:**
 - No live Dify or n8n instance whatsoever — no VPS, no Docker, nothing
   running. Zero, not "partial." Phase 4 work.
