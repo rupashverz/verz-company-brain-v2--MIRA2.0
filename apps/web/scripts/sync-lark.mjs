@@ -261,6 +261,16 @@ async function main() {
   const newClients = new Map();
   const newWebsites = new Map();
   const recordClientId = new Map(); // lark record_id -> resolved client id (temp or real)
+  // POC Name / Email Address / Contact No. are frequently only populated on
+  // the PARENT (company-header) record, empty on the child domain/hosting
+  // rows that actually matter operationally — confirmed against real data
+  // (Rupash flagged this, verified: KBL Healthcare's POC "Dr. Wang Yi" only
+  // lives on the parent row, both its child service_lines had null). Track
+  // the first non-empty POC info seen per resolved client — parent-first
+  // processing order means the parent's info wins by default, matching how
+  // the Laravel sync captures client_email — and turn it into a real
+  // contacts row rather than losing it.
+  const clientContacts = new Map();
   const needsReview = [];
   const lineTypeCounts = {};
   const lineRows = [];
@@ -321,6 +331,19 @@ async function main() {
     }
 
     recordClientId.set(recordId, clientId);
+
+    if (clientId && !clientContacts.has(clientId)) {
+      const pocName = row["POC Name"]?.trim() || null;
+      const emails = parseEmails(row["Email Address"]);
+      const phone = stripMarkdownLinks(row["Contact No."])?.trim() || null;
+      // contacts.full_name is NOT NULL — some POCs have only an email or
+      // phone with no name filled in, so fall back through what's
+      // available rather than pass null and fail the insert.
+      const fullName = pocName || (emails[0] ? emails[0].split("@")[0] : null) || phone || null;
+      if (fullName) {
+        clientContacts.set(clientId, { full_name: fullName, email: emails[0] ?? null, phone });
+      }
+    }
 
     let websiteId = null;
     if (urlKey && clientId) {
@@ -404,6 +427,29 @@ async function main() {
   }
   const resolveWebsiteId = (id) => (typeof id === "string" && id.startsWith("neww:") ? tempWebsiteIdToReal.get(id) : id);
 
+  // Contacts have no unique constraint to upsert against (same situation as
+  // the Laravel sync's contacts step) — read what already exists and dedupe
+  // on (client_id, identity), where identity falls back through
+  // email -> name -> phone since a Lark POC frequently has no email at all.
+  const existingContacts = await fetchAll(supabase, "contacts", "client_id, email, full_name, phone");
+  const existingContactKeys = new Set(
+    existingContacts.map((c) => `${c.client_id}:${(c.email || c.full_name || c.phone || "").toLowerCase()}`)
+  );
+  const contactsToInsert = [];
+  for (const [tempOrRealClientId, contact] of clientContacts) {
+    const clientId = resolveClientId(tempOrRealClientId);
+    if (!clientId) continue;
+    const identity = (contact.email || contact.full_name || contact.phone || "").toLowerCase();
+    if (!identity) continue;
+    const key = `${clientId}:${identity}`;
+    if (existingContactKeys.has(key)) continue;
+    contactsToInsert.push({ client_id: clientId, ...contact, role: "primary", is_primary: true });
+  }
+  for (let i = 0; i < contactsToInsert.length; i += INSERT_CHUNK) {
+    const { error } = await supabase.from("contacts").insert(contactsToInsert.slice(i, i + INSERT_CHUNK));
+    if (error) throw new Error(`inserting contacts chunk ${i}: ${error.message}`);
+  }
+
   let upserted = 0;
   for (let i = 0; i < lineRows.length; i += INSERT_CHUNK) {
     const chunk = lineRows.slice(i, i + INSERT_CHUNK).map(({ _tempClientId, _tempWebsiteId, ...line }) => ({
@@ -423,6 +469,7 @@ async function main() {
   console.log("\nDone.");
   console.log(`  clients created: ${newClients.size}`);
   console.log(`  websites created: ${newWebsites.size}`);
+  console.log(`  contacts created: ${contactsToInsert.length}`);
   console.log(`  service_lines upserted: ${upserted}`);
   console.log(`  rows flagged for review: ${needsReview.length} (see sync-lark-review.json)`);
   console.log(`  line type distribution:`, lineTypeCounts);
