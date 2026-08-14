@@ -193,7 +193,10 @@ if (token) {
   if (error) {
     bad("read lark_events", error.message);
   } else {
-    const isProbe = (id) => /^(selftest|timing|ackcheck|ackproof|rejected)/.test(id);
+    // Every prefix this script or its author has ever used to poke the endpoint.
+    // Miss one and a developer probe is counted as a working bot, which is the
+    // precise mistake this whole check exists to prevent.
+    const isProbe = (id) => /^(selftest|timing|ackcheck|ackproof|ackresult|dmtest|probe|rejected)/.test(id);
     const real = (data ?? []).filter((r) => !isProbe(r.event_id));
     const rejected = (data ?? []).filter((r) => r.status === "rejected");
 
