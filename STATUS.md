@@ -1,6 +1,6 @@
 # Where things stand — plain-language status
 
-Last updated: 2026-08-15 (late).
+Last updated: 2026-08-15 (end of day).
 
 Quick-read version. Technical detail is in [`CLAUDE.md`](CLAUDE.md), the
 milestone checklist in [`ROADMAP.md`](ROADMAP.md), and the rules the sync
@@ -176,11 +176,10 @@ the reason recorded.
 couldn't find Automations in the Lark UI. Possibly a plan limitation — not
 a blocker, since scheduled sync covers it.
 
-**5b. Add MIRA to a Lark group.** Everything else is done — the app is
-registered, the credentials are live, and the whole chain was tested against
-production. MIRA currently belongs to **zero chats**, and nothing on my side
-can add a bot to your chats. Put it in a group, @-mention it with a real
-question, and it will answer.
+**5b. MIRA — configuration is complete.** `npm run lark:doctor` passes every
+configuration check: credentials, published version, event subscription,
+all 20 scopes, and Base access as the app. The only outstanding item is that
+no real message has been sent through it yet.
 
 ---
 
@@ -201,6 +200,33 @@ month), two DNS records, and your server's IP added to cPanel → Remote
 MySQL. Everything that runs on it is already written and committed — one
 script installs and configures the lot. Instructions are in
 `infra/vps/README.md`.
+
+---
+
+---
+
+## Who can ask MIRA — worth knowing before you tell the team
+
+**Right now, anyone in your Lark tenant who can reach MIRA can ask it
+anything about any client** — contracts, prices, contacts, tickets. There is
+no per-person check. The bot verifies that a message genuinely came from
+Lark; it does not check *who* sent it.
+
+That is different from the web version, which is locked to
+`@verzdesign.com` sign-in.
+
+Nothing is exposed today, because the app's availability is whatever you set
+when you released it. But before this is announced internally, decide one of:
+
+- **Limit availability in Lark** — set the app's visibility to a specific
+  department or group at release. Console-side, takes a minute, no code.
+- **Have me add a real allowlist** — MIRA checks the sender against a list of
+  staff and declines anyone else. This also fixes attribution: every question
+  is currently logged as "anonymous", because the employee list holds one
+  placeholder row.
+
+I would do the first now and the second properly when you want the usage
+figures to mean something.
 
 ---
 

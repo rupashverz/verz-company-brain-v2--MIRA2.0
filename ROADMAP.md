@@ -22,7 +22,7 @@ Legend: ✅ done and verified · 🟡 partly done · ⬜ not started · ⏸ deli
 | **1 — Foundation** | 🟡 **~70%** | Database, auth, API, logging, permissions and data sync are live and verified. **Dify and n8n do not exist yet** — that is the gap. |
 | **2 — Maintenance Brain v1** | ✅ **Done** | All nine questions answer correctly against real data, 9/9 automated. |
 | **3 — Knowledge Brain** | ⬜ **Not started** | One fixture SOP only. Google Drive parked by Rupash; Lark Docs untouched. |
-| **4 — Lark AI (@-mention)** | 🟢 **~95%** | **MIRA is live.** App registered, credentials in Vercel, verified end to end against production 2026-08-15: warm ack 0.59-0.81s against Lark's 3s limit, duplicate delivery refused, forged token 401, messaging scopes confirmed live. Remaining: add MIRA to a Lark group and @-mention it — `GET /im/v1/chats` returns 0 chats. See docs/MIRA_SETUP.md |
+| **4 — Lark AI (@-mention)** | 🟢 **~95%** | **MIRA is live and fully configured.** `npm run lark:doctor` passes every configuration check — credentials, published version, event subscription (`["接收消息"]`), all 20 scopes, Base access as the app. Warm ack 0.59-0.81s against Lark's 3s limit; duplicate delivery refused; forged token 401; acknowledges receipt with a 👀 reaction before answering. Remaining: a first real message, and **no per-user authorisation** — see Waiting on Rupash |
 | **5 — Freshdesk AI assistant** | ⬜ **Not started** | Ticket data is in and real-time; no AI analysis or draft replies. |
 | **6 — Human + AI support tiers** | ⬜ **Not started** | Risk tiers documented, never enforced. |
 | **7 — AI investigation agent** | ⬜ **Not started** | Needs Phase 3 and richer infrastructure data. |
@@ -51,7 +51,7 @@ and two Phase-1 components — Dify and n8n — were never stood up.
 | Read-only guarantee | ✅ | Verified in code; SELECT-only at the database grant |
 | **Dify** | 🟡 code ready / ⬜ not running | The piece that mattered is built and live: `POST /api/knowledge/retrieval` serves Dify's External Knowledge contract from Supabase, so Verz's SOPs are never copied into Dify. Verified in production. Standing Dify itself up needs the server |
 | **n8n** | 🟡 code ready / ⬜ not running | Three workflows rewritten against the real schema (the originals queried tables deleted in migration 0005 and an endpoint deleted in 0010). Every query and every Code node run against live data. `infra/vps/` holds the full stack. Needs the server |
-| **Scheduled syncing** | 🟡 Freshdesk only, Laravel ready | GitHub Actions runs Freshdesk nightly at 02:00 SGT — verified green, 1,356 tickets, 15/15 checks. **Laravel cannot run there**: its MySQL only accepts whitelisted IPs and runners get a fresh one each time (real error: "Host '64.236.134.56' is not allowed"). **Lark cannot run anywhere**: `sync-lark.mjs` shells out to `lark-cli`, which authenticates as a user through interactive OAuth and caches the token in an OS keychain — a container has neither, so this needs the Base fetch rewritten against the app's `tenant_access_token`. Laravel's cron entry is written and waiting on the server |
+| **Scheduled syncing** | 🟡 **1 of 3 running** | GitHub Actions runs Freshdesk nightly at 02:00 SGT — verified green, 1,356 tickets, 15/15 checks. **Laravel cannot run there**: its MySQL only accepts whitelisted IPs and runners get a fresh one each time (real error: "Host '64.236.134.56' is not allowed"). **Lark is now schedulable too** — it runs `--as bot` under MIRA's credentials rather than a personal keychain token (needed `base:record:read` plus MIRA added as a Base collaborator; verified by a bot-identity dry run returning 6,211 records, 0 new clients, 0 new websites). Both Laravel and Lark have live cron entries in `infra/vps/crontab.example` and are waiting only on the droplet |
 
 ## Phase 2 — Maintenance Brain v1 ✅
 
@@ -99,7 +99,7 @@ against real client data.
 |---|---|---|
 | Webhook route | ✅ | `/api/integrations/lark/webhook` handles the verification handshake and forwards to `/api/brain/ask` |
 | Lark app registered + published | ⬜ **Rupash** | No app exists — the credentials in `.env.local` are literally `FILL_ME`. Placeholders were briefly pushed to production and removed: a guessable verification token would let anyone make the bot speak |
-| Bot identity for Base access | 🟡 one scope away | Probed 2026-08-15: `--as bot` authenticates fine and fails only on the missing `base:record:read` scope. Applying it + releasing a version is what moves the renewals sync off Rupash's personal login and onto the schedule |
+| Bot identity for Base access | ✅ | `base:record:read` granted and MIRA added as a Base collaborator (Lark gates the document separately from the scope — the error went 99991672 → 91403 → ok). The renewals sync now runs as the app |
 | @-mention answering in chat | ✅ code | Replies in-thread, strips `@_user_1` placeholders, apologises in-chat on failure and logs why. Verified end-to-end locally — the only step that failed was the final Lark call, on placeholder credentials |
 | 3-second ack + async reply | ✅ | Fixed. Acks in **0.82s** measured, then answers via `waitUntil`. Duplicate delivery is blocked by `lark_events` (migration 0021) whose PRIMARY KEY is the event id — the insert IS the lock, so two concurrent retries cannot both answer |
 | `open_id` → employee mapping | ✅ code / 🟡 data | Now matches `employees.lark_user_id` instead of passing the id through as an email (which matched nobody and labelled every Lark question "anonymous"). `employees` has 1 row, so nobody is attributed yet |
@@ -183,7 +183,8 @@ then swap under any real Dify load, which is not a saving.
 2. **4 sister-company cases** — Kumon `id.`/`au.`, Solis `benelux.`/`swiss.`, 10 NUS departments, HCLI
 3. **2 ambiguous merges** — Dr. Mortgage vs OneStop; Emporio Team vs MultiNine
 4. **~163 flagged records** — 36 merge groups + ~127 leftovers
-5. **Lark app publishing** — tenant-admin approval, plus the `base:record:read` scope (which is the whole fix for the unschedulable renewals sync) and a released version
+5. ~~**Lark app publishing**~~ ✅ done — MIRA is published with all 20 scopes and the message event subscribed
+6. **Decide who may ask MIRA** — there is no per-user check today; anyone in the Lark tenant who can reach it gets full client data. Either limit the app's availability at release, or say the word and I will add a staff allowlist
 6. **A decision on writes** — Phases 5 and 8 involve writing *additive* things (a private note, a chat reply). Not source-of-truth edits, but not read-only either
 
 ## What I'm building next

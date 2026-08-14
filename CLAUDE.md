@@ -41,6 +41,38 @@ maintenance record, not a ticket's own fields. If Verz wants a hard rule of
 "never write anything anywhere", Phases 5 and 6 need rescoping — that's a
 business decision, not a technical constraint, and it hasn't been made yet.
 
+## MIRA is the assistant's name, and `npm run lark:doctor` is how you check it
+
+**MIRA** — *Maintenance Intelligence & Records Assistant, by Rupash Pratap*.
+App `cli_aaf5e328dc389ee6`. The name alone goes everywhere a person sees it;
+the expansion lives in the Lark app's Description field.
+
+**Before diagnosing anything Lark-related, run `npm run lark:doctor`.** Five
+layers fail independently and all five look identical from the chat — silence.
+It checks credentials, the published version, the event subscription, the
+scopes *on that version*, Base access, and whether any real message has
+arrived, and each failure names its own fix.
+
+Two things that cost hours and are baked into that script:
+
+- **Configuration lives on the VERSION, not the app.** A version snapshots
+  its scopes and events at release. Granting a scope and not re-releasing
+  leaves the live app on the old snapshot. This is how `events: []` survived
+  several rounds of "I approved it".
+- **The event subscription and the scopes are separate.** MIRA had all 20
+  scopes, a saved callback URL, and `events: []` — so Lark had nothing to
+  push, and nothing reached the endpoint at all. Neither accepted nor
+  rejected. Check `events` first.
+
+**KNOWN GAP: there is no per-user authorisation on the Lark side.** The
+webhook authenticates the *event* (Lark's verification token), never the
+*asker*. `sender_id` is used only for attribution against
+`employees.lark_user_id`, and that table holds one fixture row, so every Lark
+question is both anonymous and unrestricted. Anyone in the tenant who can
+reach MIRA gets full client data. The web UI is properly gated
+(`@verzdesign.com` via Supabase Auth); Lark is not. Don't describe MIRA as
+access-controlled until this is closed.
+
 ## READ THIS BEFORE TOUCHING ANY SYNC
 
 Two files carry the accumulated rules. Both exist because the mistake in
@@ -654,10 +686,13 @@ night).**
   it; see `infra/vps/README.md`. The under-appreciated reason it matters:
   the Laravel MySQL host whitelists IPs, so a stable IP is the only way that
   sync ever runs unattended.
-- **The Lark sync cannot be scheduled anywhere**, VPS included.
-  `sync-lark.mjs` shells out to `npx lark-cli`, which authenticates as a
-  USER through interactive OAuth and caches the token in an OS keychain. A
-  container has neither. **CORRECTION to an earlier claim in this same file:
+- ~~The Lark sync cannot be scheduled anywhere~~ **RESOLVED 2026-08-15.** It
+  now passes `--as bot`, using MIRA's app credentials instead of a keychain
+  token. Needed `base:record:read` granted AND MIRA added as a collaborator
+  on the Base — Lark gates the document separately from the API scope, and
+  the error walked 99991672 → 91403 → ok as each was fixed. Bot-identity dry
+  run: 6,211 service_lines, 0 new clients, 0 new websites, identical to user
+  identity. Historical note on how it was diagnosed:
   this is NOT a rewrite.** lark-cli takes `--as bot`, and probing it against
   the production base returned `{"identity":"bot","code":99991672,
   "missing_scopes":["base:record:read"]}` — the request reached Lark's API
