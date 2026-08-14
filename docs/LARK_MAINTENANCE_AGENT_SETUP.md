@@ -1,0 +1,146 @@
+# Lark Maintenance Agent — what's built, and what you need to do
+
+The bot staff will @-mention to ask about clients, renewals and tickets.
+
+**The code is finished and deployed.** What's missing is the Lark app itself
+— which only you can create, because it needs tenant-admin rights in your
+Lark org.
+
+---
+
+## The blocker, stated plainly
+
+`apps/web/.env.local` currently holds `FILL_ME` for the Lark credentials. No
+Lark app has ever been registered for this. I briefly pushed those
+placeholders to production, then removed them — a guessable verification
+token in production would let anyone POST a fake event and make the bot say
+things in your chats.
+
+So the endpoint currently answers **401 to everything**, deliberately. It
+will keep doing that until real credentials exist.
+
+---
+
+## What you need to do
+
+### 1. Create the app
+
+<https://open.larksuite.com/app> (the **larksuite.com** console — your tenant
+is `verzdesign.sg.larksuite.com`, which is Lark international. `feishu.cn` is
+the China product and its credentials will not work here.)
+
+Create a **Custom App**. Call it something staff will recognise —
+"Maintenance Agent" or "Verz Brain".
+
+### 2. Add the bot capability
+
+**Features → Bot → Enable.**
+
+### 3. Grant these scopes
+
+**Permissions & Scopes:**
+
+| Scope | Why |
+|---|---|
+| `im:message` | read the message that mentions the bot |
+| `im:message:send_as_bot` | reply in chat |
+| `im:chat:readonly` | resolve which chat a message came from |
+| `contact:user.base:readonly` | *optional* — map an asker to an employee |
+
+If you also want the renewals sheet read by the app rather than by my login,
+add `base:record:retrieve` and `base:table:read`. Not required for the chat
+bot; see the note at the bottom.
+
+### 4. Point events at the endpoint
+
+**Events & Callbacks → Event Subscription.**
+
+Request URL:
+```
+https://verz-company-brain.vercel.app/api/integrations/lark/webhook
+```
+
+Lark will immediately send a verification challenge. **It will fail** until
+step 5 — that's expected, since the endpoint doesn't yet know your token.
+
+Then subscribe to: **`im.message.receive_v1`** (Message received).
+
+### 5. Send me three values
+
+From **Credentials & Basic Info**:
+
+- **App ID**
+- **App Secret**
+- **Verification Token** (on the Events & Callbacks page)
+
+I'll put them into Vercel, redeploy, and you can re-run the URL verification
+— it will pass. If there's an **Encrypt Key**, send that too and I'll wire
+decryption; leave it blank if you'd rather not.
+
+### 6. Release a version
+
+**Version Management & Release → Create version → submit for release.**
+
+Scope changes **do not take effect until a version is released.** This is the
+step most often missed, and the symptom is a confusing 403 on messaging when
+the scopes plainly look granted.
+
+### 7. Add the bot to a group and try it
+
+@-mention it and ask something real:
+
+- *"When does momentum.asia hosting expire?"*
+- *"What renewals expire in the next 30 days?"*
+- *"Tell me everything about Sree Narayana Mission before I call them."*
+
+---
+
+## What happens when a question arrives
+
+1. The verification token is checked in constant time; anything else gets 401.
+2. The event is **claimed by inserting its id** into `lark_events`. That
+   insert is the lock — a duplicate delivery loses the race and stops.
+3. **Lark gets its 200 in well under a second** (measured: 0.82s).
+4. Only *then* does the question get answered, and the reply is posted back
+   **in-thread**.
+5. The row records the question, the outcome, and any error.
+
+### Why acking first mattered
+
+Lark retries if it doesn't get a 200 within **3 seconds**. A real question
+takes **20–40 seconds** — several database lookups plus model time. The
+previous version waited for the whole answer before responding, so it was
+*guaranteed* to be retried, and every question would have been answered two
+or three times in the chat.
+
+Fixing the timeout alone wouldn't have been enough, because Lark can
+redeliver anyway. The `lark_events` primary key is the actual guarantee.
+
+---
+
+## Already handled
+
+- **@-mention noise** — Lark sends `@_user_1 when does abc.com expire?`. Left
+  in, the search would hunt for a client called "@_user_1". It's stripped.
+- **In-thread replies** — after 30 seconds the chat has moved on; an
+  un-threaded answer reads as a non-sequitur.
+- **Failures speak** — if something breaks, the bot apologises in-thread
+  rather than leaving the person on silence, and the reason is logged.
+- **Attribution** — Lark identifies people by `open_id`, not email. The
+  original code passed that id through *as* an email, which matches nobody
+  and labels every Lark question "anonymous". It now matches
+  `employees.lark_user_id`, and an unmatched asker stays honestly anonymous.
+
+## Known gap
+
+`employees` has **one row**, so nobody will be attributed yet. Populating it
+with the team's `lark_user_id` is a small job worth doing once the bot is
+live and you can see who's asking.
+
+## Separately: the bot and the renewals Base
+
+The sync currently reads Lark under **my login**, not the app's identity,
+because the bot has never had `base:*` scopes. That works but isn't ideal
+long-term — it ties a scheduled sync to one person's account. Granting the
+Base scopes in step 3 lets that move to the app. Not urgent, and not needed
+for the chat bot.

@@ -22,7 +22,7 @@ Legend: ✅ done and verified · 🟡 partly done · ⬜ not started · ⏸ deli
 | **1 — Foundation** | 🟡 **~70%** | Database, auth, API, logging, permissions and data sync are live and verified. **Dify and n8n do not exist yet** — that is the gap. |
 | **2 — Maintenance Brain v1** | ✅ **Done** | All nine questions answer correctly against real data, 9/9 automated. |
 | **3 — Knowledge Brain** | ⬜ **Not started** | One fixture SOP only. Google Drive parked by Rupash; Lark Docs untouched. |
-| **4 — Lark AI (@-mention)** | 🟡 **~30%** | Webhook route exists; **no Lark app published**, bot identity unproven. |
+| **4 — Lark AI (@-mention)** | 🟡 **~70%** | Code complete and deployed: acks in 0.82s, dedupes, replies in-thread. **Blocked on Rupash creating the Lark app** — see docs/LARK_MAINTENANCE_AGENT_SETUP.md |
 | **5 — Freshdesk AI assistant** | ⬜ **Not started** | Ticket data is in and real-time; no AI analysis or draft replies. |
 | **6 — Human + AI support tiers** | ⬜ **Not started** | Risk tiers documented, never enforced. |
 | **7 — AI investigation agent** | ⬜ **Not started** | Needs Phase 3 and richer infrastructure data. |
@@ -98,11 +98,11 @@ against real client data.
 | Item | Status | Notes |
 |---|---|---|
 | Webhook route | ✅ | `/api/integrations/lark/webhook` handles the verification handshake and forwards to `/api/brain/ask` |
-| Lark app registered + published | ⬜ | **Not done** — needs tenant-admin approval |
+| Lark app registered + published | ⬜ **Rupash** | No app exists — the credentials in `.env.local` are literally `FILL_ME`. Placeholders were briefly pushed to production and removed: a guessable verification token would let anyone make the bot speak |
 | Bot identity for Base access | ⬜ | Still missing `base:*` scopes, which is why the sync runs under Rupash's user identity |
-| @-mention answering in chat | ⬜ | Route exists; nothing wired to a live bot |
-| 3-second ack + async reply | ⬜ | Lark retries without a 200 in 3s; the current route waits for the full answer and **will double-fire** |
-| `open_id`/`union_id` → employee mapping | ⬜ | Currently passes `union_id` through as an email, which is wrong |
+| @-mention answering in chat | ✅ code | Replies in-thread, strips `@_user_1` placeholders, apologises in-chat on failure and logs why. Verified end-to-end locally — the only step that failed was the final Lark call, on placeholder credentials |
+| 3-second ack + async reply | ✅ | Fixed. Acks in **0.82s** measured, then answers via `waitUntil`. Duplicate delivery is blocked by `lark_events` (migration 0021) whose PRIMARY KEY is the event id — the insert IS the lock, so two concurrent retries cannot both answer |
+| `open_id` → employee mapping | ✅ code / 🟡 data | Now matches `employees.lark_user_id` instead of passing the id through as an email (which matched nobody and labelled every Lark question "anonymous"). `employees` has 1 row, so nobody is attributed yet |
 | Lark Base real-time push | 🟡 | Endpoint built and tested; Rupash couldn't find Automations in the UI (possible plan limit). Not a blocker |
 
 ## Phase 5 — Freshdesk AI assistant ⬜
