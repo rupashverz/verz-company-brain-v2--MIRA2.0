@@ -64,11 +64,45 @@ function cleanQuestion(text: string): string {
   return text.replace(/@_user_\d+/g, "").replace(/\s+/g, " ").trim();
 }
 
+/**
+ * Leave a trace when a delivery is refused.
+ *
+ * Everything below the token check writes to `lark_events`; everything above
+ * it used to write nothing at all. That made four completely different
+ * situations look identical — Lark never called, Lark called with a token we
+ * reject, Lark sent an encrypted payload, or something posted garbage — and
+ * all four present to the user as "the bot said nothing". Diagnosing exactly
+ * that cost a round trip, so it is recorded now.
+ *
+ * Keyed on the MINUTE rather than on the request, deliberately: this runs
+ * before authentication, so it must not be a way for anyone who finds the URL
+ * to grow the table. A flood collapses to one row per minute per reason,
+ * because the second insert loses the same primary-key race that makes event
+ * dedupe work. Failures here are swallowed — a diagnostic that can break the
+ * endpoint is worse than no diagnostic.
+ */
+async function recordRejection(reason: string, detail?: string) {
+  try {
+    const minute = new Date().toISOString().slice(0, 16); // YYYY-MM-DDTHH:MM
+    await supabaseService()
+      .from("lark_events")
+      .insert({
+        event_id: `rejected:${reason}:${minute}`,
+        event_type: "rejected",
+        status: "rejected",
+        error: detail ? `${reason}: ${detail}`.slice(0, 500) : reason,
+      });
+  } catch {
+    /* diagnostics must never take the endpoint down */
+  }
+}
+
 export async function POST(req: NextRequest) {
   let body: LarkMessageEvent;
   try {
     body = (await req.json()) as LarkMessageEvent;
   } catch {
+    await recordRejection("unparseable_body");
     return NextResponse.json({ error: "Body must be JSON" }, { status: 400 });
   }
 
@@ -118,6 +152,23 @@ export async function POST(req: NextRequest) {
   const token = body.header?.token ?? body.token ?? "";
   const expectedToken = process.env.LARK_VERIFICATION_TOKEN;
   if (!expectedToken || !(await safeCompare(token, expectedToken))) {
+    // Distinguish the three ways this happens, because they need three
+    // different fixes and all of them look like silence from the chat.
+    //
+    // `encrypt` is the one worth calling out: if Encrypt Key is set in the
+    // Lark console, every payload arrives as {"encrypt":"<base64>"} — valid
+    // JSON, so it parses, but with no type and no header token. It would
+    // otherwise be indistinguishable from a forged request, and the fix
+    // (turn encryption off, or implement decryption) is nothing like the fix
+    // for a wrong token.
+    const reason = !expectedToken
+      ? "no_token_configured"
+      : (body as { encrypt?: string }).encrypt
+        ? "encrypted_payload"
+        : token
+          ? "bad_token"
+          : "no_token_in_request";
+    await recordRejection(reason, `event_type=${body.header?.event_type ?? body.type ?? "unknown"}`);
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
 
