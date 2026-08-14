@@ -3,6 +3,83 @@
 Confirmed 2026-08-14 against the live systems. This supersedes the guesses in
 `docs/DATA_MODEL.md`, which assumed everything came from Laravel.
 
+## Laravel: confirmed schema (database `seove573369_digitalverz_newdb`)
+
+Read directly from `INFORMATION_SCHEMA.COLUMNS`, not inferred from the UI.
+This invalidates a foundational assumption in `supabase/migrations/0001`.
+
+### There is no `clients` table
+
+Client identity is **denormalized onto every `maintenances` row**:
+`client_name`, `client_email`, `client_mobile` live there directly. There is no
+client id anywhere in this database for `clients.laravel_client_id` to
+reference.
+
+**Consequence:** the Brain cannot receive a pre-resolved client id from
+Laravel. It has to derive its own client identity, most plausibly by matching
+`client_email` across `maintenances` rows — which means near-duplicates
+(typos, a client with two email addresses, a rebrand) are something the sync
+must surface for review, not something it can silently auto-merge. `0001`'s
+`clients` table and its `laravel_client_id` column stay — nothing in Laravel
+populates the join column yet, so this is a sync-design problem, not a schema
+one — but the sync cannot assume Laravel hands over a stable id.
+
+### `maintenances` — the real shape, replacing 0001's `maintenance_plans` guess
+
+`0001`'s `maintenance_plans` (`plan_tier`, `status`, `started_at`/`expires_at`,
+`monthly_ticket_allowance`) does not match. The real table:
+
+| Column | Type | Note |
+|---|---|---|
+| `type` | bigint, FK → `maintenance_types` | Source of "WP Maintenance (Basic)" style names |
+| `project_name`, `project_url` | text | |
+| `start_date`, `end_date` | timestamp | `end_date` is the real expiry date |
+| `man_hours`, `total_man_hours`, `used_man_hours`, `bal_man_hours` | double | Confirms the credit unit is man-hours |
+| `sales_id`, `pm_name`, `pm_id`, `project_manager` | | |
+| `client_name`, `client_email`, `client_mobile` | | Denormalized, see above |
+| `before_expiry` | tinyint, NOT NULL | **A toggle, not a date** — almost certainly the "Expiry (30 Days Before)" switch |
+| `date_of_expiry` | tinyint, NOT NULL | **Also a toggle**, confusingly named — likely "Expiry (On Date)" |
+| `custom_expiry`, `clinet_email_toggle` (sic, typo preserved in the schema) | | Further alerting config |
+| `type_of_hosting`, `type_of_projects` | int | **No lookup table exists anywhere in this schema.** The mapping lives in Laravel's PHP code, not the database. Cannot resolve from SQL alone — need the Laravel enum/config source, or a `SELECT DISTINCT` cross-referenced against the UI's dropdown options |
+| `contract_value`, `maintenance_value`, `renewal_rate`, `renewal_rate_amount`, `cr_addon` | | |
+| `login_details`, `programmer_detail` | text | `programmer_detail` is the Designer/HTML/CMS free-text blob from the form |
+| `maintenance_history` | text | Partial ticket history with refs like `[#29462]` — Freshdesk is the full source, see below |
+| `remarks`, `status` | | |
+
+`maintenance_types` (`title`, `color`, `view_order`) is the lookup for `type`.
+
+### An email-reminder system already exists in Laravel too
+
+`maintenance_email_trigger` (per-record: `email_content`, `email_sent_manually`,
+`email_sent_cron`, `accepted`, `rejected`) and `maintenance_email_templates`
+(per-type config: `expiry_type`, `numberofdays`, `daysweekmonth`, `sendto`,
+`sendcc`) are a working, cron-driven renewal-email pipeline, separate from the
+one found in the Lark base. **Two existing reminder systems, not zero.**
+Phase 9 needs to understand both before adding a third that might disagree
+with either.
+
+### Not core to Maintenance Brain v1
+
+- `maintenances_bck01_10_2024`, `maintenances_bck30_05_24` — full historical
+  snapshots. Safe to ignore for live sync.
+- `users`, `roles`, `permissions`, `model_has_roles` — Spatie Laravel RBAC.
+  Good match for the Brain's `employees.role`.
+- `documents`, `category`, `services` and `surveys`, `survey_logs`, `stages` —
+  look like a separate subsystem: a document library plus a client
+  satisfaction survey tool. Potentially useful for client-360 context later,
+  not urgent now.
+
+### Open questions before writing the sync migration
+
+1. What do `type_of_hosting` and `type_of_projects` integer values map to?
+   Either the Laravel codebase's enum/config source, or
+   `SELECT DISTINCT type_of_hosting, type_of_projects FROM maintenances;`
+   cross-referenced against the UI's dropdown option lists.
+2. How should the Brain deduplicate client identity across `maintenances` rows
+   that share an email vs. rows that are the same real client with a typo'd or
+   different email? A flagged-for-review queue, same pattern as the
+   `service_lines` unmatched-rows queue, is the default unless told otherwise.
+
 | Data | Source | Authority |
 |---|---|---|
 | Maintenance contracts, clients, projects, PM/sales/designer assignment, man-hours | **Laravel** (`digital.verzdesign.com/maintenance-listing`) | System of record |
