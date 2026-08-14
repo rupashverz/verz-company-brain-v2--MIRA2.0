@@ -26,6 +26,7 @@
 import { readFileSync, writeFileSync } from "node:fs";
 import mysql from "mysql2/promise";
 import { createClient } from "@supabase/supabase-js";
+import { writeAuditLog } from "./audit-log.mjs";
 
 function loadEnvLocal() {
   const envPath = new URL("../.env.local", import.meta.url);
@@ -99,7 +100,7 @@ async function main() {
   });
 
   console.log("Reading maintenance_types lookup...");
-  const [typeRows] = await laravel.query("SELECT id, title FROM maintenance_types");
+  const [typeRows] = await laravel.query("SELECT id, title, color, view_order FROM maintenance_types");
   const typeById = new Map(typeRows.map((t) => [t.id, t.title]));
 
   console.log("Reading maintenances...");
@@ -280,6 +281,17 @@ async function main() {
     return;
   }
 
+  // maintenance_types: the local mirror table (0007) that
+  // maintenance_plans.laravel_type_id will get an FK against (0008), so
+  // Rupash's "rename-safe ID reference" request actually has something real
+  // to reference — upsert on the real primary key, always safe to re-run.
+  const { error: typesError } = await supabase.from("maintenance_types").upsert(
+    typeRows.map((t) => ({ id: t.id, title: t.title, color: t.color ?? null, view_order: t.view_order ?? null, synced_at: new Date().toISOString() })),
+    { onConflict: "id" }
+  );
+  if (typesError) throw new Error(`upserting maintenance_types: ${typesError.message}`);
+  console.log(`  maintenance_types: ${typeRows.length} synced`);
+
   // Insert new clients, then new websites (which reference client ids), in
   // chunks — both because a single .insert(array).select() return is
   // subject to the same 1000-row PostgREST cap as the read above, and
@@ -365,6 +377,21 @@ async function main() {
   console.log(`  contacts created: ${contactsToInsert.length}`);
   console.log(`  maintenance_plans upserted: ${upserted}`);
   console.log(`  rows flagged for review: ${needsReview.length} (see sync-review.json)`);
+
+  await writeAuditLog(supabase, {
+    actorType: "system",
+    actorId: "sync-laravel.mjs",
+    entityTable: "clients,websites,contacts,maintenance_types,maintenance_plans",
+    action: "update",
+    metadata: {
+      clientsCreated: newClients.size,
+      websitesCreated: newWebsites.size,
+      contactsCreated: contactsToInsert.length,
+      maintenanceTypesSynced: typeRows.length,
+      maintenancePlansUpserted: upserted,
+      flaggedForReview: needsReview.length,
+    },
+  });
 }
 
 main().catch((err) => {

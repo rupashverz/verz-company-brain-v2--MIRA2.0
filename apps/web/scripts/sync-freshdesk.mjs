@@ -36,6 +36,7 @@
 
 import { readFileSync, writeFileSync } from "node:fs";
 import { createClient } from "@supabase/supabase-js";
+import { writeAuditLog } from "./audit-log.mjs";
 
 const PER_PAGE = 100;
 const MAX_PAGES = 300; // Freshdesk's own hard cap on the list endpoint
@@ -269,6 +270,20 @@ async function main() {
       `  WARNING: this run hit Freshdesk's page cap and is INCOMPLETE — older tickets beyond ${tickets.length} were not fetched.`
     );
   }
+
+  await writeAuditLog(supabase, {
+    actorType: "system",
+    actorId: "sync-freshdesk.mjs",
+    entityTable: "tickets",
+    action: "update",
+    metadata: {
+      ticketsUpserted: upserted,
+      resolvedToClient: rows.length - needsReview.length,
+      unresolved: needsReview.length,
+      monthsBack,
+      truncated,
+    },
+  });
 }
 
 main().catch((err) => {

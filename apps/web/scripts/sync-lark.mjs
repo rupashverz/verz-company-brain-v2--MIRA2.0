@@ -32,6 +32,7 @@
 import { readFileSync, unlinkSync, existsSync } from "node:fs";
 import { execFileSync } from "node:child_process";
 import { createClient } from "@supabase/supabase-js";
+import { writeAuditLog } from "./audit-log.mjs";
 
 const BASE_TOKEN = "PObYbXjrPao8Pmsg2w1ldp8UgSe";
 const TABLE_ID = "tble3mRutryUkkRL";
@@ -473,6 +474,21 @@ async function main() {
   console.log(`  service_lines upserted: ${upserted}`);
   console.log(`  rows flagged for review: ${needsReview.length} (see sync-lark-review.json)`);
   console.log(`  line type distribution:`, lineTypeCounts);
+
+  await writeAuditLog(supabase, {
+    actorType: "system",
+    actorId: "sync-lark.mjs",
+    entityTable: "clients,websites,contacts,service_lines",
+    action: "update",
+    metadata: {
+      clientsCreated: newClients.size,
+      websitesCreated: newWebsites.size,
+      contactsCreated: contactsToInsert.length,
+      serviceLinesUpserted: upserted,
+      flaggedForReview: needsReview.length,
+      lineTypeCounts,
+    },
+  });
 }
 
 main().catch((err) => {
