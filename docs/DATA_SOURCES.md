@@ -60,14 +60,55 @@ with either.
 
 ### Not core to Maintenance Brain v1
 
-- `maintenances_bck01_10_2024`, `maintenances_bck30_05_24` — full historical
-  snapshots. Safe to ignore for live sync.
-- `users`, `roles`, `permissions`, `model_has_roles` — Spatie Laravel RBAC.
-  Good match for the Brain's `employees.role`.
-- `documents`, `category`, `services` and `surveys`, `survey_logs`, `stages` —
-  look like a separate subsystem: a document library plus a client
-  satisfaction survey tool. Potentially useful for client-360 context later,
-  not urgent now.
+- `maintenances_bck01_10_2024`, `maintenances_bck30_05_24`, `users_bck01_10_2024`
+  — full historical snapshots. Safe to ignore for live sync.
+- `users`, `roles`, `permissions`, `model_has_roles`, `model_has_permissions`,
+  `role_has_permissions`, `modules` — full Spatie Laravel RBAC for staff
+  (email, `role_id`, `status`, `login_at`). Good match for the Brain's
+  `employees.role` later. **Separate from this**, `admins` is a second, simpler
+  login table (name/email/password only, no roles) — looks like a legacy or
+  superadmin path that predates the RBAC system. Don't conflate the two when
+  syncing staff identity.
+- `documents` (`category_id`, `services_id`, `upload_type` 1=file/2=link),
+  `category`, `services` and `surveys`, `survey_logs`, `stages` — a document
+  library plus a client satisfaction survey tool, both denormalized on
+  `client_name`/`client_email` free text exactly like `maintenances` (no
+  `clients` table anywhere in this database, confirmed — it's the same pattern
+  everywhere, not specific to maintenance). Potentially useful for client-360
+  context later, not urgent now.
+- `project_logs` — IP/session view-tracking on `documents`, analytics only.
+- `configurations` — flat key/value settings table, Laravel-internal.
+- `telescope_entries`, `telescope_entries_tags`, `telescope_monitoring` —
+  Laravel Telescope debug tool tables. Dev-only, not a data source.
+
+### Full schema confirmed 2026-08-14 — all 33 tables, structure only
+
+Extracted every `CREATE TABLE` statement (schema, zero data rows — the full
+dump has real plaintext client credentials in `activity_log` and must never be
+read broadly) into a local-only `schema_only.sql` and read it end to end. The
+sections above already captured everything that changes the Brain's design;
+this closes out the remaining detail on the two reminder-system tables, since
+Phase 9 explicitly needs to not collide with them:
+
+**`maintenance_email_templates`** (the rule engine, one row per
+type × expiry stage): `type` (FK `maintenance_types`), `expiry_type` int,
+`numberofdays` int, `daysweekmonth` varchar, `email_type` int, `subject`,
+`content`, `sendto`, `sendcc`. **`expiry_type` and `email_type` are int codes
+with no lookup table anywhere in the schema** — the same class of problem as
+`type_of_hosting`/`type_of_projects`, needs the Laravel PHP source, not a
+guess.
+
+**`maientance_email_trigger`** (sic, typo preserved as the real table name —
+the execution log, one row per send): `maientance_id` (FK `maintenances`),
+`email_content`, `email_sent_manually` int, `email_sent_cron` int (confirms
+this is genuinely cron-driven, not just manually triggered),
+`client_signature`, `cctoemail`, `sales_email`, `pdf_name`, `accepted` int,
+`rejected` int, `designation`. **This is more than a reminder email** — the
+`pdf_name` + `client_signature` + `accepted`/`rejected` columns describe a
+renewal quote/PDF generation and client e-signature acceptance flow, not just
+an alert. Any Phase 9 proactive-renewal work needs to know this exists before
+designing an AI action here, or it risks sending a second, competing
+acceptance flow alongside a working one.
 
 ### `maintenance_types` — the real lookup, confirmed 2026-08-14
 

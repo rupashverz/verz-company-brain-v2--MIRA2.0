@@ -114,6 +114,16 @@ end to end.
 - `0004_rls_policies.sql` — its RLS array is kept in sync with what actually
   exists; `service_lines` gets its own RLS block inside `0005` since it
   postdates `0004`.
+- **Full Laravel database exported and its schema fully read**, 2026-08-14 —
+  Rupash provided a full `mysqldump` (42MB, local-only at
+  `C:\Claude\AI Transformation\seove573369_digitalverz_newdb.sql`, contains
+  real plaintext client credentials in `activity_log` — **never commit it,
+  never read/grep it broadly, schema-only extraction (`schema_only.sql`,
+  local-only) is the safe way to inspect it**). All 33 tables' structure
+  reviewed. Confirms every correction already made above and adds no new
+  schema change — see `docs/DATA_SOURCES.md` "Full schema confirmed" for the
+  remaining detail (mainly: the Laravel reminder system is more than an
+  alert, it includes a PDF quote + e-signature acceptance flow).
 
 **Provider-neutral LLM layer, built but not yet wired into the reasoner:**
 - `apps/web/lib/brain/llm/` — `LlmProvider` interface plus a working
@@ -151,11 +161,22 @@ end to end.
 - No AI actions (Phase 8) — unchanged from before.
 
 **Open questions, not blocking, don't guess at them:**
-- What drives the reminder-tracking fields in both systems — the Lark base's
-  `1 Month Before`/`R1 Done`/etc. and Laravel's `maintenance_email_trigger` +
-  `maintenance_email_templates`. Two existing systems now; understand both
-  before Phase 9 adds a third that might disagree with either.
-- `type_of_hosting`/`type_of_projects` integer mapping (see above).
+- The Laravel reminder system's **structure** is now understood (confirmed
+  2026-08-14 against the full schema, all 33 tables —
+  `docs/DATA_SOURCES.md` "Full schema confirmed"): `maintenance_email_templates`
+  is the rule engine (type × expiry stage → subject/content/recipients/cadence),
+  `maientance_email_trigger` is the per-send execution log, and it's genuinely
+  more than an alert — `pdf_name` + `client_signature` +
+  `accepted`/`rejected` describe a renewal quote/PDF + e-signature acceptance
+  flow. **Still open:** what actually fires it (Laravel's cron schedule isn't
+  visible from the database, only from PHP source) and the same question for
+  the Lark base's `1 Month Before`/`R1 Done`/etc. fields (Lark Automation,
+  external script, or manual — not yet checked). Understand both trigger
+  mechanisms before Phase 9 adds a third that might disagree with either.
+- `type_of_hosting`/`type_of_projects` integer mapping — confirmed
+  unmappable from the database (see above). Same problem now confirmed for
+  two more columns: `maintenance_email_templates.expiry_type` and `.email_type`.
+  All four need the Laravel PHP source, not a guess.
 - Client dedup policy when `websites.primary_url` matching still finds
   near-duplicates.
 
