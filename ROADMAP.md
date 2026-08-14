@@ -24,7 +24,7 @@ Last updated: 2026-08-15 (morning).
 | Real Laravel data sync | ✅ Done | Direct read-only MySQL, not a push endpoint — see below |
 | Real Lark data sync | ✅ Done (test base) | 6,211 records synced — see below. Production base swap still pending, one-line config change once given |
 | Real Freshdesk data sync | ✅ Done | 14,991 tickets (12-month backfill), 76% resolved to a client — see below. Real-time path also fixed (webhook route no longer assumes a nonexistent custom field) |
-| Google Drive knowledge ingestion | ⬜ Not started | |
+| Google Drive knowledge ingestion | ⬜ KIV | Rupash's call, 2026-08-15 — not much content there yet, he'll handle it himself later. Not a technical blocker, deliberately parked |
 | Xero integration (read-only) | ⬜ Not started | |
 
 ## Maintenance Brain — discovery & schema
@@ -48,7 +48,7 @@ Last updated: 2026-08-15 (morning).
 | Formal eval suite (9 v1 questions) | ⬜ Not started | So far only manually spot-tested |
 | Lark renewals sync | ✅ Done | 2,134 clients / 1,032 websites / 6,211 service_lines synced from the (test) base. `apps/web/scripts/sync-lark.mjs`, re-runnable, confirmed idempotent. Spot-checked a client with data merged from *both* Laravel and Lark — reasoner correctly synthesized 7 maintenance plans + 5 service lines into one answer and identified the client had churned |
 | Freshdesk ticket sync | ✅ Done | 14,991 tickets synced (12-month backfill), 11,389 (76%) resolved to a client via domain matching (subject text + requester email, excluding Verz's own infra vendors). `apps/web/scripts/sync-freshdesk.mjs`. **Real-time live and verified**: two Freshdesk Automation Rules (Ticket Updates, Ticket Creation) active, tested with a real ticket created and updated via the Freshdesk API — confirmed Freshdesk itself triggered the webhook and the ticket landed correctly linked within seconds. System-auto-close can't be caught this way (Freshdesk's "System" event category only covers mail-delivery failures on this account) — not a real gap, since auto-close only follows a human resolution the Updates rule already caught |
-| Real knowledge base (Lark Docs + Google Drive SOPs) | ⬜ Not started | One fixture SOP exists for testing only — **next concrete build item** |
+| Real knowledge base (Lark Docs + Google Drive SOPs) | ⬜ KIV (Google Drive side) | One fixture SOP exists for testing only. Google Drive side deliberately parked — see Foundation table. Lark Docs untouched, not yet decided whether to pursue separately |
 | **All three data sources now feeding one client-360** | ✅ Verified | A real client with maintenance history (Laravel), service lines (Lark) and support tickets (Freshdesk) all merged correctly by the reasoner into one answer — the actual product of this whole program |
 
 ## Maintenance Brain — beyond v1
