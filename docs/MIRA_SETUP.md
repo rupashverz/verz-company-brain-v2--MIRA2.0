@@ -108,19 +108,45 @@ before they read either field.
 
 ### 3. Grant these scopes
 
-**Permissions & Scopes:**
+**Use this link — it opens the console with all of them pre-selected:**
+
+<https://open.larksuite.com/page/scope-apply?clientID=cli_aaf5e328dc389ee6&scopes=im%3Amessage.p2p_msg%3Areadonly%2Cim%3Amessage.group_at_msg%3Areadonly%2Cim%3Amessage%2Cim%3Amessage%3Asend_as_bot%2Cim%3Amessage.reactions%3Awrite_only%2Cbase%3Arecord%3Aread%2Capplication%3Aapplication%3Aself_manage>
+
+Lark generates these `scope-apply` URLs itself — its own permission errors
+return one. That is a far better instruction than a description of a menu,
+which is what the earlier version of this section was, and which did not
+match what Rupash actually saw on screen.
 
 | Scope | Why |
 |---|---|
-| `im:message` | read the message that mentions the bot |
+| **`im:message.p2p_msg:readonly`** | **receive direct messages — the one that was missing** |
+| `im:message.group_at_msg:readonly` | receive group messages that @-mention MIRA |
+| `im:message` | required alongside reactions |
 | `im:message:send_as_bot` | reply in chat |
-| `im:chat:readonly` | resolve which chat a message came from |
-| `contact:user.base:readonly` | *optional* — map an asker to an employee |
+| `im:message.reactions:write_only` | the 👀 acknowledgement on receipt |
+| `base:record:read` | renewals sync, off a personal login |
+| `application:application:self_manage` | lets the CLI read this app's own configuration |
 
-**Also tick `base:record:read`.** It is not needed for the chat bot, but it
-is the single thing standing between the renewals sync and running
-unattended — see the note at the bottom. One extra tick-box now saves a
-second approval round later.
+**The receive scope is the important one, and this doc previously got it
+wrong.** It listed `im:message` "to read the message that mentions the bot" —
+that is the send/reaction scope, not a receive scope. Confirmed against
+Lark's own event metadata:
+
+```
+$ lark-cli event schema im.message.receive_v1
+Required Scopes:
+  - im:message.p2p_msg:readonly
+Required Console Events (must be enabled in developer console):
+  - im.message.receive_v1
+```
+
+Without it Lark simply does not deliver the event. Nothing arrives, nothing
+errors, and the bot is silent in a way no amount of checking the endpoint can
+explain — which is exactly what happened.
+
+`application:application:self_manage` is there so this stops being guesswork:
+with it, `lark-cli --profile mira auth scopes` can read the app's real
+configuration instead of anyone reasoning from screenshots.
 
 ### 4. Point events at the endpoint
 
