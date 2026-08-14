@@ -51,7 +51,7 @@ and two Phase-1 components — Dify and n8n — were never stood up.
 | Read-only guarantee | ✅ | Verified in code; SELECT-only at the database grant |
 | **Dify** | ⬜ | **Nothing exists** — no VPS, no container. `ai/dify/` holds an unverified app template only |
 | **n8n** | ⬜ | **Nothing exists.** `automation/n8n/` holds workflow templates only |
-| **Scheduled syncing** | ⬜ | All syncs are manual; renewal data goes stale silently. Blocked on n8n or any scheduler |
+| **Scheduled syncing** | 🟡 Freshdesk only | GitHub Actions runs Freshdesk nightly at 02:00 SGT — verified green, 1,356 tickets, 15/15 checks. **Laravel cannot run there**: its MySQL only accepts whitelisted IPs and runners get a fresh one each time (real error: "Host '64.236.134.56' is not allowed"). **Lark cannot either**: it runs under a personal OAuth token. Both need the VPS / app scopes |
 
 ## Phase 2 — Maintenance Brain v1 ✅
 

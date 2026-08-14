@@ -8,6 +8,16 @@ All scripts live in `apps/web/scripts/` and are run with
 
 ---
 
+## Scheduled vs manual
+
+| Source | Automated? |
+|---|---|
+| **Freshdesk** | ✅ Nightly, 02:00 SGT — `.github/workflows/scheduled-sync.yml`. Also pushes in real time via Automation Rules |
+| **Laravel** | ❌ Manual. The MySQL server whitelists IPs and GitHub runners have dynamic ones — needs a machine with a stable IP (the VPS) |
+| **Lark** | ❌ Manual. `lark-cli` runs under a personal OAuth token that cannot be automated — needs the app granted `base:*` scopes |
+
+A green scheduled run means "Freshdesk is fresh", not "everything is fresh".
+
 ## Routine: refresh the data
 
 ```
