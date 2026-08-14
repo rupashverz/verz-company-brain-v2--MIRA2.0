@@ -11,56 +11,72 @@ those three live.
 
 ---
 
-## Sizing, and what the Alibaba free trial can actually carry
+## Sizing, and choosing where to run it
 
-Decided 2026-08-15: **Alibaba Cloud**, starting on the free trial and moving
-to a paid instance later.
+Nothing here is provider-specific — it is Ubuntu, Docker Compose and cron. Any
+of the options below runs it unchanged. What differs is only how big a box the
+free period gets you, and that decides whether **Dify** fits.
 
-The trial does not fit everything, and it is better to know which half is
-missing now than at the end of an install:
+**The number that decides everything: Dify's own README requires
+`CPU >= 2 Core, RAM >= 4 GiB`,** and that is a floor for a roughly nine-service
+stack, not a comfortable figure. Below it Dify does not start — it is not a
+question of being slow. n8n, Caddy and the syncs are far lighter and fit
+almost anywhere.
 
-| | Free trial (individual) | Dify's stated minimum |
-|---|---|---|
-| CPU | 1 core (12 months) or 2 cores (3 months) | **2 cores** |
-| RAM | **1 GB** (12 months) or **2 GB** (3 months) | **4 GiB** |
+So the free offers split into two kinds, and the distinction matters more than
+the headline number:
 
-Dify's own README requires `CPU >= 2 Core, RAM >= 4 GiB`, and that is a
-*minimum*, not a comfortable figure — its stack is roughly nine services. So
-**Dify cannot run on the free trial at all**, on either option. Not "will be
-slow": it will not come up.
+**Spec-locked trials** give you a fixed, small machine for a long time.
+Alibaba's individual ECS trial is 1 core / 1 GB for 12 months, or 2 core / 2 GB
+for 3 months. Both are **below Dify's minimum**, so this kind of trial can
+carry n8n and the syncs — the half that needs the fixed IP — but never Dify.
 
-What the free trial *can* carry is n8n, Caddy and the syncs, which is the half
-that unblocks the Laravel sync — and that half is where the fixed IP matters.
+**Credit-based trials** give you a budget and let you size the machine
+yourself, which is the only way to run Dify for free:
 
-**So: two stages.**
+| | Credit | Window | Singapore | 8 GB box fits? |
+|---|---|---|---|---|
+| **DigitalOcean** | $200 | 60 days | SGP1 | Yes — $48/mo droplet, ~$96 for the window |
+| **Google Cloud** | $300 | 90 days | asia-southeast1 | Yes, with the longest runway |
+| **Vultr** | up to $300 | 30 days | Singapore | Yes, but only a month |
+| **Linode** | $100 | 60 days | Singapore | Tight at 8 GB; fine at 4 GB |
 
-**Stage 1 — free trial, 1 core / 1 GB, 12 months, Singapore region.** Runs
-Caddy + n8n + the scheduled syncs. 1 GB is genuinely tight for n8n (Node) plus
-Postgres plus a sync container that briefly loads several thousand rows, so
-`bootstrap.sh` adds a 2 GB swap file automatically on any box under 2 GB. Take
-the 12-month option rather than the 3-month one: a bigger box for 3 months
-buys nothing here, because it still cannot run Dify.
+**Recommended: DigitalOcean.** 60 days is enough to get Dify genuinely
+evaluated rather than merely installed, an 8 GB droplet costs well under the
+credit, the Singapore region is one dropdown, and a droplet's public IP is
+stable for its lifetime — no separate reserved-IP resource to remember, which
+matters because that IP is what goes in the cPanel whitelist. Everything in
+this directory assumes exactly this shape: Ubuntu 24.04 + Docker + ufw.
 
-**Stage 2 — paid instance, 4 vCPU / 8 GB, when you add Dify.** `ecs.g7.large`
-(2C/8G) is the realistic floor; 4C/8G is comfortable. Everything in this
-directory works unchanged on the bigger box.
+**Google Cloud** if the longest free window matters more than simplicity: $300
+over 90 days, same Singapore region. The cost is setup — VPC firewall rules,
+and a static external IP is a separate resource you must reserve or the
+address changes on stop/start.
 
-**Two Alibaba-specific things to get right at creation time, both hard to
-change afterwards:**
+Whichever you pick, size it **4 vCPU / 8 GB**. 4 GB technically clears Dify's
+minimum and then leaves nothing for n8n, Postgres and a sync container that
+briefly loads several thousand rows.
 
-- **Region: Singapore.** The trial's region is fixed when you claim it and
-  cannot be changed later. Singapore also puts it next to Supabase.
-- **Bind an Elastic IP (EIP), don't rely on the auto-assigned public IP.**
-  The whole point of this server is an address you can whitelist in cPanel.
-  An EIP is a resource you own and keep; an auto-assigned public IP is
-  attached to the instance's lifecycle. If the address changes, the Laravel
-  sync starts failing exactly the way it did on GitHub's runners, and the
-  error will look like a database problem rather than a networking one.
+**If you deliberately start small** — a 1 GB box for n8n and the syncs, adding
+Dify later — that works too, and `bootstrap.sh` creates a 2 GB swapfile
+automatically on anything under 2 GB. Without it the 02:15 sync spike triggers
+the OOM killer, which tends to kill n8n rather than the sync that caused the
+spike, so the symptom appears hours later as "the digest stopped posting".
 
-**Eligibility note:** the ECS trial is for accounts that have never bought
-ECS or a Simple Application Server. If Verz has an existing Alibaba account
-that has, the trial will not apply to it — a fresh account or a paid instance
-is the fallback.
+### Two things to get right at creation time, on any provider
+
+- **Region: Singapore.** Next to Supabase, and on a spec-locked trial the
+  region is usually fixed when you claim it.
+- **A stable public IP.** This is the entire reason the box exists. On
+  DigitalOcean the droplet's IP qualifies; on Google Cloud and Alibaba you
+  must reserve a static IP / bind an Elastic IP explicitly. If the address
+  changes, the Laravel sync starts failing exactly as it did on GitHub's
+  runners, and the error reads as a database problem rather than a
+  networking one.
+
+**Migrating later is cheap** — clone the repo, fill in two env files, run
+`bootstrap.sh`. The one thing that must follow you is the whitelisted IP, so
+update cPanel → Remote MySQL when you move.
 
 **Two DNS records**, both A records pointing at the server's IP, created
 **before** the first `docker compose up`:
