@@ -102,7 +102,12 @@ export const brainTools: LlmToolDef[] = [
         },
         max_remaining_hours: {
           type: "number",
-          description: "Optional: only contracts with at most this many man-hours left — finds clients about to run out.",
+          description: "Optional: only contracts with at most this many service-credit hours left — finds clients about to run out.",
+        },
+        credit_type: {
+          type: "string",
+          description:
+            "Optional: 'paid' for credits the client bought as a Service Credits (SC/CSC) record, 'free' for the hours included in a maintenance package. Use this rather than filtering on plan names — the plan called 'Website Maintenance (Free)' is unrelated to free credits.",
         },
       },
       required: ["days_ahead"],
@@ -407,6 +412,15 @@ export async function executeBrainTool(
         .lte("days_until_end", hi)
         .order("days_until_end", { ascending: true })
         .limit(100);
+
+      // 'paid' vs 'free' comes from the record's type, never from the plan
+      // name — "Website Maintenance (Free)" is a plan called Free and has
+      // nothing to do with free service credits. Filtering here means the
+      // reasoner cannot get that wrong by pattern-matching a title.
+      if (args.credit_type != null) {
+        const ct = String(args.credit_type).toLowerCase();
+        if (ct === "paid" || ct === "free") q = q.eq("credit_type", ct);
+      }
 
       if (args.max_remaining_hours != null) {
         q = q.lte("bal_man_hours", Number(args.max_remaining_hours));
