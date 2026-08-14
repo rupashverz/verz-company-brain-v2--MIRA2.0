@@ -1,3 +1,7 @@
+# LOCAL DEVELOPMENT ONLY. The real deployment is infra/vps/ — that is the
+# stack with TLS, the scheduled syncs, and the reasons each piece exists.
+# This file is for running n8n on your own machine to poke at a workflow.
+#
 # Local development stack for Verz Company Brain.
 #
 # This gives you self-hosted n8n + a local Postgres with pgvector on your

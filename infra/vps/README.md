@@ -1,0 +1,183 @@
+# The VPS
+
+Everything in this programme is serverless except three things. This is where
+those three live.
+
+| | Why it cannot be serverless |
+|---|---|
+| **brain-sync** | The Laravel MySQL server whitelists source IPs. A GitHub Actions runner gets a fresh one out of most of Azure on every run, and was refused outright: `Host '64.236.134.56' is not allowed to connect to this MariaDB server`. **A stable IP is the actual product of this box.** |
+| **n8n** | Scheduled workflows and a webhook endpoint need something always on. |
+| **Dify** | Phase 4+ reasoning. Self-hosted by design, so Verz's data never leaves infrastructure Verz controls. |
+
+---
+
+## What you need before starting
+
+**A server.** Ubuntu 24.04, **8 GB RAM / 4 vCPU**, Singapore region (next to
+Supabase). Dify's stack alone wants 3–4 GB in practice. 4 GB boots and then
+swaps under any real use — the saving is about $20/month and the cost is a
+system that feels broken.
+
+Hetzner CPX31, DigitalOcean 8GB, Linode 8GB and Vultr 8GB are all in the
+$25–50/month range and all have Singapore capacity.
+
+**Two DNS records**, both A records pointing at the server's IP, created
+**before** the first `docker compose up`:
+
+```
+n8n.verzdesign.com   ->  <server ip>
+ai.verzdesign.com    ->  <server ip>
+```
+
+Caddy asks Let's Encrypt for certificates the moment it starts. If the
+records are not live, the challenge fails and Caddy retries on a backoff that
+looks like a hang rather than an error.
+
+**One cPanel change.** Add the server's IP under **Remote MySQL** on the
+Laravel host. Without it the Laravel sync fails on this box exactly as it
+did on GitHub's runners, and the main reason for the server is unrealised.
+
+---
+
+## Standing it up
+
+```bash
+git clone https://github.com/rupashverz/verz-company-brain.git /opt/verz-brain
+cd /opt/verz-brain/infra/vps
+cp .env.example .env && cp sync.env.example sync.env
+# fill both in — every secret marked GENERATE with: openssl rand -base64 32
+sudo ./bootstrap.sh
+```
+
+`bootstrap.sh` installs Docker, sets the clock to Singapore, configures ufw
+(22/80/443 only), enables unattended security upgrades, builds the sync image,
+and installs the cron schedule and log rotation. It is re-runnable and it
+**does not start anything** — starting is deliberate, and it checks your
+config first so a missing value fails in five seconds rather than halfway
+through a deploy.
+
+Then:
+
+```bash
+docker compose up -d
+docker compose logs -f caddy    # watch the certificate be issued
+```
+
+### Import the workflows
+
+They are mounted read-only at `/workflows` inside the container:
+
+```bash
+docker compose exec n8n n8n import:workflow --separate --input=/workflows
+```
+
+Then open `https://n8n.verzdesign.com`, and for each workflow:
+
+1. Create the two credentials (`automation/n8n/README.md` lists them) and
+   select them on the nodes that need them.
+2. **Execute once by hand before activating.** A scheduled workflow that has
+   never been run is a workflow whose first run happens at 08:00 with nobody
+   watching.
+3. Activate.
+
+### Point the Brain at n8n
+
+In Vercel, set `N8N_WEBHOOK_BASE_URL=https://n8n.verzdesign.com/webhook` and
+`N8N_WEBHOOK_SECRET` to the same value as the n8n Header Auth credential.
+Until **both** are set the Freshdesk route deliberately skips the handoff and
+logs why — it will not call n8n unauthenticated.
+
+---
+
+## Dify
+
+Dify ships around nine services and its compose file changes between
+releases. Copying it into this repo would mean running a stale fork of
+someone else's deployment, so run theirs:
+
+```bash
+git clone https://github.com/langgenius/dify.git /opt/dify
+cd /opt/dify/docker
+cp .env.example .env
+```
+
+Two edits to that `.env` before starting:
+
+```
+EXPOSE_NGINX_PORT=8080
+# Bind to loopback. Caddy reaches it via host.docker.internal; nothing else
+# should be able to reach it at all. Dify's default exposes it on 0.0.0.0,
+# where the firewall is then the only thing between the internet and an
+# unauthenticated setup page.
+NGINX_HOST=127.0.0.1
+```
+
+```bash
+docker compose up -d
+```
+
+Configure it at `https://ai.verzdesign.com` — the first visitor sets the admin
+account, so do that immediately rather than leaving it open.
+
+Then follow `docs/DIFY_SETUP.md`, which covers the part that actually matters
+architecturally: pointing Dify's knowledge at the Brain's own retrieval
+endpoint so Verz's SOPs are never copied into Dify.
+
+---
+
+## Running and checking things
+
+```bash
+# a sync, by hand — the same line cron runs
+docker compose run --rm brain-sync node scripts/sync-laravel.mjs
+
+# what the scheduled runs did
+tail -f /var/log/verz-brain-sync.log
+
+# what is actually scheduled
+cat /etc/cron.d/verz-brain-sync
+
+# reconcile against the source after any sync change
+docker compose run --rm brain-sync node scripts/reconcile-laravel.mjs
+```
+
+`docker compose run --rm` is used rather than a long-running scheduler
+container: cron owns the logging and the failure mail, nothing holds a MySQL
+connection open between runs, and the manual command above is identical to
+the scheduled one.
+
+---
+
+## What this box does *not* do, stated plainly
+
+**The Lark sync still cannot be scheduled.** `sync-lark.mjs` shells out to
+`npx lark-cli`, which authenticates as a *user* through an interactive OAuth
+flow and caches the token in an OS keychain. A container has neither a
+keychain nor a browser. The cron entry for it is present but commented out,
+with the reason inline, because a nightly failure is worse than an honest gap.
+
+Unblocking it is real work, not configuration: grant the Lark app
+`base:record:retrieve` and `base:table:read`, release a version, and rewrite
+the Base read to use the app's `tenant_access_token`. The Base API's
+pagination and field encoding differ from lark-cli's ndjson export, so that
+is a rewrite of the fetch layer.
+
+**Freshdesk stays in GitHub Actions.** It works there and needs no fixed IP.
+Its cron entry here is commented out. Run it in one place — two syncs writing
+at once race on the same read-then-write client resolution.
+
+---
+
+## Backups
+
+`docker compose` volumes hold n8n's database (workflows, credentials,
+execution history) and Caddy's certificates. Dify's volumes hold its apps and
+conversation history.
+
+Neither holds client data — that lives in Supabase, which has its own
+backups. So the realistic loss from this box burning down is the workflow
+configuration, which is version-controlled in `automation/n8n/workflows/`,
+and the credentials, which are re-enterable.
+
+Worth a weekly `docker compose exec n8n-db pg_dump -U n8n n8n` to object
+storage anyway, once there is more here than three workflows.

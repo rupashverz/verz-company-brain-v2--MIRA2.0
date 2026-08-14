@@ -1,0 +1,197 @@
+# Verz Company Brain — the VPS stack.
+#
+# WHAT RUNS HERE, AND WHY IT NEEDS A SERVER AT ALL
+#
+# Everything else in this programme is serverless: the app is on Vercel, the
+# database is Supabase, the Freshdesk sync is a GitHub Action. Three things
+# genuinely cannot be:
+#
+#   n8n          scheduled workflows and the ticket-briefing webhook
+#   Dify         the Phase 4+ reasoner and its agent tooling
+#   brain-sync   the Laravel and Lark syncs
+#
+# The third is the one that is easy to underrate. The Laravel MySQL server
+# whitelists source IPs, and a GitHub Actions runner gets a fresh IP out of
+# most of Azure on every run — a first attempt was refused outright with
+# "Host '64.236.134.56' is not allowed to connect to this MariaDB server".
+# A STABLE IP is the actual product this box provides for that job; Dify and
+# n8n happen to need a home too.
+#
+# WHY DIFY IS NOT IN THIS FILE
+#
+# Dify ships nine or so services (api, worker, web, db, redis, vector store,
+# nginx, sandbox, ssrf_proxy) and its compose file changes between releases.
+# Copying it here means running a stale fork of someone else's deployment.
+# Clone Dify's own repo and run their compose alongside this one — see
+# README.md. Caddy below terminates TLS for both.
+#
+# SIZING, honestly
+#
+#   Dify's stack       ~3-4 GB RAM in practice, more under load
+#   n8n + its Postgres ~0.7 GB
+#   brain-sync         nothing between runs (one-shot container)
+#
+# 8 GB / 4 vCPU is the comfortable number. 4 GB technically boots and then
+# swaps under any real Dify use. Singapore region, to sit next to Supabase.
+
+name: verz-brain
+
+services:
+  # ---------------------------------------------------------------------------
+  # Caddy: TLS for everything. Certificates are obtained and renewed
+  # automatically, which matters more than usual here — this is a box nobody
+  # will log into for months at a time, and a manual cert renewal is a thing
+  # that gets forgotten until the morning the Freshdesk webhook stops.
+  # ---------------------------------------------------------------------------
+  caddy:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    ports:
+      - "80:80"
+      - "443:443"
+    environment:
+      # Caddy reads these as {$NAME} placeholders in the Caddyfile. They have
+      # to be passed into the container explicitly — a Caddyfile placeholder
+      # resolves to an empty string when the variable is absent, which turns
+      # a site block into a catch-all rather than an error.
+      ACME_EMAIL: ${ACME_EMAIL:?set ACME_EMAIL in .env}
+      N8N_HOSTNAME: ${N8N_HOSTNAME:?}
+      DIFY_HOSTNAME: ${DIFY_HOSTNAME:?}
+    extra_hosts:
+      # Dify runs from its own compose file, so it is not on this network.
+      # On Linux, host.docker.internal does not exist unless mapped like this.
+      - "host.docker.internal:host-gateway"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    networks: [brain]
+
+  # ---------------------------------------------------------------------------
+  # n8n's own database.
+  #
+  # n8n defaults to SQLite and would be fine on it at three daily workflows.
+  # Postgres anyway, because this box is meant to run unattended for years:
+  # n8n's own documentation steers production installs away from SQLite, and
+  # migrating the execution history later is a worse afternoon than running
+  # one more small container now.
+  # ---------------------------------------------------------------------------
+  n8n-db:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: n8n
+      POSTGRES_PASSWORD: ${N8N_DB_PASSWORD:?set N8N_DB_PASSWORD in .env}
+      POSTGRES_DB: n8n
+    volumes:
+      - n8n_db_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U n8n -d n8n"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+    networks: [brain]
+
+  n8n:
+    image: n8nio/n8n:latest
+    restart: unless-stopped
+    depends_on:
+      n8n-db:
+        condition: service_healthy
+    environment:
+      DB_TYPE: postgresdb
+      DB_POSTGRESDB_HOST: n8n-db
+      DB_POSTGRESDB_DATABASE: n8n
+      DB_POSTGRESDB_USER: n8n
+      DB_POSTGRESDB_PASSWORD: ${N8N_DB_PASSWORD}
+
+      # Public identity. WEBHOOK_URL is not optional and not cosmetic: without
+      # it n8n advertises http://localhost:5678 as the webhook address, and
+      # the URL you paste into the Brain's env would be one n8n does not
+      # believe it owns.
+      N8N_HOST: ${N8N_HOSTNAME:?set N8N_HOSTNAME in .env}
+      N8N_PORT: 5678
+      N8N_PROTOCOL: https
+      WEBHOOK_URL: https://${N8N_HOSTNAME}/
+      N8N_EDITOR_BASE_URL: https://${N8N_HOSTNAME}/
+
+      GENERIC_TIMEZONE: Asia/Singapore
+      TZ: Asia/Singapore
+
+      # The editor is behind Caddy on the public internet. Basic auth is a
+      # thin layer, but the alternative is an open workflow editor holding
+      # every credential on this box.
+      N8N_BASIC_AUTH_ACTIVE: "true"
+      N8N_BASIC_AUTH_USER: ${N8N_BASIC_AUTH_USER:?set N8N_BASIC_AUTH_USER in .env}
+      N8N_BASIC_AUTH_PASSWORD: ${N8N_BASIC_AUTH_PASSWORD:?set N8N_BASIC_AUTH_PASSWORD in .env}
+
+      # Encrypts stored credentials. Set it ONCE and never change it — n8n
+      # cannot decrypt existing credentials with a different key, and the
+      # failure mode is every credential silently failing to authenticate.
+      N8N_ENCRYPTION_KEY: ${N8N_ENCRYPTION_KEY:?set N8N_ENCRYPTION_KEY in .env}
+
+      # All three workflows read configuration through $env in expressions.
+      # Left at its default this returns undefined and every URL and secret in
+      # them resolves to nothing, silently.
+      N8N_BLOCK_ENV_ACCESS_IN_NODE: "false"
+
+      # Executions accumulate forever otherwise; on a box nobody watches that
+      # ends as a full disk rather than a warning.
+      EXECUTIONS_DATA_PRUNE: "true"
+      EXECUTIONS_DATA_MAX_AGE: "336" # hours = 14 days
+      N8N_RUNNERS_ENABLED: "true"
+
+      # --- consumed by the workflows themselves ---
+      SUPABASE_URL: ${SUPABASE_URL:?}
+      SUPABASE_SERVICE_ROLE_KEY: ${SUPABASE_SERVICE_ROLE_KEY:?}
+      BRAIN_API_BASE_URL: ${BRAIN_API_BASE_URL:?}
+      BRAIN_SERVICE_TOKEN: ${BRAIN_SERVICE_TOKEN:?}
+      FRESHDESK_DOMAIN: ${FRESHDESK_DOMAIN:?}
+      LARK_APP_ID: ${LARK_APP_ID:?}
+      LARK_APP_SECRET: ${LARK_APP_SECRET:?}
+      LARK_MAINTENANCE_ALERTS_CHAT_ID: ${LARK_MAINTENANCE_ALERTS_CHAT_ID:?}
+      SYNC_STALE_HOURS_LARAVEL: ${SYNC_STALE_HOURS_LARAVEL:-36}
+      SYNC_STALE_HOURS_LARK: ${SYNC_STALE_HOURS_LARK:-36}
+      SYNC_STALE_HOURS_FRESHDESK: ${SYNC_STALE_HOURS_FRESHDESK:-36}
+    volumes:
+      - n8n_data:/home/node/.n8n
+      # Mounted read-only for importing; n8n's own copies live in Postgres.
+      - ../../automation/n8n/workflows:/workflows:ro
+    networks: [brain]
+
+  # ---------------------------------------------------------------------------
+  # brain-sync: a ONE-SHOT image, not a daemon.
+  #
+  # It has no `command` and is never `up`ed. The host's crontab runs
+  # `docker compose run --rm brain-sync <script>`, which means: cron's own
+  # logging and mail, no supervisor inside the container to go wrong, no
+  # long-lived process holding a MySQL connection open, and a trivially
+  # runnable manual invocation when someone wants to test one.
+  # ---------------------------------------------------------------------------
+  brain-sync:
+    build:
+      context: ../..
+      dockerfile: infra/vps/sync/Dockerfile
+    profiles: ["manual"] # keeps `docker compose up` from starting it
+    restart: "no"
+    environment:
+      TZ: Asia/Singapore
+    volumes:
+      # Mounted as .env.local, NOT passed via env_file. Every sync script
+      # reads ../.env.local directly with readFileSync and throws if it is
+      # missing — they are run by hand as often as by a scheduler, and giving
+      # them a second config path would mean two ways for the two to disagree.
+      # The GitHub Actions workflow writes the same file for the same reason.
+      # Read-only, and it stays on the host at 0600 rather than being baked
+      # into the image.
+      - ./sync.env:/app/.env.local:ro
+    networks: [brain]
+
+networks:
+  brain:
+
+volumes:
+  caddy_data:
+  caddy_config:
+  n8n_db_data:
+  n8n_data:

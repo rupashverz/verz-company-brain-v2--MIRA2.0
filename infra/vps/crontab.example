@@ -1,0 +1,56 @@
+# Verz Company Brain — scheduled syncs.
+#
+# Installed to /etc/cron.d/verz-brain-sync by bootstrap.sh, which substitutes
+# __COMPOSE_DIR__. Do not edit the installed copy; edit this one and re-run
+# bootstrap.sh, so the repo stays the record of what the server does.
+#
+# /etc/cron.d format: the six-field form, with a USER column before the
+# command. A missing user column is the classic reason a cron.d entry silently
+# never runs.
+#
+# Times are Singapore's — bootstrap.sh sets the host timezone, which is not
+# cosmetic: on a UTC box these would fire at eight in the morning.
+
+SHELL=/bin/bash
+PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
+
+# --- Laravel: the maintenance portal ---------------------------------------
+# 02:15 daily. THE reason this server exists — the Laravel MySQL server
+# whitelists source IPs, so this cannot run from GitHub Actions, whose
+# runners get a different IP out of most of Azure every time.
+#
+# Staggered rather than run together: both syncs resolve clients by
+# read-then-write, and two of them writing at once would race on the same
+# rows. Fifteen minutes is far more than either needs.
+15 2 * * * root cd __COMPOSE_DIR__ && docker compose run --rm brain-sync node scripts/sync-laravel.mjs >> /var/log/verz-brain-sync.log 2>&1
+
+# --- Lark: the renewals base ------------------------------------------------
+# COMMENTED OUT, and it will not work if you uncomment it.
+#
+# sync-lark.mjs shells out to `npx lark-cli`, which authenticates as a USER
+# through an interactive OAuth flow and caches the token in an OS keychain.
+# A container has neither. Uncommenting this produces a nightly failure, not
+# a nightly sync.
+#
+# Unblocking it means granting the Lark app base:record:retrieve and
+# base:table:read, releasing a version, and rewriting the Base read to use the
+# app's tenant_access_token. Until then Lark is synced by hand, and workflow
+# 03 will keep saying so — which is the point of workflow 03.
+#
+# 45 2 * * * root cd __COMPOSE_DIR__ && docker compose run --rm brain-sync node scripts/sync-lark.mjs >> /var/log/verz-brain-sync.log 2>&1
+
+# --- Freshdesk: tickets -----------------------------------------------------
+# COMMENTED OUT because it already runs nightly in GitHub Actions
+# (.github/workflows/scheduled-sync.yml, 02:00 SGT) and works there — nothing
+# about Freshdesk needs a fixed IP.
+#
+# Run it in ONE place. Two syncs writing concurrently fight over the same
+# read-then-write client resolution. If you move it here, delete the schedule
+# from that workflow rather than leaving it disabled and forgotten.
+#
+# 30 3 * * * root cd __COMPOSE_DIR__ && docker compose run --rm brain-sync node scripts/sync-freshdesk.mjs >> /var/log/verz-brain-sync.log 2>&1
+
+# Log rotation is handled by logrotate (/etc/logrotate.d/verz-brain-sync,
+# installed by bootstrap.sh), not by a cron line that truncates. Truncating
+# weekly would throw away the record of a failure that happened an hour
+# before it ran, which is exactly the record you want.

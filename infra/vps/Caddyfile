@@ -1,0 +1,49 @@
+# TLS and routing for the Verz Company Brain VPS.
+#
+# Caddy obtains and renews Let's Encrypt certificates by itself. That is the
+# reason it is here rather than nginx: this box is meant to run untouched for
+# months, and a manual certificate renewal is exactly the task that gets
+# forgotten until the morning a webhook stops arriving.
+#
+# Both hostnames must already have A records pointing at this server's IP
+# before `docker compose up`, or the ACME challenge fails and Caddy retries
+# on a backoff that looks like a hang.
+
+{
+	# Replace with a real mailbox someone reads: expiry warnings go here if
+	# renewal ever fails.
+	email {$ACME_EMAIL}
+}
+
+# --- n8n -------------------------------------------------------------------
+# Holds every credential on this box behind its editor UI, and receives the
+# ticket-briefing webhook. n8n's own basic auth is the gate; this is TLS and
+# routing only.
+{$N8N_HOSTNAME} {
+	reverse_proxy n8n:5678
+
+	# n8n uses websockets for live execution output in the editor. Caddy
+	# handles the upgrade transparently, so nothing extra is needed here —
+	# noted because its absence looks like an omission.
+
+	header {
+		Strict-Transport-Security "max-age=31536000; includeSubDomains"
+		X-Content-Type-Options "nosniff"
+		X-Frame-Options "DENY"
+		Referrer-Policy "strict-origin-when-cross-origin"
+	}
+}
+
+# --- Dify ------------------------------------------------------------------
+# Dify runs from its own compose file (see README). Its nginx listens on
+# 127.0.0.1:8080 on the host, deliberately: only Caddy should be able to reach
+# it, so Dify's own ports are bound to loopback rather than 0.0.0.0.
+{$DIFY_HOSTNAME} {
+	reverse_proxy host.docker.internal:8080
+
+	header {
+		Strict-Transport-Security "max-age=31536000; includeSubDomains"
+		X-Content-Type-Options "nosniff"
+		Referrer-Policy "strict-origin-when-cross-origin"
+	}
+}
