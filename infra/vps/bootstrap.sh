@@ -77,6 +77,38 @@ else
 fi
 
 # ---------------------------------------------------------------------------
+say "Checking memory, adding swap on a small box"
+# The Alibaba free trial is 1 GB. n8n is Node (250-400 MB), Postgres sits
+# alongside it, and the sync container briefly loads several thousand rows —
+# comfortably over 1 GB at 02:15 every morning. Without swap the kernel's OOM
+# killer picks a victim, and what it kills is usually n8n rather than the sync
+# that caused the spike, so the symptom shows up hours later as "the digest
+# stopped posting".
+#
+# Swap is not a substitute for RAM. It is what turns a hard kill into a slow
+# minute. On a 4 GB+ box this step does nothing.
+TOTAL_MB=$(free -m | awk '/^Mem:/{print $2}')
+SWAP_MB=$(free -m | awk '/^Swap:/{print $2}')
+if [[ "$TOTAL_MB" -lt 2048 && "$SWAP_MB" -lt 512 ]]; then
+  if [[ ! -f /swapfile ]]; then
+    echo "${TOTAL_MB} MB RAM and no swap — creating a 2 GB swapfile"
+    fallocate -l 2G /swapfile || dd if=/dev/zero of=/swapfile bs=1M count=2048
+    chmod 600 /swapfile
+    mkswap /swapfile >/dev/null
+    swapon /swapfile
+    grep -q '^/swapfile' /etc/fstab || echo '/swapfile none swap sw 0 0' >> /etc/fstab
+    # Prefer RAM heavily; swap here is an overflow valve, not working storage.
+    sysctl -w vm.swappiness=10 >/dev/null
+    grep -q '^vm.swappiness' /etc/sysctl.conf || echo 'vm.swappiness=10' >> /etc/sysctl.conf
+  else
+    echo "/swapfile already exists, enabling"
+    swapon /swapfile 2>/dev/null || true
+  fi
+  free -h
+else
+  echo "${TOTAL_MB} MB RAM, ${SWAP_MB} MB swap — no change needed"
+fi
+
 say "Setting the clock to Singapore"
 # Not cosmetic. The host crontab below is written in Singapore hours, and the
 # expiry views compute "today" in Singapore (migration 0025) — a box on UTC

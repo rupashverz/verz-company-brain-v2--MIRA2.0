@@ -7,19 +7,60 @@ those three live.
 |---|---|
 | **brain-sync** | The Laravel MySQL server whitelists source IPs. A GitHub Actions runner gets a fresh one out of most of Azure on every run, and was refused outright: `Host '64.236.134.56' is not allowed to connect to this MariaDB server`. **A stable IP is the actual product of this box.** |
 | **n8n** | Scheduled workflows and a webhook endpoint need something always on. |
-| **Dify** | Phase 4+ reasoning. Self-hosted by design, so Verz's data never leaves infrastructure Verz controls. |
+| **Dify** | Phase 4+ reasoning. Self-hosted by design, so Verz's data never leaves infrastructure Verz controls. **Needs the paid instance — see sizing below.** |
 
 ---
 
-## What you need before starting
+## Sizing, and what the Alibaba free trial can actually carry
 
-**A server.** Ubuntu 24.04, **8 GB RAM / 4 vCPU**, Singapore region (next to
-Supabase). Dify's stack alone wants 3–4 GB in practice. 4 GB boots and then
-swaps under any real use — the saving is about $20/month and the cost is a
-system that feels broken.
+Decided 2026-08-15: **Alibaba Cloud**, starting on the free trial and moving
+to a paid instance later.
 
-Hetzner CPX31, DigitalOcean 8GB, Linode 8GB and Vultr 8GB are all in the
-$25–50/month range and all have Singapore capacity.
+The trial does not fit everything, and it is better to know which half is
+missing now than at the end of an install:
+
+| | Free trial (individual) | Dify's stated minimum |
+|---|---|---|
+| CPU | 1 core (12 months) or 2 cores (3 months) | **2 cores** |
+| RAM | **1 GB** (12 months) or **2 GB** (3 months) | **4 GiB** |
+
+Dify's own README requires `CPU >= 2 Core, RAM >= 4 GiB`, and that is a
+*minimum*, not a comfortable figure — its stack is roughly nine services. So
+**Dify cannot run on the free trial at all**, on either option. Not "will be
+slow": it will not come up.
+
+What the free trial *can* carry is n8n, Caddy and the syncs, which is the half
+that unblocks the Laravel sync — and that half is where the fixed IP matters.
+
+**So: two stages.**
+
+**Stage 1 — free trial, 1 core / 1 GB, 12 months, Singapore region.** Runs
+Caddy + n8n + the scheduled syncs. 1 GB is genuinely tight for n8n (Node) plus
+Postgres plus a sync container that briefly loads several thousand rows, so
+`bootstrap.sh` adds a 2 GB swap file automatically on any box under 2 GB. Take
+the 12-month option rather than the 3-month one: a bigger box for 3 months
+buys nothing here, because it still cannot run Dify.
+
+**Stage 2 — paid instance, 4 vCPU / 8 GB, when you add Dify.** `ecs.g7.large`
+(2C/8G) is the realistic floor; 4C/8G is comfortable. Everything in this
+directory works unchanged on the bigger box.
+
+**Two Alibaba-specific things to get right at creation time, both hard to
+change afterwards:**
+
+- **Region: Singapore.** The trial's region is fixed when you claim it and
+  cannot be changed later. Singapore also puts it next to Supabase.
+- **Bind an Elastic IP (EIP), don't rely on the auto-assigned public IP.**
+  The whole point of this server is an address you can whitelist in cPanel.
+  An EIP is a resource you own and keep; an auto-assigned public IP is
+  attached to the instance's lifecycle. If the address changes, the Laravel
+  sync starts failing exactly the way it did on GitHub's runners, and the
+  error will look like a database problem rather than a networking one.
+
+**Eligibility note:** the ECS trial is for accounts that have never bought
+ECS or a Simple Application Server. If Verz has an existing Alibaba account
+that has, the trial will not apply to it — a fresh account or a paid instance
+is the fallback.
 
 **Two DNS records**, both A records pointing at the server's IP, created
 **before** the first `docker compose up`:
@@ -90,6 +131,11 @@ logs why — it will not call n8n unauthenticated.
 ---
 
 ## Dify
+
+**Stage 2 only.** Check you are on the paid instance first — `free -g` should
+show at least 4, and Dify's own minimum is `CPU >= 2 Core, RAM >= 4 GiB`. On
+the 1 GB trial box this section will fail partway through container startup,
+which is a slow and confusing way to discover the box is too small.
 
 Dify ships around nine services and its compose file changes between
 releases. Copying it into this repo would mean running a stale fork of

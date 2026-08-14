@@ -22,7 +22,7 @@ Legend: ✅ done and verified · 🟡 partly done · ⬜ not started · ⏸ deli
 | **1 — Foundation** | 🟡 **~70%** | Database, auth, API, logging, permissions and data sync are live and verified. **Dify and n8n do not exist yet** — that is the gap. |
 | **2 — Maintenance Brain v1** | ✅ **Done** | All nine questions answer correctly against real data, 9/9 automated. |
 | **3 — Knowledge Brain** | ⬜ **Not started** | One fixture SOP only. Google Drive parked by Rupash; Lark Docs untouched. |
-| **4 — Lark AI (@-mention)** | 🟡 **~70%** | Code complete and deployed: acks in 0.82s, dedupes, replies in-thread. **Blocked on Rupash creating the Lark app** — see docs/LARK_MAINTENANCE_AGENT_SETUP.md |
+| **4 — Lark AI (@-mention)** | 🟡 **~70%** | Code complete and deployed: acks in 0.82s, dedupes, replies in-thread. **Blocked on Rupash creating the Lark app** (named **MIRA**) — see docs/MIRA_SETUP.md |
 | **5 — Freshdesk AI assistant** | ⬜ **Not started** | Ticket data is in and real-time; no AI analysis or draft replies. |
 | **6 — Human + AI support tiers** | ⬜ **Not started** | Risk tiers documented, never enforced. |
 | **7 — AI investigation agent** | ⬜ **Not started** | Needs Phase 3 and richer infrastructure data. |

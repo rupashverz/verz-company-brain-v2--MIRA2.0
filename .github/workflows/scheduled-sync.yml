@@ -29,7 +29,7 @@
 #   LARK — sync-lark.mjs shells out to `lark-cli` under Rupash's own OAuth,
 #   because the bot identity still lacks base:* scopes. That token lives in
 #   his keychain, not in a secret, so it cannot run unattended. Granting the
-#   app Base scopes unblocks it; see docs/LARK_MAINTENANCE_AGENT_SETUP.md.
+#   app the base:record:read scope unblocks it; see docs/MIRA_SETUP.md.
 #
 # A green run therefore means "Freshdesk is fresh", not "everything is
 # fresh". Overstating that would be worse than the gap itself.

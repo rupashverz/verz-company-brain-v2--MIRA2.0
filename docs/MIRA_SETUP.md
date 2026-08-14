@@ -1,6 +1,14 @@
-# Lark Maintenance Agent — what's built, and what you need to do
+# MIRA — what's built, and what you need to do
 
-The bot staff will @-mention to ask about clients, renewals and tickets.
+**MIRA** — *Maintenance Intelligence & Records Assistant, by Rupash Pratap*.
+
+The bot staff will @-mention in Lark to ask about clients, renewals and
+tickets.
+
+**The name is "MIRA" and nothing longer.** The expansion belongs in the app's
+**Description** field, which Lark shows directly beneath the name on the bot's
+profile card and in the app directory — visible to anyone who wants it,
+without turning every @-mention into a mouthful.
 
 **The code is finished and deployed.** What's missing is the Lark app itself
 — which only you can create, because it needs tenant-admin rights in your
@@ -29,8 +37,19 @@ will keep doing that until real credentials exist.
 is `verzdesign.sg.larksuite.com`, which is Lark international. `feishu.cn` is
 the China product and its credentials will not work here.)
 
-Create a **Custom App**. Call it something staff will recognise —
-"Maintenance Agent" or "Verz Brain".
+Create a **Custom App** with exactly these two fields:
+
+| Field | Value |
+|---|---|
+| **App name** | `MIRA` |
+| **Description** | `Maintenance Intelligence & Records Assistant — by Rupash Pratap` |
+
+The description is the line Lark renders under the name on the bot's profile
+card, which is where you wanted the full form. Keep the name itself short:
+it is what people type after `@` every time they ask something.
+
+An icon helps too — staff pick a bot out of a member list by its avatar long
+before they read either field.
 
 ### 2. Add the bot capability
 

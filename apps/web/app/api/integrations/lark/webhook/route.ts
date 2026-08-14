@@ -179,7 +179,7 @@ export async function POST(req: NextRequest) {
         // too, and the row still records why.
         try {
           const sorry =
-            "Sorry — I couldn't answer that just now. The error has been logged; " +
+            "Sorry — MIRA couldn't answer that just now. The error has been logged; " +
             "please try again, or ask a colleague to check the Brain's logs.";
           if (messageId) await replyToMessage(messageId, sorry);
           else if (chatId) await sendMessage(chatId, sorry);
