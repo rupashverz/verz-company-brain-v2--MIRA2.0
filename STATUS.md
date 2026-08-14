@@ -8,6 +8,26 @@ follows in [`apps/web/scripts/merge-rules.mjs`](apps/web/scripts/merge-rules.mjs
 
 ---
 
+## What changed on 15 August
+
+- **MIRA went live.** The Lark assistant is named, registered, published and
+  fully configured. It acknowledges a question with 👀 within a second, then
+  answers 20–40 seconds later.
+- **The renewals sync stopped depending on your laptop.** It now runs under
+  MIRA's own app credentials instead of a token in your keychain, which is
+  what makes it schedulable at all.
+- **Dify's knowledge endpoint went live**, so Verz's SOPs stay in Supabase and
+  are never copied into Dify.
+- **Three n8n workflows were rewritten** — the originals all pointed at tables
+  and endpoints that no longer exist.
+- **Two live data defects were found and fixed**: renewals looked savable for
+  a day after they had lapsed, and man-hours were quoted against a column
+  that is empty on 98% of records.
+- **One gap was found and is not fixed**: anyone in your Lark tenant who can
+  reach MIRA can ask it anything. See "Who can ask MIRA" below.
+
+---
+
 ## The one-line version
 
 Your three systems — the maintenance portal (Laravel), the renewals sheet

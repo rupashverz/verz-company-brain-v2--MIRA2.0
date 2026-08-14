@@ -31,8 +31,10 @@ Legend: ✅ done and verified · 🟡 partly done · ⬜ not started · ⏸ deli
 | **10 — Autonomous maintenance** | ⏸ Long-term | Not before 7–9 are proven. |
 
 **The honest summary:** Phase 2 is genuinely finished and the data beneath it
-is verified to a high standard. Phases 3–10 are almost entirely ahead of us,
-and two Phase-1 components — Dify and n8n — were never stood up.
+is verified to a high standard. Phase 4's assistant, MIRA, is configured and
+answering. Phases 5–10 are almost entirely ahead of us, and the two Phase-1
+components that need a server — Dify and n8n — are written, committed and
+tested but **not running anywhere**, because no server exists yet.
 
 ---
 
@@ -179,13 +181,22 @@ then swap under any real Dify load, which is not a saving.
 
 ## Waiting on Rupash
 
-1. **Bundle split** go/no-go — 292 records → 593 proper company records
-2. **4 sister-company cases** — Kumon `id.`/`au.`, Solis `benelux.`/`swiss.`, 10 NUS departments, HCLI
-3. **2 ambiguous merges** — Dr. Mortgage vs OneStop; Emporio Team vs MultiNine
-4. **~163 flagged records** — 36 merge groups + ~127 leftovers
-5. ~~**Lark app publishing**~~ ✅ done — MIRA is published with all 20 scopes and the message event subscribed
-6. **Decide who may ask MIRA** — there is no per-user check today; anyone in the Lark tenant who can reach it gets full client data. Either limit the app's availability at release, or say the word and I will add a staff allowlist
-6. **A decision on writes** — Phases 5 and 8 involve writing *additive* things (a private note, a chat reply). Not source-of-truth edits, but not read-only either
+1. **🔴 DECIDE WHO MAY ASK MIRA — do this before telling the team it exists.**
+   There is no per-user check. The webhook authenticates the *event*, never the
+   *asker*, so anyone in the Lark tenant who can reach MIRA gets full client
+   data: contracts, prices, contacts, tickets. The web UI is gated to
+   `@verzdesign.com`; Lark is not. Either restrict the app's availability scope
+   at release (console-side, immediate) or say the word and I will add a staff
+   allowlist — which also fixes attribution, since every question is currently
+   logged as "anonymous" against a one-row `employees` table.
+2. **A server** — a DigitalOcean droplet is the only thing between you and all
+   three syncs running unattended. Both cron entries are written and waiting.
+3. **Bundle split** go/no-go — 292 records → 593 proper company records
+4. **4 sister-company cases** — Kumon `id.`/`au.`, Solis `benelux.`/`swiss.`, 10 NUS departments, HCLI
+5. **2 ambiguous merges** — Dr. Mortgage vs OneStop; Emporio Team vs MultiNine
+6. **~163 flagged records** — 36 merge groups + ~127 leftovers
+7. **A decision on writes** — Phases 5 and 8 involve writing *additive* things (a private note, a chat reply). Not source-of-truth edits, but not read-only either
+8. ~~**Lark app publishing**~~ ✅ done — MIRA is published with all 20 scopes and the message event subscribed
 
 ## What I'm building next
 
