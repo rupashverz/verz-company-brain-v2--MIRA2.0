@@ -266,8 +266,19 @@ So `base:record:read` in step 3 is not housekeeping — it is the whole fix.
 After that: release the version, I add `--as bot` to the sync, and Lark
 joins the schedule alongside Laravel and Freshdesk.
 
-You may also need to add the app as a **collaborator on the Base itself**
-(open the Base → Share → add the app). Lark gates Base documents separately
-from API scopes. I could not check that from here because the scope check
-fails first — so if the sync still gets a permission error once the scopes
-are live, this is the reason.
+**Confirmed 2026-08-15, and it is now the only thing left for the sync.** The
+scope landed — the error changed, which is the proof:
+
+```
+before the grant:  99991672  app_scope_not_applied
+                             missing_scopes: ["base:record:read"]
+after the grant:   91403     "you don't have permission"
+```
+
+A different failure, not the same one. `91403` means MIRA now holds the API
+permission but has no access to that particular Base **document** — Lark gates
+Base documents separately from API scopes, exactly as suspected.
+
+**Fix: open the renewals Base → Share → add MIRA** (search the app by name)
+with view access. Then the sync can run as the app instead of under a personal
+login, and it can finally be scheduled.
