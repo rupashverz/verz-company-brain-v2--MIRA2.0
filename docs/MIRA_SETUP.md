@@ -41,8 +41,42 @@ Lark rejecting `om_INVALID_SELFTEST` as not a real message id — which is the
 proof that everything before it worked: authentication, the claim, the
 question, the answer, and the reply call itself.
 
-**What's left: add MIRA to a Lark group, then @-mention it.** That is yours to
-do; nothing in this system can add a bot to your chats.
+**What's left: make MIRA reachable, then talk to it.** That is yours to do;
+nothing in this system can add a bot to your chats.
+
+### A direct message works — a group is not required
+
+Two ways to reach it, and they behave differently:
+
+| | How you ask | What MIRA receives |
+|---|---|---|
+| **Direct message** | just type — no `@` needed | every message you send it |
+| **Group chat** | `@MIRA when does …` | **only** messages that @-mention it |
+
+The group behaviour is the sane default, not a limitation: a bot that read
+every message in every group it sat in would be both noisy and a privacy
+question nobody has asked for. Lark does have a broader "all group messages"
+permission; we deliberately do not request it.
+
+A DM is the easier first test, because there is no @-mention to get wrong.
+
+**Note on `GET /im/v1/chats`:** it lists **groups** the bot belongs to, so a
+bot reachable only by DM still reports zero. Do not read a zero there as
+"nobody can talk to it" — that inference was made once and it was wrong.
+
+### If MIRA is not findable in search at all
+
+Three things gate reachability, and all three are on your side:
+
+1. **The version must be released.** While the app shows `Pending release`,
+   the whole configuration is staged — the event subscription does not fire
+   and the bot cannot be found.
+2. **Availability must include you.** Set during release; if the visibility
+   scope is empty, the bot exists and nobody can see it.
+3. **The message-receive scopes must be granted.** When you subscribe to
+   `im.message.receive_v1`, the console lists the exact permissions that event
+   requires and offers to add them — tick them there rather than guessing at
+   scope names, since they differ for p2p and for group @-mentions.
 
 ---
 
