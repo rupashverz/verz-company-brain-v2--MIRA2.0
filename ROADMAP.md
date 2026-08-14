@@ -34,8 +34,11 @@ Last updated: 2026-08-15 (midday).
 | Laravel schema confirmed | ✅ Done | All 33 tables read against a real `mysqldump` export |
 | Lark base structure confirmed | ✅ Done | 29 fields, hierarchy, reminder fields, live |
 | Brain schema corrected to match real data | ✅ Done | Migrations 0001, 0005, 0006 |
+| `maintenance_types` real lookup table + FK | ✅ Done | Migrations 0007/0008 — `laravel_type_id` now has a real FK target instead of being a bare int, so a Laravel-side rename can't desync `plan_type` |
+| Lark parent/child data — contacts + company name | ✅ Fixed | Rupash caught both: POC info only lived on parent rows (2,144/2,155 clients had zero contacts, now fixed — 2,098 contacts added); `parent_company_name` only walked one hop, not to the true root (confirmed at scale, fixed with a proper root-walk). `client_id` linkage itself was never affected — verified directly |
 | `type_of_hosting`/`type_of_projects`/`expiry_type`/`email_type` mapping | ⬜ Open | Needs Laravel's PHP source, not resolvable from the DB alone |
 | Client dedup policy | 🟡 Partial | The sync never auto-merges an ambiguous name match — it links nothing and reports it instead. 15 of 4,537 rows had neither a name nor a URL to match on at all. What a human should actually *do* with a flagged row is still undecided |
+| Audit log contract | ✅ Exercised | Wired into all three sync scripts (was already live on the webhook routes); verified with a real audit_logs row, not just code review |
 
 ## Maintenance Brain — v1 reasoner (reliable Q&A)
 
