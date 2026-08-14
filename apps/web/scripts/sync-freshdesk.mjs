@@ -23,20 +23,22 @@
  * requester's email domain -> unresolved, flagged for review, never
  * guessed.
  *
- * Backfill window: last 12 months (Rupash's choice — recent tickets carry
- * the support context that actually matters; full history is 30,000+
- * tickets given the newest ticket id is already ~32,235, which is also at
- * Freshdesk's own 300-page list-API cap). Widening this later is a
- * one-line change to MONTHS_BACK below.
+ * Backfill window: last 12 months by default (Rupash's original choice —
+ * recent tickets carry the support context that matters most day to day).
+ * --full widens this to all history — the newest ticket id was ~32,235 at
+ * the time this was written, right around Freshdesk's own 300-page
+ * list-API cap (300 pages x 100/page = 30,000 tickets), so a full run may
+ * hit that ceiling; if it does, this logs a clear warning rather than
+ * silently treating a truncated fetch as complete.
  *
- * Usage: node scripts/sync-freshdesk.mjs [--dry-run] [--limit N]
+ * Usage: node scripts/sync-freshdesk.mjs [--dry-run] [--full] [--limit N]
  */
 
 import { readFileSync, writeFileSync } from "node:fs";
 import { createClient } from "@supabase/supabase-js";
 
-const MONTHS_BACK = 12;
 const PER_PAGE = 100;
+const MAX_PAGES = 300; // Freshdesk's own hard cap on the list endpoint
 
 const STATUS_MAP = { 2: "open", 3: "pending", 4: "resolved", 5: "closed" };
 const PRIORITY_MAP = { 1: "low", 2: "medium", 3: "high", 4: "urgent" };
@@ -126,14 +128,15 @@ async function fetchAll(supabase, table, columns) {
   return all;
 }
 
-async function fetchFreshdeskTickets(env, limit) {
+async function fetchFreshdeskTickets(env, limit, monthsBack) {
   const since = new Date();
-  since.setMonth(since.getMonth() - MONTHS_BACK);
+  since.setMonth(since.getMonth() - monthsBack);
   const auth = "Basic " + Buffer.from(`${env.FRESHDESK_API_KEY}:X`).toString("base64");
   const base = `https://${env.FRESHDESK_DOMAIN}/api/v2`;
 
   const tickets = [];
-  for (let page = 1; page <= 300; page++) {
+  let reachedPageCap = false;
+  for (let page = 1; page <= MAX_PAGES; page++) {
     const url = `${base}/tickets?per_page=${PER_PAGE}&page=${page}&include=requester&updated_since=${since.toISOString()}`;
 
     let res = await fetch(url, { headers: { Authorization: auth } });
@@ -154,17 +157,37 @@ async function fetchFreshdeskTickets(env, limit) {
     const batch = await res.json();
     tickets.push(...batch);
     console.log(`  page ${page}: ${tickets.length} tickets so far`);
-    if (batch.length < PER_PAGE || (limit && tickets.length >= limit)) break;
+    if (limit && tickets.length >= limit) break;
+    if (batch.length < PER_PAGE) break; // genuinely out of data, not just out of pages
+    if (page === MAX_PAGES) {
+      // Freshdesk's own list-API ceiling, hit with a full last page —
+      // there is more data than this fetch could reach. Never silently
+      // report this as "done" when it isn't.
+      reachedPageCap = true;
+    }
     await new Promise((r) => setTimeout(r, 700)); // ~85 req/min, under the 100/min cap
   }
-  return limit ? tickets.slice(0, limit) : tickets;
+  if (reachedPageCap) {
+    console.warn(
+      `  WARNING: hit Freshdesk's ${MAX_PAGES}-page list-API cap (${tickets.length} tickets fetched) with more data still available. ` +
+        `This fetch is INCOMPLETE — narrow the window (a smaller --months-back) or fetch in date-range chunks to get the rest.`
+    );
+  }
+  return { tickets: limit ? tickets.slice(0, limit) : tickets, truncated: reachedPageCap };
 }
 
 async function main() {
   const args = process.argv.slice(2);
   const dryRun = args.includes("--dry-run");
+  const full = args.includes("--full");
   const limitArg = args.find((a) => a.startsWith("--limit"));
   const limit = limitArg ? Number(limitArg.split("=")[1] ?? args[args.indexOf(limitArg) + 1]) : null;
+  const monthsBackArg = args.find((a) => a.startsWith("--months-back"));
+  const monthsBack = monthsBackArg
+    ? Number(monthsBackArg.split("=")[1] ?? args[args.indexOf(monthsBackArg) + 1])
+    : full
+      ? 240 // 20 years — effectively "everything", Freshdesk's own account is nowhere near this old
+      : 12;
 
   const env = loadEnvLocal();
   const supabase = createClient(env.NEXT_PUBLIC_SUPABASE_URL, env.SUPABASE_SERVICE_ROLE_KEY, {
@@ -172,9 +195,9 @@ async function main() {
     global: { fetch: (url, init) => fetch(url, { ...init, cache: "no-store" }) },
   });
 
-  console.log(`Fetching Freshdesk tickets updated in the last ${MONTHS_BACK} months...`);
-  const tickets = await fetchFreshdeskTickets(env, limit);
-  console.log(`  ${tickets.length} tickets`);
+  console.log(`Fetching Freshdesk tickets updated in the last ${monthsBack} months...`);
+  const { tickets, truncated } = await fetchFreshdeskTickets(env, limit, monthsBack);
+  console.log(`  ${tickets.length} tickets${truncated ? " (INCOMPLETE — see warning above)" : ""}`);
 
   console.log("Reading current Supabase websites...");
   const existingWebsites = await fetchAll(supabase, "websites", "id, client_id, primary_url");
@@ -241,6 +264,11 @@ async function main() {
   console.log(`  tickets upserted: ${upserted}`);
   console.log(`  resolved to a client: ${rows.length - needsReview.length}`);
   console.log(`  unresolved: ${needsReview.length} (sample in sync-freshdesk-review.json)`);
+  if (truncated) {
+    console.warn(
+      `  WARNING: this run hit Freshdesk's page cap and is INCOMPLETE — older tickets beyond ${tickets.length} were not fetched.`
+    );
+  }
 }
 
 main().catch((err) => {
