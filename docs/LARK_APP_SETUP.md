@@ -181,12 +181,65 @@ Phase 4. Build it once.
 > `LARK_TENANT_ACCESS_TOKEN` as a static environment variable. That workflow
 > breaks two hours after it is set up. It needs the same refresh path.
 
-### Reading a hierarchical sheet
+### This is a Base, not a Sheet — the values API above does not apply
 
-The values API returns a flat 2D array. The parent/child structure in the sheet
-is **not** in the response as nesting: child rows come back with empty leading
-cells. Reconstruct the hierarchy by carrying the last non-empty Task Description
-forward as `parent_company_name`.
+Confirmed 2026-08-14: the resource behind that `/sheets/` URL is a **Lark Base
+table** embedded as a tab, not a plain grid. `GET .../values/{sheetId}!...`
+returns `40403 resource_type mismatch` for it. Use the Base API instead:
 
-See `docs/DATA_SOURCES.md` for the column list, the observed vocabularies, and
-the nine data-quality issues to expect.
+```
+GET /open-apis/bitable/v1/apps/{app_token}/tables/{table_id}/fields
+GET /open-apis/bitable/v1/apps/{app_token}/tables/{table_id}/records
+```
+
+Resolve `app_token`/`table_id` from the `/sheets/` URL first — they are not
+the same string as `spreadsheetToken`:
+
+```
+GET /open-apis/sheets/v2/spreadsheets/{spreadsheetToken}/metainfo
+```
+
+returns each tab's `resource_type`; a `"bitable"` tab carries its own
+`bitable_app_token` and `bitable_table_id` in that response. `lib/integrations/lark.ts`
+currently only implements the plain-grid values API from the section above —
+it needs a Base client added before the importer can use it. `lark-cli` already
+has this (`base +field-list`, `base +record-list`) and is what unblocked
+reading this base today.
+
+The hierarchy **is not** reconstructed from row order. Every child record
+carries a `Parent items` field of type `link`: `[{"id": "<parent_record_id>"}]`,
+a real relation to read directly.
+
+See `docs/DATA_SOURCES.md` for the full field list, observed vocabularies, and
+data-quality notes.
+
+### Bot identity vs. user identity — both exist, and production needs the one not yet proven
+
+Everything read from this base so far used **user identity** — an OAuth grant
+under Rupash's own Lark account, obtained interactively via `lark-cli auth
+login` and stored in the OS keychain. That identity already has whatever
+access Rupash's account has, so it needed no document-sharing step, only scope
+consent, and several of those scopes granted without any admin approval wall
+at all.
+
+**The deployed Next.js app cannot use this.** It runs unattended on Vercel with
+no browser and no user to click through a device-code flow, and Lark's device
+tokens are short-lived even with `offline_access` — the refresh token from
+today's login already shows a **7-day** expiry. Production has to run on
+**bot identity**: `tenant_access_token` from `LARK_APP_ID`/`LARK_APP_SECRET`
+(what `lib/integrations/lark.ts` and this document's earlier sections assume).
+
+That path is **not yet proven for Base access**. The one bot-identity call
+attempted so far (`sheets:spreadsheet:read`, before the resource-type mismatch
+was discovered) needed a scope-apply and a version release approval before it
+worked at all, and it was never retried with `base:*` scopes. Before Phase 5:
+grant `base:app:read`, `base:table:read`, `base:record:read`, `base:field:read`
+for the **bot**, publish a release, get it approved, and either share the base
+with the app as a collaborator or confirm bot identity does not need that step
+for Base resources the way it does for Sheets. Don't assume it carries over
+from what worked under user identity today.
+
+**For now, exploration and the one-off import script can run on `lark-cli`
+under user identity** — shelling out to it and parsing its JSON output is a
+reasonable way to build the importer without duplicating Base auth in
+`lib/integrations/lark.ts` before production needs it.

@@ -37,20 +37,82 @@ system emails the client from these today. The AI risk-scoring layer in Phase 9
 is additive to this, not a replacement. Understand the existing path before
 touching it.
 
-## Lark Sheet: service lines
+## Lark Base: service lines
 
-The sheet is **hierarchical**. A parent row is a company; child rows are the
-individual renewable things belonging to it.
+**Confirmed against the live API 2026-08-14**, not screenshots. What was
+called a "Lark Sheet" throughout planning is actually a **Lark Base table**
+embedded as a tab inside a Sheets document — different resource type, different
+API, different auth scopes. The `/sheets/` URL is real and works as an entry
+point, but the token in that URL is the *spreadsheet* token, not the *base*
+token, and the two must not be conflated:
+
+```bash
+# Resolve spreadsheet_token -> the real base identifiers first
+lark-cli sheets +workbook-info --spreadsheet-token EQg5sSWnehTZmmtsvodlGmObg4c
+```
+
+```json
+{
+  "sheets": [{
+    "sheet_id": "aGF9OW",
+    "sheet_name": "All Items",
+    "resource_type": "bitable",
+    "bitable_app_token": "PObYbXjrPao8Pmsg2w1ldp8UgSe",
+    "bitable_table_id": "tble3mRutryUkkRL"
+  }]
+}
+```
+
+Every `base +record-list` / `+field-list` call needs `bitable_app_token` as
+`--base-token` and `bitable_table_id` as `--table-id`. This is a **test base**,
+confirmed by Rupash, not the production renewals base — swapping to production
+later is a `LARK_SHEET_TOKEN` env change, but re-run `+workbook-info` against
+the new token and re-verify the field set below before trusting it; a
+different base is not guaranteed to share this schema.
+
+It is **hierarchical, and the hierarchy is a real relation** — better than
+first assumed from screenshots alone. Every child record carries a `Parent
+items` field of type `link`, holding `[{"id": "<parent_record_id>"}]`. No
+carry-forward heuristic is needed; the sync reads this directly.
 
 ```
-Season Culture Pte Ltd                                        <- parent
-  Business 40          17/05/2024  17/05/2025  Expired  Let Expire
-  Domain: luckyboy.sg  17/05/2024  17/05/2027  Active   Renewed
+KBL Healthcare Pte Ltd                     id: reczh8xLXZ           <- parent
+  Domain: www.kblhealthcaregroup.com.sg    id: recdmEBH1A, parent: reczh8xLXZ
+  Hosting: Business 40                     id: recpfkbi9U, parent: reczh8xLXZ
 ```
 
-Columns: Task Description, Start Date, Date of Expiry, Status, Domain Linked,
-Renew Note, Last Purchased, Yrs Purchased, Price, Provider, Address, Remarks,
-POC Name, Email Address.
+### Full field list (29 fields, confirmed via `+field-list`)
+
+| Field | Type | Notes |
+|---|---|---|
+| `Task Description` | text | Raw description; carries the domain name for domain lines |
+| `Start Date` | datetime | |
+| `Date of Expiry` | datetime | Billing source of truth |
+| `Status` | **formula** | Computed by Lark from Date of Expiry, not human-entered. This is why it can't meaningfully disagree with the expiry date — see the authority rule below |
+| `Domain Linked` | text | Reliable for hosting lines |
+| `Yrs Purchased` | **formula** | Also computed, not entered |
+| `Provider` | select, returned as `["Vodien"]` | Single-select, API wraps it in an array |
+| `Renew Note` | select, returned as `["Reply No Renew"]` | Commentary only, see authority rule |
+| `Remarks` | text | |
+| `Address` | text | |
+| `Email Address` | text | |
+| `POC Name` | text | |
+| `Contact No.` | text | Not previously known from screenshots |
+| `Price` | number, currency SGD | |
+| `Last purchased Date` | text (not datetime — inconsistent with Start Date/Date of Expiry) | |
+| `Owner` | user, multiple | Same two people (`Jie Ying / JY`, `John Rañola`) across every sampled record — looks like a table-level default rather than per-client, needs more rows to confirm |
+| `Parent items` | **link** | The real hierarchy. Value is `[{"id": "<parent record id>"}]` |
+| **Reminder tracking** (not previously known) | | |
+| `1 Month Before`, `1st Remind`, `2nd Remind`, `3rd Reminder`, `Final Reminder`, `Final Reminder (2)` | datetime | Scheduled reminder dates |
+| `1 Month Email`, `R1 Done`, `R2 Done`, `R3 Done`, `Final Done`, `Final Done (2)` | checkbox | Whether each reminder fired/was actioned |
+
+**The reminder-tracking fields are a new finding, not something the plan
+anticipated.** This base already has a per-record reminder cadence (1 month
+before, then staged reminders up to a final one) with completion checkboxes.
+Before building Phase 9's proactive sweep, find out what drives these —
+Lark's own Automation feature, an external script, or manual entry — so the
+new work complements it instead of running a second, disagreeing reminder
+system alongside it.
 
 Controlled vocabularies observed:
 
@@ -123,10 +185,14 @@ nothing should quietly diverge from them.
 
 **`Date of Expiry` and `Status`. Nothing else.**
 
-`Renew Note` is a comment field. `Renewed`, `Let Expire`, `Reply No Renew`,
-`To Renew`, `No Reply`, `Migrating out`, `Closed Down`, `Not Under Us` are notes
-a human left for another human. They are useful context to show alongside an
-alert, and they must **never** gate whether the alert fires.
+Confirmed by Rupash as a business rule, and confirmed a second, independent way
+by the API: `Status` is a **formula field**, computed by Lark from
+`Date of Expiry`. It is not something anyone types in. `Renew Note` is a
+separate `select` field, edited by hand, with no formula tying it to either.
+`Renewed`, `Let Expire`, `Reply No Renew`, `To Renew`, `No Reply`,
+`Migrating out`, `Closed Down`, `Not Under Us` are notes a human left for
+another human. They are useful context to show alongside an alert, and they
+must **never** gate whether the alert fires.
 
 So a row reading `Status: Expired` with `Renew Note: Renewed` is not a
 contradiction to reconcile: the status column is the answer, the note is

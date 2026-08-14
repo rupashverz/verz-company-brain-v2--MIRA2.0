@@ -4,15 +4,39 @@
 -- split from 0001 with a single table, because that split did not match the
 -- source data.
 --
--- SOURCE: the Lark Sheet at
--- verzdesign.sg.larksuite.com/sheets/EQg5sSWnehTZmmtsvodlGmObg4c
--- It is hierarchical: a parent row is a company, and its child rows are the
--- individual things Verz renews for that company. Every child carries the same
--- core fields regardless of what it is:
+-- SOURCE: confirmed against the live Lark API on 2026-08-14 (test base, not
+-- production — see below). It is a Lark BASE table, not a plain spreadsheet
+-- grid, despite the /sheets/ URL — the URL is a Sheets document with this
+-- table embedded as one tab. Identifiers:
+--   spreadsheet_token  EQg5sSWnehTZmmtsvodlGmObg4c  (the /sheets/ URL)
+--   bitable_app_token  PObYbXjrPao8Pmsg2w1ldp8UgSe  (the actual Base)
+--   bitable_table_id   tble3mRutryUkkRL             ("All Items" table)
+-- Get app_token/table_id from spreadsheet_token via
+-- `lark-cli sheets +workbook-info --spreadsheet-token <token>` — do not assume
+-- the URL token doubles as the base token, it does not.
+--
+-- It is hierarchical, and — better than first assumed — the hierarchy is a
+-- real relation, not a visual indent to reconstruct. Every child record has a
+-- `Parent items` field of type `link` holding `[{"id": "<parent_record_id>"}]`.
+-- No heuristic needed; the sync reads this directly.
 --
 --   Season Culture Pte Ltd                              <- parent (company)
 --     Business 40         17/05/2024  17/05/2025  Expired  Let Expire
 --     Domain: luckyboy.sg 17/05/2024  17/05/2027  Active   Renewed
+--
+-- `Status` and `Yrs Purchased` are `formula` field types, computed by Lark
+-- itself — Status off Date of Expiry (and presumably Start Date). This is
+-- confirmation, not just Rupash's preference, of the authority rule below:
+-- Status is definitionally derived from the expiry date, so a mismatch with
+-- Renew Note (a separate, human-edited select field) was never a
+-- contradiction to reconcile — the two fields have no relationship to each
+-- other by construction.
+--
+-- The sheet Rupash provided is explicitly a TEST base, not the production
+-- renewals base. Swapping the token is a one-line env change
+-- (LARK_SHEET_TOKEN); the structure (fields, types, the parent link) should be
+-- re-verified against production before trusting it, since a different base
+-- is not guaranteed to share this exact field set.
 --
 -- Why one table instead of four:
 --   1. The sync is lossless. A sheet row maps to a service_lines row with no
@@ -41,16 +65,23 @@ drop table if exists domains cascade;
 create table if not exists service_lines (
   id uuid primary key default gen_random_uuid(),
 
-  -- Join keys. lark_row_id makes the sync idempotent; without a stable id from
-  -- the sheet every re-sync would duplicate. If Lark exposes no row id, fall
-  -- back to a deterministic hash of (parent_company_name, description,
-  -- start_date) and record that choice here.
-  lark_row_id text unique,
+  -- Join keys. Lark's own record id (e.g. "recdmEBH1A") — real and stable, not
+  -- a guess. This is what /record-list returns per row, so the sync is
+  -- idempotent for free; no hashing scheme needed.
+  lark_record_id text unique,
   client_id uuid references clients(id) on delete set null,
   website_id uuid references websites(id) on delete set null,
 
-  -- The sheet's parent row. Kept verbatim even after client_id resolves, so an
-  -- unmatched line is still attributable to a company by name.
+  -- The record id from the `Parent items` link field, e.g. "reczh8xLXZ".
+  -- Self-referencing rather than a foreign key to this same table's id column,
+  -- because rows sync in one pass with no guaranteed parent-before-child
+  -- ordering; resolve to service_lines.id in application code after the batch
+  -- lands, the same way client_id resolves after clients sync.
+  lark_parent_record_id text,
+
+  -- The sheet's parent row (its Task Description), kept verbatim even after
+  -- client_id resolves, so an unmatched line is still attributable to a
+  -- company by name without a join.
   parent_company_name text,
 
   -- What kind of thing this is. Derived from the free-text description, which
@@ -89,19 +120,26 @@ create table if not exists service_lines (
   expires_at date,
 
   -- AUTHORITATIVE, together with expires_at, for deciding whether something is
-  -- expiring. Confirmed with Rupash 2026-08-14.
+  -- expiring. Confirmed with Rupash 2026-08-14, and confirmed a second way by
+  -- the source itself: in the live base this is a `formula` field type,
+  -- computed by Lark from Date of Expiry (and presumably Start Date) — not a
+  -- human-entered value. That is why it can never usefully disagree with
+  -- expires_at; the two are the same fact by construction, not by convention.
   status text,                        -- Active | Expired
 
   -- COMMENTARY ONLY. Renewed | Let Expire | Reply No Renew | To Renew |
   -- No Reply | Migrating out | Closed Down | Not Under Us.
   --
-  -- A note one human left for another. Show it beside an alert for context;
-  -- never let it decide whether the alert fires. A row reading
-  -- status='Expired' with renew_note='Renewed' is not a contradiction — the
-  -- status column is the answer. Treating the note as evidence the row is fine
-  -- would suppress alerts on genuinely expired services.
+  -- A `select` field: a note one human left for another, editable independent
+  -- of status/expires_at. Show it beside an alert for context; never let it
+  -- decide whether the alert fires. A row reading status='Expired' with
+  -- renew_note='Renewed' is not a contradiction to reconcile — status is
+  -- computed from the expiry date and renew_note is not, so the two fields
+  -- have no relationship to each other by design. Treating the note as
+  -- evidence the row is fine would suppress alerts on genuinely expired
+  -- services.
   renew_note text,
-  years_purchased numeric(4,1),
+  years_purchased numeric(4,1),        -- also a formula field in the source
   price numeric(12,2),
   currency text not null default 'SGD',
   last_purchased_at date,
@@ -141,6 +179,7 @@ create index if not exists idx_service_lines_expiry
   on service_lines(expires_at)
   where status is distinct from 'Expired';
 
+create index if not exists idx_service_lines_parent on service_lines(lark_parent_record_id);
 create index if not exists idx_service_lines_client on service_lines(client_id);
 create index if not exists idx_service_lines_website on service_lines(website_id);
 create index if not exists idx_service_lines_domain on service_lines(domain_linked);
