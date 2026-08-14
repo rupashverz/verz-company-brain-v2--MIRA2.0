@@ -1,4 +1,4 @@
-# Scheduled data sync — Laravel and Freshdesk, daily.
+# Scheduled data sync — Freshdesk, daily.
 #
 # WHY GITHUB ACTIONS RATHER THAN n8n
 #
@@ -13,16 +13,28 @@
 # takes an hour, not a replacement for n8n. When n8n arrives, move the same
 # commands there and delete this file.
 #
-# WHY LARK IS NOT IN HERE
+# WHAT THIS COVERS, AND WHAT IT CANNOT
 #
-# sync-lark.mjs shells out to `lark-cli` under Rupash's own OAuth (the bot
-# identity still lacks base:* scopes). That token lives in his keychain, not
-# in a secret, so it cannot run unattended. Granting the app Base scopes is
-# what unblocks it — see docs/LARK_MAINTENANCE_AGENT_SETUP.md. Until then
-# Lark stays manual, and this workflow says so rather than pretending
-# everything is covered.
+# Freshdesk only. The other two genuinely cannot run here, and the reasons
+# are worth stating rather than discovering later:
+#
+#   LARAVEL — the MySQL server only accepts whitelisted IPs. A first run from
+#   Actions was refused outright: "Host '64.236.134.56' is not allowed to
+#   connect to this MariaDB server". GitHub runners get a fresh IP each time
+#   from an enormous published range, so whitelisting them would mean opening
+#   the database to most of Azure. The real fix is a machine with a stable
+#   IP — which is the same VPS that Dify and n8n need. Until then Laravel
+#   stays manual.
+#
+#   LARK — sync-lark.mjs shells out to `lark-cli` under Rupash's own OAuth,
+#   because the bot identity still lacks base:* scopes. That token lives in
+#   his keychain, not in a secret, so it cannot run unattended. Granting the
+#   app Base scopes unblocks it; see docs/LARK_MAINTENANCE_AGENT_SETUP.md.
+#
+# A green run therefore means "Freshdesk is fresh", not "everything is
+# fresh". Overstating that would be worse than the gap itself.
 
-name: Scheduled sync
+name: Scheduled sync (Freshdesk)
 
 on:
   schedule:
@@ -73,30 +85,18 @@ jobs:
           cat > .env.local <<EOF
           NEXT_PUBLIC_SUPABASE_URL=${{ secrets.NEXT_PUBLIC_SUPABASE_URL }}
           SUPABASE_SERVICE_ROLE_KEY=${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
-          LARAVEL_DB_HOST=${{ secrets.LARAVEL_DB_HOST }}
-          LARAVEL_DB_PORT=${{ secrets.LARAVEL_DB_PORT }}
-          LARAVEL_DB_USER=${{ secrets.LARAVEL_DB_USER }}
-          LARAVEL_DB_PASSWORD=${{ secrets.LARAVEL_DB_PASSWORD }}
-          LARAVEL_DB_NAME=${{ secrets.LARAVEL_DB_NAME }}
           FRESHDESK_DOMAIN=${{ secrets.FRESHDESK_DOMAIN }}
           FRESHDESK_API_KEY=${{ secrets.FRESHDESK_API_KEY }}
           EOF
-
-      - name: Sync Laravel
-        working-directory: apps/web
-        run: node scripts/sync-laravel.mjs
 
       - name: Sync Freshdesk
         working-directory: apps/web
         run: node scripts/sync-freshdesk.mjs --months-back=${{ inputs.freshdesk_months || '3' }}
 
-      - name: Reconcile against Laravel
-        working-directory: apps/web
-        # The syncs already run the 15 integrity checks and exit non-zero on
-        # failure. This is the stronger check: it re-reads the SOURCE and
-        # compares field by field, which is what caught the off-by-one that
-        # made every expiry date a day early.
-        run: node scripts/reconcile-laravel.mjs
+      # No reconciler step: reconcile-laravel.mjs needs the same MySQL
+      # connection that is blocked here, and reconcile-lark.mjs needs
+      # lark-cli's user token. The sync's own 15 integrity checks still run
+      # and still fail the job on a regression.
 
       - name: Report review queues
         if: always()
@@ -105,7 +105,7 @@ jobs:
         # than guessed at. Surfacing the counts here means they get noticed
         # instead of sitting in a git-ignored file nobody opens.
         run: |
-          for f in sync-review.json sync-freshdesk-review.json; do
+          for f in sync-freshdesk-review.json; do
             if [ -f "$f" ]; then
               echo "$f: $(node -e "console.log(JSON.parse(require('fs').readFileSync('$f','utf8')).length)") rows need review"
             fi
