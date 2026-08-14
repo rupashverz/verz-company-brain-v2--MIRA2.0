@@ -205,12 +205,42 @@ end to end.
   (Phase 4), not before, and don't let "it's just manual for now" quietly
   become the permanent answer.
 
+**Real data is in the Brain now — both Laravel and Lark, 2026-08-14/15 night:**
+- `apps/web/scripts/sync-laravel.mjs`: 1,961 clients / 2,548 websites /
+  1,813 contacts / 4,537 maintenance_plans, direct read-only MySQL (cPanel
+  `SELECT`-only user), confirmed idempotent (three consecutive runs, only
+  the first wrote anything).
+- `apps/web/scripts/sync-lark.mjs`: 2,134 more clients / 1,032 more
+  websites / 6,211 service_lines, from the **test** base (still test —
+  production swap pending, see below). Confirmed idempotent, and unlike the
+  Laravel maintenance_plans upsert, this one deliberately re-upserts every
+  record on every run (not skip-if-exists) so a status/note/date change in
+  Lark is picked up on a later run rather than only captured once.
+- **Both syncs resolve to the same `clients`/`websites` rows where the
+  domain matches** — confirmed with a real client that has both Laravel
+  maintenance history and Lark service lines, correctly merged by the
+  reasoner into one answer (identified the client had churned, based on
+  "Moved Out From Verz" notes on the Lark side combined with the
+  maintenance history on the Laravel side).
+- Current total: 4,096 clients, 3,581 websites, 6,214 service_lines, 4,538
+  maintenance_plans (each +1 for the `seed.sql` fixture, still present).
+- 15 Laravel rows / 20 Lark rows left unlinked with a reason logged rather
+  than guessed at — `sync-review.json` / `sync-lark-review.json`
+  (git-ignored, regenerated each run).
+- The Lark base Rupash pointed this at, while still called "test," turned
+  out to hold 6,211 records of what looks like genuine client data (real
+  emails, phone numbers, addresses), not placeholder content — confirmed
+  with him before importing all of it. **Still pending: swap to the actual
+  production base** once he provides it — one-line `BASE_TOKEN`/`TABLE_ID`
+  change in `sync-lark.mjs`, not a rebuild.
+
 **Not built:**
 - No live Dify or n8n instance whatsoever — no VPS, no Docker, nothing
   running. Zero, not "partial." Phase 4 work.
-- Laravel/Freshdesk sync code — still stubs. Auth is no longer the blocker
-  (done); `type_of_hosting`/`type_of_projects` mapping and the client-dedup
-  decision still are.
+- Freshdesk sync code — still a stub. Laravel and Lark sync are both done;
+  Freshdesk tickets are the next concrete build item.
+- `type_of_hosting`/`type_of_projects` mapping and the client-dedup
+  decision are still open (see the discovery/schema section above).
 - No AI actions (Phase 8) — unchanged from before.
 
 **Environment gotchas hit and fixed this round (2026-08-14 evening) — worth knowing before touching this app again:**
@@ -254,6 +284,45 @@ end to end.
   on the Edge Runtime, which has no Node `crypto` module; Web Crypto is a
   global in both Edge and Node 19+, so one implementation covers both the
   middleware and the two Node-runtime webhook routes that also use it.
+
+**More gotchas, hit while building the Laravel and Lark sync scripts
+(2026-08-14/15 night):**
+- **`supabase-js`'s plain `.select()` caps at 1000 rows** (PostgREST
+  default) — no error, no warning, just silently wrong past row 1000. Any
+  "read what already exists so I don't duplicate it" query needs explicit
+  `.range(from, to)` pagination (see `fetchAll()` in both sync scripts) —
+  never assume a plain `.select()` returns everything. Cost real duplicated
+  data in the Laravel sync's second run (961 clients) before this was
+  caught; cleaned up and fixed before the Lark sync was written, so that
+  one used `fetchAll()` from the start.
+- **A table with no unique constraint to upsert against isn't idempotent
+  just because the script "looks" idempotent.** `contacts` doubled on a
+  second Laravel-sync run — unlike `maintenance_plans`/`service_lines`
+  (real unique keys: `laravel_maintenance_id`, `lark_record_id`), there was
+  nothing to upsert against. Fix: read existing `(client_id, email)` pairs
+  first, skip ones already present.
+- **`execFileSync("npx", args)` needs `shell: true` to find `npx` on
+  Windows** (plain `spawnSync` doesn't resolve `.cmd` shims the way a shell
+  does) — but that then exposed a second issue: cmd.exe's shell-quoting did
+  not correctly escape an absolute path containing a space (this repo lives
+  under "...AI Transformation...", which broke a `--output <path>`
+  argument by splitting it into two). Fixed by using a relative path
+  instead of fighting the quoting.
+- **When matching an existing row by a foreign lookup, double-check which
+  field is the id you actually want.** Caught in code review, not after a
+  bad write: resolving a client via an existing website match used
+  `existing.id ?? existing.tempId ?? existing.client_id ?? ...` — `.id` on
+  a real website row is the *website's own* id, not its owning client's,
+  so this would have assigned `client_id = a websites.id` (an FK violation
+  at best). The correct chain only ever checks `.client_id`/`.tempClientId`.
+- **Don't assume a documented hierarchy depth without checking the full
+  dataset.** `docs/DATA_SOURCES.md`'s Lark example is 2 levels (company →
+  domain/hosting), and a first version of the sync sorted records on a
+  simple has-parent/no-parent split on that assumption. The real base
+  (6,211 records, not the small screenshot sample) turned out to have at
+  least one genuine 3-level chain — a grandchild could sort before the
+  parent-child it depends on. Fixed by computing each record's actual
+  chain depth and sorting on that, not a boolean.
 
 **Open questions, not blocking, don't guess at them:**
 - The Laravel reminder system's **structure** is now understood (confirmed
