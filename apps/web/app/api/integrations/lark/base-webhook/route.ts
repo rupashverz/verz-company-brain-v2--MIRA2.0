@@ -246,9 +246,28 @@ export async function POST(req: NextRequest) {
     resolvedVia = "kept existing link";
   }
 
-  const { error } = await supabase.from("service_lines").upsert(patch, { onConflict: "lark_record_id" });
+  // UPDATE an existing row, INSERT only a genuinely new one — deliberately
+  // not a blanket upsert. `upsert` compiles to INSERT … ON CONFLICT, so
+  // Postgres validates the INSERT first and a partial payload (say, only a
+  // status change) fails on `description NOT NULL` even though the row
+  // already exists and its description is fine. Caught by posting a real
+  // status-only update to production, which is exactly the shape the Lark
+  // automation will send.
+  let error;
+  if (existing) {
+    ({ error } = await supabase.from("service_lines").update(patch).eq("lark_record_id", recordId));
+  } else {
+    // A new row must satisfy the NOT NULL columns even if Lark did not send
+    // them, so fill only what the schema demands and let the next full sync
+    // replace the placeholder with the real description.
+    ({ error } = await supabase.from("service_lines").insert({
+      ...patch,
+      description: patch.description ?? `(no description — record ${recordId})`,
+      line_type: patch.line_type ?? "other",
+    }));
+  }
   if (error) {
-    return NextResponse.json({ error: `Upsert failed: ${error.message}` }, { status: 500 });
+    return NextResponse.json({ error: `Write failed: ${error.message}` }, { status: 500 });
   }
 
   const unresolved = !patch.client_id;
