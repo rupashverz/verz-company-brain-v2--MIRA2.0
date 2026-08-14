@@ -216,6 +216,32 @@ export async function replyToMessage(messageId: string, text: string): Promise<v
   });
 }
 
+/**
+ * React to a message with an emoji, e.g. to signal "seen, working on it".
+ *
+ * Quieter than a second message: a reaction attaches to what the person
+ * already sent instead of adding a line to the conversation. Rupash asked for
+ * one or the other; this is the nicer half when it is available.
+ *
+ * NEEDS ITS OWN SCOPE (`im:message.reaction`, granted separately from
+ * sending), so callers must treat failure as normal rather than exceptional —
+ * see the fallback in the webhook route. Returns whether it worked instead of
+ * throwing, because "no reaction scope" is a configuration state, not an
+ * error worth a stack trace on every single question.
+ *
+ * emoji_type comes from Lark's fixed vocabulary, not arbitrary unicode.
+ */
+export async function reactToMessage(messageId: string, emojiType: string): Promise<boolean> {
+  try {
+    await larkPost(`/open-apis/im/v1/messages/${messageId}/reactions`, {
+      reaction_type: { emoji_type: emojiType },
+    });
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 /** Send a new message to a chat or user, when there's nothing to reply to. */
 export async function sendMessage(
   receiveId: string,

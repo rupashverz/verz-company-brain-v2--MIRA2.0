@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { waitUntil } from "@vercel/functions";
 import { supabaseService } from "@/lib/supabase";
-import { replyToMessage, sendMessage } from "@/lib/integrations/lark";
+import { reactToMessage, replyToMessage, sendMessage } from "@/lib/integrations/lark";
 import { safeCompare } from "@/lib/auth";
 
 export const dynamic = "force-dynamic";
@@ -223,6 +223,33 @@ export async function POST(req: NextRequest) {
 
   waitUntil(
     (async () => {
+      // ---- Tell them it landed, before doing the slow part ----------------
+      //
+      // Rupash's ask, and he is right: a question takes 20-40 seconds to
+      // answer, and until now those 40 seconds were indistinguishable from a
+      // bot that is broken or was never listening. Someone waiting on silence
+      // asks again, or gives up and stops using it.
+      //
+      // A reaction is the quieter signal — it attaches to the message they
+      // already sent rather than adding a line to the chat — but it needs
+      // `im:message.reaction`, a scope granted separately from sending. So:
+      // try the reaction, and fall back to a short in-thread note when it is
+      // unavailable. Whoever grants that scope later gets the nicer behaviour
+      // with no code change; whoever does not still gets an acknowledgement.
+      //
+      // Best-effort throughout. Failing to say "on it" must never stop the
+      // actual answer — that would trade a cosmetic problem for a real one.
+      if (messageId) {
+        try {
+          const reacted = await reactToMessage(messageId, "OnIt");
+          if (!reacted) {
+            await replyToMessage(messageId, "👀 Got it — looking that up now.");
+          }
+        } catch (ackErr) {
+          console.error("[lark/webhook] could not acknowledge receipt", ackErr);
+        }
+      }
+
       let answer = "";
       try {
         const askRes = await fetch(`${origin}/api/brain/ask`, {
