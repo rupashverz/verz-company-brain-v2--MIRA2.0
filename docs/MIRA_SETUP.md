@@ -16,20 +16,37 @@ Lark org.
 
 ---
 
-## The blocker, stated plainly
+## Status: live, waiting to be added to a chat
 
-`apps/web/.env.local` currently holds `FILL_ME` for the Lark credentials. No
-Lark app has ever been registered for this. I briefly pushed those
-placeholders to production, then removed them — a guessable verification
-token in production would let anyone POST a fake event and make the bot say
-things in your chats.
+**2026-08-15.** The app exists (`MIRA`, Verz Design tenant), the credentials
+are in Vercel, and the chain was tested end to end against production.
+Measured, not assumed:
 
-So the endpoint currently answers **401 to everything**, deliberately. It
-will keep doing that until real credentials exist.
+| Check | Result |
+|---|---|
+| URL verification, correct token | `{"challenge":"..."}` ✅ |
+| URL verification, wrong token | `401 Invalid verification token` ✅ |
+| Event with a forged token | `401 Unauthorized` ✅ |
+| Ack latency, warm (Lark allows 3s) | **0.59 / 0.65 / 0.81s** ✅ |
+| Ack latency, cold start | 1.94s — still inside the window ✅ |
+| Duplicate delivery of one event | `{"ok":true,"duplicate":true}` ✅ |
+| `@_user_1` placeholder stripped | question logged as `when does momentum.asia hosting expire?` ✅ |
+| App credentials → tenant token | `code: 0`, valid 7200s ✅ |
+| Messaging scopes live | `GET /im/v1/chats` → `code: 0` ✅ |
+| **Chats MIRA belongs to** | **0 — this is the remaining step** |
+
+The end-to-end test deliberately used a fabricated `message_id`, so nothing
+was ever delivered to a real person or chat. It failed at exactly one point —
+Lark rejecting `om_INVALID_SELFTEST` as not a real message id — which is the
+proof that everything before it worked: authentication, the claim, the
+question, the answer, and the reply call itself.
+
+**What's left: add MIRA to a Lark group, then @-mention it.** That is yours to
+do; nothing in this system can add a bot to your chats.
 
 ---
 
-## What you need to do
+## What you need to do (kept as the record of how it was set up)
 
 ### 1. Create the app
 

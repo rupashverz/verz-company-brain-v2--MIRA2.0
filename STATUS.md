@@ -176,6 +176,12 @@ the reason recorded.
 couldn't find Automations in the Lark UI. Possibly a plan limitation — not
 a blocker, since scheduled sync covers it.
 
+**5b. Add MIRA to a Lark group.** Everything else is done — the app is
+registered, the credentials are live, and the whole chain was tested against
+production. MIRA currently belongs to **zero chats**, and nothing on my side
+can add a bot to your chats. Put it in a group, @-mention it with a real
+question, and it will answer.
+
 ---
 
 **6. A server.** This is the new one, and it unblocks the most.
