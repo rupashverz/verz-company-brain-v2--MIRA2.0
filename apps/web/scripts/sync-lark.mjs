@@ -307,6 +307,47 @@ async function main() {
   const lineTypeCounts = {};
   const lineRows = [];
 
+  // ==========================================================================
+  // HOW A LARK FAMILY MAPS TO THE BRAIN — read this before changing anything
+  // below. Rupash spelled this out explicitly (2026-08-15) and it drives both
+  // sync correctness and search accuracy.
+  //
+  // A "family" is a parent row plus its child rows. The parent carries the
+  // COMPANY (and usually the POC name/email/phone); the children are the
+  // individual things Verz sells them — a domain line, a hosting line, an
+  // SSL line, and so on.
+  //
+  // ONE FAMILY = ONE CLIENT, BUT POSSIBLY SEVERAL DIFFERENT DOMAINS.
+  // This is the part that is easy to get wrong. His own worked example:
+  //
+  //   Ucommune                                   <- parent: the company
+  //     Domain : www.uclub.asia                  <- child: domain line
+  //       "Domain Linked" column = "Will not renew anymore"   (a NOTE)
+  //     Business 40                              <- child: hosting line
+  //       "Domain Linked" column = www.ucommune.com.sg        (a real domain)
+  //
+  // The correct reading is: the client is Ucommune; they hold the domain
+  // uclub.asia with us and that domain has NO hosting; they also have
+  // hosting with us, and the domain that hosting actually serves is
+  // ucommune.com.sg. Two different domains, one client, and neither domain
+  // is "the" client's domain to the exclusion of the other.
+  //
+  // Three consequences the code below must honour:
+  //   1. The domain can arrive in EITHER field. On the domain line it is in
+  //      the Task Description ("Domain : www.uclub.asia") while the
+  //      "Domain Linked" column holds free-text commentary; on the hosting
+  //      line it is the other way round. So urlKey tries Domain Linked
+  //      first, then the description — and canonicalDomain() returns null
+  //      for free text, which is what stops "Will not renew anymore" from
+  //      being treated as a domain.
+  //   2. Client resolution is per FAMILY (every member's domain is tried),
+  //      but website linking is per RECORD (each service_line points at the
+  //      website for ITS OWN domain). A hosting line must not be filed
+  //      under the domain line's website just because they share a parent.
+  //   3. Every distinct domain in the family becomes its own website row
+  //      under that one client — so searching EITHER uclub.asia OR
+  //      ucommune.com.sg finds Ucommune, which is the whole point.
+  //
   // Resolve client identity per FAMILY, not per record. Fixed 2026-08-14
   // after Rupash flagged doubt about Laravel/Lark cross-linking and it was
   // confirmed at scale: the old logic only tried a domain match on
@@ -318,6 +359,7 @@ async function main() {
   // data before this fix: of 308 domains present in both Laravel and Lark,
   // 304 (98.7%) resolved to two different client rows instead of one,
   // because the child's own matching domain was never even checked.
+  // ==========================================================================
   function familyRootId(record, seen = new Set()) {
     const parentId = record["Parent items"]?.[0]?.id;
     if (!parentId || seen.has(record.record_id)) return record.record_id;

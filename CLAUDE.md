@@ -422,6 +422,46 @@ each sync twice and diffing — now proven and guarded:**
 Both syncs verified genuinely idempotent afterwards: run A then run B, with
 B creating 0 clients, 0 websites, 0 contacts.
 
+**Lark multi-domain families — Rupash's Ucommune example, encoded 2026-08-15:**
+He explained the semantics explicitly, with a screenshot. **One family = one
+client, but a family can hold SEVERAL DIFFERENT domains**, and which field
+the domain lives in depends on the line type:
+
+```
+Ucommune                            <- parent: the company
+  Domain : www.uclub.asia           <- domain line; domain is in the DESCRIPTION,
+      Domain Linked = "Will not renew anymore"   while Domain Linked holds a NOTE
+  Business 40                       <- hosting line; domain IS in Domain Linked
+      Domain Linked = www.ucommune.com.sg
+```
+
+Reading: client Ucommune holds `uclub.asia` with **no hosting on it**, and
+separately has hosting whose domain is `ucommune.com.sg`. Verified against
+the real records — all three rows resolve to one client, each service_line
+links to its own domain's website, and both domains exist as websites under
+that client, so either one finds Ucommune in search. The rules
+(domain-in-either-field, client-per-family but website-per-record, every
+family domain becomes its own website) are written into `sync-lark.mjs` as a
+header block and into `docs/DATA_SOURCES.md`. `canonical_domain()` returning
+NULL for free text is what stops "Will not renew anymore" being treated as a
+domain — that exact value used to create a junk website on every run.
+
+Known, tracked, deliberately NOT auto-fixed: 203 service_lines across 116
+client pairs have a website belonging to a different client row. A shared
+Lark family plus a shared domain is near-proof those are one company
+(Laravel holds a person's name, Lark the company — "Eileen"/"Swee Heng
+Bakery Pte Ltd"). Client merging is the decision Rupash paused, so
+`sync-verify.mjs` check 11 reports the count and fails if it grows rather
+than silently merging.
+
+**Search coverage is now an eval, not a claim** —
+`apps/web/evals/search-combinations.mjs`, 16 cases against the DEPLOYED API
+(not a local reimplementation of the query, which would pass even if the
+live tool were broken): all eight www/http/https/trailing-slash
+permutations, the sibling domain in the same Lark family, company full and
+short name, contact person's name, client email, a colleague on the same
+`@company-domain`, and project name.
+
 **Not built:**
 - No live Dify or n8n instance whatsoever — no VPS, no Docker, nothing
   running. Zero, not "partial." Phase 4 work.

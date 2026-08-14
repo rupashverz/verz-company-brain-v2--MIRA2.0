@@ -1,5 +1,60 @@
 # Data sources
 
+## How a Lark family maps to the Brain (read this first)
+
+Confirmed with Rupash 2026-08-15, with his own worked example. This drives
+both sync correctness and search accuracy, and it is the thing most likely
+to be got wrong by someone reading the Lark base casually.
+
+A **family** is a parent row plus its child rows. The parent carries the
+COMPANY name (and usually POC name / email / phone). The children are the
+individual things Verz sells them: a domain line, a hosting line, an SSL
+line, and so on.
+
+**One family is one client — but it can contain several DIFFERENT domains.**
+
+```
+Ucommune                                  <- parent: the company
+  Domain : www.uclub.asia                 <- child: domain line
+      "Domain Linked" column = "Will not renew anymore"    (free-text NOTE)
+  Business 40                             <- child: hosting line
+      "Domain Linked" column = www.ucommune.com.sg         (a real domain)
+```
+
+The correct reading: the client is **Ucommune**; they hold the domain
+`uclub.asia` with us and that domain has **no hosting**; they separately
+have hosting with us, and the domain that hosting actually serves is
+`ucommune.com.sg`. Two different domains, one client, and neither is "the"
+client's domain to the exclusion of the other.
+
+Three rules that follow, all enforced in `apps/web/scripts/sync-lark.mjs`:
+
+1. **The domain can be in either field, depending on the line type.** On a
+   domain line it typically sits in the Task Description
+   (`Domain : www.uclub.asia`) while the "Domain Linked" column holds
+   commentary; on a hosting line it is usually the reverse. The sync tries
+   Domain Linked first, then the description. `canonical_domain()` returns
+   NULL for free text, which is what stops `Will not renew anymore` from
+   being mistaken for a domain — a real value that previously created a
+   junk website row on every single sync run.
+2. **Client resolution is per family; website linking is per record.**
+   Every family member's domain is tried when deciding which client the
+   family belongs to, but each `service_lines` row points at the website
+   for *its own* domain. A hosting line must not be filed under the domain
+   line's website just because they share a parent.
+3. **Every distinct domain in the family becomes its own `websites` row
+   under that one client**, so searching *either* `uclub.asia` *or*
+   `ucommune.com.sg` finds Ucommune.
+
+Known consequence, tracked not hidden: when one family domain already has a
+website under a *different* client row, that is near-proof the two client
+rows are the same real company (typically Laravel storing a person's name,
+"Eileen", where Lark has the company, "Swee Heng Bakery Pte Ltd"). 203
+service_lines across 116 client pairs are in this state. They are **not**
+auto-merged — client merging is a decision Rupash paused — so
+`scripts/sync-verify.mjs` check 11 reports the count and fails if it grows.
+
+
 Confirmed 2026-08-14 against the live systems. This supersedes the guesses in
 `docs/DATA_MODEL.md`, which assumed everything came from Laravel.
 

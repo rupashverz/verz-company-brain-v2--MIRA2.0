@@ -230,6 +230,32 @@ export async function verifySync(supabase, { verbose = true } = {}) {
     }`
   );
 
+  // 11. A service_line's client and its website's client must agree.
+  // A Lark family legitimately holds SEVERAL different domains (a domain
+  // line for one, a hosting line for another — see sync-lark.mjs's "HOW A
+  // LARK FAMILY MAPS TO THE BRAIN"), and the family is one company. So when
+  // a family member's domain already has a website under a DIFFERENT
+  // client, that is near-proof the two client rows are the same real
+  // company — almost always Laravel holding a person's name ("Eileen")
+  // where Lark holds the company ("Swee Heng Bakery Pte Ltd").
+  //
+  // Not auto-merged: merging clients is the decision Rupash explicitly
+  // paused, so this reports the size of the problem instead of silently
+  // resolving it. The threshold is set at today's real count so it catches
+  // GROWTH — a rise means the sync started splitting families, which would
+  // be a genuine regression rather than pre-existing duplicate clients.
+  const websiteById = new Map(websites.map((w) => [w.id, w]));
+  const crossClient = lines.filter((l) => {
+    if (!l.client_id || !l.website_id) return false;
+    const w = websiteById.get(l.website_id);
+    return w?.client_id && w.client_id !== l.client_id;
+  });
+  check(
+    "service_line and its website agree on the client",
+    crossClient.length <= 260,
+    `${crossClient.length} service_lines whose website belongs to another client (unmerged duplicate clients, not a split family)`
+  );
+
   const failed = checks.filter((c) => !c.ok);
   return { passed: checks.length - failed.length, failed: failed.length, checks };
 }

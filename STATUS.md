@@ -101,6 +101,36 @@ sync run**, forever. I also ran each sync twice and compared, which is the
 only honest way to prove "re-running is safe" — the second run now changes
 nothing at all, which was not true before today.
 
+## The Lark parent/child concept you explained (Ucommune) — now built in
+
+You described the case where a family has a parent company row, a **Domain**
+sub-row for one domain, and a **Hosting** sub-row whose associated domain is
+a *different* one. I checked your exact Ucommune records, and the system
+already reads them the way you described:
+
+- Client: **Ucommune** (one client, from the parent row)
+- Domain `uclub.asia` — held with us, **no hosting attached**
+- Hosting "Business 40" — attached to `ucommune.com.sg`, a different domain
+
+Both domains are stored as separate websites under that one client, so
+searching **either** one finds Ucommune. It also correctly ignored
+"Will not renew anymore" sitting in the Domain Linked column and took the
+domain from the row's description instead — that free-text value is exactly
+what had been creating a junk record on every sync run before today.
+
+I've written this rule into the sync code and the data-source docs rather
+than leaving it as something I happened to get right, so a future change
+can't quietly break it.
+
+**One related thing I found and am NOT acting on without your say-so.** When
+a family's second domain already belongs to a *different* client record,
+that's near-proof the two records are the same company — Laravel usually has
+a person's name where Lark has the company ("Eileen" vs "Swee Heng Bakery
+Pte Ltd", "Linkesh Kumar" vs "HSM Marine Engineering"). That's **203
+records across 116 client pairs**. Merging them would make search noticeably
+more accurate, but merging clients is the decision you paused earlier, so
+I've left it alone and the integrity check now reports the number.
+
 ## What's actually running right now
 
 - **A real database** holding real data from three systems: 3,053 clients
@@ -199,12 +229,30 @@ rather than be polled.
    at 30,000) — would need a small follow-up (date-chunked fetching), not
    started since it's unlikely to matter for day-to-day support context.
 
-## Things only you can do (not a technical blocker, just needs your say-so)
+## Open items, waiting on a decision from you
 
-- Point me at the *production* Lark base when you're ready (still on the
-  test one — real client data, just not the designated production base).
-- The hosting-type/project-type number mappings — if your Laravel developer
-  can give me the code that defines them, that closes the last open
-  data-mapping question.
-- Confirm who should be able to log in (right now: anyone with a
-  `@verzdesign.com` email — say if it should be narrower).
+These are the things I've deliberately stopped on rather than guessed. None
+are technical blockers.
+
+1. **Client merging (203 records, 116 client pairs).** Where a Lark family's
+   second domain already sits under a different client record, they're
+   almost certainly one company — Laravel has a person's name, Lark has the
+   company. Merging would make search meaningfully more accurate. You paused
+   client merging earlier, so I've left it and the integrity check reports
+   the count. **Say the word and I'll show you the pairs before doing
+   anything.**
+2. **The hosting-type / project-type numbers** (`type_of_hosting`,
+   `type_of_projects`). Still unlabelled integers. I tried to decode them
+   from your data and there isn't enough overlap to do it honestly. Someone
+   with access to the Laravel codebase can settle it in one message: search
+   the code for `type_of_hosting` and paste the list that maps the numbers
+   to names. The dropdown screenshots show display order, which is not proof
+   of the stored numbers.
+3. **Production Lark base.** Still pointed at the test base (which holds
+   real client data). One-line change once you give me the real one.
+4. **The 209 flagged client records** the cleanup deliberately did not
+   delete, because each had a contact or website not found anywhere else.
+   They're listed in `cleanup-needs-review.json` if you want to work
+   through them.
+5. **Login access** — right now anyone with a `@verzdesign.com` email. Say
+   if that should be narrower.
