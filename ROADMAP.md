@@ -181,7 +181,24 @@ then swap under any real Dify load, which is not a saving.
 
 ## Waiting on Rupash
 
-1. **🔴 DECIDE WHO MAY ASK MIRA — do this before telling the team it exists.**
+1. **Access policy — DECIDED 2026-08-15, implementation staged.**
+   Rupash's rule: **only Rupash may chat with MIRA privately. Everyone else
+   must ask in a group.** A one-to-one chat carries no witnesses; a group does,
+   and that is the point — client financials and contact details get quoted in
+   these answers.
+
+   Built and deployed, inert until configured: the webhook reads the event's
+   `chat_type` and enforces an allowlist on `p2p` only, leaving group chats
+   open to whoever is in the group. Someone outside the allowlist who DMs MIRA
+   gets a polite redirect rather than silence.
+
+   **The one blocker, and it is a real trap: a Lark `open_id` is per-app.**
+   The id we already have for Rupash (`ou_6a08…`) belongs to lark-cli's app,
+   not to MIRA, so hardcoding it would silently match nobody. His id *as MIRA
+   sees it* arrives with his first DM and is recorded in
+   `lark_events.sender_id`. One env var then closes it.
+
+2. **🔴 THE WIDER ACCESS QUESTION — still open, and broader than the above.**
    There is no per-user check. The webhook authenticates the *event*, never the
    *asker*, so anyone in the Lark tenant who can reach MIRA gets full client
    data: contracts, prices, contacts, tickets. The web UI is gated to
@@ -189,14 +206,14 @@ then swap under any real Dify load, which is not a saving.
    at release (console-side, immediate) or say the word and I will add a staff
    allowlist — which also fixes attribution, since every question is currently
    logged as "anonymous" against a one-row `employees` table.
-2. **A server** — a DigitalOcean droplet is the only thing between you and all
+3. **A server** — a DigitalOcean droplet is the only thing between you and all
    three syncs running unattended. Both cron entries are written and waiting.
-3. **Bundle split** go/no-go — 292 records → 593 proper company records
-4. **4 sister-company cases** — Kumon `id.`/`au.`, Solis `benelux.`/`swiss.`, 10 NUS departments, HCLI
-5. **2 ambiguous merges** — Dr. Mortgage vs OneStop; Emporio Team vs MultiNine
-6. **~163 flagged records** — 36 merge groups + ~127 leftovers
-7. **A decision on writes** — Phases 5 and 8 involve writing *additive* things (a private note, a chat reply). Not source-of-truth edits, but not read-only either
-8. ~~**Lark app publishing**~~ ✅ done — MIRA is published with all 20 scopes and the message event subscribed
+4. **Bundle split** go/no-go — 292 records → 593 proper company records
+5. **4 sister-company cases** — Kumon `id.`/`au.`, Solis `benelux.`/`swiss.`, 10 NUS departments, HCLI
+6. **2 ambiguous merges** — Dr. Mortgage vs OneStop; Emporio Team vs MultiNine
+7. **~163 flagged records** — 36 merge groups + ~127 leftovers
+8. **A decision on writes** — Phases 5 and 8 involve writing *additive* things (a private note, a chat reply). Not source-of-truth edits, but not read-only either
+9. ~~**Lark app publishing**~~ ✅ done — MIRA is published with all 20 scopes and the message event subscribed
 
 ## What I'm building next
 

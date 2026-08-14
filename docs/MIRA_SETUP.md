@@ -44,6 +44,31 @@ question, the answer, and the reply call itself.
 **What's left: make MIRA reachable, then talk to it.** That is yours to do;
 nothing in this system can add a bot to your chats.
 
+### Access policy: DMs are Rupash's only; groups are open
+
+Rupash's rule, 2026-08-15: **only he may chat with MIRA privately. Everyone
+else asks in a group.**
+
+The reasoning is about witnesses rather than trust. These answers quote
+contract values, renewal prices and client contact details. Asked in a group,
+that is visible to colleagues who would notice something being pulled that has
+no business being pulled. A one-to-one chat has no such property. Groups stay
+open on purpose — membership of the group *is* the access control there, and
+it is one people can see and manage themselves.
+
+Enforced in the webhook on the event's `chat_type`, and **inert until
+`MIRA_DM_ALLOWED_OPEN_IDS` is set** — an empty allowlist means "no policy
+configured" and preserves current behaviour, rather than locking out the
+person trying to set it up. Someone outside the list who DMs MIRA gets a
+polite redirect to a group, and the attempt is recorded in `lark_events` with
+status `rejected`.
+
+**A Lark `open_id` is scoped PER APP, which is why this cannot just be
+hardcoded.** The id already on file for Rupash (`ou_6a08…`) was issued to
+lark-cli's app, not to MIRA — pasting it here would match nobody and silently
+deny him. His id as MIRA sees it arrives with his first DM, in
+`lark_events.sender_id`. One env var then closes it.
+
 ### A direct message works — a group is not required
 
 Two ways to reach it, and they behave differently:

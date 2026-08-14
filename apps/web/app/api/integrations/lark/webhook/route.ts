@@ -41,6 +41,8 @@ interface LarkMessageEvent {
     message?: {
       message_id?: string;
       chat_id?: string;
+      /** "p2p" for a direct message, "group" for a chat. */
+      chat_type?: string;
       message_type?: string;
       content?: string;
       mentions?: Array<{ key?: string; name?: string }>;
@@ -193,6 +195,60 @@ export async function POST(req: NextRequest) {
   if (!question) return NextResponse.json({ ok: true, ignored: "empty after removing mentions" });
 
   const supabase = supabaseService();
+
+  // ---- Private chats are restricted; group chats are not ------------------
+  //
+  // Rupash's rule, 2026-08-15: only he may talk to MIRA one-to-one. Everyone
+  // else asks in a group.
+  //
+  // The reasoning is about witnesses rather than trust. These answers quote
+  // contract values, renewal prices and client contact details; asked in a
+  // group, that is visible to colleagues who would notice something being
+  // pulled that has no business being pulled. A DM has no such property.
+  //
+  // Groups stay open deliberately — membership of the group IS the access
+  // control there, and it is one people can see and manage themselves.
+  //
+  // FAILS OPEN WHEN UNCONFIGURED, and that is a deliberate choice rather than
+  // an oversight: an empty allowlist means "no policy set", which preserves
+  // today's behaviour instead of silently locking out the person trying to
+  // set it up. It is inert until MIRA_DM_ALLOWED_OPEN_IDS is populated.
+  //
+  // WHY IT CANNOT SIMPLY BE HARDCODED: a Lark open_id is scoped PER APP. The
+  // id already on file for Rupash (ou_6a08...) was issued to lark-cli's app,
+  // not to MIRA, so pasting it here would match nobody and quietly deny him.
+  // His id as MIRA sees it arrives with his first DM and is recorded in
+  // lark_events.sender_id.
+  const dmAllowlist = (process.env.MIRA_DM_ALLOWED_OPEN_IDS ?? "")
+    .split(",")
+    .map((id) => id.trim())
+    .filter(Boolean);
+
+  if (message.chat_type === "p2p" && dmAllowlist.length > 0) {
+    if (!senderId || !dmAllowlist.includes(senderId)) {
+      // Say why. Silence would read as the bot being broken, which is exactly
+      // the failure mode that cost this project a day.
+      if (messageId) {
+        await replyToMessage(
+          messageId,
+          "I only answer direct messages from Rupash. Ask me in a team group instead — " +
+            "add me to the chat and @-mention me, and I'll answer there."
+        ).catch((err) => console.error("[lark/webhook] could not send DM refusal", err));
+      }
+      // Recorded, not dropped: who tried to ask privately is worth knowing.
+      await supabase.from("lark_events").insert({
+        event_id: eventId,
+        event_type: body.header?.event_type ?? null,
+        chat_id: chatId ?? null,
+        message_id: messageId ?? null,
+        sender_id: senderId,
+        question,
+        status: "rejected",
+        error: `direct message from ${senderId ?? "unknown sender"} — not on the DM allowlist`,
+      });
+      return NextResponse.json({ ok: true, refused: "dm_not_allowed" });
+    }
+  }
 
   // ---- Claim the event ---------------------------------------------------
   // The insert IS the lock. A duplicate delivery hits the primary key and is
