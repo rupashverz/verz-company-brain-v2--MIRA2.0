@@ -1,0 +1,63 @@
+# Local development stack for Verz Company Brain.
+#
+# This gives you self-hosted n8n + a local Postgres with pgvector on your
+# machine for development. It deliberately does NOT include Dify — Dify's
+# own docker-compose stack is large (multiple services: api, worker, web,
+# db, redis, weaviate/vector store, nginx) and is best run from Dify's own
+# repo so you always get their current, correct compose file rather than a
+# copy that drifts out of date here:
+#
+#   git clone https://github.com/langgenius/dify.git
+#   cd dify/docker
+#   cp .env.example .env
+#   docker compose up -d
+#
+# Point THIS stack's n8n and your Next.js app's .env.local at wherever that
+# Dify instance ends up running (DIFY_API_BASE_URL).
+#
+# For actual Supabase development, prefer the real Supabase CLI
+# (`supabase init && supabase start`) over the bare Postgres below — it
+# gives you the Supabase Studio UI, auth, and storage for free. The
+# `postgres` service here is a fallback for anyone who just wants to run
+# the SQL migrations against a plain Postgres without installing the
+# Supabase CLI.
+
+version: "3.9"
+
+services:
+  postgres:
+    image: pgvector/pgvector:pg16
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: verz
+      POSTGRES_PASSWORD: verz_dev_password
+      POSTGRES_DB: verz_company_brain
+    ports:
+      - "5432:5432"
+    volumes:
+      - verz_postgres_data:/var/lib/postgresql/data
+      - ./supabase/migrations:/docker-entrypoint-initdb.d
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U verz -d verz_company_brain"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  n8n:
+    image: n8nio/n8n:latest
+    restart: unless-stopped
+    ports:
+      - "5678:5678"
+    environment:
+      N8N_HOST: localhost
+      N8N_PORT: 5678
+      N8N_PROTOCOL: http
+      GENERIC_TIMEZONE: Asia/Singapore
+      N8N_SECURE_COOKIE: "false" # dev only — remove for any real deployment
+    volumes:
+      - verz_n8n_data:/home/node/.n8n
+      - ./automation/n8n/workflows:/home/node/workflows:ro
+
+volumes:
+  verz_postgres_data:
+  verz_n8n_data:

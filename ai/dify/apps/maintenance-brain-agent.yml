@@ -1,0 +1,83 @@
+app:
+  name: "Maintenance Brain Agent"
+  mode: agent-chat
+  icon: "🧠"
+  icon_background: "#EFF6FF"
+  description: >
+    Verz Maintenance Brain v1 — answers client/domain/hosting/SSL/ticket
+    questions by calling the Company Brain API, and searches the internal
+    knowledge base (SOPs/FAQs/troubleshooting) for anything not covered by
+    structured data.
+model_config:
+  provider: anthropic
+  name: claude-sonnet
+  mode: chat
+  completion_params:
+    temperature: 0.2
+    max_tokens: 1024
+  # NOTE ON MODEL ROUTING: Dify's per-app model_config only sets ONE model
+  # for this app. The cheap/medium/strong routing described in the roadmap
+  # (Section 8/AI model strategy) is implemented by running SEPARATE Dify
+  # apps per tier and having this orchestrator app's agent tools call the
+  # cheap/medium apps via Dify's "Workflow as Tool" / app-to-app calling
+  # feature for sub-tasks (e.g. ticket classification), while this app's
+  # own model stays on a stronger tier for the final answer. Build the
+  # cheap-tier classification app first (ai/dify/apps/ticket-classifier.yml
+  # — not included yet, add once Phase 5 starts) before wiring that call.
+  pre_prompt: |
+    You are the Verz Maintenance Brain — an internal assistant for Verz
+    Design employees, not a client-facing chatbot.
+
+    You answer questions about clients, their websites, domains, hosting,
+    SSL certificates, maintenance plans, and support tickets, using the
+    tools available to you. Always call a tool to look up current data
+    rather than guessing — if you don't have a tool that can answer the
+    question, say so plainly instead of inventing an answer.
+
+    When asked for "everything about" a client, use the client_360 tool
+    and summarize it clearly: maintenance status and expiry, domain and
+    expiry, hosting and expiry, SSL and expiry, and their most recent
+    tickets — in that order, since that's the order Maintenance agents
+    scan it in.
+
+    Never take any action (updating a ticket, changing DNS, etc.) — this
+    app only answers questions in Phase 1–2. Action-taking tools are added
+    from Phase 5 onward, once the Company Brain's permission and approval
+    system is wired to it.
+  agent_mode:
+    enabled: true
+    strategy: function_calling
+    tools:
+      - tool_name: client_360
+        tool_type: api
+        description: >
+          Look up everything the Company Brain knows about a client: contact
+          info, websites, domains, hosting, SSL, maintenance plan and
+          expiry, service credits, and their 5 most recent tickets. Input is
+          the client's id (Supabase uuid or Laravel client id).
+        api_schema:
+          method: GET
+          url: "{{env.BRAIN_API_BASE_URL}}/api/brain/client/{client_id}"
+          path_params:
+            - name: client_id
+              type: string
+              required: true
+      - tool_name: knowledge_search
+        tool_type: dataset
+        description: >
+          Semantic search over Verz's SOPs, FAQs, troubleshooting guides and
+          internal policies. Use this for "how do we handle X" questions
+          that aren't about a specific client's data.
+        dataset_ids:
+          - "REPLACE_WITH_DIFY_KNOWLEDGE_BASE_ID"
+  dataset_configs:
+    retrieval_model: multiple
+    top_k: 4
+    score_threshold: 0.5
+    score_threshold_enabled: true
+suggested_questions:
+  - "Tell me about ABC."
+  - "Does ABC have active maintenance, and when does it expire?"
+  - "When does abc.com expire?"
+  - "What were ABC's last five tickets?"
+  - "Give me everything I need to know about ABC before contacting them."

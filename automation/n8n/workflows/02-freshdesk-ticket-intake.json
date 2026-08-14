@@ -1,0 +1,89 @@
+{
+  "name": "02 - Freshdesk Ticket Intake",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "freshdesk-ticket-intake",
+        "options": {}
+      },
+      "id": "webhook",
+      "name": "Webhook from Brain API",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [240, 300]
+    },
+    {
+      "parameters": {
+        "method": "GET",
+        "url": "={{$env.BRAIN_API_BASE_URL}}/api/brain/client/{{$json.body.clientId}}",
+        "options": {}
+      },
+      "id": "fetch_client_context",
+      "name": "Fetch client 360 context",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [460, 300]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{$env.DIFY_API_BASE_URL}}/chat-messages",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            { "name": "Authorization", "value": "=Bearer {{$env.DIFY_APP_API_KEY}}" }
+          ]
+        },
+        "sendBody": true,
+        "bodyParameters": {
+          "parameters": [
+            { "name": "response_mode", "value": "blocking" },
+            { "name": "user", "value": "n8n-freshdesk-intake" },
+            {
+              "name": "query",
+              "value": "=Investigate this Freshdesk ticket and draft an internal analysis (not a client-facing reply). Ticket subject: {{$json.body.ticketId}}. Client context: {{ JSON.stringify($node['Fetch client 360 context'].json) }}"
+            },
+            { "name": "inputs", "value": "={}" }
+          ]
+        },
+        "options": {}
+      },
+      "id": "dify_investigate",
+      "name": "Dify: investigate ticket",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [680, 300]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "=https://{{$env.FRESHDESK_DOMAIN}}/api/v2/tickets/{{$json.body.freshdeskTicketId}}/notes",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpBasicAuth",
+        "sendBody": true,
+        "bodyParameters": {
+          "parameters": [
+            { "name": "body", "value": "=🧠 AI Analysis (internal, not sent to client)\n\n{{$node['Dify: investigate ticket'].json.answer}}" },
+            { "name": "private", "value": "true" }
+          ]
+        },
+        "options": {}
+      },
+      "id": "post_private_note",
+      "name": "Add private note to Freshdesk ticket",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [900, 300]
+    }
+  ],
+  "connections": {
+    "Webhook from Brain API": { "main": [[{ "node": "Fetch client 360 context", "type": "main", "index": 0 }]] },
+    "Fetch client 360 context": { "main": [[{ "node": "Dify: investigate ticket", "type": "main", "index": 0 }]] },
+    "Dify: investigate ticket": { "main": [[{ "node": "Add private note to Freshdesk ticket", "type": "main", "index": 0 }]] }
+  },
+  "settings": { "executionOrder": "v1" },
+  "meta": { "templateSource": "verz-company-brain" }
+}

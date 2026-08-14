@@ -1,0 +1,11 @@
+# Normalise line endings so the repo stays stable between Windows dev machines
+# and Linux CI. Without this, every file churns on checkout and diffs are noise.
+* text=auto eol=lf
+
+# Binary / generated files git should not touch
+*.png binary
+*.jpg binary
+*.pdf binary
+*.docx binary
+*.zip binary
+package-lock.json -diff linguist-generated
