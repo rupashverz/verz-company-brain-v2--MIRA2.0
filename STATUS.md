@@ -352,6 +352,21 @@ Result: **zero automatic merges remain.** Everything left needs a human.
 
 ## Waiting on you
 
+**A0. Vercel stopped accepting deploys today — one decision, ~US$20/mo.**
+
+The account hit the free plan's daily deployment limit around 01:50 SGT and
+every deploy is refused for 24 hours. **Nothing is broken**: the site is up,
+MIRA is answering, and I re-checked it with a real question after the limit
+hit. What it means is that nothing *new* ships until the limit clears, and on a
+day of active development it will keep happening.
+
+Upgrading to Pro removes it: vercel.com → **verz-ai** → Settings → Billing →
+Upgrade. The original plan budgeted for this from Phase 3 — it has now actually
+bitten. Your call; the alternative is simply waiting out each 24-hour window.
+
+Two commits are written, tested and waiting on this: the Lark timing fix, and a
+search fix described below.
+
 **A. Both one-minute jobs are DONE.** Whitelist mode is live and Moonshot's
 prices are in. Kept below for the record.
 

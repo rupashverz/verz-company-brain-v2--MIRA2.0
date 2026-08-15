@@ -34,3 +34,8 @@ apps/web/cleanup-needs-review.json
 # their sites are down — same sensitivity as the other review files.
 apps/web/live-vs-records-report.json
 /live-vs-records-report.json
+
+# A local session cookie minted for render-verification (contains a real access
+# token). Never committed; deleted after use, and ignored in case it is not.
+.session-cookie.txt
+apps/web/.session-cookie.txt

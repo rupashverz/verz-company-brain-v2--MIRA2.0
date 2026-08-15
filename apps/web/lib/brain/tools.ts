@@ -206,6 +206,35 @@ export async function executeBrainTool(
       const emailMatch = rawQuery.match(/^[^\s@]+@([^\s@]+\.[^\s@]+)$/);
       const emailDomain = emailMatch ? emailMatch[1].toLowerCase() : null;
 
+      // A COMPANY NAME IS OFTEN ITS DOMAIN WITH THE SPACES TAKEN OUT.
+      //
+      // Found by reading a trace, not by reasoning: someone asked about "Sree
+      // Narayana Mission" and MIRA tried five searches and gave up — while
+      // `sreenarayanamission.org` sat in `websites` the whole time. The client
+      // record is named "Nishani" (Laravel's client_name is a contact person,
+      // the pattern this project already knows about), the contacts are at
+      // @snm.org.sg, and the project is filed as "Sree SNM". Not one of those
+      // contains the words the asker actually used. The domain did.
+      //
+      // So a query with the spaces removed is tried against the canonical
+      // domain — but ONLY when it had spaces in the first place, and that
+      // restriction is load-bearing rather than tidiness. Measured against the
+      // real 3,583 websites: `%group%` and `%asia%` each match 60+, so a single
+      // common word would flood the result with unrelated clients, and a search
+      // that returns forty clients is its own kind of no answer. Multi-word is
+      // what makes this a company NAME rather than a fragment — and a single
+      // word is already covered four other ways (client name, contact name,
+      // project name, former name).
+      //
+      // Five characters is still the floor on top of that, and `.limit(15)`
+      // remains the backstop.
+      const multiWord = /\s/.test(rawQuery.trim());
+      const despaced =
+        looksLikeDomain || rawQuery.includes("@") || !multiWord
+          ? null
+          : rawQuery.toLowerCase().replace(/[^a-z0-9]/g, "");
+      const nameAsDomain = despaced && despaced.length >= 5 ? despaced : null;
+
       // Supabase's query builder is a PromiseLike, not a real Promise (no
       // .catch/.finally), so Promise.all rejects it outright — this helper
       // both normalizes that and gives every branch below one shared shape.
@@ -288,6 +317,39 @@ export async function executeBrainTool(
               .limit(15),
             (p: { clients: ClientRow }) => p.clients,
             "project_url"
+          ),
+          // A BARE DOMAIN IS ALSO AN EMAIL DOMAIN — the other half of the same
+          // trace. MIRA guessed "snm.org.sg", which was exactly right: three of
+          // that client's contacts are at @snm.org.sg. It found nothing,
+          // because the email branch below only fires on a full address or
+          // something containing "@", and a domain on its own only ever looked
+          // at websites and project urls.
+          //
+          // Typing the organisation's email domain is one of the most natural
+          // things to type when you know who they are and not what their
+          // website is, and it was the one shape that found nothing at all.
+          runMatch(
+            supabase
+              .from("contacts")
+              .select("email, clients!inner(id, name, status)")
+              .ilike("email", `%@${bareDomain}%`)
+              .limit(20),
+            (c: { clients: ClientRow }) => c.clients,
+            "contact_email_domain"
+          )
+        );
+      }
+
+      if (nameAsDomain) {
+        queries.push(
+          runMatch(
+            supabase
+              .from("websites")
+              .select("domain, clients!inner(id, name, status)")
+              .ilike("domain", `%${nameAsDomain}%`)
+              .limit(15),
+            (w: { clients: ClientRow }) => w.clients,
+            "name_as_domain"
           )
         );
       }
@@ -323,7 +385,33 @@ export async function executeBrainTool(
       }
 
       await Promise.all(queries);
-      return { matches: Array.from(seen.values()) };
+      const matches = Array.from(seen.values());
+
+      // EXPLAIN A DOMAIN MATCH, OR IT GETS THROWN AWAY.
+      //
+      // Caught on the very run that verified the domain matching above: asked
+      // "which client is Sree Narayana", the search correctly returned the
+      // client — and the answer said *"the closest search result was a
+      // different client (Nishani), but that's not the name you asked for."*
+      // The tool did its job and the model discarded the result, because a
+      // client record named after a contact person looks like a wrong match
+      // when you do not know that is how Laravel files them.
+      //
+      // The fact lives here, next to the data it explains, rather than in the
+      // system prompt: it is only true of THIS tool's results, and only when a
+      // domain or email signal is what produced them. A global prompt line
+      // would be asserted on every answer including the ones where it is
+      // irrelevant.
+      const viaIdentity = matches.some((m) =>
+        m.matched_via.some((v) =>
+          ["website_url", "name_as_domain", "contact_email_domain", "contact_email_or_colleague", "project_url"].includes(v)
+        )
+      );
+      const note = viaIdentity
+        ? "matched_via says which signal found each client. A match on a domain or an email address is STRONG evidence even when the client's name looks unrelated to the query — Verz's records frequently store a contact person's name (\"Nishani\", \"Michelle\") where the company name would be expected, and the company name may only appear on the website, the project name or a former name. Do not discard such a match for looking wrong; report the client and say which signal matched."
+        : undefined;
+
+      return note ? { matches, note } : { matches };
     }
 
     case "client_360": {

@@ -36,6 +36,7 @@ for the record, struck through.
 | R8 | Define escalation rules, what the AI may do, what is authoritative, and what a good answer looks like | a document | **§6.5 onward — everything autonomous.** Gates more than R5 does |
 | R9 | Is `23.106.x.x` / `23.108.x.x` Verz's own hosting? If so, get our checks allowed | one question to the host | §6.2.7 — until then the sweep must hedge on every "no response" instead of reporting outages |
 | R10 | Policy for domains that no longer resolve: auto-expire after N checks, flag, or leave | a decision | §4 — MIRA currently quotes renewal dates for domains that do not exist, and every portfolio count is inflated by them |
+| R11 | **Vercel Pro, ~US$20/mo** — the account hit Hobby's daily deployment cap on 2026-08-16 and every deploy is refused for 24 hours | vercel.com → verz-ai → Settings → Billing | nothing is broken, and nothing new can ship until it clears. On a day of active development this will keep happening. The original plan budgeted for this from Phase 3; it has now actually bitten |
 
 R7 and R8 are the two that matter most and the two nobody can do for you. The
 plan says so directly (§10): the technical build is half the project.

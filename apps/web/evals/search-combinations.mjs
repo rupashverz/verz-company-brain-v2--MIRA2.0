@@ -77,6 +77,44 @@ const CASES = [
 
   // --- Project name (Laravel's project_name, often the company name).
   { label: "project name", query: "Special needs", expect: /special needs|karyn/i },
+
+  // --- The three shapes a real trace showed failing, 2026-08-16.
+  //
+  // Someone asked about "Sree Narayana Mission" and MIRA tried five searches
+  // and gave up. The client was there the whole time: `sreenarayanamission.org`
+  // in `websites`, three contacts at `@snm.org.sg`, project filed as
+  // "Sree SNM" — and the client record itself named "Nishani", because
+  // Laravel's client_name is a contact person. Not one of the words the asker
+  // used appeared in any searchable NAME field. Only the domain had them.
+  //
+  // Found by reading the tool trace, which is exactly what tracing was built
+  // for. These three cases are here so it cannot come back.
+  {
+    label: "company name IS the domain, spaces removed",
+    query: "Sree Narayana Mission",
+    expect: /sree|narayana|nishani|snm/i,
+  },
+  {
+    label: "partial name against the domain",
+    query: "Sree Narayana",
+    // NOT a bare name check. The first version of this case passed on the
+    // answer "I couldn't find any client matching Sree Narayana — the closest
+    // result was a different client (Nishani), but that's not the name you
+    // asked for", because the word "Nishani" appears in it. The search had
+    // worked; the model discarded the result. An assertion that a refusal can
+    // satisfy is not an assertion.
+    expect: /sree|narayana|nishani|snm/i,
+    reject: /couldn't find|could not find|no match|not in our|don't have any|do not have any/i,
+  },
+  {
+    // The email domain on its own. Before the fix, a bare domain was only
+    // matched against websites and project urls — never against contact
+    // emails — so the single most natural thing to type when you know the
+    // organisation but not its website found nothing at all.
+    label: "email domain alone (no @, no local part)",
+    query: "snm.org.sg",
+    expect: /sree|narayana|nishani|snm|jayasree/i,
+  },
 ];
 
 async function ask(question) {
@@ -121,12 +159,21 @@ async function main() {
       console.log(`  FAIL  ${c.label} — ${error.message}`);
       continue;
     }
-    if (c.expect.test(answer)) {
+    // `reject` exists because a positive-only check can be satisfied by a
+    // refusal that happens to name the client while dismissing it: "the
+    // closest result was a different client (Nishani), but that's not the name
+    // you asked for" contains the expected word and is a failed answer. An
+    // assertion a refusal can satisfy is not an assertion.
+    const refused = c.reject?.test(answer) ?? false;
+    if (c.expect.test(answer) && !refused) {
       passed++;
       console.log(`  PASS  ${c.label} (${ms}ms)`);
     } else {
-      failures.push({ ...c, reason: `answer did not match ${c.expect}`, answer: answer.slice(0, 200) });
-      console.log(`  FAIL  ${c.label} — expected ${c.expect}, got: ${answer.slice(0, 120).replace(/\n/g, " ")}`);
+      const reason = refused
+        ? `found the client and then dismissed it (matched ${c.reject})`
+        : `answer did not match ${c.expect}`;
+      failures.push({ ...c, reason, answer: answer.slice(0, 200) });
+      console.log(`  FAIL  ${c.label} — ${reason}, got: ${answer.slice(0, 140).replace(/\n/g, " ")}`);
     }
   }
 

@@ -199,6 +199,27 @@ three were true. Full reasoning in `docs/ROADMAP.md` §6.15.
   every question where `search_clients` returned nothing. That is a failure
   whether or not anyone said so, and it is the signal that works from day one.
 
+**THE HARNESS EARNED ITS KEEP WITHIN THE HOUR.** A trace showed MIRA trying five
+searches for "Sree Narayana Mission" and giving up. The client was there the
+whole time: `sreenarayanamission.org` in `websites`, three contacts at
+`@snm.org.sg`, project filed as "Sree SNM", and the client record named
+**"Nishani"** — Laravel's `client_name` being a contact person again. Not one of
+the asker's words appeared in any searchable NAME field. Only the domain had
+them. Two gaps, both now fixed in `search_clients` with eval cases:
+
+- **A company name is often its domain with the spaces taken out.** A multi-word
+  query, de-spaced, is now matched against `websites.domain`. **Multi-word is
+  load-bearing, not tidiness** — measured on the real 3,583 websites, `%group%`
+  and `%asia%` each match 60+, so a single common word would flood the result,
+  and a search returning forty clients is its own kind of no answer. A single
+  word is already covered four other ways (client name, contact name, project
+  name, former name).
+- **A bare domain is also an EMAIL domain.** `snm.org.sg` typed on its own only
+  ever looked at websites and project urls, so the three contacts at that domain
+  were invisible. Typing the organisation's email domain is one of the most
+  natural things to type when you know who they are and not what their website
+  is, and it was the one shape that found nothing at all.
+
 **IF YOU ADD A TOOL, ADD A CASE TO `summariseToolResult`.** The fallback says
 `(no summariser for X)` in the text it produces, deliberately — a generic count
 that reads like a real summary is how a tool goes a year with traces that say
