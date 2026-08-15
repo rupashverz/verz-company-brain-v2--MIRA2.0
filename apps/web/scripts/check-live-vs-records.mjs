@@ -29,6 +29,7 @@
 import { readFileSync, writeFileSync } from "node:fs";
 import { connect as tlsConnect } from "node:tls";
 import { createClient } from "@supabase/supabase-js";
+import { recordRun } from "./record-run.mjs";
 
 const args = process.argv.slice(2);
 const LIMIT = Number(args[args.indexOf("--limit") + 1]) || Infinity;
@@ -87,20 +88,80 @@ function certOf(host) {
   });
 }
 
-async function reachable(host) {
+/**
+ * Is the site up? — which is NOT the same question as "is its certificate
+ * valid", and conflating them produced a badly wrong number on the first run.
+ *
+ * The first version did a single `fetch("https://…")` and called any failure
+ * "down". Spot-checking the results showed that was wrong three ways:
+ *
+ *   flyoverhorizon.sg  https threw CERT_HAS_EXPIRED — but http returned 200.
+ *                      The site is LIVE. The expired certificate is the real
+ *                      finding, and it is already reported separately.
+ *   vs.com.sg          self-signed certificate, site responds fine.
+ *   al-tech.com.sg     returned 429. My own sweep rate-limited it.
+ *
+ * Reporting those as "client site down" would have sent someone chasing
+ * outages that do not exist, and — worse — buried the ones that do.
+ *
+ * So: a TLS failure means reachable-with-a-bad-certificate, not unreachable.
+ * 429 means we hit them too hard and know nothing. And a site is only "down"
+ * once https, http and www have all failed to answer.
+ */
+const TLS_ERRORS = new Set([
+  "CERT_HAS_EXPIRED",
+  "DEPTH_ZERO_SELF_SIGNED_CERT",
+  "SELF_SIGNED_CERT_IN_CHAIN",
+  "ERR_TLS_CERT_ALTNAME_INVALID",
+  "UNABLE_TO_VERIFY_LEAF_SIGNATURE",
+  "CERT_NOT_YET_VALID",
+]);
+
+async function tryUrl(url) {
   try {
     const ctrl = new AbortController();
     const t = setTimeout(() => ctrl.abort(), TIMEOUT_MS);
-    const res = await fetch(`https://${host}`, {
+    const res = await fetch(url, {
       redirect: "follow",
       signal: ctrl.signal,
-      headers: { "User-Agent": "VerzCompanyBrain/1.0 (+record reconciliation)" },
+      // A real browser UA: several hosts refuse or throttle unknown agents, and
+      // a 403 from a bot filter is not a site being down.
+      headers: { "User-Agent": "Mozilla/5.0 (compatible; VerzCompanyBrain/1.0; +record reconciliation)" },
     });
     clearTimeout(t);
-    return res.status;
-  } catch {
-    return null;
+    return { status: res.status, code: null };
+  } catch (e) {
+    return { status: null, code: e?.cause?.code ?? e?.code ?? e?.name ?? "unknown" };
   }
+}
+
+/** @returns {{status: number|null, verdict: 'up'|'down'|'bad_cert'|'unknown'}} */
+async function reachable(host) {
+  const https = await tryUrl(`https://${host}`);
+  if (https.status !== null) {
+    if (https.status === 429) return { status: 429, verdict: "unknown" };
+    return { status: https.status, verdict: https.status < 400 ? "up" : "up" };
+  }
+  if (TLS_ERRORS.has(https.code)) {
+    // The handshake got far enough to read a certificate, so something is
+    // listening. Confirm over plain http, but either way this is a certificate
+    // problem, not an outage.
+    const plain = await tryUrl(`http://${host}`);
+    return { status: plain.status, verdict: "bad_cert" };
+  }
+
+  const plain = await tryUrl(`http://${host}`);
+  if (plain.status !== null) {
+    if (plain.status === 429) return { status: 429, verdict: "unknown" };
+    return { status: plain.status, verdict: "up" };
+  }
+
+  // Some hosts only answer on www. Last resort, so it costs nothing on the
+  // 95% that answered already.
+  const www = await tryUrl(`https://www.${host}`);
+  if (www.status !== null) return { status: www.status, verdict: www.status === 429 ? "unknown" : "up" };
+
+  return { status: null, verdict: "down" };
 }
 
 // --- gather -----------------------------------------------------------------
@@ -133,20 +194,34 @@ console.log(`  ${byDomain.size} distinct domains, checking ${domains.length}\n`)
 
 // --- check ------------------------------------------------------------------
 
-const findings = { liveButExpired: [], downButActive: [], certExpiringSoon: [], unreachable: [] };
+const findings = { liveButExpired: [], downButActive: [], certExpiringSoon: [], unreachable: [], rateLimited: [] };
+const results = [];
 let done = 0;
+
+// Read when each currently-down domain FIRST went down, before overwriting it.
+// Without this the duration resets on every run and everything reads "down
+// since today", which is exactly the fact that decides whether to worry.
+const { data: priorDown } = await supabase
+  .from("site_checks")
+  .select("domain, first_seen_down")
+  .not("first_seen_down", "is", null);
+const existingDown = new Map((priorDown ?? []).map((r) => [r.domain, r.first_seen_down]));
 
 async function worker(queue) {
   for (;;) {
     const domain = queue.shift();
     if (!domain) return;
-    const [status, cert] = await Promise.all([reachable(domain), certOf(domain)]);
+    const [reach, cert] = await Promise.all([reachable(domain), certOf(domain)]);
+    const { status, verdict } = reach;
     const rows = byDomain.get(domain);
     const today = new Date();
 
     const anyActive = rows.some((r) => (r.status ?? "").toLowerCase() === "active");
     const allExpired = rows.every((r) => (r.status ?? "").toLowerCase() === "expired");
-    const up = status !== null && status < 400;
+    // "Up" now means something answered — over https, http, or www, and
+    // regardless of whether the certificate was any good. Certificate problems
+    // are their own finding, not a reason to call a live site dead.
+    const up = verdict === "up" || verdict === "bad_cert";
 
     if (up && allExpired) {
       findings.liveButExpired.push({
@@ -156,12 +231,17 @@ async function worker(queue) {
         recorded: rows.map((r) => ({ type: r.line_type, expires: r.expires_at, status: r.status })),
       });
     }
-    if (!up && anyActive) {
+    if (verdict === "down" && anyActive) {
       findings.downButActive.push({
         domain,
         httpStatus: status,
         recorded: rows.map((r) => ({ type: r.line_type, expires: r.expires_at, status: r.status })),
       });
+    }
+    if (verdict === "unknown") {
+      // Rate-limited by our own sweep. Recording this as an outage would be
+      // reporting our own behaviour back as the client's problem.
+      findings.rateLimited.push({ domain });
     }
     if (cert) {
       const days = Math.ceil((cert.validTo.getTime() - today.getTime()) / 86_400_000);
@@ -171,6 +251,31 @@ async function worker(queue) {
     } else if (up) {
       findings.unreachable.push({ domain, note: "site loads but no certificate could be read" });
     }
+
+    // Classify once, so the stored finding and the printed one cannot disagree.
+    const certDays = cert ? Math.ceil((cert.validTo.getTime() - today.getTime()) / 86_400_000) : null;
+    const finding =
+      verdict === "down" && anyActive ? "down_but_active"
+      : certDays !== null && certDays < 0 ? "cert_expired"
+      : up && allExpired ? "live_but_expired"
+      : certDays !== null && certDays <= 21 ? "cert_expiring"
+      : "ok";
+
+    results.push({
+      domain,
+      last_checked_at: new Date().toISOString(),
+      reachable: up,
+      verdict,
+      http_status: status,
+      cert_valid_to: cert ? cert.validTo.toISOString().slice(0, 10) : null,
+      cert_days_remaining: certDays,
+      recorded_status: rows[0]?.status ?? null,
+      recorded_expiry: rows[0]?.expires_at ?? null,
+      finding,
+      // Set on the way down, cleared on the way back up — that is what makes
+      // "down for three weeks" distinguishable from "down since this morning".
+      first_seen_down: verdict === "down" ? (existingDown.get(domain) ?? new Date().toISOString()) : null,
+    });
 
     if (++done % 25 === 0) console.log(`  ${done}/${domains.length}`);
   }
@@ -198,3 +303,28 @@ show("SSL expiring within 21 days", findings.certExpiringSoon,
 
 writeFileSync(REPORT, JSON.stringify({ checkedAt: new Date().toISOString(), checked: done, findings }, null, 2));
 console.log(`Full report written to live-vs-records-report.json (git-ignored).`);
+
+// Persist so the console can show it and so "how long has this been down"
+// survives the run. Upsert in chunks — 2,179 rows in one statement is a large
+// request body for no benefit.
+console.log("\nSaving to site_checks...");
+let saved = 0;
+for (let i = 0; i < results.length; i += 500) {
+  const chunk = results.slice(i, i + 500);
+  const { error } = await supabase.from("site_checks").upsert(chunk, { onConflict: "domain" });
+  if (error) {
+    console.error(`  chunk ${i / 500 + 1} failed: ${error.message}`);
+    process.exitCode = 1;
+  } else {
+    saved += chunk.length;
+  }
+}
+console.log(`  ${saved} domains saved.`);
+
+await recordRun("live_checks", {
+  status: findings.downButActive.length ? "degraded" : "ok",
+  summary:
+    `${done} domains checked: ${findings.downButActive.length} DOWN while recorded active, ` +
+    `${findings.liveButExpired.length} live while recorded expired, ` +
+    `${findings.certExpiringSoon.length} certificates expiring or expired.`,
+});

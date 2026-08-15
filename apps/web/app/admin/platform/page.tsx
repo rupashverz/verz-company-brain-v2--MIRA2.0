@@ -49,6 +49,16 @@ export default async function PlatformPage() {
         .limit(20),
     ]);
 
+  // Down-while-recorded-active first, deliberately. A single list sorted by
+  // date would bury the client outage under a dozen stale expiry records.
+  const { data: siteFindings } = await supabase
+    .from("site_checks")
+    .select("domain, finding, reachable, http_status, cert_valid_to, cert_days_remaining, recorded_status, recorded_expiry, first_seen_down")
+    .neq("finding", "ok")
+    .is("acknowledged_at", null)
+    .order("finding")
+    .limit(25);
+
   const askerIds = [
     ...new Set((conversations ?? []).map((c) => c.requested_by_employee_id).filter(Boolean)),
   ];
@@ -121,6 +131,58 @@ export default async function PlatformPage() {
           ))}
         </tbody>
       </table>
+
+      {/* ---- Client sites ---- */}
+      <h2 style={h2}>Client sites that disagree with our records</h2>
+      <p style={sub}>
+        From the live reconciliation sweep. <strong>Down while recorded active</strong> is the one
+        that matters — a client&apos;s site is not responding and nothing else in the Brain was going
+        to say so. The rest are records that drifted, which is worth fixing mainly because it teaches
+        everyone to distrust the expiry column.
+      </p>
+      {siteFindings?.length ? (
+        <table style={{ borderCollapse: "collapse", marginTop: 12, width: "100%", maxWidth: 980 }}>
+          <thead>
+            <tr>{["Domain", "Finding", "Live", "Our record", "Since"].map((h) => <th key={h} style={th}>{h}</th>)}</tr>
+          </thead>
+          <tbody>
+            {siteFindings.map((s) => (
+              <tr key={s.domain}>
+                <td style={{ ...cell, paddingLeft: 0, fontWeight: 500 }}>{s.domain}</td>
+                <td style={{ ...cell, color: s.finding === "down_but_active" ? "#b00" : "#c80", whiteSpace: "nowrap" }}>
+                  {s.finding === "down_but_active"
+                    ? "down, recorded active"
+                    : s.finding === "cert_expired"
+                      ? "certificate expired"
+                      : s.finding === "live_but_expired"
+                        ? "live, recorded expired"
+                        : "certificate expiring"}
+                </td>
+                <td style={{ ...cell, color: "#666", fontSize: 12 }}>
+                  {s.reachable ? `HTTP ${s.http_status}` : "no response"}
+                  {s.cert_valid_to && (
+                    <div style={{ color: "#999" }}>
+                      cert to {s.cert_valid_to}
+                      {s.cert_days_remaining != null && ` (${s.cert_days_remaining}d)`}
+                    </div>
+                  )}
+                </td>
+                <td style={{ ...cell, color: "#666", fontSize: 12 }}>
+                  {s.recorded_status ?? "—"}
+                  {s.recorded_expiry && <div style={{ color: "#999" }}>to {s.recorded_expiry}</div>}
+                </td>
+                <td style={{ ...cell, color: "#666", fontSize: 12, whiteSpace: "nowrap" }}>
+                  {s.first_seen_down ? when(s.first_seen_down) : "—"}
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      ) : (
+        <p style={{ color: "#999", fontSize: 13, marginTop: 12 }}>
+          Nothing recorded yet — run <code>node scripts/check-live-vs-records.mjs</code>.
+        </p>
+      )}
 
       {/* ---- Refusals ---- */}
       <h2 style={h2}>Refused requests</h2>

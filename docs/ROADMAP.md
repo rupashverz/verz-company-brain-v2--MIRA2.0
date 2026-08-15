@@ -404,13 +404,25 @@ it to be trustworthy first.
 - 6.1.4 ✅ Search by name, URL, contact, email, colleague, project — 16/16 eval
 - 6.1.5 ⬜ Commercial context — needs §8
 
-### 6.2 Infrastructure intelligence — 🔨 *Plan §2 layer 2*
+### 6.2 Infrastructure intelligence — ✅ mostly *Plan §2 layer 2*
 - 6.2.1 ✅ Domain, hosting, SSL expiry from the Lark Base
 - 6.2.2 ✅ Registrar and renewal notes
-- 6.2.3 ⬜ Live DNS lookup rather than the recorded value
-- 6.2.4 ⬜ Cloudflare / CDN state
-- 6.2.5 ⬜ Server and uptime
-- 6.2.6 ⬜ Live SSL check — the certificate as it is *now*, not as recorded
+- 6.2.3 ✅ Live DNS (A and CNAME) via `live_site_check`
+- 6.2.4 ⬜ Cloudflare / CDN state — needs the Cloudflare API, not just a probe
+- 6.2.5 ✅ Reachability and HTTP status, including the redirect chain
+- 6.2.6 ✅ **Live SSL — the certificate as it is now.** Every expiry answer used
+  to come from a date a human typed into a Lark row, and those go stale in both
+  directions. A record marked renewed over a certificate that was not is the
+  one that costs a client conversation, and no query against our own database
+  can catch it. Proven live: MIRA read pohmeng.com's real certificate and
+  flagged, unprompted, that the hosting record said expired while the site was
+  up
+- 6.2.7 ✅ **Whole-book reconciliation** — `scripts/check-live-vs-records.mjs`.
+  On a 60-domain sample: 5 sites down while recorded Active, 8 live while
+  recorded expired, 2 certificates years out of date. Reported separately
+  because they are not equally urgent
+- 6.2.8 ⬜ Run the reconciliation nightly and alert on the down-but-active set
+  (needs §3.1, or a GitHub Action)
 
 ### 6.3 Ticket intelligence — 🔨 *Plan §2 layer 3*
 - 6.3.1 ✅ 30,000 tickets, resolved to clients
