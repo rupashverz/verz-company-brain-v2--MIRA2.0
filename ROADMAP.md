@@ -23,6 +23,7 @@ Legend: ✅ done and verified · 🟡 partly done · ⬜ not started · ⏸ deli
 | **2 — Maintenance Brain v1** | ✅ **Done** | All nine questions answer correctly against real data, 9/9 automated. |
 | **3 — Knowledge Brain** | ⬜ **Not started** | One fixture SOP only. Google Drive parked by Rupash; Lark Docs untouched. |
 | **4 — Lark AI (@-mention)** | 🟢 **~95%** | **MIRA is live and fully configured.** `npm run lark:doctor` passes every configuration check — credentials, published version, event subscription (`["接收消息"]`), all 20 scopes, Base access as the app. Warm ack 0.59-0.81s against Lark's 3s limit; duplicate delivery refused; forged token 401; acknowledges receipt with a 👀 reaction before answering. **Answering real questions in production since 2026-08-15**: "who are you?" (7.8s), "When is SNM Hosting expiring?" (26.8s, correctly resolving SNM → Sree Narayana Mission and quoting the plan, linked domain, status and renew note), "hello MIRA" (7.9s). DM access restricted to Rupash; group questions still have no per-user check — see Waiting on Rupash |
+| **4b — Access control + Admin Console** | 🔨 **In progress** | v1.0.0 has NO access control. Assistant→channel hierarchy, capabilities/roles, Lark directory, whitelist, and /admin. Started 2026-08-15 |
 | **5 — Freshdesk AI assistant** | ⬜ **Not started** | Ticket data is in and real-time; no AI analysis or draft replies. |
 | **6 — Human + AI support tiers** | ⬜ **Not started** | Risk tiers documented, never enforced. |
 | **7 — AI investigation agent** | ⬜ **Not started** | Needs Phase 3 and richer infrastructure data. |
@@ -106,6 +107,56 @@ against real client data.
 | 3-second ack + async reply | ✅ | Fixed. Acks in **0.82s** measured, then answers via `waitUntil`. Duplicate delivery is blocked by `lark_events` (migration 0021) whose PRIMARY KEY is the event id — the insert IS the lock, so two concurrent retries cannot both answer |
 | `open_id` → employee mapping | ✅ code / 🟡 data | Now matches `employees.lark_user_id` instead of passing the id through as an email (which matched nobody and labelled every Lark question "anonymous"). `employees` has 1 row, so nobody is attributed yet |
 | Lark Base real-time push | 🟡 | Endpoint built and tested; Rupash couldn't find Automations in the UI (possible plan limit). Not a blocker |
+
+## Phase 4b — Access control and the Admin Console 🔨 IN PROGRESS
+
+Started 2026-08-15, after v1.0.0 was tagged. The gap it closes: **v1 has no
+access control at all** — anyone in the Verz Lark tenant who can reach MIRA in
+a group can ask it anything about any client.
+
+**The structural decision, made before any code:** an *assistant* has
+*channels*. MIRA-Web is not a second agent, it is MIRA's web channel — same
+brain, same data, same permissions, different door. TIRA later is a different
+assistant with its own channels. This is why data sources, sync status and
+review queues live on the assistant's page rather than a global list: once
+there are two assistants, "whose sync is this?" has to have an answer.
+
+| Item | Status | Notes |
+|---|---|---|
+| Assistant → channel hierarchy | 🔨 | `assistants` + `channels`, MIRA with `mira-lark` and `mira-web` |
+| Capabilities, roles, permissions | 🔨 | Three layers: permissions (machine, I maintain) → capabilities (7 human-level words) → roles (freely composed). Adding a tool never forces a role review |
+| Per-person adjustments | 🔨 | Grant or deny one capability on top of a role; **deny always wins**; nullable channel scope so "web but not Lark" needs no migration later |
+| Employee directory from Lark | ⬜ | `sync-lark-users.mjs`; needs `contact:user.base:readonly` |
+| **Whitelist mode** | ⬜ | Only people in the directory may use the Brain. Flipped **after** the directory is populated, so nobody is locked out mid-day |
+| Suspension | ⬜ | A role with no capabilities — same verb as everything else, applied across every channel at once |
+| Who may add MIRA to a group | ⬜ | `im.chat.member.bot.added_v1` carries `operator_id`; MIRA leaves if added by anyone not permitted. Needs `im:chat.members:bot_access` |
+| Direct messages restricted | ✅ | Live — `MIRA_DM_ALLOWED_OPEN_IDS`. Moves into the channel config in Phase C |
+| Admin Console `/admin` | 🔨 | Three sections: **Assistants**, **People**, **Platform** |
+| Multi-assistant ready | 🔨 | TIRA is a row plus its channels — no schema change, no code change |
+| Automated backups | ⬜ | `npm run backup` exists and is manual. Manual backups are the ones that stop happening; needs the droplet |
+
+### Admin Console — what it replaces
+
+Every one of these is currently me running a script, editing code, or setting
+an environment variable:
+
+run a sync · switch reasoner · change model or provider · edit a system
+prompt · edit MIRA's introduction · restrict who DMs · approve the 163
+flagged records · add an SOP · see what has been asked · see why MIRA refused
+something · take a backup · add an employee (no path exists at all today)
+
+### Build phases
+
+| | | Needs Rupash |
+|---|---|---|
+| **A** | Schema, `/admin` shell, People + Roles, MIRA and its channels seeded | no |
+| **B** | Lark directory sync, then flip the whitelist | contact scopes |
+| **C** | MIRA › Brain and Channels — prompt, introduction, tools, DM policy, group-add | one more scope |
+| **D** | MIRA › Data — sources, sync status, run now, review queues | no |
+| **E** | Activity, refusals, audit log, backups, settings | no |
+| **F** | Models & providers, knowledge base, scheduled jobs | after the droplet |
+
+---
 
 ## Phase 5 — Freshdesk AI assistant ⬜
 
