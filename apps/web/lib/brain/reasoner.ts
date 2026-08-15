@@ -82,7 +82,17 @@ export async function answerQuestion(
    * a prompt instead of racing whatever is currently in the database. Omitted
    * means the built-in, which is what every existing caller gets.
    */
-  systemPrompt?: string
+  systemPrompt?: string,
+  /**
+   * The asker's capabilities, for FIELD-level gating inside a tool result.
+   *
+   * Separate from `allowedTools` because they solve different halves of the
+   * same problem. A capability that maps onto a whole tool is enforced by not
+   * showing the tool. Money maps onto a few FIELDS inside client_360, so it has
+   * to be enforced inside the result — hiding the tool entirely to conceal a
+   * contract value would take contacts, websites and ticket history with it.
+   */
+  capabilities?: Set<string>
 ): Promise<ReasonResult> {
   const provider = getLlmProvider();
   const tools = allowedTools ? brainTools.filter((t) => allowedTools.has(t.name)) : brainTools;
@@ -122,7 +132,7 @@ export async function answerQuestion(
           });
           continue;
         }
-        const result = await executeBrainTool(supabase, call.name, call.arguments);
+        const result = await executeBrainTool(supabase, call.name, call.arguments, capabilities);
         messages.push({ role: "tool", content: JSON.stringify(result), toolCallId: call.id });
       }
       continue;

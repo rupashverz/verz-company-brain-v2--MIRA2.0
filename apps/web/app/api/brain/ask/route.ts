@@ -192,7 +192,15 @@ export async function POST(req: NextRequest) {
         ? undefined
         : await allowedToolNames(supabase, "mira", identity);
       const { systemPrompt } = await getAssistantConfig(supabase, "mira");
-      const result = await answerQuestion(supabase, body.question, body.clientId, tools, systemPrompt);
+      const result = await answerQuestion(
+        supabase,
+        body.question,
+        body.clientId,
+        tools,
+        systemPrompt,
+        // Undefined for service callers, so nothing changes for n8n or Dify.
+        identity.isServiceCaller ? undefined : identity.capabilities
+      );
       answer = result.answer;
       modelUsed = result.model;
       // The reasoner has always returned this and the route has always thrown

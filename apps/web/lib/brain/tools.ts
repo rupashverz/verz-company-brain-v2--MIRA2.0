@@ -2,6 +2,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import type { LlmToolDef } from "@/lib/brain/llm/types";
 import { getClient360 } from "@/lib/brain/client360";
 import { checkSite, compareWithRecord } from "@/lib/brain/live-check";
+import { redactMoney } from "@/lib/brain/redact";
 
 /**
  * The reasoner's tool set. Kept intentionally small — search_clients +
@@ -155,7 +156,19 @@ export const brainTools: LlmToolDef[] = [
 export async function executeBrainTool(
   supabase: SupabaseClient,
   name: string,
-  args: Record<string, unknown>
+  args: Record<string, unknown>,
+  /**
+   * The asker's capabilities, for FIELD-level gating.
+   *
+   * Tool-level filtering (lib/brain/access.ts) covers capabilities that map
+   * onto a whole tool. Money does not: it is a few fields inside client_360,
+   * sitting next to contacts and websites that everyone should see, so
+   * removing the tool would take the entire client record away in order to
+   * hide three numbers.
+   *
+   * Undefined means no filtering — service callers, and allow_all mode.
+   */
+  capabilities?: Set<string>
 ): Promise<unknown> {
   switch (name) {
     case "search_clients": {
@@ -317,7 +330,13 @@ export async function executeBrainTool(
       const clientId = String(args.clientId ?? "");
       if (!clientId) return { error: "clientId is required" };
       const result = await getClient360(supabase, clientId);
-      return result ?? { error: "Client not found" };
+      if (!result) return { error: "Client not found" };
+
+      // Undefined capabilities means unfiltered, which is what service
+      // callers and allow_all mode get — nothing changes for n8n or the evals.
+      const canSeeMoney = !capabilities || capabilities.has("client.money");
+      const { data, note } = redactMoney(result as Record<string, unknown>, canSeeMoney);
+      return note ? { ...data, access_note: note } : data;
     }
 
     case "knowledge_search": {
