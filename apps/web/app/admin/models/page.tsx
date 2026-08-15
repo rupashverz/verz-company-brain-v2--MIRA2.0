@@ -31,7 +31,7 @@ export default async function ModelsPage() {
         .not("model_used", "is", null)
         .order("created_at", { ascending: false })
         .limit(1000),
-      supabase.from("assistants").select("key, name, model_profile, spend_cap_usd"),
+      supabase.from("assistants").select("key, name, model_profile, spend_cap_usd, rate_limit_per_hour, spend_cap_action"),
     ]);
 
   // Whether each provider's key is PRESENT. Never its value — the env var name

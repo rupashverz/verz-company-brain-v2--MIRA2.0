@@ -35,6 +35,7 @@ export async function POST(req: NextRequest) {
     field?: string;
     value?: string | null;
     inCost?: string;
+    assistantKey?: string;
     outCost?: string;
   };
 
@@ -184,6 +185,54 @@ export async function POST(req: NextRequest) {
         return NextResponse.json({ error: error.message }, { status: 400 });
       }
       await audit("models", key, "create", { model_id: modelId, provider_key: body.providerKey });
+      return NextResponse.json({ ok: true });
+    }
+
+    case "set_limit": {
+      const { assistantKey, field } = body;
+      if (!assistantKey || !field) {
+        return NextResponse.json({ error: "assistantKey and field are required" }, { status: 400 });
+      }
+      const allowed = ["rate_limit_per_hour", "spend_cap_usd", "spend_cap_action"];
+      if (!allowed.includes(field)) {
+        return NextResponse.json({ error: `Cannot set "${field}"` }, { status: 400 });
+      }
+
+      let value: string | number | null;
+      if (field === "spend_cap_action") {
+        if (!["alert", "refuse"].includes(String(body.value))) {
+          return NextResponse.json({ error: "Must be 'alert' or 'refuse'" }, { status: 400 });
+        }
+        value = String(body.value);
+      } else if (field === "rate_limit_per_hour") {
+        const n = Number(body.value);
+        // A rate limit of zero would refuse everybody while looking like a
+        // number somebody meant, which is the worst kind of setting.
+        if (!Number.isFinite(n) || n < 1) {
+          return NextResponse.json({ error: "The rate limit must be at least 1." }, { status: 400 });
+        }
+        value = Math.floor(n);
+      } else {
+        const n = num(body.value ?? null);
+        if (n === undefined) {
+          return NextResponse.json({ error: "The cap must be a number, or blank for no cap." }, { status: 400 });
+        }
+        value = n;
+      }
+
+      const { data: before } = await supabase
+        .from("assistants")
+        .select("rate_limit_per_hour, spend_cap_usd, spend_cap_action")
+        .eq("key", assistantKey)
+        .maybeSingle();
+
+      const { error } = await supabase
+        .from("assistants")
+        .update({ [field]: value })
+        .eq("key", assistantKey);
+      if (error) return NextResponse.json({ error: error.message }, { status: 400 });
+
+      await audit("assistants", assistantKey, "update", { [field]: value }, before);
       return NextResponse.json({ ok: true });
     }
 

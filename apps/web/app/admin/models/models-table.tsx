@@ -41,7 +41,7 @@ export function ModelsTable({
   models: Model[];
   keyPresent: Record<string, boolean>;
   usage: Usage;
-  assistants: { key: string; name: string; model_profile: string | null; spend_cap_usd: number | null }[];
+  assistants: { key: string; name: string; model_profile: string | null; spend_cap_usd: number | null; rate_limit_per_hour: number | null; spend_cap_action: string | null }[];
   totals: { cost: number; calls: number; unpriced: number };
 }) {
   const router = useRouter();
@@ -253,27 +253,80 @@ export function ModelsTable({
         <em>not routed</em> to benchmark it first. That is what the tier column is for.
       </p>
 
-      {/* ---- Spend caps ---- */}
-      <h2 style={h2}>Spend caps</h2>
+      {/* ---- Limits ---- */}
+      <h2 style={h2}>Limits</h2>
       <p style={sub}>
-        <code>spend_cap_usd</code> exists on each assistant and is <strong>recorded but not
-        enforced</strong>. Enforcing it needs a decision about what should happen when the cap is
-        reached — refuse new questions, fall back to the cheap tier, or just alert — and that is a
-        business call rather than a technical default.
+        Two different controls. The <strong>rate limit</strong> is a runaway-loop detector — nobody
+        types sixty questions an hour, so tripping it means something is retrying, and it refuses.
+        The <strong>spend cap</strong> is a business decision: whether to refuse everyone, or just
+        say something and carry on, depends on whether you would rather over-spend or under-serve.
+        It defaults to <em>alert</em> for that reason — a cap that silently switches MIRA off
+        mid-morning, with nobody having agreed to it, is worse than a bill.
       </p>
-      <table style={{ borderCollapse: "collapse", marginTop: 12 }}>
+      <table style={{ borderCollapse: "collapse", marginTop: 12, maxWidth: 820 }}>
+        <thead>
+          <tr>{["Assistant", "Questions/hour", "Daily cap", "At the cap", ""].map((h) => <th key={h} style={th}>{h}</th>)}</tr>
+        </thead>
         <tbody>
           {assistants.map((a) => (
             <tr key={a.key}>
               <td style={{ ...cell, paddingLeft: 0, fontWeight: 500 }}>{a.name}</td>
-              <td style={{ ...cell, color: "#666" }}>
-                {a.spend_cap_usd != null ? `$${a.spend_cap_usd}` : <span style={{ color: "#bbb" }}>no cap</span>}
+              <td style={cell}>
+                <input
+                  defaultValue={a.rate_limit_per_hour ?? 60}
+                  disabled={busy === a.key}
+                  onBlur={(e) => {
+                    const v = e.target.value.trim();
+                    if (v !== String(a.rate_limit_per_hour ?? 60)) {
+                      send({ action: "set_limit", assistantKey: a.key, field: "rate_limit_per_hour", value: v }, a.key);
+                    }
+                  }}
+                  style={{ width: 60, fontSize: 12, padding: "3px 6px", border: "1px solid #ddd", borderRadius: 3 }}
+                />
               </td>
-              <td style={{ ...cell, color: "#999", fontSize: 12 }}>not enforced yet</td>
+              <td style={cell}>
+                <input
+                  defaultValue={a.spend_cap_usd != null ? String(a.spend_cap_usd) : ""}
+                  placeholder="no cap"
+                  disabled={busy === a.key}
+                  onBlur={(e) => {
+                    const v = e.target.value.trim();
+                    const cur = a.spend_cap_usd != null ? String(a.spend_cap_usd) : "";
+                    if (v !== cur) {
+                      send({ action: "set_limit", assistantKey: a.key, field: "spend_cap_usd", value: v || null }, a.key);
+                    }
+                  }}
+                  style={{ width: 80, fontSize: 12, padding: "3px 6px", border: "1px solid #ddd", borderRadius: 3 }}
+                />
+              </td>
+              <td style={cell}>
+                <select
+                  value={a.spend_cap_action ?? "alert"}
+                  disabled={busy === a.key}
+                  onChange={(e) => send({ action: "set_limit", assistantKey: a.key, field: "spend_cap_action", value: e.target.value }, a.key)}
+                  style={{ fontSize: 12, padding: "3px 6px" }}
+                >
+                  <option value="alert">log it, keep answering</option>
+                  <option value="refuse">stop answering</option>
+                </select>
+              </td>
+              <td style={{ ...cell, color: "#888", fontSize: 11 }}>
+                {a.spend_cap_usd == null
+                  ? "no cap set — the rate limit still applies"
+                  : a.spend_cap_action === "refuse"
+                    ? "MIRA stops until midnight (Singapore)"
+                    : "answers anyway, logged loudly"}
+              </td>
             </tr>
           ))}
         </tbody>
       </table>
+      <p style={{ ...sub, marginTop: 10, fontSize: 12 }}>
+        Super admins and machine callers are exempt from the rate limit — locking out the
+        administrator is the one failure an access system must not have, and the eval suite fires
+        twenty-five questions in a few minutes. Machine callers are <em>not</em> exempt from the
+        spend cap: a service in a loop is exactly the runaway it exists for.
+      </p>
     </>
   );
 }
