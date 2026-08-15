@@ -91,14 +91,27 @@ Two things that cost hours and are baked into that script:
   push, and nothing reached the endpoint at all. Neither accepted nor
   rejected. Check `events` first.
 
-**KNOWN GAP: there is no per-user authorisation on the Lark side.** The
-webhook authenticates the *event* (Lark's verification token), never the
-*asker*. `sender_id` is used only for attribution against
-`employees.lark_user_id`, and that table holds one fixture row, so every Lark
-question is both anonymous and unrestricted. Anyone in the tenant who can
-reach MIRA gets full client data. The web UI is properly gated
-(`@verzdesign.com` via Supabase Auth); Lark is not. Don't describe MIRA as
-access-controlled until this is closed.
+**Access control: three gates, all failing closed, all verified live.**
+(1) WHO — `lib/brain/access.ts`, the single resolver behind `/api/brain/ask`:
+role capabilities ∪ per-person grants − denies, deny beats grant, a resolver
+error denies (migration 0029). (2) WHERE, DMs — allowlist on `chat_type ===
+"p2p"`, Rupash only. (3) WHERE, groups — `assistant_chats` (migration 0034),
+default `blocked`; the join event refuses an unauthorised adder and leaves,
+and the answering path re-checks every message because the bot can be added
+while this endpoint is down. Managed at `/admin/assistants/[key]`.
+
+**But `BRAIN_ACCESS_MODE` is still `allow_all`, and the blocker is the Lark
+contacts DATA RANGE, which is not the same thing as the contact scopes.**
+MIRA holds all three contact scopes on an approved version and
+`/contact/v3/scopes` returns ONE user — the default range is the app owner
+alone. That makes both halves of the directory sync silent no-ops rather than
+errors: the nightly job enumerates one person and reports success, and
+`contact.user.*` events fire only inside the range. Set it in the Developer
+Console under Development Configuration → Permissions & Scopes → the Contacts
+permission scope block → Configure → All employees, and **set it BEFORE
+releasing a version** — it is snapshotted at release like scopes and events,
+so setting it afterwards does nothing. `npm run lark:doctor` check 6 reports
+it. Until that is done, whitelist mode would lock out everyone but Rupash.
 
 ## READ THIS BEFORE TOUCHING ANY SYNC
 
