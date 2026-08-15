@@ -96,7 +96,10 @@ async function allDepartmentIds(token) {
   const ids = ["0"]; // "0" is the root; its direct members are not in children
   let pageToken = "";
   for (;;) {
-    const q = `/open-apis/contact/v3/departments/children?department_id=0&fetch_child=true&page_size=50${
+    // The department id goes in the PATH. As a query param Lark parses
+    // "children" as the id itself and answers 99992357 "Invalid ids: [children]",
+    // which reads like a permission problem and is not one.
+    const q = `/open-apis/contact/v3/departments/0/children?fetch_child=true&page_size=50${
       pageToken ? `&page_token=${pageToken}` : ""
     }`;
     const data = await larkGet(token, q);

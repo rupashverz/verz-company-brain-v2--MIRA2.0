@@ -1,94 +1,96 @@
-"use client";
+import Link from "next/link";
+import { getAdminSession } from "@/lib/admin/guard";
+import { Chat } from "./chat";
+import { SignOut } from "./sign-out";
 
-import { useEffect, useState } from "react";
-import { supabaseBrowser } from "@/lib/supabase";
+export const dynamic = "force-dynamic";
 
 /**
- * Minimal internal UI for smoke-testing the Company Brain during Phase 1/2 —
- * not a design deliverable. Looks up a client by their Laravel client id and
- * shows the same "client 360" payload /api/brain/client/:id returns, so you
- * can verify the Supabase schema + sync are working before Lark/Dify exist.
- * middleware.ts gates this route to signed-in @verzdesign.com sessions.
+ * MIRA-Web.
+ *
+ * Two things changed here, both on Rupash's instruction, and both because the
+ * page was still the Phase-1 smoke test:
+ *
+ * 1. It was a Client-360 lookup form that required the exact company name —
+ *    "which we may not remember". It is now the same chat MIRA offers in
+ *    Lark: same endpoint, same reasoner, same tools, same permissions.
+ *
+ * 2. Access was a check that the email ended in @verzdesign.com. That is a
+ *    different rule from the one governing Lark, so the same person could
+ *    hold different access depending which door they used. It now resolves
+ *    through the SAME identity and capability model — a signed-in visitor is
+ *    matched to an employee (by any of their email addresses), and their
+ *    capabilities decide what MIRA will look up for them.
+ *
+ * The domain check has not been deleted; it still runs in middleware as a
+ * cheap first gate before any database work. It is no longer the ONLY gate.
  */
-export default function Home() {
-  const [clientId, setClientId] = useState("");
-  const [result, setResult] = useState<unknown>(null);
-  const [loading, setLoading] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const [userEmail, setUserEmail] = useState<string | null>(null);
+export default async function MiraWeb() {
+  const { email, identity } = await getAdminSession();
 
-  useEffect(() => {
-    supabaseBrowser()
-      .auth.getUser()
-      .then(({ data }) => setUserEmail(data.user?.email ?? null));
-  }, []);
-
-  async function signOut() {
-    await supabaseBrowser().auth.signOut();
-    window.location.href = "/login";
+  if (!identity.allowed) {
+    return (
+      <main style={{ maxWidth: 640, margin: "80px auto", padding: "0 16px", fontFamily: "system-ui, sans-serif" }}>
+        <h1 style={{ fontSize: 20 }}>MIRA-Web</h1>
+        <p style={{ color: "#555", lineHeight: 1.7, fontSize: 14 }}>
+          {identity.reason === "unknown_person"
+            ? `${email ?? "You"} isn't on the Verz staff list, so MIRA can't answer here.`
+            : "Your access to the Brain is currently suspended."}
+        </p>
+        <p style={{ color: "#777", fontSize: 13, lineHeight: 1.7 }}>
+          Ask Rupash to add you — the same list controls MIRA in Lark, so this isn&apos;t a
+          separate request.
+        </p>
+        <SignOut />
+      </main>
+    );
   }
 
-  async function lookup() {
-    setLoading(true);
-    setError(null);
-    setResult(null);
-    try {
-      const res = await fetch(`/api/brain/client/${encodeURIComponent(clientId)}`);
-      const data = await res.json();
-      if (!res.ok) throw new Error(data.error ?? "Lookup failed");
-      setResult(data);
-    } catch (e) {
-      setError(e instanceof Error ? e.message : String(e));
-    } finally {
-      setLoading(false);
-    }
-  }
+  const capabilities = [...identity.capabilities];
 
   return (
-    <main style={{ maxWidth: 720, margin: "48px auto", padding: "0 16px" }}>
-      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-        <h1 style={{ fontSize: 22 }}>MIRA-Web — Client 360</h1>
-        {userEmail && (
-          <div style={{ fontSize: 13, color: "#555" }}>
-            {userEmail}{" "}
-            <button onClick={signOut} style={{ marginLeft: 8 }}>
-              Sign out
-            </button>
+    <main
+      style={{
+        maxWidth: 780,
+        margin: "0 auto",
+        padding: "28px 16px",
+        fontFamily: "system-ui, sans-serif",
+        height: "100vh",
+        display: "flex",
+        flexDirection: "column",
+      }}
+    >
+      <header style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline" }}>
+        <div>
+          <h1 style={{ fontSize: 20, margin: 0 }}>MIRA-Web</h1>
+          <div style={{ fontSize: 12, color: "#888", marginTop: 2 }}>
+            Maintenance Intelligence &amp; Records Assistant
           </div>
-        )}
-      </div>
-      <p style={{ color: "#555" }}>
-        Enter a client UUID or Laravel client id to test the schema and API
-        layer. Run <code>supabase/seed.sql</code> and try{" "}
-        <code>00000000-0000-0000-0000-000000000001</code> (ABC Pte Ltd).
-      </p>
-      <div style={{ display: "flex", gap: 8 }}>
-        <input
-          value={clientId}
-          onChange={(e) => setClientId(e.target.value)}
-          placeholder="client id"
-          style={{ flex: 1, padding: 8, fontSize: 14 }}
-        />
-        <button onClick={lookup} disabled={loading || !clientId} style={{ padding: "8px 16px" }}>
-          {loading ? "Looking up…" : "Look up"}
-        </button>
-      </div>
-      {error && <p style={{ color: "crimson" }}>{error}</p>}
-      {result != null && (
-        <pre
-          style={{
-            marginTop: 16,
-            background: "#111",
-            color: "#0f0",
-            padding: 16,
-            borderRadius: 8,
-            overflowX: "auto",
-            fontSize: 12,
-          }}
-        >
-          {JSON.stringify(result, null, 2)}
-        </pre>
+        </div>
+        <div style={{ fontSize: 12, color: "#777", textAlign: "right" }}>
+          {identity.capabilities.has("admin") && (
+            <>
+              <Link href="/admin">Admin</Link>
+              {" · "}
+            </>
+          )}
+          {email}
+          <SignOut />
+        </div>
+      </header>
+
+      {/* What this person can actually see, said outright. Someone who cannot
+          reach pricing should know that before they wonder why an answer
+          omitted it — a silent gap reads as MIRA being wrong. */}
+      {capabilities.length < 7 && (
+        <div style={{ fontSize: 11, color: "#999", marginTop: 8 }}>
+          Your access covers: {capabilities.join(", ") || "nothing yet"}
+        </div>
       )}
+
+      <div style={{ flex: 1, minHeight: 0, marginTop: 16 }}>
+        <Chat email={email} />
+      </div>
     </main>
   );
 }
