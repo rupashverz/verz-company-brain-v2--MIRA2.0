@@ -104,8 +104,11 @@ lives under §2.4; only genuinely shared things live under §2.5.
 - 2.1.1 ✅ `/admin` layout, guarded by the `admin` capability
 - 2.1.2 ✅ Guarded in the layout, not middleware — one resolver, not two
 - 2.1.3 ✅ Nav: Overview · MIRA · People · Roles
-- 2.1.4 ⬜ Overview page is a stub — should show refusals today, questions this
-  week, people pending review, sync health
+- 2.1.4 ✅ Overview shows what is **wrong** — unhealthy syncs and the refusal
+  count — rather than a wall of healthy numbers. A sync that has never run
+  counts as unhealthy: it is not fine merely for having no bad status yet
+- 2.1.5 ⬜ Nav: Platform will need sub-pages once the tables grow past a
+  20-row preview
 
 ### 2.2 People — ✅
 - 2.2.1 ✅ Directory table: name, emails, role, status, question count
@@ -181,21 +184,34 @@ row, not a copied page.
   - 2.4.7.1 ⬜ Create an assistant (TIRA) from the UI
   - 2.4.7.2 ⬜ Clone an existing one as a starting point
 
-### 2.5 Platform — ⬜ **Phase D**
+### 2.5 Platform — 🔨 **Phase D, the read half done**
 
-Only what is genuinely shared across assistants.
+Only what is genuinely shared across assistants. Live at `/admin/platform`.
+
+Everything here was already being *written* and read by nothing — 85 audit
+rows, every refusal, every question with its latency — so it existed purely as
+forensic material for someone willing to write SQL. Read-only for now: the
+actions that belong here mostly need somewhere to execute, and buttons that
+cannot work are worse than none.
 
 - 2.5.0 ✅ The staff directory is registered as a platform connection (0035) —
   it is not one of MIRA's data sources, but it was the one scheduled job whose
   failure would silently freeze access control and it had nowhere to report
-- 2.5.1 **Connections** — ⬜ credentials status, test-connection button, schedule
+- 2.5.1 **Connections** — 🔨
+  - 2.5.1.1 ✅ Every source with schedule, last run, status and summary
+  - 2.5.1.2 ⬜ Credential status / test-connection button
+  - 2.5.1.3 ⬜ Re-run a sync from the UI (needs the droplet)
 - 2.5.2 **Backups** — ⬜ list, trigger, download; `npm run backup` exists but is
   CLI-only
-- 2.5.3 **Audit log** — ⬜ `audit_logs` is written by everything and read by
-  nothing; filter by actor, table, date
-- 2.5.4 **Refusals & rejections** — ⬜ `lark_events` rejections surfaced, so an
-  access problem is visible rather than reported as "the bot is broken"
-- 2.5.5 **Settings** — ⬜ `BRAIN_ACCESS_MODE` and similar, currently env vars
+- 2.5.3 **Audit log** — 🔨
+  - 2.5.3.1 ✅ Last 20 writes: who, what, when, detail
+  - 2.5.3.2 ⬜ Filter by actor, table, date — needed once 85 rows becomes 8,500
+- 2.5.4 **Refusals** — ✅ surfaced with the reason. The point: someone turned
+  away by access control reports it as the bot being broken, and a refusal and
+  an outage are the same symptom from the chat
+- 2.5.5 **Questions** — ✅ every question, channel, model and latency; this is
+  also the adoption measure in §7
+- 2.5.6 **Settings** — ⬜ `BRAIN_ACCESS_MODE` and similar, currently env vars
 
 ### 2.6 Models & providers — ⬜ **Phase E**
 
