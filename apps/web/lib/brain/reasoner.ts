@@ -124,6 +124,19 @@ export async function answerQuestion(
     lastModel = response.model;
     totalUsage.inputTokens += response.usage.inputTokens;
     totalUsage.outputTokens += response.usage.outputTokens;
+    // Cached and reasoning tokens were reported by the provider on every round
+    // and dropped here, because the accumulator only knew about two fields.
+    //
+    // That mattered twice over. Moonshot does automatic prefix caching — a
+    // probe showed 1536 of 1713 prompt tokens served from cache on a repeat
+    // call — so the tool loop's later rounds, which resend everything before
+    // them, were almost certainly getting hits already. Not recording them
+    // made caching look absent AND made every cost figure an overstatement,
+    // since cached input bills at a tenth of the normal rate.
+    totalUsage.cachedInputTokens =
+      (totalUsage.cachedInputTokens ?? 0) + (response.usage.cachedInputTokens ?? 0);
+    totalUsage.reasoningTokens =
+      (totalUsage.reasoningTokens ?? 0) + (response.usage.reasoningTokens ?? 0);
 
     if (response.finishReason === "tool_calls" && response.toolCalls.length) {
       messages.push({ role: "assistant", content: response.content, toolCalls: response.toolCalls });

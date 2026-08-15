@@ -17,10 +17,20 @@ import type { LlmUsage } from "./llm/types";
  * priced yet — the console can then say "unpriced" instead of quietly reporting
  * a fleet of free calls.
  *
- * CACHED INPUT IS NOT SUBTRACTED. Providers bill cached prefix tokens at a
- * discount rather than at nothing, and the discount differs per vendor, so
- * treating them as free would understate the bill. `cachedInputTokens` is
- * recorded separately for whoever eventually wants to model it properly.
+ * CACHED INPUT IS PRICED SEPARATELY, and it is not a rounding adjustment.
+ *
+ * This file used to say cached input "is not subtracted", which was accurate
+ * and made every figure an overstatement. Moonshot bills prefix-cached tokens
+ * at $0.30/Mtok against $3.00 — a tenth — and it caches automatically, which a
+ * direct probe confirmed: two identical prompts two seconds apart, and the
+ * second reported 1,536 of 1,713 tokens served from cache.
+ *
+ * On a question where input is 27x output, mispricing 90% of the input is not
+ * a small error in the total; it is most of the total.
+ *
+ * When a model has no cached rate recorded, cached tokens fall back to the
+ * FULL input rate. That direction is deliberate: an unknown discount should
+ * overstate the bill rather than understate it.
  */
 export interface CostBreakdown {
   costUsd: number | null;
@@ -41,7 +51,7 @@ export async function computeCost(
   // unpriced rather than being silently attributed to something else.
   const { data: model, error } = await supabase
     .from("models")
-    .select("input_cost_per_mtok, output_cost_per_mtok")
+    .select("input_cost_per_mtok, output_cost_per_mtok, cached_input_cost_per_mtok")
     .eq("model_id", modelId)
     .maybeSingle();
 
@@ -51,8 +61,20 @@ export async function computeCost(
     return { costUsd: null, reason: `no prices set for "${modelId}"` };
   }
 
+  // `inputTokens` is the TOTAL the provider billed for, cached portion
+  // included — so the cached share has to be taken out before applying the
+  // full rate, or it gets charged twice.
+  //
+  // Clamped at zero because the two numbers come from different fields of the
+  // provider's response, and a report where cached exceeds total would
+  // otherwise produce a negative cost that looks like a credit.
+  const cachedTokens = Math.min(usage.cachedInputTokens ?? 0, usage.inputTokens);
+  const uncachedTokens = Math.max(usage.inputTokens - cachedTokens, 0);
+  const cachedRate = model.cached_input_cost_per_mtok ?? model.input_cost_per_mtok;
+
   const cost =
-    (usage.inputTokens / 1_000_000) * Number(model.input_cost_per_mtok) +
+    (uncachedTokens / 1_000_000) * Number(model.input_cost_per_mtok) +
+    (cachedTokens / 1_000_000) * Number(cachedRate) +
     (usage.outputTokens / 1_000_000) * Number(model.output_cost_per_mtok);
 
   // numeric(10,6) in the column; rounding here keeps the stored value and the
