@@ -8,6 +8,19 @@ import {
 } from "./types";
 import { tierModels } from "./registry";
 
+const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+
+/**
+ * Exponential backoff with jitter: ~1s, ~2s, capped at 5s.
+ *
+ * The jitter is the part that matters. The reasoner makes several tool rounds
+ * per question, so without it every round of every concurrent question would
+ * retry on the same beat and arrive at an already-overloaded provider together
+ * — turning one overload into a self-inflicted thundering herd.
+ */
+const backoffMs = (attempt: number) =>
+  Math.min(1000 * 2 ** (attempt - 1), 5000) + Math.floor(Math.random() * 400);
+
 /**
  * Moonshot / Kimi provider.
  *
@@ -135,40 +148,82 @@ export function createMoonshotProvider(): LlmProvider {
       const registered = (await tierModels())[tier];
       const model = registered?.modelId ?? TIER_MODELS[tier];
 
-      const res = await fetch(`${baseUrl}/chat/completions`, {
-        method: "POST",
-        headers: {
-          Authorization: `Bearer ${apiKey}`,
-          "Content-Type": "application/json",
-        },
-        body: JSON.stringify({
-          model,
-          messages: toWireMessages(options.messages),
-          ...(options.tools?.length
-            ? {
-                tools: options.tools.map((t) => ({
-                  type: "function",
-                  function: {
-                    name: t.name,
-                    description: t.description,
-                    parameters: t.parameters,
-                  },
-                })),
-              }
-            : {}),
-          max_tokens: options.maxTokens ?? 4096,
-        }),
+      const payload = JSON.stringify({
+        model,
+        messages: toWireMessages(options.messages),
+        ...(options.tools?.length
+          ? {
+              tools: options.tools.map((t) => ({
+                type: "function",
+                function: {
+                  name: t.name,
+                  description: t.description,
+                  parameters: t.parameters,
+                },
+              })),
+            }
+          : {}),
+        max_tokens: options.maxTokens ?? 4096,
       });
 
-      if (!res.ok) {
-        const text = await res.text();
-        throw new LlmError(
-          "moonshot",
-          `HTTP ${res.status}: ${text.slice(0, 400)}`,
-          res.status,
-          // 429 and 5xx are worth retrying; 4xx otherwise is our bug.
-          res.status === 429 || res.status >= 500
-        );
+      // RETRY ON OVERLOAD.
+      //
+      // LlmError has carried a `retryable` flag since it was written and
+      // nothing ever acted on it, so a single 429 became a failed answer. That
+      // showed up as an eval failure — "the engine is currently overloaded" —
+      // and the same 429 in production reads as "Sorry, MIRA couldn't answer
+      // that" to somebody who asked a perfectly good question.
+      //
+      // Three attempts, exponential with jitter. Jitter matters because the
+      // reasoner runs several tool rounds per question: without it, every round
+      // of every concurrent question retries on the same beat and hits an
+      // already-overloaded provider together.
+      //
+      // Bounded to roughly six seconds of waiting, well inside the route's
+      // maxDuration. A retry that outlives the function is a timeout wearing a
+      // different hat.
+      const MAX_ATTEMPTS = 3;
+      let res!: Response;
+
+      for (let attempt = 1; ; attempt++) {
+        try {
+          res = await fetch(`${baseUrl}/chat/completions`, {
+            method: "POST",
+            headers: {
+              Authorization: `Bearer ${apiKey}`,
+              "Content-Type": "application/json",
+            },
+            body: payload,
+          });
+        } catch (netErr) {
+          // A dropped connection is as retryable as a 503 and arrives as a
+          // thrown TypeError rather than a status.
+          if (attempt >= MAX_ATTEMPTS) {
+            throw new LlmError("moonshot", `network error: ${String(netErr)}`, undefined, true);
+          }
+          await sleep(backoffMs(attempt));
+          continue;
+        }
+
+        if (res.ok) break;
+
+        const retryable = res.status === 429 || res.status >= 500;
+        if (!retryable || attempt >= MAX_ATTEMPTS) {
+          const text = await res.text();
+          throw new LlmError(
+            "moonshot",
+            `HTTP ${res.status}: ${text.slice(0, 400)}`,
+            res.status,
+            retryable
+          );
+        }
+
+        // Honour Retry-After when the provider bothers to send one — guessing
+        // shorter than we were told is how a rate limit becomes a ban.
+        const after = Number(res.headers.get("retry-after"));
+        const waitMs = Number.isFinite(after) && after > 0 ? Math.min(after * 1000, 5000) : backoffMs(attempt);
+        console.warn(`[moonshot] HTTP ${res.status} on attempt ${attempt}, retrying in ${waitMs}ms`);
+        await sleep(waitMs);
       }
 
       const body = (await res.json()) as MoonshotResponse;
