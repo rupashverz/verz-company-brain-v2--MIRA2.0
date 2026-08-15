@@ -1,0 +1,92 @@
+# Nightly live-vs-record reconciliation.
+#
+# WHY THIS RUNS AND WHAT IT DELIBERATELY DOES NOT DO
+#
+# Every expiry answer MIRA gives comes from a date a human typed into the Lark
+# renewals base. Those drift, and only one direction is dangerous: a row marked
+# renewed over a certificate that was not is a client conversation waiting to
+# happen, and no query against our own database can catch it — our database is
+# the thing that is wrong.
+#
+# So this checks reality nightly and stores the result. It does NOT alert
+# anybody, and that is on purpose.
+#
+# THE ALERTING IS DELIBERATELY NOT BUILT YET.
+#
+# The sweep's "no response" verdict is not trustworthy enough to page anyone.
+# Sampled results clustered heavily on two hosting blocks — 23.106.x.x and
+# 23.108.x.x — that appear nowhere among sites which answered fine, and six
+# client sites with live contracts on those ranges all timed out at TCP level
+# even at a 20-second timeout. That is far better explained by the host
+# dropping our probes than by six simultaneous outages. See R9 in
+# docs/ROADMAP.md.
+#
+# An alert that is wrong a third of the time is worse than no alert: people
+# learn to dismiss it, and then miss the real one. When R9 is answered, alert
+# on `down_no_dns` first — a domain that does not resolve is solid, because
+# whether it has an A record is not something our own network can fake.
+#
+# UNLIKE THE OTHER SYNCS, THIS ONE CAN RUN HERE. It only makes outbound HTTPS
+# and DNS requests to the public internet, so the whitelisted-IP problem that
+# keeps Laravel and Lark off Actions does not apply. A GitHub runner's changing
+# IP does mean results may differ slightly from a run elsewhere, which is
+# another reason to keep the weaker verdict out of any alert.
+
+name: Live site checks
+
+on:
+  schedule:
+    # 03:30 Singapore = 19:30 UTC. After the Freshdesk sync at 02:00 SGT so the
+    # two never contend, and early enough that findings are waiting at the start
+    # of the working day.
+    - cron: "30 19 * * *"
+  workflow_dispatch:
+    inputs:
+      concurrency:
+        description: "How many domains to check at once. Higher risks the hosts rate-limiting us, which reads back as a false outage."
+        required: false
+        default: "8"
+
+concurrency:
+  group: live-site-checks
+  cancel-in-progress: false
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    # 2,179 domains at 8 concurrent, each with up to three attempts and a 6s
+    # timeout. Comfortably inside this in practice; the margin is for a bad
+    # night where many hosts are slow rather than absent.
+    timeout-minutes: 40
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          # 22, not 20 — @supabase/supabase-js needs a native WebSocket. Same
+          # pin and same reason as scheduled-sync.yml.
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: apps/web/package-lock.json
+
+      - name: Install dependencies
+        working-directory: apps/web
+        run: npm ci
+
+      - name: Reconcile live sites against recorded expiry
+        working-directory: apps/web
+        env:
+          NEXT_PUBLIC_SUPABASE_URL: ${{ secrets.NEXT_PUBLIC_SUPABASE_URL }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+        run: node scripts/check-live-vs-records.mjs --concurrency ${{ inputs.concurrency || '8' }}
+
+      # The report names client domains and says which of their sites are down,
+      # so it is git-ignored and must not become a public build artifact either.
+      # The findings live in `site_checks` and are read at /admin/platform.
+      - name: Confirm the report was not committed
+        run: |
+          if git status --porcelain | grep -q "live-vs-records-report.json"; then
+            echo "The report file is not ignored — it holds client domains. Fix .gitignore."
+            exit 1
+          fi

@@ -148,7 +148,15 @@ reached MIRA resolves except two of my own test artifacts.
   always null) — needed before anything is exposed outside Verz
 - 1.7.2 ⬜ Per-client data restrictions, if account managers should only see
   their own book
-- 1.7.3 ⬜ Session/rate limits per person, and a token-spend ceiling
+- 1.7.3 ✅ **Rate limit and spend ceiling** (0044, `lib/brain/limits.ts`) — from
+  the original plan's Phase 2 hardening, buildable only once 0038 made cost a
+  recorded fact rather than a guess. Two controls with two different answers:
+  the rate limit REFUSES (nobody types 60 questions an hour, so tripping it
+  means something is retrying), the spend cap defaults to ALERT (whether to
+  stop answering is a decision about over-spending vs under-serving, and a cap
+  that silently switches MIRA off mid-morning is worse than a bill). Service
+  callers exempt from the rate limit, not the cap — a service in a loop is the
+  runaway it exists for. Daily window is midnight Singapore, not UTC
 
 ---
 
@@ -445,9 +453,12 @@ it to be trustworthy first.
   much as about the target. **No headline outage count is published, on
   purpose** — a number that sends someone chasing ghosts is worse than none.
   See R9
-- 6.2.8 ⬜ Run the reconciliation nightly and alert on `no_dns` only (needs
-  §3.1 or a GitHub Action). Alerting on `no_response` before R9 is answered
-  would train everyone to ignore the alert
+- 6.2.8 🔨 **Runs nightly** — `.github/workflows/live-site-checks.yml`, 03:30
+  SGT. Unlike Laravel and Lark this one CAN run on Actions: it only makes
+  outbound HTTPS and DNS calls, so the whitelisted-IP problem does not apply.
+  **Alerting is deliberately not built**: an alert that is wrong a third of the
+  time teaches people to dismiss it and then miss the real one. Alert on
+  `down_no_dns` first, once R9 is answered
 
 ### 6.3 Ticket intelligence — 🔨 *Plan §2 layer 3*
 - 6.3.1 ✅ 30,000 tickets, resolved to clients
