@@ -30,7 +30,7 @@ export default async function AssistantPage({ params }: { params: { key: string 
 
   const { data: assistant } = await supabase
     .from("assistants")
-    .select("key, name, description, status, introduction, model_profile, spend_cap_usd")
+    .select("key, name, description, status, introduction, model_profile, spend_cap_usd, live_prompt_version_id")
     .eq("key", key)
     .maybeSingle();
 
@@ -66,7 +66,9 @@ export default async function AssistantPage({ params }: { params: { key: string 
 
   const { data: versions } = await supabase
     .from("assistant_prompt_versions")
-    .select("id, changed_at, changed_by, system_prompt, introduction")
+    .select(
+      "id, changed_at, changed_by, system_prompt, introduction, eval_status, eval_score, eval_total, eval_ran_at"
+    )
     .eq("assistant_key", key)
     .order("changed_at", { ascending: false })
     .limit(20);
@@ -195,6 +197,14 @@ export default async function AssistantPage({ params }: { params: { key: string 
           changed_by_name: versionAuthors[v.changed_by ?? ""] ?? null,
           system_prompt: v.system_prompt,
           introduction: v.introduction,
+          eval_status: v.eval_status,
+          eval_score: v.eval_score,
+          eval_total: v.eval_total,
+          eval_ran_at: v.eval_ran_at,
+          // Read from the pointer, not inferred as "the newest row". They are
+          // the same version until the first revert, and different afterwards —
+          // which is exactly when somebody is relying on this screen.
+          is_live: v.id === assistant.live_prompt_version_id,
         }))}
         dmPolicy={dmPolicy}
       />

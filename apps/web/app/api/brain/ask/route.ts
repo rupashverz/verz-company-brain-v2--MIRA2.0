@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { supabaseService } from "@/lib/supabase";
 import { answerQuestion } from "@/lib/brain/reasoner";
 import { isIdentityQuestion } from "@/lib/brain/introduction";
-import { getAssistantConfig } from "@/lib/brain/assistant-config";
+import { getAssistantConfig, getPromptVersion } from "@/lib/brain/assistant-config";
 import { computeCost } from "@/lib/brain/cost";
 import { checkLimits } from "@/lib/brain/limits";
 import { routeQuestion } from "@/lib/brain/router";
@@ -48,6 +48,15 @@ interface AskRequestBody {
   clientId?: string; // optional hint if the asker already has a client in context
   /** Force a model tier. SERVICE CALLERS ONLY — for the §5 benchmark. */
   tier?: "cheap" | "medium" | "strong";
+  /**
+   * Answer using a saved prompt VERSION instead of the live prompt.
+   * SERVICE CALLERS ONLY — this is how the eval suite tests a candidate prompt
+   * before it is judged in production by 126 people.
+   *
+   * An id, never prompt text. See lib/brain/assistant-config.ts: accepting text
+   * here would make this endpoint execute a caller-supplied system prompt.
+   */
+  promptVersionId?: string;
 }
 
 export async function POST(req: NextRequest) {
@@ -211,7 +220,27 @@ export async function POST(req: NextRequest) {
       const tools = identity.isServiceCaller
         ? undefined
         : await allowedToolNames(supabase, "mira", identity);
-      const { systemPrompt } = await getAssistantConfig(supabase, "mira");
+      let { systemPrompt } = await getAssistantConfig(supabase, "mira");
+
+      // Pin a candidate prompt, service callers only.
+      //
+      // A 404 here is a hard failure rather than a silent fall-through to the
+      // live prompt: an eval that quietly tests the wrong prompt reports a
+      // green run for a change it never exercised, which is worse than no eval
+      // at all — it is a gate that says "safe" without looking.
+      if (body.promptVersionId) {
+        if (!identity.isServiceCaller) {
+          return NextResponse.json({ error: "promptVersionId is not available to this caller" }, { status: 403 });
+        }
+        const version = await getPromptVersion(supabase, "mira", body.promptVersionId);
+        if (!version) {
+          return NextResponse.json(
+            { error: `No prompt version ${body.promptVersionId} for mira` },
+            { status: 404 }
+          );
+        }
+        systemPrompt = version.systemPrompt;
+      }
 
       // Which tier should answer this? Off by default until the eval suite
       // shows the cheap tier can run the tool loop — see migration 0047.

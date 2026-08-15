@@ -15,7 +15,31 @@ interface PromptVersion {
   changed_by_name: string | null;
   system_prompt: string | null;
   introduction: string | null;
+  eval_status: "untested" | "passed" | "failed";
+  eval_score: number | null;
+  eval_total: number | null;
+  eval_ran_at: string | null;
+  /** True for the version `assistants.system_prompt` currently came from. */
+  is_live: boolean;
 }
+
+/** One question's verdict, as it comes back from the eval action. */
+interface EvalResult {
+  id: number;
+  question: string;
+  why: string;
+  passed: boolean;
+  answer: string;
+  error: string | null;
+  latencyMs: number;
+}
+
+/**
+ * The nine v1 questions, by id. Their text lives server-side in
+ * lib/brain/eval-suite.ts — this is only the loop counter, so the client never
+ * holds a second copy of what counts as a correct answer.
+ */
+const EVAL_QUESTION_IDS = [1, 2, 3, 4, 5, 6, 7, 8, 9];
 
 /**
  * Editing what an assistant says and what it can reach.
@@ -54,25 +78,77 @@ export function ConfigEditor({
   const [prompt, setPrompt] = useState(systemPrompt);
   const [intro, setIntro] = useState(introduction);
   const [showHistory, setShowHistory] = useState(false);
+  const [evalResults, setEvalResults] = useState<EvalResult[]>([]);
+  const [evalProgress, setEvalProgress] = useState<number | null>(null);
 
   const promptDirty = prompt !== systemPrompt;
   const introDirty = intro !== introduction;
+
+  const liveVersion = versions.find((v) => v.is_live) ?? null;
+  // The most recent version that actually passed, excluding the live one — the
+  // thing to offer as a way back when the live prompt is failing or untested.
+  const lastGood = versions.find((v) => v.eval_status === "passed" && !v.is_live) ?? null;
+
+  async function post(body: Record<string, unknown>) {
+    const res = await fetch("/api/admin/assistants", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ assistantKey, ...body }),
+    });
+    const json = await res.json();
+    if (!res.ok) throw new Error(json.error ?? `HTTP ${res.status}`);
+    return json;
+  }
 
   async function send(body: Record<string, unknown>, tag: string) {
     setBusy(tag);
     setError(null);
     try {
-      const res = await fetch("/api/admin/assistants", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ assistantKey, ...body }),
-      });
-      const json = await res.json();
-      if (!res.ok) throw new Error(json.error ?? `HTTP ${res.status}`);
+      await post(body);
       router.refresh();
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e));
     } finally {
+      setBusy(null);
+    }
+  }
+
+  /**
+   * Run the nine v1 questions against a saved version, one request each.
+   *
+   * Sequential, not parallel. Nine concurrent tool loops would trip Moonshot's
+   * rate limit, and the failover would then answer some questions on a
+   * different model than others — which makes the score a measurement of the
+   * rate limiter rather than of the prompt. Roughly six minutes; each answer
+   * appears as it lands so it is not six minutes of nothing.
+   */
+  async function runEval(versionId: string) {
+    setBusy("eval");
+    setError(null);
+    setEvalResults([]);
+    const collected: EvalResult[] = [];
+    try {
+      for (const questionId of EVAL_QUESTION_IDS) {
+        setEvalProgress(questionId);
+        const r = (await post({ action: "eval_question", versionId, questionId })) as EvalResult;
+        collected.push(r);
+        setEvalResults([...collected]);
+      }
+      await post({ action: "eval_record", versionId, results: collected });
+      router.refresh();
+    } catch (e) {
+      // A partial run is still worth recording — the questions that did answer
+      // are real evidence, and a run that dies on question 7 leaving no trace
+      // is how a flaky harness becomes a harness nobody trusts.
+      setError(
+        `${e instanceof Error ? e.message : String(e)} — ${collected.length}/${EVAL_QUESTION_IDS.length} questions completed`
+      );
+      if (collected.length) {
+        await post({ action: "eval_record", versionId, results: collected }).catch(() => {});
+        router.refresh();
+      }
+    } finally {
+      setEvalProgress(null);
       setBusy(null);
     }
   }
@@ -99,6 +175,22 @@ export function ConfigEditor({
     color: primary ? "#fff" : "#555",
     cursor: "pointer",
   });
+  /**
+   * A version's test result in one cell.
+   *
+   * "untested" is rendered, not left blank. A blank cell reads as "fine";
+   * the whole point of this column is that an untested prompt is a prompt
+   * nobody has checked, which is a different and more common state than a
+   * failing one.
+   */
+  const verdict = (v: PromptVersion) => {
+    if (v.eval_status === "passed")
+      return <span style={{ color: "#0a7" }}>passed {v.eval_score}/{v.eval_total}</span>;
+    if (v.eval_status === "failed")
+      return <span style={{ color: "#b00" }}>failed {v.eval_score}/{v.eval_total}</span>;
+    return <span style={{ color: "#999" }}>untested</span>;
+  };
+
   const badge = (source: string) => (
     <span
       style={{ fontSize: 11, color: source === "database" ? "#0a7" : "#999", marginLeft: 8, fontWeight: 400 }}
@@ -171,6 +263,7 @@ export function ConfigEditor({
               <tr key={v.id}>
                 <td style={{ padding: "6px 12px 6px 0", borderTop: "1px solid #eee", color: "#666", whiteSpace: "nowrap" }}>
                   {v.changed_at.slice(0, 16).replace("T", " ")}
+                  {v.is_live && <strong style={{ color: "#111", marginLeft: 6 }}>live</strong>}
                 </td>
                 <td style={{ padding: "6px 12px", borderTop: "1px solid #eee", color: "#666" }}>
                   {v.changed_by_name ?? "—"}
@@ -178,14 +271,145 @@ export function ConfigEditor({
                 <td style={{ padding: "6px 12px", borderTop: "1px solid #eee", color: "#888" }}>
                   {v.system_prompt ? `${v.system_prompt.length} chars` : "reverted to built-in"}
                 </td>
-                <td style={{ padding: "6px 0", borderTop: "1px solid #eee" }}>
+                <td style={{ padding: "6px 12px", borderTop: "1px solid #eee", whiteSpace: "nowrap" }}>
+                  {verdict(v)}
+                </td>
+                <td style={{ padding: "6px 0", borderTop: "1px solid #eee", whiteSpace: "nowrap" }}>
+                  {!v.is_live && (
+                    <button
+                      disabled={busy !== null}
+                      onClick={() => send({ action: "revert_prompt", versionId: v.id }, "prompt")}
+                      title="Put this version's text back live. Its test result comes with it — the text is identical, so the verdict still applies."
+                      style={{ border: "none", background: "none", color: "#06c", cursor: "pointer", fontSize: 12 }}
+                    >
+                      make live
+                    </button>
+                  )}
                   <button
                     disabled={busy !== null}
-                    onClick={() => send({ action: "save_prompt", systemPrompt: v.system_prompt }, "prompt")}
+                    onClick={() => runEval(v.id)}
                     style={{ border: "none", background: "none", color: "#06c", cursor: "pointer", fontSize: 12 }}
                   >
-                    restore
+                    test
                   </button>
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      )}
+
+      {/* ---- The prompt test ---- */}
+      <h2 style={{ ...h2, marginTop: 28 }}>Prompt test</h2>
+      <p style={sub}>
+        The nine v1 questions from the programme plan, run against a saved version of this prompt
+        before it is judged by 126 people. It is the only detector there is for a prompt regression:
+        nothing throws when a prompt gets worse, the answers just quietly stop being useful. Takes
+        about six minutes and costs a few cents.
+      </p>
+
+      {liveVersion ? (
+        <div
+          style={{
+            maxWidth: 900,
+            marginTop: 10,
+            padding: "10px 14px",
+            borderRadius: 6,
+            fontSize: 13,
+            background:
+              liveVersion.eval_status === "passed" ? "#f2fbf6" : liveVersion.eval_status === "failed" ? "#fdf2f2" : "#fbf8ef",
+            border: `1px solid ${
+              liveVersion.eval_status === "passed" ? "#cbe9d8" : liveVersion.eval_status === "failed" ? "#f0cfcf" : "#eadfc0"
+            }`,
+          }}
+        >
+          <strong>The live prompt </strong>
+          {liveVersion.eval_status === "passed" && (
+            <>
+              passed {liveVersion.eval_score}/{liveVersion.eval_total} on{" "}
+              {liveVersion.eval_ran_at?.slice(0, 16).replace("T", " ")}.
+            </>
+          )}
+          {liveVersion.eval_status === "failed" && (
+            <>
+              FAILED {liveVersion.eval_score}/{liveVersion.eval_total} on{" "}
+              {liveVersion.eval_ran_at?.slice(0, 16).replace("T", " ")}. It is answering questions right now.
+            </>
+          )}
+          {liveVersion.eval_status === "untested" && (
+            <>has never been tested. It is answering questions right now.</>
+          )}
+          {lastGood && liveVersion.eval_status !== "passed" && (
+            <>
+              {" "}
+              <button
+                disabled={busy !== null}
+                onClick={() => send({ action: "revert_prompt", versionId: lastGood.id }, "prompt")}
+                style={{ ...btn(false), marginLeft: 8, fontSize: 12, padding: "3px 10px" }}
+              >
+                Put back the version that passed ({lastGood.changed_at.slice(0, 10)})
+              </button>
+            </>
+          )}
+        </div>
+      ) : (
+        <p style={{ ...sub, marginTop: 10 }}>
+          No saved version yet — the built-in prompt from the code is in force. Save an edit to create
+          a version that can be tested.
+        </p>
+      )}
+
+      <div style={{ display: "flex", gap: 8, alignItems: "center", marginTop: 10 }}>
+        <button
+          disabled={busy !== null || !liveVersion || promptDirty}
+          onClick={() => liveVersion && runEval(liveVersion.id)}
+          title={
+            promptDirty
+              ? "Save the prompt first — a test runs against a saved version, not against unsaved text."
+              : "Run the nine v1 questions against the live prompt."
+          }
+          style={{ ...btn(true), opacity: busy !== null || !liveVersion || promptDirty ? 0.4 : 1 }}
+        >
+          {busy === "eval"
+            ? `Testing… question ${evalProgress} of ${EVAL_QUESTION_IDS.length}`
+            : "Test the live prompt"}
+        </button>
+        {evalResults.length > 0 && busy !== "eval" && (
+          <span style={{ fontSize: 13, color: "#555" }}>
+            {evalResults.filter((r) => r.passed).length}/{evalResults.length} passed
+          </span>
+        )}
+      </div>
+
+      {evalResults.length > 0 && (
+        <table style={{ borderCollapse: "collapse", marginTop: 14, fontSize: 12, maxWidth: 900 }}>
+          <tbody>
+            {evalResults.map((r) => (
+              <tr key={r.id}>
+                <td style={{ padding: "6px 10px 6px 0", borderTop: "1px solid #eee", verticalAlign: "top" }}>
+                  <span style={{ color: r.passed ? "#0a7" : "#b00", fontWeight: 600 }}>
+                    {r.passed ? "PASS" : "FAIL"}
+                  </span>
+                </td>
+                <td style={{ padding: "6px 10px", borderTop: "1px solid #eee", verticalAlign: "top" }}>
+                  <div style={{ color: "#111" }}>{r.question}</div>
+                  {!r.passed && (
+                    <>
+                      {/* The expectation, then the answer. A failing check on a
+                          correct answer means the CHECK is wrong, and that has
+                          happened three times here — showing only "FAIL" makes
+                          the two indistinguishable. */}
+                      <div style={{ color: "#b00", marginTop: 4 }}>expected: {r.why}</div>
+                      <div style={{ color: "#666", marginTop: 4 }}>
+                        {r.error ?? `${r.answer.slice(0, 300)}${r.answer.length > 300 ? "…" : ""}`}
+                      </div>
+                    </>
+                  )}
+                </td>
+                <td
+                  style={{ padding: "6px 0", borderTop: "1px solid #eee", color: "#999", whiteSpace: "nowrap", verticalAlign: "top" }}
+                >
+                  {(r.latencyMs / 1000).toFixed(1)}s
                 </td>
               </tr>
             ))}

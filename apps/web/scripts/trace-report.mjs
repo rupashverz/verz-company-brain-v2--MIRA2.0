@@ -162,7 +162,9 @@ async function aggregate(days) {
   // becomes a shrug, and it is the one metric that maps onto a fix: either the
   // matching is too narrow, or the client genuinely is not in the Brain.
   const search = byTool.get("search_clients");
-  if (search?.calls) {
+  // Only when it actually happened. A report that prints an alarming
+  // sentence at 0% teaches the reader to skim past it at 12%.
+  if (search?.empty) {
     const rate = ((search.empty / search.calls) * 100).toFixed(1);
     console.log(
       `\n  search_clients found NOTHING on ${search.empty}/${search.calls} calls (${rate}%).` +
@@ -170,7 +172,7 @@ async function aggregate(days) {
     );
   }
   const knowledge = byTool.get("knowledge_search");
-  if (knowledge?.calls) {
+  if (knowledge?.empty) {
     const rate = ((knowledge.empty / knowledge.calls) * 100).toFixed(1);
     console.log(
       `\n  knowledge_search found NOTHING on ${knowledge.empty}/${knowledge.calls} calls (${rate}%).` +

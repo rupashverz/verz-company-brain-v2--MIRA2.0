@@ -65,3 +65,35 @@ export async function getAssistantConfig(
     introductionSource: intro.source,
   };
 }
+
+/**
+ * The prompt as it was at a particular saved version.
+ *
+ * Exists so the eval suite can test a prompt BEFORE it is judged in production
+ * by 126 people. Returns null when the id does not belong to this assistant, so
+ * a caller cannot borrow another assistant's prompt by guessing a uuid.
+ *
+ * Takes an id rather than prompt text on purpose, and every caller of this must
+ * keep it that way: accepting text would turn `/api/brain/ask` into an endpoint
+ * that runs a caller-supplied system prompt, which is prompt injection with a
+ * shared token as the only gate. An id can only ever name a prompt an
+ * authenticated admin already wrote. See migration 0050.
+ *
+ * A version whose `system_prompt` is NULL is not an error — it is the save that
+ * reverted to the built-in, and testing that is a legitimate thing to want.
+ */
+export async function getPromptVersion(
+  supabase: SupabaseClient,
+  assistantKey: string,
+  versionId: string
+): Promise<{ systemPrompt: string; source: "version" } | null> {
+  const { data, error } = await supabase
+    .from("assistant_prompt_versions")
+    .select("system_prompt")
+    .eq("id", versionId)
+    .eq("assistant_key", assistantKey)
+    .maybeSingle();
+
+  if (error || !data) return null;
+  return { systemPrompt: storedOrBuiltIn(data.system_prompt, SYSTEM_PROMPT).value, source: "version" };
+}
