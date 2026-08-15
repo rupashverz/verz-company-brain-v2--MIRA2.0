@@ -210,7 +210,16 @@ async function main() {
       const res = await fetch(`${baseUrl}/api/brain/ask`, {
         method: "POST",
         headers: { "Content-Type": "application/json", "x-brain-service-token": serviceToken },
-        body: JSON.stringify({ question: q.question, channel: "api", clientId: CLIENT_ID }),
+        // TIER is optional and service-caller-only. Set BRAIN_EVAL_TIER=cheap
+        // to run the whole suite on the cheap model — the programme plan's §5
+        // asks for routing "benchmarked against real Verz tickets", and this is
+        // what makes that runnable rather than a single spot-check.
+        body: JSON.stringify({
+          question: q.question,
+          channel: "api",
+          clientId: CLIENT_ID,
+          ...(process.env.BRAIN_EVAL_TIER ? { tier: process.env.BRAIN_EVAL_TIER } : {}),
+        }),
       });
       if (!res.ok) throw new Error(`HTTP ${res.status}: ${(await res.text()).slice(0, 300)}`);
       const data = await res.json();

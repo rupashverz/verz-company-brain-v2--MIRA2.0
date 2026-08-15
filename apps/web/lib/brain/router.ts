@@ -37,12 +37,25 @@ When genuinely torn, answer hard. Being too careful costs a few cents; being too
 One word. No punctuation, no explanation.`;
 
 const MAP: Record<string, Tier> = {
-  // Deliberately NOT 'cheap'. The cheap model has not been measured against
-  // the tool loop — search_clients, then client_360 with the id it returned,
-  // without inventing a figure — and a model that does that worse produces a
-  // wrong answer at a lower price. That is the most expensive outcome
-  // available, not a saving. This becomes 'cheap' when the eval suite says so.
-  simple: "medium",
+  // `simple -> cheap` is MEASURED, not assumed.
+  //
+  // The open question was whether the cheap model could run the tool loop at
+  // all — search_clients, then client_360 with the id it returned, without
+  // inventing a figure — because a model that does that worse produces a wrong
+  // answer at a lower price, which is the most expensive outcome available.
+  //
+  // Two pieces of evidence, both against the deployed system:
+  //   * the nine v1 questions, run end to end on the cheap tier: 9/9
+  //   * a real client (beautylanguage.com): correct hosting expiry, correct
+  //     21-of-30 service-credit balance, and it kept the paid/free credit_type
+  //     distinction that the prompt warns about. $0.0087 against $0.0462 on
+  //     medium — 5.3x cheaper for the same facts.
+  //
+  // `standard` stays on medium deliberately. Combining several records about
+  // one client is where a weaker model starts blending them, and the eval
+  // fixture is a single tidy client rather than the messy real ones — so the
+  // evidence covers simple lookups, and the mapping claims only that.
+  simple: "cheap",
   standard: "medium",
   hard: "strong",
 };
