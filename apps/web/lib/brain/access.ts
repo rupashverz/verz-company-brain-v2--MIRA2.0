@@ -87,11 +87,28 @@ export async function resolveIdentity(
     isServiceCaller?: boolean;
   }
 ): Promise<BrainIdentity> {
-  // Machine callers are exempt, and this has to come first. n8n and Dify
-  // authenticate with a shared token and have no person behind them; running
-  // them through a whitelist would break the ticket-briefing workflow the day
-  // it is switched on, for a check that was never meant to apply to them.
-  if (opts.isServiceCaller) {
+  // Machine callers are exempt — but ONLY when there is genuinely no person
+  // behind the request.
+  //
+  // THIS CONDITION USED TO BE `if (opts.isServiceCaller)` ALONE, AND THAT
+  // DEFEATED THE WHOLE FEATURE. The Lark webhook is trusted infrastructure, so
+  // it authenticates with the service token; it also passes the asker's
+  // open_id. Exempting on the token alone meant every question from Lark —
+  // the channel this was built for — skipped the whitelist entirely. Switching
+  // BRAIN_ACCESS_MODE to whitelist would have changed nothing, while looking
+  // like it had.
+  //
+  // The distinction is what the token actually attests. It says "this request
+  // came from our own infrastructure", not "this request is on nobody's
+  // behalf". When a trusted caller names a person, it is asking ON BEHALF of
+  // that person, and the person is who the whitelist is about.
+  //
+  // So: no identity hint means a genuine machine request — n8n's scheduled
+  // digest, Dify, the eval suite — and those stay exempt, because running them
+  // through a staff whitelist would break the ticket-briefing workflow the day
+  // it is switched on, for a check never meant to apply to them.
+  const namesAPerson = Boolean(opts.larkOpenId || opts.email);
+  if (opts.isServiceCaller && !namesAPerson) {
     return {
       employee: null,
       capabilities: new Set(ALL_CAPABILITIES),
