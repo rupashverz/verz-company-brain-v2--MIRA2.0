@@ -20,12 +20,19 @@ Lark org.
 
 Two more, and one pre-filled link covers both:
 
-<https://open.larksuite.com/page/scope-apply?clientID=cli_aaf5e328dc389ee6&scopes=contact%3Acontact.base%3Areadonly%2Cim%3Achat.members%3Abot_access>
+<https://open.larksuite.com/page/scope-apply?clientID=cli_aaf5e328dc389ee6&scopes=contact%3Acontact%3Areadonly%2Cim%3Achat.members%3Abot_access>
 
 | Scope | For |
 |---|---|
-| `contact:contact.base:readonly` | reading the staff directory, so only real employees may use the Brain |
+| `contact:contact:readonly` | reading the staff directory **with email addresses** |
 | `im:chat.members:bot_access` | the "MIRA was added to a group" event, so an unauthorised add can be refused |
+
+**`contact:contact:readonly`, not `contact.base`.** The narrower
+`contact:contact.base:readonly` enumerates people but does not reliably return
+email addresses, and Rupash confirmed every Verz user has one. Emails are what
+MIRA-Web matches on, so without them a person would be recognised in Lark and
+refused on the web — the confusing half-locked-out state that is worth one
+wider scope to avoid, and a second approval round to discover.
 
 Then **Events & Callbacks → add `im.chat.member.bot.added_v1`**, and
 **Create Version → Release**. Scopes and events both only take effect on a

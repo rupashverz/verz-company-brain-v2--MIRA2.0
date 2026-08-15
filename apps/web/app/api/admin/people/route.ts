@@ -28,6 +28,7 @@ export async function POST(req: NextRequest) {
     employeeId?: string;
     roleKey?: string;
     capabilityKey?: string;
+    email?: string;
     reason?: string;
   };
 
@@ -50,7 +51,7 @@ export async function POST(req: NextRequest) {
   // employee_capabilities() ignores denies for them anyway; refusing here as
   // well means the console never shows a control that would silently do
   // nothing, which is worse than not offering it.
-  if (target.is_super_admin && action !== "set_role") {
+  if (target.is_super_admin && !["set_role", "add_email", "remove_email"].includes(action)) {
     return NextResponse.json(
       { error: "A super admin always holds every capability — that is what keeps the console reachable." },
       { status: 400 }
@@ -138,6 +139,77 @@ export async function POST(req: NextRequest) {
         entityId: employeeId,
         action: "delete",
         before: { capability_key: capabilityKey },
+      });
+      return NextResponse.json({ ok: true });
+    }
+
+    case "add_email": {
+      const email = (body.email ?? "").trim().toLowerCase();
+      // Deliberately loose validation. A stricter regex rejects addresses
+      // that genuinely exist, and the cost of a typo here is one row someone
+      // deletes — not a security hole, since an unknown address resolves to
+      // nobody anyway.
+      if (!email.includes("@")) {
+        return NextResponse.json({ error: "That doesn't look like an email address" }, { status: 400 });
+      }
+      const { error } = await supabase
+        .from("employee_emails")
+        .insert({ employee_id: employeeId, email, source: "manual" });
+      if (error) {
+        // 23505 = the address already belongs to someone. Say WHOSE, because
+        // "already exists" sends the admin looking in the wrong place.
+        if (error.code === "23505") {
+          const { data: owner } = await supabase
+            .from("employee_emails")
+            .select("employees(full_name)")
+            .ilike("email", email)
+            .maybeSingle();
+          const name = (owner as { employees?: { full_name?: string } } | null)?.employees?.full_name;
+          return NextResponse.json(
+            { error: name ? `${email} is already on ${name}'s record.` : `${email} is already in use.` },
+            { status: 409 }
+          );
+        }
+        return NextResponse.json({ error: error.message }, { status: 400 });
+      }
+      await writeAuditLog({
+        actorType: "employee",
+        actorId: actor?.id ?? session.email ?? "unknown-admin",
+        entityTable: "employee_emails",
+        entityId: employeeId,
+        action: "create",
+        after: { email },
+      });
+      return NextResponse.json({ ok: true });
+    }
+
+    case "remove_email": {
+      const email = (body.email ?? "").trim().toLowerCase();
+      const { data: rows } = await supabase
+        .from("employee_emails")
+        .select("id, is_primary")
+        .eq("employee_id", employeeId);
+      // Removing the last address would leave someone unreachable on
+      // MIRA-Web with no way back except SQL.
+      if ((rows ?? []).length <= 1) {
+        return NextResponse.json(
+          { error: "That's their only address — removing it would lock them out of MIRA-Web." },
+          { status: 400 }
+        );
+      }
+      const { error } = await supabase
+        .from("employee_emails")
+        .delete()
+        .eq("employee_id", employeeId)
+        .ilike("email", email);
+      if (error) return NextResponse.json({ error: error.message }, { status: 400 });
+      await writeAuditLog({
+        actorType: "employee",
+        actorId: actor?.id ?? session.email ?? "unknown-admin",
+        entityTable: "employee_emails",
+        entityId: employeeId,
+        action: "delete",
+        before: { email },
       });
       return NextResponse.json({ ok: true });
     }

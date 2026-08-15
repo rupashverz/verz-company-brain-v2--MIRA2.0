@@ -103,12 +103,20 @@ export async function resolveIdentity(
   }
 
   if (!employee && opts.email) {
-    const { data } = await supabase
-      .from("employees")
-      .select("id, full_name, email, role_key, is_super_admin, active")
-      .ilike("email", opts.email)
-      .maybeSingle();
-    if (data?.active) employee = data;
+    // Through employee_by_email(), so an ALIAS resolves as well as the
+    // primary. Someone whose Lark account carries one address but who signs
+    // in to MIRA-Web with another would otherwise resolve to nobody — and
+    // under whitelist mode that is a member of staff locked out with no
+    // obvious cause, since Lark keeps working (it matches on open_id).
+    const { data: id } = await supabase.rpc("employee_by_email", { p_email: opts.email });
+    if (id) {
+      const { data } = await supabase
+        .from("employees")
+        .select("id, full_name, email, role_key, is_super_admin, active")
+        .eq("id", id)
+        .maybeSingle();
+      if (data?.active) employee = data;
+    }
   }
 
   if (!employee) {

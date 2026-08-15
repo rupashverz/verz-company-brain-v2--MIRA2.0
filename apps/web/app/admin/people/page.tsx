@@ -15,7 +15,7 @@ export const dynamic = "force-dynamic";
 export default async function PeoplePage() {
   const supabase = supabaseService();
 
-  const [{ data: employees }, { data: roles }, { data: capabilities }, { data: adjustments }] =
+  const [{ data: employees }, { data: roles }, { data: capabilities }, { data: adjustments }, { data: emails }] =
     await Promise.all([
       supabase
         .from("employees")
@@ -24,6 +24,7 @@ export default async function PeoplePage() {
       supabase.from("roles").select("key, name").order("key"),
       supabase.from("capabilities").select("key, label").order("sort_order"),
       supabase.from("employee_adjustments").select("employee_id, capability_key, effect, channel_key"),
+      supabase.from("employee_emails").select("employee_id, email, is_primary, source").order("is_primary", { ascending: false }),
     ]);
 
   // Resolve each person through the SAME database function the API uses, so
@@ -69,6 +70,7 @@ export default async function PeoplePage() {
         roles={roles ?? []}
         capabilities={capabilities ?? []}
         adjustments={adjustments ?? []}
+        emails={emails ?? []}
         resolved={resolved}
       />
     </>

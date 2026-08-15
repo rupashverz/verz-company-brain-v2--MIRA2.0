@@ -178,6 +178,7 @@ const byEmail = new Map(existing.filter((e) => e.email).map((e) => [e.email.toLo
 
 const toInsert = [];
 const toUpdate = [];
+const aliasesToAdd = [];
 
 for (const u of larkUsers) {
   const email = (u.email || u.enterprise_email || null)?.toLowerCase() ?? null;
@@ -190,6 +191,12 @@ for (const u of larkUsers) {
   if (!match) {
     toInsert.push({ full_name: name, email, lark_open_id: u.open_id, role_key: defaultRole.key, active: true });
     continue;
+  }
+  // Lark can carry both a personal and an enterprise address for one person.
+  // Both are recorded so either resolves; the trigger in 0031 keeps
+  // employees.email pointing at the primary.
+  for (const alias of [u.email, u.enterprise_email].filter(Boolean)) {
+    aliasesToAdd.push({ employee_id: match.id, email: alias.toLowerCase(), source: "lark" });
   }
 
   // Identity only. Role and adjustments are human decisions and this job must
@@ -234,6 +241,19 @@ for (const u of toUpdate) {
   const { error } = await supabase.from("employees").update(u.patch).eq("id", u.id);
   if (error) console.error(`  updating ${u.name}: ${error.message}`);
 }
+
+// Aliases are INSERTED, never reconciled by deletion. An address added by
+// hand in the console must survive a sync that does not see it — Lark is not
+// the only place a working email can come from.
+let aliasesAdded = 0;
+for (const a of aliasesToAdd) {
+  const { error } = await supabase.from("employee_emails").insert(a);
+  if (!error) aliasesAdded++;
+  // 23505 = the address is already recorded, which is the normal case on
+  // every run after the first.
+  else if (error.code !== "23505") console.error(`  alias ${a.email}: ${error.message}`);
+}
+if (aliasesAdded) console.log(`  ${aliasesAdded} additional email address(es) recorded`);
 
 let deactivated = 0;
 if (larkUsers.length >= MIN_USERS_TO_TRUST_DEACTIVATION) {
