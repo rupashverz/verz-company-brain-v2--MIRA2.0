@@ -29,3 +29,8 @@ apps/web/cleanup-needs-review.json
 
 # Database backups — real client data, never commit
 /backups/
+
+# Live-vs-record reconciliation output. Holds client domains and which of
+# their sites are down — same sensitivity as the other review files.
+apps/web/live-vs-records-report.json
+/live-vs-records-report.json
