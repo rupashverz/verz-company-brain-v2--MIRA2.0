@@ -2,6 +2,8 @@ import { NextRequest, NextResponse } from "next/server";
 import { supabaseService } from "@/lib/supabase";
 import { answerQuestion } from "@/lib/brain/reasoner";
 import { MIRA_INTRODUCTION, isIdentityQuestion } from "@/lib/brain/introduction";
+import { resolveIdentity, allowedToolNames, touchEmployee } from "@/lib/brain/access";
+import { hasValidServiceToken } from "@/lib/auth";
 
 // See the comment in app/api/brain/client/[id]/route.ts — without this, the
 // Supabase reads the reasoner's tools make (and the Moonshot call itself)
@@ -50,30 +52,41 @@ export async function POST(req: NextRequest) {
   const supabase = supabaseService();
   const startedAt = Date.now();
 
-  // Attribute the question to a real employee where we can.
+  // ---- Who is asking, and what may they do? -------------------------------
   //
-  // From Lark we get an open_id, NOT an email. The documented bug in
-  // integrations/lark/README.md was passing that id through as an email —
-  // it matches nobody and quietly attributes every Lark question to
-  // "anonymous". Matching on employees.lark_user_id is the correct join;
-  // it is empty until the team is mapped, so an unmatched asker stays
-  // anonymous rather than being mislabelled.
-  let employee = null;
-  if (body.employeeEmail) {
-    const { data } = await supabase
-      .from("employees")
-      .select("id, full_name, email")
-      .eq("email", body.employeeEmail)
-      .maybeSingle();
-    employee = data;
-  } else if (body.employeeExternalId) {
-    const { data } = await supabase
-      .from("employees")
-      .select("id, full_name, email")
-      .eq("lark_user_id", body.employeeExternalId)
-      .maybeSingle();
-    employee = data;
+  // THE single gate. Every channel comes through this route — MIRA in Lark,
+  // MIRA-Web, n8n, and whatever is added next — so putting the check here
+  // means a new surface inherits access control rather than needing its own.
+  //
+  // In allow_all mode (the default until the Lark directory is populated)
+  // this resolves everyone to full capabilities and changes nothing. Flipping
+  // BRAIN_ACCESS_MODE=whitelist is what turns it on.
+  const channelKey = body.channel === "lark" ? "mira-lark" : body.channel === "web_ui" ? "mira-web" : null;
+  const identity = await resolveIdentity(supabase, {
+    larkOpenId: body.employeeExternalId ?? null,
+    email: body.employeeEmail ?? null,
+    channelKey,
+    isServiceCaller: await hasValidServiceToken(req.headers.get("x-brain-service-token")),
+  });
+
+  if (!identity.allowed) {
+    // Say which of the two it is. "You don't have access" when someone is
+    // simply not in the directory yet sends them to the wrong person.
+    const message =
+      identity.reason === "unknown_person"
+        ? "I don't have you on the Verz staff list yet, so I can't answer. Ask Rupash to add you."
+        : "Your access to the Brain is currently suspended. Ask Rupash if you think that's wrong.";
+    return NextResponse.json({ error: message, reason: identity.reason }, { status: 403 });
   }
+
+  // Attribute the question to a real employee.
+  //
+  // resolveIdentity above already matched the asker — on lark_open_id first
+  // (exact, and what MIRA actually receives) then email. The previous lookup
+  // here matched on `lark_user_id`, a different and never-populated column,
+  // which is why every Lark question was logged anonymous.
+  const employee = identity.employee;
+  if (employee) touchEmployee(supabase, employee.id);
 
   const reasoner = process.env.BRAIN_REASONER ?? "direct";
   let answer: string;
@@ -142,7 +155,13 @@ export async function POST(req: NextRequest) {
     modelUsed = difyResult.metadata?.usage?.model ?? "dify_default";
   } else {
     try {
-      const result = await answerQuestion(supabase, body.question, body.clientId);
+      // Only the tools this person may use are offered to the model. The
+      // model cannot call what it never saw, so a missing capability produces
+      // an answer that omits that ground rather than a mid-sentence refusal.
+      const tools = identity.isServiceCaller
+        ? undefined
+        : await allowedToolNames(supabase, "mira", identity);
+      const result = await answerQuestion(supabase, body.question, body.clientId, tools);
       answer = result.answer;
       modelUsed = result.model;
     } catch (e) {

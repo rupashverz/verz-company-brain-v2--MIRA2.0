@@ -1,0 +1,218 @@
+import type { SupabaseClient } from "@supabase/supabase-js";
+
+/**
+ * Who is asking, and what they may do.
+ *
+ * ONE resolver, used by every entry point — /api/brain/ask, the Lark webhook,
+ * the client-360 route, the middleware and the admin console. Permission
+ * logic reimplemented in two places is how a system ends up giving two
+ * different answers to the same question, which this project has already been
+ * bitten by once (a JS domain normalizer that disagreed with its SQL twin and
+ * silently created duplicate clients on every run).
+ *
+ * The actual resolution lives in Postgres — `employee_capabilities()`,
+ * migration 0029 — so the database, the API and any future admin screen agree
+ * by construction rather than by discipline.
+ */
+
+/** Capability keys, mirroring the `capabilities` table. */
+export type Capability =
+  | "client.records"
+  | "client.money"
+  | "renewals"
+  | "tickets"
+  | "portfolio"
+  | "knowledge"
+  | "admin";
+
+export interface BrainIdentity {
+  /** The resolved person, or null when nobody could be matched. */
+  employee: {
+    id: string;
+    full_name: string;
+    email: string | null;
+    role_key: string | null;
+    is_super_admin: boolean;
+  } | null;
+  capabilities: Set<Capability>;
+  /** n8n, Dify and the scheduled jobs — machines, not people. */
+  isServiceCaller: boolean;
+  /** May this caller use the Brain at all? */
+  allowed: boolean;
+  /** Set when `allowed` is false, so a refusal can say something useful. */
+  reason?: "unknown_person" | "suspended" | "no_channel_access";
+}
+
+/**
+ * allow_all → an unrecognised person is let through (v1 behaviour).
+ * whitelist → only people in `employees` may use the Brain.
+ *
+ * Defaults to allow_all deliberately. The directory has to be populated from
+ * Lark before the gate is flipped, or MIRA goes quiet for the whole team the
+ * moment this deploys — including, until the sync runs, for everyone except
+ * the seeded super admin. The flip is a config change once the directory
+ * looks right, not a deploy.
+ */
+function accessMode(): "allow_all" | "whitelist" {
+  return process.env.BRAIN_ACCESS_MODE === "whitelist" ? "whitelist" : "allow_all";
+}
+
+const ALL_CAPABILITIES: Capability[] = [
+  "client.records",
+  "client.money",
+  "renewals",
+  "tickets",
+  "portfolio",
+  "knowledge",
+  "admin",
+];
+
+export async function resolveIdentity(
+  supabase: SupabaseClient,
+  opts: {
+    larkOpenId?: string | null;
+    email?: string | null;
+    /** e.g. "mira-lark" — scopes channel-specific adjustments. */
+    channelKey?: string | null;
+    isServiceCaller?: boolean;
+  }
+): Promise<BrainIdentity> {
+  // Machine callers are exempt, and this has to come first. n8n and Dify
+  // authenticate with a shared token and have no person behind them; running
+  // them through a whitelist would break the ticket-briefing workflow the day
+  // it is switched on, for a check that was never meant to apply to them.
+  if (opts.isServiceCaller) {
+    return {
+      employee: null,
+      capabilities: new Set(ALL_CAPABILITIES),
+      isServiceCaller: true,
+      allowed: true,
+    };
+  }
+
+  let employee: BrainIdentity["employee"] = null;
+
+  // Lark first: an open_id is exact, where an email can be absent or shared.
+  if (opts.larkOpenId) {
+    const { data } = await supabase
+      .from("employees")
+      .select("id, full_name, email, role_key, is_super_admin, active")
+      .eq("lark_open_id", opts.larkOpenId)
+      .maybeSingle();
+    if (data?.active) employee = data;
+  }
+
+  if (!employee && opts.email) {
+    const { data } = await supabase
+      .from("employees")
+      .select("id, full_name, email, role_key, is_super_admin, active")
+      .ilike("email", opts.email)
+      .maybeSingle();
+    if (data?.active) employee = data;
+  }
+
+  if (!employee) {
+    // In allow_all this is v1's behaviour: unknown people get through with
+    // everything. In whitelist mode it is the whole point of the feature.
+    const permissive = accessMode() === "allow_all";
+    return {
+      employee: null,
+      capabilities: new Set(permissive ? ALL_CAPABILITIES : []),
+      isServiceCaller: false,
+      allowed: permissive,
+      reason: permissive ? undefined : "unknown_person",
+    };
+  }
+
+  const { data: rows, error } = await supabase.rpc("employee_capabilities", {
+    p_employee_id: employee.id,
+    p_channel_key: opts.channelKey ?? null,
+  });
+
+  if (error) {
+    // Fail CLOSED on a resolver error. An access check that silently returns
+    // "everything" when the database hiccups is worse than one that refuses:
+    // the refusal is visible and gets fixed, the silent grant is not.
+    console.error("[access] employee_capabilities failed", error);
+    return {
+      employee,
+      capabilities: new Set(),
+      isServiceCaller: false,
+      allowed: false,
+      reason: "suspended",
+    };
+  }
+
+  const capabilities = new Set<Capability>(
+    ((rows ?? []) as { capability_key: Capability }[]).map((r) => r.capability_key)
+  );
+
+  return {
+    employee,
+    capabilities,
+    isServiceCaller: false,
+    // Someone with a role but no capabilities is suspended, and saying so
+    // beats "you have no permissions", which reads like a bug.
+    allowed: capabilities.size > 0,
+    reason: capabilities.size > 0 ? undefined : "suspended",
+  };
+}
+
+export function can(identity: BrainIdentity, capability: Capability): boolean {
+  return identity.capabilities.has(capability);
+}
+
+/**
+ * Which of an assistant's tools this person may actually use.
+ *
+ * Filtering the tool LIST beats refusing a tool CALL. The model cannot invoke
+ * what it was never shown, so someone without `client.money` gets an answer
+ * that simply does not mention prices, rather than a refusal mid-sentence
+ * that reads like a malfunction. It also stops the model burning a round trip
+ * discovering it is not allowed.
+ *
+ * The route gates are still there underneath — a filtered list is a nudge,
+ * a route check is a gate.
+ */
+export async function allowedToolNames(
+  supabase: SupabaseClient,
+  assistantKey: string,
+  identity: BrainIdentity
+): Promise<Set<string>> {
+  const { data, error } = await supabase
+    .from("assistant_tools")
+    .select("tool_name, enabled, permissions(capability_key)")
+    .eq("assistant_key", assistantKey);
+
+  if (error || !data) {
+    console.error("[access] could not read assistant_tools", error);
+    return new Set();
+  }
+
+  const names = new Set<string>();
+  for (const row of data as unknown as Array<{
+    tool_name: string;
+    enabled: boolean;
+    permissions: { capability_key: Capability } | null;
+  }>) {
+    if (!row.enabled) continue; // disabled for everyone, from the console
+    const cap = row.permissions?.capability_key;
+    if (cap && identity.capabilities.has(cap)) names.add(row.tool_name);
+  }
+  return names;
+}
+
+/**
+ * Record that someone used the Brain — last seen, and a running count.
+ *
+ * Fire-and-forget on purpose: this feeds the admin console's "who actually
+ * uses this" view, and failing to update a counter must never be the reason
+ * a question goes unanswered.
+ */
+export function touchEmployee(supabase: SupabaseClient, employeeId: string): void {
+  void supabase
+    .rpc("touch_employee", { p_employee_id: employeeId })
+    .then(({ error }) => {
+      if (error) console.error("[access] touch_employee failed", error);
+    });
+}

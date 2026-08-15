@@ -54,9 +54,21 @@ export interface ReasonResult {
 export async function answerQuestion(
   supabase: SupabaseClient,
   question: string,
-  clientIdHint?: string
+  clientIdHint?: string,
+  /**
+   * Which tools this asker may use, from lib/brain/access.ts. Undefined means
+   * "no filtering" — the v1 behaviour, kept so the eval suite and any
+   * machine caller behave exactly as before.
+   *
+   * The model is only SHOWN the permitted tools. It cannot call what it never
+   * saw, so someone without the Money capability gets an answer that simply
+   * does not mention prices, rather than a refusal mid-sentence that reads
+   * like a malfunction.
+   */
+  allowedTools?: Set<string>
 ): Promise<ReasonResult> {
   const provider = getLlmProvider();
+  const tools = allowedTools ? brainTools.filter((t) => allowedTools.has(t.name)) : brainTools;
 
   const messages: LlmMessage[] = [
     { role: "system", content: SYSTEM_PROMPT },
@@ -72,7 +84,7 @@ export async function answerQuestion(
   const totalUsage: LlmUsage = { inputTokens: 0, outputTokens: 0 };
 
   for (let round = 0; round < MAX_TOOL_ROUNDS; round++) {
-    const response = await provider.chat({ messages, tools: brainTools, tier: "medium" });
+    const response = await provider.chat({ messages, tools, tier: "medium" });
     lastModel = response.model;
     totalUsage.inputTokens += response.usage.inputTokens;
     totalUsage.outputTokens += response.usage.outputTokens;
@@ -80,6 +92,19 @@ export async function answerQuestion(
     if (response.finishReason === "tool_calls" && response.toolCalls.length) {
       messages.push({ role: "assistant", content: response.content, toolCalls: response.toolCalls });
       for (const call of response.toolCalls) {
+        // Belt and braces. The model was only shown the permitted tools, so
+        // this should never fire — but "should never" is not a security
+        // boundary, and a model that hallucinates a tool name it saw in an
+        // earlier turn would otherwise execute it.
+        if (allowedTools && !allowedTools.has(call.name)) {
+          console.warn(`[reasoner] refused out-of-scope tool call: ${call.name}`);
+          messages.push({
+            role: "tool",
+            content: JSON.stringify({ error: "You do not have access to that information." }),
+            toolCallId: call.id,
+          });
+          continue;
+        }
         const result = await executeBrainTool(supabase, call.name, call.arguments);
         messages.push({ role: "tool", content: JSON.stringify(result), toolCallId: call.id });
       }
