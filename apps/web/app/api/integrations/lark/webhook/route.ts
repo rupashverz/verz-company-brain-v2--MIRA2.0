@@ -404,40 +404,16 @@ export async function POST(req: NextRequest) {
   // request in silence — much worse than missing a rating. See
   // lib/brain/feedback.ts.
   //
+  // Detected here (a pure string test, free) but ACTED ON inside waitUntil
+  // below, never before the response. Lark retries anything it does not get a
+  // 200 for within 3 seconds, and recording a rating means two database reads
+  // and a Lark API call — comfortably enough to blow that window and turn one
+  // rating into a duplicate delivery. Same reason the answer itself is deferred.
+  //
   // Placed AFTER the access checks and the event claim, so a rating obeys the
   // same DM and group rules as a question and a Lark retry cannot double-count
   // it.
   const rating = detectFeedback(question);
-  if (rating) {
-    const { data: rater } = senderId
-      ? await supabase.from("employees").select("id").eq("lark_open_id", senderId).maybeSingle()
-      : { data: null };
-    const target = await findRateableConversation(supabase, rater?.id ?? null, "lark");
-
-    if (target) {
-      await recordFeedback(supabase, {
-        conversationId: target.id,
-        employeeId: rater?.id ?? null,
-        rating,
-      });
-      // Always says something. If the detector has misread a real question,
-      // this is the only way the person finds out — silence would look like
-      // MIRA ignoring them.
-      if (messageId) {
-        await replyToMessage(messageId, feedbackAcknowledgement(rating), inThread).catch((err) =>
-          console.error("[lark/webhook] could not acknowledge feedback", err)
-        );
-      }
-      await supabase
-        .from("lark_events")
-        .update({ status: "answered", answered_at: new Date().toISOString() })
-        .eq("event_id", eventId);
-      return NextResponse.json({ ok: true, feedback: rating });
-    }
-    // Nothing recent to attach it to — fall through and treat it as a question.
-    // "thanks" with no preceding answer is a greeting, and MIRA replying to it
-    // is a better outcome than MIRA ignoring it.
-  }
 
   // ---- Answer after responding ------------------------------------------
   const origin = new URL(req.url).origin;
@@ -445,6 +421,38 @@ export async function POST(req: NextRequest) {
 
   waitUntil(
     (async () => {
+      // ---- A rating short-circuits the whole answer path -------------------
+      if (rating) {
+        const { data: rater } = senderId
+          ? await supabase.from("employees").select("id").eq("lark_open_id", senderId).maybeSingle()
+          : { data: null };
+        const target = await findRateableConversation(supabase, rater?.id ?? null, "lark");
+
+        if (target) {
+          await recordFeedback(supabase, {
+            conversationId: target.id,
+            employeeId: rater?.id ?? null,
+            rating,
+          });
+          // Always says something. If the detector has misread a real question,
+          // this is the only way the person finds out — silence would look like
+          // MIRA ignoring them.
+          if (messageId) {
+            await replyToMessage(messageId, feedbackAcknowledgement(rating), inThread).catch((err) =>
+              console.error("[lark/webhook] could not acknowledge feedback", err)
+            );
+          }
+          await supabase
+            .from("lark_events")
+            .update({ status: "answered", answered_at: new Date().toISOString() })
+            .eq("event_id", eventId);
+          return;
+        }
+        // Nothing recent to attach it to — fall through and answer it as a
+        // question. "thanks" with no preceding answer is a greeting, and MIRA
+        // replying to it beats MIRA ignoring it.
+      }
+
       // ---- Tell them it landed, before doing the slow part ----------------
       //
       // Rupash's ask, and he is right: a question takes 20-40 seconds to
