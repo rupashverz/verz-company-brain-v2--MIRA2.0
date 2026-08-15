@@ -107,36 +107,50 @@ async function larkGet(token, pathAndQuery) {
   return body.data;
 }
 
-/** Every department, root included, so nobody is missed by only reading the top. */
-async function allDepartmentIds(token) {
-  const ids = ["0"]; // "0" is the root; its direct members are not in children
+/**
+ * Everyone the app is AUTHORISED to see, from Lark's own answer to that
+ * question.
+ *
+ * The first version walked the department tree, and that was the wrong shape.
+ * Walking departments needs department authority, which the app does not have
+ * and answers 40004 "no dept authority" — a hard failure that returns nothing
+ * even when the app can plainly read individual people.
+ *
+ * /contact/v3/scopes returns exactly the user ids within the app's granted
+ * availability, whatever that has been set to. So this works at every size of
+ * grant: it returns one person today because the app's data range is one
+ * person, and returns the whole company the moment that range is widened in
+ * the Admin Console. No department permission is involved at any point.
+ *
+ * It is also honest in a way the department walk was not: what comes back IS
+ * the app's authority, so the count printed below is the real scope of what
+ * this sync can ever see.
+ */
+async function authorisedUserIds(token) {
+  const ids = [];
   let pageToken = "";
   for (;;) {
-    // The department id goes in the PATH. As a query param Lark parses
-    // "children" as the id itself and answers 99992357 "Invalid ids: [children]",
-    // which reads like a permission problem and is not one.
-    const q = `/open-apis/contact/v3/departments/0/children?fetch_child=true&page_size=50${
+    const q = `/open-apis/contact/v3/scopes?user_id_type=open_id&page_size=100${
       pageToken ? `&page_token=${pageToken}` : ""
     }`;
     const data = await larkGet(token, q);
-    for (const d of data.items ?? []) ids.push(d.open_department_id ?? d.department_id);
+    ids.push(...(data.user_ids ?? []));
     if (!data.has_more || !data.page_token) break;
     pageToken = data.page_token;
   }
   return ids;
 }
 
-async function usersInDepartment(token, departmentId) {
+/** Details for those ids. 50 per call is Lark's cap on the batch endpoint. */
+async function fetchUsers(token, openIds) {
   const users = [];
-  let pageToken = "";
-  for (;;) {
-    const q = `/open-apis/contact/v3/users/find_by_department?department_id=${encodeURIComponent(
-      departmentId
-    )}&page_size=50${pageToken ? `&page_token=${pageToken}` : ""}`;
+  for (let i = 0; i < openIds.length; i += 50) {
+    const batch = openIds.slice(i, i + 50);
+    const q =
+      `/open-apis/contact/v3/users/batch?user_id_type=open_id&` +
+      batch.map((id) => `user_ids=${encodeURIComponent(id)}`).join("&");
     const data = await larkGet(token, q);
     users.push(...(data.items ?? []));
-    if (!data.has_more || !data.page_token) break;
-    pageToken = data.page_token;
   }
   return users;
 }
@@ -159,29 +173,35 @@ console.log(DRY_RUN ? "DRY RUN — no writes\n" : "");
 const token = await tenantToken();
 
 console.log("Reading the Lark directory...");
-const departmentIds = await allDepartmentIds(token);
-console.log(`  ${departmentIds.length} department(s)`);
+const authorisedIds = await authorisedUserIds(token);
+console.log(`  the app is authorised to see ${authorisedIds.length} user(s)`);
 
-const byOpenId = new Map();
-for (const deptId of departmentIds) {
-  for (const u of await usersInDepartment(token, deptId)) {
-    // A person in several departments appears several times. First wins;
-    // they are the same person either way.
-    if (u.open_id && !byOpenId.has(u.open_id)) byOpenId.set(u.open_id, u);
-  }
-}
-const larkUsers = [...byOpenId.values()];
-console.log(`  ${larkUsers.length} unique user(s)\n`);
+const larkUsers = await fetchUsers(token, authorisedIds);
+console.log(`  fetched ${larkUsers.length}`);
 
 const withEmail = larkUsers.filter((u) => u.email || u.enterprise_email).length;
-if (withEmail === 0 && larkUsers.length > 0) {
+console.log(`  ${withEmail} of ${larkUsers.length} have an email address\n`);
+
+// The whole company is not one person. Saying so beats a sync that looks like
+// it worked while quietly covering a fraction of the staff — the same class of
+// failure as a backup that silently holds fewer rows than the table.
+if (authorisedIds.length < MIN_USERS_TO_TRUST_DEACTIVATION) {
   console.log(
-    "  NOTE: no emails came back. `contact:contact.base:readonly` does not always\n" +
-      "  include them — MIRA-Web matches people by email, so without them a person\n" +
-      "  is recognised in Lark but not on the web. Grant contact:contact:readonly\n" +
-      "  if that matters; the directory itself works without it.\n"
+    "  NOTE: that is the app's ENTIRE data range, not a partial read. Widen it in\n" +
+      "  the Lark ADMIN console (the app's availability / visible members) to cover\n" +
+      "  everyone this sync should manage. Until then people are added by hand in\n" +
+      "  /admin/people, and this run will not deactivate anybody.\n"
   );
 }
+
+if (withEmail < larkUsers.length) {
+  console.log(
+    "  Those without an address are recognised by MIRA in Lark (which matches on\n" +
+      "  open_id) but not on MIRA-Web (which matches on email). Add one for them in\n" +
+      "  /admin/people.\n"
+  );
+}
+
 
 const { data: defaultRole } = await supabase
   .from("roles")
