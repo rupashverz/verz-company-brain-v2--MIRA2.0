@@ -69,5 +69,5 @@ export async function middleware(request: NextRequest) {
 }
 
 export const config = {
-  matcher: ["/", "/api/brain/:path*"],
+  matcher: ["/", "/admin/:path*", "/api/brain/:path*", "/api/admin/:path*"],
 };

@@ -1,0 +1,148 @@
+import { NextRequest, NextResponse } from "next/server";
+import { supabaseService } from "@/lib/supabase";
+import { getAdminSession } from "@/lib/admin/guard";
+import { writeAuditLog } from "@/lib/audit";
+
+export const dynamic = "force-dynamic";
+
+/**
+ * POST /api/admin/people — role and capability changes from the console.
+ *
+ * Every branch re-checks the caller's Administration capability. The layout
+ * already hides the screen from anyone without it, but a hidden screen is not
+ * an access control: this endpoint is reachable directly, and it is the thing
+ * that actually decides who can see client financials.
+ *
+ * Every change is audited with the person who made it. A permission system
+ * whose history is unknowable is one nobody can trust after the first
+ * surprise.
+ */
+export async function POST(req: NextRequest) {
+  const session = await getAdminSession();
+  if (!session.isAdmin) {
+    return NextResponse.json({ error: "Administration capability required" }, { status: 403 });
+  }
+
+  const body = (await req.json()) as {
+    action?: string;
+    employeeId?: string;
+    roleKey?: string;
+    capabilityKey?: string;
+    reason?: string;
+  };
+
+  const { action, employeeId } = body;
+  if (!action || !employeeId) {
+    return NextResponse.json({ error: "action and employeeId are required" }, { status: 400 });
+  }
+
+  const supabase = supabaseService();
+  const actor = session.identity.employee;
+
+  const { data: target } = await supabase
+    .from("employees")
+    .select("id, full_name, role_key, is_super_admin")
+    .eq("id", employeeId)
+    .maybeSingle();
+  if (!target) return NextResponse.json({ error: "No such person" }, { status: 404 });
+
+  // A super admin's capabilities are not adjustable, in either direction.
+  // employee_capabilities() ignores denies for them anyway; refusing here as
+  // well means the console never shows a control that would silently do
+  // nothing, which is worse than not offering it.
+  if (target.is_super_admin && action !== "set_role") {
+    return NextResponse.json(
+      { error: "A super admin always holds every capability — that is what keeps the console reachable." },
+      { status: 400 }
+    );
+  }
+
+  switch (action) {
+    case "set_role": {
+      const roleKey = body.roleKey || null;
+      const { error } = await supabase
+        .from("employees")
+        .update({ role_key: roleKey, updated_at: new Date().toISOString() })
+        .eq("id", employeeId);
+      // The database refuses to strip the last super admin (trigger in 0029),
+      // so this surfaces that message rather than inventing its own.
+      if (error) return NextResponse.json({ error: error.message }, { status: 400 });
+
+      await writeAuditLog({
+        actorType: "employee",
+        actorId: actor?.id ?? session.email ?? "unknown-admin",
+        entityTable: "employees",
+        entityId: employeeId,
+        action: "update",
+        before: { role_key: target.role_key },
+        after: { role_key: roleKey },
+      });
+      return NextResponse.json({ ok: true });
+    }
+
+    case "grant":
+    case "deny": {
+      const capabilityKey = body.capabilityKey;
+      if (!capabilityKey) {
+        return NextResponse.json({ error: "capabilityKey is required" }, { status: 400 });
+      }
+      // Delete-then-insert rather than upsert: the uniqueness rule is an
+      // EXPRESSION index (coalesce over a nullable channel_key, migration
+      // 0029) and PostgREST's onConflict can only name plain columns. Two
+      // statements are honest here; a conflict target that silently does not
+      // match would insert duplicates instead of replacing.
+      await supabase
+        .from("employee_adjustments")
+        .delete()
+        .eq("employee_id", employeeId)
+        .eq("capability_key", capabilityKey)
+        .is("channel_key", null);
+
+      const { error } = await supabase.from("employee_adjustments").insert({
+        employee_id: employeeId,
+        capability_key: capabilityKey,
+        effect: action,
+        channel_key: null,
+        reason: body.reason ?? null,
+        created_by: actor?.id ?? null,
+      });
+      if (error) return NextResponse.json({ error: error.message }, { status: 400 });
+
+      await writeAuditLog({
+        actorType: "employee",
+        actorId: actor?.id ?? session.email ?? "unknown-admin",
+        entityTable: "employee_adjustments",
+        entityId: employeeId,
+        action: "create",
+        after: { capability_key: capabilityKey, effect: action },
+      });
+      return NextResponse.json({ ok: true });
+    }
+
+    case "clear_adjustment": {
+      const capabilityKey = body.capabilityKey;
+      if (!capabilityKey) {
+        return NextResponse.json({ error: "capabilityKey is required" }, { status: 400 });
+      }
+      const { error } = await supabase
+        .from("employee_adjustments")
+        .delete()
+        .eq("employee_id", employeeId)
+        .eq("capability_key", capabilityKey);
+      if (error) return NextResponse.json({ error: error.message }, { status: 400 });
+
+      await writeAuditLog({
+        actorType: "employee",
+        actorId: actor?.id ?? session.email ?? "unknown-admin",
+        entityTable: "employee_adjustments",
+        entityId: employeeId,
+        action: "delete",
+        before: { capability_key: capabilityKey },
+      });
+      return NextResponse.json({ ok: true });
+    }
+
+    default:
+      return NextResponse.json({ error: `Unknown action: ${action}` }, { status: 400 });
+  }
+}
