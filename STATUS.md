@@ -8,7 +8,30 @@ follows in [`apps/web/scripts/merge-rules.mjs`](apps/web/scripts/merge-rules.mjs
 
 ---
 
-## What changed on 15 August
+## What changed on 15 August (evening)
+
+- **Access control is now closed in code.** Three gates, all of which refuse by
+  default rather than allow by default: *who* you are (role and per-person
+  capabilities), whether you may DM MIRA (you only), and *which group chats*
+  MIRA may work in at all.
+- **Group chats were the last way around the permission system.** Anyone could
+  create a group, add MIRA, invite whoever they liked, and have contract values
+  read out. Now: someone without Administration who adds MIRA gets told why and
+  MIRA leaves, and every group message re-checks approval. The Maintenance Team
+  group was pre-approved so nothing you already use went dark.
+- **You can manage this yourself** at `/admin/assistants/mira` — MIRA's groups,
+  channels, data sources and tools on one page. Approve or block a group with a
+  button.
+- **Real-time staff sync is proven working.** When someone joins, is renamed or
+  leaves Lark, the Brain updates within seconds. Verified by deliberately
+  corrupting a record and watching Lark correct it in 15 seconds — not by
+  reading the code and assuming.
+- **One thing is still blocking the rest**, and it is not what we thought. See
+  "Waiting on you" below: MIRA holds every contacts permission and can still
+  only see one person, because in Lark the *permission* and the *range of
+  people it applies to* are two separate settings.
+
+## What changed on 15 August (daytime)
 
 - **MIRA went live.** The Lark assistant is named, registered, published and
   fully configured. It acknowledges a question with 👀 within a second, then
@@ -191,6 +214,30 @@ Result: **zero automatic merges remain.** Everything left needs a human.
 
 ## Waiting on you
 
+**0. MIRA's contacts data range — the one blocking everything else.**
+
+MIRA has every contacts permission it needs, on a version you already
+published and approved. It can still see exactly **one person: you.**
+
+These are two different settings in Lark, and that is the whole trap. The
+*permission* says MIRA may read staff records. The *data range* says whose —
+and it defaults to the app owner alone. Nothing errors. The nightly staff sync
+runs, finds one person, and reports success.
+
+Until it is widened, nobody else can be added to the Brain automatically, so
+turning on "only people in the staff list may use MIRA" would lock out
+everyone but you.
+
+Two things worth knowing before you look for it:
+
+- It is the **Developer Console**, not the Admin Console. The Admin Console
+  path only applies to apps installed from Lark's store.
+- **It only takes effect when you release a version afterwards** — the same
+  trap as scopes and events. Set it first, release second. If it was set after
+  this morning's publish, that is why nothing changed.
+
+Run `npm run lark:doctor` to check it — the sixth line tells you either way.
+
 **1. The bundle split — the "Michelle" fix.** 292 records holding 885
 companies would become 593 separate client records, each with its own
 contact taken from its own records. Built and dry-run; **not applied**. This
@@ -245,29 +292,39 @@ script installs and configures the lot. Instructions are in
 
 ## Who can ask MIRA — worth knowing before you tell the team
 
-**Private messages are now yours alone** — anyone else who DMs MIRA gets
-redirected to a group. That is live and verified.
+Three separate gates, all of which **refuse by default** rather than allow by
+default. That direction matters: the failure mode is someone being told "ask
+Rupash", not someone quietly seeing contract values.
 
-**But group questions still have no per-person check.** Anyone in a group with
-MIRA can ask it anything about any client — contracts, prices, contacts,
-tickets. The bot verifies that a message genuinely came from Lark; in a group
-it does not check *who* sent it.
+**1. Private messages are yours alone.** Anyone else who DMs MIRA is redirected
+to a group. Live and verified.
 
-That is different from the web version, which is locked to
-`@verzdesign.com` sign-in.
+**2. Group chats must be approved.** This was the real hole — anyone could
+create a group, add MIRA, invite whoever they liked, and have client contracts
+read out. Now:
 
-Nothing is exposed today, because the app's availability is whatever you set
-when you released it. But before this is announced internally, decide one of:
+- Someone without Administration who adds MIRA is told MIRA needs approval, and
+  MIRA leaves the chat.
+- Every group message re-checks that the group is approved — because MIRA can
+  be added while the system is down, and the Maintenance Team group predates
+  all of this.
+- A group nobody has decided about is refused. Undecided does not mean yes.
 
-- **Limit availability in Lark** — set the app's visibility to a specific
-  department or group at release. Console-side, takes a minute, no code.
-- **Have me add a real allowlist** — MIRA checks the sender against a list of
-  staff and declines anyone else. This also fixes attribution: every question
-  is currently logged as "anonymous", because the employee list holds one
-  placeholder row.
+You approve or block groups at `/admin/assistants/mira`. Approving a group MIRA
+already left does not put it back — Lark has no way for a bot to add itself.
+Approve it, then add MIRA again; the second add sticks.
 
-I would do the first now and the second properly when you want the usage
-figures to mean something.
+**3. Which questions a person may ask** is decided by their role — seven
+capabilities, editable at `/admin/roles`. Staff, the default, can see what Verz
+does for a client, what is expiring, what they last raised and how a process
+works. It deliberately cannot see contract values, prices or service-credit
+balances; that needs Maintenance or Sales, which is a decision somebody makes
+rather than a default nobody reviewed.
+
+**What is not on yet:** the third gate currently runs in "allow all" mode,
+because the staff list holds one person — you. Flipping it to "only people in
+the staff list" is a one-line change and would today lock out the entire
+company. That is what item 0 in "Waiting on you" unblocks.
 
 ---
 
@@ -287,3 +344,6 @@ getting hold of the documents.
 Then, in order: apply the bundle split once you approve it; stand the server
 up so the renewal digest and the Laravel sync start running on their own;
 then Xero, for the "are they paid up" half of a client picture.
+
+The full nested plan — every workstream, what blocks what, and the admin
+console broken down screen by screen — is in [`docs/ROADMAP.md`](docs/ROADMAP.md).
