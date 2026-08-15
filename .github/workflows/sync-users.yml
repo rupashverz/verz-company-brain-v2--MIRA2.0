@@ -1,0 +1,72 @@
+# Nightly employee directory sync — Lark → Supabase.
+#
+# WHY THIS ONE CAN RUN ON GITHUB ACTIONS WHEN THE OTHERS CANNOT
+#
+# The Laravel sync needs a whitelisted source IP and the Lark RENEWALS sync
+# shells out to lark-cli. This one talks only to Lark's public API and
+# Supabase's, both over HTTPS from anywhere — so it needs no VPS and no
+# keychain. Worth stating, because "the Lark sync can't be scheduled" is true
+# of the renewals one and not of this.
+#
+# 01:30 SGT, half an hour before the data syncs. Access should be correct
+# before the day's answers start, and a new joiner should not have to wait a
+# day to ask MIRA anything.
+#
+# BLOCKED UNTIL THE LARK APP HAS AN ORG DATA RANGE. The scope is granted but
+# `GET /contact/v3/scopes` returns zero items, so enumeration answers 40004
+# "no dept authority" — an Admin Console setting, not a developer-console
+# scope. Until then this runs, fails loudly, and changes nothing; people are
+# added by hand in /admin/people instead.
+
+name: Sync employee directory
+
+on:
+  schedule:
+    - cron: "30 17 * * *" # 01:30 Singapore
+  workflow_dispatch:
+
+concurrency:
+  group: sync-users
+  cancel-in-progress: false
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          # 22, not 20: @supabase/supabase-js needs a native WebSocket that
+          # Node 20 does not have. Pinned rather than "lts" so the runtime
+          # cannot drift under the sync unnoticed.
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: apps/web/package-lock.json
+
+      - name: Install dependencies
+        working-directory: apps/web
+        run: npm ci
+
+      - name: Write .env.local
+        working-directory: apps/web
+        # The scripts read .env.local directly rather than process.env, because
+        # they are also run by hand. Writing the file keeps one code path.
+        run: |
+          cat > .env.local <<EOF
+          NEXT_PUBLIC_SUPABASE_URL=${{ secrets.NEXT_PUBLIC_SUPABASE_URL }}
+          SUPABASE_SERVICE_ROLE_KEY=${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+          LARK_APP_ID=${{ secrets.LARK_APP_ID }}
+          LARK_APP_SECRET=${{ secrets.LARK_APP_SECRET }}
+          EOF
+
+      - name: Sync the directory
+        working-directory: apps/web
+        run: node scripts/sync-lark-users.mjs
+
+      - name: Remove credentials
+        if: always()
+        working-directory: apps/web
+        run: rm -f .env.local

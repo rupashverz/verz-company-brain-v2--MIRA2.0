@@ -16,6 +16,22 @@
  *   GET /contact/v3/users/find_by_department  -> 99991672, accepts contact.base
  *   GET /contact/v3/users/:open_id            -> 99991672, accepts contact.base
  *
+ * WHAT SYNCS, AND WHAT DOES NOT
+ *
+ *   joins Lark           -> added here, with the default role
+ *   frozen / resigned    -> DEACTIVATED here (loses access, keeps history)
+ *   reinstated in Lark   -> reactivated here
+ *   removed from Lark    -> DEACTIVATED here, never deleted
+ *   name or email change -> updated here
+ *   SUPER ADMIN          -> never deactivated by this job, in any of the above
+ *
+ * DEACTIVATE, NEVER DELETE. Six foreign keys point at employees, including
+ * every logged conversation and every audit entry naming who did what.
+ * Deleting a person to mirror a Lark change would either orphan that history
+ * or cascade it away, and the question "who asked this?" would stop having an
+ * answer for anyone who had ever left. Deactivating removes access — which is
+ * the part that matters — and keeps the record.
+ *
  * WHAT IT WILL AND WILL NOT TOUCH
  *
  * It writes identity — name, email, open_id — and assigns the DEFAULT ROLE to
@@ -183,16 +199,44 @@ const toInsert = [];
 const toUpdate = [];
 const aliasesToAdd = [];
 
+/**
+ * Is this person currently a working member of staff, per Lark?
+ *
+ * Presence in the directory is not the same as being active — Lark keeps
+ * resigned and frozen accounts listed. Reading only presence would leave
+ * someone who left the company last month with full access to client
+ * contracts, which is the exact hole this whole phase exists to close.
+ *
+ * Written permissively: only the flags Lark actually sets count against
+ * someone. A future field we do not know about should not silently suspend
+ * the team.
+ */
+function isActiveInLark(u) {
+  const s = u.status ?? {};
+  if (s.is_frozen || s.is_resigned || s.is_exited) return false;
+  if (s.is_activated === false) return false;
+  return true;
+}
+
 for (const u of larkUsers) {
   const email = (u.email || u.enterprise_email || null)?.toLowerCase() ?? null;
   const name = u.name || u.en_name || email || u.open_id;
+  const activeInLark = isActiveInLark(u);
 
   // Match on open_id first, then email — so a person seeded by hand (Rupash)
   // or created by an earlier sync is recognised rather than duplicated.
   const match = byLarkId.get(u.open_id) ?? (email ? byEmail.get(email) : undefined);
 
   if (!match) {
-    toInsert.push({ full_name: name, email, lark_open_id: u.open_id, role_key: defaultRole.key, active: true });
+    // Someone who is already frozen or resigned in Lark is recorded but not
+    // activated — they exist for history and attribution, without access.
+    toInsert.push({
+      full_name: name,
+      email,
+      lark_open_id: u.open_id,
+      role_key: defaultRole.key,
+      active: activeInLark,
+    });
     continue;
   }
   // Lark can carry both a personal and an enterprise address for one person.
@@ -209,17 +253,26 @@ for (const u of larkUsers) {
   if (match.lark_open_id !== u.open_id) patch.lark_open_id = u.open_id;
   if (email && match.email !== email) patch.email = email;
   if (match.full_name !== name) patch.full_name = name;
-  if (!match.active) patch.active = true; // back in the directory = back in
+  // Lark's status is authoritative in BOTH directions — someone frozen there
+  // loses access here, someone reinstated gets it back. A super admin is the
+  // one exception: locking the administrator out of the system that grants
+  // access is a failure this project guards against structurally, and a
+  // directory hiccup should not be able to do it either.
+  if (match.active !== activeInLark && !match.is_super_admin) patch.active = activeInLark;
   if (Object.keys(patch).length) toUpdate.push({ id: match.id, name: match.full_name, patch });
 }
 
 // Anyone in `employees` with an open_id that Lark no longer returns.
 const seen = new Set(larkUsers.map((u) => u.open_id));
-const gone = existing.filter((e) => e.lark_open_id && !seen.has(e.lark_open_id) && e.active);
+const gone = existing.filter(
+  (e) => e.lark_open_id && !seen.has(e.lark_open_id) && e.active && !e.is_super_admin
+);
 
+const frozen = larkUsers.filter((u) => !isActiveInLark(u)).length;
 console.log(`  ${toInsert.length} new`);
-console.log(`  ${toUpdate.length} to update`);
-console.log(`  ${gone.length} no longer in Lark`);
+console.log(`  ${toUpdate.length} to update (name, email, or active status)`);
+console.log(`  ${gone.length} no longer in Lark — will be DEACTIVATED, never deleted`);
+if (frozen) console.log(`  ${frozen} listed in Lark but frozen/resigned — no access`);
 
 if (gone.length && larkUsers.length < MIN_USERS_TO_TRUST_DEACTIVATION) {
   console.log(
