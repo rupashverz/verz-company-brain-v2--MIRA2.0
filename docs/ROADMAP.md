@@ -19,10 +19,26 @@ Status: **✅ done** · **🔨 in progress** · **⛔ blocked** · **⬜ not sta
 
 ## 0. What blocks what
 
-| Blocked | Waiting on | Who |
-|---|---|---|
-| §1.6 Whitelist mode | one `vercel env add` — everything else done and pre-flighted | Rupash |
-| §2.6 Real spend figures | Moonshot's per-token prices, set at `/admin/models` | Rupash |
+### Everything waiting on Rupash, in one list
+
+Ordered by how much each unblocks, not by effort. The first two are one-minute
+jobs; the last one gates more than the server does.
+
+| # | What | Where | Unblocks |
+|---|---|---|---|
+| R1 | `echo "whitelist" \| npx vercel env add BRAIN_ACCESS_MODE production --no-sensitive`, then redeploy | terminal, from `apps/web` | §1.6 — makes "MIRA is access-controlled" true rather than aspirational |
+| R2 | Set Moonshot's $/Mtok in and out | `/admin/models` | §2.6 — turns recorded token counts into real spend |
+| R3 | Review the 113 people on Staff | `/admin/people` | nothing technical, but 113 people currently hold a default nobody chose |
+| R4 | Decide on the 5 people from Dotsquares / Expericia | `/admin/people` | they are `suspended` and cannot use MIRA until you say otherwise |
+| R5 | Create the DigitalOcean droplet, whitelist its IP on Laravel's MySQL | DigitalOcean | §3.2 Laravel + Lark nightly sync · §3.3 Dify · §3.4 n8n |
+| R6 | Four data decisions — 127 flagged records, 38 held merges, the bundle split, 4 sister-company families | say the word, scripts are written | §4 — the last of the data-quality backlog |
+| R7 | Write the SOPs | `/admin/knowledge` | §5, and most of §6 — **the largest gap in what MIRA can do** |
+| R8 | Define escalation rules, what the AI may do, what is authoritative, and what a good answer looks like | a document | **§6.5 onward — everything autonomous.** Gates more than R5 does |
+
+R7 and R8 are the two that matter most and the two nobody can do for you. The
+plan says so directly (§10): the technical build is half the project.
+
+**Nothing else is blocked.** Everything not in this table is mine.
 | §3.2 Laravel + Lark nightly sync | Droplet (Laravel MySQL whitelists IPs) | Rupash, Monday |
 | §3.3 Dify · §3.4 n8n | Droplet | Rupash, Monday |
 | §4 Four data decisions | Rupash's judgement — guessing fuses real companies | Rupash, Monday |
