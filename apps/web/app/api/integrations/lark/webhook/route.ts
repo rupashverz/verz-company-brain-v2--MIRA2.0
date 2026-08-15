@@ -11,6 +11,12 @@ import {
   leaveChat,
 } from "@/lib/integrations/lark";
 import { resolveIdentity, can } from "@/lib/brain/access";
+import {
+  detectFeedback,
+  findRateableConversation,
+  recordFeedback,
+  feedbackAcknowledgement,
+} from "@/lib/brain/feedback";
 import { safeCompare } from "@/lib/auth";
 
 export const dynamic = "force-dynamic";
@@ -383,6 +389,54 @@ export async function POST(req: NextRequest) {
     }
     console.error("[lark/webhook] could not claim event", claimError);
     return NextResponse.json({ ok: true, error: "claim failed" });
+  }
+
+  // ---- Is this a rating rather than a question? --------------------------
+  //
+  // "wrong" or "thanks" on its own, within half an hour of MIRA's last answer
+  // to this person, is feedback on that answer — the only signal the system has
+  // about whether real answers to real questions are any good. The eval suite
+  // measures nine fixed questions against a fixture; it says nothing about the
+  // ones that matter.
+  //
+  // ONLY when the whole message is a feedback token. "the hosting record is
+  // wrong" is a question, and reading it as a downvote would swallow a real
+  // request in silence — much worse than missing a rating. See
+  // lib/brain/feedback.ts.
+  //
+  // Placed AFTER the access checks and the event claim, so a rating obeys the
+  // same DM and group rules as a question and a Lark retry cannot double-count
+  // it.
+  const rating = detectFeedback(question);
+  if (rating) {
+    const { data: rater } = senderId
+      ? await supabase.from("employees").select("id").eq("lark_open_id", senderId).maybeSingle()
+      : { data: null };
+    const target = await findRateableConversation(supabase, rater?.id ?? null, "lark");
+
+    if (target) {
+      await recordFeedback(supabase, {
+        conversationId: target.id,
+        employeeId: rater?.id ?? null,
+        rating,
+      });
+      // Always says something. If the detector has misread a real question,
+      // this is the only way the person finds out — silence would look like
+      // MIRA ignoring them.
+      if (messageId) {
+        await replyToMessage(messageId, feedbackAcknowledgement(rating), inThread).catch((err) =>
+          console.error("[lark/webhook] could not acknowledge feedback", err)
+        );
+      }
+      await supabase
+        .from("lark_events")
+        .update({ status: "answered", answered_at: new Date().toISOString() })
+        .eq("event_id", eventId);
+      return NextResponse.json({ ok: true, feedback: rating });
+    }
+    // Nothing recent to attach it to — fall through and treat it as a question.
+    // "thanks" with no preceding answer is a greeting, and MIRA replying to it
+    // is a better outcome than MIRA ignoring it.
   }
 
   // ---- Answer after responding ------------------------------------------

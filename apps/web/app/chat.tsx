@@ -21,6 +21,10 @@ interface Turn {
   role: "you" | "mira";
   text: string;
   latencyMs?: number;
+  /** Needed to rate the answer; null when the conversation failed to log. */
+  conversationId?: string | null;
+  /** What this person rated it, once they have. */
+  rating?: 1 | -1;
 }
 
 const SUGGESTIONS = [
@@ -71,7 +75,12 @@ export function Chat({ email }: { email: string | null }) {
       if (!res.ok || json.error) throw new Error(json.error ?? `HTTP ${res.status}`);
       setTurns((t) => [
         ...t,
-        { role: "mira", text: json.answer ?? "", latencyMs: json.latencyMs ?? Date.now() - startedAt },
+        {
+          role: "mira",
+          text: json.answer ?? "",
+          latencyMs: json.latencyMs ?? Date.now() - startedAt,
+          conversationId: json.conversationId ?? null,
+        },
       ]);
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e));
@@ -79,6 +88,39 @@ export function Chat({ email }: { email: string | null }) {
       setBusy(false);
     }
   }
+
+  /**
+   * Rate an answer.
+   *
+   * Optimistic — the thumb fills in immediately and the request happens behind
+   * it. A rating that fails to save is a lost data point; a UI that freezes
+   * while it saves is a reason nobody rates anything, and a feedback mechanism
+   * only works if using it is nearly free.
+   */
+  async function rate(index: number, rating: 1 | -1) {
+    const turn = turns[index];
+    if (!turn?.conversationId || turn.rating) return;
+    setTurns((t) => t.map((x, i) => (i === index ? { ...x, rating } : x)));
+    try {
+      await fetch("/api/brain/feedback", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ conversationId: turn.conversationId, rating }),
+      });
+    } catch {
+      /* See above: the thumb stays, the data point is lost. */
+    }
+  }
+
+  const thumb: React.CSSProperties = {
+    border: "1px solid #eee",
+    background: "#fff",
+    borderRadius: 12,
+    padding: "1px 8px",
+    fontSize: 13,
+    cursor: "pointer",
+    lineHeight: 1.6,
+  };
 
   return (
     <div style={{ display: "flex", flexDirection: "column", height: "100%", minHeight: 0 }}>
@@ -131,6 +173,37 @@ export function Chat({ email }: { email: string | null }) {
             <div style={{ fontSize: 14, lineHeight: 1.65, whiteSpace: "pre-wrap" }}>
               {t.role === "mira" ? <Markdown text={t.text} /> : t.text}
             </div>
+            {/* The only signal there is about whether real answers to real
+                questions are any good. The eval suite measures nine fixed
+                questions against a fixture client and says nothing about
+                these. Shown quietly — it should cost nothing to use and
+                nothing to ignore. */}
+            {t.role === "mira" && t.conversationId && (
+              <div style={{ marginTop: 6, display: "flex", gap: 6, alignItems: "center" }}>
+                {t.rating ? (
+                  <span style={{ fontSize: 12, color: "#999" }}>
+                    {t.rating === 1 ? "Marked helpful — thanks." : "Marked unhelpful — Rupash will see it."}
+                  </span>
+                ) : (
+                  <>
+                    <button
+                      onClick={() => rate(i, 1)}
+                      title="This answered my question"
+                      style={thumb}
+                    >
+                      👍
+                    </button>
+                    <button
+                      onClick={() => rate(i, -1)}
+                      title="This was wrong or unhelpful"
+                      style={thumb}
+                    >
+                      👎
+                    </button>
+                  </>
+                )}
+              </div>
+            )}
           </div>
         ))}
 

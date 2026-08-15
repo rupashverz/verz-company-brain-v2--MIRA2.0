@@ -227,7 +227,10 @@ export default async function PlatformPage() {
       <h2 style={h2}>Recent questions</h2>
       <p style={sub}>
         Every question, whichever channel it came in by. This is also the adoption measure — a Brain
-        nobody asks questions of is a failed project however good the schema is.
+        nobody asks questions of is a failed project however good the schema is. For whether the
+        answers were any <em>good</em>, see{" "}
+        <Link href="/admin/platform/quality">answer quality</Link> — ratings, the questions MIRA could
+        not ground in a real client, and how each tool is behaving.
       </p>
       <table style={{ borderCollapse: "collapse", marginTop: 12, width: "100%", maxWidth: 980 }}>
         <thead>
