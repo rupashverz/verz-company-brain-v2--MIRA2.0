@@ -8,6 +8,33 @@ follows in [`apps/web/scripts/merge-rules.mjs`](apps/web/scripts/merge-rules.mjs
 
 ---
 
+## What changed on 15 August (late)
+
+- **All 126 of your Lark staff are in the Brain**, every one with an email
+  address. The blocker turned out to be a *column* on the Permissions page —
+  "Data access scope → Configure" — not a page or a setting, which is why
+  searching for one never found it.
+- **Five people from outside companies were caught.** Your Lark tenant also
+  contains 4 people from Dotsquares and 1 from Expericia. The default role can
+  read client records, renewals and tickets, so they were imported as
+  **suspended** rather than given access. Change that in People if any of them
+  should have it.
+- **The admin console now has six working screens**: Overview, Assistants,
+  People, Roles, Knowledge, Models, Platform.
+- **MIRA's prompt and introduction are editable** without a deploy, and every
+  version is kept — a bad prompt makes answers quietly worse without anything
+  failing, so there is always a way back.
+- **You can add SOPs from a form.** Until now that was a database command,
+  which is why it never happened. There is also a search tester that runs the
+  real ranking, so you can see what MIRA would actually find before relying on
+  it.
+- **Cost is now measured, not estimated.** Every answer records what it
+  consumed. One real question used 12,615 input tokens. Prices still need
+  filling in — see "Waiting on you".
+- **A second assistant needs no code.** I created TIRA end to end as a test and
+  removed it again: no migration, no new files. So when you want TIRA, it is a
+  form, not a project.
+
 ## What changed on 15 August (evening)
 
 - **Access control is now closed in code.** Three gates, all of which refuse by
@@ -214,7 +241,36 @@ Result: **zero automatic merges remain.** Everything left needs a human.
 
 ## Waiting on you
 
-**0. MIRA's contacts data range — the one blocking everything else.**
+**A. Two one-minute jobs, both fully prepared.**
+
+*Turn on whitelist mode.* Everything is done and pre-flight checked; I tried to
+set it and the permission guard stopped me, correctly — it changes production.
+From `apps/web`:
+
+```
+echo "whitelist" | npx vercel env add BRAIN_ACCESS_MODE production --no-sensitive
+```
+
+Then push anything to `main` to redeploy. After that, anyone not in your Lark
+directory is refused instead of answered. Reversible by removing the variable.
+
+*Set Moonshot's prices* at `/admin/models` — $/Mtok in and out for kimi-k3 and
+kimi-k2.6. Token counts are already being recorded; without prices the spend
+total says "unpriced" rather than inventing a number.
+
+**B. Review the 113 people on Staff.** Everyone landed on the default role.
+Staff can see what Verz does for a client, what is expiring, what they last
+raised and how a process works — but not contract values, prices or
+service-credit balances. Anyone who needs those wants Maintenance or Sales.
+There is now search, filters and bulk assignment, so this is minutes rather
+than 113 dropdowns.
+
+**C. Write some SOPs.** `/admin/knowledge` has a form now. This remains the
+largest gap in what MIRA can do, and it is writing rather than engineering.
+
+---
+
+**0. MIRA's contacts data range — RESOLVED, kept for the record.**
 
 MIRA has every contacts permission it needs, on a version you already
 published and approved. It can still see exactly **one person: you.**

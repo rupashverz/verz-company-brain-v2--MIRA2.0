@@ -21,8 +21,8 @@ Status: **✅ done** · **🔨 in progress** · **⛔ blocked** · **⬜ not sta
 
 | Blocked | Waiting on | Who |
 |---|---|---|
-| §1.5 Directory covers the team | Lark contacts **data range** = 1 user | Rupash |
-| §1.6 Whitelist mode | §1.5 | — |
+| §1.6 Whitelist mode | one `vercel env add` — everything else done and pre-flighted | Rupash |
+| §2.6 Real spend figures | Moonshot's per-token prices, set at `/admin/models` | Rupash |
 | §3.2 Laravel + Lark nightly sync | Droplet (Laravel MySQL whitelists IPs) | Rupash, Monday |
 | §3.3 Dify · §3.4 n8n | Droplet | Rupash, Monday |
 | §4 Four data decisions | Rupash's judgement — guessing fuses real companies | Rupash, Monday |
@@ -112,10 +112,18 @@ searching for a setting never found it.
 - 1.5.10 ⬜ Add MIRA to a group containing the whole company, and this route
   covers everyone — a workaround, but a working one
 
-### 1.6 Whitelist mode — ⛔ on 1.5
-- 1.6.1 ⬜ Rupash reviews `/admin/people`, corrects roles off the Staff default
-- 1.6.2 ⬜ Flip `BRAIN_ACCESS_MODE=whitelist`
+### 1.6 Whitelist mode — ⛔ **one command from Rupash**
+- 1.6.1 ⬜ Review `/admin/people` and correct roles off the Staff default — 113
+  people are on it. Orthogonal to 1.6.2: whitelist governs IDENTITY, roles
+  govern CAPABILITY
+- 1.6.2 ⛔ `echo "whitelist" | npx vercel env add BRAIN_ACCESS_MODE production
+  --no-sensitive`, then redeploy. I attempted it; the permission classifier
+  blocked the production env mutation, which is the correct guard
 - 1.6.3 ⬜ Verify a non-directory user is refused on both channels
+
+Pre-flighted rather than assumed: all 126 Lark users are in the directory with
+emails, all 8 Maintenance Team members resolve, and every open_id that has ever
+reached MIRA resolves except two of my own test artifacts.
 
 ### 1.7 Later — ⬜
 - 1.7.1 ⬜ Client-facing identity (`requested_by_client_contact_id` exists and is
@@ -150,10 +158,12 @@ Information architecture is his: anything that differs per assistant lives under
 - 2.2.3 ✅ Per-person grant / deny / clear
 - 2.2.4 ✅ Add or remove additional email addresses
 - 2.2.5 ✅ Add a person by hand (anyone not in Lark)
-- 2.2.6 ⬜ Search / filter — fine at 1 person, not at 60
-- 2.2.7 ⬜ Show **effective** capabilities per person (role ∪ grants − denies),
-  so "what can this person actually see" is not a mental calculation
-- 2.2.8 ⬜ Bulk role assignment — matters the day the directory lands
+- 2.2.6 ✅ Search across name and every alias address; filter by role and by
+  status, including the two that matter now — not linked to Lark, no email
+- 2.2.7 ✅ Effective capabilities per person, resolved through the same function
+  the API enforces with, and in ONE query rather than 126 (migration 0037)
+- 2.2.8 ✅ Bulk role assignment — scoped to what is on screen, one audit row per
+  person, per-person grants and denies deliberately left alone
 - 2.2.9 ⬜ Per-person activity: what they asked, what they were refused
 
 ### 2.3 Roles — ✅
@@ -162,7 +172,7 @@ Information architecture is his: anything that differs per assistant lives under
 - 2.3.3 ✅ Create a role
 - 2.3.4 ✅ Super Admin locked — it always holds everything
 - 2.3.5 ⬜ Delete / rename a role
-- 2.3.6 ⬜ Attach roles to assistants from the UI (`role_assistants` is seed-only)
+- 2.3.6 ✅ Attach/detach roles per assistant
 - 2.3.7 ⬜ Approval tiers per role (`max_approval_tier` exists, unused) — the
   hook for §6.10
 
@@ -209,8 +219,10 @@ copied page.
   - 2.4.6.4 ⬜ Cost per question against `spend_cap_usd`
   - 2.4.6.5 ⬜ Answer quality: thumbs up/down, feeding §6.13
 - 2.4.7 **Lifecycle** — ⬜
-  - 2.4.7.1 ⬜ Create an assistant (TIRA) from the UI
-  - 2.4.7.2 ⬜ Clone one as a starting point
+  - 2.4.7.1 ✅ Create an assistant from the UI — **proven with no code change**:
+    created `tira`, all six detail-page queries resolved against it, cascade
+    cleaned up on delete. No migration, no new route file
+  - 2.4.7.2 ✅ Copy another assistant's tools — offered, and OFF by default
   - 2.4.7.3 ⬜ Archive without deleting its history
 
 ### 2.5 Platform — 🔨 read half done
@@ -233,32 +245,51 @@ Everything here was already being *written* and read by nothing.
 - 2.5.6 **Settings** — ⬜ `BRAIN_ACCESS_MODE` and similar, env vars today
 - 2.5.7 **Approval queue** — ⬜ the human gate for §6.10; nothing needs it yet
 
-### 2.6 Models & providers — ⬜ *Plan §5*
+### 2.6 Models & providers — ✅ *Plan §5* — live at `/admin/models`
 
-Rupash: "including adding Models, agents etc."
-
-- 2.6.1 ⬜ `model_providers` / `models` tables
-- 2.6.2 ⬜ Register a provider with its key
-- 2.6.3 ⬜ Profiles (cheap / medium / strong) mapped to real models — plan §5's
-  routing strategy, currently one hard-wired tier
-- 2.6.4 ⬜ Assign a profile per assistant (`model_profile` exists, null)
-- 2.6.5 ⬜ Enforce `spend_cap_usd` rather than recording it
-- 2.6.6 ⬜ Usage and cost per model
-- 2.6.7 ⬜ Test a model before making it live
+- 2.6.1 ✅ `model_providers` / `models` (0038)
+- 2.6.2 ✅ Providers listed with whether their key is **present** — the database
+  stores the env var NAME, never its value, and no endpoint accepts one.
+  `npm run backup` writes every table to a git-ignored folder that already
+  holds real client data; credentials must not join it
+- 2.6.3 ✅ cheap / medium / strong routing, editable, live within a minute. One
+  active model per tier is a partial unique index, not a convention — two would
+  make which one answers depend on row order
+- 2.6.4 ⬜ Per-assistant profile (`model_profile` exists, still null globally)
+- 2.6.5 🔨 `spend_cap_usd` shown and honestly labelled "not enforced" —
+  enforcing needs a decision on what happens at the cap (refuse / downgrade /
+  alert), which is a business call
+- 2.6.6 ✅ Usage and cost per model, from **recorded token counts**. The
+  reasoner always returned usage and the route always discarded it, so every
+  cost figure would have been a guess with a decimal point. Cost is stamped at
+  the time, not recomputed later against a changed price list, and an unpriced
+  model reads "unpriced" rather than contributing zero
+- 2.6.7 ✅ Register a model without routing to it — that is what benchmarking
+  before trusting looks like
 - 2.6.8 ⬜ Benchmark providers against the eval suite — the Anthropic adapter
   deliberately throws rather than being stubbed so it lands *with* a comparison
 - 2.6.9 ⬜ **PDPA decision on MiniMax.** Plan §5 routes cheap-tier work to a
   Chinese provider; Singapore client PII crossing borders needs a conscious
   decision and a DPA, not a default. Haiku at $1/$5 sidesteps it entirely
 
-### 2.7 Knowledge — ⬜ *Plan §3*
-- 2.7.1 ⬜ List documents with chunk counts
-- 2.7.2 ⬜ Upload / paste
-- 2.7.3 ⬜ Edit and re-index
-- 2.7.4 ⬜ Test a query and see the real ranking
+### 2.7 Knowledge — ✅ *Plan §3* — live at `/admin/knowledge`
+- 2.7.1 ✅ List documents
+- 2.7.2 ✅ Add and edit — deliberately plain. The bottleneck is that nobody has
+  written the SOPs down, and a richer form gives the writing more places to stall
+- 2.7.3 ✅ No re-index step: `search_vector` is a GENERATED column, so the index
+  follows the content by construction. A re-index button would either do nothing
+  or imply staleness whenever nobody pressed it
+- 2.7.4 ✅ Test a query against the **real** ranking function — the one MIRA and
+  Dify both call. Shows the actual scores, which run low and lexical (0.78,
+  0.62, 0.29, 0.07 can all be correct hits), making it visible why Dify's
+  `score_threshold` must be 0
 - 2.7.5 ⬜ Which assistants may read which documents
-- 2.7.6 ⬜ Stale-document flagging — an SOP nobody has touched in two years is a
-  wrong answer waiting to be retrieved
+- 2.7.6 ✅ Stale flagging at a year — a stale SOP is a wrong answer waiting to
+  be retrieved
+- 2.7.7 ✅ Recent questions surfaced beside it: what people actually asked and
+  got a thin answer to beats guessing at what to write
+- 2.7.8 ✅ Edits and deletes keep the FULL previous content in the audit row —
+  there is no version table for knowledge yet, so that is the only copy
 
 ---
 
