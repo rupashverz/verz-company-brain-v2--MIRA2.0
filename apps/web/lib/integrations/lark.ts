@@ -316,3 +316,64 @@ export async function sendMessage(
     });
   }
 }
+
+// ---------------------------------------------------------------------------
+// Contacts — the staff directory
+// ---------------------------------------------------------------------------
+
+export interface LarkUser {
+  open_id: string;
+  name?: string;
+  en_name?: string;
+  email?: string;
+  enterprise_email?: string;
+  status?: {
+    is_frozen?: boolean;
+    is_resigned?: boolean;
+    is_activated?: boolean;
+    is_exited?: boolean;
+  };
+}
+
+/**
+ * One person, read fresh from Lark.
+ *
+ * The contact events carry the changed user in their payload, and this
+ * deliberately ignores that and re-reads instead. Two reasons: the payload
+ * shape differs between created/updated/deleted and would need three code
+ * paths that can each drift, and a re-read is authoritative where a payload is
+ * a snapshot from whenever the event was queued. One extra call is a cheap
+ * price for one code path that cannot go stale.
+ */
+export async function getLarkUser(openId: string): Promise<LarkUser | null> {
+  try {
+    const data = await larkGet<{ user: LarkUser }>(
+      `/open-apis/contact/v3/users/${encodeURIComponent(openId)}?user_id_type=open_id`
+    );
+    return data.user ?? null;
+  } catch (err) {
+    // Outside the app's data range, or genuinely deleted. Either way there is
+    // nothing to sync and the nightly job will reconcile it.
+    console.warn(`[lark] could not read user ${openId}:`, err);
+    return null;
+  }
+}
+
+/**
+ * Is this person a working member of staff, per Lark?
+ *
+ * The twin of isActiveInLark() in scripts/sync-lark-users.mjs — the scripts run
+ * as plain Node outside the Next module system, so the rule exists twice.
+ * KEEP THEM IN STEP: if they disagree, a webhook and the nightly sync will
+ * fight over the same person's access, one deactivating and the other
+ * restoring, every night.
+ *
+ * Permissive by design: only flags Lark actually sets count against someone,
+ * so a field nobody knows about yet cannot silently suspend the team.
+ */
+export function isActiveInLark(user: LarkUser): boolean {
+  const s = user.status ?? {};
+  if (s.is_frozen || s.is_resigned || s.is_exited) return false;
+  if (s.is_activated === false) return false;
+  return true;
+}

@@ -1,7 +1,13 @@
 import { NextRequest, NextResponse } from "next/server";
 import { waitUntil } from "@vercel/functions";
 import { supabaseService } from "@/lib/supabase";
-import { reactToMessage, replyToMessage, sendMessage } from "@/lib/integrations/lark";
+import {
+  reactToMessage,
+  replyToMessage,
+  sendMessage,
+  getLarkUser,
+  isActiveInLark,
+} from "@/lib/integrations/lark";
 import { safeCompare } from "@/lib/auth";
 
 export const dynamic = "force-dynamic";
@@ -172,6 +178,31 @@ export async function POST(req: NextRequest) {
           : "no_token_in_request";
     await recordRejection(reason, `event_type=${body.header?.event_type ?? body.type ?? "unknown"}`);
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  }
+
+  // ---- Directory changes, in real time -----------------------------------
+  //
+  // Lark pushes contact.user.created/updated/deleted the moment someone joins,
+  // is renamed, changes email, is frozen, or leaves. Handling them here means
+  // access reflects reality in seconds instead of at 01:30 tomorrow — which
+  // matters most in the one direction that is not merely tidy: somebody who
+  // left this morning should not still be able to ask MIRA about client
+  // contracts this afternoon.
+  //
+  // The nightly sync is not replaced by this and should not be. Events can be
+  // missed — a deploy mid-push, a retry that exhausts, a change made while the
+  // subscription was off — and a directory that is only ever event-driven
+  // drifts silently. Events for freshness, the nightly job for correctness;
+  // the same split as Freshdesk's webhook and its backfill.
+  const eventType = body.header?.event_type ?? "";
+  if (eventType.startsWith("contact.user.")) {
+    const openId = (body.event as { object?: { open_id?: string } } | undefined)?.object?.open_id;
+    if (openId) {
+      // Deliberately not awaited before responding: Lark's 3-second window
+      // applies to every event type, not just messages.
+      waitUntil(syncOneUser(openId, eventType));
+    }
+    return NextResponse.json({ ok: true });
   }
 
   const eventId = body.header?.event_id;
@@ -371,4 +402,83 @@ export async function POST(req: NextRequest) {
 
   // Back to Lark well inside its 3-second window.
   return NextResponse.json({ ok: true });
+}
+
+/**
+ * Bring one person's record into line with Lark, from a contact event.
+ *
+ * Re-reads the user rather than trusting the event payload — see getLarkUser()
+ * for why. If Lark no longer returns them, they are deactivated rather than
+ * deleted, for the same reason the nightly sync does: six foreign keys point
+ * at employees, including every logged conversation, and "who asked this?"
+ * must keep having an answer for people who have left.
+ *
+ * ROLE AND ADJUSTMENTS ARE NEVER TOUCHED. Those are human decisions made in the
+ * console, and an event quietly reverting them would make the console
+ * untrustworthy — which is worse than the console not existing.
+ */
+async function syncOneUser(openId: string, eventType: string): Promise<void> {
+  const supabase = supabaseService();
+
+  try {
+    const user = await getLarkUser(openId);
+
+    if (!user) {
+      // Gone from Lark, or outside the app's data range. Either way there is
+      // no longer a person here to grant access to.
+      const { error } = await supabase
+        .from("employees")
+        .update({ active: false })
+        .eq("lark_open_id", openId)
+        .eq("is_super_admin", false); // never the administrator, ever
+      if (error) console.error("[lark/webhook] deactivate failed", error);
+      else console.log(`[lark/webhook] ${eventType}: deactivated ${openId}`);
+      return;
+    }
+
+    const email = (user.email || user.enterprise_email || null)?.toLowerCase() ?? null;
+    const name = user.name || user.en_name || email || openId;
+    const active = isActiveInLark(user);
+
+    const { data: existing } = await supabase
+      .from("employees")
+      .select("id, is_super_admin")
+      .eq("lark_open_id", openId)
+      .maybeSingle();
+
+    if (existing) {
+      const patch: Record<string, unknown> = { full_name: name };
+      if (email) patch.email = email;
+      // A super admin is never deactivated by an automated path. The failure
+      // mode of an access system is locking out the person who administers it.
+      if (!existing.is_super_admin) patch.active = active;
+
+      const { error } = await supabase.from("employees").update(patch).eq("id", existing.id);
+      if (error) console.error("[lark/webhook] update failed", error);
+      else console.log(`[lark/webhook] ${eventType}: updated ${name}`);
+      return;
+    }
+
+    // New joiner. The default role is data, not a constant — whoever changed
+    // it in the console meant it to apply here too.
+    const { data: defaultRole } = await supabase
+      .from("roles")
+      .select("key")
+      .eq("is_default", true)
+      .maybeSingle();
+
+    const { error } = await supabase.from("employees").insert({
+      full_name: name,
+      email,
+      lark_open_id: openId,
+      role_key: defaultRole?.key ?? null,
+      active,
+    });
+    if (error) console.error("[lark/webhook] insert failed", error);
+    else console.log(`[lark/webhook] ${eventType}: added ${name} as ${defaultRole?.key}`);
+  } catch (err) {
+    // Never throw out of a webhook. Lark already has its 200, and the nightly
+    // sync is the backstop that will pick this person up regardless.
+    console.error(`[lark/webhook] contact sync failed for ${openId}`, err);
+  }
 }
