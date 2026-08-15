@@ -15,7 +15,8 @@
     "sync:freshdesk": "node scripts/sync-freshdesk.mjs",
     "eval:v1": "node evals/v1-questions.mjs",
     "lark:doctor": "node scripts/lark-doctor.mjs",
-    "backup": "node scripts/backup-database.mjs"
+    "backup": "node scripts/backup-database.mjs",
+    "sync:users": "node scripts/sync-lark-users.mjs"
   },
   "dependencies": {
     "@supabase/ssr": "^0.12.4",

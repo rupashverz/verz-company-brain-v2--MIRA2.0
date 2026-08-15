@@ -16,6 +16,36 @@ Lark org.
 
 ---
 
+## Scopes still to grant (Phase 4b)
+
+Two more, and one pre-filled link covers both:
+
+<https://open.larksuite.com/page/scope-apply?clientID=cli_aaf5e328dc389ee6&scopes=contact%3Acontact.base%3Areadonly%2Cim%3Achat.members%3Abot_access>
+
+| Scope | For |
+|---|---|
+| `contact:contact.base:readonly` | reading the staff directory, so only real employees may use the Brain |
+| `im:chat.members:bot_access` | the "MIRA was added to a group" event, so an unauthorised add can be refused |
+
+Then **Events & Callbacks → add `im.chat.member.bot.added_v1`**, and
+**Create Version → Release**. Scopes and events both only take effect on a
+released version.
+
+`contact:contact.base:readonly` is the narrowest of the five Lark would
+accept — established by probing rather than picked from documentation:
+
+```
+GET /contact/v3/users/find_by_department  -> 99991672
+  accepts: contact:contact.base:readonly, contact:contact:access_as_app,
+           contact:contact:readonly, contact:contact:readonly_as_app
+```
+
+It may not include email addresses. That is survivable — MIRA identifies
+people in Lark by `open_id`, which it does return. It only matters for
+MIRA-Web, which matches by email; `npm run sync:users` says so explicitly if
+no emails come back, and `contact:contact:readonly` is the wider scope that
+includes them if it turns out to matter.
+
 ## Status: live, waiting to be added to a chat
 
 **2026-08-15.** The app exists (`MIRA`, Verz Design tenant), the credentials

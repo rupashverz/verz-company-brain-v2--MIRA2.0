@@ -1,0 +1,264 @@
+/**
+ * sync-lark-users — populate `employees` from the Lark directory.
+ *
+ * This is what makes whitelist mode possible: until the directory exists,
+ * "only people in employees may use the Brain" would mean nobody but the
+ * seeded super admin.
+ *
+ * BOT IDENTITY, NOT A PERSONAL LOGIN
+ *
+ * Runs on MIRA's own app credentials, so it can be scheduled. The obvious
+ * alternative — `lark-cli contact +search-user` — requires `--as user`, which
+ * means Rupash's OAuth token from his OS keychain: the exact dependency that
+ * made the Lark renewals sync unschedulable until today. Probed before
+ * building, and both endpoints this needs accept `contact:contact.base:readonly`:
+ *
+ *   GET /contact/v3/users/find_by_department  -> 99991672, accepts contact.base
+ *   GET /contact/v3/users/:open_id            -> 99991672, accepts contact.base
+ *
+ * WHAT IT WILL AND WILL NOT TOUCH
+ *
+ * It writes identity — name, email, open_id — and assigns the DEFAULT ROLE to
+ * people it has never seen. It never changes an existing person's role and
+ * never removes an adjustment: those are human decisions, and a nightly job
+ * quietly reverting them would make the console untrustworthy.
+ *
+ *   node scripts/sync-lark-users.mjs            # write
+ *   node scripts/sync-lark-users.mjs --dry-run  # report only
+ */
+import { readFileSync } from "node:fs";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+import { createClient } from "@supabase/supabase-js";
+import { writeAuditLog } from "./audit-log.mjs";
+
+const here = path.dirname(fileURLToPath(import.meta.url));
+const LARK_HOST = "https://open.larksuite.com";
+const DRY_RUN = process.argv.includes("--dry-run");
+
+/**
+ * Below this many users, the sync refuses to deactivate anybody.
+ *
+ * A partial fetch — a rate limit, a dropped page, a scope revoked halfway —
+ * would otherwise look identical to "everyone left the company", and the sync
+ * would deactivate the entire directory in one run. Cheap guard against an
+ * expensive mistake.
+ */
+const MIN_USERS_TO_TRUST_DEACTIVATION = 5;
+
+function loadEnvLocal() {
+  const env = {};
+  for (const line of readFileSync(path.join(here, "..", ".env.local"), "utf8").split("\n")) {
+    const m = line.match(/^([A-Z0-9_]+)=(.*)$/);
+    if (m) env[m[1]] = m[2].trim();
+  }
+  return env;
+}
+
+const env = loadEnvLocal();
+const supabase = createClient(env.NEXT_PUBLIC_SUPABASE_URL, env.SUPABASE_SERVICE_ROLE_KEY, {
+  auth: { persistSession: false },
+  global: { fetch: (url, init) => fetch(url, { ...init, cache: "no-store" }) },
+});
+
+async function tenantToken() {
+  const res = await fetch(`${LARK_HOST}/open-apis/auth/v3/tenant_access_token/internal`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ app_id: env.LARK_APP_ID, app_secret: env.LARK_APP_SECRET }),
+  });
+  const body = await res.json();
+  // Lark answers HTTP 200 with a non-zero code on failure — checking res.ok
+  // alone is the trap this codebase has hit before.
+  if (body.code !== 0 || !body.tenant_access_token) {
+    throw new Error(`[lark] token rejected: code=${body.code} msg=${body.msg}`);
+  }
+  return body.tenant_access_token;
+}
+
+async function larkGet(token, pathAndQuery) {
+  const res = await fetch(`${LARK_HOST}${pathAndQuery}`, {
+    headers: { Authorization: `Bearer ${token}` },
+  });
+  const body = await res.json();
+  if (body.code !== 0) {
+    const missing = body.msg?.match(/\[(.*?)\]/)?.[1];
+    throw new Error(
+      `[lark] ${pathAndQuery} rejected: code=${body.code} msg=${body.msg}` +
+        (missing ? `\n  -> grant one of: ${missing}` : "")
+    );
+  }
+  return body.data;
+}
+
+/** Every department, root included, so nobody is missed by only reading the top. */
+async function allDepartmentIds(token) {
+  const ids = ["0"]; // "0" is the root; its direct members are not in children
+  let pageToken = "";
+  for (;;) {
+    const q = `/open-apis/contact/v3/departments/children?department_id=0&fetch_child=true&page_size=50${
+      pageToken ? `&page_token=${pageToken}` : ""
+    }`;
+    const data = await larkGet(token, q);
+    for (const d of data.items ?? []) ids.push(d.open_department_id ?? d.department_id);
+    if (!data.has_more || !data.page_token) break;
+    pageToken = data.page_token;
+  }
+  return ids;
+}
+
+async function usersInDepartment(token, departmentId) {
+  const users = [];
+  let pageToken = "";
+  for (;;) {
+    const q = `/open-apis/contact/v3/users/find_by_department?department_id=${encodeURIComponent(
+      departmentId
+    )}&page_size=50${pageToken ? `&page_token=${pageToken}` : ""}`;
+    const data = await larkGet(token, q);
+    users.push(...(data.items ?? []));
+    if (!data.has_more || !data.page_token) break;
+    pageToken = data.page_token;
+  }
+  return users;
+}
+
+/** Read every existing row; `.select()` alone stops at 1000 with no warning. */
+async function fetchAll(table, columns) {
+  const rows = [];
+  for (let from = 0; ; from += 1000) {
+    const { data, error } = await supabase.from(table).select(columns).range(from, from + 999);
+    if (error) throw new Error(`${table}: ${error.message}`);
+    rows.push(...data);
+    if (data.length < 1000) break;
+  }
+  return rows;
+}
+
+// ---------------------------------------------------------------------------
+
+console.log(DRY_RUN ? "DRY RUN — no writes\n" : "");
+const token = await tenantToken();
+
+console.log("Reading the Lark directory...");
+const departmentIds = await allDepartmentIds(token);
+console.log(`  ${departmentIds.length} department(s)`);
+
+const byOpenId = new Map();
+for (const deptId of departmentIds) {
+  for (const u of await usersInDepartment(token, deptId)) {
+    // A person in several departments appears several times. First wins;
+    // they are the same person either way.
+    if (u.open_id && !byOpenId.has(u.open_id)) byOpenId.set(u.open_id, u);
+  }
+}
+const larkUsers = [...byOpenId.values()];
+console.log(`  ${larkUsers.length} unique user(s)\n`);
+
+const withEmail = larkUsers.filter((u) => u.email || u.enterprise_email).length;
+if (withEmail === 0 && larkUsers.length > 0) {
+  console.log(
+    "  NOTE: no emails came back. `contact:contact.base:readonly` does not always\n" +
+      "  include them — MIRA-Web matches people by email, so without them a person\n" +
+      "  is recognised in Lark but not on the web. Grant contact:contact:readonly\n" +
+      "  if that matters; the directory itself works without it.\n"
+  );
+}
+
+const { data: defaultRole } = await supabase
+  .from("roles")
+  .select("key, name")
+  .eq("is_default", true)
+  .maybeSingle();
+if (!defaultRole) throw new Error("No default role is set — one role must have is_default = true.");
+console.log(`New people will get the default role: ${defaultRole.name}\n`);
+
+const existing = await fetchAll("employees", "id, full_name, email, lark_open_id, role_key, active, is_super_admin");
+const byLarkId = new Map(existing.filter((e) => e.lark_open_id).map((e) => [e.lark_open_id, e]));
+const byEmail = new Map(existing.filter((e) => e.email).map((e) => [e.email.toLowerCase(), e]));
+
+const toInsert = [];
+const toUpdate = [];
+
+for (const u of larkUsers) {
+  const email = (u.email || u.enterprise_email || null)?.toLowerCase() ?? null;
+  const name = u.name || u.en_name || email || u.open_id;
+
+  // Match on open_id first, then email — so a person seeded by hand (Rupash)
+  // or created by an earlier sync is recognised rather than duplicated.
+  const match = byLarkId.get(u.open_id) ?? (email ? byEmail.get(email) : undefined);
+
+  if (!match) {
+    toInsert.push({ full_name: name, email, lark_open_id: u.open_id, role_key: defaultRole.key, active: true });
+    continue;
+  }
+
+  // Identity only. Role and adjustments are human decisions and this job must
+  // never quietly revert them — a console you cannot trust to hold its
+  // settings overnight is worse than no console.
+  const patch = {};
+  if (match.lark_open_id !== u.open_id) patch.lark_open_id = u.open_id;
+  if (email && match.email !== email) patch.email = email;
+  if (match.full_name !== name) patch.full_name = name;
+  if (!match.active) patch.active = true; // back in the directory = back in
+  if (Object.keys(patch).length) toUpdate.push({ id: match.id, name: match.full_name, patch });
+}
+
+// Anyone in `employees` with an open_id that Lark no longer returns.
+const seen = new Set(larkUsers.map((u) => u.open_id));
+const gone = existing.filter((e) => e.lark_open_id && !seen.has(e.lark_open_id) && e.active);
+
+console.log(`  ${toInsert.length} new`);
+console.log(`  ${toUpdate.length} to update`);
+console.log(`  ${gone.length} no longer in Lark`);
+
+if (gone.length && larkUsers.length < MIN_USERS_TO_TRUST_DEACTIVATION) {
+  console.log(
+    `\n  REFUSING to deactivate: only ${larkUsers.length} user(s) came back, which\n` +
+      `  looks more like a partial fetch than a company that emptied out.`
+  );
+}
+
+if (DRY_RUN) {
+  if (toInsert.length) console.log("\nWould add:", toInsert.slice(0, 10).map((e) => e.full_name).join(", ") + (toInsert.length > 10 ? " …" : ""));
+  if (gone.length) console.log("Would deactivate:", gone.map((e) => e.full_name).join(", "));
+  console.log("\n--dry-run: nothing written.");
+  process.exit(0);
+}
+
+if (toInsert.length) {
+  const { error } = await supabase.from("employees").insert(toInsert);
+  if (error) throw new Error(`inserting employees: ${error.message}`);
+}
+
+for (const u of toUpdate) {
+  const { error } = await supabase.from("employees").update(u.patch).eq("id", u.id);
+  if (error) console.error(`  updating ${u.name}: ${error.message}`);
+}
+
+let deactivated = 0;
+if (larkUsers.length >= MIN_USERS_TO_TRUST_DEACTIVATION) {
+  for (const e of gone) {
+    // The database refuses to deactivate the last active super admin
+    // (trigger, migration 0029). Surfacing that rather than swallowing it.
+    const { error } = await supabase.from("employees").update({ active: false }).eq("id", e.id);
+    if (error) console.error(`  could not deactivate ${e.full_name}: ${error.message}`);
+    else deactivated++;
+  }
+}
+
+await writeAuditLog(supabase, {
+  actorType: "system",
+  actorId: "sync-lark-users.mjs",
+  entityTable: "employees",
+  action: "update",
+  metadata: {
+    lark_users: larkUsers.length,
+    inserted: toInsert.length,
+    updated: toUpdate.length,
+    deactivated,
+    default_role: defaultRole.key,
+  },
+});
+
+console.log(`\nDone. ${toInsert.length} added, ${toUpdate.length} updated, ${deactivated} deactivated.`);
+console.log("Review them under /admin/people before switching BRAIN_ACCESS_MODE to whitelist.");
