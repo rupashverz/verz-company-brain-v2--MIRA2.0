@@ -8,6 +8,32 @@ follows in [`apps/web/scripts/merge-rules.mjs`](apps/web/scripts/merge-rules.mjs
 
 ---
 
+## What changed on 15 August (latest)
+
+- **MIRA can check a site as it is right now**, not just as our records
+  describe it — whether it loads, and what the actual SSL certificate says.
+  It already caught one: our record said pohmeng.com's hosting expired on
+  14 August, and the site is live with a certificate good for another 47 days.
+- **A nightly sweep now checks all 2,179 domains** the same way. It found a
+  real problem — a substantial number of domains recorded as Active no longer
+  resolve at all, which means MIRA has been quoting renewal dates for domains
+  that do not exist.
+- **I am deliberately not giving you an outage count.** The sweep produced a
+  scary number three times and it was wrong three times, each caught by
+  checking a handful by hand before repeating it. See "Waiting on you" item R9:
+  a large share of the "not responding" results are probably one of your
+  hosting providers blocking our checks rather than client sites being down.
+- **A runaway loop can no longer produce a surprise invoice.** Sixty questions
+  an hour per person and MIRA refuses — nobody types that, so tripping it means
+  something is retrying. There is also a daily spend cap, which by default
+  logs loudly and keeps answering rather than switching MIRA off; whether it
+  should stop instead is your call, and it is one dropdown.
+- **The audit log is now searchable** by table, person and action, so "who
+  changed this and when" is a link you can send rather than a database query.
+- **Roles can be renamed and deleted**, with a refusal if anybody is still on
+  one — deleting it would otherwise succeed and silently strip every capability
+  from everyone on it.
+
 ## What changed on 15 August (late)
 
 - **All 126 of your Lark staff are in the Brain**, every one with an email
