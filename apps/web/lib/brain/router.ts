@@ -60,6 +60,46 @@ const MAP: Record<string, Tier> = {
   hard: "strong",
 };
 
+/**
+ * Pull the verdict out of a reasoning model's response.
+ *
+ * TWO RULES, BOTH LEARNED FROM GETTING IT WRONG IN PRODUCTION.
+ *
+ * 1. CONTENT BEATS REASONING. Reasoning is the model arguing with itself —
+ *    "this isn't hard, it's a single lookup" contains the word `hard` while
+ *    concluding the opposite. Scanning both together, with `hard` checked
+ *    first, classified every question as hard and sent all of them to the most
+ *    expensive tier. Precisely inverted.
+ *
+ * 2. WITHIN A TEXT, THE LAST MENTION WINS. A model that reasons through the
+ *    options names several; the one it lands on comes last. First-match reads
+ *    the menu instead of the choice.
+ */
+function extractLabel(content: string, reasoning?: string): "simple" | "standard" | "hard" | null {
+  const LABELS = ["simple", "standard", "hard"] as const;
+
+  const lastIn = (text: string) => {
+    let best: (typeof LABELS)[number] | null = null;
+    let bestAt = -1;
+    for (const l of LABELS) {
+      const at = text.lastIndexOf(l);
+      if (at > bestAt) {
+        bestAt = at;
+        best = l;
+      }
+    }
+    return best;
+  };
+
+  // The answer channel is authoritative when it says anything at all.
+  const fromContent = lastIn((content ?? "").toLowerCase());
+  if (fromContent) return fromContent;
+
+  // Only if it is empty — which is the case a tight token cap creates — fall
+  // back to what the model was thinking.
+  return reasoning ? lastIn(reasoning.toLowerCase()) : null;
+}
+
 export interface RoutingDecision {
   tier: Tier;
   /** What the classifier said, for the log and the eval harness. */
@@ -96,21 +136,14 @@ export async function routeQuestion(question: string, enabled: boolean): Promise
       maxTokens: 512,
     });
 
-    // Scan the reasoning too, not just the content.
-    //
-    // If the model has decided but run out of room before writing the answer
-    // cleanly, the verdict is usually visible in its thinking — and reading it
-    // there beats sending the question to a model five times more expensive.
-    // Find the label ANYWHERE rather than demanding exactly one word: "simple."
-    // and "Tier: simple" are the right answer, differently punctuated.
-    const text = `${response.content} ${response.reasoning ?? ""}`.toLowerCase();
-    const label = (["hard", "standard", "simple"] as const).find((l) => text.includes(l));
+    const label = extractLabel(response.content, response.reasoning);
 
     if (!label) {
+      const seen = (response.content || response.reasoning || "").trim().slice(0, 60);
       return {
         tier: "medium",
-        label: text.trim().slice(0, 40) || "(empty)",
-        fallbackReason: `no tier word in "${text.trim().slice(0, 60)}"`,
+        label: seen || "(empty)",
+        fallbackReason: `no tier word in "${seen}"`,
       };
     }
     return { tier: MAP[label], label };
