@@ -71,17 +71,34 @@ architecture) is its parent.*
 - 1.4.5 ✅ Verified both ways in production
 - 1.4.6 ⬜ `im.chat.member.bot.deleted_v1` — not subscribed; the row goes stale
 
-### 1.5 Directory sync — ⛔ **the data range**
+### 1.5 Directory sync — ✅ **DONE 2026-08-15. 126 people, all with emails.**
+
+The data range was the blocker for a day. It was set to *"Identical to the
+availability of app"*, and it lives in a **column** on the Permissions & Scopes
+table — `Data access scope → Configure` — not on a page or tab, which is why
+searching for a setting never found it.
 - 1.5.1 ✅ `sync-lark-users.mjs` via `/contact/v3/scopes`
 - 1.5.2 ✅ Nightly via GitHub Actions, green and idempotent
 - 1.5.3 ✅ Real-time `contact.user.created/updated/deleted` — **proven** by
   corrupting a row and watching Lark correct it in 15s
 - 1.5.4 ✅ Never touches role or adjustments; deactivates, never deletes
 - 1.5.5 ✅ `MIN_USERS_TO_TRUST_DEACTIVATION = 5`
-- 1.5.6 ⛔ **App sees 1 user.** `contacts_scope_type` is `""` — never set. A
-  contact *scope* says the app may read contacts; the *data range* says whose
-- 1.5.7 ✅ `lark:doctor` check 6 reports it; the sync itself now reports
-  `degraded` with the reason rather than a silent success
+- 1.5.6 ✅ Data range opened — `contacts_scope_type` now `all`
+- 1.5.7 ✅ `lark:doctor` check 6 reports it; the sync reports `degraded` with
+  the reason rather than a silent success
+- 1.5.11 ✅ **Enumeration bug found and fixed the moment the range opened.**
+  `/contact/v3/scopes` returns `user_ids` AND `department_ids`; the script read
+  only the first. That gave **7 users when the tenant holds 126** — the other
+  119 sat inside 5 granted departments it ignored, and it would have reported a
+  clean successful sync covering 6% of the company. Now walks every granted
+  department and its descendants (12 walked). Same failure shape as the
+  `.select()` 1000-row cap: no error, plausible output, quietly wrong
+- 1.5.12 ✅ **The tenant is not just Verz Design.** 50 @verzdesign.com,
+  28 @verzconsulting.com, 43 Gmail addresses all carrying "verz" (the offshore
+  team), and **5 people from two outside companies** — `dotsquares.com` and
+  `expericia.com`. Staff can read client records, renewals and tickets, so
+  those 5 import as `suspended` and are listed for a decision. Allowlist not
+  denylist, deliberately: a denylist fails open on the next agency added
 - 1.5.8 ✅ **Fallback built and run: `sync-lark-group-members.mjs`.** Group
   membership is governed by whether the bot is in the chat, not by the contacts
   range, so `GET /im/v1/chats/:id/members` returns names and open_ids for people

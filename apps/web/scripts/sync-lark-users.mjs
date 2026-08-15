@@ -127,19 +127,117 @@ async function larkGet(token, pathAndQuery) {
  * the app's authority, so the count printed below is the real scope of what
  * this sync can ever see.
  */
+/**
+ * Verz's own people, by email domain — an ALLOWLIST, not a denylist.
+ *
+ * WHY THIS EXISTS
+ *
+ * Opening the contacts data range revealed that Verz's Lark tenant is not just
+ * Verz Design. Of 126 people: 50 on @verzdesign.com, 28 on @verzconsulting.com
+ * (the sister company), 43 on Gmail addresses that all carry "verz" (the
+ * offshore team), and — the reason this function exists — **5 people from two
+ * outside companies**, `dotsquares.com` and `expericia.com`.
+ *
+ * The default role is Staff, which can read client records, renewals, tickets
+ * and SOPs. Handing that to a third-party development agency because they
+ * happen to share a chat tool is not a decision a sync script should make
+ * silently, so it does not: outside domains are imported as `suspended`, the
+ * role that holds nothing, and listed at the end for Rupash to decide on.
+ *
+ * ALLOWLIST, DELIBERATELY. A denylist of known vendors fails open — the next
+ * agency added to the tenant would quietly inherit Staff. This way an
+ * unrecognised domain gets nothing until somebody looks at it, which is the
+ * same direction every other decision in this system fails.
+ *
+ * The Gmail rule is evidence, not a guess: all 43 personal addresses observed
+ * contain "verz" (`poonam.verz19@`, `vaibhavverz4@`, `verz.jay2@`). It is a
+ * weak signal and it is meant to be — someone it gets wrong lands suspended
+ * and visible, not granted and invisible.
+ */
+const VERZ_DOMAINS = ["verzdesign.com", "verzconsulting.com"];
+
+function isExternalDomain(email) {
+  if (!email) return true; // no address, no evidence, no access
+  const [local, domain] = email.toLowerCase().split("@");
+  if (!domain) return true;
+  if (VERZ_DOMAINS.includes(domain)) return false;
+  if (local?.includes("verz")) return false; // the offshore team's Gmail pattern
+  return true;
+}
+
+const externalFound = [];
+
 async function authorisedUserIds(token) {
-  const ids = [];
+  // `/contact/v3/scopes` returns TWO things, and reading only the first is a
+  // bug that hides most of the company.
+  //
+  // It answers with `user_ids` — people granted individually — AND
+  // `department_ids` — whole departments granted wholesale. An earlier version
+  // of this function read `user_ids` alone. The moment the data range was
+  // actually opened, that returned **7 users while the tenant held 126**: the
+  // other 119 were inside the 5 departments it was ignoring, and it would have
+  // reported a clean, successful sync covering 6% of the staff.
+  //
+  // Same failure shape as the `.select()` 1000-row cap and the stale Lark
+  // base: no error, plausible-looking output, quietly wrong. Which is why the
+  // count is printed and MIN_USERS_TO_TRUST_DEACTIVATION exists.
+  const ids = new Set();
+  const departments = new Set();
+
   let pageToken = "";
   for (;;) {
-    const q = `/open-apis/contact/v3/scopes?user_id_type=open_id&page_size=100${
-      pageToken ? `&page_token=${pageToken}` : ""
-    }`;
+    const q =
+      `/open-apis/contact/v3/scopes?user_id_type=open_id&department_id_type=open_department_id` +
+      `&page_size=100${pageToken ? `&page_token=${pageToken}` : ""}`;
     const data = await larkGet(token, q);
-    ids.push(...(data.user_ids ?? []));
+    for (const id of data.user_ids ?? []) ids.add(id);
+    for (const d of data.department_ids ?? []) departments.add(d);
     if (!data.has_more || !data.page_token) break;
     pageToken = data.page_token;
   }
-  return ids;
+
+  // Walk each granted department AND its descendants. A department grant covers
+  // the sub-tree, but `find_by_department` only answers for the department you
+  // name — so the tree has to be walked or every nested team is missed.
+  //
+  // Breadth-first with a seen-set: `depthOf()` in sync-lark.mjs exists because
+  // the Lark hierarchy is deeper than its documentation implies, and an org
+  // chart is no different.
+  const seen = new Set();
+  const queue = [...departments];
+  while (queue.length) {
+    const dept = queue.shift();
+    if (seen.has(dept)) continue;
+    seen.add(dept);
+
+    let childToken = "";
+    for (;;) {
+      const q =
+        `/open-apis/contact/v3/departments/${encodeURIComponent(dept)}/children` +
+        `?department_id_type=open_department_id&page_size=50${childToken ? `&page_token=${childToken}` : ""}`;
+      const data = await larkGet(token, q);
+      for (const c of data.items ?? []) {
+        if (!seen.has(c.open_department_id)) queue.push(c.open_department_id);
+      }
+      if (!data.has_more || !data.page_token) break;
+      childToken = data.page_token;
+    }
+
+    let userToken = "";
+    for (;;) {
+      const q =
+        `/open-apis/contact/v3/users/find_by_department?department_id=${encodeURIComponent(dept)}` +
+        `&department_id_type=open_department_id&user_id_type=open_id&page_size=50` +
+        `${userToken ? `&page_token=${userToken}` : ""}`;
+      const data = await larkGet(token, q);
+      for (const u of data.items ?? []) if (u.open_id) ids.add(u.open_id);
+      if (!data.has_more || !data.page_token) break;
+      userToken = data.page_token;
+    }
+  }
+
+  if (seen.size) console.log(`  walked ${seen.size} departments`);
+  return [...ids];
 }
 
 /** Details for those ids. 50 per call is Lark's cap on the batch endpoint. */
@@ -251,11 +349,16 @@ for (const u of larkUsers) {
   if (!match) {
     // Someone who is already frozen or resigned in Lark is recorded but not
     // activated — they exist for history and attribution, without access.
+    const external = isExternalDomain(email);
+    if (external) externalFound.push(`${name} <${email}>`);
     toInsert.push({
       full_name: name,
       email,
       lark_open_id: u.open_id,
-      role_key: defaultRole.key,
+      // Everyone is IMPORTED, so the directory is complete and whitelist mode
+      // has a full picture. But an outside company does not get the default
+      // role — see isExternalDomain().
+      role_key: external ? "suspended" : defaultRole.key,
       active: activeInLark,
     });
     continue;
@@ -300,6 +403,15 @@ if (gone.length && larkUsers.length < MIN_USERS_TO_TRUST_DEACTIVATION) {
     `\n  REFUSING to deactivate: only ${larkUsers.length} user(s) came back, which\n` +
       `  looks more like a partial fetch than a company that emptied out.`
   );
+}
+
+if (externalFound.length) {
+  console.log(
+    `\n  ${externalFound.length} of those are from OUTSIDE companies and are being imported as` +
+      ` "suspended" (no capabilities) rather than ${defaultRole.name}:`
+  );
+  for (const p of externalFound) console.log(`    ${p}`);
+  console.log(`  Give them a role in /admin/people if any of them should have access.`);
 }
 
 if (DRY_RUN) {
