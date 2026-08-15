@@ -66,14 +66,27 @@ export function summariseToolResult(
     }
 
     case "client_360": {
+      // Field names verified against lib/brain/client360.ts, not guessed.
+      // The first version of this read `r.tickets` and `summary.client_name`,
+      // neither of which exists, and reported every client as
+      // "client: … 0 tickets" — a summariser that quietly lies is worse than
+      // no summariser, because it reads as evidence.
       const summary = r.summary as Record<string, unknown> | undefined;
-      const name = (summary?.client_name as string) ?? (r.name as string) ?? "client";
+      const client = r.client as Record<string, unknown> | undefined;
+      const name =
+        (summary?.client_record_name as string) ?? (client?.name as string) ?? "unnamed client";
       const plans = Array.isArray(r.maintenance_plans) ? r.maintenance_plans.length : 0;
       const lines = Array.isArray(r.service_lines) ? r.service_lines.length : 0;
-      const tickets = Array.isArray(r.tickets) ? r.tickets.length : 0;
+      const tickets = Array.isArray(r.recent_tickets) ? r.recent_tickets.length : 0;
+      // Laravel keeps one row per renewal year, so a long-standing client has
+      // many plans of which usually one is live. "5 plans" and "5 plans, 0
+      // active" describe a healthy client and a churned one identically
+      // without this.
+      const maint = summary?.maintenance as Record<string, unknown> | undefined;
+      const active = typeof maint?.active === "number" ? `, ${maint.active} active` : "";
       const redacted = r.access_note ? " [money redacted]" : "";
       return {
-        summary: `${name}: ${plans} plans, ${lines} lines, ${tickets} tickets${redacted}`,
+        summary: `${name}: ${plans} plans${active}, ${lines} lines, ${tickets} tickets${redacted}`,
         rows: plans + lines + tickets,
         ok: true,
       };
@@ -86,6 +99,36 @@ export function summariseToolResult(
       return { summary: n ? `${n} document${n === 1 ? "" : "s"}` : "NO DOCUMENTS", rows: n, ok: true };
     }
 
+    case "expiring_services": {
+      const returned = Array.isArray(r.services) ? r.services.length : 0;
+      const total = typeof r.total_matching === "number" ? r.total_matching : returned;
+      // The gap between the two is a truncation the answer never mentions.
+      // "50 of 412 due in 30 days" and "50 due in 30 days" produce very
+      // different follow-up actions.
+      const truncated = total > returned ? ` of ${total}` : "";
+      return {
+        summary: returned
+          ? `${returned}${truncated} services expiring in ${r.window_days}d`
+          : `NONE expiring in ${r.window_days}d`,
+        rows: returned,
+        ok: true,
+      };
+    }
+
+    case "expiring_maintenance": {
+      const n = Array.isArray(r.contracts) ? r.contracts.length : 0;
+      return {
+        summary: n ? `${n} contracts expiring in ${r.window_days}d` : `NONE expiring in ${r.window_days}d`,
+        rows: n,
+        ok: true,
+      };
+    }
+
+    case "portfolio_summary": {
+      const n = Array.isArray(r.buckets) ? r.buckets.length : 0;
+      return { summary: `${r.dimension}: ${n} buckets`, rows: n, ok: true };
+    }
+
     case "live_site_check": {
       const domain = r.domain as string;
       const reachable = r.reachable ? `HTTP ${r.httpStatus}` : "unreachable";
@@ -96,9 +139,19 @@ export function summariseToolResult(
     default: {
       // Generic shape: find the first array and count it. Better than nothing
       // for tools added later that nobody remembered to describe here.
+      //
+      // It SAYS it is a fallback, deliberately. A generic count that reads
+      // like a real summary is how a tool goes years without anyone noticing
+      // its traces say nothing — the reader has no way to tell "3 rows" from
+      // "3 rows and we never looked at what they are". Seeing this string in
+      // a report is the prompt to add a case above.
       const arr = Object.values(r).find(Array.isArray) as unknown[] | undefined;
       const n = arr?.length ?? null;
-      return { summary: n != null ? `${n} row${n === 1 ? "" : "s"}` : "ok", rows: n, ok: true };
+      return {
+        summary: `${n != null ? `${n} row${n === 1 ? "" : "s"}` : "ok"} (no summariser for ${toolName})`,
+        rows: n,
+        ok: true,
+      };
     }
   }
 }
