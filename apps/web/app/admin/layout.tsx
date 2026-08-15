@@ -27,6 +27,7 @@ const NAV = [
   { href: "/admin/assistants/mira", label: "MIRA" },
   { href: "/admin/people", label: "People" },
   { href: "/admin/roles", label: "Roles" },
+  { href: "/admin/knowledge", label: "Knowledge" },
   { href: "/admin/models", label: "Models" },
   { href: "/admin/platform", label: "Platform" },
 ];
