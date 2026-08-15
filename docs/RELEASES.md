@@ -81,6 +81,30 @@ Stated plainly, because a release note that only lists wins is not useful.
 - 2 ambiguous merges (Dr. Mortgage / OneStop, Emporio Team / MultiNine)
 - ~163 records flagged for human review, each with its reason recorded
 
+### The data snapshot
+
+**51,797 rows across 22 tables**, taken 2026-08-15 with `npm run backup`
+and stored under `backups/2026-08-15T08-44-24-934Z/` — NDJSON per table plus
+a manifest recording the git tag, commit and schema version it was taken at.
+
+This matters more than it might appear: **Supabase's free tier has no
+automated backups.** Before this snapshot there was nothing to restore from
+at all. Tagging v1.0.0 protected the code and none of the data.
+
+The backup directory is git-ignored and must stay that way — it holds real
+client names, emails, phone numbers and contract values, the same rule as
+the Laravel mysqldump.
+
+Run it again any time with:
+
+```bash
+npm run backup
+```
+
+It exits non-zero if any table came back short of its own row count. A backup
+that quietly holds fewer rows than the table is worse than no backup, because
+it will be trusted.
+
 ### Going back to this version
 
 ```bash

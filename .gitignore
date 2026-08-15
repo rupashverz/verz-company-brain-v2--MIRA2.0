@@ -26,3 +26,6 @@ apps/web/cleanup-needs-review.json
 # VPS stack secrets — the .example files are the tracked ones
 /infra/vps/.env
 /infra/vps/sync.env
+
+# Database backups — real client data, never commit
+/backups/
