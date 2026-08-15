@@ -1,6 +1,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { LlmToolDef } from "@/lib/brain/llm/types";
 import { getClient360 } from "@/lib/brain/client360";
+import { checkSite, compareWithRecord } from "@/lib/brain/live-check";
 
 /**
  * The reasoner's tool set. Kept intentionally small — search_clients +
@@ -127,6 +128,26 @@ export const brainTools: LlmToolDef[] = [
         },
       },
       required: ["dimension"],
+    },
+  },
+  {
+    name: "live_site_check",
+    description:
+      "Check a website AS IT IS RIGHT NOW rather than as our records describe it: whether it loads, its HTTP status, the SSL certificate the server actually presents (issuer, real expiry date, days remaining), and DNS. Use this whenever somebody asks whether a site is up or down, whether SSL is 'really' expiring, or when an answer from our records would matter enough to be worth confirming. IMPORTANT: our recorded expiry dates come from a Lark row a human typed, so they can be stale in BOTH directions — a certificate renewed without the record being updated, or a record marked renewed when the certificate was not. If a recorded SSL expiry is known, pass it as `recorded_expiry` and the result will say plainly whether the two agree. Read-only: it loads the page and reads the certificate, and changes nothing.",
+    parameters: {
+      type: "object",
+      properties: {
+        domain: {
+          type: "string",
+          description: "Domain or URL in any format, e.g. 'abc.com', 'https://www.abc.com/'.",
+        },
+        recorded_expiry: {
+          type: "string",
+          description:
+            "Optional. The SSL expiry date we have on file (YYYY-MM-DD), so the answer can flag disagreement between the record and the live certificate.",
+        },
+      },
+      required: ["domain"],
     },
   },
 ];
@@ -452,6 +473,28 @@ export async function executeBrainTool(
           dimension === "hosting_type" || dimension === "project_type"
             ? "Counts are per maintenance record, not per client — a client with several years of history is counted once per period. 'Unknown' means the source row had no value set."
             : undefined,
+      };
+    }
+
+    case "live_site_check": {
+      const domain = String(args.domain ?? "").trim();
+      if (!domain) return { error: "domain is required" };
+
+      const live = await checkSite(domain);
+      const recorded = args.recorded_expiry ? String(args.recorded_expiry) : null;
+      const disagreement = compareWithRecord(live, recorded);
+
+      return {
+        ...live,
+        checked_at: new Date().toISOString(),
+        recorded_expiry: recorded,
+        // Named so the model cannot miss it. This is the one field worth
+        // volunteering unprompted — a record that disagrees with the
+        // certificate is exactly what nobody thought to ask about.
+        record_disagrees_with_reality: disagreement,
+        note:
+          "This is live, read directly from the server just now. Where it disagrees with our stored " +
+          "records, the live certificate is authoritative and the record needs updating.",
       };
     }
 
