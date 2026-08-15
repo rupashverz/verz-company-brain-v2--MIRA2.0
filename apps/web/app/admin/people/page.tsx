@@ -27,15 +27,18 @@ export default async function PeoplePage() {
       supabase.from("employee_emails").select("employee_id, email, is_primary, source").order("is_primary", { ascending: false }),
     ]);
 
-  // Resolve each person through the SAME database function the API uses, so
-  // this screen cannot show something different from what MIRA enforces.
+  // Resolve everyone through the SAME database function the API enforces with,
+  // so this screen cannot reassure somebody about access they do not have.
+  //
+  // ONE call, not one per person. This was a loop awaiting an RPC per employee,
+  // which was invisible at 1 row and 126 sequential round trips at 126 —
+  // see migration 0037 for why the fix belongs in SQL rather than Promise.all.
+  const { data: allCaps } = await supabase.rpc("all_employee_capabilities", {
+    p_channel_key: null,
+  });
   const resolved: Record<string, string[]> = {};
-  for (const e of employees ?? []) {
-    const { data } = await supabase.rpc("employee_capabilities", {
-      p_employee_id: e.id,
-      p_channel_key: null,
-    });
-    resolved[e.id] = ((data ?? []) as { capability_key: string }[]).map((r) => r.capability_key);
+  for (const row of (allCaps ?? []) as { employee_id: string; capability_key: string }[]) {
+    (resolved[row.employee_id] ??= []).push(row.capability_key);
   }
 
   return (

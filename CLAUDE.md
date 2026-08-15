@@ -113,6 +113,39 @@ releasing a version** — it is snapshotted at release like scopes and events,
 so setting it afterwards does nothing. `npm run lark:doctor` check 6 reports
 it. Until that is done, whitelist mode would lock out everyone but Rupash.
 
+## THE LARK TENANT IS NOT JUST VERZ DESIGN — a standing sync rule
+
+Confirmed against the real directory 2026-08-15, and Rupash's explicit
+instruction afterwards: *"Good call on the external 5 staff and add this as a
+rule in your sync."*
+
+126 people in the tenant, in four groups:
+
+| Where | Count | What they are |
+|---|---|---|
+| `@verzdesign.com` | 50 | Verz Design staff |
+| Gmail carrying **"verz"** | 43 | the offshore team (`poonam.verz19@`, `vaibhavverz4@`) |
+| `@verzconsulting.com` | 28 | sister company |
+| `@dotsquares.com`, `@expericia.com` | 5 | **OUTSIDE COMPANIES** |
+
+**An unrecognised email domain gets `suspended`, never the default role.** The
+default is Staff, which reads client records, renewals, tickets and SOPs.
+Handing that to a third-party development agency because they happen to share a
+chat tool is not a decision a sync script may make silently.
+
+`isExternalDomain()` in `apps/web/scripts/sync-lark-users.mjs` is an
+**ALLOWLIST, and must stay one**. A denylist of known vendors fails open the
+moment another agency joins the tenant — the new domain would quietly inherit
+Staff. This way an unrecognised domain gets nothing until a human looks at it,
+which is the direction every other decision in this system fails.
+
+The Gmail rule is evidence, not a guess: all 43 personal addresses observed
+contain "verz". It is deliberately a weak signal — someone it gets wrong lands
+suspended and visible, rather than granted and invisible.
+
+**If Verz acquires another domain, add it to `VERZ_DOMAINS`.** Do not widen the
+rule to "any domain we have seen before".
+
 ## READ THIS BEFORE TOUCHING ANY SYNC
 
 Two files carry the accumulated rules. Both exist because the mistake in

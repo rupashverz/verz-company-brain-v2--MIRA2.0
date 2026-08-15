@@ -26,6 +26,8 @@ export async function POST(req: NextRequest) {
   const body = (await req.json()) as {
     action?: string;
     employeeId?: string;
+    /** set_role_bulk only — a list instead of a single id. */
+    employeeIds?: string[];
     roleKey?: string;
     capabilityKey?: string;
     email?: string;
@@ -85,6 +87,63 @@ export async function POST(req: NextRequest) {
       after: { full_name: fullName, email, role_key: body.roleKey ?? null },
     });
     return NextResponse.json({ ok: true, id: created.id });
+  }
+
+  // ---- Bulk role assignment ------------------------------------------------
+  //
+  // Sits above the single-person guard because it takes a LIST, not an
+  // employeeId. It exists because the directory went from 1 person to 126 in
+  // one afternoon and 113 of them landed on the default role — reviewing that
+  // one dropdown at a time is how a review does not happen.
+  //
+  // Deliberately narrow: it sets a role and nothing else. Per-person grants and
+  // denies are untouched, because those are individual decisions somebody made
+  // for a reason, and a bulk sweep is exactly the moment they would be lost
+  // without anyone noticing.
+  if (action === "set_role_bulk") {
+    const ids = Array.isArray(body.employeeIds) ? body.employeeIds.filter(Boolean) : [];
+    const roleKey = body.roleKey || null;
+    if (!ids.length) return NextResponse.json({ error: "employeeIds is required" }, { status: 400 });
+    if (ids.length > 500) {
+      return NextResponse.json({ error: "Too many people in one go — filter first." }, { status: 400 });
+    }
+
+    // Super admins are excluded here as well as in the UI. The guard trigger in
+    // 0029 would refuse to strip the last one anyway, but that would fail the
+    // whole batch on one row; skipping them lets the other 125 succeed.
+    const { data: targets } = await supabase
+      .from("employees")
+      .select("id, full_name, role_key, is_super_admin")
+      .in("id", ids);
+
+    const changeable = (targets ?? []).filter((t) => !t.is_super_admin);
+    if (!changeable.length) {
+      return NextResponse.json({ error: "Nothing to change — all of those are super admins." }, { status: 400 });
+    }
+
+    const { error } = await supabase
+      .from("employees")
+      .update({ role_key: roleKey, updated_at: new Date().toISOString() })
+      .in("id", changeable.map((t) => t.id));
+    if (error) return NextResponse.json({ error: error.message }, { status: 400 });
+
+    // One audit row per person, not one for the batch. "Who changed Poonam's
+    // role and when" has to stay answerable, and a single row saying "125
+    // people" does not answer it.
+    for (const t of changeable) {
+      await writeAuditLog({
+        actorType: "employee",
+        actorId: actor?.id ?? session.email ?? "unknown-admin",
+        entityTable: "employees",
+        entityId: t.id,
+        action: "update",
+        before: { role_key: t.role_key },
+        after: { role_key: roleKey, via: "bulk" },
+      });
+    }
+
+    const skipped = (targets ?? []).length - changeable.length;
+    return NextResponse.json({ ok: true, changed: changeable.length, skipped });
   }
 
   if (!action || !employeeId) {

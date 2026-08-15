@@ -41,9 +41,66 @@ export function PeopleTable({
   const router = useRouter();
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [query, setQuery] = useState("");
+  const [roleFilter, setRoleFilter] = useState("");
+  const [statusFilter, setStatusFilter] = useState("");
+  const [selected, setSelected] = useState<Set<string>>(new Set());
+  const [bulkRole, setBulkRole] = useState("");
 
   const adjustmentFor = (employeeId: string, capabilityKey: string) =>
     adjustments.find((a) => a.employee_id === employeeId && a.capability_key === capabilityKey);
+
+  // Everything a person can be found by. Searching the ALIAS addresses too,
+  // not just the primary — someone with two addresses is exactly the person
+  // whose record is hard to find, and 0031 exists because they are common here.
+  const haystack = (e: Employee) =>
+    [e.full_name, e.email, ...emails.filter((m) => m.employee_id === e.id).map((m) => m.email)]
+      .filter(Boolean)
+      .join(" ")
+      .toLowerCase();
+
+  const q = query.trim().toLowerCase();
+  const visible = employees.filter((e) => {
+    if (q && !haystack(e).includes(q)) return false;
+    if (roleFilter && (e.role_key ?? "") !== roleFilter) return false;
+    if (statusFilter === "active" && !e.active) return false;
+    if (statusFilter === "inactive" && e.active) return false;
+    if (statusFilter === "no_lark" && e.lark_open_id) return false;
+    if (statusFilter === "no_email" && e.email) return false;
+    return true;
+  });
+
+  // Selection is scoped to what is on screen. "Select all" after filtering to
+  // one role must not quietly also hold the 90 people the filter removed —
+  // that is how a bulk action goes somewhere nobody looked.
+  const visibleIds = visible.map((e) => e.id);
+  const selectedVisible = visibleIds.filter((id) => selected.has(id));
+  const allVisibleSelected = visibleIds.length > 0 && selectedVisible.length === visibleIds.length;
+
+  function toggleAll() {
+    const next = new Set(selected);
+    if (allVisibleSelected) visibleIds.forEach((id) => next.delete(id));
+    else visibleIds.forEach((id) => next.add(id));
+    setSelected(next);
+  }
+
+  function toggleOne(id: string) {
+    const next = new Set(selected);
+    if (next.has(id)) next.delete(id);
+    else next.add(id);
+    setSelected(next);
+  }
+
+  async function applyBulkRole() {
+    if (!bulkRole || !selectedVisible.length) return;
+    // Super admins are filtered out here as well as server-side. Doing it in
+    // both places means the button never offers something the API will refuse.
+    const ids = selectedVisible.filter((id) => !employees.find((e) => e.id === id)?.is_super_admin);
+    if (!ids.length) return;
+    await send({ action: "set_role_bulk", employeeIds: ids, roleKey: bulkRole }, "bulk");
+    setSelected(new Set());
+    setBulkRole("");
+  }
 
   async function send(body: unknown, key: string) {
     setBusy(key);
@@ -71,9 +128,118 @@ export function PeopleTable({
       {error && (
         <div style={{ color: "#b00", fontSize: 13, margin: "12px 0" }}>{error}</div>
       )}
-      <table style={{ borderCollapse: "collapse", marginTop: 20, width: "100%", fontSize: 13 }}>
+
+      {/* ---- Toolbar ---- */}
+      <div style={{ display: "flex", gap: 8, alignItems: "center", marginTop: 20, flexWrap: "wrap" }}>
+        <input
+          value={query}
+          onChange={(ev) => setQuery(ev.target.value)}
+          placeholder="Search name or email…"
+          style={{ fontSize: 13, padding: "6px 10px", border: "1px solid #ddd", borderRadius: 4, width: 240 }}
+        />
+        <select
+          value={roleFilter}
+          onChange={(ev) => setRoleFilter(ev.target.value)}
+          style={{ fontSize: 13, padding: "6px" }}
+        >
+          <option value="">All roles</option>
+          {roles.map((r) => (
+            <option key={r.key} value={r.key}>
+              {r.name} ({employees.filter((e) => e.role_key === r.key).length})
+            </option>
+          ))}
+        </select>
+        <select
+          value={statusFilter}
+          onChange={(ev) => setStatusFilter(ev.target.value)}
+          style={{ fontSize: 13, padding: "6px" }}
+        >
+          <option value="">Any status</option>
+          <option value="active">Active</option>
+          <option value="inactive">Inactive</option>
+          <option value="no_lark">Not linked to Lark</option>
+          <option value="no_email">No email address</option>
+        </select>
+        <span style={{ fontSize: 12, color: "#888" }}>
+          {visible.length} of {employees.length}
+        </span>
+        {(q || roleFilter || statusFilter) && (
+          <button
+            onClick={() => {
+              setQuery("");
+              setRoleFilter("");
+              setStatusFilter("");
+            }}
+            style={{ border: "none", background: "none", color: "#06c", cursor: "pointer", fontSize: 12 }}
+          >
+            clear
+          </button>
+        )}
+      </div>
+
+      {/* ---- Bulk bar, only when something is selected ---- */}
+      {selectedVisible.length > 0 && (
+        <div
+          style={{
+            display: "flex",
+            gap: 8,
+            alignItems: "center",
+            marginTop: 12,
+            padding: "10px 14px",
+            background: "#f4f8ff",
+            border: "1px solid #d6e4ff",
+            borderRadius: 6,
+            fontSize: 13,
+          }}
+        >
+          <strong>{selectedVisible.length} selected</strong>
+          <span style={{ color: "#666" }}>· set role to</span>
+          <select value={bulkRole} onChange={(ev) => setBulkRole(ev.target.value)} style={{ fontSize: 13, padding: "4px 6px" }}>
+            <option value="">choose…</option>
+            {roles.map((r) => (
+              <option key={r.key} value={r.key}>
+                {r.name}
+              </option>
+            ))}
+          </select>
+          <button
+            disabled={!bulkRole || busy === "bulk"}
+            onClick={applyBulkRole}
+            style={{
+              fontSize: 13,
+              padding: "5px 14px",
+              borderRadius: 4,
+              border: "none",
+              background: bulkRole ? "#111" : "#ccc",
+              color: "#fff",
+              cursor: bulkRole ? "pointer" : "default",
+            }}
+          >
+            {busy === "bulk" ? "Applying…" : "Apply"}
+          </button>
+          <button
+            onClick={() => setSelected(new Set())}
+            style={{ border: "none", background: "none", color: "#888", cursor: "pointer", fontSize: 12 }}
+          >
+            cancel
+          </button>
+          <span style={{ color: "#888", fontSize: 12, marginLeft: "auto" }}>
+            Super admins are skipped. Per-person grants and denies are left alone.
+          </span>
+        </div>
+      )}
+
+      <table style={{ borderCollapse: "collapse", marginTop: 16, width: "100%", fontSize: 13 }}>
         <thead>
           <tr style={{ textAlign: "left", color: "#666", fontSize: 12 }}>
+            <th style={{ padding: "8px 8px 8px 0", width: 24 }}>
+              <input
+                type="checkbox"
+                checked={allVisibleSelected}
+                onChange={toggleAll}
+                title="Select everyone currently shown"
+              />
+            </th>
             <th style={{ padding: "8px 10px 8px 0" }}>Person</th>
             <th style={{ padding: "8px 10px" }}>Role</th>
             <th style={{ padding: "8px 10px" }}>Resolved capabilities</th>
@@ -81,8 +247,24 @@ export function PeopleTable({
           </tr>
         </thead>
         <tbody>
-          {employees.map((e) => (
-            <tr key={e.id}>
+          {!visible.length && (
+            <tr>
+              <td colSpan={5} style={{ padding: "20px 0", color: "#999" }}>
+                Nobody matches that.
+              </td>
+            </tr>
+          )}
+          {visible.map((e) => (
+            <tr key={e.id} style={selected.has(e.id) ? { background: "#f8fbff" } : undefined}>
+              <td style={{ ...cell, paddingLeft: 0 }}>
+                <input
+                  type="checkbox"
+                  checked={selected.has(e.id)}
+                  onChange={() => toggleOne(e.id)}
+                  disabled={e.is_super_admin}
+                  title={e.is_super_admin ? "A super admin's role cannot be changed in bulk" : ""}
+                />
+              </td>
               <td style={{ ...cell, paddingLeft: 0 }}>
                 <strong>{e.full_name}</strong>
                 {e.is_super_admin && (
