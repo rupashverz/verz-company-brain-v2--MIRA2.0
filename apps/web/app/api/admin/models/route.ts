@@ -188,6 +188,92 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ ok: true });
     }
 
+    case "set_order": {
+      if (!body.modelKey) return NextResponse.json({ error: "modelKey is required" }, { status: 400 });
+      const raw = body.value;
+      let order: number | null = null;
+      if (raw != null && String(raw).trim() !== "") {
+        const n = Number(raw);
+        if (!Number.isFinite(n) || n < 1) {
+          return NextResponse.json({ error: "Order must be 1 or higher, or blank for never auto-selected." }, { status: 400 });
+        }
+        order = Math.floor(n);
+      }
+      const { error } = await supabase
+        .from("models")
+        .update({ fallback_order: order, updated_at: new Date().toISOString() })
+        .eq("key", body.modelKey);
+      if (error) {
+        if (error.code === "23505") {
+          return NextResponse.json(
+            { error: `Another active model in that tier already holds position ${order}. Two models in one slot would make the choice depend on row order.` },
+            { status: 409 }
+          );
+        }
+        return NextResponse.json({ error: error.message }, { status: 400 });
+      }
+      await audit("models", body.modelKey, "update", { fallback_order: order });
+      invalidateTierModels();
+      return NextResponse.json({ ok: true });
+    }
+
+    case "set_quota": {
+      const { modelKey, field } = body;
+      if (!modelKey || !field) return NextResponse.json({ error: "modelKey and field are required" }, { status: 400 });
+      if (!["quota_amount", "quota_unit", "quota_window"].includes(field)) {
+        return NextResponse.json({ error: `Cannot set "${field}"` }, { status: 400 });
+      }
+
+      let value: string | number | null = body.value ?? null;
+      if (value === "") value = null;
+
+      if (field === "quota_amount" && value != null) {
+        const n = Number(value);
+        if (!Number.isFinite(n) || n <= 0) {
+          return NextResponse.json({ error: "The quota must be a positive number, or blank for unmetered." }, { status: 400 });
+        }
+        value = n;
+      }
+      if (field === "quota_unit" && value != null && !["tokens", "requests", "usd"].includes(String(value))) {
+        return NextResponse.json({ error: "Unit must be tokens, requests or usd." }, { status: 400 });
+      }
+      if (
+        field === "quota_window" &&
+        value != null &&
+        !["rolling_4h", "rolling_24h", "daily", "monthly", "none"].includes(String(value))
+      ) {
+        return NextResponse.json({ error: "Unknown refill window." }, { status: 400 });
+      }
+
+      const { data: before } = await supabase
+        .from("models")
+        .select("quota_amount, quota_unit, quota_window")
+        .eq("key", modelKey)
+        .maybeSingle();
+
+      const { error } = await supabase
+        .from("models")
+        .update({ [field]: value, updated_at: new Date().toISOString() })
+        .eq("key", modelKey);
+      if (error) return NextResponse.json({ error: error.message }, { status: 400 });
+
+      await audit("models", modelKey, "update", { [field]: value }, before);
+      // Quota changes affect ROUTING — a model that just gained a limit may
+      // already be over it — so the cache has to go, unlike a price change.
+      invalidateTierModels();
+
+      // A quota without a unit counts nothing and silently never trips, which
+      // looks configured and is not. Say so rather than leaving it half-set.
+      const merged = { ...before, [field]: value } as Record<string, unknown>;
+      const incomplete = merged.quota_amount != null && (!merged.quota_unit || !merged.quota_window);
+      return NextResponse.json({
+        ok: true,
+        ...(incomplete
+          ? { note: "Set the unit and the refill window too — a quota missing either never trips, which looks configured and is not." }
+          : {}),
+      });
+    }
+
     case "set_limit": {
       const { assistantKey, field } = body;
       if (!assistantKey || !field) {

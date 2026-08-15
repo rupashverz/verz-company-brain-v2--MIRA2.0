@@ -138,6 +138,24 @@ async function tryUrl(url) {
 
 /** @returns {{status: number|null, verdict: 'up'|'down'|'bad_cert'|'unknown'}} */
 async function reachable(host) {
+  // DNS FIRST, and short-circuit when it fails.
+  //
+  // 391 of 2,179 domains have no A record. Each was previously costing three
+  // HTTP attempts plus a TLS handshake — all of them waiting out a 6-second
+  // timeout against a host that cannot exist — before we got round to asking
+  // the question that settles it in milliseconds.
+  //
+  // That is most of why the first nightly run took the full 40 minutes and was
+  // killed by its own timeout immediately after finishing. Nothing to connect
+  // to is not a slow answer; it is an instant one, asked in the wrong order.
+  let resolves = false;
+  try {
+    resolves = (await dnsResolve4(host)).length > 0;
+  } catch {
+    resolves = false;
+  }
+  if (!resolves) return { status: null, verdict: "down_no_dns", dnsResolves: false };
+
   const https = await tryUrl(`https://${host}`);
   if (https.status !== null) {
     if (https.status === 429) return { status: 429, verdict: "unknown" };
@@ -162,25 +180,16 @@ async function reachable(host) {
   const www = await tryUrl(`https://www.${host}`);
   if (www.status !== null) return { status: www.status, verdict: www.status === 429 ? "unknown" : "up" };
 
-  // NOTHING ANSWERED — now establish whether the domain even exists, because
-  // those are two very different claims and only one of them is ours to make.
+  // It resolves and still would not answer over https, http or www.
   //
-  // The first corrected sweep still reported 509 sites down. Sampling 120 of
-  // them: only 55 had an A record at all, and of those 55, 28 sat on
-  // 23.106.x.x — a block that appears NOWHERE among sites that answered fine.
-  // A whole hosting range failing for us and nobody else is far better
-  // explained by that host dropping our probes than by forty simultaneous
-  // outages.
+  // This is the WEAK verdict, and the weakness is measured rather than assumed.
+  // The same 2,179 domains checked minutes apart gave 509 of these from a
+  // laptop and 92 from a GitHub runner — a 5× difference that says far more
+  // about the network doing the asking than about the sites being asked.
   //
-  // So DNS is the honest dividing line: whether a domain resolves is not
+  // DNS is the honest dividing line above: whether a domain resolves is not
   // something our own network conditions can fake.
-  let resolves = false;
-  try {
-    resolves = (await dnsResolve4(host)).length > 0;
-  } catch {
-    resolves = false;
-  }
-  return { status: null, verdict: resolves ? "down_no_response" : "down_no_dns", dnsResolves: resolves };
+  return { status: null, verdict: "down_no_response", dnsResolves: true };
 }
 
 // --- gather -----------------------------------------------------------------

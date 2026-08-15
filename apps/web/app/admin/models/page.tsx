@@ -57,6 +57,33 @@ export default async function ModelsPage() {
   const totalCalls = Object.values(usage).reduce((a, u) => a + u.calls, 0);
   const totalUnpriced = Object.values(usage).reduce((a, u) => a + u.unpriced, 0);
 
+  // Quota consumption per model, measured inside each model's OWN window — a
+  // 4-hourly subscription and a never-refilling prepaid bundle are counted over
+  // completely different spans, so one shared "today" figure would be wrong for
+  // both. Computed by the same function the failover uses, so the screen cannot
+  // show one thing while the router decides another.
+  const quota: Record<string, { used: number; pct: number; unit: string; windowStart: string } | null> = {};
+  for (const m of models ?? []) {
+    if (m.quota_amount == null || !m.quota_unit) {
+      quota[m.model_id] = null;
+      continue;
+    }
+    const { data } = await supabase.rpc("model_usage", { p_model_id: m.model_id });
+    const row = Array.isArray(data) ? data[0] : data;
+    const used =
+      m.quota_unit === "tokens"
+        ? Number(row?.used_tokens ?? 0)
+        : m.quota_unit === "requests"
+          ? Number(row?.used_requests ?? 0)
+          : Number(row?.used_usd ?? 0);
+    quota[m.model_id] = {
+      used,
+      pct: (used / Number(m.quota_amount)) * 100,
+      unit: m.quota_unit,
+      windowStart: row?.window_start ?? "",
+    };
+  }
+
   return (
     <>
       <h1 style={{ fontSize: 24, marginBottom: 4 }}>Models &amp; providers</h1>
@@ -71,6 +98,7 @@ export default async function ModelsPage() {
         models={models ?? []}
         keyPresent={keyPresent}
         usage={usage}
+        quota={quota}
         assistants={assistants ?? []}
         totals={{ cost: totalCost, calls: totalCalls, unpriced: totalUnpriced }}
       />

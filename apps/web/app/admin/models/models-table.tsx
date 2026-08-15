@@ -23,6 +23,10 @@ interface Model {
   context_tokens: number | null;
   status: string;
   notes: string | null;
+  fallback_order: number | null;
+  quota_amount: string | number | null;
+  quota_unit: string | null;
+  quota_window: string | null;
 }
 
 type Usage = Record<string, { calls: number; cost: number; unpriced: number; inTok: number; outTok: number }>;
@@ -34,6 +38,7 @@ export function ModelsTable({
   models,
   keyPresent,
   usage,
+  quota,
   assistants,
   totals,
 }: {
@@ -41,6 +46,7 @@ export function ModelsTable({
   models: Model[];
   keyPresent: Record<string, boolean>;
   usage: Usage;
+  quota: Record<string, { used: number; pct: number; unit: string; windowStart: string } | null>;
   assistants: { key: string; name: string; model_profile: string | null; spend_cap_usd: number | null; rate_limit_per_hour: number | null; spend_cap_action: string | null }[];
   totals: { cost: number; calls: number; unpriced: number };
 }) {
@@ -151,13 +157,20 @@ export function ModelsTable({
         investigation. Only one active model may hold a tier — the database enforces it, because two
         would make which one answers depend on row order.
       </p>
-      <table style={{ borderCollapse: "collapse", marginTop: 12, width: "100%", maxWidth: 1040 }}>
+      <p style={{ ...sub, marginTop: 10 }}>
+        A tier can hold <strong>several</strong> models. <em>Order</em> is the failover chain — 1 is
+        the first choice, and when it passes its quota warning the next one takes over
+        automatically, between questions rather than mid-answer. A model with no order is never
+        auto-selected, which is what registering one to benchmark should look like.
+      </p>
+      <table style={{ borderCollapse: "collapse", marginTop: 12, width: "100%", maxWidth: 1180 }}>
         <thead>
-          <tr>{["Model", "Tier", "$/Mtok in", "$/Mtok out", "Used", "Cost", ""].map((h) => <th key={h} style={th}>{h}</th>)}</tr>
+          <tr>{["Model", "Tier", "Order", "Quota", "Used", "$/Mtok in", "$/Mtok out", "Calls", "Cost", ""].map((h) => <th key={h} style={th}>{h}</th>)}</tr>
         </thead>
         <tbody>
           {models.map((m) => {
             const u = usage[m.model_id];
+            const q = quota[m.model_id];
             const priced = m.input_cost_per_mtok != null && m.output_cost_per_mtok != null;
             return (
               <tr key={m.key}>
@@ -178,6 +191,81 @@ export function ModelsTable({
                     {TIERS.map((t) => <option key={t} value={t}>{t}</option>)}
                   </select>
                 </td>
+                <td style={cell}>
+                  <input
+                    defaultValue={m.fallback_order ?? ""}
+                    placeholder="—"
+                    disabled={busy === m.key}
+                    onBlur={(e) => {
+                      const v = e.target.value.trim();
+                      if (v !== String(m.fallback_order ?? "")) {
+                        send({ action: "set_order", modelKey: m.key, value: v || null }, m.key);
+                      }
+                    }}
+                    title="Position in this tier's failover chain. Blank means never auto-selected."
+                    style={{ width: 38, fontSize: 12, padding: "3px 6px", border: "1px solid #ddd", borderRadius: 3 }}
+                  />
+                </td>
+
+                <td style={cell}>
+                  <div style={{ display: "flex", gap: 4, alignItems: "center" }}>
+                    <input
+                      defaultValue={m.quota_amount != null ? String(m.quota_amount) : ""}
+                      placeholder="none"
+                      disabled={busy === m.key}
+                      onBlur={(e) => {
+                        const v = e.target.value.trim();
+                        if (v !== (m.quota_amount != null ? String(m.quota_amount) : "")) {
+                          send({ action: "set_quota", modelKey: m.key, field: "quota_amount", value: v || null }, m.key);
+                        }
+                      }}
+                      style={{ width: 78, fontSize: 12, padding: "3px 6px", border: "1px solid #ddd", borderRadius: 3 }}
+                    />
+                    <select
+                      value={m.quota_unit ?? ""}
+                      disabled={busy === m.key}
+                      onChange={(e) => send({ action: "set_quota", modelKey: m.key, field: "quota_unit", value: e.target.value || null }, m.key)}
+                      style={{ fontSize: 11, padding: "2px" }}
+                    >
+                      <option value="">unit</option>
+                      <option value="tokens">tokens</option>
+                      <option value="requests">requests</option>
+                      <option value="usd">$</option>
+                    </select>
+                  </div>
+                  <select
+                    value={m.quota_window ?? ""}
+                    disabled={busy === m.key}
+                    onChange={(e) => send({ action: "set_quota", modelKey: m.key, field: "quota_window", value: e.target.value || null }, m.key)}
+                    style={{ fontSize: 11, padding: "2px", marginTop: 3, width: "100%" }}
+                  >
+                    <option value="">refills…</option>
+                    <option value="rolling_4h">every 4 hours</option>
+                    <option value="rolling_24h">every 24 hours</option>
+                    <option value="daily">daily (SGT)</option>
+                    <option value="monthly">monthly (SGT)</option>
+                    <option value="none">never (prepaid)</option>
+                  </select>
+                </td>
+
+                <td style={cell}>
+                  {q ? (
+                    <>
+                      <div style={{ color: q.pct >= 90 ? "#b00" : q.pct >= 70 ? "#c80" : "#0a7", fontWeight: 500 }}>
+                        {q.pct.toFixed(0)}%
+                      </div>
+                      <div style={{ color: "#999", fontSize: 11 }}>
+                        {q.unit === "usd" ? `$${q.used.toFixed(2)}` : q.used.toLocaleString()} used
+                      </div>
+                      {q.pct >= 90 && (
+                        <div style={{ color: "#b00", fontSize: 10 }}>failing over</div>
+                      )}
+                    </>
+                  ) : (
+                    <span style={{ color: "#bbb", fontSize: 11 }}>unmetered</span>
+                  )}
+                </td>
+
                 {(["input_cost_per_mtok", "output_cost_per_mtok"] as const).map((f) => (
                   <td key={f} style={cell}>
                     <input

@@ -54,10 +54,11 @@ concurrency:
 jobs:
   check:
     runs-on: ubuntu-latest
-    # 2,179 domains at 8 concurrent, each with up to three attempts and a 6s
-    # timeout. Comfortably inside this in practice; the margin is for a bad
-    # night where many hosts are slow rather than absent.
-    timeout-minutes: 40
+    # 75, not 40. The first run finished its work and was killed by its own
+    # timeout seconds later, so every nightly would have reported "cancelled"
+    # while having succeeded. The DNS-first short-circuit should cut this
+    # substantially, but the margin is cheap and a false failure is not.
+    timeout-minutes: 75
 
     steps:
       - uses: actions/checkout@v4
