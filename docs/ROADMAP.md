@@ -133,21 +133,29 @@ lives under §2.4; only genuinely shared things live under §2.5.
 Route is `/admin/assistants/[key]`, parameterised on purpose: TIRA should be a
 row, not a copied page.
 
-- 2.4.1 **Identity & behaviour** — ⬜
+- 2.4.1 **Identity & behaviour** — ✅
   - 2.4.1.1 ⬜ Edit name, description, status
-  - 2.4.1.2 ⬜ Edit the system prompt — currently in `reasoner.ts`, so every
-    wording change is a deploy
-  - 2.4.1.3 ⬜ Edit the introduction ("who are you MIRA?")
-  - 2.4.1.4 ⬜ Prompt version history + rollback — a bad prompt is a silent
-    quality regression, and without history nobody can say what changed
-- 2.4.2 **Tools** — 🔨
+  - 2.4.1.2 ✅ Edit the system prompt. The TypeScript constant stays as the
+    **floor**: NULL in the column means "use the built-in", so reverting is
+    clearing a field rather than remembering the old wording, and an empty
+    textarea cannot leave MIRA unprompted
+  - 2.4.1.3 ✅ Edit the introduction — proven live: built-in → override →
+    revert, all three served correctly from production
+  - 2.4.1.4 ✅ Version history + restore (migration 0036). Making a prompt
+    editable *without* this would be a downgrade: today every change is a
+    commit, so it is attributable, diffable and revertable
+- 2.4.2 **Tools** — ✅
   - 2.4.2.1 ✅ Listed with their permission and enabled state
-  - 2.4.2.2 ⬜ Toggle a tool on/off
+  - 2.4.2.2 ✅ Toggle a tool on/off, audited
   - 2.4.2.3 ⬜ Re-map a tool to a different permission
 - 2.4.3 **Channels (the sister arrangement)** — 🔨
   - 2.4.3.1 ✅ MIRA + MIRA-Web listed as one assistant reached two ways
   - 2.4.3.2 ⬜ Enable/disable a channel
-  - 2.4.3.3 ⬜ Edit the DM policy from the UI (env var today)
+  - 2.4.3.3 🔨 DM policy **shown** on the page, read from where it actually
+    lives. Deliberately not editable yet: the list is Lark `open_id`s, which
+    are scoped per app and cannot be typed from memory, so a free-text box is
+    mostly a way to lock yourself out of your own DMs. It becomes a picker once
+    the directory sync can offer real people — i.e. after 1.5
   - 2.4.3.4 ⬜ Add a channel (API, future)
 - 2.4.4 **Group chats** — ✅
   - 2.4.4.1 ✅ List with status, who added it, message count, last used
@@ -156,8 +164,11 @@ row, not a copied page.
     question approval is really asking
 - 2.4.5 **Data sources** — 🔨
   - 2.4.5.1 ✅ Listed per assistant with schedule
-  - 2.4.5.2 ⬜ **Real last-run status** — all three read null today, so the page
-    says "never run" about a job that runs nightly (#51, next)
+  - 2.4.5.2 ✅ **Real last-run status.** All four syncs record `ok` /
+    `degraded` / `failed` with a summary. The point is recording FAILURES:
+    writing "ok" on success alone leaves a crashed sync showing its last
+    success, so one broken for a week looks identical to one that ran a week
+    ago. `degraded` is its own state — rows landed, checks did not pass
   - 2.4.5.3 ⬜ Run a sync from the UI
   - 2.4.5.4 ⬜ Link/unlink a source
   - 2.4.5.5 ⬜ Row counts and last-run summary
@@ -174,6 +185,9 @@ row, not a copied page.
 
 Only what is genuinely shared across assistants.
 
+- 2.5.0 ✅ The staff directory is registered as a platform connection (0035) —
+  it is not one of MIRA's data sources, but it was the one scheduled job whose
+  failure would silently freeze access control and it had nowhere to report
 - 2.5.1 **Connections** — ⬜ credentials status, test-connection button, schedule
 - 2.5.2 **Backups** — ⬜ list, trigger, download; `npm run backup` exists but is
   CLI-only
