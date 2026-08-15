@@ -79,18 +79,30 @@ export async function routeQuestion(question: string, enabled: boolean): Promise
         { role: "user", content: question },
       ],
       tier: "cheap",
-      // A one-word answer needs almost nothing, and capping it means a model
-      // that decides to explain itself cannot turn a $0.0002 classification
-      // into a real cost.
-      maxTokens: 8,
+      // 64, not 8. Eight was the "it only needs one word" answer and it was
+      // wrong in practice: every classification fell back to medium, because a
+      // model that emits any preamble at all — or reasoning tokens before its
+      // answer — hits the cap before producing the word, and returns empty
+      // content. Silent, and it made routing look enabled while doing nothing.
+      // Still small enough that the classification costs a fraction of a cent.
+      maxTokens: 64,
     });
 
-    const label = response.content.trim().toLowerCase().replace(/[^a-z]/g, "");
-    const tier = MAP[label];
-    if (!tier) {
-      return { tier: "medium", label, fallbackReason: `unrecognised label "${label}"` };
+    // Find the label ANYWHERE in the response rather than requiring the whole
+    // content to be exactly one word. "simple." and "Tier: simple" are the
+    // right answer expressed slightly differently, and rejecting them sends a
+    // question to a model five times more expensive for a formatting quibble.
+    const text = response.content.toLowerCase();
+    const label = (["hard", "standard", "simple"] as const).find((l) => text.includes(l));
+
+    if (!label) {
+      return {
+        tier: "medium",
+        label: text.trim().slice(0, 40) || "(empty)",
+        fallbackReason: `no tier word in "${text.trim().slice(0, 60)}"`,
+      };
     }
-    return { tier, label };
+    return { tier: MAP[label], label };
   } catch (err) {
     // Never let the router break an answer. It exists to save money, and money
     // is worth less than the answer.
