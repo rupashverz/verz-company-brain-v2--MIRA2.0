@@ -29,16 +29,67 @@ export async function POST(req: NextRequest) {
     roleKey?: string;
     capabilityKey?: string;
     email?: string;
+    fullName?: string;
+    larkOpenId?: string;
     reason?: string;
   };
 
   const { action, employeeId } = body;
+  const supabase = supabaseService();
+  const actor = session.identity.employee;
+
+  // Adding someone is the one action with no employeeId yet.
+  //
+  // It exists because the Lark directory sync is blocked on an org-level
+  // permission that is not ours to grant, and waiting on that would mean
+  // waiting to switch on access control at all. Twenty people typed once is
+  // a smaller cost than an indefinite hold — and this stays useful afterwards
+  // for contractors and anyone who is not in Lark.
+  if (action === "add_person") {
+    const fullName = (body.fullName ?? "").trim();
+    const email = (body.email ?? "").trim().toLowerCase();
+    const larkOpenId = (body.larkOpenId ?? "").trim() || null;
+    if (!fullName) return NextResponse.json({ error: "A name is required" }, { status: 400 });
+    if (email && !email.includes("@")) {
+      return NextResponse.json({ error: "That doesn't look like an email address" }, { status: 400 });
+    }
+
+    const { data: created, error } = await supabase
+      .from("employees")
+      .insert({
+        full_name: fullName,
+        email: email || null,
+        lark_open_id: larkOpenId,
+        role_key: body.roleKey || null,
+        active: true,
+      })
+      .select()
+      .single();
+
+    if (error) {
+      if (error.code === "23505") {
+        return NextResponse.json(
+          { error: "Someone with that email or Lark id is already on the list." },
+          { status: 409 }
+        );
+      }
+      return NextResponse.json({ error: error.message }, { status: 400 });
+    }
+
+    await writeAuditLog({
+      actorType: "employee",
+      actorId: actor?.id ?? session.email ?? "unknown-admin",
+      entityTable: "employees",
+      entityId: created.id,
+      action: "create",
+      after: { full_name: fullName, email, role_key: body.roleKey ?? null },
+    });
+    return NextResponse.json({ ok: true, id: created.id });
+  }
+
   if (!action || !employeeId) {
     return NextResponse.json({ error: "action and employeeId are required" }, { status: 400 });
   }
-
-  const supabase = supabaseService();
-  const actor = session.identity.employee;
 
   const { data: target } = await supabase
     .from("employees")

@@ -181,6 +181,8 @@ export function PeopleTable({
         </tbody>
       </table>
 
+      <AddPerson roles={roles} busy={busy === "new"} onAdd={(p) => send({ action: "add_person", ...p }, "new")} />
+
       <p style={{ marginTop: 18, fontSize: 12, color: "#888", maxWidth: 760, lineHeight: 1.6 }}>
         Click a capability to override it for one person. An orange outline means an override is in
         force — click again to clear it and fall back to whatever the role says.
@@ -269,5 +271,104 @@ function EmailList({
         </button>
       )}
     </div>
+  );
+}
+
+/**
+ * Add someone by hand.
+ *
+ * The Lark directory sync would normally fill this table, and it is blocked on
+ * an org-level contact permission that is not ours to grant. Rather than hold
+ * access control behind that indefinitely, twenty people can be typed once —
+ * and this stays useful afterwards for contractors, and for anyone who is not
+ * in Lark at all.
+ *
+ * The Lark id is optional and worth leaving blank if unknown: it is only
+ * needed for MIRA in Lark, and it arrives by itself the first time that
+ * person messages MIRA (recorded on lark_events.sender_id).
+ */
+function AddPerson({
+  roles,
+  busy,
+  onAdd,
+}: {
+  roles: { key: string; name: string }[];
+  busy: boolean;
+  onAdd: (p: { fullName: string; email: string; larkOpenId: string; roleKey: string }) => void;
+}) {
+  const [open, setOpen] = useState(false);
+  const [fullName, setFullName] = useState("");
+  const [email, setEmail] = useState("");
+  const [larkOpenId, setLarkOpenId] = useState("");
+  const [roleKey, setRoleKey] = useState("");
+
+  if (!open) {
+    return (
+      <button
+        onClick={() => setOpen(true)}
+        style={{
+          marginTop: 18,
+          border: "1px solid #ddd",
+          background: "#fafafa",
+          borderRadius: 6,
+          padding: "6px 14px",
+          fontSize: 13,
+          cursor: "pointer",
+        }}
+      >
+        + Add person
+      </button>
+    );
+  }
+
+  const field: React.CSSProperties = { fontSize: 13, padding: "5px 8px", border: "1px solid #ddd", borderRadius: 4 };
+
+  return (
+    <form
+      onSubmit={(e) => {
+        e.preventDefault();
+        if (!fullName.trim()) return;
+        onAdd({ fullName, email, larkOpenId, roleKey });
+        setFullName("");
+        setEmail("");
+        setLarkOpenId("");
+        setOpen(false);
+      }}
+      style={{
+        marginTop: 18,
+        padding: 14,
+        border: "1px solid #e5e5e5",
+        borderRadius: 6,
+        display: "flex",
+        gap: 8,
+        flexWrap: "wrap",
+        alignItems: "center",
+        background: "#fcfcfc",
+      }}
+    >
+      <input autoFocus value={fullName} onChange={(e) => setFullName(e.target.value)} placeholder="Full name" style={{ ...field, width: 170 }} />
+      <input value={email} onChange={(e) => setEmail(e.target.value)} placeholder="email@verzdesign.com" style={{ ...field, width: 210 }} />
+      <input
+        value={larkOpenId}
+        onChange={(e) => setLarkOpenId(e.target.value)}
+        placeholder="Lark open_id (optional)"
+        title="Only needed for MIRA in Lark, and it fills itself in the first time they message MIRA. Leave blank if you don't know it."
+        style={{ ...field, width: 190 }}
+      />
+      <select value={roleKey} onChange={(e) => setRoleKey(e.target.value)} style={field}>
+        <option value="">— default role —</option>
+        {roles.map((r) => (
+          <option key={r.key} value={r.key}>
+            {r.name}
+          </option>
+        ))}
+      </select>
+      <button type="submit" disabled={busy || !fullName.trim()} style={{ ...field, cursor: "pointer", background: "#111", color: "#fff", border: "none", padding: "6px 14px" }}>
+        Add
+      </button>
+      <button type="button" onClick={() => setOpen(false)} style={{ border: "none", background: "none", color: "#888", cursor: "pointer", fontSize: 13 }}>
+        Cancel
+      </button>
+    </form>
   );
 }
