@@ -82,9 +82,18 @@ architecture) is its parent.*
   contact *scope* says the app may read contacts; the *data range* says whose
 - 1.5.7 ✅ `lark:doctor` check 6 reports it; the sync itself now reports
   `degraded` with the reason rather than a silent success
-- 1.5.8 ⬜ Fallback if the console proves impossible: import an Admin Console
-  member export. Gives email identity and web access, but **no `open_id`**, so
-  Lark-side identity would still not resolve
+- 1.5.8 ✅ **Fallback built and run: `sync-lark-group-members.mjs`.** Group
+  membership is governed by whether the bot is in the chat, not by the contacts
+  range, so `GET /im/v1/chats/:id/members` returns names and open_ids for people
+  the contacts API refuses to admit exist. 7 colleagues imported this way.
+  Additive only — **never deactivates**, because leaving a group is not leaving
+  the company, and a tidy-up of a project chat must not revoke anyone's access
+- 1.5.9 🔨 Those 7 have **no email** — `contact/v3/users/:id` returns 41050 for
+  out-of-range users. They can use MIRA in Lark (open_id is the key the webhook
+  receives) but not MIRA-Web. Add an email per person in the console, or fix
+  1.5.6 and the real directory sync fills them in
+- 1.5.10 ⬜ Add MIRA to a group containing the whole company, and this route
+  covers everyone — a workaround, but a working one
 
 ### 1.6 Whitelist mode — ⛔ on 1.5
 - 1.6.1 ⬜ Rupash reviews `/admin/people`, corrects roles off the Staff default
