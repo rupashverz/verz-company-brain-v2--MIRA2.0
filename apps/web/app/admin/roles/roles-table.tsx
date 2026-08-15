@@ -102,6 +102,41 @@ export function RolesTable({
                   </span>
                 )}
                 <div style={{ color: "#888", fontSize: 11, fontWeight: 400, maxWidth: 210 }}>{role.description}</div>
+                {!role.is_system && (
+                  <div style={{ marginTop: 4, display: "flex", gap: 8 }}>
+                    <button
+                      disabled={busy}
+                      onClick={() => {
+                        const next = prompt(`Rename "${role.name}" to:`, role.name);
+                        if (next && next.trim() && next.trim() !== role.name) {
+                          send({ action: "rename_role", roleKey: role.key, name: next.trim() });
+                        }
+                      }}
+                      title="Changes the display name only. The underlying key stays, because employees and assistants reference it."
+                      style={{ border: "none", background: "none", color: "#aaa", cursor: "pointer", fontSize: 11, padding: 0 }}
+                    >
+                      rename
+                    </button>
+                    <button
+                      disabled={busy}
+                      onClick={() => {
+                        const n = peopleByRole[role.key] ?? 0;
+                        if (n > 0) {
+                          setError(
+                            `${n} ${n === 1 ? "person is" : "people are"} on "${role.name}". Move them to another role first — deleting it would leave them with no capabilities at all.`
+                          );
+                          return;
+                        }
+                        if (confirm(`Delete the role "${role.name}"?`)) {
+                          send({ action: "delete_role", roleKey: role.key });
+                        }
+                      }}
+                      style={{ border: "none", background: "none", color: "#c88", cursor: "pointer", fontSize: 11, padding: 0 }}
+                    >
+                      delete
+                    </button>
+                  </div>
+                )}
               </td>
 
               {capabilities.map((c) => {

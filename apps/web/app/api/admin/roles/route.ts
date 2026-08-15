@@ -131,6 +131,72 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ ok: true });
     }
 
+    case "rename_role": {
+      const { roleKey } = body;
+      const name = (body.name ?? "").trim();
+      if (!roleKey || !name) {
+        return NextResponse.json({ error: "roleKey and a name are required" }, { status: 400 });
+      }
+      // The KEY is deliberately not changed. It is referenced by
+      // employees.role_key and role_assistants, and renaming an identifier
+      // people can edit is how you get orphaned rows — the display name is the
+      // part anyone actually reads.
+      const { data: before } = await supabase.from("roles").select("name").eq("key", roleKey).maybeSingle();
+      const { error } = await supabase
+        .from("roles")
+        .update({ name, description: body.description ?? undefined })
+        .eq("key", roleKey);
+      if (error) return NextResponse.json({ error: error.message }, { status: 400 });
+      await audit(roleKey, "update", { name }, before);
+      return NextResponse.json({ ok: true });
+    }
+
+    case "delete_role": {
+      const { roleKey } = body;
+      if (!roleKey) return NextResponse.json({ error: "roleKey is required" }, { status: 400 });
+
+      const { data: role } = await supabase
+        .from("roles")
+        .select("key, name, is_system, is_default")
+        .eq("key", roleKey)
+        .maybeSingle();
+      if (!role) return NextResponse.json({ error: "No such role" }, { status: 404 });
+
+      // Three refusals, each because the alternative is a silent lockout.
+      if (role.is_system) {
+        return NextResponse.json(
+          { error: `"${role.name}" is a system role. Suspended and Super Admin are how banning and administering work — removing one would take a mechanism away, not just a label.` },
+          { status: 400 }
+        );
+      }
+      if (role.is_default) {
+        return NextResponse.json(
+          { error: `"${role.name}" is the default role. Make another role the default first, or every new joiner would arrive with no role and no access.` },
+          { status: 400 }
+        );
+      }
+
+      const { count } = await supabase
+        .from("employees")
+        .select("id", { count: "exact", head: true })
+        .eq("role_key", roleKey);
+      if (count && count > 0) {
+        // Deleting would set role_key to NULL on all of them (ON DELETE SET
+        // NULL) — no error, and every one of those people silently loses every
+        // capability. Refusing and saying the number is far better than a
+        // successful-looking delete that quietly locks out fourteen people.
+        return NextResponse.json(
+          { error: `${count} ${count === 1 ? "person is" : "people are"} on "${role.name}". Move them to another role first — deleting it would leave them with no capabilities at all.` },
+          { status: 409 }
+        );
+      }
+
+      const { error } = await supabase.from("roles").delete().eq("key", roleKey);
+      if (error) return NextResponse.json({ error: error.message }, { status: 400 });
+      await audit(roleKey, "delete", undefined, role);
+      return NextResponse.json({ ok: true });
+    }
+
     default:
       return NextResponse.json({ error: `Unknown action: ${body.action}` }, { status: 400 });
   }
