@@ -28,6 +28,7 @@ import mysql from "mysql2/promise";
 import { createClient } from "@supabase/supabase-js";
 import { writeAuditLog } from "./audit-log.mjs";
 import { verifySync } from "./sync-verify.mjs";
+import { recordRun, statusFromVerdict } from "./record-run.mjs";
 import { canonicalDomain } from "./canonical-domain.mjs";
 
 // Written next to the app, not to process.cwd() — these files were
@@ -568,9 +569,17 @@ async function main() {
     console.error("  See scripts/sync-verify.mjs for what each check means and why it exists.");
     process.exitCode = 1;
   }
+
+  await recordRun("laravel", {
+    status: statusFromVerdict(verdict),
+    summary: `${upserted} maintenance plans upserted, ${newClients.size} new clients, ${newWebsites.size} new websites, ${needsReview.length} flagged for review`,
+  });
 }
 
-main().catch((err) => {
+main().catch(async (err) => {
   console.error("SYNC FAILED:", err);
+  // Record the failure, or a sync broken for a week looks identical to one
+  // that simply ran a week ago.
+  await recordRun("laravel", { status: "failed", summary: String(err?.message ?? err) });
   process.exit(1);
 });

@@ -47,6 +47,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { createClient } from "@supabase/supabase-js";
 import { writeAuditLog } from "./audit-log.mjs";
+import { recordRun } from "./record-run.mjs";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const LARK_HOST = "https://open.larksuite.com";
@@ -354,6 +355,21 @@ await writeAuditLog(supabase, {
     deactivated,
     default_role: defaultRole.key,
   },
+});
+
+// Not reached on --dry-run: that path exits above, so a dry run cannot make
+// the console report a sync that never wrote anything.
+//
+// 'degraded' when the directory holds one person, because that is exactly what
+// this job looks like when the app's contacts DATA RANGE was never widened —
+// it succeeds, writes nothing, and reports success. The whole reason this
+// column exists is so that state is visible rather than silent.
+await recordRun("lark_directory", {
+  status: larkUsers.length <= 1 ? "degraded" : "ok",
+  summary:
+    larkUsers.length <= 1
+      ? `Lark returned ${larkUsers.length} user — the app's contacts data range was never widened, so this sync cannot see the company. See lark:doctor check 6.`
+      : `${larkUsers.length} in Lark: ${toInsert.length} added, ${toUpdate.length} updated, ${deactivated} deactivated`,
 });
 
 console.log(`\nDone. ${toInsert.length} added, ${toUpdate.length} updated, ${deactivated} deactivated.`);

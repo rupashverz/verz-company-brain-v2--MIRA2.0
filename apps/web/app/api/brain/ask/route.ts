@@ -1,7 +1,8 @@
 import { NextRequest, NextResponse } from "next/server";
 import { supabaseService } from "@/lib/supabase";
 import { answerQuestion } from "@/lib/brain/reasoner";
-import { MIRA_INTRODUCTION, isIdentityQuestion } from "@/lib/brain/introduction";
+import { isIdentityQuestion } from "@/lib/brain/introduction";
+import { getAssistantConfig } from "@/lib/brain/assistant-config";
 import { resolveIdentity, allowedToolNames, touchEmployee } from "@/lib/brain/access";
 import { hasValidServiceToken } from "@/lib/auth";
 
@@ -106,7 +107,9 @@ export async function POST(req: NextRequest) {
   // introduction is a real interaction and should show up in the usage
   // figures, not vanish because it was cheap to produce.
   if (isIdentityQuestion(body.question)) {
-    answer = MIRA_INTRODUCTION;
+    // Read from the assistant record so an edit in the console takes effect,
+    // falling back to the built-in constant when nobody has overridden it.
+    answer = (await getAssistantConfig(supabase, "mira")).introduction;
     modelUsed = "static:introduction";
   } else if (reasoner === "dify") {
     const difyBaseUrl = process.env.DIFY_API_BASE_URL;
@@ -161,7 +164,8 @@ export async function POST(req: NextRequest) {
       const tools = identity.isServiceCaller
         ? undefined
         : await allowedToolNames(supabase, "mira", identity);
-      const result = await answerQuestion(supabase, body.question, body.clientId, tools);
+      const { systemPrompt } = await getAssistantConfig(supabase, "mira");
+      const result = await answerQuestion(supabase, body.question, body.clientId, tools, systemPrompt);
       answer = result.answer;
       modelUsed = result.model;
     } catch (e) {

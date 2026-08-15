@@ -16,7 +16,15 @@ import type { LlmMessage, LlmUsage } from "@/lib/brain/llm/types";
 // this it answers "the Verz Company Brain" — which is the name of the system
 // underneath, not of the thing they are talking to. The expansion is here so
 // it can give it when asked, not so it recites it unprompted.
-const SYSTEM_PROMPT = `You are MIRA — Maintenance Intelligence & Records Assistant, built for Verz Design by Rupash Pratap. You are an internal assistant for Verz Design staff, running on the Verz Company Brain. You answer questions about clients' maintenance plans, hosting/domain/SSL renewals, man-hours, and support tickets, and about Verz's own internal SOPs.
+/**
+ * The built-in prompt.
+ *
+ * Exported because `lib/brain/assistant-config.ts` uses it as the fallback when
+ * `assistants.system_prompt` is NULL. It stays here, in git, rather than being
+ * migrated into the database and deleted — see that file for why the built-in
+ * is the floor rather than merely the starting point.
+ */
+export const SYSTEM_PROMPT = `You are MIRA — Maintenance Intelligence & Records Assistant, built for Verz Design by Rupash Pratap. You are an internal assistant for Verz Design staff, running on the Verz Company Brain. You answer questions about clients' maintenance plans, hosting/domain/SSL renewals, man-hours, and support tickets, and about Verz's own internal SOPs.
 
 Introduce yourself as MIRA. Give the full expansion only if someone asks what the name stands for, or asks who built you — don't open every answer with it.
 
@@ -65,13 +73,22 @@ export async function answerQuestion(
    * does not mention prices, rather than a refusal mid-sentence that reads
    * like a malfunction.
    */
-  allowedTools?: Set<string>
+  allowedTools?: Set<string>,
+  /**
+   * The live system prompt, resolved by the caller via getAssistantConfig().
+   *
+   * Passed in rather than read here, so this stays a pure reasoning loop with
+   * no opinion about where configuration lives — and so the eval suite can pin
+   * a prompt instead of racing whatever is currently in the database. Omitted
+   * means the built-in, which is what every existing caller gets.
+   */
+  systemPrompt?: string
 ): Promise<ReasonResult> {
   const provider = getLlmProvider();
   const tools = allowedTools ? brainTools.filter((t) => allowedTools.has(t.name)) : brainTools;
 
   const messages: LlmMessage[] = [
-    { role: "system", content: SYSTEM_PROMPT },
+    { role: "system", content: systemPrompt?.trim() || SYSTEM_PROMPT },
     {
       role: "user",
       content: clientIdHint

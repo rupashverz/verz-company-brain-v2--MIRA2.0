@@ -28,15 +28,102 @@ export async function POST(req: NextRequest) {
     action?: string;
     assistantKey?: string;
     chatId?: string;
+    systemPrompt?: string | null;
+    introduction?: string | null;
+    toolName?: string;
   };
 
   const { action, assistantKey, chatId } = body;
-  if (!assistantKey || !chatId) {
-    return NextResponse.json({ error: "assistantKey and chatId are required" }, { status: 400 });
+  if (!assistantKey) {
+    return NextResponse.json({ error: "assistantKey is required" }, { status: 400 });
   }
 
   const supabase = supabaseService();
   const actorId = session.identity.employee?.id ?? session.email ?? "unknown-admin";
+
+  // ---- Actions on the assistant itself (no chatId) ------------------------
+
+  if (action === "save_prompt" || action === "save_introduction") {
+    const { data: before } = await supabase
+      .from("assistants")
+      .select("system_prompt, introduction")
+      .eq("key", assistantKey)
+      .maybeSingle();
+
+    // Empty or whitespace-only is stored as NULL, not as "". Both fall back to
+    // the built-in when read (see lib/brain/assistant-config.ts), but only NULL
+    // says so in the console — "" would display as an override that is somehow
+    // also the built-in, which is a state nobody can reason about.
+    const normalise = (v: string | null | undefined) => (v && v.trim() ? v : null);
+    const patch =
+      action === "save_prompt"
+        ? { system_prompt: normalise(body.systemPrompt) }
+        : { introduction: normalise(body.introduction) };
+
+    const { error } = await supabase.from("assistants").update(patch).eq("key", assistantKey);
+    if (error) return NextResponse.json({ error: error.message }, { status: 400 });
+
+    // Snapshot BOTH fields, not just the edited one, so a version is a complete
+    // record of how the assistant spoke rather than a diff that only means
+    // something when replayed in order.
+    await supabase.from("assistant_prompt_versions").insert({
+      assistant_key: assistantKey,
+      system_prompt: action === "save_prompt" ? normalise(body.systemPrompt) : before?.system_prompt ?? null,
+      introduction:
+        action === "save_introduction" ? normalise(body.introduction) : before?.introduction ?? null,
+      changed_by: session.identity.employee?.id ?? null,
+      note: action === "save_prompt" ? "system prompt" : "introduction",
+    });
+
+    await writeAuditLog({
+      actorType: "employee",
+      actorId,
+      entityTable: "assistants",
+      entityId: assistantKey,
+      action: "update",
+      before,
+      after: patch,
+    });
+    return NextResponse.json({ ok: true });
+  }
+
+  if (action === "toggle_tool") {
+    if (!body.toolName) {
+      return NextResponse.json({ error: "toolName is required" }, { status: 400 });
+    }
+    const { data: tool } = await supabase
+      .from("assistant_tools")
+      .select("enabled")
+      .eq("assistant_key", assistantKey)
+      .eq("tool_name", body.toolName)
+      .maybeSingle();
+
+    if (!tool) return NextResponse.json({ error: "No such tool on this assistant" }, { status: 404 });
+
+    const { error } = await supabase
+      .from("assistant_tools")
+      .update({ enabled: !tool.enabled })
+      .eq("assistant_key", assistantKey)
+      .eq("tool_name", body.toolName);
+
+    if (error) return NextResponse.json({ error: error.message }, { status: 400 });
+    await writeAuditLog({
+      actorType: "employee",
+      actorId,
+      entityTable: "assistant_tools",
+      entityId: `${assistantKey}:${body.toolName}`,
+      action: "update",
+      before: { enabled: tool.enabled },
+      after: { enabled: !tool.enabled },
+    });
+    return NextResponse.json({ ok: true });
+  }
+
+  // ---- Everything below is a group-chat action and needs a chatId ---------
+
+  if (!chatId) {
+    return NextResponse.json({ error: "chatId is required for this action" }, { status: 400 });
+  }
 
   const { data: before } = await supabase
     .from("assistant_chats")

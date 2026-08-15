@@ -1,7 +1,9 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { supabaseService } from "@/lib/supabase";
+import { getAssistantConfig } from "@/lib/brain/assistant-config";
 import { GroupsTable } from "./groups-table";
+import { ConfigEditor } from "./config-editor";
 
 export const dynamic = "force-dynamic";
 
@@ -56,6 +58,33 @@ export default async function AssistantPage({ params }: { params: { key: string 
     ? await supabase.from("employees").select("lark_open_id, full_name").in("lark_open_id", addedByIds)
     : { data: [] };
   const nameByOpenId = Object.fromEntries((adders ?? []).map((a) => [a.lark_open_id, a.full_name]));
+
+  // The prompt and introduction actually in force, and whether each is an
+  // override or the built-in — resolved by the same function the reasoner uses,
+  // so this screen cannot show something different from what MIRA is running.
+  const config = await getAssistantConfig(supabase, key);
+
+  const { data: versions } = await supabase
+    .from("assistant_prompt_versions")
+    .select("id, changed_at, changed_by, system_prompt, introduction")
+    .eq("assistant_key", key)
+    .order("changed_at", { ascending: false })
+    .limit(20);
+
+  const authorIds = [...new Set((versions ?? []).map((v) => v.changed_by).filter(Boolean))];
+  const { data: authors } = authorIds.length
+    ? await supabase.from("employees").select("id, full_name").in("id", authorIds)
+    : { data: [] };
+  const versionAuthors = Object.fromEntries((authors ?? []).map((a) => [a.id, a.full_name]));
+
+  // Read the DM policy where it actually lives, rather than describing what it
+  // is supposed to be. An env var that was never set would otherwise render as
+  // "restricted" on a screen while the bot answered everyone.
+  const dmAllowed = (process.env.MIRA_DM_ALLOWED_OPEN_IDS ?? "")
+    .split(",")
+    .map((s) => s.trim())
+    .filter(Boolean);
+  const dmPolicy = { mode: dmAllowed.length ? "allowlist" : "open", allowed: dmAllowed };
 
   const h2: React.CSSProperties = { fontSize: 16, marginTop: 40, marginBottom: 6 };
   const sub: React.CSSProperties = { color: "#666", fontSize: 13, marginTop: 0, maxWidth: 720, lineHeight: 1.6 };
@@ -151,31 +180,28 @@ export default async function AssistantPage({ params }: { params: { key: string 
         </tbody>
       </table>
 
-      {/* ---- Tools ---- */}
-      <h2 style={h2}>Tools</h2>
-      <p style={sub}>
-        Each tool is gated by a permission, and a permission belongs to a capability. That indirection is
-        what lets a new tool join an existing capability — every role that already has it picks the tool
-        up, and the <Link href="/admin/roles">Roles</Link> matrix does not need revisiting.
-      </p>
-      <table style={{ borderCollapse: "collapse", marginTop: 12 }}>
-        <tbody>
-          {(tools ?? []).map((t) => (
-            <tr key={t.tool_name}>
-              <td style={{ ...cell, paddingLeft: 0, fontFamily: "ui-monospace, monospace", fontSize: 12 }}>
-                {t.tool_name}
-              </td>
-              <td style={{ ...cell, color: "#666", fontSize: 12 }}>{t.permission_key}</td>
-              <td style={{ ...cell, color: t.enabled ? "#0a7" : "#999" }}>
-                {t.enabled ? "enabled" : "off"}
-              </td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
+      {/* ---- Prompt, introduction, tools, DM policy ---- */}
+      <ConfigEditor
+        assistantKey={key}
+        assistantName={assistant.name}
+        systemPrompt={config.systemPrompt}
+        introduction={config.introduction}
+        promptSource={config.promptSource}
+        introductionSource={config.introductionSource}
+        tools={tools ?? []}
+        versions={(versions ?? []).map((v) => ({
+          id: v.id,
+          changed_at: v.changed_at,
+          changed_by_name: versionAuthors[v.changed_by ?? ""] ?? null,
+          system_prompt: v.system_prompt,
+          introduction: v.introduction,
+        }))}
+        dmPolicy={dmPolicy}
+      />
 
-      <p style={{ marginTop: 28, fontSize: 12, color: "#888" }}>
-        Reachable by {(roles ?? []).length} role{(roles ?? []).length === 1 ? "" : "s"} · model profile{" "}
+      <p style={{ marginTop: 36, fontSize: 12, color: "#888" }}>
+        Reachable by {(roles ?? []).length} role{(roles ?? []).length === 1 ? "" : "s"} · see{" "}
+        <Link href="/admin/roles">Roles</Link> · model profile{" "}
         <code>{assistant.model_profile ?? "default"}</code>
         {assistant.spend_cap_usd ? ` · spend cap $${assistant.spend_cap_usd}` : ""}
       </p>
