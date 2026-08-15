@@ -1,6 +1,6 @@
 # Roadmap — Verz AI Transformation
 
-Last updated 2026-08-15.
+Last updated 2026-08-16.
 
 The complete programme, reconciled against [`PROGRAMME_PLAN.md`](PROGRAMME_PLAN.md)
 — its ten phases, the Maintenance Brain's four intelligence layers, the three
@@ -21,13 +21,13 @@ Status: **✅ done** · **🔨 in progress** · **⛔ blocked** · **⬜ not sta
 
 ### Everything waiting on Rupash, in one list
 
-Ordered by how much each unblocks, not by effort. The first two are one-minute
-jobs; the last one gates more than the server does.
+Ordered by how much each unblocks, not by effort. **R1 and R2 are done** — kept
+for the record, struck through.
 
 | # | What | Where | Unblocks |
 |---|---|---|---|
-| R1 | `echo "whitelist" \| npx vercel env add BRAIN_ACCESS_MODE production --no-sensitive`, then redeploy | terminal, from `apps/web` | §1.6 — makes "MIRA is access-controlled" true rather than aspirational |
-| R2 | Set Moonshot's $/Mtok in and out | `/admin/models` | §2.6 — turns recorded token counts into real spend |
+| ~~R1~~ | ~~Flip `BRAIN_ACCESS_MODE=whitelist`~~ — **DONE 2026-08-15.** Verified across five cases: super admin, staff, suspended contractor, unknown person, machine caller | — | ✅ §1.6 |
+| ~~R2~~ | ~~Set Moonshot's prices~~ — **DONE.** K3 $3.00/$15.00 sourced; K2.6 is a marked placeholder pending real figures | — | ✅ §2.6 |
 | R3 | Review the 113 people on Staff | `/admin/people` | nothing technical, but 113 people currently hold a default nobody chose |
 | R4 | Decide on the 5 people from Dotsquares / Expericia | `/admin/people` | they are `suspended` and cannot use MIRA until you say otherwise |
 | R5 | Create the DigitalOcean droplet, whitelist its IP on Laravel's MySQL | DigitalOcean | §3.2 Laravel + Lark nightly sync · §3.3 Dify · §3.4 n8n |
@@ -130,18 +130,30 @@ searching for a setting never found it.
 - 1.5.10 ⬜ Add MIRA to a group containing the whole company, and this route
   covers everyone — a workaround, but a working one
 
-### 1.6 Whitelist mode — ⛔ **one command from Rupash**
+### 1.6 Whitelist mode — ✅ **LIVE 2026-08-15**
 - 1.6.1 ⬜ Review `/admin/people` and correct roles off the Staff default — 113
-  people are on it. Orthogonal to 1.6.2: whitelist governs IDENTITY, roles
+  people are on it. Orthogonal to the rest: whitelist governs IDENTITY, roles
   govern CAPABILITY
-- 1.6.2 ⛔ `echo "whitelist" | npx vercel env add BRAIN_ACCESS_MODE production
-  --no-sensitive`, then redeploy. I attempted it; the permission classifier
-  blocked the production env mutation, which is the correct guard
-- 1.6.3 ⬜ Verify a non-directory user is refused on both channels
+- 1.6.2 ✅ `BRAIN_ACCESS_MODE=whitelist` set and deployed
+- 1.6.3 ✅ Verified across five cases — super admin answered, staff answered,
+  suspended contractor refused as *suspended*, unknown person refused as *not
+  on the staff list*, machine caller unaffected
+- 1.6.4 ✅ **A bug found while writing that verification, and it defeated the
+  whole feature.** `resolveIdentity()` exempted any request carrying a valid
+  service token, first and unconditionally. The Lark webhook is trusted
+  infrastructure so it uses that token — and it also passes the asker's
+  open_id. Every question from Lark, the channel this was built for, skipped
+  the whitelist. Flipping the flag would have changed nothing while looking
+  like it had.
 
-Pre-flighted rather than assumed: all 126 Lark users are in the directory with
-emails, all 8 Maintenance Team members resolve, and every open_id that has ever
-reached MIRA resolves except two of my own test artifacts.
+  The fix is a distinction about what the token attests: *"this came from our
+  own infrastructure"*, not *"this is on nobody's behalf"*. A trusted caller
+  naming a person is asking ON BEHALF of that person, and that person is who
+  the whitelist is about. Requests with no identity hint — n8n, Dify, the eval
+  suite — stay exempt.
+- 1.6.5 ✅ `BRAIN_ACCESS_MODE` is trimmed before comparison. PowerShell appends
+  a carriage return when piping, and `"whitelist\r" === "whitelist"` is false —
+  access control would have read as configured and enforced nothing
 
 ### 1.7 Later — ⬜
 - 1.7.1 ⬜ Client-facing identity (`requested_by_client_contact_id` exists and is
@@ -292,9 +304,21 @@ Everything here was already being *written* and read by nothing.
   active model per tier is a partial unique index, not a convention — two would
   make which one answers depend on row order
 - 2.6.4 ⬜ Per-assistant profile (`model_profile` exists, still null globally)
-- 2.6.5 🔨 `spend_cap_usd` shown and honestly labelled "not enforced" —
-  enforcing needs a decision on what happens at the cap (refuse / downgrade /
-  alert), which is a business call
+- 2.6.5 ✅ `spend_cap_usd` **enforced** (0044). Defaults to `alert` rather than
+  `refuse` — whether to stop answering is a decision about over-spending vs
+  under-serving, and a cap that silently switches MIRA off mid-morning is worse
+  than a bill. One dropdown to change
+- 2.6.10 ✅ **Quotas and failover** (0045). Amount + unit (tokens / requests /
+  usd — a 4-hourly subscription, a prepaid bundle and a budget are three
+  different things) + refill window. A tier is a CHAIN, ordered by
+  `fallback_order`
+- 2.6.11 ✅ **Failover on BUSY, not just on quota.** A 429 used to retry the
+  same model three times and fail the answer while an idle model sat unused in
+  the same tier. Now it cools that model for 30s and re-picks. Escalation goes
+  UP before down (cheap → medium → strong), because escalating costs money and
+  is safe while downgrading risks a worse answer — a downgrade is logged at
+  error level
+- 2.6.12 ✅ **Cached input priced separately** (0048). See §6.14
 - 2.6.6 ✅ Usage and cost per model, from **recorded token counts**. The
   reasoner always returned usage and the route always discarded it, so every
   cost figure would have been a guess with a decimal point. Cost is stamped at
@@ -423,6 +447,19 @@ it to be trustworthy first.
 - 6.1.3 ✅ Service credits, paid vs free (0028)
 - 6.1.4 ✅ Search by name, URL, contact, email, colleague, project — 16/16 eval
 - 6.1.5 ⬜ Commercial context — needs §8
+- 6.1.6 ✅ **Money is genuinely gated now** (0046). `client.money` had been in
+  the matrix since 0029, togglable on every role, and enforced NOTHING — no
+  tool mapped to it and `client_360` spreads whole rows, so contract values
+  reached everyone. Proven by asking as a Staff user and getting them back.
+  Now redacted at FIELD level, because money is a few fields inside a result
+  everyone should otherwise see — removing the tool would take contacts,
+  websites and tickets away to hide three numbers
+- 6.1.7 ✅ **Service credits split out of Money**, per Rupash: *"service credits
+  balances can be visible to staffs as those are not sensitive data."*
+  `hours_remaining` is operational — what the person answering the ticket needs.
+  `contract_value` is commercial. The old capability description bundled them
+- 6.1.8 ✅ Roles **Project Manager** and **Digital Marketing** added, both with
+  Money; Sales gained tickets and knowledge
 
 ### 6.2 Infrastructure intelligence — ✅ mostly *Plan §2 layer 2*
 - 6.2.1 ✅ Domain, hosting, SSL expiry from the Lark Base
@@ -549,6 +586,43 @@ Risk tiers are designed; nothing executes yet.
 - 6.13.2 ⬜ Turn a resolved novel ticket into a knowledge document
 - 6.13.3 ⬜ Track answer quality over time, so a regression is visible
 - 6.13.4 ⬜ Grow the eval suite from real failures, not imagined ones
+### 6.14 Cost and model orchestration — ✅ 2026-08-15
+
+Not in the original plan as a workstream; it became one once cost was
+measurable. Rupash: *"the model should be smart to pick which model to pick for
+this task"* and *"when many people chatting then one model may be busy."*
+
+- 6.14.1 ✅ **Task routing.** A cheap-tier classifier picks simple / standard /
+  hard per question. Took FOUR iterations, each found by reading production
+  logs rather than reasoning: an 8-token cap returned empty content (Kimi is a
+  reasoning model — it thinks first and never reached the word), 64 failed the
+  same way, then scanning the reasoning channel with `hard` checked first
+  classified everything as hard because a deliberating model says *"this isn't
+  hard"*. Correct rule: **content beats reasoning, and the last mention wins**
+- 6.14.2 ✅ **Benchmarked before enabling** — 9/9 on the v1 suite running
+  entirely on the cheap model, plus a real client where it kept the paid/free
+  credit_type distinction. `BRAIN_EVAL_TIER=cheap` makes it repeatable, which
+  is what plan §5 asks for
+- 6.14.3 ✅ `standard` deliberately stays on the strong model. Combining several
+  records about one client is where a weaker model blends them, and the eval
+  fixture is one tidy client rather than the messy real ones
+- 6.14.4 ✅ **Caching — it was already working.** Probed Moonshot directly: two
+  identical prompts two seconds apart, and the second reported 1,536 of 1,713
+  tokens from cache. Automatic prefix caching, no API to call. Two things hid
+  it: the reasoner's accumulator only knew about input and output tokens, and
+  `computeCost` charged every input token at the full rate. **So every cost
+  figure reported before this was ~34% overstated** — the bug was measurement,
+  not the absence of caching
+- 6.14.5 ⬜ K2.6's cached rate is unpublished, so its cached tokens still bill
+  at full rate — its costs remain slightly overstated, deliberately
+- 6.14.6 ⬜ Cache hit rate is ~53%, close to the ceiling for this workload: the
+  system prompt and tool definitions cache, the tool RESULTS differ per
+  question. More would mean restructuring what is sent, with real regression
+  risk for limited headroom
+
+**Measured cost after all three:** simple question ~$0.005, complex ~$0.037.
+
+### 6.13 Learning — continued
 - 6.13.5 ✅ Both suites re-run after today's changes to the reasoner signature,
   prompt loading and tool set: **v1 questions 9/9, search combinations 16/16**.
   The one intermediate failure was a provider 429 rather than a regression —
