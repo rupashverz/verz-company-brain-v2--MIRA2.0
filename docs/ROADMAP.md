@@ -34,6 +34,8 @@ jobs; the last one gates more than the server does.
 | R6 | Four data decisions — 127 flagged records, 38 held merges, the bundle split, 4 sister-company families | say the word, scripts are written | §4 — the last of the data-quality backlog |
 | R7 | Write the SOPs | `/admin/knowledge` | §5, and most of §6 — **the largest gap in what MIRA can do** |
 | R8 | Define escalation rules, what the AI may do, what is authoritative, and what a good answer looks like | a document | **§6.5 onward — everything autonomous.** Gates more than R5 does |
+| R9 | Is `23.106.x.x` / `23.108.x.x` Verz's own hosting? If so, get our checks allowed | one question to the host | §6.2.7 — until then the sweep must hedge on every "no response" instead of reporting outages |
+| R10 | Policy for domains that no longer resolve: auto-expire after N checks, flag, or leave | a decision | §4 — MIRA currently quotes renewal dates for domains that do not exist, and every portfolio count is inflated by them |
 
 R7 and R8 are the two that matter most and the two nobody can do for you. The
 plan says so directly (§10): the technical build is half the project.
@@ -417,12 +419,25 @@ it to be trustworthy first.
   can catch it. Proven live: MIRA read pohmeng.com's real certificate and
   flagged, unprompted, that the hosting record said expired while the site was
   up
-- 6.2.7 ✅ **Whole-book reconciliation** — `scripts/check-live-vs-records.mjs`.
-  On a 60-domain sample: 5 sites down while recorded Active, 8 live while
-  recorded expired, 2 certificates years out of date. Reported separately
-  because they are not equally urgent
-- 6.2.8 ⬜ Run the reconciliation nightly and alert on the down-but-active set
-  (needs §3.1, or a GitHub Action)
+- 6.2.7 ✅ **Whole-book reconciliation** — `scripts/check-live-vs-records.mjs`,
+  all 2,179 domains. **It gave a wrong answer three times and each was caught
+  by hand-checking a sample before repeating the number**:
+  1. 179 "down" — expired certificates make `fetch` throw, so live sites with
+     bad certs were filed as outages, and one 429 was the sweep rate-limiting
+     itself
+  2. 509 "down", 229 with live contracts — only 55 of a 120-sample resolved
+     at all
+  3. those 55 — 28 sat on `23.106.x.x`, a block appearing nowhere among sites
+     that answered fine
+
+  Now split into `down_no_dns` (solid) and `down_no_response` (weak, may be us
+  being firewalled), because a probe failing is evidence about the probe as
+  much as about the target. **No headline outage count is published, on
+  purpose** — a number that sends someone chasing ghosts is worse than none.
+  See R9
+- 6.2.8 ⬜ Run the reconciliation nightly and alert on `no_dns` only (needs
+  §3.1 or a GitHub Action). Alerting on `no_response` before R9 is answered
+  would train everyone to ignore the alert
 
 ### 6.3 Ticket intelligence — 🔨 *Plan §2 layer 3*
 - 6.3.1 ✅ 30,000 tickets, resolved to clients
