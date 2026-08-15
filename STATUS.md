@@ -1,10 +1,49 @@
 # Where things stand — plain-language status
 
-Last updated: 2026-08-15 (end of day).
+Last updated: 2026-08-16.
 
 Quick-read version. Technical detail is in [`CLAUDE.md`](CLAUDE.md), the
 milestone checklist in [`ROADMAP.md`](ROADMAP.md), and the rules the sync
 follows in [`apps/web/scripts/merge-rules.mjs`](apps/web/scripts/merge-rules.mjs).
+
+---
+
+## Where things stand, 16 August
+
+**Access control is on.** Only people in your Lark directory can use MIRA.
+Verified five ways: you, a staff member, a suspended contractor, a stranger, and
+a machine caller — each got the right answer. Everyone in Lark syncs in
+automatically as Staff, so it is opt-out rather than opt-in.
+
+**Roles now actually restrict something.** I had told you Staff could not see
+contract values. That was false — the Money permission existed in the console
+and enforced nothing. It does now, and per your instruction service-credit
+hours are *not* restricted (operational, everyone needs them) while contract
+values and prices are. Project Manager and Digital Marketing roles added, both
+with Money.
+
+**MIRA picks its own model.** Simple lookups go to the cheap one, complex
+questions to the strong one, automatically. And if a model is busy because
+several people are asking at once, it switches to another rather than queueing
+or failing.
+
+**What it actually costs**, measured rather than estimated:
+
+| | |
+|---|---|
+| Simple question | about **half a cent** |
+| Complex question | about **4 cents** |
+
+Both are lower than what I told you earlier today, and the reason is worth
+knowing: caching was already working and I was not counting it, so every figure
+I quoted was roughly a third too high. Corrected.
+
+**Seven admin screens**, all live: Overview, Assistants, People, Roles,
+Knowledge, Models, Platform — plus a searchable audit log.
+
+**A runaway loop cannot run up a bill.** Sixty questions an hour per person, and
+a daily spend cap that logs loudly by default rather than switching MIRA off —
+whether it should stop instead is your call, and it is one dropdown.
 
 ---
 
@@ -267,7 +306,10 @@ Result: **zero automatic merges remain.** Everything left needs a human.
 
 ## Waiting on you
 
-**A. Two one-minute jobs, both fully prepared.**
+**A. Both one-minute jobs are DONE.** Whitelist mode is live and Moonshot's
+prices are in. Kept below for the record.
+
+**~~Previously:~~**
 
 *Turn on whitelist mode.* Everything is done and pre-flight checked; I tried to
 set it and the permission guard stopped me, correctly — it changes production.

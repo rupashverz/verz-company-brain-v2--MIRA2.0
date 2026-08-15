@@ -100,18 +100,67 @@ default `blocked`; the join event refuses an unauthorised adder and leaves,
 and the answering path re-checks every message because the bot can be added
 while this endpoint is down. Managed at `/admin/assistants/[key]`.
 
-**But `BRAIN_ACCESS_MODE` is still `allow_all`, and the blocker is the Lark
-contacts DATA RANGE, which is not the same thing as the contact scopes.**
-MIRA holds all three contact scopes on an approved version and
-`/contact/v3/scopes` returns ONE user — the default range is the app owner
-alone. That makes both halves of the directory sync silent no-ops rather than
-errors: the nightly job enumerates one person and reports success, and
-`contact.user.*` events fire only inside the range. Set it in the Developer
-Console under Development Configuration → Permissions & Scopes → the Contacts
-permission scope block → Configure → All employees, and **set it BEFORE
-releasing a version** — it is snapshotted at release like scopes and events,
-so setting it afterwards does nothing. `npm run lark:doctor` check 6 reports
-it. Until that is done, whitelist mode would lock out everyone but Rupash.
+**`BRAIN_ACCESS_MODE=whitelist` IS LIVE as of 2026-08-15.** 126 people synced
+from Lark, all with emails. Verified five ways: super admin answered, staff
+answered, suspended contractor refused as *suspended*, unknown person refused
+as *not on the staff list*, machine caller unaffected.
+
+**The bug that nearly made it meaningless, because it will recur in spirit:**
+`resolveIdentity()` exempted any request carrying a valid service token, first
+and unconditionally. The Lark webhook is trusted infrastructure so it uses that
+token — and it also passes the asker's open_id. Every Lark question therefore
+skipped the whitelist entirely, and flipping the flag would have changed
+nothing while looking like it had. A service token attests *"this came from our
+own infrastructure"*, NOT *"this is on nobody's behalf"*. When a trusted caller
+names a person, it is asking on behalf of that person, and that person is who
+the check is about. The exemption now requires no identity hint.
+
+**`BRAIN_ACCESS_MODE` is trimmed before comparison** — PowerShell appends a
+carriage return when piping, and `"whitelist\r" === "whitelist"` is false.
+
+## MONEY IS A REAL CAPABILITY NOW — it was decorative for two days
+
+`client.money` sat in the matrix since 0029, togglable on every role, described
+as gating commercial data, and **gated nothing**: no tool mapped to it, and
+`client_360` spreads whole database rows. Proven by asking as a Staff user and
+getting contract values back.
+
+Fixed in 0046 by FIELD-level redaction (`lib/brain/redact.ts`), not tool
+filtering. Tool-level gating works when a capability maps onto a whole tool;
+money is a few fields inside a result everyone should otherwise see, so removing
+the tool would take contacts, websites and tickets away to hide three numbers.
+
+**Service credits are deliberately NOT restricted.** Rupash: *"service credits
+balances can be visible to staffs as those are not sensitive data."*
+`hours_remaining` is operational — what the person answering the ticket needs.
+`contract_value` is commercial. The original capability description bundled
+them, which is why they needed separating rather than hiding together.
+
+Roles now include **Project Manager** and **Digital Marketing**, both with
+Money. All editable at `/admin/roles`.
+
+## MODEL ORCHESTRATION — routing, failover, caching (2026-08-15)
+
+- **Routing.** A cheap-tier classifier picks simple/standard/hard. `simple` →
+  cheap model, benchmarked at 9/9 on the v1 suite before being enabled.
+  `standard` stays on the strong model deliberately — combining several records
+  about one client is where a weaker model blends them.
+- **Failover on BUSY.** A 429 cools that model for 30s and re-picks rather than
+  retrying the same one. Escalation goes UP before down; a downgrade is logged
+  at error level because it risks a worse answer.
+- **Caching was already working.** Moonshot does automatic prefix caching — a
+  direct probe showed 1,536 of 1,713 tokens served from cache on a repeat call.
+  The bug was that the reasoner's accumulator only carried input and output
+  tokens and `computeCost` charged everything at full rate, so **every cost
+  figure before 0048 was ~34% overstated**.
+- **Measured cost:** simple question ~$0.005, complex ~$0.037.
+
+**IF YOU CHANGE THE CLASSIFIER, remember Kimi is a REASONING model.** It thinks
+before answering, in a separate channel. A tight `maxTokens` truncates it
+mid-thought and returns EMPTY content — 8 and 64 both did, and the router
+silently fell back to medium on every request. And when reading the reasoning
+channel: **content beats reasoning, and the last mention wins**, because a
+deliberating model says *"this isn't hard"* while concluding the opposite.
 
 ## THE LARK TENANT IS NOT JUST VERZ DESIGN — a standing sync rule
 

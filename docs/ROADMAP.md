@@ -40,16 +40,19 @@ for the record, struck through.
 R7 and R8 are the two that matter most and the two nobody can do for you. The
 plan says so directly (§10): the technical build is half the project.
 
-**Nothing else is blocked.** Everything not in this table is mine.
-| §3.2 Laravel + Lark nightly sync | Droplet (Laravel MySQL whitelists IPs) | Rupash, Monday |
-| §3.3 Dify · §3.4 n8n | Droplet | Rupash, Monday |
-| §4 Four data decisions | Rupash's judgement — guessing fuses real companies | Rupash, Monday |
-| §5 MIRA answering from SOPs | Someone writing the SOPs | Rupash |
-| §6.5+ Everything autonomous | §5 knowledge + the SOP/escalation rules | Rupash |
-| §7 Freshdesk AI | §6.5 classification | — |
-| §9 The other Brains | Maintenance proven first, deliberately | — |
+### What each blocked item holds up
 
-Everything not listed is mine and unblocked.
+| Blocked | Waiting on |
+|---|---|
+| §3.2 Laravel + Lark nightly sync | R5 — Laravel's MySQL whitelists IPs, so this needs a stable one |
+| §3.3 Dify · §3.4 n8n | R5 |
+| §4 Data quality | R6, R10 |
+| §5 MIRA answering from SOPs | R7 |
+| §6.5+ Everything autonomous | R7 knowledge **and** R8 rules |
+| §7 Freshdesk AI | §6.5 classification |
+| §9 Web / Sales / Digital Marketing Brains | Maintenance proven first, deliberately |
+
+**Nothing else is blocked.** Everything not in these two tables is mine.
 
 ---
 
