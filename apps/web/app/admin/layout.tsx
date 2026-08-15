@@ -27,6 +27,7 @@ const NAV = [
   { href: "/admin/assistants/mira", label: "MIRA" },
   { href: "/admin/people", label: "People" },
   { href: "/admin/roles", label: "Roles" },
+  { href: "/admin/platform", label: "Platform" },
 ];
 
 export default async function AdminLayout({ children }: { children: React.ReactNode }) {
