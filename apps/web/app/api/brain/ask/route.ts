@@ -5,6 +5,7 @@ import { isIdentityQuestion } from "@/lib/brain/introduction";
 import { getAssistantConfig } from "@/lib/brain/assistant-config";
 import { computeCost } from "@/lib/brain/cost";
 import { checkLimits } from "@/lib/brain/limits";
+import { routeQuestion } from "@/lib/brain/router";
 import type { LlmUsage } from "@/lib/brain/llm/types";
 import { resolveIdentity, allowedToolNames, touchEmployee } from "@/lib/brain/access";
 import { hasValidServiceToken } from "@/lib/auth";
@@ -44,6 +45,8 @@ interface AskRequestBody {
   /** Lark open_id of the asker, when the question came from Lark chat. */
   employeeExternalId?: string;
   clientId?: string; // optional hint if the asker already has a client in context
+  /** Force a model tier. SERVICE CALLERS ONLY — for the §5 benchmark. */
+  tier?: "cheap" | "medium" | "strong";
 }
 
 export async function POST(req: NextRequest) {
@@ -119,6 +122,9 @@ export async function POST(req: NextRequest) {
   // reports tokens. Left undefined rather than zeroed: zero is a claim that a
   // call consumed nothing, which is a different statement from "not measured".
   let usage: LlmUsage | undefined;
+  // What the router decided, so a downgrade is visible in the log rather than
+  // something to infer from which model happened to answer.
+  let routingLabel: string | null = null;
 
   // "Who are you?" is answered from a fixed script, not by the model.
   //
@@ -192,6 +198,33 @@ export async function POST(req: NextRequest) {
         ? undefined
         : await allowedToolNames(supabase, "mira", identity);
       const { systemPrompt } = await getAssistantConfig(supabase, "mira");
+
+      // Which tier should answer this? Off by default until the eval suite
+      // shows the cheap tier can run the tool loop — see migration 0047.
+      const { data: routingCfg } = await supabase
+        .from("assistants")
+        .select("model_routing")
+        .eq("key", "mira")
+        .maybeSingle();
+      const routed = await routeQuestion(body.question, Boolean(routingCfg?.model_routing));
+      if (routed.fallbackReason) {
+        console.warn(`[brain/ask] routing fell back to medium — ${routed.fallbackReason}`);
+      }
+
+      // A caller may FORCE a tier, and only a machine caller may do it.
+      //
+      // This exists for the benchmark the programme plan asks for in §5 —
+      // "model routing benchmarked against real Verz tickets". Deciding whether
+      // the cheap tier can run the tool loop requires actually running the
+      // suite on it, and there was no way to ask for that.
+      //
+      // Service-caller only, because letting anyone pick their own model turns
+      // a cost control into a suggestion.
+      const forced = identity.isServiceCaller ? body.tier : undefined;
+      const tier = forced && ["cheap", "medium", "strong"].includes(forced) ? forced : routed.tier;
+      routingLabel = forced ? `forced:${forced}` : routed.label;
+      console.log(`[brain/ask] tier=${tier} (${routingLabel})`);
+
       const result = await answerQuestion(
         supabase,
         body.question,
@@ -199,7 +232,8 @@ export async function POST(req: NextRequest) {
         tools,
         systemPrompt,
         // Undefined for service callers, so nothing changes for n8n or Dify.
-        identity.isServiceCaller ? undefined : identity.capabilities
+        identity.isServiceCaller ? undefined : identity.capabilities,
+        tier
       );
       answer = result.answer;
       modelUsed = result.model;

@@ -92,7 +92,16 @@ export async function answerQuestion(
    * to be enforced inside the result — hiding the tool entirely to conceal a
    * contract value would take contacts, websites and ticket history with it.
    */
-  capabilities?: Set<string>
+  capabilities?: Set<string>,
+  /**
+   * Which tier answers this question, from lib/brain/router.ts.
+   *
+   * Decided by the caller and fixed for the whole loop, not re-decided per
+   * round. Switching model mid-conversation would mean a second model
+   * inheriting the first one's tool calls and partial reasoning, which is a
+   * different and worse behaviour than either model on its own.
+   */
+  tier: "cheap" | "medium" | "strong" = "medium"
 ): Promise<ReasonResult> {
   const provider = getLlmProvider();
   const tools = allowedTools ? brainTools.filter((t) => allowedTools.has(t.name)) : brainTools;
@@ -107,11 +116,11 @@ export async function answerQuestion(
     },
   ];
 
-  let lastModel = provider.modelFor("medium");
+  let lastModel = provider.modelFor(tier);
   const totalUsage: LlmUsage = { inputTokens: 0, outputTokens: 0 };
 
   for (let round = 0; round < MAX_TOOL_ROUNDS; round++) {
-    const response = await provider.chat({ messages, tools, tier: "medium" });
+    const response = await provider.chat({ messages, tools, tier });
     lastModel = response.model;
     totalUsage.inputTokens += response.usage.inputTokens;
     totalUsage.outputTokens += response.usage.outputTokens;
