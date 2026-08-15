@@ -1,0 +1,241 @@
+#!/usr/bin/env node
+/**
+ * Ingest a Lark Wiki tree into `knowledge_documents`.
+ *
+ * This is the answer to R7 — the largest gap in what MIRA can do. The retrieval
+ * endpoint, the ranking and the Dify wiring have all been finished for a day
+ * and have been searching ONE fixture document, so almost every "how do we
+ * handle X" question has had nothing to answer from.
+ *
+ *   node scripts/sync-lark-wiki.mjs --dry-run
+ *   node scripts/sync-lark-wiki.mjs
+ *   node scripts/sync-lark-wiki.mjs --root <wiki-url>   # ingest something else
+ *
+ * WHY WE COPY RATHER THAN QUERY LARK PER QUESTION. The same reasoning that
+ * keeps Dify pointed at our Postgres: the SOPs are Verz's, the retrieval has to
+ * be ranked and fast, and a question should not fail because Lark is slow or an
+ * OAuth token expired. Fourteen documents is kilobytes. Freshness is handled by
+ * re-running this, not by making every answer depend on a third party.
+ *
+ * IDENTITY IS THE WIKI NODE TOKEN, NOT THE TITLE. A node token survives edits
+ * and renames; a title does not. Migration 0052 makes (source, source_url)
+ * unique so a re-run updates rather than duplicating — without it, re-ingesting
+ * would return the same SOP three times and the answers would stay *right*
+ * while quietly getting worse.
+ *
+ * USER IDENTITY, DELIBERATELY. This runs under Rupash's own lark-cli OAuth.
+ * MIRA's bot identity has no Wiki scopes and should never need any: the SOPs
+ * land in our database once, and MIRA answers from there.
+ */
+import { execFileSync } from "node:child_process";
+import { readFileSync, writeFileSync } from "node:fs";
+import { createClient } from "@supabase/supabase-js";
+import { writeAuditLog } from "./audit-log.mjs";
+
+function loadEnvLocal() {
+  const env = { ...process.env };
+  try {
+    for (const line of readFileSync(new URL("../.env.local", import.meta.url), "utf8").split("\n")) {
+      const m = line.match(/^([A-Z0-9_]+)=(.*)$/);
+      if (m && !env[m[1]]) env[m[1]] = m[2].trim();
+    }
+  } catch {
+    /* CI */
+  }
+  return env;
+}
+const env = loadEnvLocal();
+
+const argv = process.argv.slice(2);
+const DRY = argv.includes("--dry-run");
+const rootArg = argv.indexOf("--root");
+
+/**
+ * What to ingest. Exactly what Rupash pointed at, no more:
+ * "Please use Lark CLI and you can get all the SOP from here ... this is LARK
+ *  Wiki and has many pages under this Lark WIKI Maintenance so read all as
+ *  these are the SOPs."
+ *
+ * Deliberately NOT the whole tenant. The Maintenance Team space also holds
+ * "Work In Progress" and a node literally called "Ignore"; ingesting those
+ * would have MIRA quote drafts as policy. Adding a root is a one-line change
+ * here, which is the right amount of friction for a decision about what counts
+ * as authoritative.
+ */
+const ROOTS =
+  rootArg !== -1
+    ? [{ url: argv[rootArg + 1], docType: "sop" }]
+    : [
+        {
+          url: "https://verzdesign.sg.larksuite.com/wiki/L4hCwcrXWiO4lGkNnnSlIh5EgP8",
+          docType: "sop",
+          label: "Support Team Knowledge Base",
+        },
+      ];
+
+const supabase = createClient(env.NEXT_PUBLIC_SUPABASE_URL, env.SUPABASE_SERVICE_ROLE_KEY, {
+  auth: { persistSession: false },
+  global: { fetch: (url, init) => fetch(url, { ...init, cache: "no-store" }) },
+});
+
+function cli(args) {
+  const out = execFileSync("npx", ["@larksuite/cli@latest", ...args], {
+    encoding: "utf8",
+    shell: true,
+    maxBuffer: 64 * 1024 * 1024,
+  });
+  const start = out.indexOf("{");
+  if (start === -1) throw new Error(`no JSON in output: ${out.slice(0, 200)}`);
+  const parsed = JSON.parse(out.slice(start));
+  if (!parsed.ok) throw new Error(JSON.stringify(parsed.error ?? parsed).slice(0, 300));
+  return parsed.data;
+}
+
+/** Collect every node under a root, depth-first, carrying the path for context. */
+function collect(node, trail, acc) {
+  const path = [...trail, node.title];
+  acc.push({ ...node, path });
+  if (node.has_child) {
+    const page = cli([
+      "wiki", "+node-list",
+      "--space-id", node.space_id,
+      "--parent-node-token", node.node_token,
+      "--page-all", "--page-limit", "0",
+    ]);
+    for (const child of page.nodes ?? []) collect(child, path, acc);
+  }
+  return acc;
+}
+
+/**
+ * Markdown, not the XML block structure. What lands here becomes the `content`
+ * a lexical search ranks and a model reads; DocxXML would put tag noise into
+ * both. `--detail simple` drops styles and edit metadata for the same reason.
+ */
+function fetchDoc(objToken) {
+  const data = cli([
+    "docs", "+fetch",
+    "--doc", objToken,
+    "--doc-format", "markdown",
+    "--detail", "simple",
+  ]);
+
+  // The payload is {document: {content: "..."}}. A first version fell through
+  // to JSON.stringify(data) and stored every SOP as an escaped JSON envelope —
+  // "{\"document\":{\"content\":\"<title>...\\n\\n# A. Renewal..." — which the
+  // lexical ranker would have scored against literal backslash-n, and which
+  // reads to the model as a blob rather than a procedure. Caught by printing
+  // the dry run rather than trusting the character count, which looked fine.
+  const raw =
+    typeof data === "string"
+      ? data
+      : data.document?.content ?? data.content ?? data.text ?? null;
+  if (raw == null) throw new Error(`unexpected fetch shape: ${JSON.stringify(data).slice(0, 160)}`);
+
+  // The markdown export leaves a few DocxXML fragments behind. `<title>` is
+  // pure duplication — the title is already a column — and `<callout>` wraps
+  // the emphasis Lark renders as a coloured box. Unwrapped rather than
+  // deleted: a Golden Rule inside a callout is exactly the sentence that
+  // matters most, and dropping the contents would lose it.
+  return String(raw)
+    .replace(/<title>[\s\S]*?<\/title>\s*/i, "")
+    .replace(/<callout[^>]*>\s*/gi, "> ")
+    .replace(/<\/callout>\s*/gi, "\n")
+    .trim();
+}
+
+async function main() {
+  const seen = [];
+  for (const root of ROOTS) {
+    console.log(`\nWalking ${root.label ?? root.url}`);
+    const rootNode = cli(["wiki", "+node-get", "--node-token", root.url]);
+    const nodes = collect(rootNode, [], []);
+    const docs = nodes.filter((n) => n.obj_type === "docx");
+    const skipped = nodes.filter((n) => n.obj_type !== "docx");
+    console.log(`  ${docs.length} document(s)` + (skipped.length ? `, skipping ${skipped.length} non-document object(s): ${skipped.map((s) => `${s.title} [${s.obj_type}]`).join(", ")}` : ""));
+
+    for (const n of docs) {
+      let content;
+      try {
+        content = fetchDoc(n.obj_token);
+      } catch (e) {
+        console.log(`  SKIP  ${n.title} — ${String(e).slice(0, 120)}`);
+        continue;
+      }
+      // The breadcrumb goes into the body, not just the title. "Renewal /
+      // Invoice SOP" means little on its own; "Support Team Knowledge Base >
+      // SOP > Renewal / Invoice SOP" tells the reader — and the ranker — what
+      // kind of document it is.
+      const trail = n.path.slice(0, -1).join(" > ");
+
+      // A SUPERSEDED DOCUMENT MUST NOT BE QUOTABLE AS CURRENT.
+      //
+      // The tree holds "(OLD) Service Level Agreement" filed as a child of
+      // "(NEW) Service Level Agreement". Both are real and both rank on the
+      // same words, so a question about SLA terms could be answered from the
+      // one Verz has replaced — and the answer would look completely normal.
+      //
+      // Not skipped, because "what did the old SLA say" is a legitimate
+      // question and deleting the answer is not a kindness. Marked instead, in
+      // the first line of the body where the model cannot miss it, and in a tag
+      // so it is filterable later.
+      const superseded = /^\(old\)/i.test(n.title.trim());
+      const warning = superseded
+        ? "**SUPERSEDED — this is the OLD version and must not be quoted as current Verz policy. " +
+          `The current version is "${(n.path[n.path.length - 2] ?? "").trim()}".**\n\n`
+        : "";
+
+      const body = `${warning}${trail ? `_${trail}_\n\n` : ""}${content}`;
+      seen.push({
+        doc_type: root.docType,
+        title: n.title.trim(),
+        source: "lark_wiki",
+        source_url: n.node_token,
+        content: body,
+        tags: [...n.path.slice(0, -1).map((p) => p.trim()).filter(Boolean), ...(superseded ? ["superseded"] : [])],
+      });
+      console.log(`  ${String(body.length).padStart(6)} chars  ${n.path.join(" > ")}`);
+    }
+  }
+
+  if (!seen.length) {
+    console.log("\nNothing to ingest.");
+    return;
+  }
+
+  const totalChars = seen.reduce((n, d) => n + d.content.length, 0);
+  console.log(`\n${seen.length} document(s), ${(totalChars / 1024).toFixed(1)} KB total`);
+
+  if (DRY) {
+    writeFileSync(new URL("../lark-wiki-preview.json", import.meta.url), JSON.stringify(seen, null, 1));
+    console.log("Dry run — nothing written. Preview in apps/web/lark-wiki-preview.json");
+    return;
+  }
+
+  const { error } = await supabase
+    .from("knowledge_documents")
+    .upsert(
+      seen.map((d) => ({ ...d, source_synced_at: new Date().toISOString(), updated_at: new Date().toISOString() })),
+      { onConflict: "source,source_url" }
+    );
+  if (error) throw new Error(`upsert failed: ${error.message}`);
+
+  const { count } = await supabase
+    .from("knowledge_documents")
+    .select("id", { count: "exact", head: true });
+  console.log(`Written. knowledge_documents now holds ${count} document(s).`);
+
+  await writeAuditLog(supabase, {
+    actorType: "system",
+    actorId: "sync-lark-wiki",
+    entityTable: "knowledge_documents",
+    entityId: "lark_wiki",
+    action: "update",
+    after: { documents: seen.length, chars: totalChars },
+  });
+}
+
+main().catch((err) => {
+  console.error("SYNC FAILED:", err.message ?? err);
+  process.exit(1);
+});
