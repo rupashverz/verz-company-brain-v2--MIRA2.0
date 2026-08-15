@@ -54,7 +54,17 @@ export interface BrainIdentity {
  * looks right, not a deploy.
  */
 function accessMode(): "allow_all" | "whitelist" {
-  return process.env.BRAIN_ACCESS_MODE === "whitelist" ? "whitelist" : "allow_all";
+  // Trimmed and lowercased before comparing, because the value is typed into a
+  // console or piped into `vercel env add` from a Windows shell — and PowerShell
+  // appends a carriage return when it pipes. `"whitelist\r" === "whitelist"` is
+  // false, so an exact match would have left access control silently OFF while
+  // the variable looked correctly set in every listing.
+  //
+  // That failure mode is the worst available one here: it reads as configured,
+  // reports as configured, and enforces nothing.
+  return (process.env.BRAIN_ACCESS_MODE ?? "").trim().toLowerCase() === "whitelist"
+    ? "whitelist"
+    : "allow_all";
 }
 
 const ALL_CAPABILITIES: Capability[] = [
