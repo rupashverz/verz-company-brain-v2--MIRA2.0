@@ -268,8 +268,9 @@ export default async function PlatformPage() {
       {/* ---- Audit ---- */}
       <h2 style={h2}>Audit log</h2>
       <p style={sub}>
-        Every write anything made — syncs, role changes, group approvals, prompt edits. Written since the
-        first migration and, until this page, read by nothing.
+        Every write anything made — syncs, role changes, group approvals, prompt edits, model and
+        knowledge changes. The twenty most recent are below;{" "}
+        <Link href="/admin/platform/audit">the full log is filterable by table, person and action</Link>.
       </p>
       <table style={{ borderCollapse: "collapse", marginTop: 12, width: "100%", maxWidth: 980 }}>
         <thead>
