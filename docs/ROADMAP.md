@@ -28,14 +28,14 @@ for the record, struck through.
 |---|---|---|---|
 | ~~R1~~ | ~~Flip `BRAIN_ACCESS_MODE=whitelist`~~ — **DONE 2026-08-15.** Verified across five cases: super admin, staff, suspended contractor, unknown person, machine caller | — | ✅ §1.6 |
 | ~~R2~~ | ~~Set Moonshot's prices~~ — **DONE.** K3 $3.00/$15.00 sourced; K2.6 is a marked placeholder pending real figures | — | ✅ §2.6 |
-| R3 | Review the 113 people on Staff | `/admin/people` | nothing technical, but 113 people currently hold a default nobody chose |
-| R4 | Decide on the 5 people from Dotsquares / Expericia | `/admin/people` | they are `suspended` and cannot use MIRA until you say otherwise |
+| ~~R3~~ | ~~Review the 113 people on Staff~~ — **DONE 2026-08-16.** Rupash: *"Seems okay"*. Staff stays the default | — | ✅ |
+| ~~R4~~ | ~~Decide on the 5 people from Dotsquares / Expericia~~ — **DONE 2026-08-16.** Rupash: *"yes, keep them suspended"*. No change needed; the sync already lands them there | — | ✅ |
 | R5 | Create the DigitalOcean droplet, whitelist its IP on Laravel's MySQL | DigitalOcean | §3.2 Laravel + Lark nightly sync · §3.3 Dify · §3.4 n8n |
 | R6 | Four data decisions — 127 flagged records, 38 held merges, the bundle split, 4 sister-company families | say the word, scripts are written | §4 — the last of the data-quality backlog |
 | R7 | Write the SOPs | `/admin/knowledge` | §5, and most of §6 — **the largest gap in what MIRA can do** |
 | R8 | Define escalation rules, what the AI may do, what is authoritative, and what a good answer looks like | a document | **§6.5 onward — everything autonomous.** Gates more than R5 does |
 | R9 | Is `23.106.x.x` / `23.108.x.x` Verz's own hosting? If so, get our checks allowed | one question to the host | §6.2.7 — until then the sweep must hedge on every "no response" instead of reporting outages |
-| R10 | Policy for domains that no longer resolve: auto-expire after N checks, flag, or leave | a decision | §4 — MIRA currently quotes renewal dates for domains that do not exist, and every portfolio count is inflated by them |
+| ~~R10~~ | ~~Policy for domains that no longer resolve~~ — **DECIDED 2026-08-16.** Rupash: leave them, do not auto-expire, and drop the standalone SSL-difference list from the console — *"need to know such things when we query any data then can flag such thing"*. So: no bulk cleanup, no separate screen; surface it INSIDE the answer when someone asks about that client. Now my work, §6.2.8 | — | ✅ decided |
 | R11 | **Vercel Pro, ~US$20/mo** — the account hit Hobby's daily deployment cap on 2026-08-16 and every deploy is refused for 24 hours | vercel.com → verz-ai → Settings → Billing | nothing is broken, and nothing new can ship until it clears. On a day of active development this will keep happening. The original plan budgeted for this from Phase 3; it has now actually bitten |
 
 R7 and R8 are the two that matter most and the two nobody can do for you. The
