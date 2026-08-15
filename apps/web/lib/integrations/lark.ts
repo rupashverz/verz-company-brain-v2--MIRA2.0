@@ -360,6 +360,62 @@ export async function getLarkUser(openId: string): Promise<LarkUser | null> {
 }
 
 /**
+ * A group chat's name, for the console.
+ *
+ * Best-effort by design. A chat id is unique and sufficient for the access
+ * decision, but "oc_d9d1e5a9fc76b303..." is unreadable, and an approval screen
+ * listing ten of those is one nobody can use. So the name is decoration: if
+ * Lark will not give it, the row is still written with the id alone rather than
+ * the whole join being abandoned over a cosmetic field.
+ */
+export async function getChatName(chatId: string): Promise<string | null> {
+  try {
+    const data = await larkGet<{ name?: string }>(
+      `/open-apis/im/v1/chats/${encodeURIComponent(chatId)}`
+    );
+    return data.name?.trim() || null;
+  } catch (err) {
+    console.warn(`[lark] could not read chat ${chatId}:`, err);
+    return null;
+  }
+}
+
+/**
+ * Remove the bot from a group chat.
+ *
+ * `members/me` is the bot acting on itself, which is why this needs only
+ * `im:chat.members:bot_access` and not the owner-level chat scopes — verified
+ * against the live version's 23 scopes before this was written, rather than
+ * shipped and discovered as a 403 in production.
+ *
+ * Returns a boolean instead of throwing: leaving is the second half of refusing
+ * an unauthorised group, and the first half (saying so, and recording it) is
+ * the half that matters. A bot that announced it is not allowed here and then
+ * failed to leave is a visible, reportable state. An exception that aborts the
+ * handler before the record is written is not.
+ */
+export async function leaveChat(chatId: string): Promise<boolean> {
+  try {
+    const res = await fetch(
+      `${LARK_HOST}/open-apis/im/v1/chats/${encodeURIComponent(chatId)}/members/me`,
+      {
+        method: "DELETE",
+        headers: { Authorization: `Bearer ${await tenantToken.get()}` },
+      }
+    );
+    const body = (await res.json()) as { code?: number; msg?: string };
+    if (body.code !== 0) {
+      console.error(`[lark] could not leave ${chatId}: code=${body.code} msg=${body.msg}`);
+      return false;
+    }
+    return true;
+  } catch (err) {
+    console.error(`[lark] could not leave ${chatId}:`, err);
+    return false;
+  }
+}
+
+/**
  * Is this person a working member of staff, per Lark?
  *
  * The twin of isActiveInLark() in scripts/sync-lark-users.mjs — the scripts run

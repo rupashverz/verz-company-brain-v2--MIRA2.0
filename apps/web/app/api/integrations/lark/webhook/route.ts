@@ -7,7 +7,10 @@ import {
   sendMessage,
   getLarkUser,
   isActiveInLark,
+  getChatName,
+  leaveChat,
 } from "@/lib/integrations/lark";
+import { resolveIdentity, can } from "@/lib/brain/access";
 import { safeCompare } from "@/lib/auth";
 
 export const dynamic = "force-dynamic";
@@ -205,6 +208,23 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ ok: true });
   }
 
+  // ---- Somebody added MIRA to a group ------------------------------------
+  //
+  // Rupash: "Currently, anyone can add MIRA to the group. can you restrict that
+  // only the Lark User Name Rupash is able to add MIRA in the Group."
+  //
+  // This was the last way around the access model. Capabilities decide what a
+  // person may ask; they said nothing about WHERE, so anyone could create a
+  // group, drop MIRA in, and have contract values read out to whoever they had
+  // invited.
+  if (eventType === "im.chat.member.bot.added_v1") {
+    const ev = body.event as
+      | { chat_id?: string; operator_id?: { open_id?: string } }
+      | undefined;
+    if (ev?.chat_id) waitUntil(handleBotAddedToChat(ev.chat_id, ev.operator_id?.open_id ?? null));
+    return NextResponse.json({ ok: true });
+  }
+
   const eventId = body.header?.event_id;
   const message = body.event?.message;
   const messageId = message?.message_id;
@@ -237,8 +257,10 @@ export async function POST(req: NextRequest) {
   // group, that is visible to colleagues who would notice something being
   // pulled that has no business being pulled. A DM has no such property.
   //
-  // Groups stay open deliberately — membership of the group IS the access
-  // control there, and it is one people can see and manage themselves.
+  // Groups are no longer open. Membership was supposed to be the access
+  // control there, which only holds if membership is itself controlled — and it
+  // was not: anyone could create a group, add MIRA, and invite whoever they
+  // liked. The group registry (0034) closes that; see the bot-added handler.
   //
   // FAILS OPEN WHEN UNCONFIGURED, and that is a deliberate choice rather than
   // an oversight: an empty allowlist means "no policy set", which preserves
@@ -286,6 +308,58 @@ export async function POST(req: NextRequest) {
       });
       return NextResponse.json({ ok: true, refused: "dm_not_allowed" });
     }
+  }
+
+  // ---- Is MIRA allowed to work in this group? ----------------------------
+  //
+  // The other half of the group control. Refusing the ADD is not enough on its
+  // own: MIRA can be added while this endpoint is down, or added before the
+  // event was ever subscribed — the "Maintenance Team" group predates all of
+  // this — so the answering path has to check too, rather than trusting that
+  // the join path caught everything.
+  //
+  // Reads `status = 'approved'` rather than "not blocked", so a group nobody
+  // has a row for is refused. Absence means undecided, and undecided must not
+  // read as yes.
+  if (message.chat_type === "group" && chatId) {
+    const { data: chat, error: chatError } = await supabase
+      .from("assistant_chats")
+      .select("status")
+      .eq("assistant_key", "mira")
+      .eq("chat_id", chatId)
+      .maybeSingle();
+
+    // Fail closed on a lookup error too. If the access check itself is broken,
+    // the safe reading is "no", not "carry on".
+    if (chatError || chat?.status !== "approved") {
+      if (messageId) {
+        await replyToMessage(
+          messageId,
+          "I'm not set up to work in this group yet. Ask Rupash to approve it, then I'll answer here.",
+          inThread
+        ).catch((err) => console.error("[lark/webhook] could not send group refusal", err));
+      }
+      await supabase.from("lark_events").insert({
+        event_id: eventId,
+        event_type: body.header?.event_type ?? null,
+        chat_id: chatId,
+        message_id: messageId ?? null,
+        sender_id: senderId,
+        question,
+        status: "rejected",
+        error: chatError
+          ? `group check failed: ${chatError.message}`.slice(0, 500)
+          : `group ${chatId} is not approved for mira`,
+      });
+      return NextResponse.json({ ok: true, refused: "chat_not_approved" });
+    }
+
+    // Usage, for the console: which groups actually use MIRA, and when last.
+    void supabase
+      .rpc("touch_assistant_chat", { p_assistant_key: "mira", p_chat_id: chatId })
+      .then(({ error }) => {
+        if (error) console.error("[lark/webhook] touch_assistant_chat failed", error);
+      });
   }
 
   // ---- Claim the event ---------------------------------------------------
@@ -402,6 +476,112 @@ export async function POST(req: NextRequest) {
 
   // Back to Lark well inside its 3-second window.
   return NextResponse.json({ ok: true });
+}
+
+/**
+ * Decide whether MIRA stays in a group somebody just added it to.
+ *
+ * THREE OUTCOMES, IN THIS ORDER, AND THE ORDER IS THE DESIGN:
+ *
+ *   1. The chat is already approved -> stay, whoever did the adding.
+ *   2. The operator holds `admin`    -> approve it and stay.
+ *   3. Anything else                 -> record who tried, say why, leave.
+ *
+ * Case 1 has to come first or the console's Approve button is a lie. Approving
+ * a group MIRA has already left only helps if re-adding then works, and it only
+ * works if an existing approval outranks who is doing the re-adding — otherwise
+ * Rupash approves a group, a team lead adds MIRA back, and MIRA leaves again.
+ *
+ * Case 2 is `admin`, not a new capability. Rupash asked for seven capabilities
+ * "few enough to hold in your head", and where an assistant may work is an
+ * administrative decision, not a new kind of thing. Nobody has to learn a
+ * capability that exists for one event.
+ *
+ * Case 3 announces before leaving. A bot that silently vanishes looks broken
+ * and generates a support question; one that says why generates a request to
+ * Rupash, which is the outcome the policy actually wants.
+ */
+async function handleBotAddedToChat(chatId: string, operatorOpenId: string | null): Promise<void> {
+  const supabase = supabaseService();
+
+  try {
+    const { data: existing } = await supabase
+      .from("assistant_chats")
+      .select("status")
+      .eq("assistant_key", "mira")
+      .eq("chat_id", chatId)
+      .maybeSingle();
+
+    const name = await getChatName(chatId);
+
+    if (existing?.status === "approved") {
+      await supabase
+        .from("assistant_chats")
+        .update({ name, added_by_open_id: operatorOpenId })
+        .eq("assistant_key", "mira")
+        .eq("chat_id", chatId);
+      await sendMessage(
+        chatId,
+        "Hello — I'm **MIRA**. @-mention me with a client name and I'll pull up their maintenance, " +
+          "renewals and recent tickets."
+      ).catch((err) => console.error("[lark/webhook] could not greet", err));
+      return;
+    }
+
+    const identity = operatorOpenId
+      ? await resolveIdentity(supabase, { larkOpenId: operatorOpenId, channelKey: "mira-lark" })
+      : null;
+    const authorised = identity ? can(identity, "admin") : false;
+
+    await supabase.from("assistant_chats").upsert(
+      {
+        assistant_key: "mira",
+        chat_id: chatId,
+        name,
+        status: authorised ? "approved" : "blocked",
+        added_by_open_id: operatorOpenId,
+        added_by_employee_id: identity?.employee?.id ?? null,
+        added_at: new Date().toISOString(),
+        decided_by: authorised ? (identity?.employee?.id ?? null) : null,
+        decided_at: authorised ? new Date().toISOString() : null,
+        note: authorised
+          ? null
+          : `Added by ${identity?.employee?.full_name ?? operatorOpenId ?? "an unknown user"}, who does not hold the admin capability. MIRA left the chat.`,
+      },
+      { onConflict: "assistant_key,chat_id" }
+    );
+
+    if (authorised) {
+      await sendMessage(
+        chatId,
+        "Hello — I'm **MIRA**. @-mention me with a client name and I'll pull up their maintenance, " +
+          "renewals and recent tickets."
+      ).catch((err) => console.error("[lark/webhook] could not greet", err));
+      return;
+    }
+
+    // Say it, then go. Best-effort on the message — leaving is the part that
+    // enforces the policy, and it must happen even if the notice cannot be sent.
+    await sendMessage(
+      chatId,
+      "Thanks for adding me — but I need an administrator to approve a group before I can work in it, " +
+        "so I'll step out for now. Ask Rupash to approve this chat and add me back."
+    ).catch((err) => console.error("[lark/webhook] could not send refusal", err));
+
+    const left = await leaveChat(chatId);
+    if (!left) {
+      // Recorded rather than retried. MIRA is still `blocked`, so the message
+      // path refuses every question here regardless — the policy holds even
+      // when the exit does not.
+      await supabase
+        .from("assistant_chats")
+        .update({ note: "Refused, but could not leave the chat — still blocked, so no question here is answered. Remove MIRA manually." })
+        .eq("assistant_key", "mira")
+        .eq("chat_id", chatId);
+    }
+  } catch (err) {
+    console.error(`[lark/webhook] bot-added handling failed for ${chatId}`, err);
+  }
 }
 
 /**

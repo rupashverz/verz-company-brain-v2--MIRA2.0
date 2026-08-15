@@ -16,7 +16,10 @@
  *                              every scope and `events: []`, so Lark had
  *                              nothing to push
  *   4. Base access          -> gated separately from the API scope
- *   5. deliveries           -> is anything reaching the endpoint at all
+ *   5. CONTACTS DATA RANGE  -> holding the contact scopes says nothing about
+ *                              WHICH people they reach; the default reaches
+ *                              one
+ *   6. deliveries           -> is anything reaching the endpoint at all
  *
  * Each check states what it proves, so a failure names its own fix instead of
  * needing someone to remember which of five things it was.
@@ -174,7 +177,54 @@ if (token) {
   }
 }
 
-// --- 5. has anything actually arrived? ------------------------------------
+// --- 5. the contacts DATA RANGE -------------------------------------------
+//
+// A scope and a data range are two different things, and holding the scope
+// tells you nothing about how many people it reaches. MIRA held
+// contact:user.base:readonly, contact:contact.base:readonly and
+// contact:user.email:readonly on a published, approved version — and could
+// see exactly one user: the app's own owner.
+//
+// That is the default ("consistent with app availability"), and it makes both
+// halves of the directory sync silently no-ops rather than errors. The nightly
+// sync reports success having enumerated one person. The real-time
+// contact.user.* events fire only for people inside the range, so nobody
+// else's join/leave/rename is ever pushed. Both look healthy. Neither covers
+// the company.
+//
+// Per Lark's own docs the range must be published and pass review before it
+// takes effect — the same version-snapshot trap as scopes and events, which
+// means SETTING IT AFTER THE LAST PUBLISH DOES NOTHING. Order matters: set
+// the range first, release after.
+if (token) {
+  const r = await fetch(`${LARK_HOST}/open-apis/contact/v3/scopes?user_id_type=open_id&page_size=100`, {
+    headers: { Authorization: `Bearer ${token}` },
+  }).then((x) => x.json());
+
+  if (r.code !== 0) {
+    bad("read the contacts data range", `code ${r.code}: ${r.msg}`,
+      "grant contact:contact.base:readonly and release a new version");
+  } else {
+    const users = (r.data?.user_ids ?? []).length;
+    const depts = (r.data?.department_ids ?? []).length;
+    // One user is the tell-tale: it means the range was never widened off the
+    // default, not that Verz employs one person.
+    if (users <= 1 && depts === 0) {
+      bad(
+        "the contacts data range covers the company",
+        `${users} user${users === 1 ? "" : "s"} visible, 0 departments — this is the default, not a real range`,
+        "Developer Console -> the app -> Development Configuration -> Permissions & Scopes -> the Contacts " +
+          "permission scope block -> Configure -> All employees -> Confirm. THEN release a new version: the " +
+          "range is snapshotted at release like everything else, so setting it after a publish has no effect."
+      );
+    } else {
+      ok("the contacts data range covers the company",
+        `${users} users${depts ? `, ${depts} departments` : ""} visible${r.data?.has_more ? " (paged)" : ""}`);
+    }
+  }
+}
+
+// --- 6. has anything actually arrived? ------------------------------------
 //
 // The point of the whole exercise. Probe rows are excluded by name so a
 // developer's own testing cannot be mistaken for a working bot — which very
