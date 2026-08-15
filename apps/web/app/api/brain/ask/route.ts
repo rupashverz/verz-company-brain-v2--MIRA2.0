@@ -4,6 +4,7 @@ import { answerQuestion } from "@/lib/brain/reasoner";
 import { isIdentityQuestion } from "@/lib/brain/introduction";
 import { getAssistantConfig } from "@/lib/brain/assistant-config";
 import { computeCost } from "@/lib/brain/cost";
+import { checkLimits } from "@/lib/brain/limits";
 import type { LlmUsage } from "@/lib/brain/llm/types";
 import { resolveIdentity, allowedToolNames, touchEmployee } from "@/lib/brain/access";
 import { hasValidServiceToken } from "@/lib/auth";
@@ -90,6 +91,26 @@ export async function POST(req: NextRequest) {
   // which is why every Lark question was logged anonymous.
   const employee = identity.employee;
   if (employee) touchEmployee(supabase, employee.id);
+
+  // ---- Runaway-loop and spend guards --------------------------------------
+  //
+  // Checked AFTER identity, so a refusal can name the person, and BEFORE the
+  // reasoner, because the whole point is not to spend the money.
+  //
+  // The identity question short-circuits below without touching a model, so it
+  // deliberately sits after this: someone who has tripped the rate limit should
+  // still be told what has happened rather than getting a cheerful
+  // introduction.
+  const limits = await checkLimits(supabase, {
+    assistantKey: "mira",
+    employeeId: employee?.id ?? null,
+    isServiceCaller: identity.isServiceCaller,
+    isSuperAdmin: Boolean(employee?.is_super_admin),
+  });
+  if (limits.warning) console.warn(`[brain/ask] ${limits.warning}`);
+  if (!limits.allowed) {
+    return NextResponse.json({ error: limits.message, reason: "rate_limited" }, { status: 429 });
+  }
 
   const reasoner = process.env.BRAIN_REASONER ?? "direct";
   let answer: string;
