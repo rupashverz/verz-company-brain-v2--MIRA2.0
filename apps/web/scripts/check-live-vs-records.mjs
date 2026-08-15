@@ -28,6 +28,7 @@
  */
 import { readFileSync, writeFileSync } from "node:fs";
 import { connect as tlsConnect } from "node:tls";
+import { resolve4 as dnsResolve4 } from "node:dns/promises";
 import { createClient } from "@supabase/supabase-js";
 import { recordRun } from "./record-run.mjs";
 
@@ -161,7 +162,25 @@ async function reachable(host) {
   const www = await tryUrl(`https://www.${host}`);
   if (www.status !== null) return { status: www.status, verdict: www.status === 429 ? "unknown" : "up" };
 
-  return { status: null, verdict: "down" };
+  // NOTHING ANSWERED — now establish whether the domain even exists, because
+  // those are two very different claims and only one of them is ours to make.
+  //
+  // The first corrected sweep still reported 509 sites down. Sampling 120 of
+  // them: only 55 had an A record at all, and of those 55, 28 sat on
+  // 23.106.x.x — a block that appears NOWHERE among sites that answered fine.
+  // A whole hosting range failing for us and nobody else is far better
+  // explained by that host dropping our probes than by forty simultaneous
+  // outages.
+  //
+  // So DNS is the honest dividing line: whether a domain resolves is not
+  // something our own network conditions can fake.
+  let resolves = false;
+  try {
+    resolves = (await dnsResolve4(host)).length > 0;
+  } catch {
+    resolves = false;
+  }
+  return { status: null, verdict: resolves ? "down_no_response" : "down_no_dns", dnsResolves: resolves };
 }
 
 // --- gather -----------------------------------------------------------------
@@ -222,6 +241,7 @@ async function worker(queue) {
     // regardless of whether the certificate was any good. Certificate problems
     // are their own finding, not a reason to call a live site dead.
     const up = verdict === "up" || verdict === "bad_cert";
+    const isDown = verdict === "down_no_dns" || verdict === "down_no_response";
 
     if (up && allExpired) {
       findings.liveButExpired.push({
@@ -231,7 +251,7 @@ async function worker(queue) {
         recorded: rows.map((r) => ({ type: r.line_type, expires: r.expires_at, status: r.status })),
       });
     }
-    if (verdict === "down" && anyActive) {
+    if (isDown && anyActive) {
       findings.downButActive.push({
         domain,
         httpStatus: status,
@@ -255,7 +275,7 @@ async function worker(queue) {
     // Classify once, so the stored finding and the printed one cannot disagree.
     const certDays = cert ? Math.ceil((cert.validTo.getTime() - today.getTime()) / 86_400_000) : null;
     const finding =
-      verdict === "down" && anyActive ? "down_but_active"
+      isDown && anyActive ? (verdict === "down_no_dns" ? "no_dns_but_active" : "down_but_active")
       : certDays !== null && certDays < 0 ? "cert_expired"
       : up && allExpired ? "live_but_expired"
       : certDays !== null && certDays <= 21 ? "cert_expiring"
@@ -274,7 +294,8 @@ async function worker(queue) {
       finding,
       // Set on the way down, cleared on the way back up — that is what makes
       // "down for three weeks" distinguishable from "down since this morning".
-      first_seen_down: verdict === "down" ? (existingDown.get(domain) ?? new Date().toISOString()) : null,
+      first_seen_down: isDown ? (existingDown.get(domain) ?? new Date().toISOString()) : null,
+      dns_resolves: reach.dnsResolves ?? (verdict !== "down_no_dns"),
     });
 
     if (++done % 25 === 0) console.log(`  ${done}/${domains.length}`);

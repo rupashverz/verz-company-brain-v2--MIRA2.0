@@ -135,10 +135,13 @@ export default async function PlatformPage() {
       {/* ---- Client sites ---- */}
       <h2 style={h2}>Client sites that disagree with our records</h2>
       <p style={sub}>
-        From the live reconciliation sweep. <strong>Down while recorded active</strong> is the one
-        that matters — a client&apos;s site is not responding and nothing else in the Brain was going
-        to say so. The rest are records that drifted, which is worth fixing mainly because it teaches
-        everyone to distrust the expiry column.
+        From the live reconciliation sweep, and read them in this order.{" "}
+        <strong>Domain does not resolve</strong> is the solid one — nothing at our end changes
+        whether a domain has an A record. <strong>No response</strong> is weaker than it looks: a
+        sample of these clustered heavily on one hosting block that appears nowhere among the sites
+        that answered fine, which is far better explained by that host dropping our probes than by
+        forty simultaneous outages. Worth looking at, not worth alarming about. The rest are records
+        that drifted.
       </p>
       {siteFindings?.length ? (
         <table style={{ borderCollapse: "collapse", marginTop: 12, width: "100%", maxWidth: 980 }}>
@@ -149,14 +152,16 @@ export default async function PlatformPage() {
             {siteFindings.map((s) => (
               <tr key={s.domain}>
                 <td style={{ ...cell, paddingLeft: 0, fontWeight: 500 }}>{s.domain}</td>
-                <td style={{ ...cell, color: s.finding === "down_but_active" ? "#b00" : "#c80", whiteSpace: "nowrap" }}>
-                  {s.finding === "down_but_active"
-                    ? "down, recorded active"
-                    : s.finding === "cert_expired"
-                      ? "certificate expired"
-                      : s.finding === "live_but_expired"
-                        ? "live, recorded expired"
-                        : "certificate expiring"}
+                <td style={{ ...cell, color: s.finding === "no_dns_but_active" ? "#b00" : s.finding === "down_but_active" ? "#c80" : "#c80", whiteSpace: "nowrap" }}>
+                  {s.finding === "no_dns_but_active"
+                    ? "domain does not resolve"
+                    : s.finding === "down_but_active"
+                      ? "no response (may be blocking us)"
+                      : s.finding === "cert_expired"
+                        ? "certificate expired"
+                        : s.finding === "live_but_expired"
+                          ? "live, recorded expired"
+                          : "certificate expiring"}
                 </td>
                 <td style={{ ...cell, color: "#666", fontSize: 12 }}>
                   {s.reachable ? `HTTP ${s.http_status}` : "no response"}
