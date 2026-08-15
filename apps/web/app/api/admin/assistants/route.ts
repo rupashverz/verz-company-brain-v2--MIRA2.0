@@ -31,6 +31,11 @@ export async function POST(req: NextRequest) {
     systemPrompt?: string | null;
     introduction?: string | null;
     toolName?: string;
+    name?: string;
+    description?: string;
+    copyToolsFrom?: string | null;
+    roleKeys?: string[];
+    roleKey?: string;
   };
 
   const { action, assistantKey, chatId } = body;
@@ -40,6 +45,112 @@ export async function POST(req: NextRequest) {
 
   const supabase = supabaseService();
   const actorId = session.identity.employee?.id ?? session.email ?? "unknown-admin";
+
+  // ---- Creating an assistant ------------------------------------------------
+  //
+  // The whole design claim, exercised: "there may be many such agents in future
+  // like MIRA, TIRA etc." If this needed a migration or a new route file, the
+  // claim was decoration. It needs neither — everything per-assistant is keyed
+  // by assistant_key, and /admin/assistants/[key] renders whatever exists.
+  if (action === "create_assistant") {
+    const name = (body.name ?? "").trim();
+    if (!name) return NextResponse.json({ error: "A name is required" }, { status: 400 });
+    if (!/^[a-z0-9_]+$/.test(assistantKey)) {
+      return NextResponse.json({ error: "The derived key must be lowercase letters, digits and underscores." }, { status: 400 });
+    }
+
+    const { error: insErr } = await supabase.from("assistants").insert({
+      key: assistantKey,
+      name,
+      description: body.description || null,
+      status: "active",
+    });
+    if (insErr) {
+      if (insErr.code === "23505") {
+        return NextResponse.json({ error: `An assistant with key "${assistantKey}" already exists.` }, { status: 409 });
+      }
+      return NextResponse.json({ error: insErr.message }, { status: 400 });
+    }
+
+    // A web channel by default. An assistant with no channel cannot be reached
+    // at all, which looks identical to one that is broken; Lark needs its own
+    // bot registered in the Lark console, so that channel is not something this
+    // endpoint can honestly create.
+    await supabase.from("channels").insert({
+      key: `${assistantKey}-web`,
+      assistant_key: assistantKey,
+      kind: "web",
+      name: `${name}-Web`,
+      status: "active",
+    });
+
+    // Tools are copied only if asked. A new assistant that silently inherits
+    // reach into client contracts is a security decision made by a default.
+    if (body.copyToolsFrom) {
+      const { data: source } = await supabase
+        .from("assistant_tools")
+        .select("tool_name, permission_key, enabled")
+        .eq("assistant_key", body.copyToolsFrom);
+      if (source?.length) {
+        await supabase
+          .from("assistant_tools")
+          .insert(source.map((t) => ({ ...t, assistant_key: assistantKey })));
+      }
+    }
+
+    for (const roleKey of body.roleKeys ?? []) {
+      await supabase.from("role_assistants").insert({ role_key: roleKey, assistant_key: assistantKey });
+    }
+
+    await writeAuditLog({
+      actorType: "employee",
+      actorId,
+      entityTable: "assistants",
+      entityId: assistantKey,
+      action: "create",
+      after: {
+        name,
+        copied_tools_from: body.copyToolsFrom ?? null,
+        roles: body.roleKeys ?? [],
+      },
+    });
+    return NextResponse.json({ ok: true, key: assistantKey });
+  }
+
+  if (action === "toggle_role") {
+    const roleKey = body.roleKey;
+    if (!roleKey) return NextResponse.json({ error: "roleKey is required" }, { status: 400 });
+
+    const { data: existing } = await supabase
+      .from("role_assistants")
+      .select("role_key")
+      .eq("role_key", roleKey)
+      .eq("assistant_key", assistantKey)
+      .maybeSingle();
+
+    if (existing) {
+      const { error } = await supabase
+        .from("role_assistants")
+        .delete()
+        .eq("role_key", roleKey)
+        .eq("assistant_key", assistantKey);
+      if (error) return NextResponse.json({ error: error.message }, { status: 400 });
+      await writeAuditLog({
+        actorType: "employee", actorId, entityTable: "role_assistants",
+        entityId: `${roleKey}:${assistantKey}`, action: "delete",
+      });
+    } else {
+      const { error } = await supabase
+        .from("role_assistants")
+        .insert({ role_key: roleKey, assistant_key: assistantKey });
+      if (error) return NextResponse.json({ error: error.message }, { status: 400 });
+      await writeAuditLog({
+        actorType: "employee", actorId, entityTable: "role_assistants",
+        entityId: `${roleKey}:${assistantKey}`, action: "create",
+      });
+    }
+    return NextResponse.json({ ok: true });
+  }
 
   // ---- Actions on the assistant itself (no chatId) ------------------------
 
