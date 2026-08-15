@@ -513,6 +513,13 @@ Risk tiers are designed; nothing executes yet.
 - 6.13.2 ⬜ Turn a resolved novel ticket into a knowledge document
 - 6.13.3 ⬜ Track answer quality over time, so a regression is visible
 - 6.13.4 ⬜ Grow the eval suite from real failures, not imagined ones
+- 6.13.5 ✅ Both suites re-run after today's changes to the reasoner signature,
+  prompt loading and tool set: **v1 questions 9/9, search combinations 16/16**.
+  The one intermediate failure was a provider 429 rather than a regression —
+  and it exposed that `LlmError.retryable` had been carried since the file was
+  written and never acted on, so an overload became a failed answer. Now
+  retried with jittered backoff (the jitter matters: several tool rounds per
+  question would otherwise all retry on the same beat)
 
 ---
 
