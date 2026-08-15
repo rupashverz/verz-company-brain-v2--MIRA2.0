@@ -12,18 +12,33 @@
 do $$
 declare
   v_client_id uuid := '00000000-0000-0000-0000-000000000001';
-  v_pm_id uuid := '00000000-0000-0000-0000-0000000000a1';
+  -- v_pm_id is gone with the fixture employee. If a future seed needs a PM,
+  -- point it at a REAL person synced from Lark rather than inventing one — see
+  -- the note above the clients insert.
   v_website_id uuid := '00000000-0000-0000-0000-000000000002';
   v_maint_id uuid := '00000000-0000-0000-0000-000000000004';
 begin
-  if not exists (select 1 from employees where id = v_pm_id) then
-    insert into employees (id, full_name, email, role, active)
-    values (v_pm_id, 'Priya Menon', 'priya@verzdesign.com', 'pm', true);
-  end if;
-
+  -- NO FIXTURE EMPLOYEE. There used to be one here — "Priya Menon" — as the
+  -- account manager and PM for the fixture client, which was harmless when
+  -- `employees` was just a lookup table.
+  --
+  -- It stopped being harmless at migration 0029. `employees` is now the
+  -- identity table the whole access-control model resolves against: a row here
+  -- is a person who can hold a role, be granted capabilities and ask MIRA
+  -- questions. A fabricated person in it is a real principal in the permission
+  -- system — one that shows up in the admin console beside actual staff, and
+  -- that someone has to decide about.
+  --
+  -- She was deleted from production on 2026-08-15 at Rupash's request. Leaving
+  -- the insert here would have quietly recreated her on the next seed run,
+  -- which is the same class of bug as the merged clients Laravel kept
+  -- re-asserting (see client_aliases, migration 0014).
+  --
+  -- The fixture client and website simply have no manager. None of the nine v1
+  -- eval questions ask who the PM is, so nothing is lost.
   if not exists (select 1 from clients where id = v_client_id) then
     insert into clients (id, name, status, account_manager_id)
-    values (v_client_id, 'ABC Pte Ltd', 'active', v_pm_id);
+    values (v_client_id, 'ABC Pte Ltd', 'active', null);
   end if;
 
   insert into contacts (client_id, full_name, email, role, is_primary)
@@ -32,7 +47,7 @@ begin
 
   if not exists (select 1 from websites where id = v_website_id) then
     insert into websites (id, client_id, name, primary_url, technology, pm_id, status)
-    values (v_website_id, v_client_id, 'ABC Corporate Site', 'https://abc.com', 'WordPress', v_pm_id, 'live');
+    values (v_website_id, v_client_id, 'ABC Corporate Site', 'https://abc.com', 'WordPress', null, 'live');
   end if;
 
   -- Domain / hosting / SSL, now service_lines rows rather than three separate
