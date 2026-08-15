@@ -50,6 +50,62 @@ interface Snapshot {
 let cache: Snapshot | null = null;
 const TTL_MS = 60_000;
 
+/**
+ * Models that just told us they were busy, and when to try them again.
+ *
+ * A 429 is a different fact from a quota being spent, and conflating them
+ * costs either money or answers. Quota exhaustion is durable — the model is
+ * done for the window. Overload is momentary: the provider is busy for
+ * everyone right now and will not be in thirty seconds.
+ *
+ * Before this, a 429 retried the SAME model three times with backoff and then
+ * failed the answer. Under real load — several people asking MIRA at once —
+ * that is the worst available behaviour: it waits, hammers the busy model, and
+ * gives up, while a perfectly idle model sits in the same tier unused.
+ *
+ * IN-MEMORY, PER INSTANCE, AND DELIBERATELY SO. A shared store would let every
+ * Vercel instance learn from one instance's 429, which sounds better until you
+ * price it: a write on every failure and a read on every model choice, to save
+ * at most one wasted request per instance for something that resolves itself in
+ * under a minute. Each instance learning independently is cheap and
+ * self-healing; a stale shared cooldown would route around a model that
+ * recovered.
+ */
+const coolingUntil = new Map<string, number>();
+
+/** Mark a model busy. Called by the provider when it sees a 429 or a 5xx. */
+export function coolDown(modelId: string, ms = 30_000): void {
+  coolingUntil.set(modelId, Date.now() + ms);
+  console.warn(`[llm/registry] ${modelId} cooling down for ${Math.round(ms / 1000)}s`);
+}
+
+function isCooling(modelId: string): boolean {
+  const until = coolingUntil.get(modelId);
+  if (!until) return false;
+  if (Date.now() >= until) {
+    coolingUntil.delete(modelId);
+    return false;
+  }
+  return true;
+}
+
+/**
+ * Where to look when a whole tier is unavailable.
+ *
+ * UP FIRST, ALWAYS. Escalating costs money and is safe; downgrading risks a
+ * worse answer to a question that was judged to need a better model. That
+ * asymmetry decided the order: a hard question answered on `medium` because
+ * `strong` was busy is a quality regression nobody asked for, so it is the last
+ * resort rather than the first.
+ */
+const ESCALATION: Record<Tier, Tier[]> = {
+  cheap: ["medium", "strong"],
+  medium: ["strong", "cheap"],
+  // Nothing above strong, so its only fallback is down — and that is the one
+  // case worth logging as a real degradation rather than a routine switch.
+  strong: ["medium", "cheap"],
+};
+
 async function loadChains(): Promise<Partial<Record<Tier, Entry[]>>> {
   const supabase = supabaseService();
 
@@ -122,30 +178,52 @@ export async function tierChains(): Promise<Partial<Record<Tier, Entry[]>>> {
  * reads as "use the built-in constant".
  */
 export async function pickModel(tier: Tier): Promise<Entry | undefined> {
-  const chain = (await snapshot())[tier];
-  if (!chain?.length) return undefined;
+  const chains = await snapshot();
 
-  const usable = chain.find((e) => !e.exhausted);
-  if (usable) {
-    // Say it out loud when this is not the first choice, so a silent
-    // downgrade is not invisible in the logs while somebody wonders why
-    // answers changed character.
-    if (usable !== chain[0]) {
+  // 1. Within the requested tier: first model that is neither out of quota nor
+  //    currently busy. This is the ordinary path and the common case.
+  const chain = chains[tier];
+  const available = chain?.find((e) => !e.exhausted && !isCooling(e.modelId));
+  if (available) {
+    if (chain && available !== chain[0]) {
+      const first = chain[0];
       console.warn(
-        `[llm/registry] ${tier}: falling back to ${usable.modelId} — ` +
-          `${chain[0].modelId} is at ${chain[0].usedPct?.toFixed(0)}% of quota`
+        `[llm/registry] ${tier}: using ${available.modelId} — ${first.modelId} is ` +
+          `${isCooling(first.modelId) ? "busy" : `at ${first.usedPct?.toFixed(0)}% of quota`}`
       );
     }
-    return usable;
+    return available;
   }
 
-  const last = chain[chain.length - 1];
-  console.error(
-    `[llm/registry] ${tier}: every model in the chain is at or past its quota ` +
-      `(${chain.map((e) => `${e.modelId} ${e.usedPct?.toFixed(0)}%`).join(", ")}). ` +
-      `Using ${last.modelId} anyway — our figures mirror the provider's and can be wrong, ` +
-      `and their refusal is more informative than our guess.`
-  );
+  // 2. The whole tier is spent or busy. Try another tier, UP before down.
+  //    Rupash: "if all cheap models busy then can go with others" — and the
+  //    order matters, because escalating costs money while downgrading costs
+  //    answer quality.
+  for (const alt of ESCALATION[tier]) {
+    const altPick = chains[alt]?.find((e) => !e.exhausted && !isCooling(e.modelId));
+    if (!altPick) continue;
+
+    const worse = alt === "cheap" || (tier === "strong" && alt === "medium");
+    const line =
+      `[llm/registry] ${tier} tier is fully busy or spent — using ${altPick.modelId} (${alt}) instead`;
+    // A downgrade is a quality event and deserves error level; an upgrade is
+    // just a slightly larger bill and belongs at warn.
+    if (worse) console.error(`${line}. This is a DOWNGRADE — the answer may be weaker than intended.`);
+    else console.warn(line);
+    return altPick;
+  }
+
+  // 3. Nothing anywhere is both in-quota and idle. Use the requested tier's
+  //    last model regardless: our quota figures mirror the provider's
+  //    accounting and can be wrong, cooldowns are guesses about the near
+  //    future, and a real refusal from the provider is more informative than
+  //    our own estimate — and infinitely more useful than refusing to try.
+  const last = chain?.[chain.length - 1];
+  if (last) {
+    console.error(
+      `[llm/registry] every model in every tier is busy or over quota. Using ${last.modelId} anyway.`
+    );
+  }
   return last;
 }
 

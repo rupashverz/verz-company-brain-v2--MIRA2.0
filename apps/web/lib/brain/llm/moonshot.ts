@@ -6,7 +6,7 @@ import {
   type LlmResponse,
   type LlmToolCall,
 } from "./types";
-import { tierModels } from "./registry";
+import { pickModel, coolDown } from "./registry";
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
@@ -145,11 +145,17 @@ export function createMoonshotProvider(): LlmProvider {
       // the floor when the table is empty or unreachable, so an unfinished edit
       // in the console cannot leave the reasoner with nothing to call. Same
       // built-in-as-floor arrangement as the system prompt.
-      const registered = (await tierModels())[tier];
-      const model = registered?.modelId ?? TIER_MODELS[tier];
+      // Resolved per attempt, not once. When a model comes back busy it is put
+      // on cooldown and the next attempt re-picks — which is the whole point:
+      // retrying the SAME overloaded model three times, while an idle model
+      // sits in the same tier, is the worst thing to do under load.
+      let model = (await pickModel(tier))?.modelId ?? TIER_MODELS[tier];
 
-      const payload = JSON.stringify({
-        model,
+      // Rebuilt per attempt, because the model can change between attempts —
+      // that is the difference between "retry the busy model" and "try a
+      // different one".
+      const buildPayload = (m: string) => JSON.stringify({
+        model: m,
         messages: toWireMessages(options.messages),
         ...(options.tools?.length
           ? {
@@ -193,7 +199,7 @@ export function createMoonshotProvider(): LlmProvider {
               Authorization: `Bearer ${apiKey}`,
               "Content-Type": "application/json",
             },
-            body: payload,
+            body: buildPayload(model),
           });
         } catch (netErr) {
           // A dropped connection is as retryable as a 503 and arrives as a
@@ -219,10 +225,32 @@ export function createMoonshotProvider(): LlmProvider {
         }
 
         // Honour Retry-After when the provider bothers to send one — guessing
-        // shorter than we were told is how a rate limit becomes a ban.
+        // The model just told us it is busy. Put it on cooldown and RE-PICK,
+        // rather than waiting and asking the same overloaded model again —
+        // under real load there is usually an idle model in the same tier,
+        // and hammering the busy one while it sits unused is the worst
+        // available behaviour.
+        coolDown(model);
+        const next = (await pickModel(tier))?.modelId ?? TIER_MODELS[tier];
+
+        // Honour Retry-After when the provider sends one — guessing shorter
+        // than we were told is how a rate limit becomes a ban. But if we have
+        // switched to a DIFFERENT model, that instruction was about the old
+        // one, so a short jittered pause is enough.
         const after = Number(res.headers.get("retry-after"));
-        const waitMs = Number.isFinite(after) && after > 0 ? Math.min(after * 1000, 5000) : backoffMs(attempt);
-        console.warn(`[moonshot] HTTP ${res.status} on attempt ${attempt}, retrying in ${waitMs}ms`);
+        const switched = next !== model;
+        const waitMs = switched
+          ? Math.min(backoffMs(attempt), 1000)
+          : Number.isFinite(after) && after > 0
+            ? Math.min(after * 1000, 5000)
+            : backoffMs(attempt);
+
+        console.warn(
+          `[moonshot] HTTP ${res.status} on ${model} (attempt ${attempt})` +
+            (switched ? ` — switching to ${next}` : " — retrying the same model") +
+            ` in ${waitMs}ms`
+        );
+        model = next;
         await sleep(waitMs);
       }
 
