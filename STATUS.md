@@ -228,15 +228,31 @@ Until it is widened, nobody else can be added to the Brain automatically, so
 turning on "only people in the staff list may use MIRA" would lock out
 everyone but you.
 
-Two things worth knowing before you look for it:
+I queried Lark for the setting's current value: `contacts_scope_type` is empty
+— not set to something narrow, but **never configured at all**. So it is
+falling through to the default.
+
+Three things worth knowing before you look for it:
 
 - It is the **Developer Console**, not the Admin Console. The Admin Console
   path only applies to apps installed from Lark's store.
 - **It only takes effect when you release a version afterwards** — the same
   trap as scopes and events. Set it first, release second. If it was set after
-  this morning's publish, that is why nothing changed.
+  yesterday's publish, that is why nothing changed.
+- The likeliest reason you cannot find "All employees": one of the three
+  options is **"same as the app's availability"**, and that may be what an
+  unconfigured app uses. If so, widening the **app's availability** to all
+  employees — a much more prominent setting, on the release page — fixes the
+  contacts range as a side effect.
+
+I also checked whether this could be done for you from the command line so you
+did not have to hunt for it: there is no public API for the contacts range on
+this tenant (the endpoints return 404), and `lark-cli` only manages slash
+commands. This is genuinely one of the few things that has to be done by hand.
 
 Run `npm run lark:doctor` to check it — the sixth line tells you either way.
+The staff sync also now reports `degraded` with this exact reason instead of
+quietly reporting success.
 
 **1. The bundle split — the "Michelle" fix.** 292 records holding 885
 companies would become 593 separate client records, each with its own
@@ -345,5 +361,14 @@ Then, in order: apply the bundle split once you approve it; stand the server
 up so the renewal digest and the Laravel sync start running on their own;
 then Xero, for the "are they paid up" half of a client picture.
 
-The full nested plan — every workstream, what blocks what, and the admin
-console broken down screen by screen — is in [`docs/ROADMAP.md`](docs/ROADMAP.md).
+The full plan — every workstream, what blocks what, the admin console screen by
+screen, MIRA's capability ladder from answering questions through investigation
+and drafting to autonomous handling, and the Web, Sales and Digital Marketing
+Brains — is in [`docs/ROADMAP.md`](docs/ROADMAP.md).
+
+**One thing in there is worth pulling out**, because it gates more than anything
+technical. The programme plan says the maintenance SOP, the escalation rules,
+and "what counts as a good answer" have to come from Verz and cannot be inferred
+from code. Everything from ticket classification onwards — drafting, escalation,
+the three support tiers, autonomous handling — depends on them. An escalation
+agent with no escalation rules is a guess with a confident tone.

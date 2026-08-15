@@ -1,241 +1,238 @@
-# Roadmap — Verz Company Brain
+# Roadmap — Verz AI Transformation
 
 Last updated 2026-08-15.
 
-Organised by **workstream**, not by phase number. The original phase order
-(`docs/PROGRAMME_PLAN.md`) still describes the intent, but the work stopped
-being a single line some time ago — access control, the admin console and the
-infrastructure now advance independently and block each other in specific
-places rather than in sequence. Naming the blockers is the point of this file.
+The complete programme, reconciled against [`PROGRAMME_PLAN.md`](PROGRAMME_PLAN.md)
+— its ten phases, the Maintenance Brain's four intelligence layers, the three
+support tiers, and the other three Brains — plus everything discovered since
+that plan was written.
 
-Status key: **✅ done** · **🔨 in progress** · **⛔ blocked** · **⬜ not started**
+Organised by **workstream, not phase number**. The original phase line stopped
+describing reality once access control, the admin console and the infrastructure
+began advancing independently and blocking each other in specific places. Naming
+the blockers is the point of §0. Phase numbers from the programme plan are
+carried on each item so nothing is lost in the re-cut.
+
+Status: **✅ done** · **🔨 in progress** · **⛔ blocked** · **⬜ not started**
 
 ---
 
-## 0. What blocks what, in one place
+## 0. What blocks what
 
-| # | Blocked item | Waiting on | Who |
-|---|---|---|---|
-| 1.5 | Directory sync covers the team | Lark contacts **data range** is 1 user | Rupash |
-| 1.6 | Whitelist mode | 1.5 | — |
-| 3.2 | Laravel + Lark nightly sync | DigitalOcean droplet (Laravel MySQL whitelists IPs) | Rupash, Monday |
-| 3.3 | Dify | 3.1 droplet | Rupash, Monday |
-| 3.4 | n8n | 3.1 droplet | Rupash, Monday |
-| 4.x | Four data decisions | Rupash's judgement — guessing fuses real companies | Rupash, Monday |
-| 5.1 | MIRA answering from SOPs | Someone writing the SOPs | Rupash |
+| Blocked | Waiting on | Who |
+|---|---|---|
+| §1.5 Directory covers the team | Lark contacts **data range** = 1 user | Rupash |
+| §1.6 Whitelist mode | §1.5 | — |
+| §3.2 Laravel + Lark nightly sync | Droplet (Laravel MySQL whitelists IPs) | Rupash, Monday |
+| §3.3 Dify · §3.4 n8n | Droplet | Rupash, Monday |
+| §4 Four data decisions | Rupash's judgement — guessing fuses real companies | Rupash, Monday |
+| §5 MIRA answering from SOPs | Someone writing the SOPs | Rupash |
+| §6.5+ Everything autonomous | §5 knowledge + the SOP/escalation rules | Rupash |
+| §7 Freshdesk AI | §6.5 classification | — |
+| §9 The other Brains | Maintenance proven first, deliberately | — |
 
-Everything else is mine and unblocked.
+Everything not listed is mine and unblocked.
 
 ---
 
 ## 1. Access & identity
 
-The question "who may ask what, where". Three gates, all failing closed.
+*Not in the original plan as a phase — it became one when the Lark bot turned
+out to be reachable by anyone in the tenant. Plan §8 (permission and audit
+architecture) is its parent.*
 
 ### 1.1 Schema foundation — ✅
-- 1.1.1 ✅ `capabilities` (7), `permissions` (11), `roles` (6) — three layers so a
-  new tool joins an existing capability and no role needs revisiting
+- 1.1.1 ✅ `capabilities` (7) → `permissions` (11) → `roles` (6); three layers so
+  a new tool joins an existing capability and no role needs revisiting
 - 1.1.2 ✅ `assistants` / `channels` — MIRA with `mira-lark` + `mira-web`
 - 1.1.3 ✅ `employee_adjustments` — per-person grant/deny, deny wins
-- 1.1.4 ✅ `employee_capabilities()` — the one resolver; super admin holds
-  everything, denies cannot strip a super admin
+- 1.1.4 ✅ `employee_capabilities()` — the single resolver
 - 1.1.5 ✅ `guard_last_super_admin()` — refuses to remove the last administrator
 - 1.1.6 ✅ `employee_emails` — several addresses per person, one primary
-- 1.1.7 ✅ Staff as the default role (migration 0033)
+- 1.1.7 ✅ Staff as the default role (0033)
 
 ### 1.2 The resolver — ✅
-- 1.2.1 ✅ `lib/brain/access.ts` — resolves by Lark open_id or any email alias
+- 1.2.1 ✅ `lib/brain/access.ts`, resolving by Lark open_id or any email alias
 - 1.2.2 ✅ Fails **closed** on resolver error
 - 1.2.3 ✅ Service callers exempt first (n8n, Dify, the Lark webhook)
 - 1.2.4 ✅ `allowedToolNames()` — tools filtered per person, refused mid-loop too
-- 1.2.5 ✅ Single gate at `/api/brain/ask`, so every channel inherits it
+- 1.2.5 ✅ One gate at `/api/brain/ask`, so every channel inherits it
 
 ### 1.3 Lark direct messages — ✅
 - 1.3.1 ✅ Allowlist on `chat_type === "p2p"`, Rupash only
-- 1.3.2 ✅ Refusals recorded, not dropped — who tried privately is worth knowing
+- 1.3.2 ✅ Refusals recorded, not dropped
 
 ### 1.4 Lark group chats — ✅
-- 1.4.1 ✅ `assistant_chats` (migration 0034), default `blocked`, keyed by
-  assistant so TIRA is a row not a schema change
-- 1.4.2 ✅ Join handler — `im.chat.member.bot.added_v1`; an existing approval
-  outranks the adder, `admin` capability approves implicitly, anyone else gets
-  told why and MIRA leaves
-- 1.4.3 ✅ Message gate — re-checked every message, because MIRA can be added
-  while the endpoint is down
-- 1.4.4 ✅ Maintenance Team pre-approved so the gate did not cause an outage
+- 1.4.1 ✅ `assistant_chats` (0034), default `blocked`, keyed by assistant
+- 1.4.2 ✅ Join handler — existing approval outranks the adder; `admin`
+  capability approves implicitly; anyone else is told why and MIRA leaves
+- 1.4.3 ✅ Message gate re-checks every message
+- 1.4.4 ✅ Maintenance Team pre-approved so the gate caused no outage
 - 1.4.5 ✅ Verified both ways in production
-- 1.4.6 ⬜ Handle `im.chat.member.bot.deleted_v1` (removed from group) — not
-  subscribed; low value, the row simply goes stale
+- 1.4.6 ⬜ `im.chat.member.bot.deleted_v1` — not subscribed; the row goes stale
 
-### 1.5 Directory sync — ⛔ **blocked on the Lark data range**
-- 1.5.1 ✅ `scripts/sync-lark-users.mjs` — enumerates via `/contact/v3/scopes`
-- 1.5.2 ✅ Nightly via GitHub Actions, verified green and idempotent
-- 1.5.3 ✅ Real-time via `contact.user.created/updated/deleted` — **proven** by
+### 1.5 Directory sync — ⛔ **the data range**
+- 1.5.1 ✅ `sync-lark-users.mjs` via `/contact/v3/scopes`
+- 1.5.2 ✅ Nightly via GitHub Actions, green and idempotent
+- 1.5.3 ✅ Real-time `contact.user.created/updated/deleted` — **proven** by
   corrupting a row and watching Lark correct it in 15s
-- 1.5.4 ✅ Never touches role or adjustments; deactivates, never deletes; never
-  deactivates a super admin
-- 1.5.5 ✅ `MIN_USERS_TO_TRUST_DEACTIVATION = 5` — a truncated read cannot
-  deactivate the company
-- 1.5.6 ⛔ **The app sees 1 user.** A contact *scope* says the app may read
-  contacts; the *data range* says whose, and it defaults to the app owner. This
-  makes both halves above silent no-ops rather than errors.
-- 1.5.7 ✅ `npm run lark:doctor` check 6 reports it explicitly
+- 1.5.4 ✅ Never touches role or adjustments; deactivates, never deletes
+- 1.5.5 ✅ `MIN_USERS_TO_TRUST_DEACTIVATION = 5`
+- 1.5.6 ⛔ **App sees 1 user.** `contacts_scope_type` is `""` — never set. A
+  contact *scope* says the app may read contacts; the *data range* says whose
+- 1.5.7 ✅ `lark:doctor` check 6 reports it; the sync itself now reports
+  `degraded` with the reason rather than a silent success
+- 1.5.8 ⬜ Fallback if the console proves impossible: import an Admin Console
+  member export. Gives email identity and web access, but **no `open_id`**, so
+  Lark-side identity would still not resolve
 
-### 1.6 Whitelist mode — ⛔ blocked on 1.5
+### 1.6 Whitelist mode — ⛔ on 1.5
 - 1.6.1 ⬜ Rupash reviews `/admin/people`, corrects roles off the Staff default
 - 1.6.2 ⬜ Flip `BRAIN_ACCESS_MODE=whitelist`
-- 1.6.3 ⬜ Verify a non-directory user is refused on both MIRA and MIRA-Web
+- 1.6.3 ⬜ Verify a non-directory user is refused on both channels
+
+### 1.7 Later — ⬜
+- 1.7.1 ⬜ Client-facing identity (`requested_by_client_contact_id` exists and is
+  always null) — needed before anything is exposed outside Verz
+- 1.7.2 ⬜ Per-client data restrictions, if account managers should only see
+  their own book
+- 1.7.3 ⬜ Session/rate limits per person, and a token-spend ceiling
 
 ---
 
 ## 2. Admin Console
 
-Rupash: *"where is the backend through which I as a SUPER ADMIN can see
-everything and can manage this entire Company brain etc. instead of using
-commands?"* — and *"should be easy and should not be very complicated for super
-admin (me) to manage it."*
+*Not in the original plan at all. Rupash: "where is the backend through which I
+as a SUPER ADMIN can see everything and can manage this entire Company brain
+etc. instead of using commands?"*
 
-The information architecture is his: *"data source, syncs etc are more or less
-depends per agent and should be within the interface of agent detail page not
-on the dashboard of admin portal."* So anything that differs per assistant
-lives under §2.4; only genuinely shared things live under §2.5.
+Information architecture is his: anything that differs per assistant lives under
+§2.4; only genuinely shared things under §2.5.
 
 ### 2.1 Shell — ✅
 - 2.1.1 ✅ `/admin` layout, guarded by the `admin` capability
 - 2.1.2 ✅ Guarded in the layout, not middleware — one resolver, not two
-- 2.1.3 ✅ Nav: Overview · MIRA · People · Roles
-- 2.1.4 ✅ Overview shows what is **wrong** — unhealthy syncs and the refusal
-  count — rather than a wall of healthy numbers. A sync that has never run
-  counts as unhealthy: it is not fine merely for having no bad status yet
-- 2.1.5 ⬜ Nav: Platform will need sub-pages once the tables grow past a
-  20-row preview
+- 2.1.3 ✅ Nav: Overview · MIRA · People · Roles · Platform
+- 2.1.4 ✅ Overview shows what is **wrong** — unhealthy syncs, refusal count —
+  not a wall of healthy numbers
+- 2.1.5 ⬜ Sub-pages once tables outgrow a 20-row preview
+- 2.1.6 ⬜ Mobile layout — it is a fixed 200px sidebar and wide tables today
 
-### 2.2 People — ✅
-- 2.2.1 ✅ Directory table: name, emails, role, status, question count
+### 2.2 People — ✅ core, 🔨 at scale
+- 2.2.1 ✅ Directory: name, emails, role, status, question count
 - 2.2.2 ✅ Change role
 - 2.2.3 ✅ Per-person grant / deny / clear
 - 2.2.4 ✅ Add or remove additional email addresses
-- 2.2.5 ✅ Add a person by hand (for anyone not in Lark)
+- 2.2.5 ✅ Add a person by hand (anyone not in Lark)
 - 2.2.6 ⬜ Search / filter — fine at 1 person, not at 60
-- 2.2.7 ⬜ Show *effective* capabilities per person (role ∪ grants − denies) so
-  the answer to "what can this person actually see" is not a mental calculation
+- 2.2.7 ⬜ Show **effective** capabilities per person (role ∪ grants − denies),
+  so "what can this person actually see" is not a mental calculation
 - 2.2.8 ⬜ Bulk role assignment — matters the day the directory lands
+- 2.2.9 ⬜ Per-person activity: what they asked, what they were refused
 
 ### 2.3 Roles — ✅
 - 2.3.1 ✅ Editable role × capability matrix
 - 2.3.2 ✅ Set the default role
 - 2.3.3 ✅ Create a role
-- 2.3.4 ✅ Super Admin locked — it always holds everything, and offering to
-  remove one would show a change that never takes effect
+- 2.3.4 ✅ Super Admin locked — it always holds everything
 - 2.3.5 ⬜ Delete / rename a role
-- 2.3.6 ⬜ Attach roles to assistants from the UI (`role_assistants` is
-  seed-only today)
+- 2.3.6 ⬜ Attach roles to assistants from the UI (`role_assistants` is seed-only)
+- 2.3.7 ⬜ Approval tiers per role (`max_approval_tier` exists, unused) — the
+  hook for §6.10
 
-### 2.4 Assistants — 🔨 **Phase C, next**
+### 2.4 Assistants — 🔨
 
-Route is `/admin/assistants/[key]`, parameterised on purpose: TIRA should be a
-row, not a copied page.
+Route is `/admin/assistants/[key]`, parameterised so TIRA is a row, not a
+copied page.
 
 - 2.4.1 **Identity & behaviour** — ✅
   - 2.4.1.1 ⬜ Edit name, description, status
-  - 2.4.1.2 ✅ Edit the system prompt. The TypeScript constant stays as the
-    **floor**: NULL in the column means "use the built-in", so reverting is
-    clearing a field rather than remembering the old wording, and an empty
-    textarea cannot leave MIRA unprompted
-  - 2.4.1.3 ✅ Edit the introduction — proven live: built-in → override →
-    revert, all three served correctly from production
-  - 2.4.1.4 ✅ Version history + restore (migration 0036). Making a prompt
-    editable *without* this would be a downgrade: today every change is a
-    commit, so it is attributable, diffable and revertable
+  - 2.4.1.2 ✅ Edit the system prompt. The TypeScript constant is the **floor**:
+    NULL means "use the built-in", so reverting is clearing a field
+  - 2.4.1.3 ✅ Edit the introduction — proven live, built-in → override → revert
+  - 2.4.1.4 ✅ Version history + restore (0036)
+  - 2.4.1.5 ⬜ Diff two versions
 - 2.4.2 **Tools** — ✅
-  - 2.4.2.1 ✅ Listed with their permission and enabled state
-  - 2.4.2.2 ✅ Toggle a tool on/off, audited
+  - 2.4.2.1 ✅ Listed with permission and enabled state
+  - 2.4.2.2 ✅ Toggle on/off, audited
   - 2.4.2.3 ⬜ Re-map a tool to a different permission
+  - 2.4.2.4 ⬜ Per-tool usage: which are actually used, which never fire
 - 2.4.3 **Channels (the sister arrangement)** — 🔨
-  - 2.4.3.1 ✅ MIRA + MIRA-Web listed as one assistant reached two ways
+  - 2.4.3.1 ✅ MIRA + MIRA-Web as one assistant reached two ways
   - 2.4.3.2 ⬜ Enable/disable a channel
-  - 2.4.3.3 🔨 DM policy **shown** on the page, read from where it actually
-    lives. Deliberately not editable yet: the list is Lark `open_id`s, which
-    are scoped per app and cannot be typed from memory, so a free-text box is
-    mostly a way to lock yourself out of your own DMs. It becomes a picker once
-    the directory sync can offer real people — i.e. after 1.5
-  - 2.4.3.4 ⬜ Add a channel (API, future)
+  - 2.4.3.3 🔨 DM policy **shown**, read from where it lives. Not editable yet:
+    the list is Lark `open_id`s, per-app and un-typeable from memory, so a text
+    box is mostly a way to lock yourself out. Becomes a picker after §1.5
+  - 2.4.3.4 ⬜ Add a channel (API, Freshdesk, email)
 - 2.4.4 **Group chats** — ✅
   - 2.4.4.1 ✅ List with status, who added it, message count, last used
-  - 2.4.4.2 ✅ Approve / block / forget, all audited
-  - 2.4.4.3 ⬜ Show group members — "who can see MIRA's answers here" is the
-    question approval is really asking
+  - 2.4.4.2 ✅ Approve / block / forget, audited
+  - 2.4.4.3 ⬜ Show group members — "who can see these answers" is the question
+    approval is really asking
 - 2.4.5 **Data sources** — 🔨
   - 2.4.5.1 ✅ Listed per assistant with schedule
-  - 2.4.5.2 ✅ **Real last-run status.** All four syncs record `ok` /
-    `degraded` / `failed` with a summary. The point is recording FAILURES:
-    writing "ok" on success alone leaves a crashed sync showing its last
-    success, so one broken for a week looks identical to one that ran a week
-    ago. `degraded` is its own state — rows landed, checks did not pass
-  - 2.4.5.3 ⬜ Run a sync from the UI
+  - 2.4.5.2 ✅ Real last-run status. The point is recording **failures**: writing
+    `ok` on success alone leaves a crashed sync showing its last success
+  - 2.4.5.3 ⬜ Run a sync from the UI (needs §3.1)
   - 2.4.5.4 ⬜ Link/unlink a source
-  - 2.4.5.5 ⬜ Row counts and last-run summary
+  - 2.4.5.5 ⬜ Row counts per source
 - 2.4.6 **Activity** — ⬜
-  - 2.4.6.1 ⬜ Recent questions with asker, latency, tools used
-  - 2.4.6.2 ⬜ Refusals, and why
+  - 2.4.6.1 ⬜ Questions with asker, latency, tools used
+  - 2.4.6.2 ⬜ Refusals, per assistant
   - 2.4.6.3 ⬜ Failures with the error
-  - 2.4.6.4 ⬜ Cost per question, against `spend_cap_usd`
-- 2.4.7 **Assistant lifecycle** — ⬜
+  - 2.4.6.4 ⬜ Cost per question against `spend_cap_usd`
+  - 2.4.6.5 ⬜ Answer quality: thumbs up/down, feeding §6.13
+- 2.4.7 **Lifecycle** — ⬜
   - 2.4.7.1 ⬜ Create an assistant (TIRA) from the UI
-  - 2.4.7.2 ⬜ Clone an existing one as a starting point
+  - 2.4.7.2 ⬜ Clone one as a starting point
+  - 2.4.7.3 ⬜ Archive without deleting its history
 
-### 2.5 Platform — 🔨 **Phase D, the read half done**
+### 2.5 Platform — 🔨 read half done
 
-Only what is genuinely shared across assistants. Live at `/admin/platform`.
+Everything here was already being *written* and read by nothing.
 
-Everything here was already being *written* and read by nothing — 85 audit
-rows, every refusal, every question with its latency — so it existed purely as
-forensic material for someone willing to write SQL. Read-only for now: the
-actions that belong here mostly need somewhere to execute, and buttons that
-cannot work are worse than none.
-
-- 2.5.0 ✅ The staff directory is registered as a platform connection (0035) —
-  it is not one of MIRA's data sources, but it was the one scheduled job whose
-  failure would silently freeze access control and it had nowhere to report
+- 2.5.0 ✅ Staff directory registered as a platform connection (0035)
 - 2.5.1 **Connections** — 🔨
-  - 2.5.1.1 ✅ Every source with schedule, last run, status and summary
-  - 2.5.1.2 ⬜ Credential status / test-connection button
-  - 2.5.1.3 ⬜ Re-run a sync from the UI (needs the droplet)
-- 2.5.2 **Backups** — ⬜ list, trigger, download; `npm run backup` exists but is
-  CLI-only
+  - 2.5.1.1 ✅ Source, schedule, last run, status, summary
+  - 2.5.1.2 ⬜ Credential status / test-connection
+  - 2.5.1.3 ⬜ Re-run from the UI (needs §3.1)
+- 2.5.2 **Backups** — ⬜ list, trigger, download; `npm run backup` is CLI-only
 - 2.5.3 **Audit log** — 🔨
   - 2.5.3.1 ✅ Last 20 writes: who, what, when, detail
-  - 2.5.3.2 ⬜ Filter by actor, table, date — needed once 85 rows becomes 8,500
-- 2.5.4 **Refusals** — ✅ surfaced with the reason. The point: someone turned
-  away by access control reports it as the bot being broken, and a refusal and
-  an outage are the same symptom from the chat
-- 2.5.5 **Questions** — ✅ every question, channel, model and latency; this is
-  also the adoption measure in §7
-- 2.5.6 **Settings** — ⬜ `BRAIN_ACCESS_MODE` and similar, currently env vars
+  - 2.5.3.2 ⬜ Filter by actor, table, date
+  - 2.5.3.3 ⬜ Retention policy
+- 2.5.4 **Refusals** — ✅ with the reason. Someone turned away reports it as the
+  bot being broken; a refusal and an outage are the same symptom from a chat
+- 2.5.5 **Questions** — ✅ channel, model, latency; also the §11 adoption measure
+- 2.5.6 **Settings** — ⬜ `BRAIN_ACCESS_MODE` and similar, env vars today
+- 2.5.7 **Approval queue** — ⬜ the human gate for §6.10; nothing needs it yet
 
-### 2.6 Models & providers — ⬜ **Phase E**
+### 2.6 Models & providers — ⬜ *Plan §5*
 
-Rupash: *"including adding Models, agents etc."*
+Rupash: "including adding Models, agents etc."
 
 - 2.6.1 ⬜ `model_providers` / `models` tables
 - 2.6.2 ⬜ Register a provider with its key
-- 2.6.3 ⬜ Model profiles (cheap / medium / strong) mapped to real models
-- 2.6.4 ⬜ Assign a profile per assistant — `assistants.model_profile` exists
-  and is null
-- 2.6.5 ⬜ Spend caps enforced, not just recorded
+- 2.6.3 ⬜ Profiles (cheap / medium / strong) mapped to real models — plan §5's
+  routing strategy, currently one hard-wired tier
+- 2.6.4 ⬜ Assign a profile per assistant (`model_profile` exists, null)
+- 2.6.5 ⬜ Enforce `spend_cap_usd` rather than recording it
 - 2.6.6 ⬜ Usage and cost per model
 - 2.6.7 ⬜ Test a model before making it live
+- 2.6.8 ⬜ Benchmark providers against the eval suite — the Anthropic adapter
+  deliberately throws rather than being stubbed so it lands *with* a comparison
+- 2.6.9 ⬜ **PDPA decision on MiniMax.** Plan §5 routes cheap-tier work to a
+  Chinese provider; Singapore client PII crossing borders needs a conscious
+  decision and a DPA, not a default. Haiku at $1/$5 sidesteps it entirely
 
-Today: Moonshot `kimi-k3` via `BRAIN_LLM_PROVIDER`. The Anthropic adapter
-deliberately throws rather than being stubbed, so it lands with a benchmark
-rather than silently becoming the default.
-
-### 2.7 Knowledge — ⬜ **Phase F**
-- 2.7.1 ⬜ List documents, with their chunk counts
-- 2.7.2 ⬜ Upload / paste a document
+### 2.7 Knowledge — ⬜ *Plan §3*
+- 2.7.1 ⬜ List documents with chunk counts
+- 2.7.2 ⬜ Upload / paste
 - 2.7.3 ⬜ Edit and re-index
-- 2.7.4 ⬜ Test a search query and see the real ranking
+- 2.7.4 ⬜ Test a query and see the real ranking
 - 2.7.5 ⬜ Which assistants may read which documents
+- 2.7.6 ⬜ Stale-document flagging — an SOP nobody has touched in two years is a
+  wrong answer waiting to be retrieved
 
 ---
 
@@ -243,91 +240,309 @@ rather than silently becoming the default.
 
 ### 3.1 DigitalOcean droplet — ⬜
 - 3.1.1 ⬜ Create it
-- 3.1.2 ⬜ Whitelist its IP on the Laravel MySQL host — **the real reason this
-  matters**: GitHub runners are refused outright (`Host '64.236.134.56' is not
-  allowed to connect`), so a stable IP is the only way Laravel ever syncs
-  unattended
-- 3.1.3 ⬜ Run `infra/vps/bootstrap.sh` (written; installs and configures but
-  deliberately does not start)
+- 3.1.2 ⬜ Whitelist its IP on Laravel's MySQL. **The real reason this matters**:
+  GitHub runners are refused outright, so a stable IP is the only way Laravel
+  ever syncs unattended
+- 3.1.3 ⬜ Run `infra/vps/bootstrap.sh` (written; installs, does not start)
 - 3.1.4 ⬜ Caddy + TLS
+- 3.1.5 ⬜ Backups of the box itself
 
-### 3.2 Scheduled syncs — ⛔ on 3.1
-- 3.2.1 ✅ Freshdesk nightly, GitHub Actions, 02:00 SGT
-- 3.2.2 ✅ Lark user directory nightly, GitHub Actions
+### 3.2 Scheduled syncs — 🔨
+- 3.2.1 ✅ Freshdesk nightly (GitHub Actions)
+- 3.2.2 ✅ Lark user directory nightly (GitHub Actions)
 - 3.2.3 ⛔ Laravel 02:15 SGT — cron written, commented out, needs the IP
 - 3.2.4 ⛔ Lark renewals 02:45 SGT — same
+- 3.2.5 ⬜ Alert when a sync fails, rather than waiting for someone to look
 
-### 3.3 Dify — ⛔ on 3.1
+### 3.3 Dify — ⛔ on 3.1 *Plan §3*
 - 3.3.1 ✅ `/api/knowledge/retrieval` live and verified in production
-- 3.3.2 ✅ Ranking is real (`search_knowledge`, migrations 0022–0024) — a flat
-  1.0 would make `score_threshold` silently inert
-- 3.3.3 ⛔ Stand up Dify
+- 3.3.2 ✅ Ranking is real (0022–0024) — a flat 1.0 would make `score_threshold`
+  silently inert
+- 3.3.3 ⛔ Stand it up
 - 3.3.4 ⛔ Point its knowledge at our endpoint, **`score_threshold` = 0** (its
-  default of 0.5 discards half of the correct hits)
+  default of 0.5 discards half the correct hits)
 - 3.3.5 ⛔ Diff the agent template before trusting it
+- 3.3.6 ⬜ Decide whether Dify replaces the direct reasoner or sits beside it
 
 ### 3.4 n8n — ⛔ on 3.1
 - 3.4.1 ✅ Three workflows rewritten against the real schema and tested
-- 3.4.2 ⛔ Stand up n8n
+- 3.4.2 ⛔ Stand it up
 - 3.4.3 ⛔ Import and schedule
-- 3.4.4 ⛔ Morning expiry digest into Lark
+- 3.4.4 ⛔ Morning expiry digest into Lark — the first §6.11 deliverable
+
+### 3.5 Production hardening — ⬜ *Plan §9 Stage C*
+- 3.5.1 ⬜ Vercel Pro (10s function cap will bite)
+- 3.5.2 ⬜ Supabase Pro, the day real staff depend on it
+- 3.5.3 ⬜ Uptime monitoring on the Brain itself
+- 3.5.4 ⬜ Restore drill — an untested backup is a hope
 
 ---
 
 ## 4. Data quality — ⛔ Monday, needs Rupash's judgement
 
-Each of these is held deliberately. Guessing fuses real companies, and that is
-harder to undo than to decide.
+Each is held deliberately. Guessing fuses real companies, which is harder to
+undo than to decide.
 
 - 4.1 ⛔ ~127 flagged leftover client records
-- 4.2 ⛔ 38 held-back merge groups — components of 3+, or org-vs-org with no
-  second signal
-- 4.3 ⛔ The bundled-client split — Laravel files a person's name against many
-  companies ("Michelle" holds 23 plans across four firms)
+- 4.2 ⛔ 38 held merge groups — components of 3+, or org-vs-org with no second
+  signal
+- 4.3 ⛔ The bundle split — Laravel files a person's name against many companies
+  ("Michelle" holds 23 plans across four firms)
 - 4.4 ⛔ Four sister-company families — `kumonasiaoceania.com` + `id.` + `au.`,
   `benelux.solis.com` + `swiss.solis.com`, ten `nus.edu.sg` departments,
   `hcli.org` + `sgln.hcli.org`
 - 4.5 ⬜ `type_of_hosting` labels — unresolvable from the database; needs the
   dropdown's `value=` attributes
-- 4.6 ⬜ Lark's dual-purpose Address field — real addresses on some rows, renewal
+- 4.6 ⬜ Lark's dual-purpose Address field — addresses on some rows, renewal
   notes on others
+- 4.7 ⬜ 18 domains with more than one website row
+- 4.8 ⬜ 90 service_lines whose website belongs to another client
 
 ---
 
-## 5. Knowledge content
+## 5. Knowledge — *Plan Phase 3, "ongoing"*
 
-- 5.1 ⛔ **`knowledge_documents` holds one fixture.** The retrieval endpoint,
-  the ranking and the Dify wiring are finished and will answer almost nothing
-  until real SOPs exist. **The largest remaining gap in the product, and it is
-  content, not code.**
+- 5.1 ⛔ **`knowledge_documents` holds one fixture.** Retrieval, ranking and the
+  Dify wiring are finished and answer almost nothing. **The largest remaining
+  gap in the product, and it is content, not code**
 - 5.2 ⬜ Google Drive ingestion — KIV, Rupash's call
 - 5.3 ⬜ Lark Docs ingestion
+- 5.4 ⬜ **The maintenance SOP, escalation rules, and what counts as a good
+  answer.** Plan §11.3 says this cannot be inferred from code, and it is the
+  gate on everything in §6.5 onwards — an escalation agent with no escalation
+  rules is a guess with a confident tone
+- 5.5 ⬜ Client communication guidelines — needed before §6.7 drafting
+- 5.6 ⬜ Troubleshooting guides — the raw material for §6.6 investigation
+- 5.7 ⬜ Embeddings + pgvector. Search is lexical today; pin the model and store
+  its name on the chunk, because changing it later means re-embedding everything
 
 ---
 
-## 6. Later phases
+## 6. MIRA's capability ladder — *Plan Phases 2, 6, 7, 8, 9, 10*
 
-Unchanged from `docs/PROGRAMME_PLAN.md`; listed so nothing looks forgotten.
+The plan's v1→v5 progression: receive → understand → investigate → act within
+permission → verify → respond → document → learn. Each rung needs the one below
+it to be trustworthy first.
 
-- 6.1 ⬜ Freshdesk AI assistant — AI analysis as a **private note** only, never
-  client-visible
-- 6.2 ⬜ Xero, read-only — makes "everything about ABC before I call them"
-  actually complete
-- 6.3 ⬜ Investigation agent
-- 6.4 ⬜ Tiered AI actions — medium and high risk always human-approved
-- 6.5 ⬜ Proactive sweeps
+### 6.1 Client intelligence — ✅ *Plan §2 layer 1*
+- 6.1.1 ✅ Client details, contacts, websites, PM
+- 6.1.2 ✅ Maintenance status and expiry
+- 6.1.3 ✅ Service credits, paid vs free (0028)
+- 6.1.4 ✅ Search by name, URL, contact, email, colleague, project — 16/16 eval
+- 6.1.5 ⬜ Commercial context — needs §8
+
+### 6.2 Infrastructure intelligence — 🔨 *Plan §2 layer 2*
+- 6.2.1 ✅ Domain, hosting, SSL expiry from the Lark Base
+- 6.2.2 ✅ Registrar and renewal notes
+- 6.2.3 ⬜ Live DNS lookup rather than the recorded value
+- 6.2.4 ⬜ Cloudflare / CDN state
+- 6.2.5 ⬜ Server and uptime
+- 6.2.6 ⬜ Live SSL check — the certificate as it is *now*, not as recorded
+
+### 6.3 Ticket intelligence — 🔨 *Plan §2 layer 3*
+- 6.3.1 ✅ 30,000 tickets, resolved to clients
+- 6.3.2 ✅ Recent tickets per client
+- 6.3.3 ⬜ Similar-ticket matching (`ticket_similarities` exists, empty) —
+  needs §5.7 embeddings
+- 6.3.4 ⬜ Recurring-issue detection beyond what the model spots ad hoc
+- 6.3.5 ⬜ Previous solutions surfaced with the ticket
+- 6.3.6 ⬜ Per-client complaint history and sentiment
+
+### 6.4 Knowledge — ⛔ on §5
+
+### 6.5 Ticket classification — ⬜ *Plan Phase 5, cheap tier*
+- 6.5.1 ⬜ Category, urgency, risk on arrival
+- 6.5.2 ⬜ Client identification from ticket content
+- 6.5.3 ⬜ Sentiment and escalation-risk scoring
+- 6.5.4 ⬜ Route to the right person
+
+### 6.6 Investigation agent — ⬜ *Plan Phase 7, 4–8 weeks*
+
+The plan's phrasing: propose a **root cause, not just a summary**.
+
+- 6.6.1 ⬜ Correlate hosting + Cloudflare + SSL + DNS + prior tickets
+- 6.6.2 ⬜ Known-incident matching across clients — "three sites on the same
+  server, same hour" is an infrastructure event, not three tickets
+- 6.6.3 ⬜ Technical diagnosis with a confidence score
+- 6.6.4 ⬜ Say what it checked and what it could not — an investigation that
+  cannot show its working cannot be trusted or corrected
+
+### 6.7 Drafting — ⬜ *Plan Phase 5*
+- 6.7.1 ⬜ Draft a reply, never sent unreviewed
+- 6.7.2 ⬜ Match Verz's tone (needs §5.5)
+- 6.7.3 ⬜ Cite which record each claim came from
+- 6.7.4 ⬜ Learn from what the human edited before sending
+
+### 6.8 Escalation & handoff — ⬜ *Plan Phase 6*
+- 6.8.1 ⬜ Encode the escalation rules (needs §5.4)
+- 6.8.2 ⬜ Detect when a ticket exceeds the AI's competence
+- 6.8.3 ⬜ Hand off **with context**, not by dropping the thread
+- 6.8.4 ⬜ Escalate on client sentiment, not only technical severity
+- 6.8.5 ⬜ Notify the right person in Lark
+
+### 6.9 Three support tiers — ⬜ *Plan Phase 6*
+- 6.9.1 ⬜ Tier 1 — AI answers directly (simple FAQ)
+- 6.9.2 ⬜ Tier 2 — AI drafts, human approves (medium complexity)
+- 6.9.3 ⬜ Tier 3 — human handles, AI supports (complex / high-risk)
+- 6.9.4 ⬜ The confidence threshold that decides the tier
+- 6.9.5 ⬜ Measure how often each tier was the right call
+
+### 6.10 AI actions — ⬜ *Plan Phase 8, `docs/PERMISSIONS.md`*
+
+Risk tiers are designed; nothing executes yet.
+
+- 6.10.1 ⬜ **Low risk, automatic** — clear cache, check SSL/uptime, update a
+  ticket field
+- 6.10.2 ⬜ **Medium risk, approval required** — DNS or Cloudflare changes,
+  service restarts
+- 6.10.3 ⬜ **High risk, always approval** — deploys, database changes,
+  deletions. Approval required **regardless of AI confidence**
+- 6.10.4 ⬜ The approval queue (§2.5.7)
+- 6.10.5 ⬜ Verify after execution — an action that reports success without
+  checking is worse than no action
+- 6.10.6 ⬜ Rollback for every action that has one
+- 6.10.7 ⬜ `ai_actions` audit trail, already contracted in `lib/audit.ts`
+- 6.10.8 ⬜ **The write-back decision.** Everything is read-only today and
+  `CLAUDE.md` says so; this phase changes that. Rupash's call, not a technical
+  default
+
+### 6.11 Proactive maintenance — ⬜ *Plan Phase 9*
+- 6.11.1 ⬜ Daily sweep of domains, hosting, SSL, uptime
+- 6.11.2 ⬜ AI risk scoring, not just a date comparison
+- 6.11.3 ⬜ Lark alerts before the client notices
+- 6.11.4 ⬜ **Reconcile with the two reminder systems that already exist** —
+  Laravel's `maintenance_email_templates` (with a real PDF quote + e-signature
+  acceptance flow) and the Lark Base's `1 Month Before` / `R1 Done` fields.
+  Adding a third that disagrees with both would be worse than none
+- 6.11.5 ⬜ Morning digest into Lark (the n8n workflow, §3.4.4)
+
+### 6.12 Autonomous resolution — ⬜ *Plan Phase 10, long-term*
+- 6.12.1 ⬜ End-to-end handling of low-risk, high-confidence tickets
+- 6.12.2 ⬜ Human involvement only on low confidence, high risk, or anything
+  commercial or security-related
+- 6.12.3 ⬜ Document what it did, in the ticket
+- 6.12.4 ⬜ A kill switch that stops it mid-flight
+
+### 6.13 Learning — ⬜ *Plan Phase 10, "learn"*
+- 6.13.1 ⬜ Capture corrections as training signal
+- 6.13.2 ⬜ Turn a resolved novel ticket into a knowledge document
+- 6.13.3 ⬜ Track answer quality over time, so a regression is visible
+- 6.13.4 ⬜ Grow the eval suite from real failures, not imagined ones
 
 ---
 
-## 7. Adoption
+## 7. Freshdesk AI assistant — ⬜ *Plan Phase 5, 3–4 weeks*
 
-The half of the programme that is not code. `ai_conversations` already logs
-every question with channel, asker and latency, so this costs a query, not a
-build.
+- 7.1 ✅ Real-time webhook live, both automation rules verified firing
+- 7.2 ⬜ Create `cf_verz_client_id` and backfill it — today resolution is by
+  domain-in-subject with requester-email fallback, which leaves 3,597 unresolved
+- 7.3 ⬜ AI analysis as a **private note**, never client-visible
+- 7.4 ⬜ Suggested reply attached to the note
+- 7.5 ⬜ Similar past tickets attached
+- 7.6 ⬜ Auto-tagging from §6.5
+- 7.7 ⬜ Nothing reaches a client without a human pressing send. Not a phase
+  gate — a standing rule
 
-- 7.1 ⬜ Set a target (e.g. 10 distinct people asking 50+ questions a week by
-  end of month 3)
-- 7.2 ⬜ Weekly query against that table
-- 7.3 ⬜ Review it
+---
+
+## 8. Commercial / Xero — ⬜ *Plan §1*
+
+"Everything about ABC before I speak to them" is incomplete without "are they
+paid up".
+
+- 8.1 ⬜ Read-only OAuth (30-min tokens, 60-day refresh, 60 calls/min)
+- 8.2 ⬜ `invoices` / `payments` keyed to clients
+- 8.3 ⬜ Outstanding balance in client-360
+- 8.4 ⬜ Payment history and average days-to-pay
+- 8.5 ⬜ Gate behind the existing `client.money` capability
+- 8.6 ⬜ Build the token-refresh primitive **once** — Lark (2h), Xero (30m) and
+  Google (1h) are the same problem three times
+
+---
+
+## 9. The other Brains — ⬜ *Plan §1*
+
+Deliberately deferred until Maintenance is proven (plan §2). The point of the
+programme is the cross-department answer; a department chatbot that cannot see
+outside its own silo is explicitly not the goal.
+
+**Do not design anything that blocks these.** Sharing `clients`, `websites`,
+`contacts` and the access model is what makes them cheap later.
+
+### 9.1 Web Brain — ⬜
+- 9.1.1 ⬜ Projects and their stages
+- 9.1.2 ⬜ Developers, designers, PMs — who built what
+- 9.1.3 ⬜ Technology per site
+- 9.1.4 ⬜ Project history and handover notes
+- 9.1.5 ⬜ WIRA, or whatever it is called — §2.4.7.1 makes this a row
+
+### 9.2 Sales Brain — ⬜
+- 9.2.1 ⬜ CRM / leads
+- 9.2.2 ⬜ Quotations and proposals
+- 9.2.3 ⬜ Sales history and win/loss
+- 9.2.4 ⬜ Pricing
+- 9.2.5 ⬜ **The cross-department answer** — sales history *and* maintenance
+  *and* tickets *and* infrastructure in one reply. This is the actual product
+- 9.2.6 ⬜ Renewal and upsell prompts from expiry data
+
+### 9.3 Digital Marketing Brain — ⬜
+- 9.3.1 ⬜ SEO / SEM / SMM engagements (`maintenance_types` already lists them)
+- 9.3.2 ⬜ Campaign performance
+- 9.3.3 ⬜ Analytics
+- 9.3.4 ⬜ Content calendar
+
+### 9.4 Shared foundations — 🔨
+- 9.4.1 ✅ One `clients` / `websites` / `contacts` spine, three sources merged
+- 9.4.2 ✅ Assistant/channel model that generalises (0029)
+- 9.4.3 ✅ Capability model that generalises
+- 9.4.4 ✅ Group control keyed per assistant (0034)
+- 9.4.5 ⬜ Cross-brain search — one question, every brain
+- 9.4.6 ⬜ Per-brain knowledge partitions (§2.7.5)
+
+---
+
+## 10. Cost staging — *Plan §9*
+
+- 10.1 ✅ **Stage A, development** — $0 + AI usage. Supabase Free, Vercel Hobby,
+  GitHub Free
+- 10.2 🔨 **Stage B, internal production** — ~$75–300/mo. Droplet is the first
+  line item
+  - 10.2.1 ⬜ Vercel Pro
+  - 10.2.2 ⬜ Supabase Pro
+  - 10.2.3 ⛔ VPS
+  - 10.2.4 ⬜ Track real AI spend — `spend_cap_usd` exists and is unused
+- 10.3 ⬜ **Stage C, serious production** — $200–1,000+/mo
+- 10.4 ⬜ Re-check vendor pricing at the point of upgrade rather than trusting
+  the plan's figures
+
+---
+
+## 11. Adoption — *plan §10's third role*
+
+The half that is not code. `ai_conversations` already logs every question with
+channel, asker and latency, so this costs a query.
+
+- 11.1 ✅ Questions visible in the console
+- 11.2 ⬜ Set a target — e.g. 10 distinct people asking 50+ questions a week by
+  end of month 3
+- 11.3 ⬜ Weekly review
+- 11.4 ⬜ Announce MIRA internally — gated on §1.6, since announcing an assistant
+  that then refuses people is worse than announcing it late
+- 11.5 ⬜ Collect what people *tried* to ask and MIRA could not answer. The
+  highest-value input to §5 and §6
 
 A Brain nobody asks questions of is a failed project regardless of the schema.
+
+---
+
+## 12. The role only Verz can fill — *Plan §10*
+
+The plan is explicit that this is as important as the engineering, and it is the
+gate on §6.5 onward.
+
+- 12.1 ⬜ Define the maintenance SOP
+- 12.2 ⬜ Define escalation rules
+- 12.3 ⬜ Define what the AI is and is not allowed to do
+- 12.4 ⬜ Define what is authoritative when two systems disagree
+- 12.5 ⬜ Define what a good answer looks like — without it, §6.13's quality
+  tracking has no pass criteria
