@@ -41,6 +41,52 @@ I quoted was roughly a third too high. Corrected.
 **Seven admin screens**, all live: Overview, Assistants, People, Roles,
 Knowledge, Models, Platform — plus a searchable audit log.
 
+**We can now see how MIRA reached an answer, test a prompt before it goes out,
+and find out whether the answers are any good.** These three are what you asked
+for when you said *"I don't know what is harnessing but I need you to think and
+do."* Here is what each one changes in practice.
+
+*Seeing the path.* Until today, if someone said "MIRA gave me a rubbish answer",
+we had the question and the answer and nothing in between — so every diagnosis
+meant trying to make it happen again, and a model does not repeat itself
+reliably. Now every lookup MIRA makes is recorded: which one, what it searched
+for, how many records came back. It found its own first bug within a minute of
+going live.
+
+*Testing a prompt before 126 people judge it.* The prompt is the single thing
+that changes every answer, it has been editable from the console since
+yesterday, and until now a bad edit went straight out with nothing checking it —
+nothing crashes when a prompt gets worse, the answers just quietly stop being
+useful. There is now a **Test** button on the assistant page that runs the nine
+standard questions against a saved version and shows you each result. If the
+live prompt is failing or was never tested, the page says so, and puts the last
+version that passed back in one click. **It is not a lock** — you can still save
+anything you like, on purpose: you are the only administrator, and a system that
+refuses to ship until a test passes would lock you out on exactly the day you
+most need in.
+
+*Knowing whether the answers are good.* Two ways, and the second needs nobody to
+do anything:
+
+- **Ratings.** 👍/👎 under every answer in the web chat. In Lark, just reply
+  "wrong" or "thanks" — MIRA reads a one-word reply as feedback on what it just
+  told you, and says so, so a misread is visible rather than silent. It is
+  careful about this: "wrong" is feedback, "the hosting record is wrong" is a
+  question, and it will never mistake the second for the first.
+- **Dead ends.** Every question where MIRA searched for a client and found
+  nothing is now listed at **Platform → Answer quality**, whether or not anyone
+  complained. That is either a client we do not hold, or a search too narrow to
+  find one we do — and reading the question usually tells you which.
+
+That page also shows how each lookup is behaving. A lookup that *errors* and a
+lookup that *finds nothing* look identical from the answer, and they are
+completely different problems.
+
+**What I deliberately did not build:** the approval and rollback machinery for
+letting MIRA take actions. Building that before there is any measurement of
+whether its *answers* are good would be automating something nobody has checked.
+It waits for real ratings, and for your rules (R8).
+
 **A runaway loop cannot run up a bill.** Sixty questions an hour per person, and
 a daily spend cap that logs loudly by default rather than switching MIRA off —
 whether it should stop instead is your call, and it is one dropdown.
@@ -328,8 +374,10 @@ total says "unpriced" rather than inventing a number.
 
 **B. Review the 113 people on Staff.** Everyone landed on the default role.
 Staff can see what Verz does for a client, what is expiring, what they last
-raised and how a process works — but not contract values, prices or
-service-credit balances. Anyone who needs those wants Maintenance or Sales.
+raised, how a process works — **and service-credit balances**, which per your
+instruction are operational rather than commercial and stay visible to
+everyone. What Staff cannot see is contract values and prices. Anyone who needs
+those wants Maintenance, Sales, Project Manager or Digital Marketing.
 There is now search, filters and bulk assignment, so this is minutes rather
 than 113 dropdowns.
 
@@ -496,3 +544,10 @@ and "what counts as a good answer" have to come from Verz and cannot be inferred
 from code. Everything from ticket classification onwards — drafting, escalation,
 the three support tiers, autonomous handling — depends on them. An escalation
 agent with no escalation rules is a guess with a confident tone.
+
+**"What counts as a good answer" just got easier to write.** It is a hard
+question in the abstract and a much easier one with examples in front of you.
+Platform → Answer quality now collects them: the answers people marked
+unhelpful, and every question where MIRA searched for a client and found
+nothing. Give it a week of real use and that page becomes the first draft of
+your answer — a review exercise rather than a blank page.

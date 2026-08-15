@@ -16,7 +16,11 @@
     "eval:v1": "node evals/v1-questions.mjs",
     "lark:doctor": "node scripts/lark-doctor.mjs",
     "backup": "node scripts/backup-database.mjs",
-    "sync:users": "node scripts/sync-lark-users.mjs"
+    "sync:users": "node scripts/sync-lark-users.mjs",
+    "eval:feedback": "node evals/feedback-detector.mjs",
+    "eval:search": "node evals/search-combinations.mjs",
+    "trace": "node scripts/trace-report.mjs",
+    "prompts": "node scripts/check-prompt-versions.mjs"
   },
   "dependencies": {
     "@supabase/ssr": "^0.12.4",

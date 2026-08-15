@@ -162,6 +162,58 @@ silently fell back to medium on every request. And when reading the reasoning
 channel: **content beats reasoning, and the last mention wins**, because a
 deliberating model says *"this isn't hard"* while concluding the opposite.
 
+## THE HARNESS — tracing, the prompt gate, feedback (2026-08-16)
+
+Built because §6.5 onward (classification, investigation, drafting, actions)
+came into view and **you cannot safely give more autonomy to something you
+cannot see, cannot test before shipping, and have no quality signal on.** All
+three were true. Full reasoning in `docs/ROADMAP.md` §6.15.
+
+- **`tool_calls` (0049) records the PATH, not just the destination.** Every tool
+  invocation: which, what arguments, rows returned, duration, error.
+  **Summaries, never payloads** — a `client_360` result is 10KB+ and six rounds
+  of those across thousands of questions would dwarf every business table, for
+  data nobody reads twice. Same rule as Freshdesk ticket bodies.
+  **`result_rows` is the most diagnostic column**: a tool that errors and a tool
+  that returns nothing look identical from the answer and are different
+  problems. **No FK to `ai_conversations` deliberately** — that row is written
+  after the answer completes, so a question that dies mid-loop would have its
+  trace rejected, and that is the trace most worth keeping. `ReasonerError`
+  carries the partial trace out. `npm run trace`.
+- **A prompt version can be tested before it goes live (0050).**
+  `/api/brain/ask` accepts `promptVersionId` from a service caller. **An ID,
+  never prompt text** — accepting text would make the endpoint execute a
+  caller-supplied system prompt with a shared token as the only gate. The
+  verdict lands on the version row; the console shows it and offers one-click
+  revert. **Not a hard gate on purpose**: one administrator, so a publish flow
+  that blocks on a red suite locks Rupash out on the day he most needs in.
+  Verified: **passed 9/9** against the live version.
+- **Answer feedback (0051).** 👍/👎 in the web chat; in Lark a bare "wrong" or
+  "thanks" within 30 min. The detector matches the **whole message** against a
+  closed set — "wrong" is feedback, "the hosting record is wrong" is a question,
+  and misreading the second swallows a real request in silence. 25 cases in
+  `npm run eval:feedback`, mostly the false positives it must not produce.
+  **Unrated is never folded into neutral**: reports state how many were rated at
+  all, because treating silence as approval is how a feedback system lies.
+- **Dead ends need nobody to press anything.** `/admin/platform/quality` lists
+  every question where `search_clients` returned nothing. That is a failure
+  whether or not anyone said so, and it is the signal that works from day one.
+
+**IF YOU ADD A TOOL, ADD A CASE TO `summariseToolResult`.** The fallback says
+`(no summariser for X)` in the text it produces, deliberately — a generic count
+that reads like a real summary is how a tool goes a year with traces that say
+nothing. And write the case from the tool's ACTUAL return shape: the first
+version of this file guessed `r.tickets` and `summary.client_name`, neither of
+which exists, so every trace reported "client: … 0 tickets" for clients with
+both. Caught by asking one real question and reading the row.
+
+**The eval suite lives in `lib/brain/eval-suite.ts` and BOTH runners import it.**
+Node 24 strips types on import, so `evals/v1-questions.mjs` loads the `.ts`
+directly. Keep it free of path aliases and non-erasable syntax or raw Node stops
+being able to load it. This is deliberately not a second copy of what counts as
+a correct answer — one duplicated-with-a-comment pair (the Freshdesk resolution
+logic) is enough for this repo.
+
 ## THE LARK TENANT IS NOT JUST VERZ DESIGN — a standing sync rule
 
 Confirmed against the real directory 2026-08-15, and Rupash's explicit

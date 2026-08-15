@@ -233,8 +233,15 @@ copied page.
   - 2.4.1.2 ✅ Edit the system prompt. The TypeScript constant is the **floor**:
     NULL means "use the built-in", so reverting is clearing a field
   - 2.4.1.3 ✅ Edit the introduction — proven live, built-in → override → revert
-  - 2.4.1.4 ✅ Version history + restore (0036)
+  - 2.4.1.4 ✅ Version history + restore (0036). "Make live" repoints
+    `live_prompt_version_id` at the existing row rather than writing a new one,
+    so a known-good prompt does not become "untested" at the moment somebody is
+    reaching for it because everything else went wrong (0050)
   - 2.4.1.5 ⬜ Diff two versions
+  - 2.4.1.6 ✅ **Test a prompt version against the nine v1 questions**, from the
+    page, with per-question results and a one-click way back to the last version
+    that passed. See §6.15.2 — this is the only detector there is for a prompt
+    regression
 - 2.4.2 **Tools** — ✅
   - 2.4.2.1 ✅ Listed with permission and enabled state
   - 2.4.2.2 ✅ Toggle on/off, audited
@@ -295,6 +302,10 @@ Everything here was already being *written* and read by nothing.
 - 2.5.5 **Questions** — ✅ channel, model, latency; also the §11 adoption measure
 - 2.5.6 **Settings** — ⬜ `BRAIN_ACCESS_MODE` and similar, env vars today
 - 2.5.7 **Approval queue** — ⬜ the human gate for §6.10; nothing needs it yet
+- 2.5.8 **Answer quality** — ✅ `/admin/platform/quality`. Ratings, the questions
+  MIRA could not ground in a real client, and per-tool error and empty rates.
+  Everything else in this console measures the machine and can look perfect
+  while the answers are wrong — see §6.15.3
 
 ### 2.6 Models & providers — ✅ *Plan §5* — live at `/admin/models`
 
@@ -584,11 +595,17 @@ Risk tiers are designed; nothing executes yet.
 - 6.12.3 ⬜ Document what it did, in the ticket
 - 6.12.4 ⬜ A kill switch that stops it mid-flight
 
-### 6.13 Learning — ⬜ *Plan Phase 10, "learn"*
-- 6.13.1 ⬜ Capture corrections as training signal
+### 6.13 Learning — 🔨 *Plan Phase 10, "learn"*
+- 6.13.1 🔨 Capture corrections as training signal — the channel exists
+  (`ai_conversations.rating_note`, §6.15.3); nothing consumes it yet
 - 6.13.2 ⬜ Turn a resolved novel ticket into a knowledge document
-- 6.13.3 ⬜ Track answer quality over time, so a regression is visible
-- 6.13.4 ⬜ Grow the eval suite from real failures, not imagined ones
+- 6.13.3 ✅ Track answer quality over time, so a regression is visible — see
+  §6.15
+- 6.13.4 🔨 Grow the eval suite from real failures, not imagined ones. The
+  input now exists: `/admin/platform/quality` lists every question where
+  `search_clients` came back with nothing. Turning those into eval cases is
+  still manual and should stay that way — a suite that writes its own
+  assertions from failures encodes the failure as correct
 ### 6.14 Cost and model orchestration — ✅ 2026-08-15
 
 Not in the original plan as a workstream; it became one once cost was
@@ -633,6 +650,110 @@ this task"* and *"when many people chatting then one model may be busy."*
   written and never acted on, so an overload became a failed answer. Now
   retried with jittered backoff (the jitter matters: several tool rounds per
   question would otherwise all retry on the same beat)
+
+### 6.15 The harness — ✅ 2026-08-16
+
+Not in the plan. It became necessary the moment §6.5 onward (classification,
+investigation, drafting, actions) came into view: **you cannot safely give more
+autonomy to something you cannot see, cannot test before shipping, and have no
+quality signal on.** All three of those were true until today.
+
+Rupash's instruction was *"I don't know what is harnessing but I need you to
+think and do."* This is what it turned out to mean here — in the order the
+pieces had to be built, because each one makes the next possible.
+
+- 6.15.1 ✅ **Tracing — see the path, not just the destination** *(migration
+  0049)*. `ai_conversations` recorded the question, the answer, the model and
+  the cost, and nothing in between. "MIRA gave me a rubbish answer" was
+  undiagnosable without a reproduction, and a reproduction of a model call
+  reproduces nothing reliably. `tool_calls` now records every tool invocation:
+  which tool, what arguments, how many rows came back, how long, and whether it
+  errored.
+  - **Summaries, never payloads.** A `client_360` result is 10KB+; six rounds of
+    those across thousands of questions would make the trace table larger than
+    every business table combined, for data nobody reads twice. Same rule
+    already applied to Freshdesk tickets: keep what you filter and aggregate on,
+    not the body.
+  - **`result_rows` carries most of the diagnostic weight.** A tool that errors
+    and a tool that returns nothing look identical from the answer and are
+    completely different problems.
+  - **No foreign key to `ai_conversations`, deliberately.** The conversation row
+    is written after the answer completes, so a question that dies mid-loop
+    would have its trace rejected — and that is the trace most worth keeping.
+    `ReasonerError` carries the partial trace out of a failed loop.
+  - Caught its own bug on the first real run: the summariser had been written
+    from memory of what `client_360` returns and had two field names wrong, so
+    every trace read "client: 5 plans, 3 lines, **0 tickets**" for a client with
+    both. Found by asking one real question and reading the row, not by reading
+    the code.
+  - `npm run trace` — tool health over N days, one conversation's path, or ask
+    production a question and print the path it took.
+
+- 6.15.2 ✅ **A prompt can be tested before 126 people judge it** *(migration
+  0050)*. 0036 made the prompt editable and kept every version; its own header
+  named the gap it did not close — *"a prompt regression is invisible in a way a
+  code regression is not. Nothing throws. The answers just get worse."* The v1
+  suite could only ever test whatever prompt happened to be live.
+  - `/api/brain/ask` now accepts a `promptVersionId` from a service caller and
+    answers using that version's prompt. **An id, never prompt text** —
+    accepting text would make the endpoint execute a caller-supplied system
+    prompt with a shared token as the only gate. An id can only name a prompt an
+    authenticated admin already wrote.
+  - The verdict lands on the version row, so the console says which prompt is
+    last known good and puts it back in one click.
+  - **Not a hard gate, deliberately.** Save still goes live. Verz has one
+    administrator; a publish flow that refuses to ship until a suite passes
+    locks Rupash out at the exact moment he most needs in, including when the
+    suite itself is what broke. Visibility plus a cheap way back is the right
+    trade here — revisit if Verz stops being a single-admin system.
+  - The console runs one question per request and the browser loops. A question
+    is a real tool loop (40-70s), so nine is nine minutes, past any serverless
+    ceiling. Sequential, not parallel: nine concurrent calls would trip
+    Moonshot's rate limit and the failover would answer some questions on a
+    different model, making the score a measurement of the rate limiter.
+  - The tier is pinned. Scoring version A on the cheap model and version B on
+    the strong one makes the comparison — the entire point — meaningless.
+  - The nine questions moved to `lib/brain/eval-suite.ts` and both runners
+    import it. Node 24 strips types on import, so the `.mjs` CLI loads the `.ts`
+    directly rather than keeping a second copy of what counts as correct.
+  - **Verified end to end: passed 9/9 against the live prompt version.**
+
+- 6.15.3 ✅ **Whether the answers are any good** *(migration 0051)*. Everything
+  else measures the machine and can look perfect while every answer is wrong.
+  Two signals, and the second is the one that works from day one:
+  - **Ratings.** 👍/👎 in the web chat; in Lark, a bare "wrong" or "thanks"
+    within 30 minutes of MIRA's last answer to that person. The detector matches
+    the **whole message** against a closed set, never keywords inside it —
+    "wrong" is feedback, "the hosting record is wrong" is a question, and
+    reading that as a downvote would swallow a real request in silence. 25 cases
+    in `npm run eval:feedback`, most of them the false positives it must not
+    produce.
+  - **Unrated is never folded into neutral.** Most answers will never be rated,
+    so the reported figure is how many were rated at all. Treating silence as
+    approval is the easiest way to make a feedback system lie.
+  - **Dead ends need nobody to press anything.** A question where
+    `search_clients` came back with nothing is a failure whether or not anyone
+    said so, with two causes worth separating: the client is not in the Brain,
+    or the search is too narrow to find one that is. This is what
+    `/admin/platform/quality` leads with while ratings are still a trickle.
+  - Only the asker can rate their own answer, so "41 answers rated" means 41
+    distinct judgements rather than one enthusiastic tester.
+
+- 6.15.4 ⬜ **Action scaffolding — deliberately NOT built yet.** Approvals,
+  dry-runs and rollback for §6.10. Held back on purpose: building the machinery
+  for AI actions before there is any quality signal on AI *answers* would be
+  automating something nobody has measured. 6.15.3 has to produce real data
+  first, and R8 has to say what a good answer is.
+
+- 6.15.5 ⬜ Hallucination checks — the trace makes them possible (compare what
+  the answer asserts against what the tools actually returned) and nothing does
+  it yet. Cheapest useful version: flag an answer quoting a date or figure that
+  appears in no tool result from that conversation.
+
+- 6.15.6 ⬜ Rating from a Lark **reaction** rather than a reply, which is the
+  quieter and more natural gesture. Needs `im.message.reaction.created_v1`
+  subscribed and the app re-published — a Rupash step, listed in §0 only if he
+  wants it; the reply path works today without it.
 
 ---
 
