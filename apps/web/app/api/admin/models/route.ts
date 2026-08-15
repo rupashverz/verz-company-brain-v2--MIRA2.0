@@ -1,0 +1,193 @@
+import { NextRequest, NextResponse } from "next/server";
+import { supabaseService } from "@/lib/supabase";
+import { getAdminSession } from "@/lib/admin/guard";
+import { writeAuditLog } from "@/lib/audit";
+import { invalidateTierModels } from "@/lib/brain/llm/registry";
+
+export const dynamic = "force-dynamic";
+
+/**
+ * POST /api/admin/models — providers, models and tier routing.
+ *
+ * Every mutation here changes which model answers a real question, so all of
+ * them are audited and all of them drop the registry cache so the change is
+ * live within the request rather than up to a minute later.
+ *
+ * NOTHING HERE ACCEPTS AN API KEY, deliberately. The database stores the NAME
+ * of an env var, never its value (0038). An endpoint that could write a
+ * credential is an endpoint that puts one into `backups/`, and a screen that
+ * could read one back is one that will eventually show it to the wrong person.
+ * Keys are set in Vercel.
+ */
+export async function POST(req: NextRequest) {
+  const session = await getAdminSession();
+  if (!session.isAdmin) {
+    return NextResponse.json({ error: "Administration capability required" }, { status: 403 });
+  }
+
+  const body = (await req.json()) as {
+    action?: string;
+    providerKey?: string;
+    modelKey?: string;
+    modelId?: string;
+    name?: string;
+    tier?: string | null;
+    field?: string;
+    value?: string | null;
+    inCost?: string;
+    outCost?: string;
+  };
+
+  const supabase = supabaseService();
+  const actorId = session.identity.employee?.id ?? session.email ?? "unknown-admin";
+  const audit = (table: string, id: string, action: "create" | "update" | "delete", after?: unknown, before?: unknown) =>
+    writeAuditLog({ actorType: "employee", actorId, entityTable: table, entityId: id, action, before, after });
+
+  const num = (v: string | null | undefined) => {
+    if (v == null || v === "") return null;
+    const n = Number(v);
+    return Number.isFinite(n) && n >= 0 ? n : undefined; // undefined = invalid
+  };
+
+  switch (body.action) {
+    case "toggle_provider": {
+      if (!body.providerKey) return NextResponse.json({ error: "providerKey is required" }, { status: 400 });
+      const { data: p } = await supabase
+        .from("model_providers")
+        .select("status")
+        .eq("key", body.providerKey)
+        .maybeSingle();
+      if (!p) return NextResponse.json({ error: "No such provider" }, { status: 404 });
+
+      const next = p.status === "active" ? "inactive" : "active";
+      const { error } = await supabase
+        .from("model_providers")
+        .update({ status: next, updated_at: new Date().toISOString() })
+        .eq("key", body.providerKey);
+      if (error) return NextResponse.json({ error: error.message }, { status: 400 });
+      await audit("model_providers", body.providerKey, "update", { status: next }, { status: p.status });
+      invalidateTierModels();
+      return NextResponse.json({ ok: true });
+    }
+
+    case "toggle_model": {
+      if (!body.modelKey) return NextResponse.json({ error: "modelKey is required" }, { status: 400 });
+      const { data: m } = await supabase
+        .from("models")
+        .select("status, tier")
+        .eq("key", body.modelKey)
+        .maybeSingle();
+      if (!m) return NextResponse.json({ error: "No such model" }, { status: 404 });
+
+      const next = m.status === "active" ? "inactive" : "active";
+      const { error } = await supabase
+        .from("models")
+        .update({ status: next, updated_at: new Date().toISOString() })
+        .eq("key", body.modelKey);
+      if (error) {
+        // 23505 here means re-enabling would collide with the model already
+        // holding that tier. Say so — "duplicate key" is not an explanation.
+        if (error.code === "23505") {
+          return NextResponse.json(
+            { error: `Another active model already serves the "${m.tier}" tier. Move that one off it first.` },
+            { status: 409 }
+          );
+        }
+        return NextResponse.json({ error: error.message }, { status: 400 });
+      }
+      await audit("models", body.modelKey, "update", { status: next }, { status: m.status });
+      invalidateTierModels();
+      return NextResponse.json({ ok: true });
+    }
+
+    case "set_tier": {
+      if (!body.modelKey) return NextResponse.json({ error: "modelKey is required" }, { status: 400 });
+      const tier = body.tier || null;
+      if (tier && !["cheap", "medium", "strong"].includes(tier)) {
+        return NextResponse.json({ error: `Unknown tier "${tier}"` }, { status: 400 });
+      }
+      const { data: before } = await supabase.from("models").select("tier").eq("key", body.modelKey).maybeSingle();
+
+      const { error } = await supabase
+        .from("models")
+        .update({ tier, updated_at: new Date().toISOString() })
+        .eq("key", body.modelKey);
+      if (error) {
+        if (error.code === "23505") {
+          return NextResponse.json(
+            {
+              error:
+                `Another active model already serves "${tier}". Set that one to "not routed" first — ` +
+                `two models on one tier would make which answers a question depend on row order.`,
+            },
+            { status: 409 }
+          );
+        }
+        return NextResponse.json({ error: error.message }, { status: 400 });
+      }
+      await audit("models", body.modelKey, "update", { tier }, before);
+      invalidateTierModels();
+      return NextResponse.json({ ok: true });
+    }
+
+    case "set_price": {
+      const { modelKey, field } = body;
+      if (!modelKey || !field) return NextResponse.json({ error: "modelKey and field are required" }, { status: 400 });
+      if (!["input_cost_per_mtok", "output_cost_per_mtok"].includes(field)) {
+        return NextResponse.json({ error: `Cannot set "${field}"` }, { status: 400 });
+      }
+      const value = num(body.value);
+      if (value === undefined) {
+        return NextResponse.json({ error: "Price must be a number, zero or greater." }, { status: 400 });
+      }
+      const { error } = await supabase
+        .from("models")
+        .update({ [field]: value, updated_at: new Date().toISOString() })
+        .eq("key", modelKey);
+      if (error) return NextResponse.json({ error: error.message }, { status: 400 });
+      // No cache drop: prices do not affect routing, only what already-recorded
+      // calls are reported to have cost. Existing rows keep the cost stamped on
+      // them at the time — see lib/brain/cost.ts for why that is deliberate.
+      await audit("models", modelKey, "update", { [field]: value });
+      return NextResponse.json({ ok: true });
+    }
+
+    case "add_model": {
+      const modelId = (body.modelId ?? "").trim();
+      if (!modelId || !body.providerKey) {
+        return NextResponse.json({ error: "A provider and a model id are required" }, { status: 400 });
+      }
+      const inCost = num(body.inCost);
+      const outCost = num(body.outCost);
+      if (inCost === undefined || outCost === undefined) {
+        return NextResponse.json({ error: "Prices must be numbers, zero or greater." }, { status: 400 });
+      }
+      // Derive the key so there is one field to get wrong, not two.
+      const key = modelId.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
+
+      const { error } = await supabase.from("models").insert({
+        key,
+        provider_key: body.providerKey,
+        model_id: modelId,
+        name: (body.name ?? "").trim() || modelId,
+        // NOT routed on creation. A newly registered model should be benchmarked
+        // before it answers anything, and defaulting it onto a tier would take
+        // that decision away from whoever added it.
+        tier: null,
+        input_cost_per_mtok: inCost,
+        output_cost_per_mtok: outCost,
+      });
+      if (error) {
+        if (error.code === "23505") {
+          return NextResponse.json({ error: `"${modelId}" is already registered.` }, { status: 409 });
+        }
+        return NextResponse.json({ error: error.message }, { status: 400 });
+      }
+      await audit("models", key, "create", { model_id: modelId, provider_key: body.providerKey });
+      return NextResponse.json({ ok: true });
+    }
+
+    default:
+      return NextResponse.json({ error: `Unknown action: ${body.action}` }, { status: 400 });
+  }
+}

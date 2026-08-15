@@ -3,6 +3,8 @@ import { supabaseService } from "@/lib/supabase";
 import { answerQuestion } from "@/lib/brain/reasoner";
 import { isIdentityQuestion } from "@/lib/brain/introduction";
 import { getAssistantConfig } from "@/lib/brain/assistant-config";
+import { computeCost } from "@/lib/brain/cost";
+import type { LlmUsage } from "@/lib/brain/llm/types";
 import { resolveIdentity, allowedToolNames, touchEmployee } from "@/lib/brain/access";
 import { hasValidServiceToken } from "@/lib/auth";
 
@@ -92,6 +94,10 @@ export async function POST(req: NextRequest) {
   const reasoner = process.env.BRAIN_REASONER ?? "direct";
   let answer: string;
   let modelUsed: string;
+  // Undefined for the Dify branch and for the static introduction — neither
+  // reports tokens. Left undefined rather than zeroed: zero is a claim that a
+  // call consumed nothing, which is a different statement from "not measured".
+  let usage: LlmUsage | undefined;
 
   // "Who are you?" is answered from a fixed script, not by the model.
   //
@@ -168,6 +174,10 @@ export async function POST(req: NextRequest) {
       const result = await answerQuestion(supabase, body.question, body.clientId, tools, systemPrompt);
       answer = result.answer;
       modelUsed = result.model;
+      // The reasoner has always returned this and the route has always thrown
+      // it away, which left every cost figure in the console an estimate and
+      // `assistants.spend_cap_usd` unenforceable.
+      usage = result.usage;
     } catch (e) {
       return NextResponse.json(
         { error: `Reasoner failed: ${e instanceof Error ? e.message : String(e)}` },
@@ -177,6 +187,15 @@ export async function POST(req: NextRequest) {
   }
 
   const latencyMs = Date.now() - startedAt;
+
+  // Priced at the rates in force now, and stamped onto the row. A cost
+  // recomputed later against a changed price list is not what this call cost.
+  const { costUsd, reason: costReason } = await computeCost(supabase, modelUsed, usage);
+  if (usage && costUsd === null) {
+    // Worth a line in the log rather than silence: an unpriced model is how a
+    // spend figure quietly becomes an undercount.
+    console.warn(`[brain/ask] not priced — ${costReason}`);
+  }
 
   const { data: conversation, error: insertError } = await supabase
     .from("ai_conversations")
@@ -188,6 +207,11 @@ export async function POST(req: NextRequest) {
       model_used: modelUsed,
       answer,
       latency_ms: latencyMs,
+      input_tokens: usage?.inputTokens ?? null,
+      output_tokens: usage?.outputTokens ?? null,
+      reasoning_tokens: usage?.reasoningTokens ?? null,
+      cached_input_tokens: usage?.cachedInputTokens ?? null,
+      cost_usd: costUsd,
     })
     .select()
     .single();

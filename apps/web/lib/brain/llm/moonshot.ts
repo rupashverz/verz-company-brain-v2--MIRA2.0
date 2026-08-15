@@ -6,6 +6,7 @@ import {
   type LlmResponse,
   type LlmToolCall,
 } from "./types";
+import { tierModels } from "./registry";
 
 /**
  * Moonshot / Kimi provider.
@@ -126,7 +127,13 @@ export function createMoonshotProvider(): LlmProvider {
     },
 
     async chat(options: LlmChatOptions): Promise<LlmResponse> {
-      const model = TIER_MODELS[options.tier ?? "medium"];
+      const tier = options.tier ?? "medium";
+      // The registry (0038) decides which model serves a tier; TIER_MODELS is
+      // the floor when the table is empty or unreachable, so an unfinished edit
+      // in the console cannot leave the reasoner with nothing to call. Same
+      // built-in-as-floor arrangement as the system prompt.
+      const registered = (await tierModels())[tier];
+      const model = registered?.modelId ?? TIER_MODELS[tier];
 
       const res = await fetch(`${baseUrl}/chat/completions`, {
         method: "POST",
