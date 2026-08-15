@@ -167,7 +167,9 @@ Information architecture is his: anything that differs per assistant lives under
 - 2.1.3 ✅ Nav: Overview · MIRA · People · Roles · Platform
 - 2.1.4 ✅ Overview shows what is **wrong** — unhealthy syncs, refusal count —
   not a wall of healthy numbers
-- 2.1.5 ⬜ Sub-pages once tables outgrow a 20-row preview
+- 2.1.5 ✅ Nine routes, all deployed and gated (307 to login unauthenticated):
+  Overview · Assistants · Assistants/[key] · People · Roles · Knowledge ·
+  Models · Platform · Platform/audit
 - 2.1.6 ⬜ Mobile layout — it is a fixed 200px sidebar and wide tables today
 
 ### 2.2 People — ✅ core, 🔨 at scale
@@ -189,7 +191,11 @@ Information architecture is his: anything that differs per assistant lives under
 - 2.3.2 ✅ Set the default role
 - 2.3.3 ✅ Create a role
 - 2.3.4 ✅ Super Admin locked — it always holds everything
-- 2.3.5 ⬜ Delete / rename a role
+- 2.3.5 ✅ Rename (display name only — the key is referenced by employees and
+  assistants) and delete, with three refusals: a system role, the default role,
+  and a role anybody is on. That last one matters because `role_key` is
+  ON DELETE SET NULL, so the delete would SUCCEED and silently strip every
+  capability from everyone on it
 - 2.3.6 ✅ Attach/detach roles per assistant
 - 2.3.7 ⬜ Approval tiers per role (`max_approval_tier` exists, unused) — the
   hook for §6.10
@@ -253,9 +259,13 @@ Everything here was already being *written* and read by nothing.
   - 2.5.1.2 ⬜ Credential status / test-connection
   - 2.5.1.3 ⬜ Re-run from the UI (needs §3.1)
 - 2.5.2 **Backups** — ⬜ list, trigger, download; `npm run backup` is CLI-only
-- 2.5.3 **Audit log** — 🔨
-  - 2.5.3.1 ✅ Last 20 writes: who, what, when, detail
-  - 2.5.3.2 ⬜ Filter by actor, table, date
+- 2.5.3 **Audit log** — ✅ `/admin/platform/audit`
+  - 2.5.3.1 ✅ Last 20 writes on Platform, the full log on its own page
+  - 2.5.3.2 ✅ Filter by table, person and action, paginated, **server-side via
+    searchParams** — client-side filtering works at a few hundred rows and
+    stops working exactly when the log becomes worth reading. Kept in the URL
+    so a finding is a link rather than a screenshot plus instructions for
+    reproducing the filter
   - 2.5.3.3 ⬜ Retention policy
 - 2.5.4 **Refusals** — ✅ with the reason. Someone turned away reports it as the
   bot being broken; a refusal and an outage are the same symptom from a chat
