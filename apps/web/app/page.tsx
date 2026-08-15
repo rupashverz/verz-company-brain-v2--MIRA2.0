@@ -47,7 +47,7 @@ export default function Home() {
   return (
     <main style={{ maxWidth: 720, margin: "48px auto", padding: "0 16px" }}>
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-        <h1 style={{ fontSize: 22 }}>Verz Company Brain — Client 360 (dev)</h1>
+        <h1 style={{ fontSize: 22 }}>MIRA-Web — Client 360</h1>
         {userEmail && (
           <div style={{ fontSize: 13, color: "#555" }}>
             {userEmail}{" "}

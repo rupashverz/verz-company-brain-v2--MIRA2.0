@@ -36,7 +36,7 @@ function LoginForm() {
 
   return (
     <main style={{ maxWidth: 420, margin: "96px auto", padding: "0 16px" }}>
-      <h1 style={{ fontSize: 20 }}>Verz Company Brain</h1>
+      <h1 style={{ fontSize: 20 }}>MIRA-Web</h1>
       <p style={{ color: "#555" }}>Sign in with your @verzdesign.com email.</p>
 
       {domainError && (
