@@ -79,20 +79,31 @@ export async function routeQuestion(question: string, enabled: boolean): Promise
         { role: "user", content: question },
       ],
       tier: "cheap",
-      // 64, not 8. Eight was the "it only needs one word" answer and it was
-      // wrong in practice: every classification fell back to medium, because a
-      // model that emits any preamble at all — or reasoning tokens before its
-      // answer — hits the cap before producing the word, and returns empty
-      // content. Silent, and it made routing look enabled while doing nothing.
-      // Still small enough that the classification costs a fraction of a cent.
-      maxTokens: 64,
+      // 512, and the number matters more than it looks.
+      //
+      // This was 8 ("it only needs one word"), then 64. Both produced EMPTY
+      // content on every single call, and the router dutifully fell back to
+      // medium every time — routing looked enabled and did nothing.
+      //
+      // Kimi is a reasoning model. It spends its first output tokens thinking,
+      // in a separate reasoning channel, and only then writes the answer. A
+      // tight cap truncates it mid-thought, so it never reaches the word. The
+      // intuition that "a one-word answer needs a one-word budget" is exactly
+      // backwards for this class of model.
+      //
+      // 512 on the cheap model is about $0.0013 — still a rounding error
+      // against the $0.046 it can save.
+      maxTokens: 512,
     });
 
-    // Find the label ANYWHERE in the response rather than requiring the whole
-    // content to be exactly one word. "simple." and "Tier: simple" are the
-    // right answer expressed slightly differently, and rejecting them sends a
-    // question to a model five times more expensive for a formatting quibble.
-    const text = response.content.toLowerCase();
+    // Scan the reasoning too, not just the content.
+    //
+    // If the model has decided but run out of room before writing the answer
+    // cleanly, the verdict is usually visible in its thinking — and reading it
+    // there beats sending the question to a model five times more expensive.
+    // Find the label ANYWHERE rather than demanding exactly one word: "simple."
+    // and "Tier: simple" are the right answer, differently punctuated.
+    const text = `${response.content} ${response.reasoning ?? ""}`.toLowerCase();
     const label = (["hard", "standard", "simple"] as const).find((l) => text.includes(l));
 
     if (!label) {
