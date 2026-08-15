@@ -6,6 +6,7 @@ import { getAssistantConfig } from "@/lib/brain/assistant-config";
 import { computeCost } from "@/lib/brain/cost";
 import { checkLimits } from "@/lib/brain/limits";
 import { routeQuestion } from "@/lib/brain/router";
+import { ReasonerError, writeTrace, type ToolTrace } from "@/lib/brain/trace";
 import type { LlmUsage } from "@/lib/brain/llm/types";
 import { resolveIdentity, allowedToolNames, touchEmployee } from "@/lib/brain/access";
 import { hasValidServiceToken } from "@/lib/auth";
@@ -58,6 +59,16 @@ export async function POST(req: NextRequest) {
 
   const supabase = supabaseService();
   const startedAt = Date.now();
+
+  // Minted here, before anything can fail, and used as the explicit primary key
+  // of the `ai_conversations` row written at the end.
+  //
+  // Generated up front rather than read back from the insert because the trace
+  // has to be attachable to a question that never produced a conversation row
+  // at all — a reasoner that throws still took a path, and that is the path
+  // most worth having. See migration 0049 for why `tool_calls.conversation_id`
+  // is deliberately not a foreign key.
+  const conversationId = crypto.randomUUID();
 
   // ---- Who is asking, and what may they do? -------------------------------
   //
@@ -125,6 +136,9 @@ export async function POST(req: NextRequest) {
   // What the router decided, so a downgrade is visible in the log rather than
   // something to infer from which model happened to answer.
   let routingLabel: string | null = null;
+  // Empty for the Dify branch and the static introduction, correctly: neither
+  // calls a tool, so there is no path to record.
+  let trace: ToolTrace[] = [];
 
   // "Who are you?" is answered from a fixed script, not by the model.
   //
@@ -241,7 +255,13 @@ export async function POST(req: NextRequest) {
       // it away, which left every cost figure in the console an estimate and
       // `assistants.spend_cap_usd` unenforceable.
       usage = result.usage;
+      trace = result.trace;
     } catch (e) {
+      // Record the path before returning the failure. This is the branch the
+      // trace table exists for: no `ai_conversations` row is written here, so
+      // without this a failed answer leaves nothing at all behind and the only
+      // evidence is a line in the Vercel log that scrolls away in a week.
+      if (e instanceof ReasonerError) await writeTrace(supabase, conversationId, e.trace);
       return NextResponse.json(
         { error: `Reasoner failed: ${e instanceof Error ? e.message : String(e)}` },
         { status: 502 }
@@ -263,6 +283,7 @@ export async function POST(req: NextRequest) {
   const { data: conversation, error: insertError } = await supabase
     .from("ai_conversations")
     .insert({
+      id: conversationId,
       channel: body.channel ?? "api",
       requested_by_employee_id: employee?.id ?? null,
       client_id: body.clientId ?? null,
@@ -283,8 +304,18 @@ export async function POST(req: NextRequest) {
     console.error("[brain/ask] failed to log conversation", insertError);
   }
 
+  // Awaited, not fired and forgotten. A promise left floating after the
+  // response is returned has no guarantee of completing on a serverless
+  // platform — the function can be frozen the moment the response is sent —
+  // and this is one insert of at most six rows against a request that has
+  // already spent 20-40 seconds in the model.
+  await writeTrace(supabase, conversationId, trace);
+
   return NextResponse.json({
     answer,
+    // Reported from the row that was actually written, not from the id we
+    // minted: if the insert failed there is no conversation to point a
+    // follow-up at, and saying otherwise would be a lie the client acts on.
     conversationId: conversation?.id ?? null,
     latencyMs,
   });

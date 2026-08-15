@@ -2,6 +2,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { getLlmProvider } from "@/lib/brain/llm";
 import { brainTools, executeBrainTool } from "@/lib/brain/tools";
 import type { LlmMessage, LlmUsage } from "@/lib/brain/llm/types";
+import { ReasonerError, summariseToolResult, type ToolTrace } from "@/lib/brain/trace";
 
 /**
  * The direct (non-Dify) reasoner — BRAIN_REASONER=direct in
@@ -57,6 +58,15 @@ export interface ReasonResult {
   answer: string;
   model: string;
   usage: LlmUsage;
+  /**
+   * How the answer was reached — one entry per tool invocation.
+   *
+   * Returned rather than written here, so the reasoner stays a pure loop with
+   * no opinion about persistence, and so the caller can attach it to whatever
+   * conversation id it ends up using. Also means a caller that does not care
+   * about tracing simply ignores it.
+   */
+  trace: ToolTrace[];
 }
 
 export async function answerQuestion(
@@ -118,57 +128,81 @@ export async function answerQuestion(
 
   let lastModel = provider.modelFor(tier);
   const totalUsage: LlmUsage = { inputTokens: 0, outputTokens: 0 };
+  const trace: ToolTrace[] = [];
 
-  for (let round = 0; round < MAX_TOOL_ROUNDS; round++) {
-    const response = await provider.chat({ messages, tools, tier });
-    lastModel = response.model;
-    totalUsage.inputTokens += response.usage.inputTokens;
-    totalUsage.outputTokens += response.usage.outputTokens;
-    // Cached and reasoning tokens were reported by the provider on every round
-    // and dropped here, because the accumulator only knew about two fields.
-    //
-    // That mattered twice over. Moonshot does automatic prefix caching — a
-    // probe showed 1536 of 1713 prompt tokens served from cache on a repeat
-    // call — so the tool loop's later rounds, which resend everything before
-    // them, were almost certainly getting hits already. Not recording them
-    // made caching look absent AND made every cost figure an overstatement,
-    // since cached input bills at a tenth of the normal rate.
-    totalUsage.cachedInputTokens =
-      (totalUsage.cachedInputTokens ?? 0) + (response.usage.cachedInputTokens ?? 0);
-    totalUsage.reasoningTokens =
-      (totalUsage.reasoningTokens ?? 0) + (response.usage.reasoningTokens ?? 0);
+  // Wrapped so a failure mid-loop still surrenders the path it had taken.
+  // A model call that dies on round four, after three tool calls, is the most
+  // diagnostic thing this system produces and used to leave nothing behind.
+  try {
+    for (let round = 0; round < MAX_TOOL_ROUNDS; round++) {
+      const response = await provider.chat({ messages, tools, tier });
+      lastModel = response.model;
+      totalUsage.inputTokens += response.usage.inputTokens;
+      totalUsage.outputTokens += response.usage.outputTokens;
+      // Cached and reasoning tokens were reported by the provider on every round
+      // and dropped here, because the accumulator only knew about two fields.
+      //
+      // That mattered twice over. Moonshot does automatic prefix caching — a
+      // probe showed 1536 of 1713 prompt tokens served from cache on a repeat
+      // call — so the tool loop's later rounds, which resend everything before
+      // them, were almost certainly getting hits already. Not recording them
+      // made caching look absent AND made every cost figure an overstatement,
+      // since cached input bills at a tenth of the normal rate.
+      totalUsage.cachedInputTokens =
+        (totalUsage.cachedInputTokens ?? 0) + (response.usage.cachedInputTokens ?? 0);
+      totalUsage.reasoningTokens =
+        (totalUsage.reasoningTokens ?? 0) + (response.usage.reasoningTokens ?? 0);
 
-    if (response.finishReason === "tool_calls" && response.toolCalls.length) {
-      messages.push({ role: "assistant", content: response.content, toolCalls: response.toolCalls });
-      for (const call of response.toolCalls) {
-        // Belt and braces. The model was only shown the permitted tools, so
-        // this should never fire — but "should never" is not a security
-        // boundary, and a model that hallucinates a tool name it saw in an
-        // earlier turn would otherwise execute it.
-        if (allowedTools && !allowedTools.has(call.name)) {
-          console.warn(`[reasoner] refused out-of-scope tool call: ${call.name}`);
-          messages.push({
-            role: "tool",
-            content: JSON.stringify({ error: "You do not have access to that information." }),
-            toolCallId: call.id,
+      if (response.finishReason === "tool_calls" && response.toolCalls.length) {
+        messages.push({ role: "assistant", content: response.content, toolCalls: response.toolCalls });
+        for (const call of response.toolCalls) {
+          // Belt and braces. The model was only shown the permitted tools, so
+          // this should never fire — but "should never" is not a security
+          // boundary, and a model that hallucinates a tool name it saw in an
+          // earlier turn would otherwise execute it.
+          if (allowedTools && !allowedTools.has(call.name)) {
+            console.warn(`[reasoner] refused out-of-scope tool call: ${call.name}`);
+            messages.push({
+              role: "tool",
+              content: JSON.stringify({ error: "You do not have access to that information." }),
+              toolCallId: call.id,
+            });
+            continue;
+          }
+          const startedAt = Date.now();
+          const result = await executeBrainTool(supabase, call.name, call.arguments, capabilities);
+          const { summary, rows, ok, error } = summariseToolResult(call.name, result);
+          trace.push({
+            seq: trace.length + 1,
+            round: round + 1,
+            toolName: call.name,
+            arguments: call.arguments,
+            ok,
+            resultSummary: summary,
+            resultRows: rows,
+            error,
+            durationMs: Date.now() - startedAt,
           });
-          continue;
+          messages.push({ role: "tool", content: JSON.stringify(result), toolCallId: call.id });
         }
-        const result = await executeBrainTool(supabase, call.name, call.arguments, capabilities);
-        messages.push({ role: "tool", content: JSON.stringify(result), toolCallId: call.id });
+        continue;
       }
-      continue;
-    }
 
-    if (response.finishReason === "length") {
-      return {
-        answer: "The answer was cut off before it finished — try asking a narrower question.",
-        model: response.model,
-        usage: totalUsage,
-      };
-    }
+      if (response.finishReason === "length") {
+        return {
+          answer: "The answer was cut off before it finished — try asking a narrower question.",
+          model: response.model,
+          usage: totalUsage,
+          trace,
+        };
+      }
 
-    return { answer: response.content, model: response.model, usage: totalUsage };
+      return { answer: response.content, model: response.model, usage: totalUsage, trace };
+    }
+  } catch (e) {
+    // Rethrown with the trace attached; the caller records it against the
+    // conversation id it generated before any of this started.
+    throw new ReasonerError(e instanceof Error ? e.message : String(e), trace, { cause: e });
   }
 
   return {
@@ -176,5 +210,6 @@ export async function answerQuestion(
       "I wasn't able to settle on an answer after several tool calls — try rephrasing the question or narrowing it to one client.",
     model: lastModel,
     usage: totalUsage,
+    trace,
   };
 }
