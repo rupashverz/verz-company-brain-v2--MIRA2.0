@@ -118,11 +118,34 @@ admission.
    rather than inventing a plausible one. The highest-risk failure mode while
    the knowledge base holds one document.
 
-> **YOUR CALL 3** — Who is the named escalation for each? My current assumption
-> is "ask Rupash" for everything, which will not scale past this month. Something
-> like *renewals → maintenance team; commercial → Sales; technical → the PM on
-> that account* would be better, and I can wire the PM name in automatically
-> from `maintenance_plans.project_manager`, populated on 4,514 of 4,537 rows.
+### Who it goes to — **ANSWERED by Rupash, 2026-08-16**
+
+| Situation | Escalate to |
+|---|---|
+| A maintenance question MIRA cannot answer | **Maria, Poona or Akash** — the maintenance agents in Freshdesk |
+| Renewal of a **maintenance plan** | **Jen** |
+| Renewal of **domain, hosting, SSL or email** | **Janice** |
+| The agents cannot answer it, OR it is high-risk, sensitive, or commercially significant | **Elly** — their supervisor, the second escalation |
+
+Two consequences worth stating, because they change what MIRA says rather than
+just who it names:
+
+- **The renewal split is by WHAT is renewing, not by who asked.** A question
+  about a maintenance plan expiring goes to Jen; the same client's SSL expiring
+  goes to Janice. MIRA already knows which is which — `maintenance_plans` versus
+  `service_lines.line_type` distinguish them — so it can route correctly rather
+  than naming both and leaving the asker to choose.
+- **Elly is not a fallback for "MIRA is unsure".** She is the route for risk. An
+  answer MIRA is unsure about goes to the agents like any other question; an
+  answer that is *sensitive or high-consequence* goes to Elly even when MIRA is
+  confident. Those are different tests and conflating them would send her
+  everything.
+
+> **STILL OPEN** — MIRA needs a way to REACH them, not just name them. A name in
+> a Lark group is helpful; an @-mention is actionable. Do you want their Lark
+> handles wired in, so a refusal pings the right person directly? I can resolve
+> them from the directory if you give me the five full names as they appear in
+> Lark.
 
 ---
 
