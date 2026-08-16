@@ -36,7 +36,7 @@ for the record, struck through.
 | R8 | Define escalation rules, what the AI may do, what is authoritative, and what a good answer looks like | a document | **§6.5 onward — everything autonomous.** Gates more than R5 does |
 | ~~R9~~ | ~~Is 23.106.x.x / 23.108.x.x Verz's own hosting?~~ — **ANSWERED 2026-08-16 by measurement, not by asking.** Nothing is blocking us. Resolved all 127 unresponsive domains and a 400-domain healthy sample: 23.106.x.x is the MOST COMMON block among sites that ARE up (57 of 400), 23.108.x.x another 33, and every range appearing in the down list also appears in the up list. So the 127 are genuinely down, not firewalled, and no allowlisting is needed from anyone. Rupash was right that this should not have been his job | — | ✅ |
 | ~~R10~~ | ~~Policy for domains that no longer resolve~~ — **DECIDED 2026-08-16.** Rupash: leave them, do not auto-expire, and drop the standalone SSL-difference list from the console — *"need to know such things when we query any data then can flag such thing"*. So: no bulk cleanup, no separate screen; surface it INSIDE the answer when someone asks about that client. Now my work, §6.2.8 | — | ✅ decided |
-| R11 | **Vercel Pro, ~US$20/mo** — the account hit Hobby's daily deployment cap on 2026-08-16 and every deploy is refused for 24 hours | vercel.com → verz-ai → Settings → Billing | nothing is broken, and nothing new can ship until it clears. On a day of active development this will keep happening. The original plan budgeted for this from Phase 3; it has now actually bitten |
+| ~~R11~~ | ~~Vercel Pro~~ — **NOT NEEDED for now.** The daily limit cleared on its own and the seven-commit backlog deployed. It will recur on heavy days; the offer stands but nothing is blocked | — | ✅ |
 
 R7 and R8 are the two that matter most and the two nobody can do for you. The
 plan says so directly (§10): the technical build is half the project.
@@ -307,6 +307,52 @@ Everything here was already being *written* and read by nothing.
   MIRA could not ground in a real client, and per-tool error and empty rates.
   Everything else in this console measures the machine and can look perfect
   while the answers are wrong — see §6.15.3
+
+### 2.8 Console usability and control — 🔨 *Rupash's list, 2026-08-16*
+
+His words: *"In backend should have make sense information that any ADMIN would
+like to see"*, plus a specific list. Recorded here in full so nothing is lost,
+with what is done and what is left.
+
+- 2.8.1 ✅ **Add / edit / activate / deactivate a person.** *"user page should
+  have add/edit active and inactive functions so that admin can take actions."*
+  The catch that would have made it a lie: `employees.active` is owned by the
+  nightly Lark sync, so deactivating someone at 10am would see them back at 2am
+  with nothing in the interface admitting it. A console change now sets
+  `active_locked` (0055), the sync skips those rows, and "hand back to sync" is
+  the undo. Records who, when and why — nothing else answers "why is this person
+  switched off" six months later
+- 2.8.2 ✅ **The super admin is untouchable.** *"No need of role dropdown as it
+  should be non-editable"* and *"No one should be allowed to change the super
+  admin."* They could before: `guard_last_super_admin` (0029) only refused to
+  remove the LAST one, and the API listed `set_role` as permitted. Now refused
+  in three places — the dropdown is not rendered, the route refuses, and a
+  trigger (0055) refuses. Only the trigger is a boundary; the other two are
+  courtesy. Same lesson as the service-token exemption
+- 2.8.3 🔨 **Pagination, search and column sorting on every listing page.**
+  People has search and filters; Assistants, Roles, Knowledge, Models and
+  Platform do not. Server-side via `searchParams`, matching the audit page, so a
+  finding is a link rather than a screenshot plus instructions
+- 2.8.4 🔨 **When added, when changed, by whom — on every list, and a record's
+  own history when you open it.** `audit_logs` already holds it; nothing
+  surfaces it per entity
+- 2.8.5 🔨 **Backups: automatic, manual, and import/export.** *"auto-backups in
+  GitHub every day 1am and should send the email of successful backup or
+  failed."* Plus manual backup, and manual sync of every platform an agent uses
+  — Lark, the maintenance portal, Freshdesk
+  - **Decision taken without waiting** (his instruction: *"don't wait for me"*):
+    alerts go to **Lark**, not email. No email provider exists in this project
+    and adding one means an account, a domain verification and an API key —
+    three dependencies on him for a notification that lands better in the place
+    he already reads. Email stays possible later; the sender is one module
+- 2.8.6 🔨 **Dashboards worth looking at** — the main Overview and one per
+  agent. Not a list of tables: what an admin actually wants to know is adoption,
+  cost, quality, and what is broken right now
+- 2.8.7 ⬜ **Rupash: what roles should exist, and what should each see?** His
+  own note — *"think about what are permissions etc"*. The nine roles and seven
+  capabilities today were derived from the systems, not from how Verz is
+  actually organised. Worth a pass now that the escalation routing has named who
+  really does what
 
 ### 2.6 Models & providers — ✅ *Plan §5* — live at `/admin/models`
 
