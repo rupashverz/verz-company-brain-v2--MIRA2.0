@@ -67,6 +67,20 @@
 const LEGAL_SUFFIX_RE = /\b(pte\.?\s*ltd|private\s+limited|limited|ltd|llp|llc|inc|corp|corporation|company|group|holdings|enterprise|sdn\.?\s*bhd|pty)\b/i;
 const ORG_WORD_RE = /\b(team|group|consultancy|consulting|services|solutions|technolog\w*|holdings|enterprise|corporation|company|associates|partners|international|agency|studio|systems|ltd|llp|llc|inc|pte)\b/i;
 
+/**
+ * Country and region words that turn one brand into two sister companies
+ * (CP9). Deliberately a small ALLOWLIST of markets Verz actually operates
+ * in, not a general gazetteer: a long list starts matching ordinary company
+ * words ("Asia Pacific Glass") and blocking real merges. Tokens are >= 4
+ * characters to match `tokens()`, so "uk" and "sg" are out by construction —
+ * they are far too common inside real names to read as qualifiers.
+ */
+const COUNTRY_OR_REGION = new Set([
+  "singapore", "malaysia", "indonesia", "philippines", "thailand", "vietnam",
+  "china", "japan", "korea", "taiwan", "india", "australia", "zealand",
+  "benelux", "swiss", "switzerland", "oceania", "pacific", "global",
+]);
+
 export function cleanName(raw) {
   return String(raw ?? "").replace(/\[([^\]]*)\]\([^)]*\)/g, "$1").replace(/\s+/g, " ").trim();
 }
@@ -178,6 +192,70 @@ export function evaluateMerge(a, b, ctx = {}) {
       merge: false,
       checkpoint: "CP6",
       reason: `"${cleanName(a.name)}" vs "${cleanName(b.name)}" — at least one side reads as a distinct organisation, with no shared contact email domain and no shared word, so the shared domain could be a vendor or parent relationship rather than one company`,
+    };
+  }
+
+  // ---- CP7: A CORPORATE GROUP SHARES EMAIL DOMAINS ---------------------
+  // CP6 accepts a shared contact email domain as its second signal, and for
+  // a person-vs-company pair that is sound. Between two rows that BOTH carry
+  // real operational history under names with nothing in common, it is not:
+  // group companies share a mail system precisely because they are related
+  // but separate. Caught here for real: "PSC Corporation" (4 plans, 101
+  // tickets) and "Hanwell" (3 plans, 2 service lines) on topseller.com.sg —
+  // Hanwell Holdings is PSC's parent, so the shared domain and the shared
+  // mail domain are both explained without the two being one client.
+  //
+  // "Company-bearing" is plans and service lines, not tickets. A ticket
+  // attaches to whoever raised it and never names the firm, so counting it
+  // would block the person-into-company merges this script exists for
+  // ("Jayden" carries two tickets and nothing else).
+  const aBears = (a.plans ?? 0) + (a.lines ?? 0) > 0;
+  const bBears = (b.plans ?? 0) + (b.lines ?? 0) > 0;
+  if (aBears && bBears && !nameOverlap) {
+    return {
+      merge: false,
+      checkpoint: "CP7",
+      reason: `"${cleanName(a.name)}" and "${cleanName(b.name)}" both carry maintenance or renewal records under names sharing no word — a shared domain or mail domain between two firms with their own histories is a group or vendor relationship until a human says otherwise`,
+    };
+  }
+
+  // ---- CP8: AN EMPTY ROW CANNOT CORROBORATE ----------------------------
+  // CP2 compares company names taken from RECORDS, so a client holding no
+  // plans, no service lines and no tickets contributes nothing to the set
+  // and the check passes VACUOUSLY — absence of evidence reading as
+  // agreement. That is how "Tai Sin (Maintenance 2019)" (0/0/0) came within
+  // one run of swallowing "The Maia Concept", and "V2U Healthcare Pte Ltd"
+  // (0/0/0) of being swallowed by "Physio World".
+  //
+  // Same failure as unrated feedback folded into neutral, and as a tool that
+  // errors looking identical to one that returns nothing. An empty row is a
+  // question, not a confirmation — and merging it away deletes a distinct
+  // company name from the system for good.
+  if ((!a.hasData || !b.hasData) && !nameOverlap) {
+    const empty = !a.hasData ? a : b;
+    return {
+      merge: false,
+      checkpoint: "CP8",
+      reason: `"${cleanName(empty.name)}" holds no plans, service lines or tickets and shares no word with "${cleanName((empty === a ? b : a).name)}" — an empty row cannot corroborate its own merge, and CP2 passes it only because it has no records to disagree with`,
+    };
+  }
+
+  // ---- CP9: SISTER COMPANIES SHARE A BRAND, NOT AN IDENTITY ------------
+  // Rupash's own ruling on the subdomain families: "you can mark them
+  // seperate for now.. NUS are also sepeartes but they are sister
+  // companies". A shared brand word is exactly what makes CP6's nameOverlap
+  // fire, so the sister-company case sails through the check meant to catch
+  // it. "Terumo Indonesia (2024 MT)" and "Terumo 4 websites (2024 MT)" share
+  // terumo.co.ph and the word "terumo", and are different national entities.
+  const qualifier = (side, other) =>
+    [...tokens(side.name)].find((t) => COUNTRY_OR_REGION.has(t) && !tokens(other.name).has(t));
+  const aQual = qualifier(a, b);
+  const bQual = qualifier(b, a);
+  if (nameOverlap && (aQual || bQual)) {
+    return {
+      merge: false,
+      checkpoint: "CP9",
+      reason: `"${cleanName(a.name)}" and "${cleanName(b.name)}" share a brand word but differ by "${aQual ?? bQual}" — sister companies under one brand stay separate clients (Rupash's ruling on the NUS, Kumon and Solis families)`,
     };
   }
 

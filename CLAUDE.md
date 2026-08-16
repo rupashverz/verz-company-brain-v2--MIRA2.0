@@ -272,9 +272,22 @@ zero data. The 21 groups that needed Rupash's judgement no longer exist as
 groups. **When a judgement call keeps being hard, check whether the data is
 lying first.**
 
-**Still open:** 2,421 service lines have no website at all — Lark rows whose
-"Domain Linked" never matched, carrying a bare company name. Fixing them means
-matching a description to a client name, which is a judgement call.
+**A third case, and the data settled it too.** 2,421 service lines have no
+website at all — Lark rows whose "Domain Linked" never matched, carrying a bare
+company name in the description. That looked like a judgement call (match a
+description to a client name) until it was measured: **941 of them already sit
+on exactly the client their description names.** That is the rule validating
+itself before being used, and against that baseline 179 named one client and sat
+on another. Moved by `scripts/fix-orphan-service-lines.mjs`. Toppan Forms went
+from nine service lines to three.
+
+**What it refuses to guess at, which is most of the rest.** 92 lines name a
+company that exists as TWO client records — picking one is a merge decision
+wearing a different hat. 1,209 have no exact name match, and fuzzy matching
+there is name-based identity resolution, which is what built the fictional "Ace"
+client out of three unrelated businesses. Both groups are reported, not guessed.
+Match is exact after normalising, five characters minimum so a description of
+"SSL" cannot claim a client.
 
 ## `tickets.updated_at` NEVER MEANT WHAT THE SYNC INTENDED (2026-08-16)
 

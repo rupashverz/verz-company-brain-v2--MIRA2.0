@@ -163,7 +163,45 @@ async function main() {
     if (!l.client_id || !l.website_id) continue;
     const w = websiteById.get(l.website_id);
     if (!w?.client_id || w.client_id === l.client_id) continue;
-    addPair(l.client_id, w.client_id, w.domain, "shared-website-domain");
+    addPair(l.client_id, w.client_id, w.domain, "straddling-service-line");
+  }
+
+  // ---- The SAME principle, stated directly: two website rows carrying one
+  // canonical domain but owned by different clients -----------------------
+  //
+  // THIS WAS THE ONLY REAL SIGNAL ALL ALONG, and for a while the script could
+  // not see it. Every candidate came from the loop above — a service line on
+  // client A whose website belongs to client B — which detects a shared domain
+  // only INDIRECTLY, via a record that straddles the boundary.
+  //
+  // `fix-service-line-owners.mjs` then moved every straddling line onto the
+  // client owning its website, because a line and its website naming different
+  // clients means one of the client-360 screens is lying. That fix was right.
+  // But it drove the straddle count to zero, and with it every candidate pair —
+  // so this script reported "0 candidates" while fourteen domains sat in the
+  // database under two client records each, including two rows both named
+  // "Almarc Engineering Pte Ltd" and three separate "Music Alchemist" records.
+  //
+  // The cleanup did not resolve the duplicates. It removed the evidence of
+  // them. A detector that infers its signal from a second thing stops working
+  // the moment that second thing is tidied up, and it fails SILENTLY — the run
+  // looks clean, which is the most expensive way to be wrong. Assert the
+  // property itself, not a side effect of it.
+  const clientsByDomain = new Map();
+  for (const w of websites) {
+    if (!w.domain || !w.client_id) continue;
+    if (!clientsByDomain.has(w.domain)) clientsByDomain.set(w.domain, new Set());
+    clientsByDomain.get(w.domain).add(w.client_id);
+  }
+  for (const [domain, owners] of clientsByDomain) {
+    if (owners.size < 2) continue;
+    const ids = [...owners];
+    // Every pair in the group. The component pass below is what stops a domain
+    // held by three clients from silently fusing all three — it is allowed to
+    // see the whole group and judge it, which is the point of that pass.
+    for (let i = 0; i < ids.length; i++) {
+      for (let j = i + 1; j < ids.length; j++) addPair(ids[i], ids[j], domain, "shared-website-domain");
+    }
   }
   const viaWebsite = pairEvidence.size;
 
@@ -342,6 +380,10 @@ async function main() {
       companies: m.larkCompanies,
       emailDomains: [...(emailDomainsByClient.get(m.id) ?? [])],
       hasData: counts(m.id).plans + counts(m.id).lines + counts(m.id).tickets > 0,
+      // CP7 needs plans and service lines SEPARATELY from tickets: those two
+      // name a firm, a ticket only names whoever raised it.
+      plans: counts(m.id).plans,
+      lines: counts(m.id).lines,
     });
 
     const reasons = [];
