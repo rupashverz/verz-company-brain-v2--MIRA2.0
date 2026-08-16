@@ -64,6 +64,62 @@ export default async function AssistantPage({ params }: { params: { key: string 
   // so this screen cannot show something different from what MIRA is running.
   const config = await getAssistantConfig(supabase, key);
 
+  // ---- This assistant's own numbers ---------------------------------------
+  //
+  // Rupash asked for a dashboard per agent as well as the main one: "on MIRA
+  // Dashboard, on TINA Dashboard etc." The Overview answers "how is the whole
+  // thing doing"; this answers "how is THIS one doing", which is a different
+  // question the moment there is more than one assistant.
+  //
+  // Scoped by CHANNEL, not by assistant key, because `ai_conversations` records
+  // which door a question came in by and not which assistant answered it —
+  // today those are the same thing (MIRA is the only assistant) and one day
+  // they will not be. Written this way so the day it stops being true, this
+  // reports nothing rather than reporting another assistant's numbers as this
+  // one's. A wrong number is worse than a missing one.
+  const channelKeys = (channels ?? []).map((c) => c.kind === "lark" ? "lark" : "web_ui");
+  const since7 = new Date(Date.now() - 7 * 86_400_000).toISOString();
+  const since30 = new Date(Date.now() - 30 * 86_400_000).toISOString();
+
+  const [{ data: convos }, { data: traces }] = await Promise.all([
+    supabase
+      .from("ai_conversations")
+      .select("id, model_used, cost_usd, latency_ms, rating, requested_by_employee_id, created_at")
+      .in("channel", channelKeys.length ? channelKeys : ["__none__"])
+      .gte("created_at", since30),
+    supabase.from("tool_calls").select("tool_name, ok, result_rows, duration_ms").gte("created_at", since30),
+  ]);
+
+  const week = (convos ?? []).filter((c) => c.created_at >= since7);
+  const weekCost = week.reduce((n, c) => n + Number(c.cost_usd ?? 0), 0);
+  const latencies = week.map((c) => c.latency_ms).filter((n): n is number => n != null).sort((a, b) => a - b);
+  const medianLatency = latencies.length ? latencies[Math.floor(latencies.length / 2)] : null;
+  const byModel = new Map<string, number>();
+  for (const c of convos ?? []) byModel.set(c.model_used, (byModel.get(c.model_used) ?? 0) + 1);
+  const unhappy = (convos ?? []).filter((c) => c.rating === -1).length;
+  const helpful = (convos ?? []).filter((c) => c.rating === 1).length;
+
+  const toolStats = new Map<string, { calls: number; empty: number; errors: number }>();
+  for (const t of traces ?? []) {
+    let s = toolStats.get(t.tool_name);
+    if (!s) toolStats.set(t.tool_name, (s = { calls: 0, empty: 0, errors: 0 }));
+    s.calls++;
+    if (!t.ok) s.errors++;
+    else if (t.result_rows === 0) s.empty++;
+  }
+
+  // Which prompt is live, and was it ever tested? The single most useful thing
+  // to know about an assistant that has an editable prompt.
+  const livePrompt = assistant.live_prompt_version_id
+    ? (
+        await supabase
+          .from("assistant_prompt_versions")
+          .select("eval_status, eval_score, eval_total, eval_ran_at, changed_at")
+          .eq("id", assistant.live_prompt_version_id)
+          .maybeSingle()
+      ).data
+    : null;
+
   const { data: versions } = await supabase
     .from("assistant_prompt_versions")
     .select(
@@ -91,6 +147,9 @@ export default async function AssistantPage({ params }: { params: { key: string 
   const h2: React.CSSProperties = { fontSize: 16, marginTop: 40, marginBottom: 6 };
   const sub: React.CSSProperties = { color: "#666", fontSize: 13, marginTop: 0, maxWidth: 720, lineHeight: 1.6 };
   const cell: React.CSSProperties = { padding: "8px 12px", borderTop: "1px solid #eee", fontSize: 13 };
+  const statCard: React.CSSProperties = { border: "1px solid #eee", borderRadius: 8, padding: "14px 16px", minWidth: 170, flex: "1 1 170px" };
+  const statBig: React.CSSProperties = { fontSize: 26, fontWeight: 600, lineHeight: 1.1 };
+  const statLabel: React.CSSProperties = { fontSize: 12, color: "#888", marginTop: 4 };
 
   return (
     <>
@@ -101,6 +160,85 @@ export default async function AssistantPage({ params }: { params: { key: string 
         </span>
       </h1>
       <p style={sub}>{assistant.description}</p>
+
+      {/* ---- This assistant's numbers ---- */}
+      <div style={{ display: "flex", gap: 12, flexWrap: "wrap", marginTop: 18 }}>
+        <div style={statCard}>
+          <div style={statBig}>{week.length}</div>
+          <div style={statLabel}>
+            questions this week · {new Set(week.map((c) => c.requested_by_employee_id).filter(Boolean)).size} people
+          </div>
+        </div>
+        <div style={statCard}>
+          <div style={statBig}>${weekCost.toFixed(2)}</div>
+          <div style={statLabel}>this week{week.length ? ` · $${(weekCost / week.length).toFixed(3)} an answer` : ""}</div>
+        </div>
+        <div style={statCard}>
+          <div style={statBig}>{medianLatency != null ? `${(medianLatency / 1000).toFixed(1)}s` : "—"}</div>
+          <div style={statLabel}>median answer time</div>
+        </div>
+        <div style={{ ...statCard, borderColor: unhappy ? "#f0cfcf" : "#eee" }}>
+          <div style={{ ...statBig, color: unhappy ? "#b00" : "#111" }}>
+            {helpful}
+            <span style={{ fontSize: 15, color: "#aaa", fontWeight: 400 }}> / {unhappy}</span>
+          </div>
+          <div style={statLabel}>helpful / unhelpful, 30 days</div>
+        </div>
+      </div>
+
+      {/* The live prompt's test result, right at the top. It is the single
+          thing most worth knowing about an assistant whose prompt is editable:
+          a bad edit does not throw, the answers just quietly get worse. */}
+      {livePrompt && (
+        <p
+          style={{
+            fontSize: 13,
+            marginTop: 14,
+            padding: "8px 14px",
+            borderRadius: 6,
+            maxWidth: 900,
+            background:
+              livePrompt.eval_status === "passed" ? "#f2fbf6" : livePrompt.eval_status === "failed" ? "#fdf2f2" : "#fbf8ef",
+            border: `1px solid ${
+              livePrompt.eval_status === "passed" ? "#cbe9d8" : livePrompt.eval_status === "failed" ? "#f0cfcf" : "#eadfc0"
+            }`,
+          }}
+        >
+          <strong>The live prompt</strong>{" "}
+          {livePrompt.eval_status === "passed"
+            ? `passed ${livePrompt.eval_score}/${livePrompt.eval_total} on ${livePrompt.eval_ran_at?.slice(0, 10)}.`
+            : livePrompt.eval_status === "failed"
+              ? `FAILED ${livePrompt.eval_score}/${livePrompt.eval_total} and is answering questions right now.`
+              : "has never been tested, and is answering questions right now."}
+        </p>
+      )}
+
+      {/* Which model actually answered, and how each tool behaved. Both are
+          things you can only learn from what happened, not from configuration —
+          the model mix reveals whether routing is doing anything, and a tool
+          that comes back EMPTY is a different problem from one that errors. */}
+      <div style={{ display: "flex", gap: 32, flexWrap: "wrap", marginTop: 18, fontSize: 12, color: "#666" }}>
+        <div>
+          <strong style={{ color: "#111" }}>Models used, 30 days</strong>
+          {[...byModel.entries()].sort((a, b) => b[1] - a[1]).map(([m, n]) => (
+            <div key={m}>
+              <code>{m}</code> — {n}
+            </div>
+          ))}
+          {byModel.size === 0 && <div>nothing yet</div>}
+        </div>
+        <div>
+          <strong style={{ color: "#111" }}>Tools, 30 days</strong>
+          {[...toolStats.entries()].sort((a, b) => b[1].calls - a[1].calls).map(([t, s]) => (
+            <div key={t}>
+              <code>{t}</code> — {s.calls} calls
+              {s.empty > 0 && <span style={{ color: "#c60" }}>, {s.empty} found nothing</span>}
+              {s.errors > 0 && <span style={{ color: "#b00" }}>, {s.errors} errored</span>}
+            </div>
+          ))}
+          {toolStats.size === 0 && <div>nothing yet</div>}
+        </div>
+      </div>
 
       {/* ---- Channels: the sister arrangement ---- */}
       <h2 style={h2}>Channels</h2>
