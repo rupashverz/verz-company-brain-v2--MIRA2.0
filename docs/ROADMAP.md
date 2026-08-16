@@ -39,9 +39,10 @@ for the record, struck through.
 | ~~R11~~ | ~~Vercel Pro~~ — **NOT NEEDED for now.** The daily limit cleared on its own and the seven-commit backlog deployed. It will recur on heavy days; the offer stands but nothing is blocked | — | ✅ |
 | R12 | **What roles should exist, and what should each see?** Your own note — *"think about what are permissions etc"*. The nine roles and seven capabilities were derived from the SYSTEMS, not from how Verz is organised; the escalation routing has just named who actually does what, which is a better starting point | `/admin/roles` | §2.8.7 — and the last thing gating a sensible default for new joiners |
 | R14 | **A GitHub personal access token with `actions:write`**, if you want one-click "back up now" and "sync now" buttons INSIDE the console. Without it the console can show every workflow and its last run and link out to GitHub to press the button, which is what it will do | GitHub → Settings → Developer settings → Fine-grained tokens | §2.8.5 — a convenience, nothing is blocked |
-| ~~R13~~ | ~~Review the 21 merge groups~~ — **DISSOLVED 2026-08-16, not decided.** Fixing the two defects the split introduced removed the false evidence those groups were built on; the merge script then found 8 unambiguous merges and held back nothing. Twenty of the twenty-one questions stopped existing | — | ✅ |
+| ~~R13~~ | ~~Review the 21 merge groups~~ — **PARTLY DISSOLVED, AND I OVERSTATED IT.** Fixing the two split defects did remove the false evidence those groups were built on, and 8 unambiguous merges were applied. But "held back nothing" was not the clean result I read it as: the same fix had also **blinded the detector**, because it found candidates only via a service line straddling two clients and that fix removed every straddle. Corrected the same day — the script now asserts the shared domain directly, and 14 real duplicate-domain clients reappeared. See R17 | — | ✅ superseded by R17 |
 | R15 | **19 client domains resolve to `127.0.0.1`** — their DNS points at localhost, so those sites are dead for everyone and no host can fix it. Owndays Singapore, Hai Sia Seafood, Mirana Cake House, Panevo, NTUC Administration, two Yeo & Associates sites among them | whoever manages those domains | nothing technical — but they are live client sites that do not work |
 | R16 | **The nightly backup now puts real client data in git** — names, emails, phone numbers, contract values, on a private branch of a private repo. You asked for GitHub backups and that is what it is; anyone with read access to the repo can now read every client record. Alternative is a separate private repo with its own access list | a decision | nothing blocked either way |
+| R17 | **Four client merges are queued and need one command.** Two rows both named "Almarc Engineering Pte Ltd", plus three companies filed under a contact person ("Jayden" on tchub.sg, "Loh Zhi Xin" on aveson.com.sg, "Carina" on seedslearning.com.sg). All four are identical-name or person-into-company, the bar you set. Nine more are held with a reason each — including PSC Corporation vs Hanwell, which I think is a parent company rather than a duplicate, and Terumo Philippines vs Terumo Indonesia, which is the sister-company shape you already ruled on | run `npm run merge:clients -- --apply` from apps/web | §4.7 — the duplicates are visible to MIRA today, so a client can be found twice |
 
 **R7 is done** — the SOPs existed all along, in a Lark Wiki nobody had
 connected. **R8 is now the single most important thing on this page**, and the
@@ -477,20 +478,26 @@ with what is done and what is left.
 Each is held deliberately. Guessing fuses real companies, which is harder to
 undo than to decide.
 
-- 4.1 ⛔ ~127 flagged leftover client records
-- 4.2 ⛔ 38 held merge groups — components of 3+, or org-vs-org with no second
-  signal
-- 4.3 ⛔ The bundle split — Laravel files a person's name against many companies
-  ("Michelle" holds 23 plans across four firms)
-- 4.4 ⛔ Four sister-company families — `kumonasiaoceania.com` + `id.` + `au.`,
-  `benelux.solis.com` + `swiss.solis.com`, ten `nus.edu.sg` departments,
-  `hcli.org` + `sgln.hcli.org`
+- 4.1 ✅ ~127 flagged leftover client records — reviewed
+- 4.2 ✅ 38 held merge groups — dissolved once the split defects were fixed
+- 4.3 ✅ The bundle split — applied, 606 new clients, 902 companies unbundled
+- 4.4 ✅ Four sister-company families — split, per *"you can mark them
+  seperate for now"*
 - 4.5 ⬜ `type_of_hosting` labels — unresolvable from the database; needs the
   dropdown's `value=` attributes
 - 4.6 ⬜ Lark's dual-purpose Address field — addresses on some rows, renewal
   notes on others
-- 4.7 ⬜ 18 domains with more than one website row
-- 4.8 ⬜ 90 service_lines whose website belongs to another client
+- 4.7 🔨 18 domains on more than one website row, 14 of them spanning more
+  than one client. **Detector fixed 2026-08-16** — the merge script had been
+  finding these only INDIRECTLY, via a service line straddling the boundary,
+  and `fix-service-line-owners.mjs` removed every straddle. It reported "0
+  candidates" against 14 real duplicates. It now asserts the shared domain
+  directly. 4 confident merges are queued and need one command from Rupash
+  (⛔ R17); 9 are held with a named checkpoint each.
+- 4.8 ✅ service_lines whose website belongs to another client — now 0
+- 4.9 ✅ 2,421 service lines with no website — 179 moved to the client their
+  description names, on the strength of 941 that already sat there. 92
+  ambiguous and 1,209 unmatched left alone rather than guessed at.
 
 ---
 
