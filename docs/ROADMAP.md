@@ -1,6 +1,6 @@
 # Roadmap — Verz AI Transformation
 
-Last updated 2026-08-16.
+Last updated 2026-08-16, end of day.
 
 The complete programme, reconciled against [`PROGRAMME_PLAN.md`](PROGRAMME_PLAN.md)
 — its ten phases, the Maintenance Brain's four intelligence layers, the three
@@ -39,10 +39,21 @@ for the record, struck through.
 | ~~R11~~ | ~~Vercel Pro~~ — **NOT NEEDED for now.** The daily limit cleared on its own and the seven-commit backlog deployed. It will recur on heavy days; the offer stands but nothing is blocked | — | ✅ |
 | R12 | **What roles should exist, and what should each see?** Your own note — *"think about what are permissions etc"*. The nine roles and seven capabilities were derived from the SYSTEMS, not from how Verz is organised; the escalation routing has just named who actually does what, which is a better starting point | `/admin/roles` | §2.8.7 — and the last thing gating a sensible default for new joiners |
 | R14 | **A GitHub personal access token with `actions:write`**, if you want one-click "back up now" and "sync now" buttons INSIDE the console. Without it the console can show every workflow and its last run and link out to GitHub to press the button, which is what it will do | GitHub → Settings → Developer settings → Fine-grained tokens | §2.8.5 — a convenience, nothing is blocked |
-| R13 | **Review the 21 merge groups** in [`MERGE_REVIEW_2026-08-16.md`](MERGE_REVIEW_2026-08-16.md), and the **19 client domains pointing at `127.0.0.1`** — those sites are dead for everyone and it is a DNS fault no host can fix | a read | §4 — the 15 safe merges run without you; these need your knowledge of the clients |
+| ~~R13~~ | ~~Review the 21 merge groups~~ — **DISSOLVED 2026-08-16, not decided.** Fixing the two defects the split introduced removed the false evidence those groups were built on; the merge script then found 8 unambiguous merges and held back nothing. Twenty of the twenty-one questions stopped existing | — | ✅ |
+| R15 | **19 client domains resolve to `127.0.0.1`** — their DNS points at localhost, so those sites are dead for everyone and no host can fix it. Owndays Singapore, Hai Sia Seafood, Mirana Cake House, Panevo, NTUC Administration, two Yeo & Associates sites among them | whoever manages those domains | nothing technical — but they are live client sites that do not work |
+| R16 | **The nightly backup now puts real client data in git** — names, emails, phone numbers, contract values, on a private branch of a private repo. You asked for GitHub backups and that is what it is; anyone with read access to the repo can now read every client record. Alternative is a separate private repo with its own access list | a decision | nothing blocked either way |
 
-R7 and R8 are the two that matter most and the two nobody can do for you. The
-plan says so directly (§10): the technical build is half the project.
+**R7 is done** — the SOPs existed all along, in a Lark Wiki nobody had
+connected. **R8 is now the single most important thing on this page**, and the
+only one gating everything autonomous. Your escalation table already answered
+one of its six questions; the other five are in
+[](MIRA_OPERATING_RULES.md) and none needs more than a
+sentence.
+
+The plan says it directly (§10): the technical build is half the project. As of
+today the technical half is a long way ahead of the other one — **37 real
+questions a week from two people** is the number that decides whether any of it
+mattered.
 
 ### What each blocked item holds up
 
