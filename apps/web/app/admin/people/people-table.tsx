@@ -3,6 +3,15 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 
+/**
+ * Rows per page on the People screen.
+ *
+ * 126 people each rendering seven capability buttons is the heaviest screen in
+ * the console. 25 keeps a page under a hundred interactive elements, which is
+ * the difference between instant and noticeable on a laptop.
+ */
+const PER_PAGE = 25;
+
 interface Employee {
   id: string;
   full_name: string;
@@ -56,6 +65,41 @@ export function PeopleTable({
   const [statusFilter, setStatusFilter] = useState("");
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [bulkRole, setBulkRole] = useState("");
+  const [sortField, setSortField] = useState("name");
+  const [sortDir, setSortDir] = useState<"asc" | "desc">("asc");
+  const [page, setPage] = useState(1);
+
+  /**
+   * A clickable column heading.
+   *
+   * Clicking the active column flips its direction; clicking a different one
+   * starts ascending and returns to page 1 — page 3 of a different ordering is
+   * a different set of people, and landing there looks like the filter broke.
+   */
+  const SortTh = ({ label, field }: { label: string; field: string }) => (
+    <th style={{ padding: "8px 10px", fontWeight: 500 }}>
+      <button
+        onClick={() => {
+          setSortDir(sortField === field && sortDir === "asc" ? "desc" : "asc");
+          setSortField(field);
+          setPage(1);
+        }}
+        style={{
+          border: "none",
+          background: "none",
+          padding: 0,
+          font: "inherit",
+          cursor: "pointer",
+          color: sortField === field ? "#111" : "#666",
+        }}
+      >
+        {label}
+        <span style={{ color: sortField === field ? "#06c" : "transparent", marginLeft: 3 }}>
+          {sortField === field && sortDir === "desc" ? "↓" : "↑"}
+        </span>
+      </button>
+    </th>
+  );
 
   const adjustmentFor = (employeeId: string, capabilityKey: string) =>
     adjustments.find((a) => a.employee_id === employeeId && a.capability_key === capabilityKey);
@@ -70,7 +114,7 @@ export function PeopleTable({
       .toLowerCase();
 
   const q = query.trim().toLowerCase();
-  const visible = employees.filter((e) => {
+  const matching = employees.filter((e) => {
     if (q && !haystack(e).includes(q)) return false;
     if (roleFilter && (e.role_key ?? "") !== roleFilter) return false;
     if (statusFilter === "active" && !e.active) return false;
@@ -79,6 +123,40 @@ export function PeopleTable({
     if (statusFilter === "no_email" && e.email) return false;
     return true;
   });
+
+  // Sort, then page. 126 people each rendering seven capability buttons is the
+  // slowest screen in the console, and it is the one Rupash named: "Pagination
+  // on all listing page in the backend so that the page easily loads."
+  const sortValue = (e: Employee): string | number | null => {
+    switch (sortField) {
+      case "role":
+        return e.is_super_admin ? "Super Admin" : e.role_key ?? null;
+      case "status":
+        return e.active ? "active" : "inactive";
+      case "used":
+        return e.question_count;
+      case "created":
+        return e.created_at;
+      default:
+        return e.full_name;
+    }
+  };
+  const sorted = [...matching].sort((a, b) => {
+    const av = sortValue(a);
+    const bv = sortValue(b);
+    // Nulls last in both directions — "no role" belongs at the end of a
+    // role sort whichever way it is pointing, not at the top of one of them.
+    if (av == null && bv == null) return 0;
+    if (av == null) return 1;
+    if (bv == null) return -1;
+    const factor = sortDir === "desc" ? -1 : 1;
+    if (typeof av === "number" && typeof bv === "number") return (av - bv) * factor;
+    return String(av).localeCompare(String(bv), undefined, { sensitivity: "base" }) * factor;
+  });
+
+  const pages = Math.max(1, Math.ceil(sorted.length / PER_PAGE));
+  const safePage = Math.min(page, pages);
+  const visible = sorted.slice((safePage - 1) * PER_PAGE, safePage * PER_PAGE);
 
   // Selection is scoped to what is on screen. "Select all" after filtering to
   // one role must not quietly also hold the 90 people the filter removed —
@@ -171,7 +249,7 @@ export function PeopleTable({
           <option value="no_email">No email address</option>
         </select>
         <span style={{ fontSize: 12, color: "#888" }}>
-          {visible.length} of {employees.length}
+          {matching.length} of {employees.length}
         </span>
         {(q || roleFilter || statusFilter) && (
           <button
@@ -250,11 +328,19 @@ export function PeopleTable({
                 title="Select everyone currently shown"
               />
             </th>
-            <th style={{ padding: "8px 10px 8px 0" }}>Person</th>
-            <th style={{ padding: "8px 10px" }}>Role</th>
-            <th style={{ padding: "8px 10px" }}>Status</th>
+            {/* Clickable headings. Kept as component state on this page rather
+                than in the URL like the other lists, because everything else
+                here — the search box, the role and status filters, the bulk
+                selection — is already component state, and half a page reading
+                from the URL while the other half does not is worse than either
+                on its own. The trade is that a sorted view is not a link here.
+                Worth revisiting if this page is ever rebuilt. */}
+            <SortTh label="Person" field="name" />
+            <SortTh label="Role" field="role" />
+            <SortTh label="Status" field="status" />
             <th style={{ padding: "8px 10px" }}>Resolved capabilities</th>
-            <th style={{ padding: "8px 10px" }}>Used</th>
+            <SortTh label="Used" field="used" />
+            <SortTh label="Added" field="created" />
           </tr>
         </thead>
         <tbody>
@@ -437,10 +523,48 @@ export function PeopleTable({
                   <span style={{ color: "#bbb" }}>never</span>
                 )}
               </td>
+
+              {/* When this person appeared, and when their record last changed.
+                  Rupash: "all listing pages should have info like when added,
+                  when modified." Most of these arrived in one afternoon from
+                  the Lark sync, so "added" is mostly the same date — the useful
+                  one is "changed", which is how you spot a record somebody
+                  touched by hand. */}
+              <td style={{ ...cell, whiteSpace: "nowrap", color: "#888", fontSize: 11 }}>
+                {e.created_at?.slice(0, 10) ?? "—"}
+                {e.updated_at && e.updated_at.slice(0, 10) !== e.created_at?.slice(0, 10) && (
+                  <div title={`Record last changed ${e.updated_at.slice(0, 16).replace("T", " ")}`}>
+                    changed {e.updated_at.slice(0, 10)}
+                  </div>
+                )}
+              </td>
             </tr>
           ))}
         </tbody>
       </table>
+
+      {pages > 1 && (
+        <div style={{ display: "flex", gap: 12, alignItems: "center", marginTop: 14, fontSize: 13 }}>
+          <button
+            disabled={safePage <= 1}
+            onClick={() => setPage(safePage - 1)}
+            style={{ border: "none", background: "none", color: safePage <= 1 ? "#ccc" : "#06c", cursor: safePage <= 1 ? "default" : "pointer", fontSize: 13, padding: 0 }}
+          >
+            ← previous
+          </button>
+          <span style={{ color: "#666" }}>
+            {(safePage - 1) * PER_PAGE + 1}–{Math.min(safePage * PER_PAGE, sorted.length)} of {sorted.length}
+          </span>
+          <button
+            disabled={safePage >= pages}
+            onClick={() => setPage(safePage + 1)}
+            style={{ border: "none", background: "none", color: safePage >= pages ? "#ccc" : "#06c", cursor: safePage >= pages ? "default" : "pointer", fontSize: 13, padding: 0 }}
+          >
+            next →
+          </button>
+          <span style={{ color: "#bbb", fontSize: 12 }}>page {safePage} of {pages}</span>
+        </div>
+      )}
 
       <AddPerson roles={roles} busy={busy === "new"} onAdd={(p) => send({ action: "add_person", ...p }, "new")} />
 
