@@ -71,6 +71,13 @@ const ROOTS =
           docType: "sop",
           label: "Support Team Knowledge Base",
         },
+        {
+          // "also, read Domain Hosting SSL emails etc Prices from here" — a
+          // Lark SHEET, not a document, in a different space.
+          url: "https://verzdesign.sg.larksuite.com/wiki/wikusQpocIRY5ByRE7IuDOavZfZ",
+          docType: "policy",
+          label: "Domain & Hosting Comparison Table",
+        },
       ];
 
 const supabase = createClient(env.NEXT_PUBLIC_SUPABASE_URL, env.SUPABASE_SERVICE_ROLE_KEY, {
@@ -144,20 +151,110 @@ function fetchDoc(objToken) {
     .trim();
 }
 
+/**
+ * A Lark SHEET, rendered as markdown tables — one per sub-sheet.
+ *
+ * Sheets are where the prices live, and prices are the thing staff most often
+ * need and most often get wrong. A styled read of one 43-row table came back at
+ * 126 KB of border colours and font weights; `--include value` drops that to
+ * 11 KB of actual content, which is the only part worth storing.
+ *
+ * Rendered as a markdown table rather than CSV because the reader is a language
+ * model: a header row it can align columns against beats comma-separated values
+ * where a missing cell shifts everything after it.
+ */
+function fetchSheet(objToken, title) {
+  const info = cli(["sheets", "+workbook-info", "--spreadsheet-token", objToken]);
+  const subs = info.sheets ?? info.data?.sheets ?? [];
+  const parts = [];
+
+  for (const s of subs) {
+    const rows = Math.min(s.row_count ?? 200, 500);
+    const cols = Math.min(s.column_count ?? 26, 40);
+    const lastCol = String.fromCharCode(64 + Math.min(cols, 26)) + (cols > 26 ? String.fromCharCode(64 + cols - 26) : "");
+    const range = `A1:${cols > 26 ? "A" + lastCol : lastCol}${rows}`;
+
+    let data;
+    try {
+      data = cli([
+        "sheets", "+cells-get",
+        "--spreadsheet-token", objToken,
+        "--sheet-id", s.sheet_id,
+        "--range", range,
+        "--include", "value",
+      ]);
+    } catch (e) {
+      parts.push(`_(sub-sheet "${s.sheet_name ?? s.sheet_id}" could not be read: ${String(e).slice(0, 80)})_`);
+      continue;
+    }
+
+    const grid = (data.ranges?.[0]?.cells ?? []).map((row) =>
+      row.map((c) => String(c?.value ?? "").replace(/\s+/g, " ").trim())
+    );
+    // Drop rows and columns that are entirely empty. A Lark sheet is usually
+    // sized far larger than its content, and 30 blank columns of pipes is
+    // noise that costs tokens on every retrieval.
+    const keepCol = [];
+    for (let c = 0; c < (grid[0]?.length ?? 0); c++) if (grid.some((r) => r[c])) keepCol.push(c);
+    const trimmed = grid.filter((r) => r.some(Boolean)).map((r) => keepCol.map((c) => r[c] ?? ""));
+    if (!trimmed.length) continue;
+
+    // A merged banner across the top — "EMAIL PRICES (without GST)" — comes
+    // back as a row with exactly one filled cell. Left in place it becomes the
+    // markdown header, so every column ends up unlabelled and the real labels
+    // are stranded in row two. That is precisely the shape a model misreads,
+    // and it would misread it while sounding certain. Promote it to a caption.
+    let caption = "";
+    if (trimmed.length > 1 && trimmed[0].filter(Boolean).length === 1) {
+      caption = trimmed[0].find(Boolean) ?? "";
+      trimmed.shift();
+    }
+
+    const md = trimmed
+      .map((r, i) =>
+        `| ${r.map((v) => v.replace(/\|/g, "\\|")).join(" | ")} |` +
+        (i === 0 ? `\n|${keepCol.map(() => "---").join("|")}|` : "")
+      )
+      .join("\n");
+    parts.push(`## ${caption ? caption + " — " : ""}${s.sheet_name ?? s.sheet_id}\n\n${md}`);
+  }
+
+  return parts.length ? `# ${title}\n\n${parts.join("\n\n")}` : "";
+}
+
+/**
+ * Extra search terms for a sheet, taken from its own banner rows.
+ *
+ * `search_knowledge()` weights title (A) above tags (B) above content (C). A
+ * sheet called "Domain & Hosting Comparison Table" contains every email price
+ * Verz charges and the word "price" nowhere in its title, so it ranked below
+ * documents that merely mention pricing in passing. Its banner rows say
+ * "EMAIL PRICES", "HOSTING PRICES" and so on — the sheet already knows what it
+ * is about, and this promotes that from weight C to weight B.
+ */
+function sheetTags(markdown) {
+  return [...new Set(
+    (markdown.match(/^## (.+)$/gm) ?? [])
+      .map((h) => h.replace(/^## /, "").split(" — ")[0].trim())
+      .filter((t) => t && t.length < 60)
+  )];
+}
+
 async function main() {
   const seen = [];
   for (const root of ROOTS) {
     console.log(`\nWalking ${root.label ?? root.url}`);
     const rootNode = cli(["wiki", "+node-get", "--node-token", root.url]);
     const nodes = collect(rootNode, [], []);
-    const docs = nodes.filter((n) => n.obj_type === "docx");
-    const skipped = nodes.filter((n) => n.obj_type !== "docx");
+    const docs = nodes.filter((n) => n.obj_type === "docx" || n.obj_type === "sheet");
+    const skipped = nodes.filter((n) => n.obj_type !== "docx" && n.obj_type !== "sheet");
     console.log(`  ${docs.length} document(s)` + (skipped.length ? `, skipping ${skipped.length} non-document object(s): ${skipped.map((s) => `${s.title} [${s.obj_type}]`).join(", ")}` : ""));
 
     for (const n of docs) {
       let content;
       try {
-        content = fetchDoc(n.obj_token);
+        content = n.obj_type === "sheet" ? fetchSheet(n.obj_token, n.title) : fetchDoc(n.obj_token);
+        if (!content.trim()) { console.log(`  SKIP  ${n.title} — empty`); continue; }
       } catch (e) {
         console.log(`  SKIP  ${n.title} — ${String(e).slice(0, 120)}`);
         continue;
@@ -192,7 +289,11 @@ async function main() {
         source: "lark_wiki",
         source_url: n.node_token,
         content: body,
-        tags: [...n.path.slice(0, -1).map((p) => p.trim()).filter(Boolean), ...(superseded ? ["superseded"] : [])],
+        tags: [
+          ...n.path.slice(0, -1).map((p) => p.trim()).filter(Boolean),
+          ...(n.obj_type === "sheet" ? sheetTags(content) : []),
+          ...(superseded ? ["superseded"] : []),
+        ],
       });
       console.log(`  ${String(body.length).padStart(6)} chars  ${n.path.join(" > ")}`);
     }
