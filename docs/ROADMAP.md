@@ -38,6 +38,7 @@ for the record, struck through.
 | ~~R10~~ | ~~Policy for domains that no longer resolve~~ — **DECIDED 2026-08-16.** Rupash: leave them, do not auto-expire, and drop the standalone SSL-difference list from the console — *"need to know such things when we query any data then can flag such thing"*. So: no bulk cleanup, no separate screen; surface it INSIDE the answer when someone asks about that client. Now my work, §6.2.8 | — | ✅ decided |
 | ~~R11~~ | ~~Vercel Pro~~ — **NOT NEEDED for now.** The daily limit cleared on its own and the seven-commit backlog deployed. It will recur on heavy days; the offer stands but nothing is blocked | — | ✅ |
 | R12 | **What roles should exist, and what should each see?** Your own note — *"think about what are permissions etc"*. The nine roles and seven capabilities were derived from the SYSTEMS, not from how Verz is organised; the escalation routing has just named who actually does what, which is a better starting point | `/admin/roles` | §2.8.7 — and the last thing gating a sensible default for new joiners |
+| R14 | **A GitHub personal access token with **, if you want one-click "back up now" and "sync now" buttons INSIDE the console. Without it the console can show every workflow and its last run and link out to GitHub to press the button, which is what it will do | GitHub → Settings → Developer settings → Fine-grained tokens | §2.8.5 — a convenience, nothing is blocked |
 | R13 | **Review the 21 merge groups** in [`MERGE_REVIEW_2026-08-16.md`](MERGE_REVIEW_2026-08-16.md), and the **19 client domains pointing at `127.0.0.1`** — those sites are dead for everyone and it is a DNS fault no host can fix | a read | §4 — the 15 safe merges run without you; these need your knowledge of the clients |
 
 R7 and R8 are the two that matter most and the two nobody can do for you. The
@@ -338,7 +339,7 @@ with what is done and what is left.
 - 2.8.4 🔨 **When added, when changed, by whom — on every list, and a record's
   own history when you open it.** `audit_logs` already holds it; nothing
   surfaces it per entity
-- 2.8.5 🔨 **Backups: automatic, manual, and import/export.** *"auto-backups in
+- 2.8.5 🔨 **Backups: automatic, manual, and import/export.** Automatic is ✅ DONE and VERIFIED — 58,605 rows across 41 tables committed to an orphan  branch at 01:00 SGT, with a Lark message either way. Manual trigger from the console still needs a GitHub token (see R14); import/export not started *"auto-backups in
   GitHub every day 1am and should send the email of successful backup or
   failed."* Plus manual backup, and manual sync of every platform an agent uses
   — Lark, the maintenance portal, Freshdesk
