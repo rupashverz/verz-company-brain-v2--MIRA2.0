@@ -332,7 +332,7 @@ with what is done and what is left.
   in three places — the dropdown is not rendered, the route refuses, and a
   trigger (0055) refuses. Only the trigger is a boundary; the other two are
   courtesy. Same lesson as the service-token exemption
-- 2.8.3 🔨 **Pagination, search and column sorting on every listing page.**
+- 2.8.3 ✅ **Pagination, search and column sorting — on the lists that have enough rows to need them.** People (126 rows) sorts and pages at 25; Knowledge searches title, tags AND content; Platform's questions list searches across question, person, channel and model. **Deliberately NOT applied to Models (2 rows), Roles (9) or Assistants (1)** — paginating a two-row table is ceremony, and the audit log already has its own server-side filtered page. Revisit per list when it grows, not on principle
   People has search and filters; Assistants, Roles, Knowledge, Models and
   Platform do not. Server-side via `searchParams`, matching the audit page, so a
   finding is a link rather than a screenshot plus instructions

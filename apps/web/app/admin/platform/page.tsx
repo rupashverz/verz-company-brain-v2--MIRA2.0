@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { supabaseService } from "@/lib/supabase";
+import { readListState, ListSearch, Pager } from "@/lib/admin/list-controls";
 
 export const dynamic = "force-dynamic";
 
@@ -22,8 +23,16 @@ export const dynamic = "force-dynamic";
  * droplet that does not exist yet. Showing the truth is worth having now;
  * buttons that cannot work are not.
  */
-export default async function PlatformPage() {
+export default async function PlatformPage({
+  searchParams,
+}: {
+  searchParams: Record<string, string | string[] | undefined>;
+}) {
   const supabase = supabaseService();
+  // Only the questions list gets these. Connections is five rows, refusals is
+  // fifteen, and the audit log already has its own filtered page — paginating
+  // a five-row table is ceremony, not usability.
+  const state = readListState(searchParams, { perPage: 20 });
 
   const [{ data: connections }, { data: conversations }, { data: refusals }, { data: audit }] =
     await Promise.all([
@@ -33,9 +42,9 @@ export default async function PlatformPage() {
         .order("key"),
       supabase
         .from("ai_conversations")
-        .select("id, channel, question, model_used, latency_ms, created_at, requested_by_employee_id")
+        .select("id, channel, question, model_used, latency_ms, created_at, requested_by_employee_id, rating, cost_usd")
         .order("created_at", { ascending: false })
-        .limit(15),
+        .limit(1000),
       supabase
         .from("lark_events")
         .select("event_id, created_at, chat_id, sender_id, question, error")
@@ -84,6 +93,21 @@ export default async function PlatformPage() {
     fontWeight: 500,
   };
   const when = (s: string) => s.slice(0, 16).replace("T", " ");
+
+  // The one list here that grows without limit — 290 rows already, and every
+  // question adds one. Searched across the question text, the channel, the
+  // model and the asker: "what did Poonam ask" and "which questions ran on the
+  // cheap model" are both things somebody actually wants.
+  const q = state.q.toLowerCase();
+  const matching = (conversations ?? []).filter((c) =>
+    !q ||
+    [c.question, c.channel, c.model_used, askerName[c.requested_by_employee_id ?? ""]]
+      .filter(Boolean)
+      .join(" ")
+      .toLowerCase()
+      .includes(q)
+  );
+  const pagedConversations = matching.slice((state.page - 1) * state.perPage, state.page * state.perPage);
 
   const statusColour = (s: string | null) =>
     s === "ok" ? "#0a7" : s === "degraded" ? "#c80" : s === "failed" ? "#b00" : "#999";
@@ -232,6 +256,13 @@ export default async function PlatformPage() {
         <Link href="/admin/platform/quality">answer quality</Link> — ratings, the questions MIRA could
         not ground in a real client, and how each tool is behaving.
       </p>
+      <ListSearch
+        basePath="/admin/platform"
+        state={state}
+        placeholder="Search question, person, channel or model…"
+        total={(conversations ?? []).length}
+        shown={matching.length}
+      />
       <table style={{ borderCollapse: "collapse", marginTop: 12, width: "100%", maxWidth: 980 }}>
         <thead>
           <tr>
@@ -243,7 +274,7 @@ export default async function PlatformPage() {
           </tr>
         </thead>
         <tbody>
-          {(conversations ?? []).map((c) => (
+          {pagedConversations.map((c) => (
             <tr key={c.id}>
               <td style={{ ...cell, paddingLeft: 0, color: "#666", fontSize: 12, whiteSpace: "nowrap" }}>
                 {when(c.created_at)}
@@ -267,6 +298,8 @@ export default async function PlatformPage() {
           ))}
         </tbody>
       </table>
+
+      <Pager basePath="/admin/platform" state={state} total={matching.length} />
 
       {/* ---- Audit ---- */}
       <h2 style={h2}>Audit log</h2>
