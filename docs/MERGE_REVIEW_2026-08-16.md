@@ -157,3 +157,45 @@ source.
 **Still on hold**, and now for a reason that can be acted on: fix the service
 line assignment the way the contacts were fixed, re-derive the approvals against
 the corrected graph, and only then merge.
+
+### RESOLVED, same day — and the answer was not to merge the 15
+
+Fixing the two defects the split introduced changed the question entirely.
+
+Once contacts stopped being copied to every company in a bundle (2,968 removed)
+and service lines followed their own websites (77 moved), the merge script was
+re-run and found:
+
+```
+confident merges: 8
+held back for review: 0
+```
+
+**Not one of them is from the list of 15 above.** Every one is a person-name or
+URL-string record holding zero plans, zero service lines and zero tickets, being
+folded into the real company on the same domain:
+
+```
+Beatrice Yeo                  -> Yeo Law                      yeolaw.com.sg
+Liu Enxi                      -> Ucommune                     ucommune.com.sg
+Eugene Tham                   -> JGP ARCHITECTURE (S) PTE LTD jgp-group.com
+Dennis Chong                  -> Sylvester Yeo                sentosagolf.com
+Praveen                       -> Karrthik Muthu               dashmesh.com.sg
+Sheue Ling                    -> Eltron Interconnection       eltronconnect.com
+Ash                           -> rhonda                       carpediem.com.sg
+https://www.2mprecision.com/  -> 2M Precision Automation      2mprecision.com
+```
+
+Applied. All 15 integrity checks pass.
+
+**The 21 groups this document lists for review no longer exist as groups.** The
+split separated the companies that were fused, so the ambiguity they represented
+is gone rather than resolved by a judgement. Nothing in the list above needs
+Rupash's decision any more.
+
+The lesson worth keeping: the approvals were a reasonable answer to the wrong
+question. The groups looked ambiguous because two unrelated companies appeared
+to share evidence, and they only appeared to share it because the split had put
+one company's contacts and service lines onto another. Fixing the cause dissolved
+twenty of the twenty-one questions. **When a judgement call keeps being hard,
+check whether the data is lying first.**
