@@ -93,6 +93,57 @@ whether it should stop instead is your call, and it is one dropdown.
 
 ---
 
+## What changed on 16 August
+
+**MIRA can now answer from your actual SOPs.** They already existed — 14
+documents in a Lark Wiki nobody had connected, plus the Domain & Hosting price
+table. All ingested and ranking correctly, so "how do we handle a renewal
+invoice" now returns the Renewal / Invoice SOP rather than a shrug. Re-runnable
+any time; a rename in Lark updates the record rather than creating a rival.
+
+**MIRA names the right person when it cannot help.** Every refusal used to end
+"ask Rupash". It now routes: maintenance questions to Maria, Poonam or
+Akashdeep; maintenance-plan renewals to Jen; domain, hosting, SSL and email
+renewals to Janice; Elly for anything high-risk or that the agents cannot
+answer. It splits correctly by *what* is renewing — asked about a client
+renewing both, it sent hosting to Janice and the plan to Jen in the same answer.
+
+**A dead client site now interrupts the answer.** Asked about a client's
+maintenance expiry, MIRA volunteered "the site itself is down". 400 domains are
+currently unhealthy and roughly 190 clients are affected.
+
+**Nightly backup, 01:00, straight into GitHub**, with a Lark message to you
+either way. 58,605 rows across 41 tables. Tested by running it — it failed the
+first time and the fix is in.
+
+**The admin Overview is a dashboard now**, not six row counts. It answers four
+questions: is anyone using it, are the answers good, what is it costing, what
+needs attention. Same for MIRA's own page.
+
+**Two safety fixes on People.** Nobody can change a super admin any more — they
+could before. And Activate/Deactivate works without the nightly sync quietly
+undoing it at 2am.
+
+### Three things worth your attention
+
+**Your real usage is 37 questions a week, not 289.** The dashboard's first run
+counted my own test calls as adoption. Corrected — but the honest number is
+that two people asked MIRA 37 questions last week. That is the figure the plan
+says decides whether this succeeds, and it is the one to watch.
+
+**The backup puts real client data into GitHub.** Names, emails, phone numbers,
+contract values. The repo is private so exposure equals the repo's own, but
+anyone with read access can now read every client record. You asked for GitHub
+backups and I built exactly that — flagging it rather than letting you discover
+it. The alternative is a separate private repo with its own access list.
+
+**19 client domains point at 127.0.0.1.** Their DNS says "localhost", so those
+sites are dead for everyone and no host can fix it. Owndays Singapore, Hai Sia
+Seafood, Mirana Cake House, Panevo, NTUC Administration, two Yeo & Associates
+sites among them.
+
+---
+
 ## What changed on 15 August (latest)
 
 - **MIRA can check a site as it is right now**, not just as our records
