@@ -19,7 +19,7 @@ export default async function PeoplePage() {
     await Promise.all([
       supabase
         .from("employees")
-        .select("id, full_name, email, role_key, is_super_admin, active, lark_open_id, last_seen_at, question_count")
+        .select("id, full_name, email, role_key, is_super_admin, active, lark_open_id, last_seen_at, question_count, active_locked, active_note, active_changed_at, created_at, updated_at")
         .order("full_name"),
       supabase.from("roles").select("key, name").order("key"),
       supabase.from("capabilities").select("key, label").order("sort_order"),

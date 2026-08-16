@@ -310,7 +310,7 @@ const { data: defaultRole } = await supabase
 if (!defaultRole) throw new Error("No default role is set — one role must have is_default = true.");
 console.log(`New people will get the default role: ${defaultRole.name}\n`);
 
-const existing = await fetchAll("employees", "id, full_name, email, lark_open_id, role_key, active, is_super_admin");
+const existing = await fetchAll("employees", "id, full_name, email, lark_open_id, role_key, active, is_super_admin, active_locked");
 const byLarkId = new Map(existing.filter((e) => e.lark_open_id).map((e) => [e.lark_open_id, e]));
 const byEmail = new Map(existing.filter((e) => e.email).map((e) => [e.email.toLowerCase(), e]));
 
@@ -449,6 +449,14 @@ if (larkUsers.length >= MIN_USERS_TO_TRUST_DEACTIVATION) {
   for (const e of gone) {
     // The database refuses to deactivate the last active super admin
     // (trigger, migration 0029). Surfacing that rather than swallowing it.
+    // A HUMAN DECISION OUTRANKS THIS SYNC (migration 0055). Somebody an
+    // admin switched on or off by hand carries active_locked, and this job
+    // must leave them alone — otherwise an admin deactivating someone at 10am
+    // finds them back at 2am, with nothing admitting it happened.
+    if (e.active_locked) {
+      console.log(`  skipping ${e.full_name} — active state was set by hand in the console`);
+      continue;
+    }
     const { error } = await supabase.from("employees").update({ active: false }).eq("id", e.id);
     if (error) console.error(`  could not deactivate ${e.full_name}: ${error.message}`);
     else deactivated++;

@@ -30,6 +30,10 @@ export async function POST(req: NextRequest) {
     employeeIds?: string[];
     roleKey?: string;
     capabilityKey?: string;
+    /** set_active: true to activate, false to deactivate. */
+    active?: boolean;
+    /** Why, in the admin own words — answers "why is this person off" later. */
+    note?: string;
     email?: string;
     fullName?: string;
     larkOpenId?: string;
@@ -161,9 +165,22 @@ export async function POST(req: NextRequest) {
   // employee_capabilities() ignores denies for them anyway; refusing here as
   // well means the console never shows a control that would silently do
   // nothing, which is worse than not offering it.
-  if (target.is_super_admin && !["set_role", "add_email", "remove_email"].includes(action)) {
+  //
+  // `set_role` was on this allowed list and should not have been. Rupash,
+  // 2026-08-16: "No one should be allowed to change the super admin." The
+  // 0029 trigger only refused to remove the LAST one, so with two super admins
+  // either could quietly move the other onto a lesser role. Now refused here
+  // AND by a database trigger (0055), because a rule living only in a route
+  // handler holds until somebody writes a second way in — the same shape as the
+  // service-token exemption that made whitelist mode enforce nothing.
+  if (target.is_super_admin && !["add_email", "remove_email"].includes(action)) {
     return NextResponse.json(
-      { error: "A super admin always holds every capability — that is what keeps the console reachable." },
+      {
+        error:
+          action === "set_role"
+            ? "A super admin's role cannot be changed. Remove the super-admin flag first, deliberately, if that is really what you mean."
+            : "A super admin always holds every capability — that is what keeps the console reachable.",
+      },
       { status: 400 }
     );
   }
@@ -187,6 +204,64 @@ export async function POST(req: NextRequest) {
         action: "update",
         before: { role_key: target.role_key },
         after: { role_key: roleKey },
+      });
+      return NextResponse.json({ ok: true });
+    }
+
+    // Activate / deactivate by hand — Rupash: "user page should have add/edit
+    // active and inactive functions so that admin can take actions."
+    //
+    // Sets `active_locked` (0055) so the nightly Lark sync leaves this person
+    // alone from now on. Without that, an admin deactivating somebody at 10am
+    // would find them switched back on at 2am with nothing in the interface
+    // admitting it happened — worse than not offering the button.
+    case "set_active": {
+      const active = Boolean(body.active);
+      const { error } = await supabase
+        .from("employees")
+        .update({
+          active,
+          active_locked: true,
+          active_changed_by: actor?.id ?? null,
+          active_changed_at: new Date().toISOString(),
+          active_note: (body.note ?? "").trim() || null,
+          updated_at: new Date().toISOString(),
+        })
+        .eq("id", employeeId);
+      // The 0029 trigger refuses to deactivate the last super admin; surface
+      // its message rather than inventing one.
+      if (error) return NextResponse.json({ error: error.message }, { status: 400 });
+
+      await writeAuditLog({
+        actorType: "employee",
+        actorId: actor?.id ?? session.email ?? "unknown-admin",
+        entityTable: "employees",
+        entityId: employeeId,
+        action: "update",
+        before: { active: !active },
+        after: { active, active_locked: true, note: body.note ?? null },
+      });
+      return NextResponse.json({ ok: true });
+    }
+
+    // Hand the person back to the sync. The counterpart to set_active, and the
+    // reason the lock is a column rather than a one-way flag: "I switched this
+    // person off by mistake" needs an undo that restores the previous
+    // behaviour, not just the previous value.
+    case "unlock_active": {
+      const { error } = await supabase
+        .from("employees")
+        .update({ active_locked: false, active_note: null, updated_at: new Date().toISOString() })
+        .eq("id", employeeId);
+      if (error) return NextResponse.json({ error: error.message }, { status: 400 });
+      await writeAuditLog({
+        actorType: "employee",
+        actorId: actor?.id ?? session.email ?? "unknown-admin",
+        entityTable: "employees",
+        entityId: employeeId,
+        action: "update",
+        before: { active_locked: true },
+        after: { active_locked: false },
       });
       return NextResponse.json({ ok: true });
     }

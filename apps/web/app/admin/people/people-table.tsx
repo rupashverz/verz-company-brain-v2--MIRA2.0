@@ -13,6 +13,16 @@ interface Employee {
   lark_open_id: string | null;
   last_seen_at: string | null;
   question_count: number;
+  /**
+   * True when an admin set active/inactive by hand. The nightly Lark sync then
+   * leaves this person alone (migration 0055) — without that, deactivating
+   * someone at 10am would be silently undone at 2am.
+   */
+  active_locked: boolean;
+  active_note: string | null;
+  active_changed_at: string | null;
+  created_at: string | null;
+  updated_at: string | null;
 }
 
 /**
@@ -242,6 +252,7 @@ export function PeopleTable({
             </th>
             <th style={{ padding: "8px 10px 8px 0" }}>Person</th>
             <th style={{ padding: "8px 10px" }}>Role</th>
+            <th style={{ padding: "8px 10px" }}>Status</th>
             <th style={{ padding: "8px 10px" }}>Resolved capabilities</th>
             <th style={{ padding: "8px 10px" }}>Used</th>
           </tr>
@@ -285,19 +296,87 @@ export function PeopleTable({
               </td>
 
               <td style={cell}>
-                <select
-                  value={e.role_key ?? ""}
-                  disabled={busy === e.id}
-                  onChange={(ev) => send({ action: "set_role", employeeId: e.id, roleKey: ev.target.value }, e.id)}
-                  style={{ fontSize: 13, padding: "3px 6px" }}
+                {/* A SUPER ADMIN HAS NO ROLE DROPDOWN AT ALL.
+                    Rupash, 2026-08-16: "No need of role dropdown as it should be
+                    non-editable." A disabled control still invites the click and
+                    then refuses it; showing what is true instead is the honest
+                    version. Also refused by the API and by a database trigger
+                    (0055), because the control not being on screen is not a
+                    security boundary. */}
+                {e.is_super_admin ? (
+                  <span
+                    style={{ fontSize: 12, color: "#666" }}
+                    title="A super admin holds every capability and their role cannot be changed. Remove the super-admin flag first, deliberately, if that is really what you mean."
+                  >
+                    Super Admin <span style={{ color: "#aaa" }}>· fixed</span>
+                  </span>
+                ) : (
+                  <select
+                    value={e.role_key ?? ""}
+                    disabled={busy === e.id}
+                    onChange={(ev) => send({ action: "set_role", employeeId: e.id, roleKey: ev.target.value }, e.id)}
+                    style={{ fontSize: 13, padding: "3px 6px" }}
+                  >
+                    <option value="">— none —</option>
+                    {roles.map((r) => (
+                      <option key={r.key} value={r.key}>
+                        {r.name}
+                      </option>
+                    ))}
+                  </select>
+                )}
+              </td>
+
+              {/* Active / inactive, with what it actually means spelled out.
+                  "Inactive" and "Suspended" both refuse everything and are not
+                  the same thing: inactive means not here (the resolver never
+                  finds them, MIRA says "you're not on the staff list"),
+                  suspended means here but not allowed. Saying so on the control
+                  is cheaper than explaining it every time somebody asks. */}
+              <td style={{ ...cell, whiteSpace: "nowrap" }}>
+                <button
+                  disabled={busy === e.id || e.is_super_admin}
+                  onClick={() => {
+                    const note = e.active
+                      ? window.prompt(
+                          `Deactivate ${e.full_name}?\n\nThey become invisible to MIRA — it will tell them they are not on the Verz staff list. To keep them visible but blocked, set the Suspended role instead.\n\nWhy? (optional, but it is the only thing that answers "why is this person off" later)`
+                        )
+                      : "";
+                    if (e.active && note === null) return; // cancelled
+                    send({ action: "set_active", employeeId: e.id, active: !e.active, note }, e.id);
+                  }}
+                  title={
+                    e.is_super_admin
+                      ? "A super admin cannot be deactivated — that is what stops everyone being locked out."
+                      : e.active
+                        ? "Deactivate. The nightly Lark sync will stop managing this person."
+                        : "Activate."
+                  }
+                  style={{
+                    fontSize: 11,
+                    padding: "2px 10px",
+                    borderRadius: 12,
+                    cursor: e.is_super_admin ? "default" : "pointer",
+                    border: "1px solid " + (e.active ? "#cbe9d8" : "#f0cfcf"),
+                    background: e.active ? "#f2fbf6" : "#fdf2f2",
+                    color: e.active ? "#065" : "#b00",
+                  }}
                 >
-                  <option value="">— none —</option>
-                  {roles.map((r) => (
-                    <option key={r.key} value={r.key}>
-                      {r.name}
-                    </option>
-                  ))}
-                </select>
+                  {e.active ? "Active" : "Inactive"}
+                </button>
+                {e.active_locked && (
+                  <div style={{ fontSize: 10, color: "#c80", marginTop: 3 }} title={e.active_note ?? ""}>
+                    set by hand
+                    {" · "}
+                    <button
+                      onClick={() => send({ action: "unlock_active", employeeId: e.id }, e.id)}
+                      style={{ border: "none", background: "none", color: "#06c", cursor: "pointer", fontSize: 10, padding: 0 }}
+                      title="Hand this person back to the nightly Lark sync."
+                    >
+                      hand back to sync
+                    </button>
+                  </div>
+                )}
               </td>
 
               <td style={cell}>
