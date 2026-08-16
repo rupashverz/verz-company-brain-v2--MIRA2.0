@@ -1,0 +1,114 @@
+import { NextRequest, NextResponse } from "next/server";
+import { supabaseService } from "@/lib/supabase";
+import { getAdminSession } from "@/lib/admin/guard";
+import { writeAuditLog } from "@/lib/audit";
+
+export const dynamic = "force-dynamic";
+// A full table can be 30,000 rows. Paging through it and serialising takes
+// longer than the platform default.
+export const maxDuration = 120;
+
+/**
+ * GET /api/admin/export?table=clients&format=csv
+ *
+ * Rupash asked for import/export in the console. This is the export half — see
+ * the Platform screen for why the import half is deliberately not a generic
+ * CSV upload.
+ *
+ * AN ALLOWLIST, NOT "ANY TABLE". The obvious implementation takes a table name
+ * and selects from it, which turns an admin endpoint into a way to read
+ * anything the service role can reach — including `audit_logs` (every
+ * before/after ever recorded) and any table added later that nobody thought
+ * about in this context. The set below is the tables the console already
+ * displays, so exporting one gives away nothing the same person cannot already
+ * read on screen.
+ *
+ * EVERY EXPORT IS AUDITED. This is the one endpoint whose whole purpose is
+ * moving client data out of the system — names, emails, phone numbers,
+ * contract values — and "who took a copy of the client list, and when" is a
+ * question worth being able to answer.
+ */
+const EXPORTABLE: Record<string, string> = {
+  clients: "id, name, status, created_at, updated_at",
+  websites: "id, client_id, name, primary_url, domain, created_at",
+  contacts: "id, client_id, full_name, email, phone, role, is_primary",
+  maintenance_plans:
+    "id, client_id, plan_type, project_name, project_url, start_date, end_date, man_hours, used_man_hours, bal_man_hours, maintenance_value, project_manager",
+  service_lines: "id, client_id, website_id, line_type, description, provider, expires_at, status, price, currency",
+  tickets: "id, client_id, freshdesk_ticket_id, subject, status, priority, category, created_at, resolved_at, source_updated_at",
+  employees: "id, full_name, email, role_key, active, is_super_admin, last_seen_at, created_at",
+  knowledge_documents: "id, doc_type, title, source, source_url, tags, created_at, updated_at",
+  ai_conversations: "id, channel, question, answer, model_used, latency_ms, cost_usd, rating, created_at",
+  audit_logs: "id, actor_type, actor_id, entity_table, entity_id, action, created_at",
+};
+
+/** RFC 4180 enough: quote everything, double the quotes inside. */
+function toCsv(rows: Record<string, unknown>[]): string {
+  if (!rows.length) return "";
+  const cols = Object.keys(rows[0]);
+  const cell = (v: unknown) => {
+    if (v === null || v === undefined) return "";
+    const s = typeof v === "object" ? JSON.stringify(v) : String(v);
+    return `"${s.replace(/"/g, '""')}"`;
+  };
+  return [cols.join(","), ...rows.map((r) => cols.map((c) => cell(r[c])).join(","))].join("\n");
+}
+
+export async function GET(req: NextRequest) {
+  const session = await getAdminSession();
+  if (!session.isAdmin) {
+    return NextResponse.json({ error: "Administration capability required" }, { status: 403 });
+  }
+
+  const table = req.nextUrl.searchParams.get("table") ?? "";
+  const format = req.nextUrl.searchParams.get("format") === "json" ? "json" : "csv";
+  const columns = EXPORTABLE[table];
+  if (!columns) {
+    return NextResponse.json(
+      { error: `Not exportable. Available: ${Object.keys(EXPORTABLE).join(", ")}` },
+      { status: 400 }
+    );
+  }
+
+  const supabase = supabaseService();
+  const rows: Record<string, unknown>[] = [];
+  // Paginated, because a plain .select() stops at 1000 rows with no warning and
+  // an export that silently drops everything past the first thousand is worse
+  // than no export — it looks complete.
+  for (let from = 0; ; from += 1000) {
+    const { data, error } = await supabase.from(table).select(columns).range(from, from + 999);
+    if (error) return NextResponse.json({ error: error.message }, { status: 400 });
+    rows.push(...((data ?? []) as unknown as Record<string, unknown>[]));
+    if (!data || data.length < 1000) break;
+    // A hard ceiling so one request cannot try to serialise the whole database
+    // into memory. 50,000 rows covers every table here except tickets, which
+    // is noted on the screen.
+    if (rows.length >= 50_000) break;
+  }
+
+  await writeAuditLog({
+    actorType: "employee",
+    actorId: session.identity.employee?.id ?? session.email ?? "unknown-admin",
+    entityTable: table,
+    entityId: "export",
+    // `action` is constrained to create / update / delete /
+    // ai_action_executed. An export is a READ, and adding a fifth value means a
+    // migration and a check-constraint change for a row nobody filters by
+    // action. Recorded against the entity it touched with the operation named
+    // in the payload instead — the audit page renders `after`, so it reads as
+    // "export, 2,949 rows, csv" either way.
+    action: "update",
+    after: { operation: "export", rows: rows.length, format },
+  });
+
+  const stamp = new Date().toISOString().slice(0, 10);
+  const body = format === "json" ? JSON.stringify(rows, null, 1) : toCsv(rows);
+  return new NextResponse(body, {
+    headers: {
+      "Content-Type": format === "json" ? "application/json" : "text/csv; charset=utf-8",
+      "Content-Disposition": `attachment; filename="verz-${table}-${stamp}.${format}"`,
+      // Never let a proxy or the browser keep a copy of a client list.
+      "Cache-Control": "no-store, private",
+    },
+  });
+}

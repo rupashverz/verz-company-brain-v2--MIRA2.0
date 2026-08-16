@@ -301,6 +301,94 @@ export default async function PlatformPage({
 
       <Pager basePath="/admin/platform" state={state} total={matching.length} />
 
+      {/* ---- Backups, syncs and export ---- */}
+      <h2 style={h2}>Backups, syncs and export</h2>
+      <p style={sub}>
+        The database is backed up to GitHub every night at 01:00 Singapore, onto a{" "}
+        <code>backups</code> branch, and MIRA sends Rupash a message either way. Everything here can
+        also be run on demand.
+      </p>
+
+      <div style={{ display: "flex", gap: 10, flexWrap: "wrap", marginTop: 12, fontSize: 13 }}>
+        {[
+          ["daily-backup.yml", "Back up now"],
+          ["scheduled-sync.yml", "Sync Freshdesk"],
+          ["sync-users.yml", "Sync the Lark directory"],
+          ["live-site-checks.yml", "Check client sites"],
+        ].map(([file, label]) => (
+          <a
+            key={file}
+            href={`https://github.com/rupashverz/verz-company-brain/actions/workflows/${file}`}
+            target="_blank"
+            rel="noreferrer"
+            style={{
+              border: "1px solid #ddd",
+              borderRadius: 4,
+              padding: "6px 14px",
+              color: "#111",
+              textDecoration: "none",
+              background: "#fff",
+            }}
+          >
+            {label} ↗
+          </a>
+        ))}
+      </div>
+      <p style={{ ...sub, fontSize: 12, marginTop: 8 }}>
+        These open GitHub, where the button is. Running them from inside this page needs a GitHub
+        token with <code>actions:write</code> — a convenience rather than a capability, so it is not
+        worth a credential until somebody actually wants it.
+      </p>
+
+      <h3 style={{ fontSize: 14, marginTop: 26, marginBottom: 4 }}>Export</h3>
+      <p style={sub}>
+        CSV or JSON, straight down. <strong>Every export is recorded in the audit log</strong> — this
+        is the one place whose purpose is moving client data out of the system, and &ldquo;who took a
+        copy of the client list, and when&rdquo; is worth being able to answer.
+      </p>
+      <div style={{ display: "flex", gap: 14, flexWrap: "wrap", marginTop: 10, fontSize: 12 }}>
+        {[
+          "clients",
+          "websites",
+          "contacts",
+          "maintenance_plans",
+          "service_lines",
+          "tickets",
+          "employees",
+          "knowledge_documents",
+          "ai_conversations",
+          "audit_logs",
+        ].map((t) => (
+          <span key={t} style={{ whiteSpace: "nowrap" }}>
+            <code style={{ color: "#666" }}>{t}</code>{" "}
+            <a href={`/api/admin/export?table=${t}&format=csv`} style={{ color: "#06c" }}>
+              csv
+            </a>{" "}
+            <a href={`/api/admin/export?table=${t}&format=json`} style={{ color: "#06c" }}>
+              json
+            </a>
+          </span>
+        ))}
+      </div>
+
+      <h3 style={{ fontSize: 14, marginTop: 26, marginBottom: 4 }}>Import</h3>
+      <p style={sub}>
+        <strong>There is deliberately no CSV upload here</strong>, and it is worth saying why rather
+        than leaving a gap. Every table in this database has foreign keys, generated columns and
+        triggers — <code>websites.domain</code> is computed from the URL, a super admin&apos;s role is
+        refused by the database itself, renewal history must stay one row per contract period. A
+        generic importer either ignores all of that and corrupts things quietly, or reimplements it
+        and drifts from the real rules within a month.
+      </p>
+      <p style={sub}>
+        What people actually need is already here and safer for it: <Link href="/admin/people">bulk
+        role assignment</Link> on People, <Link href="/admin/knowledge">add a document</Link> on
+        Knowledge, and the sync scripts for anything at scale — each of which has a dry run, a
+        report, and fifteen integrity checks that run afterwards and exit non-zero. If a specific
+        bulk change is needed regularly, that is worth building as its own action with its own
+        checks, not as a spreadsheet that can write anywhere.
+      </p>
+
       {/* ---- Audit ---- */}
       <h2 style={h2}>Audit log</h2>
       <p style={sub}>
