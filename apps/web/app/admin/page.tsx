@@ -52,7 +52,7 @@ export default async function AdminOverview() {
     // The week before, so "is it growing" is a comparison rather than a feeling.
     supabase
       .from("ai_conversations")
-      .select("id, requested_by_employee_id")
+      .select("id, requested_by_employee_id, channel")
       .gte("created_at", since14)
       .lt("created_at", since7),
     supabase.from("employees").select("id, active, role_key, is_super_admin"),
@@ -70,12 +70,25 @@ export default async function AdminOverview() {
   ]);
 
   // ---- 1. Adoption -------------------------------------------------------
-  const asked = recent ?? [];
+  //
+  // MACHINE TRAFFIC IS SEPARATED FROM PEOPLE, and this correction matters more
+  // than it looks. Of 289 questions in the first week this dashboard measured,
+  // 252 arrived on the `api` channel — eval suite runs and my own verification
+  // calls, not anybody using MIRA. Counting those as adoption would have made
+  // the headline number roughly eight times the truth, in the flattering
+  // direction, on the one figure the programme plan says decides whether this
+  // project succeeded.
+  //
+  // A dashboard that overstates its own success is worse than no dashboard.
+  const everything = recent ?? [];
+  const asked = everything.filter((c) => c.channel !== "api");
+  const machine = everything.length - asked.length;
   const askers = new Set(asked.map((c) => c.requested_by_employee_id).filter(Boolean));
-  const prevAskers = new Set((previous ?? []).map((c) => c.requested_by_employee_id).filter(Boolean));
+  const previousHuman = (previous ?? []).filter((c) => c.channel !== "api");
+  const prevAskers = new Set(previousHuman.map((c) => c.requested_by_employee_id).filter(Boolean));
   const activeStaff = (people ?? []).filter((p) => p.active).length;
-  const weekOnWeek = (previous ?? []).length
-    ? Math.round(((asked.length - (previous ?? []).length) / (previous ?? []).length) * 100)
+  const weekOnWeek = previousHuman.length
+    ? Math.round(((asked.length - previousHuman.length) / previousHuman.length) * 100)
     : null;
 
   // ---- 2. Quality --------------------------------------------------------
@@ -89,7 +102,7 @@ export default async function AdminOverview() {
   // Priced answers only. Averaging over unpriced ones would quietly report a
   // number lower than the truth, which is the wrong direction for a cost figure
   // to be wrong in.
-  const priced = asked.filter((c) => c.cost_usd != null);
+  const priced = everything.filter((c) => c.cost_usd != null);
   const weekCost = priced.reduce((n, c) => n + Number(c.cost_usd), 0);
   const perAnswer = priced.length ? weekCost / priced.length : 0;
 
@@ -101,8 +114,8 @@ export default async function AdminOverview() {
   // NO tokens at all predates the usage accounting (wired 2026-08-15) or came
   // from the static introduction, which costs nothing because no model ran.
   // Only the first is worth anyone's attention.
-  const unpricedWithTokens = asked.filter((c) => c.cost_usd == null && c.input_tokens != null).length;
-  const preInstrumentation = asked.filter((c) => c.cost_usd == null && c.input_tokens == null).length;
+  const unpricedWithTokens = everything.filter((c) => c.cost_usd == null && c.input_tokens != null).length;
+  const preInstrumentation = everything.filter((c) => c.cost_usd == null && c.input_tokens == null).length;
 
   // ---- 4. What needs attention -------------------------------------------
   const attention: { text: string; href: string; severity: "high" | "medium" }[] = [];
@@ -173,6 +186,7 @@ export default async function AdminOverview() {
   };
   const big: React.CSSProperties = { fontSize: 28, fontWeight: 600, lineHeight: 1.1 };
   const label: React.CSSProperties = { fontSize: 12, color: "#888", marginTop: 4 };
+  const statLabelMuted: React.CSSProperties = { fontSize: 11, color: "#999", marginTop: 4, lineHeight: 1.5 };
   const h2: React.CSSProperties = { fontSize: 15, marginTop: 34, marginBottom: 10 };
 
   return (
@@ -189,7 +203,7 @@ export default async function AdminOverview() {
         <div style={card}>
           <div style={big}>{asked.length}</div>
           <div style={label}>
-            questions this week
+            questions from PEOPLE this week
             {weekOnWeek != null && (
               <span style={{ color: weekOnWeek >= 0 ? "#0a7" : "#c60" }}>
                 {" "}
@@ -209,6 +223,16 @@ export default async function AdminOverview() {
             a failed project however good the schema is.
           </div>
         </div>
+        {machine > 0 && (
+          <div style={card}>
+            <div style={{ ...big, color: "#888" }}>{machine}</div>
+            <div style={statLabelMuted}>
+              machine calls — the eval suite and scripted checks, on the <code>api</code> channel.
+              Counted separately because folding them into the figure above would have reported
+              roughly eight times the real usage, in the flattering direction.
+            </div>
+          </div>
+        )}
         <div style={card}>
           <div style={big}>
             {new Set(asked.map((c) => c.channel)).size}

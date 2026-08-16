@@ -77,7 +77,13 @@ export default async function AssistantPage({ params }: { params: { key: string 
   // they will not be. Written this way so the day it stops being true, this
   // reports nothing rather than reporting another assistant's numbers as this
   // one's. A wrong number is worse than a missing one.
-  const channelKeys = (channels ?? []).map((c) => c.kind === "lark" ? "lark" : "web_ui");
+  // `channels.kind` already holds exactly the values `ai_conversations.channel`
+  // uses — 'lark' and 'web'. The first version mapped anything non-Lark to
+  // "web_ui", which matches nothing, so every web question was silently
+  // dropped and this page reported $0.00 against 33 questions while the
+  // Overview showed $1.93. Caught by reading the rendered page and noticing the
+  // two disagreed, not by anything failing.
+  const channelKeys = (channels ?? []).map((c) => c.kind);
   const since7 = new Date(Date.now() - 7 * 86_400_000).toISOString();
   const since30 = new Date(Date.now() - 30 * 86_400_000).toISOString();
 
