@@ -265,12 +265,50 @@ company's things and left the rest behind.**
    rather than a judgement: `client_360` shows lines and websites side by side,
    so if they name different clients one of those screens is lying.
 
-**Fixing both dissolved the merge problem rather than solving it.** 36 groups
-were held for review; afterwards the merge script found **8 unambiguous merges
-and held back nothing**, every victim a person-name or URL-string record with
-zero data. The 21 groups that needed Rupash's judgement no longer exist as
-groups. **When a judgement call keeps being hard, check whether the data is
-lying first.**
+**Fixing both dissolved most of the merge problem — but "held back nothing" was
+a BLINDED DETECTOR, not a clean result.** 36 groups were held; afterwards the
+script found 8 unambiguous merges and held back nothing, and that reads as
+success. It was not. **Every candidate pair came from one loop: a service line
+on client A whose website belongs to client B.** That detects a shared domain
+only INDIRECTLY, through a record straddling the boundary — and
+`fix-service-line-owners.mjs` had just moved every straddling line onto its
+website's owner. The straddle count went to zero, and every candidate with it,
+while **fourteen domains sat in the database under two client records each**,
+two of them both named "Almarc Engineering Pte Ltd".
+
+Found by disbelieving a disagreement: roadmap item 4.7 said "18 domains with
+more than one website row" and the script said "0 candidates". One had to be
+wrong. **A detector that infers its signal from a second thing stops working
+the moment that second thing is tidied up, and it fails SILENTLY — the run
+looks clean, which is the most expensive way to be wrong.** The script now
+asserts the property directly: two website rows, one canonical domain,
+different clients.
+
+**And with sight restored, 3 of 8 "confident" merges were wrong** — each
+through a different hole, so each got its own checkpoint:
+
+- **CP7 — a corporate GROUP shares email domains.** CP6 takes a shared contact
+  mail domain as its second signal, which is sound for person-vs-company and
+  false for "PSC Corporation" against "Hanwell" on `topseller.com.sg`: Hanwell
+  Holdings is PSC's parent, so both the shared website domain and the shared
+  mail domain are explained without the two being one client. Company-bearing
+  means plans and service lines, **never tickets** — a ticket names whoever
+  raised it, and counting it would block the person-into-company merges this
+  script exists for ("Jayden" has two tickets and nothing else).
+- **CP8 — an empty row cannot corroborate.** CP2 compares company names taken
+  from RECORDS, so a client with no plans, lines or tickets contributes nothing
+  and the check passes **vacuously**. "Tai Sin (Maintenance 2019)" (0/0/0) came
+  one run from swallowing "The Maia Concept". Same failure as unrated feedback
+  folded into neutral, and as an erroring tool looking like an empty one.
+- **CP9 — sister companies share a brand, not an identity.** A shared brand word
+  is exactly what makes CP6's `nameOverlap` fire, so the sister-company case
+  sails through the check meant to catch it. "Terumo Indonesia" vs "Terumo 4
+  websites" on `terumo.co.ph`. Rupash already ruled on this shape: *"NUS are
+  also sepeartes but they are sister companies"*.
+
+**When a judgement call keeps being hard, check whether the data is lying
+first — and when it suddenly gets easy, check whether you deleted the
+evidence.**
 
 **A third case, and the data settled it too.** 2,421 service lines have no
 website at all — Lark rows whose "Domain Linked" never matched, carrying a bare
