@@ -31,7 +31,7 @@ for the record, struck through.
 | ~~R3~~ | ~~Review the 113 people on Staff~~ — **DONE 2026-08-16.** Rupash: *"Seems okay"*. Staff stays the default | — | ✅ |
 | ~~R4~~ | ~~Decide on the 5 people from Dotsquares / Expericia~~ — **DONE 2026-08-16.** Rupash: *"yes, keep them suspended"*. No change needed; the sync already lands them there | — | ✅ |
 | R5 | Create the DigitalOcean droplet, whitelist its IP on Laravel's MySQL | DigitalOcean | §3.2 Laravel + Lark nightly sync · §3.3 Dify · §3.4 n8n |
-| ~~R6~~ | ~~Four data decisions~~ — **APPLIED 2026-08-16.** The 292-client bundle split is done: **606 new client records, 902 companies unbundled**, all 15 integrity checks passing and renewal history preserved 1:1. The 4 subdomain families were split too, per *"you can mark them seperate for now"*. Nothing deleted. The merges are **DONE** — but not the 15 originally approved. Fixing the two defects the split introduced (contacts copied to every company, service lines left behind) removed the false links those approvals were reasoning about: the merge script then found **8 unambiguous merges and held back nothing**, every victim a person-name or URL-string record with zero data. Applied, 15/15 checks passing | — | ✅ |
+| ~~R6~~ | ~~Four data decisions~~ — **APPLIED 2026-08-16.** The 292-client bundle split is done: **606 new client records, 902 companies unbundled**, all 15 integrity checks passing and renewal history preserved 1:1. The 4 subdomain families were split too, per *"you can mark them seperate for now"*. Nothing deleted. The merges are **DONE** — but not the 15 originally approved. Fixing the two defects the split introduced (contacts copied to every company, service lines left behind) removed the false links those approvals were reasoning about: the merge script then found **8 unambiguous merges**, every victim a person-name or URL-string record with zero data. Applied, 15/15 checks passing. It also reported nothing left to review, which I took at face value and should not have — that same fix had blinded the detector. See R13 and R17 | — | ✅ |
 | ~~R7~~ | ~~Write the SOPs~~ — **DONE 2026-08-16.** They already existed, in a Lark Wiki nobody had connected. **15 real Verz documents (127 KB) ingested and ranking correctly**: 14 SOPs from the Support Team Knowledge Base plus the Domain & Hosting price table, which is a Lark *sheet* and needed its own reader. Re-runnable with `node scripts/sync-lark-wiki.mjs` | — | ✅ |
 | R8 | Define escalation rules, what the AI may do, what is authoritative, and what a good answer looks like | a document | **§6.5 onward — everything autonomous.** Gates more than R5 does |
 | ~~R9~~ | ~~Is 23.106.x.x / 23.108.x.x Verz's own hosting?~~ — **ANSWERED 2026-08-16 by measurement, not by asking.** Nothing is blocking us. Resolved all 127 unresponsive domains and a 400-domain healthy sample: 23.106.x.x is the MOST COMMON block among sites that ARE up (57 of 400), 23.108.x.x another 33, and every range appearing in the down list also appears in the up list. So the 127 are genuinely down, not firewalled, and no allowlisting is needed from anyone. Rupash was right that this should not have been his job | — | ✅ |
@@ -44,12 +44,22 @@ for the record, struck through.
 | R16 | **The nightly backup now puts real client data in git** — names, emails, phone numbers, contract values, on a private branch of a private repo. You asked for GitHub backups and that is what it is; anyone with read access to the repo can now read every client record. Alternative is a separate private repo with its own access list | a decision | nothing blocked either way |
 | R17 | **Four client merges are queued and need one command.** Two rows both named "Almarc Engineering Pte Ltd", plus three companies filed under a contact person ("Jayden" on tchub.sg, "Loh Zhi Xin" on aveson.com.sg, "Carina" on seedslearning.com.sg). All four are identical-name or person-into-company, the bar you set. Nine more are held with a reason each — including PSC Corporation vs Hanwell, which I think is a parent company rather than a duplicate, and Terumo Philippines vs Terumo Indonesia, which is the sister-company shape you already ruled on | run `npm run merge:clients -- --apply` from apps/web | §4.7 — the duplicates are visible to MIRA today, so a client can be found twice |
 
-**R7 is done** — the SOPs existed all along, in a Lark Wiki nobody had
-connected. **R8 is now the single most important thing on this page**, and the
-only one gating everything autonomous. Your escalation table already answered
-one of its six questions; the other five are in
+**Seven open, and only two of them need thinking.** R17 is one command, R5 is a
+droplet, R14 is a token, R15 is a note to whoever runs those domains. The two
+that need Rupash's judgement are **R8** and **R12** — and R16 is a yes/no.
+
+**R8 is the single most important thing on this page**, and the only one gating
+everything autonomous. The escalation table already answered one of its six
+questions; the other five are in
 [MIRA_OPERATING_RULES.md](MIRA_OPERATING_RULES.md) and none needs more than a
-sentence.
+sentence. It is also *easier* to answer now than a week ago, because there are
+real traces, ratings and dead ends to look at instead of an abstraction.
+
+**Nothing on my side is waiting on any of these.** Everything mechanical that
+could be built without Rupash's rules has been built: data in and verified,
+access control live, console complete, and MIRA now observable, testable and
+rateable. The next rung of the capability ladder is where the rules become
+load-bearing, which is why R8 rather than more code is what comes next.
 
 The plan says it directly (§10): the technical build is half the project. As of
 today the technical half is a long way ahead of the other one — **37 real
@@ -321,7 +331,7 @@ Everything here was already being *written* and read by nothing.
   Everything else in this console measures the machine and can look perfect
   while the answers are wrong — see §6.15.3
 
-### 2.8 Console usability and control — 🔨 *Rupash's list, 2026-08-16*
+### 2.8 Console usability and control — ✅ *Rupash's list, all seven, 2026-08-16*
 
 His words: *"In backend should have make sense information that any ADMIN would
 like to see"*, plus a specific list. Recorded here in full so nothing is lost,
@@ -362,7 +372,7 @@ with what is done and what is left.
     and adding one means an account, a domain verification and an API key —
     three dependencies on him for a notification that lands better in the place
     he already reads. Email stays possible later; the sender is one module
-- 2.8.6 🔨 **Dashboards worth looking at** — the main Overview and one per
+- 2.8.6 ✅ **Dashboards worth looking at** — the main Overview and one per
   agent. Not a list of tables: what an admin actually wants to know is adoption,
   cost, quality, and what is broken right now
 - 2.8.7 ⬜ **Rupash: what roles should exist, and what should each see?** His
@@ -473,9 +483,12 @@ with what is done and what is left.
 
 ---
 
-## 4. Data quality — ⛔ Monday, needs Rupash's judgement
+## 4. Data quality — ✅ mostly done, one command left with Rupash
 
-Each is held deliberately. Guessing fuses real companies, which is harder to
+**Six of the nine are closed.** What is left: 4.5 and 4.6 need information that
+does not exist in any database, and 4.7 needs one command from Rupash (R17).
+
+What remains held is held deliberately. Guessing fuses real companies, which is harder to
 undo than to decide.
 
 - 4.1 ✅ ~127 flagged leftover client records — reviewed
@@ -503,15 +516,24 @@ undo than to decide.
 
 ## 5. Knowledge — *Plan Phase 3, "ongoing"*
 
-- 5.1 ⛔ **`knowledge_documents` holds one fixture.** Retrieval, ranking and the
-  Dify wiring are finished and answer almost nothing. **The largest remaining
-  gap in the product, and it is content, not code**
+- 5.1 ✅ **`knowledge_documents` holds 16 real documents** — 14 Verz SOPs from
+  the Support Team Knowledge Base plus the Domain & Hosting price table, 127 KB,
+  ingested 2026-08-16 and ranking correctly. This was described here for two
+  days as *"the largest remaining gap in the product"* and it was never a
+  writing job: the SOPs already existed in a Lark Wiki nobody had connected.
+  Re-runnable with `node scripts/sync-lark-wiki.mjs`
 - 5.2 ⬜ Google Drive ingestion — KIV, Rupash's call
-- 5.3 ⬜ Lark Docs ingestion
-- 5.4 ⬜ **The maintenance SOP, escalation rules, and what counts as a good
+- 5.3 ✅ Lark Wiki ingestion — `sync-lark-wiki.mjs`, identity is the wiki node
+  token so a rename updates the row rather than creating a rival
+- 5.4 🔨 **The maintenance SOP, escalation rules, and what counts as a good
   answer.** Plan §11.3 says this cannot be inferred from code, and it is the
   gate on everything in §6.5 onwards — an escalation agent with no escalation
-  rules is a guess with a confident tone
+  rules is a guess with a confident tone. **Two of the three are now closed:**
+  the maintenance SOPs are ingested (5.1), and Rupash's escalation routing is
+  live as a table (0054, §6.8). What remains is *what counts as a good answer*
+  and the five other calls in
+  [MIRA_OPERATING_RULES.md](MIRA_OPERATING_RULES.md) — this is R8, and it is
+  the whole of what R8 still means
 - 5.5 ⬜ Client communication guidelines — needed before §6.7 drafting
 - 5.6 ⬜ Troubleshooting guides — the raw material for §6.6 investigation
 - 5.7 ⬜ Embeddings + pgvector. Search is lexical today; pin the model and store

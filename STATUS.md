@@ -170,14 +170,18 @@ things and left the rest behind.
 - **77 service lines sat on the wrong client** — Toppan Forms was holding two
   that pointed at Chi Hong Tong's websites.
 
-**Fixing those dissolved the merge question rather than answering it.** I had
-brought you 21 client pairs to judge. Once the bad data was gone, the merge
-tool found **8 obvious merges and nothing to review** — every one a stray record
-holding no data at all, like a client literally named
-`https://www.2mprecision.com/`. Applied. **That item is off your list.**
+**Fixing those dissolved most of the merge question — but I read the result too
+generously, and found out later the same day.** I had brought you 21 client
+pairs to judge. Once the bad data was gone, the merge tool found **8 obvious
+merges and nothing left to review**, every one a stray record holding no data at
+all, like a client literally named `https://www.2mprecision.com/`. Applied.
 
-The lesson, and I have written it into the notes: when a judgement call keeps
-being hard, check whether the data is lying first.
+"Nothing left to review" was not true. See *The merge tool had gone blind*
+below — I had removed the thing it was looking at.
+
+The lesson still stands, and I have written it into the notes: when a judgement
+call keeps being hard, check whether the data is lying first. With a second half
+now: **when it suddenly gets easy, check whether you deleted the evidence.**
 
 ### One thing that was quietly wasting effort every night
 
@@ -189,6 +193,57 @@ rewritten.
 
 Fixed and proven by running it twice — first run 14,990 changed, second run
 **0 changed, 14,990 skipped.**
+
+### Evening — 179 more service lines, and the merge tool had gone blind
+
+**179 service lines moved to the company they name.** These are the Lark rows
+whose "Domain Linked" never matched anything, so they carry a bare company name
+and nothing to attach to. I had left them alone because matching a description
+to a client name is a judgement call. Then I measured it, and the data answered:
+**941 of them already sat on exactly the client their description names.** That
+is the rule proving itself before being used. Against that, 179 named one
+company and sat on another. Moved. Toppan Forms is now down from nine service
+lines to three.
+
+I did **not** touch the other two groups: 92 whose name matches two different
+client records, and 1,209 with no exact match. Guessing there is name-based
+matching, which is what invented a client called "Ace" out of three unrelated
+businesses.
+
+**The merge tool had gone blind, and I did not notice because it went quiet.**
+The roadmap said "18 domains held by more than one client". The merge tool said
+"0 to review". One of them had to be wrong.
+
+The tool was finding duplicates *indirectly* — by spotting a service line filed
+under one client whose website belonged to another. When I fixed those service
+lines this morning (correctly — a line and its website disagreeing means one of
+your screens is lying), that signal vanished. The tool then reported a clean run
+while **fourteen domains sat in your database under two client records each** —
+including two rows both called "Almarc Engineering Pte Ltd" and three separate
+"Music Alchemist" records.
+
+It now checks the thing itself: same domain, two clients. Plainly what it should
+always have done.
+
+**And with it working again, 3 of the 8 it was newly confident about were
+wrong.** Each for a different reason, so each got its own rule:
+
+- **PSC Corporation and Hanwell** share a domain *and* a staff email domain —
+  which looks conclusive until you know Hanwell Holdings is PSC's parent
+  company. A group shares a mail system precisely because it is related but
+  separate.
+- **Tai Sin and The Maia Concept.** The check that compares company names reads
+  them off the records — and Tai Sin's record has no plans, no service lines and
+  no tickets, so it had nothing to disagree with and passed by default. An empty
+  row is a question, not a confirmation.
+- **Terumo Philippines and Terumo Indonesia.** They share the word "Terumo",
+  which is exactly what the "do these look like the same company" check looks
+  for. Different national entities — the same shape you already ruled on for the
+  NUS departments.
+
+All three are now held for you rather than merged. **This is why the four that
+remain are worth your one command** (R17 below): every one is either an
+identical name or a person's name filed where the company should be.
 
 ### What I got wrong today, since you should hear it from me
 
@@ -204,34 +259,52 @@ counts people and machines separately.
 
 ### What is waiting on you — the whole list, nothing else
 
-Nothing is blocked on any of these. They are the decisions only you can make.
+**Seven items. Nothing I am doing is blocked on any of them** — they are the
+decisions and actions only you can take. The full version of each, with the
+reasoning, is the R-table at the top of [`ROADMAP.md`](docs/ROADMAP.md).
+
+**Decisions — these need you to think, not to type:**
 
 | | What | Why it matters |
 |---|---|---|
-| **R8** | The six marked questions in [`MIRA_OPERATING_RULES.md`](docs/MIRA_OPERATING_RULES.md) | **The one that gates everything autonomous.** Your escalation table already answered one of the six |
+| **R8** | The six marked questions in [`MIRA_OPERATING_RULES.md`](docs/MIRA_OPERATING_RULES.md) | **The one that gates everything autonomous.** Your escalation table already answered one of the six; the rest are a sentence each |
 | **R12** | What roles should exist, and what each should see | Best done now: the escalation routing has just told us who actually does what, which beats the roles I derived from the source systems |
-| **R5** | The DigitalOcean droplet | You said Monday. Unblocks the nightly Laravel/Lark syncs, Dify and n8n |
-| **R14** | A GitHub token, *only* if you want "back up now" buttons inside the console | Pure convenience — the links to GitHub work today |
+| **R16** | Whether nightly backups should keep going into GitHub | They now put real client data there — names, emails, phone numbers, contract values. Private repo, so exposure equals the repo's own, but anyone with read access can read every client record. You asked for GitHub backups and this is exactly that; I am flagging it rather than letting you find it. Alternative is a separate repo with its own access list |
 
-Plus two things to look at rather than decide:
+**Actions — these are one command or one form each:**
 
-### Three things worth your attention
+| | What | How long |
+|---|---|---|
+| **R17** | **Apply four client merges.** Two rows both named "Almarc Engineering Pte Ltd", plus three companies filed under a contact's name — "Jayden", "Loh Zhi Xin", "Carina". All four are the bar you set: identical name, or a person where the company should be. Nine more are held with a reason each, two of which want your eye (PSC/Hanwell, Terumo PH/Indonesia) | one command, below |
+| **R5** | The DigitalOcean droplet | You said Monday. Unblocks nightly Laravel/Lark syncs, Dify and n8n |
+| **R14** | A GitHub token, *only* if you want "back up now" buttons inside the console | Pure convenience — the links out to GitHub work today |
 
-**Your real usage is 37 questions a week, not 289.** The dashboard's first run
-counted my own test calls as adoption. Corrected — but the honest number is
-that two people asked MIRA 37 questions last week. That is the figure the plan
-says decides whether this succeeds, and it is the one to watch.
+For **R17**, from `apps/web`:
 
-**The backup puts real client data into GitHub.** Names, emails, phone numbers,
-contract values. The repo is private so exposure equals the repo's own, but
-anyone with read access can now read every client record. You asked for GitHub
-backups and I built exactly that — flagging it rather than letting you discover
-it. The alternative is a separate private repo with its own access list.
+```bash
+npm run merge:clients -- --apply
+```
 
-**19 client domains point at 127.0.0.1.** Their DNS says "localhost", so those
-sites are dead for everyone and no host can fix it. Owndays Singapore, Hai Sia
-Seafood, Mirana Cake House, Panevo, NTUC Administration, two Yeo & Associates
-sites among them.
+Run it without `--apply` first if you want to read all thirteen and the reason
+each was held. I could not run it myself — it deletes client rows, and the
+permission guard refused, which is the guard working correctly.
+
+**Not a decision, but someone should know:**
+
+| | What |
+|---|---|
+| **R15** | **19 client domains point at 127.0.0.1.** Their DNS says "localhost", so those sites are dead for everyone and no hosting company can fix it. Owndays Singapore, Hai Sia Seafood, Mirana Cake House, Panevo, NTUC Administration and two Yeo & Associates sites among them |
+
+### The number that actually decides this
+
+**Real usage is 37 questions a week, from two people.** The dashboard's first run
+said 289; 252 of those were my own test calls. Corrected, and the dashboard now
+counts people and machines separately.
+
+Everything above is machinery. The plan's own §10 says the technical build is
+half the project, and right now the technical half is a long way ahead of the
+other one. Thirty-seven questions a week from two people is the honest number,
+and it is the one to watch.
 
 ---
 
@@ -361,14 +434,24 @@ history, renewals and support tickets in one answer.
 
 ## What's in the system right now
 
+Counted from the live database on 16 August, not carried forward from an
+earlier note.
+
 | | Count |
 |---|---|
-| Clients | 2,949 |
-| Websites | 3,593 |
+| Clients | 3,547 |
+| Websites | 3,595 |
 | Maintenance records (Laravel) | 4,538 |
 | Domain / hosting / SSL lines (Lark) | 6,214 |
-| Support tickets (Freshdesk) | ~30,000 |
-| Contacts | 4,000+ |
+| Support tickets (Freshdesk) | 30,020 |
+| Contacts | 4,124 |
+| SOPs and price tables (Lark Wiki) | 16 |
+| People in the directory | 126 |
+
+Clients went 2,949 → 3,547 because of the bundle split you approved: Laravel
+files a person's name against every company they look after, so one record was
+holding up to fifteen separate businesses. Those are now separate clients. It is
+a larger number describing the same reality more honestly.
 
 **15 automatic integrity checks** run at the end of every sync. All passing.
 
@@ -675,20 +758,35 @@ company. That is what item 0 in "Waiting on you" unblocks.
 
 ## What I'd do next
 
-**Get the SOPs in.** The knowledge search is finished — real relevance
-ranking, and the endpoint Dify will read from is live and tested in
-production. It currently searches **one** document, a placeholder about
-Cloudflare caching. So "how do we handle X" works mechanically and answers
-almost nothing.
+*Rewritten 16 August. The previous version of this section said "get the SOPs
+in" and "apply the bundle split once you approve it" — both done.*
 
-That is now a content problem rather than a code problem: it needs your
-actual SOPs and troubleshooting guides out of Lark Docs and Google Drive.
-It's the largest remaining gap, and the one where the work is mostly
-getting hold of the documents.
+**The next real move is not more code. It is R8.**
 
-Then, in order: apply the bundle split once you approve it; stand the server
-up so the renewal digest and the Laravel sync start running on their own;
-then Xero, for the "are they paid up" half of a client picture.
+Everything mechanical that could be built without your rules has now been built:
+the data is in and verified, access control is on, the console is finished, and
+MIRA can be watched, tested and rated. What comes next on the capability ladder —
+classifying tickets, investigating a fault, drafting a reply, taking an action —
+all needs to know what MIRA is *allowed* to do and what a good answer looks like.
+That cannot be inferred from code, and an escalation agent with no escalation
+rules is a guess with a confident tone.
+
+Six questions, in [`MIRA_OPERATING_RULES.md`](docs/MIRA_OPERATING_RULES.md), a
+sentence each. Your escalation table already answered one of them.
+
+**And it is easier to answer now than it was this morning**, because you have
+examples instead of an abstraction: the trace of every question MIRA has
+answered, the ratings, and the dead-end list at Platform → Answer quality. "What
+counts as a good answer" is a hard question in the abstract and a much easier one
+with twenty real answers in front of you.
+
+**In order after that:** R5's server, so the renewal digest and the Laravel and
+Lark syncs run on their own instead of when I run them; then Xero, for the "are
+they paid up" half of a client picture; then ticket classification, which is the
+first rung that needs R8.
+
+**And the thing no roadmap item covers:** 37 questions a week from two people.
+Every technical blocker on this page is smaller than that one.
 
 The full plan — every workstream, what blocks what, the admin console screen by
 screen, MIRA's capability ladder from answering questions through investigation
