@@ -25,9 +25,13 @@
  *     company, so existing links stay valid for the biggest slice
  *   - creates one new client per other company and moves its plans,
  *     websites and service_lines across
- *   - copies the contact person onto every resulting client, because the
- *     person genuinely is the contact for all of them — that is why they
- *     were bundled in the first place
+ *   - gives each resulting client only the contacts ITS OWN plans name, via
+ *     `maintenance_plans.contact_email` (migration 0016). It used to copy the
+ *     whole bundle's contact list to every company, on the reasoning that the
+ *     person is genuinely the contact for all of them. True, but their address
+ *     is not: `ken@reca.edu.sg` is Ken at RECA, not at Toppan Forms, and that
+ *     one run put twelve contacts on a company with two. See
+ *     fix-split-contacts.mjs, which removed 2,968 of them afterwards
  *   - records the old bundle name as an alias of the largest group, so a
  *     search for "Michelle" still lands somewhere sensible, and so the
  *     Laravel sync's alias step keeps resolving rows that predate the split
