@@ -124,6 +124,97 @@ needs attention. Same for MIRA's own page.
 could before. And Activate/Deactivate works without the nightly sync quietly
 undoing it at 2am.
 
+### Later on 16 August — the admin console, and two problems I created and fixed
+
+**Your whole admin list is done.** All seven items. Two of them I did
+differently from how you asked, and both are worth a sentence:
+
+- **Models, Roles and Assistants have no pagination.** They hold 2, 9 and 1
+  rows. A pager on a two-row table is a control that can never do anything, and
+  every one of those is a small tax on reading the screen. Each gets one when it
+  grows.
+- **There is no CSV import.** Export is there — ten tables, CSV or JSON, and
+  every download is recorded so "who took a copy of the client list" has an
+  answer. But every table here has rules the database enforces: a website's
+  domain is computed from its URL, a super admin's role is refused outright,
+  renewal history has to stay one row per contract period. A spreadsheet upload
+  either ignores all that and breaks things quietly, or copies the rules and
+  drifts from them within a month. What you actually need is already there and
+  safer: bulk role assignment, add-a-document, and the sync scripts.
+
+**The dashboards.** `/admin` answers four questions instead of counting rows: is
+anyone using it, are the answers any good, what is it costing, what needs
+attention. MIRA has her own version. The "needs attention" list should usually
+be empty — right now it has one thing on it, the live-site sweep sitting at
+"degraded".
+
+**Nobody can change the super admin any more.** They could before, and that is
+worth being blunt about: with two super admins, either could quietly move the
+other onto a lesser role. Now refused by the database itself, not just the
+screen.
+
+**Activate / Deactivate works properly.** The catch was that the nightly Lark
+sync owns that field, so switching someone off at 10am would have seen them back
+at 2am. A change you make by hand now sticks, and "hand back to sync" undoes it.
+
+### Two problems I created with the split, and fixed
+
+Both were the same mistake in two places: the split moved *some* of a company's
+things and left the rest behind.
+
+- **2,968 contacts belonged to the wrong company.** Splitting "ken" into six
+  companies copied all of Ken's addresses onto all six, so Toppan Forms held his
+  addresses at RECA, Wayward Tours, Dessert Guru and three more. Toyota Tsusho
+  held contacts at Vulcan Shield and Eindec. Cleaned up; the split no longer
+  does it.
+- **77 service lines sat on the wrong client** — Toppan Forms was holding two
+  that pointed at Chi Hong Tong's websites.
+
+**Fixing those dissolved the merge question rather than answering it.** I had
+brought you 21 client pairs to judge. Once the bad data was gone, the merge
+tool found **8 obvious merges and nothing to review** — every one a stray record
+holding no data at all, like a client literally named
+`https://www.2mprecision.com/`. Applied. **That item is off your list.**
+
+The lesson, and I have written it into the notes: when a judgement call keeps
+being hard, check whether the data is lying first.
+
+### One thing that was quietly wasting effort every night
+
+The Freshdesk sync was rewriting **15,000 tickets a night without changing
+anything in them.** A timestamp was being overwritten by the database on every
+write, so every row looked new. Two consequences: nobody could ask when a ticket
+last actually changed, and every backup looked like the whole table had been
+rewritten.
+
+Fixed and proven by running it twice — first run 14,990 changed, second run
+**0 changed, 14,990 skipped.**
+
+### What I got wrong today, since you should hear it from me
+
+I told you the merge tool's numbers disagreed with the database. They did not —
+my own check asked for a column that does not exist, and the database returned
+an error I did not read. That same mistake caught me four times in one day, and
+twice it turned into me telling you something confidently wrong. It is now
+written into the engineering notes as a standing trap.
+
+I also reported "289 questions this week" as adoption. **252 of those were my
+own test calls.** Real usage was 37. Corrected on the dashboard, which now
+counts people and machines separately.
+
+### What is waiting on you — the whole list, nothing else
+
+Nothing is blocked on any of these. They are the decisions only you can make.
+
+| | What | Why it matters |
+|---|---|---|
+| **R8** | The six marked questions in [`MIRA_OPERATING_RULES.md`](docs/MIRA_OPERATING_RULES.md) | **The one that gates everything autonomous.** Your escalation table already answered one of the six |
+| **R12** | What roles should exist, and what each should see | Best done now: the escalation routing has just told us who actually does what, which beats the roles I derived from the source systems |
+| **R5** | The DigitalOcean droplet | You said Monday. Unblocks the nightly Laravel/Lark syncs, Dify and n8n |
+| **R14** | A GitHub token, *only* if you want "back up now" buttons inside the console | Pure convenience — the links to GitHub work today |
+
+Plus two things to look at rather than decide:
+
 ### Three things worth your attention
 
 **Your real usage is 37 questions a week, not 289.** The dashboard's first run

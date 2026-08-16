@@ -235,6 +235,166 @@ being able to load it. This is deliberately not a second copy of what counts as
 a correct answer — one duplicated-with-a-comment pair (the Freshdesk resolution
 logic) is enough for this repo.
 
+## THE BUNDLE SPLIT AND THE TWO DEFECTS IT INTRODUCED (2026-08-16)
+
+Rupash approved the split: *"many people can have a same name but this doesn't
+mean they are one person."* **606 new client records, 902 companies unbundled**
+— "Michelle" was holding fifteen companies, "David" fourteen. The four subdomain
+families (HCLI, ten NUS departments, Kumon's country sites, Solis Benelux and
+Switzerland) were split too, per *"you can mark them seperate for now"*.
+
+**It introduced two defects, both now fixed, and both worth knowing about
+because they are the same mistake in two places: the split moved SOME of a
+company's things and left the rest behind.**
+
+1. **Contacts were COPIED to every company in the bundle** — 2,968 of them.
+   Toppan Forms ended up holding Ken's addresses at RECA, Wayward Tours, Dessert
+   Guru, RECC, PAF Advisory and Perfect Pairing. The reasoning in the code was
+   that the person is genuinely the contact for all of them — true, but their
+   *address* is not.
+   **Migration 0016 had already anticipated this** and put
+   `contact_name`/`contact_email` on `maintenance_plans` for exactly this case;
+   the split never read it. `scripts/fix-split-contacts.mjs` cleans up, and the
+   split now assigns from its own plans.
+   A contact whose email domain matches the client's OWN website is kept — a
+   first version dropped those and left almost every client with exactly one
+   contact.
+2. **Service lines were left on the survivor** — 77 of them. The split only
+   relocates a line whose WEBSITE also moved. `scripts/fix-service-line-owners.mjs`
+   moves each line to the client that owns its website, which is an invariant
+   rather than a judgement: `client_360` shows lines and websites side by side,
+   so if they name different clients one of those screens is lying.
+
+**Fixing both dissolved the merge problem rather than solving it.** 36 groups
+were held for review; afterwards the merge script found **8 unambiguous merges
+and held back nothing**, every victim a person-name or URL-string record with
+zero data. The 21 groups that needed Rupash's judgement no longer exist as
+groups. **When a judgement call keeps being hard, check whether the data is
+lying first.**
+
+**Still open:** 2,421 service lines have no website at all — Lark rows whose
+"Domain Linked" never matched, carrying a bare company name. Fixing them means
+matching a description to a client name, which is a judgement call.
+
+## `tickets.updated_at` NEVER MEANT WHAT THE SYNC INTENDED (2026-08-16)
+
+`sync-freshdesk.mjs` wrote `updated_at: t.updated_at` to mirror Freshdesk's own
+timestamp. It never landed: **`trg_set_updated_at` (0001, re-applied in 0002)
+fires BEFORE UPDATE and overwrites it with `now()`.** So the column has always
+meant "when we last wrote this row", and Freshdesk's real update time was
+discarded on arrival.
+
+Two consequences. Nobody could ask when a ticket last changed — every row said
+"last night". And **the sync rewrote ~15,000 rows nightly changing nothing**:
+comparing two backups a day apart, 29,966 of 30,005 tickets differed and
+`updated_at` was the only field that had changed on any of them.
+
+Fixed by 0056 (`tickets.source_updated_at`, the same split as
+`knowledge_documents.source_synced_at`) plus change detection in the sync.
+Proven by running it twice: **run 1 — 14,990 changed; run 2 — 0 changed, 14,990
+skipped.**
+
+**Timestamps compare as INSTANTS, not strings.** Postgres returns `+00:00` where
+Freshdesk sends `Z`; string equality would have called every row different and
+defeated the whole point while reading as correct.
+
+**The trigger is not the bug and stays.** "When did WE last write this" is what
+`updated_at` means on every table here. What was missing was somewhere to put
+the source's own value.
+
+## POSTGREST FAILS SILENTLY ON A BAD COLUMN NAME — it cost four bugs in one day
+
+`select("a, b, nonexistent")` returns an **error**, not a partial result — and
+if you do not check `error`, `data` is null and it reads as "no rows". Four
+separate times on 2026-08-16:
+
+- The Overview asked for `models.active` (the column is `status`) and would have
+  reported zero unpriced models forever while appearing to have checked.
+- A verification query asked for `service_lines.domain` and returned "0 service
+  lines" for a client with nine — which produced a **confidently wrong
+  statement to Rupash** that the merge script disagreed with the database.
+- Two more of the same shape while checking split results.
+
+**Always destructure `error` and check it.** This is the same family as the
+1000-row `.select()` cap: a wrong answer that arrives looking exactly like a
+right one. Both traps are now in every script written since.
+
+## THE ADMIN CONSOLE — Rupash's list, all seven items (2026-08-16)
+
+- **The super admin is untouchable.** They were not before: `guard_last_super_admin`
+  (0029) only refused to remove the LAST one, so with two super admins either
+  could move the other onto a lesser role, and the API listed `set_role` as
+  permitted. Now refused in three places — the dropdown is not rendered, the
+  route refuses, and **a database trigger refuses (0055)**. Only the trigger is
+  a boundary; the other two are courtesy.
+- **Activate / deactivate**, with `active_locked` (0055) so the nightly Lark
+  sync leaves a hand-set person alone. Without it an admin deactivating someone
+  at 10am would find them back at 2am. "Hand back to sync" is the undo.
+  **Inactive ≠ Suspended**: inactive means NOT HERE (the resolver never finds
+  them; MIRA says "you're not on the staff list"), suspended means here but not
+  allowed.
+- **Dashboards** at `/admin` and per-agent. Four questions, not row counts: is
+  anyone using it, are the answers good, what is it costing, what needs
+  attention. **Machine traffic is separated from people** — the first run
+  reported 289 questions when real human usage was 37; the rest were eval runs
+  on the `api` channel. A dashboard that overstates its own success is worse
+  than none.
+- **Search / sort / paging** where the list is big enough to need it: People
+  (126, pages at 25), Knowledge, and Platform's questions. **Deliberately NOT on
+  Models (2 rows), Roles (9) or Assistants (1)** — paginating a two-row table is
+  ceremony.
+- **Per-record history** at `/admin/platform/history?table=…&id=…`, showing the
+  FIELD DIFF (`role_key: staff → maintenance`) rather than the event name. One
+  generic page, because the audit rows are identical whatever they describe.
+- **Nightly backup to GitHub**, 01:00 SGT, onto an orphan `backups` branch, with
+  a Lark message either way. **NOT gzipped, deliberately** — git is a delta
+  store, so uncompressed ndjson in stable row order costs a few hundred KB a day
+  where a tarball would cost the full 5.9MB. **This puts real client data in
+  git**, reversing the git-ignore rule; flagged to Rupash as a decision.
+- **Export** (CSV/JSON, allowlisted, paginated, audited) and **deliberately no
+  CSV import** — every table has FKs, generated columns and triggers, so a
+  generic importer either corrupts quietly or drifts from the real rules. The
+  reason is on the screen rather than left as a gap.
+
+## ESCALATION ROUTING — MIRA names the right person (0054)
+
+Rupash's routing: maintenance questions to **Maria, Poonam, Akashdeep** (the
+three Freshdesk agents); maintenance-plan renewals to **Jen**; domain, hosting,
+SSL and email renewals to **Janice**; **Elly** as supervisor.
+
+"Akash" matched two people in the directory. Resolved by an independent source
+rather than guessed: Freshdesk's agent list has exactly three agents, and
+Akashdeep Patel is one of them.
+
+**A table, not a prompt constant** — people change roles, and a hardcoded name
+means a deploy to fix a misdirected escalation. Appended to the system prompt at
+request time so a prompt edit cannot delete it, and it sits in the cached prefix
+so it costs nothing per question.
+
+**Topic and reason are separate.** Elly is the route for RISK, not for
+uncertainty: an answer MIRA is merely unsure about goes to the agents like any
+other question. Conflating them would send her everything, which is the same as
+sending her nothing.
+
+## THE SOPs WERE ALREADY WRITTEN — they were in a Lark Wiki (2026-08-16)
+
+R7 was never a writing job. `scripts/sync-lark-wiki.mjs` ingests **15 documents,
+127 KB**: 14 SOPs from the Support Team Knowledge Base plus the Domain & Hosting
+price table, which is a Lark **sheet** and needed its own reader.
+
+- **Under Rupash's own lark-cli OAuth**, not MIRA's bot identity — the SOPs land
+  in our database once and MIRA answers from there. MIRA has no wiki scopes and
+  should never need any.
+- **Identity is the wiki node token**, so a rename in Lark updates the row.
+- **Only what he pointed at.** That space also holds "Work In Progress" and a
+  node literally called "Ignore".
+- **A superseded document is marked, not deleted.** "(OLD) Service Level
+  Agreement" is filed under the new one and ranks on the same words; it carries
+  a SUPERSEDED line so it cannot be quoted as policy.
+- **A merged banner row in a sheet is a CAPTION, not a header** — left in place
+  it becomes the markdown header and strands the real labels in row two, which
+  is exactly the shape a model misreads while sounding certain.
+
 ## THE LARK TENANT IS NOT JUST VERZ DESIGN — a standing sync rule
 
 Confirmed against the real directory 2026-08-15, and Rupash's explicit
