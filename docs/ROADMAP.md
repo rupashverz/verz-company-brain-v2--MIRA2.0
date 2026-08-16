@@ -336,9 +336,13 @@ with what is done and what is left.
   People has search and filters; Assistants, Roles, Knowledge, Models and
   Platform do not. Server-side via `searchParams`, matching the audit page, so a
   finding is a link rather than a screenshot plus instructions
-- 2.8.4 🔨 **When added, when changed, by whom — on every list, and a record's
-  own history when you open it.** `audit_logs` already holds it; nothing
-  surfaces it per entity
+- 2.8.4 ✅ **When added, when changed, by whom — and a record's own history.**
+  People shows added/changed per row, and the date links to
+  `/admin/platform/history?table=…&id=…`, which shows every audit entry for that
+  one record as a FIELD DIFF rather than an event name: "role_key: staff →
+  maintenance", not "Rupash updated this person". One generic page rather than a
+  history tab per screen, because the audit rows are identical whatever they
+  describe and six copies would drift
 - 2.8.5 🔨 **Backups: automatic, manual, and import/export.** Automatic is ✅ DONE and VERIFIED — 58,605 rows across 41 tables committed to an orphan  branch at 01:00 SGT, with a Lark message either way. Manual trigger from the console still needs a GitHub token (see R14); import/export not started *"auto-backups in
   GitHub every day 1am and should send the email of successful backup or
   failed."* Plus manual backup, and manual sync of every platform an agent uses

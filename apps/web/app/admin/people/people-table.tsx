@@ -531,7 +531,13 @@ export function PeopleTable({
                   one is "changed", which is how you spot a record somebody
                   touched by hand. */}
               <td style={{ ...cell, whiteSpace: "nowrap", color: "#888", fontSize: 11 }}>
-                {e.created_at?.slice(0, 10) ?? "—"}
+                <a
+                  href={`/admin/platform/history?table=employees&id=${e.id}`}
+                  style={{ color: "#06c", textDecoration: "none" }}
+                  title="Everything that has ever happened to this record"
+                >
+                  {e.created_at?.slice(0, 10) ?? "history"}
+                </a>
                 {e.updated_at && e.updated_at.slice(0, 10) !== e.created_at?.slice(0, 10) && (
                   <div title={`Record last changed ${e.updated_at.slice(0, 16).replace("T", " ")}`}>
                     changed {e.updated_at.slice(0, 10)}
