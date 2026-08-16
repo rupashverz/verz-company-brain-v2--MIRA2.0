@@ -458,6 +458,62 @@ async function main() {
     }
   }
 
+  // ---- Human-approved groups ----------------------------------------------
+  //
+  // Rupash, 2026-08-16: "those obvious one can merge". This script's own
+  // checkpoints deliberately refuse anything they cannot prove, and that is
+  // correct — but a person who knows the clients can settle a case the rules
+  // cannot. --approve takes a file of member-id groups a human has looked at
+  // and merges exactly those.
+  //
+  // NOT A BYPASS OF THE CHECKPOINTS. A group still has to have been HELD by
+  // them to be eligible, so an approval file can never merge something the
+  // script never examined; and every approved merge goes through the same
+  // alias-recording, contact-moving apply path below. What the file overrides
+  // is the verdict, not the machinery.
+  //
+  // THE SURVIVOR IS STILL CHOSEN BY nameScore, not by the file. Which record
+  // survives is a mechanical question the script answers better than a person
+  // reading a list — that heuristic is what stops "Steven and Brain" beating
+  // "Spillstation Asia".
+  const approveIdx = process.argv.indexOf("--approve");
+  if (approveIdx !== -1) {
+    const approved = JSON.parse(readFileSync(process.argv[approveIdx + 1], "utf8"));
+    const wanted = new Set(approved.map((g) => [...g.ids].sort().join("|")));
+    const stillHeld = [];
+    let promoted = 0;
+    for (const g of needsReview) {
+      const sig = g.members.map((m) => m.id).sort().join("|");
+      if (!wanted.has(sig)) {
+        stillHeld.push(g);
+        continue;
+      }
+      const shared = g.sharedDomains ?? [];
+      const info = g.members.map((m) => ({
+        ...m,
+        domains: [...(domainsByClient.get(m.id) ?? [])],
+      }));
+      const sorted = [...info].sort((x, y) => nameScore(y.name, shared) - nameScore(x.name, shared));
+      const survivor = sorted[0];
+      for (const victim of sorted.slice(1)) {
+        toMerge.push({
+          survivor: { ...survivor, larkCompanies: [], ...counts(survivor.id) },
+          victim: { ...victim, larkCompanies: [], ...counts(victim.id) },
+          renameTo: null,
+          sharedDomains: shared,
+          evidenceVia: ["human-approved"],
+          sharedEmailDomains: [],
+          corroboratedByEmail: false,
+          larkCompany: null,
+        });
+      }
+      promoted++;
+    }
+    needsReview.length = 0;
+    needsReview.push(...stillHeld);
+    console.log(`\n  ${promoted} group(s) promoted on human approval; ${needsReview.length} still held`);
+  }
+
   if (!apply) {
     console.log("\nDry run — nothing written. Re-run with --apply to merge.");
     return;

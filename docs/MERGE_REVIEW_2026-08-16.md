@@ -72,3 +72,48 @@ COMPANIES can mean a vendor, parent or agency relationship rather than identity.
 
 Nothing here has been applied. Bucket A is what I would run without asking
 further; B and C are the short list that replaces the original 36.
+
+---
+
+## ON HOLD as of 2026-08-16, after the split — do not run this yet
+
+The 15 approvals above were derived from the client graph **before** the
+292-client bundle split. Dry-running the merge with them afterwards produced a
+proposal that must not be applied:
+
+```
+KEEP "Chi Hong Tong TCM (Clinics) Pte. Ltd." (0p/0sl/0t)
+  <- DROP "Toppan Forms" (3p/9sl/67t)
+     shared: chihongtong.sg, chihongtong.com.sg
+```
+
+Toppan Forms and Chi Hong Tong are **different companies**. Checked directly
+against the database rather than trusting the report: Toppan Forms owns
+`tfs.com.sg` and nothing else, Chi Hong Tong TCM owns `chihongtong.sg` and
+`chihongtong.com.sg`, and there is exactly one client called Toppan Forms. They
+share no domain at all.
+
+**The script's own figures also do not match the database.** It reports Toppan
+Forms as holding 9 service lines; the table says zero. Until that disagreement
+is explained, nothing here should be applied — a merge is close to irreversible
+and the report is currently describing a client that does not exist as
+described.
+
+Two things are established and worth keeping either way:
+
+- **The split left the bundle's contacts on every company it created.** Toppan
+  Forms now carries twelve contacts, including `ken@reca.edu.sg`,
+  `ken@waywardtours.sg` and `kentan@dessertguru.sg` — one person's addresses at
+  five unrelated companies. Plans, websites and service lines were separated;
+  contacts were not. That is a real data-quality problem created by the split
+  and it needs its own fix.
+- **Free-mail is already excluded from the merge evidence** (`gmail.com` and
+  friends, merge-duplicate-clients.mjs:184), which matters because 909 clients
+  now share `gmail.com`. So the contact spread above is not what produced the
+  bad proposal — the cause is still unknown, which is precisely why this is on
+  hold.
+
+Next step is to find out why the script's grouping and counts disagree with the
+database, not to re-derive the approvals against the new graph — a second
+approval file built on a report that is wrong about its own numbers would just
+be the same mistake with more confidence.
