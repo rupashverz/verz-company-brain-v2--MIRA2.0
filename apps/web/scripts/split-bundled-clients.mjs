@@ -207,7 +207,22 @@ async function main() {
       familyCounts.set(fam, (familyCounts.get(fam) ?? 0) + 1);
     }
     const subdomainFamilies = [...familyCounts.entries()].filter(([, n]) => n > 1).map(([fam]) => fam);
-    const undecidable = new Set(subdomainFamilies);
+
+    // DECIDED by Rupash, 2026-08-16: "you can mark them seperate for now.. NUS
+    // are also sepeartes but they are sister companies."
+    //
+    // So `hcli.org` and `sgln.hcli.org`, the ten nus.edu.sg departments,
+    // Kumon's country sites and Solis Benelux/Swiss each become their own
+    // client. The sister-company relationship between them is real and is NOT
+    // modelled anywhere yet — there is no `client_relationships` table — so
+    // splitting loses that fact. Recorded here rather than silently: the
+    // alternative was leaving four person-name bundles holding several
+    // companies each, which loses more.
+    //
+    // Behind a flag rather than changed outright, because the script's default
+    // caution is correct for anyone running it without that decision in hand.
+    const splitFamilies = process.argv.includes("--split-subdomain-families");
+    const undecidable = splitFamilies ? new Set() : new Set(subdomainFamilies);
 
     const splittable = domainGroups.filter((g) => !undecidable.has(registrableDomain(g.domain) ?? g.domain));
     const heldSubdomainGroups = domainGroups.filter((g) => undecidable.has(registrableDomain(g.domain) ?? g.domain));
