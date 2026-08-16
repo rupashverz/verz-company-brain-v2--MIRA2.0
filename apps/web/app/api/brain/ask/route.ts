@@ -3,6 +3,7 @@ import { supabaseService } from "@/lib/supabase";
 import { answerQuestion } from "@/lib/brain/reasoner";
 import { isIdentityQuestion } from "@/lib/brain/introduction";
 import { getAssistantConfig, getPromptVersion } from "@/lib/brain/assistant-config";
+import { getEscalationRoutes, escalationPromptBlock } from "@/lib/brain/escalation";
 import { computeCost } from "@/lib/brain/cost";
 import { checkLimits } from "@/lib/brain/limits";
 import { routeQuestion } from "@/lib/brain/router";
@@ -241,6 +242,13 @@ export async function POST(req: NextRequest) {
         }
         systemPrompt = version.systemPrompt;
       }
+
+      // Append the escalation routing (migration 0054). Appended rather than
+      // stored in the prompt itself so an edit in the console cannot delete it,
+      // and so a person changing roles is a database change rather than a
+      // deploy. It sits at the end of the stable prefix, so it caches.
+      const routes = await getEscalationRoutes(supabase, "mira");
+      systemPrompt += escalationPromptBlock(routes);
 
       // Which tier should answer this? Off by default until the eval suite
       // shows the cheap tier can run the tool loop — see migration 0047.
