@@ -204,9 +204,58 @@ export async function getClient360(supabase: SupabaseClient, id: string) {
     ticket_count_recent: (tickets ?? []).length,
   };
 
+  // ---- Where the record disagrees with reality ---------------------------
+  //
+  // Rupash's R10 decision, 2026-08-16: don't auto-expire domains that no longer
+  // resolve, and don't keep a separate SSL-differences screen — but *"need to
+  // know such things when we query any data then can flag such thing."*
+  //
+  // So the check lives here, at the moment somebody is actually asking about
+  // this client, rather than in a list nobody opens. `site_checks` is populated
+  // by the nightly sweep; this is a read of what it already found, not a live
+  // probe (the `live_site_check` tool is there when someone wants one now).
+  //
+  // ONLY PROBLEMS ARE RETURNED. A healthy site produces no entry at all —
+  // otherwise every client-360 answer would carry a paragraph confirming that
+  // nothing is wrong, which is how a warning stops being read.
+  const domains = [...new Set((websites ?? []).map((w) => w.domain).filter(Boolean))];
+  let liveFindings: Array<Record<string, unknown>> = [];
+  if (domains.length) {
+    const { data: checks } = await supabase
+      .from("site_checks")
+      .select("domain, verdict, dns_resolves, http_status, cert_valid_to, cert_days_remaining, last_checked_at")
+      .in("domain", domains)
+      .neq("verdict", "up");
+
+    liveFindings = (checks ?? []).map((c) => ({
+      domain: c.domain,
+      // Said in words, not as a code. "down_no_dns" means nothing to someone
+      // reading an answer; "the domain does not resolve at all" is the thing
+      // they need to tell the client.
+      finding:
+        c.verdict === "down_no_dns"
+          ? "the domain does not resolve at all — its DNS is gone, so the site is dead for everyone"
+          : c.verdict === "down_no_response"
+            ? "the domain resolves but the server did not respond when last checked"
+            : c.verdict === "bad_cert"
+              ? "the SSL certificate is invalid, expired, or does not cover this domain"
+              : `unclear (${c.verdict})`,
+      last_checked_at: c.last_checked_at,
+      cert_valid_to: c.cert_valid_to,
+      cert_days_remaining: c.cert_days_remaining,
+      note:
+        "This is what the site actually did when last checked, and it OVERRIDES the record. " +
+        "Mention it — somebody asking about this client wants to know their site is not working, " +
+        "even when they asked about something else.",
+    }));
+  }
+
   return {
     summary,
     client,
+    // Deliberately named so it cannot be skimmed past. Absent entirely when
+    // every domain is healthy.
+    ...(liveFindings.length ? { live_problems: liveFindings } : {}),
     contacts: contacts ?? [],
     websites: websites ?? [],
     domains: byType("domain"),
