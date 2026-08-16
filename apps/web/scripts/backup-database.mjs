@@ -40,11 +40,26 @@ import { fileURLToPath } from "node:url";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 
+/**
+ * Real environment first, `.env.local` as the local convenience.
+ *
+ * This threw outright when the file was missing, which is fine on a laptop and
+ * fatal in CI — the nightly backup workflow failed on its very first run for
+ * exactly that, with the credentials sitting right there in the environment.
+ * Every other script here already tolerates the missing file; this one was the
+ * odd one out, and it was the one that mattered most.
+ */
 function loadEnvLocal() {
-  const env = {};
-  for (const line of readFileSync(path.join(here, "..", ".env.local"), "utf8").split("\n")) {
-    const m = line.match(/^([A-Z0-9_]+)=(.*)$/);
-    if (m) env[m[1]] = m[2].trim();
+  const env = { ...process.env };
+  try {
+    for (const line of readFileSync(path.join(here, "..", ".env.local"), "utf8").split("\n")) {
+      const m = line.match(/^([A-Z0-9_]+)=(.*)$/);
+      // Anything already in the real environment wins — in CI that is the
+      // secret, and a stale committed file must never quietly outrank it.
+      if (m && !env[m[1]]) env[m[1]] = m[2].trim();
+    }
+  } catch {
+    /* CI, or a fresh clone. The environment is expected to carry them. */
   }
   return env;
 }
@@ -53,7 +68,9 @@ const env = loadEnvLocal();
 const SUPABASE_URL = env.NEXT_PUBLIC_SUPABASE_URL;
 const SERVICE_KEY = env.SUPABASE_SERVICE_ROLE_KEY;
 if (!SUPABASE_URL || !SERVICE_KEY) {
-  console.error("NEXT_PUBLIC_SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY must be set in .env.local");
+  console.error(
+    "NEXT_PUBLIC_SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY must be set — in the environment, or in apps/web/.env.local"
+  );
   process.exit(1);
 }
 
