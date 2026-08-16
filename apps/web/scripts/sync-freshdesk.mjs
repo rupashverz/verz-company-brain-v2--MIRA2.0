@@ -245,7 +245,11 @@ async function main() {
       requester_email: t.requester?.email ?? null,
       created_at: t.created_at,
       resolved_at: t.status >= 4 ? t.updated_at : null, // resolved/closed
-      updated_at: t.updated_at,
+      // Freshdesk's own last-update time goes in source_updated_at (0056), NOT
+      // updated_at. The set_updated_at trigger overwrites updated_at with now()
+      // on every write, so this value was silently discarded for the whole life
+      // of the sync — and nobody could ask when a ticket last actually changed.
+      source_updated_at: t.updated_at,
     });
   }
 
@@ -260,14 +264,53 @@ async function main() {
     return;
   }
 
+  // ---- Only write what actually changed ----------------------------------
+  //
+  // This used to upsert all 30,000 tickets every night. Comparing two backups a
+  // day apart showed 29,966 rows differing and `updated_at` as the ONLY field
+  // that had changed on any of them — the trigger stamping now() on every
+  // write. So the sync was rewriting ~15,000 rows nightly without changing a
+  // single piece of ticket data: write load, WAL, and a backup diff that made
+  // the largest table look completely rewritten every day.
+  //
+  // Comparing first costs one read of the columns we write. That is cheaper
+  // than the writes it avoids, and it makes `updated_at` mean something again:
+  // a row that says it changed last night actually did.
+  const existing = new Map();
+  for (let from = 0; ; from += 1000) {
+    const { data, error } = await supabase
+      .from("tickets")
+      .select("freshdesk_ticket_id, client_id, website_id, subject, status, priority, category, requester_email, resolved_at, source_updated_at")
+      .range(from, from + 999);
+    if (error) throw new Error(`reading existing tickets: ${error.message}`);
+    for (const r of data ?? []) existing.set(String(r.freshdesk_ticket_id), r);
+    if (!data || data.length < 1000) break;
+  }
+
+  const same = (a, b) => {
+    if (!b) return false;
+    for (const k of ["client_id", "website_id", "subject", "status", "priority", "category", "requester_email"]) {
+      if ((a[k] ?? null) !== (b[k] ?? null)) return false;
+    }
+    // Timestamps compare as instants, not as strings — Postgres returns
+    // "+00:00" where Freshdesk sends "Z", and string equality would call every
+    // row different and defeat the whole point of this.
+    const t = (v) => (v ? new Date(v).getTime() : null);
+    return t(a.resolved_at) === t(b.resolved_at) && t(a.source_updated_at) === t(b.source_updated_at);
+  };
+
+  const changed = rows.filter((r) => !same(r, existing.get(String(r.freshdesk_ticket_id))));
+  const unchanged = rows.length - changed.length;
+  console.log(`  ${changed.length} tickets changed, ${unchanged} unchanged and skipped`);
+
   const CHUNK = 500;
   let upserted = 0;
-  for (let i = 0; i < rows.length; i += CHUNK) {
-    const chunk = rows.slice(i, i + CHUNK);
+  for (let i = 0; i < changed.length; i += CHUNK) {
+    const chunk = changed.slice(i, i + CHUNK);
     const { error } = await supabase.from("tickets").upsert(chunk, { onConflict: "freshdesk_ticket_id" });
     if (error) throw new Error(`upserting tickets chunk ${i}: ${error.message}`);
     upserted += chunk.length;
-    console.log(`  upserted ${upserted}/${rows.length}`);
+    console.log(`  upserted ${upserted}/${changed.length}`);
   }
 
   writeFileSync(REVIEW_FILE, JSON.stringify(needsReview.slice(0, 200), null, 2));
