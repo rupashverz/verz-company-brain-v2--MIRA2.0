@@ -114,7 +114,7 @@ async function main() {
   console.log("Reading current state...");
   const [clients, plans, websites, lines, contacts, tickets] = await Promise.all([
     fetchAll(supabase, "clients", "id, name, status, notes"),
-    fetchAll(supabase, "maintenance_plans", "id, client_id, website_id, project_name, project_url"),
+    fetchAll(supabase, "maintenance_plans", "id, client_id, website_id, project_name, project_url, contact_email"),
     fetchAll(supabase, "websites", "id, client_id, domain, primary_url"),
     fetchAll(supabase, "service_lines", "id, client_id, website_id"),
     fetchAll(supabase, "contacts", "id, client_id, full_name, email, phone, role, is_primary"),
@@ -347,10 +347,39 @@ async function main() {
         }
       }
 
-      // The contact person is the contact for every company in the bundle —
-      // that is precisely why Laravel filed them together — so copy rather
-      // than move.
-      for (const c of originalContacts) {
+      // ONLY THE CONTACTS THIS COMPANY'S OWN PLANS NAME.
+      //
+      // This used to copy the bundle's ENTIRE contact list onto every company,
+      // reasoning that "the contact person is the contact for every company in
+      // the bundle — that is precisely why Laravel filed them together". The
+      // premise is right and the conclusion does not follow: Ken IS the contact
+      // for all five of his companies, but `ken@reca.edu.sg` is his address AT
+      // RECA, not at Toppan Forms. Copying every address to every company
+      // conflates "this person is our contact here" with "this is their address
+      // here", and Toppan Forms ended up holding twelve contacts including Ken
+      // at Wayward Tours, Dessert Guru, RECC, PAF Advisory and Perfect Pairing.
+      //
+      // It poisoned two things beyond tidiness: `search_clients` surfaces
+      // colleagues by matching everyone on the same @company-domain, and the
+      // merge script counts a shared contact email domain as corroborating
+      // evidence.
+      //
+      // The fix was already in the schema and went unused. Migration 0016 put
+      // `contact_name`/`contact_email` on `maintenance_plans` for exactly this,
+      // and its own header said so: "Without it the pending bundle split would
+      // have copied all ten Michelles onto all fifteen companies." It did.
+      // 2,968 contacts were removed afterwards by fix-split-contacts.mjs.
+      //
+      // A contact with NO email is still copied: there is nothing to attribute
+      // it by, and dropping an unattributable person loses information that
+      // exists nowhere else.
+      const groupEmails = new Set(
+        group.plans.map((p) => String(p.contact_email ?? "").trim().toLowerCase()).filter(Boolean)
+      );
+      const groupContacts = originalContacts.filter(
+        (c) => !c.email || groupEmails.has(String(c.email).trim().toLowerCase())
+      );
+      for (const c of groupContacts) {
         const { error: ctErr } = await supabase.from("contacts").insert({
           client_id: newClient.id,
           full_name: c.full_name,
