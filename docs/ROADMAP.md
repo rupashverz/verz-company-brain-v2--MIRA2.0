@@ -343,7 +343,7 @@ with what is done and what is left.
   maintenance", not "Rupash updated this person". One generic page rather than a
   history tab per screen, because the audit rows are identical whatever they
   describe and six copies would drift
-- 2.8.5 🔨 **Backups: automatic, manual, and import/export.** Automatic is ✅ DONE and VERIFIED — 58,605 rows across 41 tables committed to an orphan  branch at 01:00 SGT, with a Lark message either way. Manual trigger from the console still needs a GitHub token (see R14); import/export not started *"auto-backups in
+- 2.8.5 ✅ **Backups and export — done. Import deliberately not built.** Automatic is ✅ DONE and VERIFIED — 58,605 rows across 41 tables committed to an orphan  branch at 01:00 SGT, with a Lark message either way. Manual runs link out to the four GitHub workflows (in-console buttons need R14, a convenience). **Export** is live: CSV/JSON for ten tables, allowlisted, paginated and audited. **Import is deliberately absent** — every table here has foreign keys, generated columns and triggers, so a generic CSV importer either corrupts things quietly or drifts from the real rules within a month. The reason is written on the screen rather than left as a gap *"auto-backups in
   GitHub every day 1am and should send the email of successful backup or
   failed."* Plus manual backup, and manual sync of every platform an agent uses
   — Lark, the maintenance portal, Freshdesk
