@@ -1,0 +1,152 @@
+name: Daily backup
+
+# Rupash, 2026-08-16: "AUto-back function so that the fields and database are
+# auto-backups in GitHub every day 1am and should sent the email of successful
+# back or failed backup."
+#
+# 17:00 UTC is 01:00 Singapore. Every scheduled job in this repo is written in
+# UTC with the Singapore time in a comment, because GitHub cron has no timezone
+# and a job that silently runs at 09:00 local is a job nobody notices is wrong.
+#
+# WHY A BRANCH OF THIS REPO, not a second repo. It needs no new repository, no
+# personal access token and nothing from Rupash — the built-in GITHUB_TOKEN can
+# already write here. `backups` is an ORPHAN branch, so it shares no history
+# with main: cloning the repo normally does not fetch it, and main's history
+# stays free of 31MB of client data.
+#
+# WHAT THIS MEANS FOR SECURITY, stated plainly because it is a real change.
+# These files hold real client names, emails, phone numbers and contract values.
+# The repository is private, so the exposure is exactly the repository's own —
+# but `backups/` was git-ignored until now precisely to keep this data out of
+# git, and this reverses that deliberately rather than by accident. Anyone given
+# read access to the repo can now read every client record. If that is not
+# wanted, the alternative is a separate private repo with its own access list,
+# which costs one repository and one token.
+#
+# NOT GZIPPED, and that is the load-bearing decision. Git is a delta store: an
+# uncompressed ndjson file whose rows are in stable order costs a few hundred
+# kilobytes a day after the first commit, because only the changed lines are
+# new. A .tar.gz changes completely every day and would cost the full 5.9MB
+# each time — roughly 2GB a year to save disk that git was going to reclaim
+# anyway. Compressing before committing to git defeats the thing git is good at.
+
+on:
+  schedule:
+    - cron: "0 17 * * *" # 01:00 Singapore
+  workflow_dispatch: # manual backup, which Rupash also asked for
+
+# Needs to push the backup branch.
+permissions:
+  contents: write
+
+concurrency:
+  group: daily-backup
+  cancel-in-progress: false
+
+jobs:
+  backup:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22" # 20 lacks the global WebSocket supabase-js needs
+
+      - name: Install
+        working-directory: apps/web
+        run: npm ci
+
+      - name: Take the backup
+        id: backup
+        working-directory: apps/web
+        env:
+          NEXT_PUBLIC_SUPABASE_URL: ${{ secrets.NEXT_PUBLIC_SUPABASE_URL }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+        run: |
+          set -o pipefail
+          node scripts/backup-database.mjs 2>&1 | tee /tmp/backup.log
+          echo "summary=$(grep -E '^[0-9,]+ rows across' /tmp/backup.log | head -1)" >> "$GITHUB_OUTPUT"
+
+      - name: Commit it to the backups branch
+        id: commit
+        run: |
+          set -e
+          STAMP=$(date -u +%Y-%m-%d)
+          LATEST=$(ls -td backups/*/ | head -1)
+          echo "Latest backup: $LATEST"
+
+          # A worktree on an orphan branch. The first run creates it; later runs
+          # check it out. Keeping it out of the main working tree means the
+          # checkout above is untouched and nothing can be committed to main by
+          # accident.
+          git config user.name "verz-brain-backup"
+          git config user.email "backup@users.noreply.github.com"
+          git fetch origin backups --depth=1 || true
+          if git show-ref --quiet refs/remotes/origin/backups; then
+            git worktree add /tmp/bk backups
+          else
+            git worktree add --detach /tmp/bk
+            git -C /tmp/bk checkout --orphan backups
+            git -C /tmp/bk rm -rf . >/dev/null 2>&1 || true
+          fi
+
+          # ONE directory, overwritten each day, not one per date. Git history
+          # already holds every previous version — a dated folder per day would
+          # store the same rows again under a new path and defeat delta
+          # compression entirely, which is the whole reason this is uncompressed.
+          rm -rf /tmp/bk/current
+          mkdir -p /tmp/bk/current
+          cp -r "$LATEST"* /tmp/bk/current/
+
+          cd /tmp/bk
+          git add -A
+          if git diff --cached --quiet; then
+            echo "changed=false" >> "$GITHUB_OUTPUT"
+            echo "Nothing changed since the last backup."
+          else
+            git commit -q -m "Backup $STAMP"
+            git push -q origin backups
+            echo "changed=true" >> "$GITHUB_OUTPUT"
+          fi
+          echo "size=$(du -sh /tmp/bk/current | cut -f1)" >> "$GITHUB_OUTPUT"
+
+      - name: Say it worked
+        if: success()
+        working-directory: apps/web
+        env:
+          LARK_APP_ID: ${{ secrets.LARK_APP_ID }}
+          LARK_APP_SECRET: ${{ secrets.LARK_APP_SECRET }}
+          LARK_NOTIFY_OPEN_ID: ${{ secrets.LARK_NOTIFY_OPEN_ID }}
+        run: |
+          node -e "
+          import('./scripts/notify-lark.mjs').then(m => m.notifyLark(process.env, {
+            title: 'Company Brain backup',
+            ok: true,
+            lines: [
+              '${{ steps.backup.outputs.summary }}',
+              'On the backups branch, ${{ steps.commit.outputs.size }}' + ('${{ steps.commit.outputs.changed }}' === 'false' ? ' (unchanged since yesterday)' : ''),
+            ],
+          }));
+          "
+
+      # Runs when ANY step above failed, including the notification's own
+      # dependencies. A backup that silently stops happening is the worst
+      # outcome available here — worse than no backup at all, because everyone
+      # believes there is one.
+      - name: Say it failed
+        if: failure()
+        working-directory: apps/web
+        env:
+          LARK_APP_ID: ${{ secrets.LARK_APP_ID }}
+          LARK_APP_SECRET: ${{ secrets.LARK_APP_SECRET }}
+          LARK_NOTIFY_OPEN_ID: ${{ secrets.LARK_NOTIFY_OPEN_ID }}
+        run: |
+          node -e "
+          import('./scripts/notify-lark.mjs').then(m => m.notifyLark(process.env, {
+            title: 'Company Brain backup',
+            ok: false,
+            lines: ['The nightly backup did not complete. Nothing new has been saved.'],
+            detail: 'Run: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}',
+          }));
+          "
