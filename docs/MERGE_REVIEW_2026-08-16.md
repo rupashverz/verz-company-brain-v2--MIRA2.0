@@ -117,3 +117,43 @@ Next step is to find out why the script's grouping and counts disagree with the
 database, not to re-derive the approvals against the new graph — a second
 approval file built on a report that is wrong about its own numbers would just
 be the same mistake with more confidence.
+
+### CORRECTION, same day — the cause is now known, and one of my claims above was wrong
+
+**I was wrong about the numbers disagreeing.** Above I wrote that the merge
+script "reports Toppan Forms as holding 9 service lines; the table says zero."
+The table says nine. My verification query asked for `service_lines.domain`,
+a column that does not exist, and PostgREST returned an error I did not check —
+so I read "no rows" as "no service lines" and reported a discrepancy that was
+entirely my own. The script's figures were right.
+
+**The real cause is a second instance of the contact bug.** Toppan Forms holds
+nine service lines, and they belong to the whole "ken" bundle:
+
+```
+other     PAFA FINANCIAL ADVISORY PTE. LTD.
+other     Perfect Pairing Pte Ltd
+other     Chi Hong Tong TCM (Clinics) Pte. Ltd.
+other     Real Estate & Construction Academy
+other     Wayward Tours LLP
+domain    Domain : chihongtong.sg          <- points at Chi Hong Tong's website
+domain    Domain: chihongtong.com.sg       <-           "
+other     LARK EMAIL Hosting
+other     Dessert Guru
+```
+
+So the merge script was not hallucinating a shared domain. Toppan Forms
+genuinely holds two service lines pointing at Chi Hong Tong's websites, because
+**the split moved plans correctly and did not move service lines with them.**
+It only relocates lines whose website was itself moved (`ownWebsiteIds`); a
+service line attached to a website that stayed, or that has no plan of its own,
+never moves. The survivor keeps everyone's.
+
+The merge would still have been wrong — Toppan Forms and Chi Hong Tong are
+different companies — but it was reasoning from real data that is in the wrong
+place, not from nothing. That is a better problem to have: it is fixable at the
+source.
+
+**Still on hold**, and now for a reason that can be acted on: fix the service
+line assignment the way the contacts were fixed, re-derive the approvals against
+the corrected graph, and only then merge.
