@@ -47,7 +47,7 @@ for the record, struck through.
 connected. **R8 is now the single most important thing on this page**, and the
 only one gating everything autonomous. Your escalation table already answered
 one of its six questions; the other five are in
-[](MIRA_OPERATING_RULES.md) and none needs more than a
+[MIRA_OPERATING_RULES.md](MIRA_OPERATING_RULES.md) and none needs more than a
 sentence.
 
 The plan says it directly (§10): the technical build is half the project. As of
@@ -61,9 +61,7 @@ mattered.
 |---|---|
 | §3.2 Laravel + Lark nightly sync | R5 — Laravel's MySQL whitelists IPs, so this needs a stable one |
 | §3.3 Dify · §3.4 n8n | R5 |
-| §4 Data quality | R6, R10 |
-| §5 MIRA answering from SOPs | R7 |
-| §6.5+ Everything autonomous | R7 knowledge **and** R8 rules |
+| §6.5+ Everything autonomous | **R8 rules.** R7 knowledge is done |
 | §7 Freshdesk AI | §6.5 classification |
 | §9 Web / Sales / Digital Marketing Brains | Maintenance proven first, deliberately |
 
