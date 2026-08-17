@@ -327,6 +327,44 @@ client out of three unrelated businesses. Both groups are reported, not guessed.
 Match is exact after normalising, five characters minimum so a description of
 "SSL" cannot claim a client.
 
+## npm run build, NOT tsc --noEmit (2026-08-17)
+
+**A deploy failed because I typechecked instead of building.** `next build` also
+runs eslint, and the first failure was purely a lint-directive error that
+`tsc --noEmit` cannot see: an `eslint-disable-next-line` naming a rule this
+project does not configure. **Next treats an unknown rule name inside a disable
+directive as a build error, so a COMMENT broke the build.**
+
+Three attempts to type one parameter, each failing differently, all in
+`readFixtureDates()`:
+
+1. `eslint-disable` for `@typescript-eslint/no-explicit-any` — rule not
+   configured, unknown rule in a directive is an error.
+2. A hand-rolled structural type for the query chains — tsc reconciled it
+   against the real Supabase client and hit *"Type instantiation is excessively
+   deep and possibly infinite"*.
+3. A loose parameter with no directive. Builds.
+
+Importing `SupabaseClient` was never available: `eval-suite.ts` is loaded
+directly by raw Node for the CLI suite, so a path alias in it breaks that
+outright.
+
+**Run `npm run build` before pushing anything that touches lint surface.** The
+thing that needs to be true is that the DEPLOY succeeds; typechecking is a proxy
+for it, and this is the failure mode where the proxy and the truth diverge. Also
+check the commit status after pushing — the failure was visible only because of
+that, and stopping at "pushed" would have reported a broken deploy as fine.
+
+## ONE IMPLEMENTATION OF "WHAT DATE IS CORRECT", TWO CALLERS
+
+`readFixtureDates()` lives in `lib/brain/eval-suite.ts` beside the questions it
+serves, and both the CLI suite and the console Test button call it. When the CLI
+fix was written inline first, the console kept using the drifting intervals — the
+same prompt would have scored 9/9 from the command line and 8/9 on screen, with
+nothing to say which was lying. **Two sources of truth for what counts as a
+correct answer is the failure this repo keeps re-learning**, and it was recreated
+an hour after being fixed.
+
 ## SPACING AND CASE MUST NOT DECIDE WHETHER A CLIENT EXISTS (0057, 2026-08-17)
 
 Rupash asked MIRA about **"CareCorner"** and was told nothing was on file. The
