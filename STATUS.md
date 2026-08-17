@@ -245,6 +245,53 @@ All three are now held for you rather than merged. **This is why the four that
 remain are worth your one command** (R17 below): every one is either an
 identical name or a person's name filed where the company should be.
 
+### You found a real one: 1,050 missing contacts
+
+You asked MIRA for the contact at pactrims.org, got one email, and checked it
+against Lark. There were two. **You were right, and it was much bigger than one
+record.**
+
+The sync read every email address in the cell correctly and then kept only the
+first. On top of that, only the first row of each Lark family contributed a
+contact at all. **818 renewal rows across 682 clients hold more than one contact
+email** — and they are not one person with two addresses. Real examples from your
+data: `dickson.teo@` and `albert.wong@aprentalshk.com`; `leowcailing@gmail.com`
+and their PA at `pa.engleeho@proinvest.com.sg`. One person of each pair was
+invisible — not just in that answer, but to search entirely. Typing
+`secretariat@pactrims.org` used to find nothing at all.
+
+**Nothing was ever lost from Lark.** The full list was sitting in our database
+the whole time, in a field kept precisely so a value could never be silently
+dropped. The loss was between that field and the contact list, so the repair was
+a re-run rather than a re-import.
+
+**Contacts went 4,124 → 5,174.** MIRA now answers your original question with
+both addresses, and volunteers which one is tied to the domain.
+
+Naming: the first address keeps the person's name from Lark; a second address
+gets its name from the address itself, so `secretariat@pactrims.org` shows as
+"secretariat". That is deliberate — calling it "Kim Teo" would claim the two
+addresses belong to the same person, which for most of these 682 clients is
+false.
+
+### And a second one it uncovered, which was mine
+
+Fixing that made the integrity checks fail — 138 renewal lines had drifted onto
+the wrong client. I had corrected exactly those that morning, and the evening's
+sync put them all back.
+
+The cause is the bundle split you approved: the sync files every line in a Lark
+family under one client, and after the split a family can span several. "Yeo
+Law" was pulling back Divorce Bureau's lines; HCLI was pulling back SGLN.HCLI's,
+which you had specifically asked to keep separate.
+
+The rule now lives inside the sync instead of in a repair script beside it, so
+it holds every night rather than until the next run. **A one-off fix the sync
+will undo is not a fix** — written into the standing rules.
+
+An unplanned benefit: Laravel and Lark now agree on the client for **100% of
+shared domains**, up from 96.4%.
+
 ### What I got wrong today, since you should hear it from me
 
 I told you the merge tool's numbers disagreed with the database. They did not —
@@ -444,7 +491,7 @@ earlier note.
 | Maintenance records (Laravel) | 4,538 |
 | Domain / hosting / SSL lines (Lark) | 6,214 |
 | Support tickets (Freshdesk) | 30,020 |
-| Contacts | 4,124 |
+| Contacts | 5,174 |
 | SOPs and price tables (Lark Wiki) | 16 |
 | People in the directory | 126 |
 

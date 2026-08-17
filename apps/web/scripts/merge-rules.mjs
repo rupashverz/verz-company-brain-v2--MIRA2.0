@@ -62,6 +62,36 @@
  *     Storing "the first email seen per client" discarded nine of the ten
  *     people behind the name "Michelle". Any `if (!map.has(key))` over a
  *     one-to-many is a data-loss bug until proven otherwise.
+ *
+ *     **THIS RULE WAS WRITTEN DOWN AND THEN BROKEN TWICE IN THE SAME FILE.**
+ *     `sync-lark.mjs` carried both shapes at once until 2026-08-16:
+ *
+ *         const emails = parseEmails(row["Email Address"]);  // parses ALL
+ *         if (clientId && !clientContacts.has(clientId)) {   // first ROW wins
+ *           clientContacts.set(clientId, { email: emails[0] })// first EMAIL wins
+ *         }
+ *
+ *     818 service lines across 682 clients carry more than one POC email, and
+ *     one person of each pair was invisible to search, to client_360 and to
+ *     MIRA. Rupash found it by asking a question and checking the answer
+ *     against Lark. **The rule is not enough on its own — grep for `[0]` and
+ *     `!map.has(` on any collection whose source field can hold a list, and
+ *     count the multi-valued rows before assuming there are none.**
+ *
+ *     Note the near-miss that made it recoverable: rule S2 had already stored
+ *     the full list in `service_lines.poc_emails`, so nothing was lost from
+ *     Lark and the fix was a re-run rather than a re-import.
+ *
+ * S6. A ONE-OFF DATA FIX THAT THE SYNC WILL UNDO IS NOT A FIX.
+ *     `fix-service-line-owners.mjs` aligned 138 service lines with their
+ *     websites' owners one morning; the next Lark sync put every one of them
+ *     back the same evening, because the sync resolves a client per Lark
+ *     FAMILY and the bundle split had made a family span several clients.
+ *     Same shape as the merge that undid itself until `client_aliases` existed
+ *     (see CP0's neighbours): if a repair addresses a state the sync
+ *     recomputes, the rule belongs IN the sync, not in a script beside it.
+ *     After repairing data, ask what will recreate it, and run the sync to
+ *     find out rather than assuming.
  */
 
 const LEGAL_SUFFIX_RE = /\b(pte\.?\s*ltd|private\s+limited|limited|ltd|llp|llc|inc|corp|corporation|company|group|holdings|enterprise|sdn\.?\s*bhd|pty)\b/i;

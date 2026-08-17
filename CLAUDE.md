@@ -327,6 +327,67 @@ client out of three unrelated businesses. Both groups are reported, not guessed.
 Match is exact after normalising, five characters minimum so a description of
 "SSL" cannot claim a client.
 
+## RULE S5 WAS BROKEN TWICE IN THE FILE THAT DOCUMENTS IT (2026-08-16)
+
+Rupash asked MIRA for the contact at `pactrims.org` and got one email. The Lark
+record shows two. **1,050 contacts were missing.**
+
+```js
+const emails = parseEmails(row["Email Address"]);   // parses ALL of them
+if (clientId && !clientContacts.has(clientId)) {    // <- first ROW wins
+  clientContacts.set(clientId, { email: emails[0] })// <- first EMAIL wins
+}
+```
+
+`parseEmails` was right all along; the caller discarded the rest. And the
+has-guard meant only the first row of a Lark family produced a contact at all.
+Both shapes are named in S5 — *"any `if (!map.has(key))` over a one-to-many is a
+data-loss bug until proven otherwise"* — in the very file containing them.
+
+**Measured before fixing, because the shape of the data decides the fix:** 818
+service lines across 682 clients carry more than one POC email, and they are
+**not one person with two addresses** — `dickson.teo@` and `albert.wong@` at
+aprentalshk.com, `leowcailing@gmail.com` and `pa.engleeho@proinvest.com.sg`.
+Different people, one of each pair invisible to search, `client_360` and MIRA.
+
+**Nothing had been lost from Lark.** `service_lines.poc_emails` held the full
+list the whole time because rule S2 (capture unmapped fields by exclusion) did
+its job, so the fix was a re-run rather than a re-import. That is S2 paying for
+itself.
+
+**The first address keeps the POC name; later ones take theirs from the local
+part** — the same fallback the file already used when no POC name exists.
+Naming the second contact "Kim Teo" would assert that Albert Wong is called
+Dickson Teo, and an unpolished name beats a false one. `role`/`is_primary` now
+come from the contact instead of being hardcoded, which had been marking every
+colleague as the primary.
+
+**Writing a rule down does not enforce it.** Grep for `[0]` and `!map.has(` over
+any collection whose source field can hold a list, and *count the multi-valued
+rows* before assuming there are none.
+
+## A ONE-OFF DATA FIX THE SYNC WILL UNDO IS NOT A FIX — now rule S6
+
+The first run of the contact fix took integrity checks from 15/15 to 14/15:
+**138 service lines whose website belongs to a different client.** That count was
+0 that morning — `fix-service-line-owners.mjs` had corrected exactly this — and
+the sync put them all back the same evening.
+
+`clientId` is resolved once per Lark **family**, which was correct when one
+family meant one client. **The bundle split ended that**: "Yeo Law" was holding
+Divorce Bureau, HCLI was holding SGLN.HCLI, separated on Rupash's own
+instruction. The family client then pulled every line back to the root while the
+websites stayed with the children.
+
+Same shape as the merge that undid itself until `client_aliases` existed. The
+invariant now lives in the sync: **a line follows its own website's owner**,
+falling back to the family only when it has no website. The website link is
+evidence; the family link is an inference.
+
+**After repairing data, ask what will recreate it — and run the sync to find
+out rather than assuming.** Unplanned bonus: Laravel↔Lark bridging went 96.4% →
+**100.0%**, 1,356/1,356 shared domains on one client.
+
 ## `tickets.updated_at` NEVER MEANT WHAT THE SYNC INTENDED (2026-08-16)
 
 `sync-freshdesk.mjs` wrote `updated_at: t.updated_at` to mirror Freshdesk's own
