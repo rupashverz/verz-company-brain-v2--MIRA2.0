@@ -345,6 +345,37 @@ export interface LarkUser {
  * a snapshot from whenever the event was queued. One extra call is a cheap
  * price for one code path that cannot go stale.
  */
+/**
+ * MIRA's OWN open_id, so a group message can be checked for "was I actually
+ * asked?".
+ *
+ * Rupash, 2026-08-17, having watched MIRA react to a message Maria addressed to
+ * Poonam: *"MIRA should only react and give answer once anyone in the group tag
+ * MIRA and ask question."*
+ *
+ * The mention array in an incoming message carries `id.open_id` per mention, so
+ * the check is an id comparison — NOT a name match. A name match would break
+ * the moment the app is renamed, and worse, it would answer for anyone the
+ * tenant happens to call MIRA.
+ *
+ * CACHED FOREVER on purpose: a bot's open_id is fixed for the life of the app,
+ * and this sits on the path of every group message. `null` is cached too, but
+ * only as a miss that gets retried, so a transient failure does not disable
+ * mention checking for the life of the process.
+ */
+let cachedBotOpenId: string | null = null;
+export async function getBotOpenId(): Promise<string | null> {
+  if (cachedBotOpenId) return cachedBotOpenId;
+  try {
+    const data = await larkGet<{ bot?: { open_id?: string } }>("/open-apis/bot/v3/info");
+    cachedBotOpenId = data.bot?.open_id ?? null;
+    return cachedBotOpenId;
+  } catch (err) {
+    console.warn("[lark] could not read the bot's own open_id:", err);
+    return null;
+  }
+}
+
 export async function getLarkUser(openId: string): Promise<LarkUser | null> {
   try {
     const data = await larkGet<{ user: LarkUser }>(

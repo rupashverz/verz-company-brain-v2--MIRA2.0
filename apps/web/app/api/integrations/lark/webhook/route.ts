@@ -9,6 +9,7 @@ import {
   isActiveInLark,
   getChatName,
   leaveChat,
+  getBotOpenId,
 } from "@/lib/integrations/lark";
 import { resolveIdentity, can } from "@/lib/brain/access";
 import {
@@ -60,7 +61,13 @@ interface LarkMessageEvent {
       chat_type?: string;
       message_type?: string;
       content?: string;
-      mentions?: Array<{ key?: string; name?: string }>;
+      /**
+       * Who was @-mentioned. `id.open_id` is the load-bearing field: it is how
+       * a group message is checked for whether MIRA was the one being asked.
+       * `name` is decoration and must never be the thing compared — see
+       * `getBotOpenId`.
+       */
+      mentions?: Array<{ key?: string; name?: string; id?: { open_id?: string } }>;
     };
     sender?: { sender_id?: { open_id?: string; union_id?: string; user_id?: string } };
   };
@@ -253,10 +260,65 @@ export async function POST(req: NextRequest) {
 
   const supabase = supabaseService();
 
-  // ---- Private chats are restricted; group chats are not ------------------
+  // ---- IN A GROUP, MIRA ANSWERS ONLY WHEN SHE IS THE ONE ASKED -----------
+  //
+  // Rupash, 2026-08-17, after watching MIRA react to a message Maria addressed
+  // to Poonam: "MIRA should only react and give answer once anyone in the group
+  // tag MIRA and ask question."
+  //
+  // There was no mention check at all. Every text message in an approved group
+  // was treated as a question: reacted to, sent to the reasoner, and billed.
+  // Maria listing five ticket numbers for a colleague became "the question",
+  // because cleanQuestion had helpfully stripped "@Poonam Gaba" out of it.
+  //
+  // THIS SITS BEFORE THE GROUP-APPROVAL CHECK, which matters more than it
+  // looks. That check REPLIES when a group is not approved, so without the gate
+  // above it, MIRA would answer every message in an unapproved group with "I'm
+  // not set up to work in this group yet" — turning one unapproved group into a
+  // steady stream of refusals aimed at people who never addressed her.
+  //
+  // Compared on open_id, never on name: a name match breaks when the app is
+  // renamed and would fire for anyone the tenant happens to call MIRA.
+  //
+  // FAILS CLOSED. If the bot's own id cannot be read, MIRA does not answer in
+  // groups. Silence is visible and costs nothing; the alternative is answering
+  // messages nobody addressed to her, which is the bug being fixed. DMs are
+  // unaffected — chat_type "p2p" is Rupash only and needs no tag.
+  if (message.chat_type === "group") {
+    const botOpenId = await getBotOpenId();
+    const wasMentioned =
+      !!botOpenId && (message.mentions ?? []).some((m) => m.id?.open_id === botOpenId);
+    if (!wasMentioned) {
+      // The whole gate rests on `mentions[].id.open_id` existing in the real
+      // payload. If Lark ever nests it differently, EVERY group message stops
+      // matching and MIRA goes silent in a way indistinguishable from nobody
+      // asking her anything. So a message that had mentions but matched none of
+      // them logs their shape — ids only, never the text — which turns that
+      // failure from invisible into one line in the log.
+      if ((message.mentions ?? []).length > 0) {
+        console.info(
+          "[lark/webhook] group message mentioned somebody else:",
+          JSON.stringify((message.mentions ?? []).map((m) => ({ key: m.key, open_id: m.id?.open_id })))
+        );
+      }
+      if (!botOpenId) {
+        // Distinct from "not mentioned" on purpose: this one is a broken
+        // deployment, and it must not look like ordinary quiet.
+        console.error(
+          "[lark/webhook] cannot read the bot's own open_id — refusing to answer in groups until it resolves"
+        );
+        // Collapses to one row a minute, which is what recordRejection is for:
+        // a busy group must not turn one broken call into thousands of rows.
+        await recordRejection("bot_identity_unavailable", "cannot verify whether MIRA was mentioned");
+      }
+      return NextResponse.json({ ok: true, ignored: "not mentioned in a group chat" });
+    }
+  }
+
+  // ---- Private chats are restricted to one person -------------------------
   //
   // Rupash's rule, 2026-08-15: only he may talk to MIRA one-to-one. Everyone
-  // else asks in a group.
+  // else asks in a group — where, since 2026-08-17, they must @-mention her.
   //
   // The reasoning is about witnesses rather than trust. These answers quote
   // contract values, renewal prices and client contact details; asked in a
