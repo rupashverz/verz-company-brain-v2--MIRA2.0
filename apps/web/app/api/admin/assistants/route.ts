@@ -4,7 +4,7 @@ import { getAdminSession } from "@/lib/admin/guard";
 import { writeAuditLog } from "@/lib/audit";
 import { answerQuestion } from "@/lib/brain/reasoner";
 import { getPromptVersion } from "@/lib/brain/assistant-config";
-import { buildEvalQuestions, fixtureTickets, EVAL_CLIENT_ID } from "@/lib/brain/eval-suite";
+import { buildEvalQuestions, fixtureTickets, readFixtureDates, EVAL_CLIENT_ID } from "@/lib/brain/eval-suite";
 
 export const dynamic = "force-dynamic";
 // `eval_question` runs one real model call with a full tool loop — 40-70s
@@ -240,7 +240,13 @@ export async function POST(req: NextRequest) {
     const questionId = Number(body.questionId);
     if (!versionId) return NextResponse.json({ error: "versionId is required" }, { status: 400 });
 
-    const question = buildEvalQuestions().find((q) => q.id === questionId);
+    // The REAL fixture dates, the same ones the CLI suite reads. Called with no
+    // argument this used the computed intervals, which drift from the seeded
+    // rows a day at a time — so the console and the CLI could return different
+    // verdicts for the identical prompt, and there would be no way to tell
+    // which was lying.
+    const fixtureDates = await readFixtureDates(supabase);
+    const question = buildEvalQuestions(fixtureDates).find((q) => q.id === questionId);
     if (!question) return NextResponse.json({ error: `No question ${questionId}` }, { status: 400 });
 
     const version = await getPromptVersion(supabase, assistantKey, versionId);

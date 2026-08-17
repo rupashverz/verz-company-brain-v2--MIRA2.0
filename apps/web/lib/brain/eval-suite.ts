@@ -68,6 +68,56 @@ export interface FixtureDates {
   ssl?: string;
 }
 
+/**
+ * Read the fixture's REAL expiry dates, so both callers assert the same thing.
+ *
+ * This lives here rather than in either caller because there are two of them —
+ * the CLI suite and the console's Test button — and they must agree. When the
+ * CLI first got this fix the logic was written inline, which left the console
+ * still using the drifting intervals: the same prompt would have scored 9/9 from
+ * the command line and 8/9 on screen, and whichever you looked at last would
+ * have been "the answer". Two sources of truth for what counts as correct is the
+ * failure this repo keeps re-learning.
+ *
+ * `supabase` is deliberately untyped. This module is imported directly by raw
+ * Node (`evals/v1-questions.mjs`), so it must stay free of path aliases and of
+ * anything type-stripping cannot erase — importing SupabaseClient would break
+ * that. Both callers pass a real client.
+ *
+ * Every field is optional and failures are swallowed to a console warning: an
+ * unreadable date should degrade the suite to its fallback with a visible note,
+ * never stop it running.
+ */
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+export async function readFixtureDates(supabase: any): Promise<FixtureDates> {
+  const dates: FixtureDates = {};
+
+  const { data: plans, error: planErr } = await supabase
+    .from("maintenance_plans")
+    .select("end_date")
+    .eq("client_id", EVAL_CLIENT_ID)
+    .order("end_date", { ascending: false })
+    .limit(1);
+  if (planErr) console.warn(`[eval] could not read the fixture's maintenance date: ${planErr.message}`);
+  else if (plans?.[0]?.end_date) dates.maint = plans[0].end_date;
+
+  const { data: lines, error: lineErr } = await supabase
+    .from("service_lines")
+    .select("line_type, expires_at")
+    .eq("client_id", EVAL_CLIENT_ID)
+    .not("expires_at", "is", null);
+  if (lineErr) console.warn(`[eval] could not read the fixture's service dates: ${lineErr.message}`);
+  for (const line of (lines ?? []) as Array<{ line_type: string; expires_at: string }>) {
+    // First per type wins — the fixture holds exactly one of each. If that ever
+    // stops being true this should fail loudly rather than average two dates.
+    if (line.line_type === "domain" && !dates.domain) dates.domain = line.expires_at;
+    if (line.line_type === "hosting" && !dates.hosting) dates.hosting = line.expires_at;
+    if (line.line_type === "ssl" && !dates.ssl) dates.ssl = line.expires_at;
+  }
+
+  return dates;
+}
+
 /** Same shape as monthYear(), built from an ISO date instead of an offset. */
 function monthYearOf(iso: string): ReturnType<typeof monthYear> {
   // Parsed as UTC on purpose. `new Date("2026-09-28")` is already midnight UTC,

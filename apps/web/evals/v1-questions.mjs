@@ -28,7 +28,7 @@
 
 import { readFileSync } from "node:fs";
 import { createClient } from "@supabase/supabase-js";
-import { buildEvalQuestions, fixtureTickets, EVAL_CLIENT_ID } from "../lib/brain/eval-suite.ts";
+import { buildEvalQuestions, fixtureTickets, readFixtureDates, EVAL_CLIENT_ID } from "../lib/brain/eval-suite.ts";
 
 function loadEnvLocal() {
   const env = { ...process.env };
@@ -99,30 +99,11 @@ async function main() {
   // This is rule S3 applied to the eval itself — reconcile against the source,
   // never against your own mapping. A suite that asserts what it assumed rather
   // than what is there is how "9/9" gets quoted while already stale.
-  const fixtureDates = {};
-  const { data: fx, error: fxErr } = await supabase
-    .from("maintenance_plans")
-    .select("end_date")
-    .eq("client_id", EVAL_CLIENT_ID)
-    .order("end_date", { ascending: false })
-    .limit(1);
-  if (fxErr) console.warn(`  ! could not read the fixture's maintenance date: ${fxErr.message}`);
-  else if (fx?.[0]?.end_date) fixtureDates.maint = fx[0].end_date;
-
-  const { data: sl, error: slErr } = await supabase
-    .from("service_lines")
-    .select("line_type, expires_at")
-    .eq("client_id", EVAL_CLIENT_ID)
-    .not("expires_at", "is", null);
-  if (slErr) console.warn(`  ! could not read the fixture's service dates: ${slErr.message}`);
-  for (const line of sl ?? []) {
-    // First one per type wins, which is fine: the fixture holds exactly one of
-    // each. If that ever stops being true the suite should fail loudly rather
-    // than average two dates together.
-    if (line.line_type === "domain" && !fixtureDates.domain) fixtureDates.domain = line.expires_at;
-    if (line.line_type === "hosting" && !fixtureDates.hosting) fixtureDates.hosting = line.expires_at;
-    if (line.line_type === "ssl" && !fixtureDates.ssl) fixtureDates.ssl = line.expires_at;
-  }
+  // Shared with the console's Test button via lib/brain/eval-suite.ts. When this
+  // was written inline here the console kept using the drifting intervals, so
+  // the same prompt could score 9/9 from the CLI and 8/9 on screen with no way
+  // to tell which was lying. One implementation, two callers.
+  const fixtureDates = await readFixtureDates(supabase);
 
   const readFromDb = Object.keys(fixtureDates).length;
   console.log(
