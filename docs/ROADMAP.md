@@ -557,7 +557,7 @@ first item was reproduced rather than suspected.
 - 2.10.1.4 🔨 **`audit_logs` is not append-only.** No policy, revoke, rule or
   trigger touches it in any of the 58 migrations, and every admin route runs as
   the service role. An audit trail the application can rewrite is not one.
-  **Migration 0059 written, NOT YET APPLIED.** It revokes UPDATE/DELETE/TRUNCATE
+  **Migration 0060 written, NOT YET APPLIED.** It revokes UPDATE/DELETE/TRUNCATE
   from `anon`/`authenticated`/`service_role` and adds a trigger that refuses
   both and names the reason. Confirmed safe first: the only two callers in the
   repo INSERT (`lib/audit.ts`, `scripts/audit-log.mjs`), nothing updates or

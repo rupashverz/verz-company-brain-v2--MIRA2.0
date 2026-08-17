@@ -1,4 +1,4 @@
--- 0059 — the audit log becomes append-only, 2026-08-17. Roadmap §2.10.1.4.
+-- 0060 — the audit log becomes append-only, 2026-08-17. Roadmap §2.10.1.4.
 --
 -- `audit_logs` has recorded every role change, every group approval, every
 -- prompt save and every export since 0001, with the actor and the before/after.
@@ -52,7 +52,7 @@ language plpgsql
 as $$
 begin
   raise exception
-    'audit_logs is append-only (migration 0059): % is not permitted. Correct a wrong entry by INSERTing the correction, so both the mistake and the fix stay visible. Retention is roadmap 2.5.3.3 and needs its own SECURITY DEFINER path, not a re-grant.',
+    'audit_logs is append-only (migration 0060): % is not permitted. Correct a wrong entry by INSERTing the correction, so both the mistake and the fix stay visible. Retention is roadmap 2.5.3.3 and needs its own SECURITY DEFINER path, not a re-grant.',
     tg_op;
 end;
 $$;
@@ -63,4 +63,4 @@ create trigger trg_audit_logs_append_only
   for each row execute function public.audit_logs_are_append_only();
 
 comment on table public.audit_logs is
-  'Append-only since 0059. INSERT freely; UPDATE and DELETE are revoked and additionally refused by trg_audit_logs_append_only. Fix a wrong entry with a new entry.';
+  'append-only since 0060. INSERT freely; UPDATE and DELETE are revoked and additionally refused by trg_audit_logs_append_only. Fix a wrong entry with a new entry.';

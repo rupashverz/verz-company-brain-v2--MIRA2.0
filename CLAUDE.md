@@ -27,6 +27,18 @@ a large UI change can be seen before it touches production. Two one-time costs:
 `node_modules` and `.env.local` are git-ignored, so the new worktree needs
 `npm install` and a copy of the env file.
 
+**MIGRATION NUMBERS ARE A SHARED NAMESPACE AND A WORKTREE DOES NOT ISOLATE
+THEM.** This rule exists because it happened within the hour of the rule above
+being written: `0059_model_benchmarks.sql` was already on `main` and already
+applied when the other session wrote `0059_audit_logs_append_only.sql`, so
+`supabase migration list` came back with two local `0059`s, one applied and one
+pending. The CLI keys on the numeric prefix, so the second would have been
+treated as already applied and **silently never run**, which is the worst
+available outcome for a migration whose whole job is to revoke a privilege.
+Before naming one, `ls supabase/migrations | tail -1` against the SHARED
+checkout, not your own branch, and check again immediately before pushing.
+Renumbering is cheap; a migration everyone believes ran is not.
+
 **Claim your scope in `docs/ROADMAP.md` before you start, in a section of your
 own, and commit that immediately.** An uncommitted roadmap edit is precisely
 what the other session overwrites. Append a new numbered section rather than
