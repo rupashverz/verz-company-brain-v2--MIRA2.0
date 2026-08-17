@@ -1,4 +1,9 @@
 import Link from "next/link";
+import { ThumbsUp, ThumbsDown } from "lucide-react";
+import { PageHeader, SectionHeader, EmptyState } from "@/components/ui/section";
+import { Stat, StatRow } from "@/components/ui/stat";
+import { Badge } from "@/components/ui/badge";
+import { TableWrap, Table, THead, TBody, TR, TH, TD } from "@/components/ui/table";
 import { supabaseService } from "@/lib/supabase";
 import { requireAdmin } from "@/lib/admin/guard";
 
@@ -101,174 +106,195 @@ export default async function QualityPage() {
     t.ms.push(r.duration_ms ?? 0);
   }
 
-  const h2: React.CSSProperties = { fontSize: 16, marginTop: 40, marginBottom: 6 };
-  const sub: React.CSSProperties = { color: "#666", fontSize: 13, marginTop: 0, maxWidth: 760, lineHeight: 1.6 };
-  const cell: React.CSSProperties = { padding: "8px 12px", borderTop: "1px solid #eee", fontSize: 13, verticalAlign: "top" };
-
   return (
     <>
-      <h1 style={{ fontSize: 24, marginBottom: 4 }}>Answer quality</h1>
-      <p style={sub}>
-        Last 30 days. Everything else in this console measures the machine — latency, tokens, cost,
-        which model. All of that can look perfect while the answers are wrong. This page is the two
-        signals that say whether MIRA is actually useful.
-      </p>
+      <PageHeader
+        title="Answer quality"
+        description="Last 30 days. Everything else in this console measures the machine: latency, tokens, cost, which model. All of that can look perfect while the answers are wrong. This page is the two signals that say whether MIRA is actually useful."
+      />
 
       {/* ---- Ratings ---- */}
-      <h2 style={h2}>What people said</h2>
-      <p style={sub}>
-        A rating comes from the person who asked — 👍/👎 in the web chat, or a bare
-        &ldquo;wrong&rdquo;/&ldquo;thanks&rdquo; reply in Lark.{" "}
-        <strong>Unrated is not neutral.</strong> Most answers are never rated, so the figure that
-        matters is how many were rated at all, not the ratio between them.
-      </p>
-      <p style={{ fontSize: 14, marginTop: 12 }}>
-        <strong>{helpful + unhelpful}</strong> of <strong>{total}</strong> answers rated
-        {total > 0 && (
-          <span style={{ color: "#888" }}> ({(((helpful + unhelpful) / total) * 100).toFixed(0)}%)</span>
-        )}{" "}
-        · <span style={{ color: "#0a7" }}>{helpful} helpful</span> ·{" "}
-        <span style={{ color: "#b00" }}>{unhelpful} unhelpful</span>
-      </p>
+      <SectionHeader
+        title="What people said"
+        description="A rating comes from the person who asked — 👍/👎 in the web chat, or a bare “wrong”/“thanks” reply in Lark. Unrated is not neutral: most answers are never rated, so the figure that matters is how many were rated at all, not the ratio between them."
+        className="mt-0"
+      />
+      <StatRow>
+        <Stat
+          value={helpful + unhelpful}
+          secondary={`/ ${total}`}
+          label="answers rated"
+          note={
+            total > 0
+              ? `${(((helpful + unhelpful) / total) * 100).toFixed(0)}% coverage. The rest said nothing, which is not approval.`
+              : undefined
+          }
+        />
+        <Stat value={helpful} label="helpful" tone={helpful ? "success" : "neutral"} />
+        <Stat value={unhelpful} label="unhelpful" tone={unhelpful ? "danger" : "neutral"} />
+      </StatRow>
 
       {rated && rated.length > 0 ? (
-        <table style={{ borderCollapse: "collapse", marginTop: 12, maxWidth: 1000 }}>
-          <tbody>
-            {rated.map((r) => (
-              <tr key={r.id}>
-                <td style={{ ...cell, paddingLeft: 0, whiteSpace: "nowrap", color: "#888" }}>
-                  {r.created_at.slice(0, 16).replace("T", " ")}
-                </td>
-                <td style={{ ...cell, whiteSpace: "nowrap" }}>
-                  <span style={{ color: r.rating === 1 ? "#0a7" : "#b00", fontWeight: 600 }}>
-                    {r.rating === 1 ? "helpful" : "UNHELPFUL"}
-                  </span>
-                </td>
-                <td style={{ ...cell, color: "#666", whiteSpace: "nowrap" }}>
-                  {nameById[r.requested_by_employee_id ?? ""] ?? "—"}
-                </td>
-                <td style={cell}>
-                  <div style={{ color: "#111" }}>{r.question}</div>
-                  {r.rating_note && (
-                    <div style={{ color: "#b00", marginTop: 4 }}>&ldquo;{r.rating_note}&rdquo;</div>
-                  )}
-                  {r.rating === -1 && (
-                    <div style={{ color: "#888", marginTop: 4, fontSize: 12 }}>
-                      {(r.answer ?? "").replace(/\s+/g, " ").slice(0, 220)}…
-                    </div>
-                  )}
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
+        <TableWrap className="mt-4 max-w-5xl">
+          <Table>
+            <TBody>
+              {rated.map((r) => (
+                <TR key={r.id}>
+                  <TD className="whitespace-nowrap text-xs text-muted-foreground tabular">
+                    {r.created_at.slice(0, 16).replace("T", " ")}
+                  </TD>
+                  <TD className="whitespace-nowrap">
+                    {/* The verdict carries an icon and a word. It used to be
+                        colour plus SHOUTING — "UNHELPFUL" in caps — which is
+                        the same information twice for sighted readers and none
+                        of it for anyone else. */}
+                    {r.rating === 1 ? (
+                      <Badge tone="success" dot={false}>
+                        <ThumbsUp className="size-3" /> helpful
+                      </Badge>
+                    ) : (
+                      <Badge tone="danger" dot={false}>
+                        <ThumbsDown className="size-3" /> unhelpful
+                      </Badge>
+                    )}
+                  </TD>
+                  <TD className="whitespace-nowrap text-xs text-muted-foreground">
+                    {nameById[r.requested_by_employee_id ?? ""] ?? "—"}
+                  </TD>
+                  <TD>
+                    <div>{r.question}</div>
+                    {r.rating_note && (
+                      <div className="mt-1 text-danger">&ldquo;{r.rating_note}&rdquo;</div>
+                    )}
+                    {r.rating === -1 && (
+                      <div className="mt-1 text-xs text-muted-foreground">
+                        {(r.answer ?? "").replace(/\s+/g, " ").slice(0, 220)}…
+                      </div>
+                    )}
+                  </TD>
+                </TR>
+              ))}
+            </TBody>
+          </Table>
+        </TableWrap>
       ) : (
-        <p style={{ ...sub, marginTop: 12 }}>
-          Nothing rated yet. The thumbs are in the web chat and a bare &ldquo;wrong&rdquo; works in Lark;
-          until people use them, the section below is the only quality signal there is — and it is the
-          one that needs nobody to do anything.
-        </p>
+        <EmptyState
+          className="mt-4"
+          title="Nothing rated yet"
+          description="The thumbs are in the web chat and a bare “wrong” works in Lark. Until people use them, the section below is the only quality signal there is — and it is the one that needs nobody to do anything."
+        />
       )}
 
       {/* ---- Dead ends ---- */}
-      <h2 style={h2}>Questions MIRA could not ground</h2>
-      <p style={sub}>
-        Every one of these is a question where <code>search_clients</code> came back with{" "}
-        <strong>nothing</strong>. That is a failure whether or not anyone said so, and it has exactly
-        two causes worth separating: the client is genuinely not in the Brain, or the search is too
-        narrow to find one that is. Read the question and it is usually obvious which.
-      </p>
+      <SectionHeader
+        title="Questions MIRA could not ground"
+        description={
+          <>
+            Every one of these is a question where <code>search_clients</code> came back with{" "}
+            <strong className="text-foreground">nothing</strong>. That is a failure whether or not
+            anyone said so, and it has exactly two causes worth separating: the client is genuinely
+            not in the Brain, or the search is too narrow to find one that is. Read the question and
+            it is usually obvious which.
+          </>
+        }
+      />
       {emptySearches && emptySearches.length > 0 ? (
-        <table style={{ borderCollapse: "collapse", marginTop: 12, maxWidth: 1000 }}>
-          <tbody>
+        <TableWrap className="max-w-5xl">
+          <Table>
+            <TBody>
             {emptySearches.map((e, i) => {
               const c = conversationById[e.conversation_id];
               const query = (e.arguments as { query?: string } | null)?.query ?? "";
               return (
-                <tr key={`${e.conversation_id}-${i}`}>
-                  <td style={{ ...cell, paddingLeft: 0, whiteSpace: "nowrap", color: "#888" }}>
+                <TR key={`${e.conversation_id}-${i}`}>
+                  <TD className="whitespace-nowrap text-xs text-muted-foreground tabular">
                     {e.created_at.slice(0, 16).replace("T", " ")}
-                  </td>
-                  <td style={{ ...cell, fontFamily: "ui-monospace, monospace", color: "#b00" }}>
-                    {query}
-                  </td>
-                  <td style={cell}>
+                  </TD>
+                  <TD className="font-mono text-xs text-danger">{query}</TD>
+                  <TD>
                     {c ? (
                       <>
-                        <div style={{ color: "#111" }}>{c.question}</div>
+                        <div>{c.question}</div>
                         {c.rating === -1 && (
-                          <div style={{ color: "#b00", fontSize: 12, marginTop: 3 }}>rated unhelpful</div>
+                          <div className="mt-0.5 text-xs text-danger">rated unhelpful</div>
                         )}
                       </>
                     ) : (
                       // 0049 keeps traces without a conversation row on purpose:
                       // the answer died before it could be logged.
-                      <span style={{ color: "#b00" }}>
+                      <span className="text-danger">
                         the answer failed before it could be logged — the trace is all there is
                       </span>
                     )}
-                  </td>
-                </tr>
+                  </TD>
+                </TR>
               );
             })}
-          </tbody>
-        </table>
+            </TBody>
+          </Table>
+        </TableWrap>
       ) : (
-        <p style={{ ...sub, marginTop: 12 }}>
-          No dead ends in the last 30 days. Every search found something.
-        </p>
+        <EmptyState
+          tone="success"
+          title="No dead ends in the last 30 days"
+          description="Every search found something."
+        />
       )}
 
       {/* ---- Tool health ---- */}
-      <h2 style={h2}>Tool health</h2>
-      <p style={sub}>
-        How each tool behaved, from the traces. A tool that <em>errors</em> and a tool that returns{" "}
-        <em>nothing</em> look identical from the answer and are completely different problems: one is
-        a bug, the other is a search that needs loosening or a corpus that needs filling.
-      </p>
-      <table style={{ borderCollapse: "collapse", marginTop: 12 }}>
-        <thead>
-          <tr style={{ fontSize: 11, color: "#888", textAlign: "left" }}>
-            <th style={{ padding: "0 12px 6px 0" }}>tool</th>
-            <th style={{ padding: "0 12px 6px" }}>calls</th>
-            <th style={{ padding: "0 12px 6px" }}>errors</th>
-            <th style={{ padding: "0 12px 6px" }}>came back empty</th>
-            <th style={{ padding: "0 12px 6px" }}>median</th>
-          </tr>
-        </thead>
-        <tbody>
-          {[...byTool.entries()]
-            .sort((a, b) => b[1].calls - a[1].calls)
-            .map(([name, t]) => {
-              const ms = t.ms.sort((a, b) => a - b);
-              const median = ms.length ? ms[Math.floor(ms.length / 2)] : 0;
-              return (
-                <tr key={name}>
-                  <td style={{ ...cell, paddingLeft: 0, fontFamily: "ui-monospace, monospace" }}>{name}</td>
-                  <td style={cell}>{t.calls}</td>
-                  <td style={{ ...cell, color: t.errors ? "#b00" : "#888" }}>
-                    {t.errors} {t.calls ? `(${((t.errors / t.calls) * 100).toFixed(0)}%)` : ""}
-                  </td>
-                  <td style={{ ...cell, color: t.empty ? "#c60" : "#888" }}>
-                    {t.empty} {t.calls ? `(${((t.empty / t.calls) * 100).toFixed(0)}%)` : ""}
-                  </td>
-                  <td style={{ ...cell, color: "#888" }}>{median}ms</td>
-                </tr>
-              );
-            })}
-          {byTool.size === 0 && (
+      <SectionHeader
+        title="Tool health"
+        description="How each tool behaved, from the traces. A tool that errors and a tool that returns nothing look identical from the answer and are completely different problems: one is a bug, the other is a search that needs loosening or a corpus that needs filling."
+      />
+      <TableWrap className="max-w-3xl">
+        <Table>
+          <THead>
             <tr>
-              <td style={{ ...cell, paddingLeft: 0, color: "#888" }} colSpan={5}>
-                No tool calls recorded yet.
-              </td>
+              {["Tool", "Calls", "Errors", "Came back empty", "Median"].map((h) => (
+                <TH key={h}>{h}</TH>
+              ))}
             </tr>
-          )}
-        </tbody>
-      </table>
+          </THead>
+          <TBody>
+            {[...byTool.entries()]
+              .sort((a, b) => b[1].calls - a[1].calls)
+              .map(([name, t]) => {
+                const ms = t.ms.sort((a, b) => a - b);
+                const median = ms.length ? ms[Math.floor(ms.length / 2)] : 0;
+                return (
+                  <TR key={name}>
+                    <TD className="font-mono text-xs">{name}</TD>
+                    <TD className="tabular">{t.calls}</TD>
+                    <TD className={t.errors ? "text-danger tabular" : "text-muted-foreground tabular"}>
+                      {t.errors} {t.calls ? `(${((t.errors / t.calls) * 100).toFixed(0)}%)` : ""}
+                    </TD>
+                    <TD
+                      className={
+                        t.empty ? "text-warning-foreground tabular" : "text-muted-foreground tabular"
+                      }
+                    >
+                      {t.empty} {t.calls ? `(${((t.empty / t.calls) * 100).toFixed(0)}%)` : ""}
+                    </TD>
+                    <TD className="text-muted-foreground tabular">{median}ms</TD>
+                  </TR>
+                );
+              })}
+            {byTool.size === 0 && (
+              <tr>
+                <TD colSpan={5} className="py-6 text-center text-muted-foreground">
+                  No tool calls recorded yet.
+                </TD>
+              </tr>
+            )}
+          </TBody>
+        </Table>
+      </TableWrap>
 
-      <p style={{ marginTop: 36, fontSize: 12, color: "#888" }}>
+      <p className="mt-8 text-xs text-muted-foreground">
         Traces are summaries, never payloads — see migration 0049 for why.{" "}
-        <Link href="/admin/platform">Back to Platform</Link>
+        <Link href="/admin/platform" className="text-brand hover:underline">
+          Back to Platform
+        </Link>
       </p>
     </>
   );

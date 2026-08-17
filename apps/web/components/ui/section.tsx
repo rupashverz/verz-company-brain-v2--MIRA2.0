@@ -67,17 +67,20 @@ export function EmptyState({
   title,
   description,
   tone = "neutral",
+  className,
 }: {
   icon?: React.ReactNode;
   title: React.ReactNode;
   description?: React.ReactNode;
   tone?: "neutral" | "success";
+  className?: string;
 }) {
   return (
     <div
       className={cn(
         "flex items-start gap-3 rounded-lg border border-dashed p-4",
-        tone === "success" ? "border-success/30 bg-success-muted/40" : "border-border bg-muted/40"
+        tone === "success" ? "border-success/30 bg-success-muted/40" : "border-border bg-muted/40",
+        className
       )}
     >
       {icon && (
