@@ -65,6 +65,24 @@ export function summariseToolResult(
       };
     }
 
+    // find_client returns EITHER a candidate list or one full 360, so the
+    // summary has to say which. A trace reading "1 match" when the record was
+    // actually loaded, or vice versa, would hide the exact thing this tool
+    // exists to change: whether the answer took one round trip or two.
+    case "find_client": {
+      const matches = Array.isArray(r.matches) ? r.matches.length : null;
+      if (matches !== null) {
+        return {
+          ok: true,
+          rows: matches,
+          summary: matches === 0 ? "no client matched" : `${matches} candidates, none loaded`,
+        };
+      }
+      const loaded = summariseToolResult("client_360", result);
+      const matched = r.matched as { name?: string } | undefined;
+      return { ...loaded, summary: `resolved "${matched?.name ?? "?"}" and loaded: ${loaded.summary}` };
+    }
+
     case "client_360": {
       // Field names verified against lib/brain/client360.ts, not guessed.
       // The first version of this read `r.tickets` and `summary.client_name`,

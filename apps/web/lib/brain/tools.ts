@@ -34,6 +34,22 @@ export const brainTools: LlmToolDef[] = [
     },
   },
   {
+    name: "find_client",
+    description:
+      "PREFER THIS when a question names one client and you want their records. Searches exactly as search_clients does — company name, contact name, domain/URL in any format, project name, email, colleague's email, and any spelling of a name whether or not it has spaces, capitals or punctuation — and when the search resolves to a single client it returns that client's FULL record in the same call: contacts, websites, maintenance contracts with service-credit hours and credit_type, domain/hosting/SSL/CDN lines and recent tickets, starting with the same `summary` client_360 returns. If the search matches several clients it returns the list instead, and you should pick the right id and call client_360. Use search_clients directly only when you want the candidate list without loading anyone, e.g. 'how many clients have Group in the name'.",
+    parameters: {
+      type: "object",
+      properties: {
+        query: {
+          type: "string",
+          description:
+            "Company name, contact name, domain/URL in any format, project name, or email address. Spacing, capitals and punctuation do not matter.",
+        },
+      },
+      required: ["query"],
+    },
+  },
+  {
     name: "client_360",
     description:
       "Get everything Verz knows about one client: contacts, websites, maintenance contracts (each with service-credit hours and a credit_type of 'paid' or 'free'), domain/hosting/SSL/CDN lines and recent tickets. Starts with a `summary` giving the company name(s), the primary contact with email and phone, how many maintenance contracts are active vs expired, WHICH contract is current and when it ends, and the next service expiry date. Every maintenance contract also carries contract_status (active/expired/not started) and days_until_end — always state which are expired and which is live, with its date, rather than listing bare periods. Use the client id from search_clients.",
@@ -476,6 +492,46 @@ export async function executeBrainTool(
         : undefined;
 
       return note ? { matches, note } : { matches };
+    }
+
+    // ---- Search and load in ONE round trip -------------------------------
+    //
+    // Measured 2026-08-17: the database is 4% of a question's 30 seconds and
+    // the model is the other 96%, spread across sequential round trips. Almost
+    // every "tell me about client X" question ran search_clients and then
+    // client_360 in a fixed order, so making the model ASK TWICE cost a whole
+    // round trip — about 7 seconds — to learn something we already knew it
+    // would want. It also cost a second full resend of the conversation, so
+    // this is cheaper as well as faster.
+    //
+    // ONLY AUTO-LOADS ON A SINGLE MATCH, deliberately. With several candidates,
+    // loading the first would be picking a client on the model's behalf on the
+    // strength of match order — and this system's whole history of pain is
+    // things quietly deciding which company a record belongs to. Several
+    // matches returns the list, exactly as before, and costs nothing extra.
+    //
+    // search_clients stays exported and usable: "how many clients have Group in
+    // the name" wants candidates, not forty full records.
+    case "find_client": {
+      const query = String(args.query ?? "").trim();
+      if (!query) return { matches: [], note: "query is required" };
+
+      const search = (await executeBrainTool(supabase, "search_clients", { query }, capabilities)) as {
+        matches?: Array<{ id: string; name: string; status: string; matched_via: string[] }>;
+      };
+      const matches = search.matches ?? [];
+
+      if (matches.length === 0) return { matches: [] };
+      if (matches.length > 1) {
+        return {
+          matches,
+          note: `${matches.length} clients match "${query}". Pick the right id and call client_360 — no record was loaded because choosing between them is yours to do, not mine.`,
+        };
+      }
+
+      const record = await executeBrainTool(supabase, "client_360", { clientId: matches[0].id }, capabilities);
+      if ((record as { error?: string }).error) return { matched: matches[0], ...(record as object) };
+      return { matched: matches[0], ...(record as object) };
     }
 
     case "client_360": {
