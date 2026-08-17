@@ -2,7 +2,6 @@ import { NextRequest, NextResponse } from "next/server";
 import { waitUntil } from "@vercel/functions";
 import { supabaseService } from "@/lib/supabase";
 import {
-  reactToMessage,
   replyToMessage,
   sendMessage,
   getLarkUser,
@@ -522,21 +521,19 @@ export async function POST(req: NextRequest) {
       // bot that is broken or was never listening. Someone waiting on silence
       // asks again, or gives up and stops using it.
       //
-      // A reaction is the quieter signal — it attaches to the message they
-      // already sent rather than adding a line to the chat — but it needs
-      // `im:message.reaction`, a scope granted separately from sending. So:
-      // try the reaction, and fall back to a short in-thread note when it is
-      // unavailable. Whoever grants that scope later gets the nicer behaviour
-      // with no code change; whoever does not still gets an acknowledgement.
+      // THIS WAS AN EMOJI REACTION UNTIL 2026-08-17, and Rupash replaced it
+      // with this exact wording after seeing it in a real chat. The reasoning
+      // for the reaction was that it is quieter — it attaches to the message
+      // instead of adding a line — but Lark reactions come from a fixed
+      // vocabulary, so "OnIt" rendered as an emoji that says nothing about who
+      // reacted or why. In a busy group, an unexplained emoji is not a quieter
+      // acknowledgement; it is an ambiguous one. A named line is unmistakable.
       //
-      // Best-effort throughout. Failing to say "on it" must never stop the
-      // actual answer — that would trade a cosmetic problem for a real one.
+      // Best-effort. Failing to say "on it" must never stop the actual answer —
+      // that would trade a cosmetic problem for a real one.
       if (messageId) {
         try {
-          const reacted = await reactToMessage(messageId, "OnIt");
-          if (!reacted) {
-            await replyToMessage(messageId, "👀 Got it — looking that up now.", inThread);
-          }
+          await replyToMessage(messageId, "🔎 MIRA is on it...", inThread);
         } catch (ackErr) {
           console.error("[lark/webhook] could not acknowledge receipt", ackErr);
         }

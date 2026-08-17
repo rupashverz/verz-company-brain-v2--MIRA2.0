@@ -308,6 +308,14 @@ export async function replyToMessage(
  *
  * emoji_type comes from Lark's fixed vocabulary, not arbitrary unicode.
  */
+/*
+ * NOT CURRENTLY CALLED. The Lark webhook used this to acknowledge a question
+ * until 2026-08-17, when Rupash replaced it with a named line ("🔎 MIRA is on
+ * it...") after seeing it in a real chat: Lark reactions come from a fixed
+ * vocabulary, so the emoji said nothing about who reacted or why. Kept because
+ * the helper is correct and the scope-detection below is the awkward part to
+ * rewrite — but do not re-wire it into the acknowledgement path without asking.
+ */
 export async function reactToMessage(messageId: string, emojiType: string): Promise<boolean> {
   try {
     await larkPost(`/open-apis/im/v1/messages/${messageId}/reactions`, {
