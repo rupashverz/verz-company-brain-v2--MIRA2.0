@@ -55,6 +55,36 @@ If you are the session on `main`, leave `app/admin/**`, `app/api/admin/**`,
 `middleware.ts`, `app/auth/callback/route.ts` and `next.config.js` alone, or say
 so in §2.10 first.
 
+## THE ADMIN CONSOLE HAS A DESIGN SYSTEM NOW — use it (2026-08-17)
+
+Tailwind plus shadcn-style primitives in `apps/web/components/ui`, on the **real
+Verz palette** (orange `F27835`, teal `13A99B`, charcoal `3A3838`), Poppins for
+headings and Inter for anything dense. Dark mode is defined, not retrofitted.
+
+**Build screens out of `Panel`, `Stat`, `Badge`, `Button`, the `Table` set,
+`PageHeader`/`SectionHeader` and `EmptyState`. Do not write an inline style.**
+`grep -r '#[0-9a-fA-F]\{3,6\}' app/admin` should stay at zero hits: one stray
+`#666` is invisible in light mode and wrong in dark.
+
+Three things learned building it, all of which cost a round trip:
+
+- **A converted component is not a converted page.** The console was rebuilt
+  screen by screen and still looked like the old one, because the COMPOSITION
+  was untouched: heading, bare grid, heading, bare table, all floating on the
+  page background. Content belongs in `Panel`s. Measured: 2 of 7 blocks on a
+  page had any container.
+- **Density is a feature of a data table.** A People row was 111px. The fix that
+  worked was not the cell that looked tall (identity, 40px) but the one that
+  was (capabilities, 122px of seven wrapping chips). **Measure the cells, not
+  the row.** Target 44–56px.
+- **The explanation goes behind an info icon, not above the table.** The
+  sentences in this console are worth keeping and are not worth three lines of
+  grey prose before any content. `Panel`'s `description` prop is a tooltip.
+
+`npm run eval:admin-auth` covers every page and route by reading the directory,
+so a new screen is checked because it exists. Run `npm run build`, never
+`tsc --noEmit`.
+
 ## What this project is
 
 The Verz AI Transformation programme: a shared **Company Brain** data/AI

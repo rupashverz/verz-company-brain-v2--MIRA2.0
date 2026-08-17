@@ -804,6 +804,150 @@ and the rest gets cheap.
   messaging already works for backup results, so this is a sender and a
   schedule. A dashboard only helps the person who remembers to open it
 
+### 2.10.7 Composition, not just tokens — ✅ *2026-08-17, and it took two goes*
+
+*"Menu seems using tailwind nice UX/UI but the right side (pages on right) still
+seems like using previous layouts which doesn't seem nice."*
+
+He was right, and the reason is worth keeping: **the console had been converted
+component by component and its COMPOSITION was untouched**. New fonts and
+tokens, same document. Measured on production rather than argued about:
+
+| | before | after |
+|---|---|---|
+| People row height | **111px** | **57px** |
+| People page height | 3,218px | 1,912px |
+| Overview blocks inside any container | **2 of 7** | 4 of 4 |
+
+- **Panels.** Content sits in bordered surfaces with headers instead of floating
+  on the page background. A heading, a bare grid, another heading, a bare table
+  is the shape of a document; edges are what say where one thing stops.
+- **The prose went behind an info icon** in the panel header. The sentences in
+  this console are unusually good and worth keeping, and three lines of grey
+  text above every table is what pushed the content below the fold. One hover,
+  nought pixels.
+- **The toolbar moved inside the panel header**, so filters belong to the table
+  they filter.
+- **`PageHeader` became a bar** with a rule and a two-line clamp.
+
+**THE FIRST ATTEMPT MADE IT WORSE, and only measuring caught it.** Compressing
+the identity cell took the row from 111px to **139px**. Measuring the cells
+found why: the capabilities column was **122px of the 139px row**, seven
+word-chips wrapping four deep, while the cell just "fixed" was 40px. *The tall
+thing was never the thing that looked tall.* Seven squares on one line is 24px,
+and across twenty-five rows reads better than the words did, because the same
+seven positions every row make an unusual set a pattern rather than a paragraph.
+Each square keeps a tooltip and a screen-reader label; the mobile card keeps the
+full labels where there is room.
+
+---
+
+## 2.11 Enterprise-grade sweep — ⬜ *Rupash's brief for 2026-08-18*
+
+*"tomorrow I need you to really check all the backend pages and ensure it has
+the enterprise grade look and functions like tool bar, searches, filters add,
+edit and delete. detail pages etc etc on all the pages. enterprise grade have
+lot of good things."*
+
+### 2.11.1 Where every page actually stands — audited 2026-08-17
+
+Read off the source, not remembered. `✓` present, blank missing.
+
+| Screen | Panel | Search | Filter | Sort | Page | Add | Edit | Delete | Detail |
+|---|---|---|---|---|---|---|---|---|---|
+| Overview | ✓ | | | | | | | | |
+| Assistants | | | | | | ✓ | | | ✓ `[key]` |
+| People | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | inline | | |
+| Roles | | | | | | ✓ | inline | ✓ | |
+| Knowledge | | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | |
+| Models | | | ✓ | | | ✓ | inline | | |
+| Connections | | | | | | | | | |
+| Site health | | ✓ | | | ✓ | | | | |
+| Backups & export | | | | | | | | | |
+| Questions | | ✓ | | | ✓ | | | | |
+| Refusals | | | | | ✓ | | | | |
+| Answer quality | | | | | | | | | |
+| Audit log | | | ✓ | | own pager | | | | ✓ history |
+
+**What that table says.** Panels reached 2 of 13. Search reached 4, sorting 2.
+Nine screens have no toolbar at all. Every edit in the console is inline in a
+row, so there is no place to put a field that does not fit in a cell, and
+nothing has an undo. Only two screens have a detail page, and neither is for a
+CLIENT, which is the record this whole system is about.
+
+### 2.11.2 Per-page, what to add — ⬜
+
+- 2.11.2.1 ⬜ **Panel + toolbar on the remaining eleven.** Mechanical now the
+  primitive exists. Do this first: it is what makes the console look like one
+  product rather than two.
+- 2.11.2.2 ⬜ **Search on every list**, server-side where the table grows:
+  Assistants, Roles, Models, Connections, Refusals, Audit. Site health and
+  Questions already search; Refusals and Audit are the two where an
+  investigation starts with "find the one where…"
+- 2.11.2.3 ⬜ **Sortable columns** wherever there are genuine columns. Missing on
+  Models, Site health, Questions, Refusals, Audit
+- 2.11.2.4 ⬜ **Filters that match how each list is actually read**: site health
+  by finding type, questions by channel and rating, audit by date range,
+  knowledge by type and source, models by tier
+- 2.11.2.5 ⬜ **Column visibility and a density toggle** on the wide tables
+  (People, Models, Audit)
+- 2.11.2.6 ⬜ **Row actions in one place** — a consistent trailing actions cell
+  or overflow menu, rather than a Block button here and a bare "forget" link
+  there
+- 2.11.2.7 ⬜ **Bulk actions beyond People.** Knowledge (retag, delete),
+  Site health (acknowledge many), Questions (mark reviewed)
+- 2.11.2.8 ⬜ **Per-list export** of the current filtered view, using the audited
+  export endpoint rather than a second path out of the database
+
+### 2.11.3 Detail pages — ⬜
+
+The console can list almost everything and open almost nothing.
+
+- 2.11.3.1 ⬜ **Person detail** `/admin/people/[id]`: their questions, refusals,
+  resolved capabilities with WHERE each came from, email aliases, activity, the
+  audit history already at `/admin/platform/history`. Closes 2.2.9
+- 2.11.3.2 ⬜ **Client detail** `/admin/clients/[id]`, the missing one. Every
+  screen here is about the machine; the actual subject of the database has no
+  page. `client360.ts` already assembles exactly this for MIRA, so the data
+  layer exists and only the screen does not
+- 2.11.3.3 ⬜ **Question detail**: the answer, the tool trace from `tool_calls`,
+  the model, the cost, the rating and its note. The trace is recorded and today
+  is only readable through `npm run trace`
+- 2.11.3.4 ⬜ **Knowledge document detail** with its version history
+- 2.11.3.5 ⬜ **Connection detail**: run history, last summary, credential state,
+  and the button to run it
+
+### 2.11.4 The interaction layer every one of those needs — ⬜
+
+Doing 2.11.2 and 2.11.3 without these produces more screens with the same rough
+edges.
+
+- 2.11.4.1 ⬜ **Dialog** — real modals for add and confirm, replacing the three
+  remaining `window.prompt`/`confirm` calls
+- 2.11.4.2 ⬜ **Toast + undo**, replacing `setError` plus a full page refresh
+  after every action
+- 2.11.4.3 ⬜ **Typed confirmation with blast radius** on destructive actions
+  ("this role is held by 41 people"). Roles already computes the number and puts
+  it in an error message after the fact
+- 2.11.4.4 ⬜ **Soft delete and restore.** Knowledge delete is a hard `DELETE`
+- 2.11.4.5 ⬜ **`loading.tsx` and `error.tsx`** — there are none in the app, so a
+  failed query shows Next's generic error page and a slow one shows nothing
+- 2.11.4.6 ⬜ **Skeletons** on the server-rendered lists
+- 2.11.4.7 ⬜ **Breadcrumbs** once detail pages exist
+- 2.11.4.8 ⬜ **Global search** (⌘K) across people, clients, documents and
+  assistants
+- 2.11.4.9 ⬜ **Saved views**: the list state is already in the URL on most
+  screens, so "my filter" is a bookmark away from being a feature
+
+### 2.11.5 Order — ⬜
+
+1. Panels and toolbars everywhere (2.11.2.1). One product, one afternoon.
+2. Dialog, Toast and undo (2.11.4.1-3), because every later action needs them.
+3. Search, sort and filters per list (2.11.2.2-4).
+4. Client and person detail (2.11.3.1-2), the two that change what the console
+   is FOR rather than how it looks.
+5. The rest.
+
 ---
 
 ## 3. Infrastructure — ⛔ Monday
