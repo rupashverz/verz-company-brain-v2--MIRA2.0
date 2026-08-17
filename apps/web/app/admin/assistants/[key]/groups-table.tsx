@@ -2,6 +2,11 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
+import { AlertTriangle } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { Badge } from "@/components/ui/badge";
+import { EmptyState } from "@/components/ui/section";
+import { TableWrap, Table, THead, TBody, TR, TH, TD } from "@/components/ui/table";
 
 interface Chat {
   chat_id: string;
@@ -62,105 +67,99 @@ export function GroupsTable({
   }
 
   if (!chats.length) {
-    return (
-      <p style={{ color: "#999", fontSize: 13, marginTop: 14 }}>
-        {assistantName} isn&apos;t in any group chats yet.
-      </p>
-    );
+    return <EmptyState title={`${assistantName} isn’t in any group chats yet`} />;
   }
-
-  const cell: React.CSSProperties = { padding: "9px 12px", borderTop: "1px solid #eee", fontSize: 13 };
 
   return (
     <>
-      {error && <div style={{ color: "#b00", fontSize: 13, margin: "10px 0" }}>{error}</div>}
-      <table style={{ borderCollapse: "collapse", marginTop: 12, width: "100%", maxWidth: 900 }}>
-        <thead>
-          <tr>
-            {["Group", "Status", "Added by", "Messages", "", ""].map((h, i) => (
-              <th
-                key={i}
-                style={{ textAlign: "left", padding: "6px 12px", fontSize: 12, color: "#666", fontWeight: 500 }}
-              >
-                {h}
-              </th>
-            ))}
-          </tr>
-        </thead>
-        <tbody>
-          {chats.map((c) => (
-            <tr key={c.chat_id}>
-              <td style={{ ...cell, paddingLeft: 0 }}>
-                <strong>{c.name ?? "(unnamed group)"}</strong>
-                <div
-                  style={{ color: "#aaa", fontSize: 11, fontFamily: "ui-monospace, monospace" }}
-                  title={c.chat_id}
-                >
-                  {c.chat_id.slice(0, 22)}…
-                </div>
-                {c.note && (
-                  <div style={{ color: "#888", fontSize: 11, marginTop: 3, maxWidth: 340, lineHeight: 1.5 }}>
-                    {c.note}
-                  </div>
-                )}
-              </td>
-              <td style={{ ...cell, color: c.status === "approved" ? "#0a7" : "#b00" }}>{c.status}</td>
-              <td style={{ ...cell, color: "#666" }}>
-                {c.added_by_name ?? (
-                  <span title={c.added_by_open_id ?? ""} style={{ color: "#999" }}>
-                    {c.added_by_open_id ? "not in the directory" : "—"}
-                  </span>
-                )}
-                <div style={{ color: "#aaa", fontSize: 11 }}>{c.added_at.slice(0, 10)}</div>
-              </td>
-              <td style={{ ...cell, color: "#666" }}>
-                {c.message_count}
-                {c.last_message_at && (
-                  <div style={{ color: "#aaa", fontSize: 11 }}>
-                    last {c.last_message_at.slice(0, 10)}
-                  </div>
-                )}
-              </td>
-              <td style={cell}>
-                <button
-                  disabled={busy === c.chat_id}
-                  onClick={() => send(c.status === "approved" ? "block_chat" : "approve_chat", c.chat_id)}
-                  title={
-                    c.status === "approved"
-                      ? `Stop ${assistantName} answering here. It stays in the chat but refuses every question.`
-                      : `Allow ${assistantName} here. If it already left, add it back after approving.`
-                  }
-                  style={{
-                    fontSize: 12,
-                    padding: "4px 12px",
-                    borderRadius: 4,
-                    border: "1px solid #ddd",
-                    background: c.status === "approved" ? "#fff" : "#111",
-                    color: c.status === "approved" ? "#b00" : "#fff",
-                    cursor: "pointer",
-                  }}
-                >
-                  {busy === c.chat_id ? "…" : c.status === "approved" ? "Block" : "Approve"}
-                </button>
-              </td>
-              <td style={cell}>
-                <button
-                  disabled={busy === c.chat_id}
-                  onClick={() => send("forget_chat", c.chat_id)}
-                  title="Remove the row entirely. The group is refused again, as an unknown group always is."
-                  style={{ border: "none", background: "none", color: "#aaa", cursor: "pointer", fontSize: 12 }}
-                >
-                  forget
-                </button>
-              </td>
+      {error && (
+        <div
+          role="alert"
+          className="mb-3 flex items-start gap-2 rounded-lg border border-danger/30 bg-danger-muted px-3 py-2 text-[13px] text-danger"
+        >
+          <AlertTriangle className="mt-0.5 size-4 shrink-0" />
+          <span>{error}</span>
+        </div>
+      )}
+      <TableWrap className="max-w-4xl">
+        <Table>
+          <THead>
+            <tr>
+              {["Group", "Status", "Added by", "Messages", "", ""].map((h, i) => (
+                <TH key={i}>{h}</TH>
+              ))}
             </tr>
-          ))}
-        </tbody>
-      </table>
-      <p style={{ fontSize: 12, color: "#888", marginTop: 12, maxWidth: 720, lineHeight: 1.6 }}>
-        Approving a group that {assistantName} already left does not put it back — Lark has no way for a
-        bot to add itself. Approve it here, then add {assistantName} to the chat again; the second add
-        sticks, whoever does it.
+          </THead>
+          <TBody>
+            {chats.map((c) => (
+              <TR key={c.chat_id}>
+                <TD>
+                  <div className="font-medium">{c.name ?? "(unnamed group)"}</div>
+                  <div className="font-mono text-[11px] text-muted-foreground/70" title={c.chat_id}>
+                    {c.chat_id.slice(0, 22)}…
+                  </div>
+                  {c.note && (
+                    <p className="mt-1 max-w-[340px] text-[11px] leading-relaxed text-muted-foreground">
+                      {c.note}
+                    </p>
+                  )}
+                </TD>
+                <TD>
+                  <Badge tone={c.status === "approved" ? "success" : "danger"}>{c.status}</Badge>
+                </TD>
+                <TD className="text-muted-foreground">
+                  {c.added_by_name ?? (
+                    <span title={c.added_by_open_id ?? ""} className="text-muted-foreground/70">
+                      {c.added_by_open_id ? "not in the directory" : "—"}
+                    </span>
+                  )}
+                  <div className="text-[11px] text-muted-foreground/70">{c.added_at.slice(0, 10)}</div>
+                </TD>
+                <TD className="text-muted-foreground">
+                  <span className="tabular">{c.message_count}</span>
+                  {c.last_message_at && (
+                    <div className="text-[11px] text-muted-foreground/70">
+                      last {c.last_message_at.slice(0, 10)}
+                    </div>
+                  )}
+                </TD>
+                <TD>
+                  <Button
+                    size="sm"
+                    variant={c.status === "approved" ? "outline" : "default"}
+                    disabled={busy === c.chat_id}
+                    onClick={() => send(c.status === "approved" ? "block_chat" : "approve_chat", c.chat_id)}
+                    title={
+                      c.status === "approved"
+                        ? `Stop ${assistantName} answering here. It stays in the chat but refuses every question.`
+                        : `Allow ${assistantName} here. If it already left, add it back after approving.`
+                    }
+                    className={c.status === "approved" ? "text-danger" : undefined}
+                  >
+                    {busy === c.chat_id ? "…" : c.status === "approved" ? "Block" : "Approve"}
+                  </Button>
+                </TD>
+                <TD>
+                  <Button
+                    size="sm"
+                    variant="ghost"
+                    disabled={busy === c.chat_id}
+                    onClick={() => send("forget_chat", c.chat_id)}
+                    title="Remove the row entirely. The group is refused again, as an unknown group always is."
+                    className="text-muted-foreground"
+                  >
+                    Forget
+                  </Button>
+                </TD>
+              </TR>
+            ))}
+          </TBody>
+        </Table>
+      </TableWrap>
+      <p className="mt-3 max-w-3xl text-xs leading-relaxed text-muted-foreground">
+        Approving a group that {assistantName} already left does not put it back — Lark has no way for
+        a bot to add itself. Approve it here, then add {assistantName} to the chat again; the second
+        add sticks, whoever does it.
       </p>
     </>
   );
