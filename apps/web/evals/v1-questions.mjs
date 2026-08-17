@@ -116,8 +116,36 @@ async function main() {
   const questions = buildEvalQuestions(fixtureDates);
   const results = [];
 
-  for (const q of questions) {
-    process.stdout.write(`Q${q.id}: ${q.question}\n`);
+  // ---- ONE RUN IS A COIN TOSS, NOT A VERDICT ----------------------------
+  //
+  // Benchmarking the same two questions on 2026-08-17 measured 20,990ms to
+  // 51,006ms — a 2.4x spread on identical input. Answers vary the same way, and
+  // this suite ran each question exactly once. That is not a gate; it is a
+  // sample. It nearly cost a working tool: find_client was gated on a single
+  // 8/9, and the failure turned out to be a broken assertion rather than a
+  // regression. A flaky pass is the same coin landing the other way.
+  //
+  // DEFAULT IS ESCALATE-ON-DOUBT rather than blanket repeats. A clean pass is
+  // taken at face value and costs one call; a FAILURE is re-run and decided by
+  // majority. That kills the demonstrated problem — false failures reverting
+  // good work — while keeping the common case at nine calls instead of
+  // twenty-seven, because a gate that takes fifteen minutes is a gate people
+  // stop running.
+  //
+  // It is deliberately asymmetric and that is worth being honest about: it
+  // catches false failures, not false passes. `--repeats N` forces N runs on
+  // every question for when the stronger guarantee is wanted, e.g. before
+  // trusting a new model. The header says which mode ran, because "9/9" means
+  // different things under each.
+  const forcedRepeats = Number(flag("repeats") ?? 0);
+  const maxAttempts = forcedRepeats > 0 ? forcedRepeats : 3;
+  console.log(
+    forcedRepeats > 0
+      ? `Repeats: ${forcedRepeats} runs on every question, majority verdict.`
+      : `Repeats: 1 run per question, escalating to ${maxAttempts} and a majority verdict on failure.`
+  );
+
+  const askOnce = async (q) => {
     const startedAt = Date.now();
     let answer = "";
     let error = null;
@@ -143,10 +171,52 @@ async function main() {
     } catch (e) {
       error = e instanceof Error ? e.message : String(e);
     }
-    const latencyMs = Date.now() - startedAt;
-    const passed = !error && q.check(answer);
-    results.push({ id: q.id, question: q.question, why: q.why, passed, answer, error, latencyMs });
-    console.log(`  ${passed ? "PASS" : "FAIL"} (${latencyMs}ms)${error ? ` — ERROR: ${error}` : ""}`);
+    return { answer, error, latencyMs: Date.now() - startedAt, passed: !error && q.check(answer) };
+  };
+
+  for (const q of questions) {
+    process.stdout.write(`Q${q.id}: ${q.question}\n`);
+
+    const attempts = [];
+    for (let n = 1; n <= maxAttempts; n++) {
+      attempts.push(await askOnce(q));
+      // Stop early only in escalate mode, and only on a clean first pass.
+      if (forcedRepeats === 0 && attempts[0].passed) break;
+      if (attempts.length > 1) {
+        const last = attempts[attempts.length - 1];
+        console.log(`    run ${attempts.length}: ${last.passed ? "PASS" : "FAIL"} (${last.latencyMs}ms)`);
+      }
+    }
+
+    const passes = attempts.filter((a) => a.passed).length;
+    const passed = passes > attempts.length / 2;
+    // Report the FAILING attempt's output when the verdict is a fail, so
+    // "expected / got" below shows what actually went wrong rather than a run
+    // that happened to succeed.
+    const representative = attempts.find((a) => a.passed === passed) ?? attempts[0];
+    const latencyMs = Math.round(attempts.reduce((s, a) => s + a.latencyMs, 0) / attempts.length);
+    const answer = representative.answer;
+    const error = representative.error;
+
+    results.push({
+      id: q.id,
+      question: q.question,
+      why: q.why,
+      passed,
+      answer,
+      error,
+      latencyMs,
+      attempts: attempts.length,
+      passes,
+    });
+
+    const split = attempts.length > 1 ? ` [${passes}/${attempts.length} runs]` : "";
+    console.log(`  ${passed ? "PASS" : "FAIL"} (${latencyMs}ms)${split}${error ? ` — ERROR: ${error}` : ""}`);
+    // A verdict that was not unanimous is information, not a clean tick. Hiding
+    // it would defeat the point of repeating at all.
+    if (attempts.length > 1 && passes !== 0 && passes !== attempts.length) {
+      console.log(`  ! FLAKY — this question does not answer consistently, treat the verdict as weak`);
+    }
     if (!passed && !error) {
       console.log(`  expected: ${q.why}`);
       console.log(`  got: ${answer.slice(0, 400).replace(/\n/g, " ")}${answer.length > 400 ? "…" : ""}`);
