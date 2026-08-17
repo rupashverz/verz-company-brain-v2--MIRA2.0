@@ -1,6 +1,6 @@
 # Where things stand — plain-language status
 
-Last updated: 2026-08-16.
+Last updated: 2026-08-17.
 
 Quick-read version. Technical detail is in [`CLAUDE.md`](CLAUDE.md), the
 milestone checklist in [`ROADMAP.md`](ROADMAP.md), and the rules the sync
@@ -384,7 +384,7 @@ counts people and machines separately.
 
 ### What is waiting on you — the whole list, nothing else
 
-**Seven items. Nothing I am doing is blocked on any of them** — they are the
+**Five items. Nothing I am doing is blocked on any of them** — they are the
 decisions and actions only you can take. The full version of each, with the
 reasoning, is the R-table at the top of [`ROADMAP.md`](docs/ROADMAP.md).
 
@@ -400,7 +400,6 @@ reasoning, is the R-table at the top of [`ROADMAP.md`](docs/ROADMAP.md).
 
 | | What | How long |
 |---|---|---|
-| **R17** | **Apply four client merges.** Two rows both named "Almarc Engineering Pte Ltd", plus three companies filed under a contact's name — "Jayden", "Loh Zhi Xin", "Carina". All four are the bar you set: identical name, or a person where the company should be. Nine more are held with a reason each, two of which want your eye (PSC/Hanwell, Terumo PH/Indonesia) | one command, below |
 | **R5** | The DigitalOcean droplet | You said Monday. Unblocks nightly Laravel/Lark syncs, Dify and n8n |
 | **R14** | A GitHub token, *only* if you want "back up now" buttons inside the console | Pure convenience — the links out to GitHub work today |
 
@@ -414,11 +413,6 @@ Run it without `--apply` first if you want to read all thirteen and the reason
 each was held. I could not run it myself — it deletes client rows, and the
 permission guard refused, which is the guard working correctly.
 
-**Not a decision, but someone should know:**
-
-| | What |
-|---|---|
-| **R15** | **19 client domains point at 127.0.0.1.** Their DNS says "localhost", so those sites are dead for everyone and no hosting company can fix it. Owndays Singapore, Hai Sia Seafood, Mirana Cake House, Panevo, NTUC Administration and two Yeo & Associates sites among them |
 
 ### The number that actually decides this
 

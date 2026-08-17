@@ -1,6 +1,6 @@
 # Roadmap — Verz AI Transformation
 
-Last updated 2026-08-16, end of day.
+Last updated 2026-08-17.
 
 The complete programme, reconciled against [`PROGRAMME_PLAN.md`](PROGRAMME_PLAN.md)
 — its ten phases, the Maintenance Brain's four intelligence layers, the three
@@ -40,15 +40,20 @@ for the record, struck through.
 | R12 | **What roles should exist, and what should each see?** Your own note — *"think about what are permissions etc"*. The nine roles and seven capabilities were derived from the SYSTEMS, not from how Verz is organised; the escalation routing has just named who actually does what, which is a better starting point | `/admin/roles` | §2.8.7 — and the last thing gating a sensible default for new joiners |
 | R14 | **A GitHub personal access token with `actions:write`**, if you want one-click "back up now" and "sync now" buttons INSIDE the console. Without it the console can show every workflow and its last run and link out to GitHub to press the button, which is what it will do | GitHub → Settings → Developer settings → Fine-grained tokens | §2.8.5 — a convenience, nothing is blocked |
 | ~~R13~~ | ~~Review the 21 merge groups~~ — **PARTLY DISSOLVED, AND I OVERSTATED IT.** Fixing the two split defects did remove the false evidence those groups were built on, and 8 unambiguous merges were applied. But "held back nothing" was not the clean result I read it as: the same fix had also **blinded the detector**, because it found candidates only via a service line straddling two clients and that fix removed every straddle. Corrected the same day — the script now asserts the shared domain directly, and 14 real duplicate-domain clients reappeared. See R17 | — | ✅ superseded by R17 |
-| R15 | **19 client domains resolve to `127.0.0.1`** — their DNS points at localhost, so those sites are dead for everyone and no host can fix it. Owndays Singapore, Hai Sia Seafood, Mirana Cake House, Panevo, NTUC Administration, two Yeo & Associates sites among them | whoever manages those domains | nothing technical — but they are live client sites that do not work |
+| ~~R15~~ | ~~19 client domains resolve to `127.0.0.1`~~ — **CLOSED 2026-08-17, Rupash: "ignore it".** Kept visible in the live-site sweep so it surfaces inside an answer about one of those clients (per the R10 ruling), but no action is being chased. Original note: **19 client domains resolve to `127.0.0.1`** — their DNS points at localhost, so those sites are dead for everyone and no host can fix it. Owndays Singapore, Hai Sia Seafood, Mirana Cake House, Panevo, NTUC Administration, two Yeo & Associates sites among them | whoever manages those domains | nothing technical — but they are live client sites that do not work |
 | R16 | **The nightly backup now puts real client data in git** — names, emails, phone numbers, contract values, on a private branch of a private repo. You asked for GitHub backups and that is what it is; anyone with read access to the repo can now read every client record. Alternative is a separate private repo with its own access list | a decision | nothing blocked either way |
-| R17 | **Four client merges are queued and need one command.** Two rows both named "Almarc Engineering Pte Ltd", plus three companies filed under a contact person ("Jayden" on tchub.sg, "Loh Zhi Xin" on aveson.com.sg, "Carina" on seedslearning.com.sg). All four are identical-name or person-into-company, the bar you set. Nine more are held with a reason each — including PSC Corporation vs Hanwell, which I think is a parent company rather than a duplicate, and Terumo Philippines vs Terumo Indonesia, which is the sister-company shape you already ruled on | run `npm run merge:clients -- --apply` from apps/web | §4.7 — the duplicates are visible to MIRA today, so a client can be found twice |
+| ~~R17~~ | ~~Four client merges queued~~ — **APPLIED 2026-08-17 on Rupash's go-ahead.** 4 merged, clients 3,547 → 3,543, domains spanning more than one client **14 → 10**, 15/15 integrity checks passing. The 9 held groups keep their named checkpoint and stay held. Original note: **Four client merges are queued and need one command.** Two rows both named "Almarc Engineering Pte Ltd", plus three companies filed under a contact person ("Jayden" on tchub.sg, "Loh Zhi Xin" on aveson.com.sg, "Carina" on seedslearning.com.sg). All four are identical-name or person-into-company, the bar you set. Nine more are held with a reason each — including PSC Corporation vs Hanwell, which I think is a parent company rather than a duplicate, and Terumo Philippines vs Terumo Indonesia, which is the sister-company shape you already ruled on | run `npm run merge:clients -- --apply` from apps/web | §4.7 — the duplicates are visible to MIRA today, so a client can be found twice |
 | ~~R18~~ | ~~MIRA returned one contact email where Lark shows two~~ — **FIXED 2026-08-16, Rupash found it.** Not one record: the sync kept only the first email in the cell AND only the first row of each Lark family, so **1,050 contacts were missing across 682 clients**. Different people, not aliases of one. Contacts 4,124 -> 5,174; searching the second address used to return nothing. Fixing it also exposed 138 service lines the sync was pulling back onto bundle-split parents, now fixed in the sync rather than in a repair script | — | ✅ |
 | ~~R19~~ | ~~MIRA reacted to a group message she was not asked~~ — **FIXED 2026-08-17, Rupash found it.** There was no @-mention check at all: every text message in an approved group was treated as a question, reacted to, sent to the model and billed. Maria writing to Poonam became "the question". Now gated on MIRA's own account id (not her name), placed before the group-approval check so an unapproved group does not get a refusal reply to every message, and failing closed. Guarded by `npm run eval:mention-gate` — the first version refused *everything including MIRA*, which both "correctly ignored" cases passed happily | — | ✅ |
 
-**Seven open, and only two of them need thinking.** R17 is one command, R5 is a
-droplet, R14 is a token, R15 is a note to whoever runs those domains. The two
-that need Rupash's judgement are **R8** and **R12** — and R16 is a yes/no.
+**Five open, and only two of them need thinking.** R5 is a droplet and R14 is a
+token — neither blocks anything I am doing. The two that need Rupash's judgement
+are **R8** and **R12**; R16 is a yes/no.
+
+*Closed on 2026-08-17:* **R17** applied (4 clients merged, 15/15 checks passing)
+and **R15** closed on his instruction — *"ignore it"*. Dead domains still surface
+inside an answer about those clients, per the R10 ruling; they are simply not
+being chased.
 
 **R8 is the single most important thing on this page**, and the only one gating
 everything autonomous. The escalation table already answered one of its six
@@ -152,12 +157,19 @@ searching for a setting never found it.
   the contacts API refuses to admit exist. 7 colleagues imported this way.
   Additive only — **never deactivates**, because leaving a group is not leaving
   the company, and a tidy-up of a project chat must not revoke anyone's access
-- 1.5.9 🔨 Those 7 have **no email** — `contact/v3/users/:id` returns 41050 for
-  out-of-range users. They can use MIRA in Lark (open_id is the key the webhook
-  receives) but not MIRA-Web. Add an email per person in the console, or fix
-  1.5.6 and the real directory sync fills them in
-- 1.5.10 ⬜ Add MIRA to a group containing the whole company, and this route
-  covers everyone — a workaround, but a working one
+- 1.5.9 ✅ **RESOLVED — verified 2026-08-17 at Rupash's prompt.** All **126 of
+  126** employees now carry an email; zero without. The contacts-range fix
+  (1.5.6) filled them in, exactly as this item predicted, so nobody was left
+  needing a hand-typed address. Everyone can reach MIRA-Web
+- 1.5.10 ✅ **NO LONGER NEEDED, and worth saying why rather than just ticking.**
+  This existed ONLY as a workaround for 1.5.9 — a company-wide group so the 7
+  emailless colleagues could reach MIRA in Lark. 1.5.9 resolved itself, so the
+  workaround has nothing left to work around.
+  **What is actually true today:** MIRA is approved in exactly ONE group,
+  "Maintenance Team". Everyone else reaches her through MIRA-Web or a DM (Rupash
+  only). Whether a wider Lark group is wanted is now a product choice, not a
+  gap — and since 2026-08-17 she only answers when @-mentioned, so a large group
+  no longer means constant noise
 
 ### 1.6 Whitelist mode — ✅ **LIVE 2026-08-15**
 - 1.6.1 ⬜ Review `/admin/people` and correct roles off the Staff default — 113
@@ -219,7 +231,14 @@ Information architecture is his: anything that differs per assistant lives under
 - 2.1.5 ✅ Nine routes, all deployed and gated (307 to login unauthenticated):
   Overview · Assistants · Assistants/[key] · People · Roles · Knowledge ·
   Models · Platform · Platform/audit
-- 2.1.6 ⬜ Mobile layout — it is a fixed 200px sidebar and wide tables today
+- 2.1.6 ⬜ **Mobile layout for the admin console** — yes, this is about using
+  `/admin` on a phone, and today it is not usable on one. The shell is a fixed
+  200px sidebar that does not collapse, so on a 390px screen it eats half the
+  width, and the listing tables (People has 7 columns) scroll sideways off the
+  edge. **Low priority deliberately:** the console is Rupash's own tool, used
+  for approvals and reviews at a desk, and nothing in it is urgent enough to
+  need doing from a phone. MIRA herself is fine on mobile — she lives in Lark.
+  Worth revisiting if anyone else is ever given admin access
 
 ### 2.2 People — ✅ core, 🔨 at scale
 - 2.2.1 ✅ Directory: name, emails, role, status, question count
@@ -519,10 +538,11 @@ Cost ~$0.30 to benchmark a model. Estimated 3-4h. Unblocks 6.16.4 and gives
 
 ---
 
-## 4. Data quality — ✅ mostly done, one command left with Rupash
+## 4. Data quality — ✅ done, bar two items needing information nobody holds
 
-**Six of the nine are closed.** What is left: 4.5 and 4.6 need information that
-does not exist in any database, and 4.7 needs one command from Rupash (R17).
+**Seven of the nine are closed.** What is left: 4.5 and 4.6 need information
+that does not exist in any database. 4.7's merges were applied on 2026-08-17;
+what remains there is held deliberately, not pending.
 
 What remains held is held deliberately. Guessing fuses real companies, which is harder to
 undo than to decide.
@@ -542,7 +562,11 @@ undo than to decide.
   and `fix-service-line-owners.mjs` removed every straddle. It reported "0
   candidates" against 14 real duplicates. It now asserts the shared domain
   directly. 4 confident merges are queued and need one command from Rupash
-  (⛔ R17); 9 are held with a named checkpoint each.
+  **APPLIED 2026-08-17 (R17): 4 merged, cross-client domains 14 → 10.** The 9
+  held groups keep a named checkpoint each — CP2, CP4, CP7, CP8, CP9 — and stay
+  held. Note the 18 duplicate WEBSITE ROWS are a separate thing and unchanged:
+  merging clients does not merge website rows, and two rows for one domain under
+  ONE client is untidy rather than wrong.
 - 4.8 ✅ service_lines whose website belongs to another client — now 0
 - 4.9 ✅ 2,421 service lines with no website — 179 moved to the client their
   description names, on the strength of 941 that already sat there. 92
@@ -849,6 +873,12 @@ pieces had to be built, because each one makes the next possible.
 - 6.15.3 ✅ **Whether the answers are any good** *(migration 0051)*. Everything
   else measures the machine and can look perfect while every answer is wrong.
   Two signals, and the second is the one that works from day one:
+  - ⬜ **👍/👎 BUTTONS IN LARK TOO — Rupash, 2026-08-17.** Today Lark rating is
+    word-based only, which asks people to know the magic words. Buttons ask
+    nothing. Needs an interactive **card** (plain Lark text cannot carry a
+    button) plus a `card.action.trigger` handler, so it shares the card work
+    held in §6.16.3 — worth doing together rather than building cards twice.
+    The word detector stays: someone replying "wrong" should still be heard.
   - **Ratings.** 👍/👎 in the web chat; in Lark, a bare "wrong" or "thanks"
     within 30 minutes of MIRA's last answer to that person. The detector matches
     the **whole message** against a closed set, never keywords inside it —
