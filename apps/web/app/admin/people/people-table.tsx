@@ -394,6 +394,7 @@ export function PeopleTable({
                 </TD>
                 <TD>
                   <CapabilityToggles
+                    compact
                     employee={e}
                     capabilities={capabilities}
                     resolved={resolved[e.id] ?? []}
@@ -681,6 +682,22 @@ function ActiveControl({
   );
 }
 
+/**
+ * COMPACT ON THE TABLE, FULL ON THE CARD, and this is the change that fixed the
+ * row height rather than the ones that looked like they would.
+ *
+ * Measured after the first attempt: the row was still 139px, and 122px of it
+ * was this one cell — seven word-chips ("Client records", "Support tickets", …)
+ * wrapping four deep in a 245px column. The identity cell I had just compressed
+ * was 40px. So the tall thing was never the thing that looked tall.
+ *
+ * Seven squares on one line is 24px, and across twenty-five rows it is also
+ * EASIER to read than the words were: the same seven positions every row, so a
+ * person with an unusual set is a pattern that stands out instead of a
+ * paragraph you have to parse. Every square keeps its own title and
+ * screen-reader label naming the capability, so nothing is hidden behind
+ * position alone, and the count beside them says what the pattern adds up to.
+ */
 function CapabilityToggles({
   employee: e,
   capabilities,
@@ -688,6 +705,7 @@ function CapabilityToggles({
   adjustmentFor,
   busy,
   send,
+  compact,
 }: {
   employee: Employee;
   capabilities: Capability[];
@@ -695,7 +713,58 @@ function CapabilityToggles({
   adjustmentFor: (employeeId: string, capabilityKey: string) => Adjustment | undefined;
   busy: boolean;
   send: (body: Record<string, unknown>) => void;
+  compact?: boolean;
 }) {
+  if (compact) {
+    return (
+      <div className="flex items-center gap-1.5">
+        <div className="flex gap-1">
+          {capabilities.map((c) => {
+            const on = resolved.includes(c.key);
+            const adj = adjustmentFor(e.id, c.key);
+            return (
+              <button
+                key={c.key}
+                type="button"
+                disabled={busy || e.is_super_admin}
+                aria-pressed={on}
+                title={
+                  e.is_super_admin
+                    ? `${c.label} — a super admin always holds everything`
+                    : adj
+                      ? `${c.label} — per-person ${adj.effect}, click to clear`
+                      : on
+                        ? `${c.label} — from the role, click to deny for this person`
+                        : `${c.label} — not in the role, click to grant for this person`
+                }
+                onClick={() =>
+                  send({
+                    action: adj ? "clear_adjustment" : on ? "deny" : "grant",
+                    capabilityKey: c.key,
+                  })
+                }
+                className={cn(
+                  "size-4 rounded-[3px] border transition-colors",
+                  on ? "border-success/40 bg-success/70" : "border-border bg-muted",
+                  adj && "ring-2 ring-warning/60",
+                  e.is_super_admin ? "cursor-default opacity-70" : "hover:opacity-70"
+                )}
+              >
+                <span className="sr-only">
+                  {c.label}: {on ? "granted" : "not granted"}
+                  {adj ? ` (per-person ${adj.effect})` : ""}
+                </span>
+              </button>
+            );
+          })}
+        </div>
+        <span className="text-[11px] text-muted-foreground tabular">
+          {resolved.length}/{capabilities.length}
+        </span>
+      </div>
+    );
+  }
+
   return (
     <div className="flex flex-wrap gap-1.5">
       {capabilities.map((c) => {
