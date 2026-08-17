@@ -263,6 +263,25 @@ to work in this group yet" reply was sitting behind the same missing check, so
 adding MIRA to any unapproved group would have had her answer *every* message
 with that refusal.
 
+**She now says "🔎 MIRA is on it..." while she works**, instead of the emoji
+reaction you saw. Your wording. The reaction was meant to be the quieter option
+— it sticks to the message rather than adding a line — but Lark only allows
+emoji from its own fixed list, so it came out as a symbol that said nothing
+about who reacted or why. In a busy group that is not quieter, just vaguer.
+
+**On your cost question: tokens cannot be reached without three gates.** The
+model only runs when MIRA was tagged, *and* the group is approved, *and* the
+person asking is on the staff list and inside the rate limit and daily cap.
+Every refusal is a fixed sentence — no model writes them, so a stranger cannot
+run up a bill by provoking them. And someone without admin who adds MIRA to a
+group gets one line before she **leaves the chat**; she does not stay and repeat
+herself.
+
+The one thing that is possible: a person in an approved group who is not on the
+staff list can tag MIRA repeatedly and collect a refusal each time. No cost, but
+noise, and it needs a deliberate tag every time. Say the word and I will make it
+answer once per person per hour.
+
 **And I nearly shipped it broken.** My first version refused everything —
 including MIRA herself — because of a mismatch in how one Lark response is
 shaped. It would have made her silent in every group while looking like a

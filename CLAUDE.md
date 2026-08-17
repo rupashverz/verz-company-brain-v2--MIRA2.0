@@ -355,6 +355,29 @@ at it.
   and a change there would silence MIRA in a way indistinguishable from nobody
   asking.
 
+**TOKENS ARE UNREACHABLE WITHOUT PASSING THREE GATES.** Rupash asked directly,
+worried that an unauthorised person could make MIRA spend money by provoking
+refusals. Traced and confirmed: the model is reached only after (1) MIRA was
+@-mentioned, (2) the group is approved, and (3) the asker is on the whitelist
+and under the rate limit and daily cap. **Every refusal is a hardcoded string** —
+no model produces them. The order is deliberate and commented in
+`/api/brain/ask`: the limit check runs *"BEFORE the reasoner, because the whole
+point is not to spend the money."* An unauthorised person adding MIRA to a group
+gets one line and MIRA **leaves the chat**, and the group is recorded `blocked`
+so the message path refuses there even if the exit call fails.
+
+**The acknowledgement is a NAMED LINE, not an emoji reaction (2026-08-17).**
+`🔎 MIRA is on it...`, Rupash's wording after seeing the reaction in a real
+chat. The reaction was chosen for being quieter — it attaches to the message
+instead of adding a line — and that argument does not survive contact with a
+busy group: Lark reactions come from a fixed vocabulary, so "OnIt" rendered as
+an emoji saying nothing about who reacted or why. **An unexplained emoji is not
+a quieter acknowledgement, it is an ambiguous one**, and removing ambiguity
+during the 20-40 second wait is the entire purpose of the step. It also drops a
+dependency on `im:message.reaction`, so the acknowledgement no longer has two
+behaviours depending on which scopes happen to be released. `reactToMessage`
+remains in `lib/integrations/lark.ts`, unused and marked as such.
+
 ## `larkGet` UNWRAPS `data` — TWO ENDPOINTS DON'T HAVE ONE
 
 **The mention gate shipped refusing everything, including MIRA herself**, and it
