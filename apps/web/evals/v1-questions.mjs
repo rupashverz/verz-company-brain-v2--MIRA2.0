@@ -89,7 +89,50 @@ async function main() {
   console.log("Re-asserting fixture ticket rows (guards against a concurrent full-history sync)...");
   await reseedFixtureTickets(supabase);
 
-  const questions = buildEvalQuestions();
+  // READ THE REAL DATES, DO NOT RE-DERIVE THEM.
+  //
+  // seed.sql sets the fixture's dates once as `current_date + interval`, so the
+  // stored rows never move while a recomputed `now + interval` does. Q2 spent
+  // days reporting a false failure against a correct answer because of exactly
+  // that gap: the row said 2026-09-28, the check wanted 2026-10-01.
+  //
+  // This is rule S3 applied to the eval itself — reconcile against the source,
+  // never against your own mapping. A suite that asserts what it assumed rather
+  // than what is there is how "9/9" gets quoted while already stale.
+  const fixtureDates = {};
+  const { data: fx, error: fxErr } = await supabase
+    .from("maintenance_plans")
+    .select("end_date")
+    .eq("client_id", EVAL_CLIENT_ID)
+    .order("end_date", { ascending: false })
+    .limit(1);
+  if (fxErr) console.warn(`  ! could not read the fixture's maintenance date: ${fxErr.message}`);
+  else if (fx?.[0]?.end_date) fixtureDates.maint = fx[0].end_date;
+
+  const { data: sl, error: slErr } = await supabase
+    .from("service_lines")
+    .select("line_type, expires_at")
+    .eq("client_id", EVAL_CLIENT_ID)
+    .not("expires_at", "is", null);
+  if (slErr) console.warn(`  ! could not read the fixture's service dates: ${slErr.message}`);
+  for (const line of sl ?? []) {
+    // First one per type wins, which is fine: the fixture holds exactly one of
+    // each. If that ever stops being true the suite should fail loudly rather
+    // than average two dates together.
+    if (line.line_type === "domain" && !fixtureDates.domain) fixtureDates.domain = line.expires_at;
+    if (line.line_type === "hosting" && !fixtureDates.hosting) fixtureDates.hosting = line.expires_at;
+    if (line.line_type === "ssl" && !fixtureDates.ssl) fixtureDates.ssl = line.expires_at;
+  }
+
+  const readFromDb = Object.keys(fixtureDates).length;
+  console.log(
+    readFromDb === 4
+      ? `Expected dates read from the database: ${JSON.stringify(fixtureDates)}`
+      : `! only ${readFromDb}/4 expected dates could be read — the rest fall back to computed ` +
+          `intervals, which drift from the seeded rows and can report a FALSE failure`
+  );
+
+  const questions = buildEvalQuestions(fixtureDates);
   const results = [];
 
   for (const q of questions) {

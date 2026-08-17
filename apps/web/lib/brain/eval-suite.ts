@@ -55,6 +55,33 @@ function monthYear(daysFromNow: number) {
  * fix was to accept all three representations, NOT to loosen what counts as
  * correct — a check that passes on a wrong date is worse than no check.
  */
+/**
+ * The real dates, read from the database rather than re-derived. Every field is
+ * optional so a caller that cannot read them still works — but a run using the
+ * fallback intervals is a run that can report a false failure, and the CLI says
+ * which it used.
+ */
+export interface FixtureDates {
+  maint?: string;
+  domain?: string;
+  hosting?: string;
+  ssl?: string;
+}
+
+/** Same shape as monthYear(), built from an ISO date instead of an offset. */
+function monthYearOf(iso: string): ReturnType<typeof monthYear> {
+  // Parsed as UTC on purpose. `new Date("2026-09-28")` is already midnight UTC,
+  // and going through local time is how every date in this project was a day
+  // early once before (rule S1).
+  const d = new Date(`${iso.slice(0, 10)}T00:00:00Z`);
+  return {
+    full: d.toLocaleString("en-US", { month: "long", timeZone: "UTC" }),
+    abbr: d.toLocaleString("en-US", { month: "short", timeZone: "UTC" }),
+    num: String(d.getUTCMonth() + 1).padStart(2, "0"),
+    year: String(d.getUTCFullYear()),
+  };
+}
+
 function mentionsExpiry(text: string, my: ReturnType<typeof monthYear>): boolean {
   return (
     text.includes(my.year) &&
@@ -80,11 +107,33 @@ function containsAtLeast(text: string, needles: string[], min: number): boolean 
  * for a while and then start failing on a month boundary for no reason anyone
  * could find.
  */
-export function buildEvalQuestions(): EvalQuestion[] {
-  const domainExp = monthYear(65);
-  const hostingExp = monthYear(103);
-  const sslExp = monthYear(12);
-  const maintExp = monthYear(45);
+export function buildEvalQuestions(actual?: FixtureDates): EvalQuestion[] {
+  // A MOVING TARGET AGAINST A FIXED ROW IS THE SAME BUG AS A FIXED TARGET
+  // AGAINST A MOVING ROW.
+  //
+  // The comment above warns that a frozen constant "would pass for a while and
+  // then start failing on a month boundary for no reason anyone could find" —
+  // and deriving the expectation from the calendar reintroduced exactly that,
+  // inverted. `seed.sql` sets the fixture's dates ONCE, at seed time, as
+  // `current_date + interval`. The stored row never moves again. Recomputing
+  // `now + 45 days` on every run does move, so the two agree only on the day
+  // the seed was applied and drift a day per day after it.
+  //
+  // Found 2026-08-17: the row says 2026-09-28, the check wanted 2026-10-01, and
+  // Q2 had been reporting a FALSE FAILURE for days against a correct answer.
+  // "Passed 9/9" was quoted to Rupash while already stale, which is how an eval
+  // becomes something people learn to discount.
+  //
+  // The fix is sync rule S3, which this repo already writes down: reconcile
+  // against the SOURCE, not against your own mapping. `actual` carries the real
+  // dates read from the database. The intervals remain only as a fallback for
+  // callers that cannot read them, and they are the thing that was wrong — so
+  // when they are used, the suite says so rather than quietly guessing.
+  const pick = (iso: string | undefined, days: number) => (iso ? monthYearOf(iso) : monthYear(days));
+  const domainExp = pick(actual?.domain, 65);
+  const hostingExp = pick(actual?.hosting, 103);
+  const sslExp = pick(actual?.ssl, 12);
+  const maintExp = pick(actual?.maint, 45);
 
   return [
     {
