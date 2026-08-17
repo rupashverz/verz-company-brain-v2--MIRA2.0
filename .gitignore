@@ -39,3 +39,8 @@ apps/web/live-vs-records-report.json
 # token). Never committed; deleted after use, and ignored in case it is not.
 .session-cookie.txt
 apps/web/.session-cookie.txt
+
+# A second Claude Code session works here as a nested git worktree, so its
+# edits cannot collide with work happening in this checkout. See CLAUDE.md
+# "Two sessions, one working tree". Never committed from either side.
+/.worktrees/
