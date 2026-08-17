@@ -70,7 +70,25 @@ interface LarkEnvelope<T> {
   data?: T;
 }
 
-async function larkGet<T>(path: string): Promise<T> {
+/**
+ * The FULL response envelope, for the handful of Lark endpoints that put their
+ * payload beside `data` instead of inside it.
+ *
+ * `larkGet` below returns `body.data`, which is right for almost everything
+ * here. `/open-apis/bot/v3/info` is not one of those: it answers
+ * `{code, msg, bot:{...}}` with no `data` field at all, so reading it through
+ * `larkGet` yields undefined — silently, because undefined is a perfectly
+ * ordinary "not found" everywhere else.
+ *
+ * That cost a near-miss worth recording. The mention gate fails closed on a
+ * missing bot id, so this exact unwrapping mismatch would have left MIRA silent
+ * in every group while the code read as a working fix. It was caught only by
+ * testing the POSITIVE case — mention MIRA, expect her to answer — after the
+ * negative case already passed. **A gate that correctly refuses everything is
+ * indistinguishable from a gate that works, until you test the thing it is
+ * supposed to let through.**
+ */
+async function larkGetEnvelope<T>(path: string): Promise<LarkEnvelope<T>> {
   const call = async () =>
     fetch(`${LARK_HOST}${path}`, {
       headers: { Authorization: `Bearer ${await tenantToken.get()}` },
@@ -103,7 +121,12 @@ async function larkGet<T>(path: string): Promise<T> {
     throw new Error(`[lark] GET ${path} rejected: code=${body.code} msg=${body.msg}`);
   }
 
-  return body.data as T;
+  return body;
+}
+
+/** The `data` payload, which is where all but a couple of endpoints put it. */
+async function larkGet<T>(path: string): Promise<T> {
+  return (await larkGetEnvelope<T>(path)).data as T;
 }
 
 export interface SheetMeta {
@@ -367,8 +390,13 @@ let cachedBotOpenId: string | null = null;
 export async function getBotOpenId(): Promise<string | null> {
   if (cachedBotOpenId) return cachedBotOpenId;
   try {
-    const data = await larkGet<{ bot?: { open_id?: string } }>("/open-apis/bot/v3/info");
-    cachedBotOpenId = data.bot?.open_id ?? null;
+    // larkGetEnvelope, NOT larkGet: this endpoint returns `bot` beside `code`
+    // and `msg`, with no `data` wrapper. Read through larkGet it comes back
+    // undefined, the gate fails closed, and MIRA goes silent in every group.
+    const body = (await larkGetEnvelope<unknown>("/open-apis/bot/v3/info")) as {
+      bot?: { open_id?: string };
+    };
+    cachedBotOpenId = body.bot?.open_id ?? null;
     return cachedBotOpenId;
   } catch (err) {
     console.warn("[lark] could not read the bot's own open_id:", err);
