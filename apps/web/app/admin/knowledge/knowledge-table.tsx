@@ -2,6 +2,12 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
+import { AlertTriangle, Plus, Search } from "lucide-react";
+import { cn } from "@/lib/ui";
+import { Button } from "@/components/ui/button";
+import { Badge } from "@/components/ui/badge";
+import { SectionHeader } from "@/components/ui/section";
+import { Input, Select } from "@/components/ui/table";
 
 interface Doc {
   id: string;
@@ -33,6 +39,12 @@ const DOC_TYPES = ["sop", "faq", "troubleshooting", "policy", "technical"];
  * 0.07 are all correct hits on the same document. Anyone tuning a threshold
  * against an imagined 0-1 scale would throw away most of the right answers, and
  * that is exactly why Dify's score_threshold has to be 0.
+ *
+ * THE SCORE IS NOT COLOURED BY A THRESHOLD ANY MORE. It used to go green above
+ * 0.5 and amber below, which is the precise misreading the paragraph beside it
+ * warns against: it taught the eye that 0.29 is a poor hit when the whole point
+ * is that 0.29 is a good one. Scores are now plain, in tabular figures so they
+ * line up down the list, and the ranking does the ranking.
  */
 export function KnowledgeTable({
   documents,
@@ -93,14 +105,17 @@ export function KnowledgeTable({
     setDraft({ title: "", docType: "sop", content: "", tags: "", sourceUrl: "" });
   }
 
-  const h2: React.CSSProperties = { fontSize: 16, marginTop: 36, marginBottom: 6 };
-  const sub: React.CSSProperties = { color: "#666", fontSize: 13, marginTop: 0, maxWidth: 760, lineHeight: 1.6 };
-  const cell: React.CSSProperties = { padding: "10px 12px", borderTop: "1px solid #eee", fontSize: 13, verticalAlign: "top" };
-  const input: React.CSSProperties = { fontSize: 13, padding: "6px 10px", border: "1px solid #ddd", borderRadius: 4 };
-
   return (
     <>
-      {error && <div style={{ color: "#b00", fontSize: 13, margin: "12px 0" }}>{error}</div>}
+      {error && (
+        <div
+          role="alert"
+          className="mt-4 flex items-start gap-2 rounded-lg border border-danger/30 bg-danger-muted px-3 py-2 text-[13px] text-danger"
+        >
+          <AlertTriangle className="mt-0.5 size-4 shrink-0" />
+          <span>{error}</span>
+        </div>
+      )}
 
       {/* ---- Editor ---- */}
       {editing ? (
@@ -121,13 +136,28 @@ export function KnowledgeTable({
             );
             if (ok) setEditing(null);
           }}
-          style={{ marginTop: 20, padding: 18, border: "1px solid #ddd", borderRadius: 8, background: "#fafafa", maxWidth: 900 }}
+          className="mt-5 max-w-4xl rounded-lg border bg-card p-4"
         >
-          <div style={{ display: "flex", gap: 8, flexWrap: "wrap", marginBottom: 10 }}>
-            <input required value={draft.title} onChange={(e) => setDraft({ ...draft, title: e.target.value })} placeholder="Title — how someone would ask for this" style={{ ...input, flex: 1, minWidth: 280 }} />
-            <select value={draft.docType} onChange={(e) => setDraft({ ...draft, docType: e.target.value })} style={{ ...input, padding: "6px" }}>
-              {DOC_TYPES.map((t) => <option key={t} value={t}>{t}</option>)}
-            </select>
+          <div className="flex flex-wrap gap-2">
+            <Input
+              required
+              value={draft.title}
+              onChange={(e) => setDraft({ ...draft, title: e.target.value })}
+              placeholder="Title — how someone would ask for this"
+              aria-label="Document title"
+              className="min-w-[280px] flex-1"
+            />
+            <Select
+              value={draft.docType}
+              onChange={(e) => setDraft({ ...draft, docType: e.target.value })}
+              aria-label="Document type"
+            >
+              {DOC_TYPES.map((t) => (
+                <option key={t} value={t}>
+                  {t}
+                </option>
+              ))}
+            </Select>
           </div>
           <textarea
             required
@@ -135,123 +165,163 @@ export function KnowledgeTable({
             onChange={(e) => setDraft({ ...draft, content: e.target.value })}
             rows={12}
             placeholder="The actual procedure. Write it the way you would explain it to a new hire — numbered steps, the trap to avoid, when to escalate."
-            style={{ ...input, width: "100%", fontFamily: "inherit", lineHeight: 1.6, boxSizing: "border-box" }}
+            aria-label="Document content"
+            className="mt-2 w-full rounded-md border border-input bg-card p-2.5 text-[13px] leading-relaxed placeholder:text-muted-foreground/70"
           />
-          <div style={{ display: "flex", gap: 8, marginTop: 10, flexWrap: "wrap" }}>
-            <input value={draft.tags} onChange={(e) => setDraft({ ...draft, tags: e.target.value })} placeholder="tags, comma separated" style={{ ...input, width: 240 }} />
-            <input value={draft.sourceUrl} onChange={(e) => setDraft({ ...draft, sourceUrl: e.target.value })} placeholder="source URL (optional)" style={{ ...input, width: 240 }} />
-            <button type="submit" disabled={busy === "save"} style={{ fontSize: 13, padding: "6px 18px", borderRadius: 4, border: "none", background: "#111", color: "#fff", cursor: "pointer" }}>
+          <div className="mt-2 flex flex-wrap items-center gap-2">
+            <Input
+              value={draft.tags}
+              onChange={(e) => setDraft({ ...draft, tags: e.target.value })}
+              placeholder="tags, comma separated"
+              aria-label="Tags"
+              className="w-60"
+            />
+            <Input
+              value={draft.sourceUrl}
+              onChange={(e) => setDraft({ ...draft, sourceUrl: e.target.value })}
+              placeholder="source URL (optional)"
+              aria-label="Source URL"
+              className="w-60"
+            />
+            <Button size="sm" type="submit" disabled={busy === "save"}>
               {busy === "save" ? "Saving…" : editing === "new" ? "Add" : "Save"}
-            </button>
-            <button type="button" onClick={() => setEditing(null)} style={{ border: "none", background: "none", color: "#888", cursor: "pointer", fontSize: 13 }}>Cancel</button>
+            </Button>
+            <Button size="sm" type="button" variant="ghost" onClick={() => setEditing(null)}>
+              Cancel
+            </Button>
           </div>
         </form>
       ) : (
-        <button onClick={startNew} style={{ marginTop: 20, border: "none", background: "#111", color: "#fff", borderRadius: 6, padding: "8px 18px", fontSize: 13, cursor: "pointer" }}>
-          + Add a document
-        </button>
+        <Button size="sm" className="mt-5" onClick={startNew}>
+          <Plus className="size-4" /> Add a document
+        </Button>
       )}
 
       {/* ---- Documents ---- */}
-      <h2 style={h2}>Documents ({documents.length})</h2>
-      <table style={{ borderCollapse: "collapse", marginTop: 12, width: "100%", maxWidth: 980 }}>
-        <tbody>
-          {documents.map((d) => (
-            <tr key={d.id}>
-              <td style={{ ...cell, paddingLeft: 0 }}>
-                <strong>{d.title}</strong>
-                <div style={{ color: "#888", fontSize: 11, marginTop: 2 }}>
-                  {d.doc_type} · {d.source ?? "manual"} · updated {d.updated_at.slice(0, 10)}
-                  {(d.tags ?? []).length > 0 && ` · ${(d.tags ?? []).join(", ")}`}
+      <SectionHeader title={`Documents (${documents.length})`} />
+      <div className="flex flex-col gap-2">
+        {!documents.length && (
+          <p className="py-6 text-sm text-muted-foreground">Nothing matches that.</p>
+        )}
+        {documents.map((d) => (
+          <div key={d.id} className="rounded-lg border bg-card p-3">
+            <div className="flex flex-wrap items-start justify-between gap-2">
+              <div className="min-w-0">
+                <div className="font-medium">{d.title}</div>
+                <div className="mt-1 flex flex-wrap items-center gap-1.5 text-[11px] text-muted-foreground">
+                  <Badge dot={false}>{d.doc_type}</Badge>
+                  <span>{d.source ?? "manual"}</span>
+                  <span>· updated {d.updated_at.slice(0, 10)}</span>
+                  {(d.tags ?? []).length > 0 && <span>· {(d.tags ?? []).join(", ")}</span>}
                 </div>
-                <div style={{ color: "#666", fontSize: 12, marginTop: 6, lineHeight: 1.6, maxWidth: 640 }}>
-                  {expanded === d.id ? d.content : `${d.content.slice(0, 180)}${d.content.length > 180 ? "…" : ""}`}
-                </div>
-                {d.content.length > 180 && (
-                  <button onClick={() => setExpanded(expanded === d.id ? null : d.id)} style={{ border: "none", background: "none", color: "#06c", cursor: "pointer", fontSize: 11, padding: "4px 0" }}>
-                    {expanded === d.id ? "less" : "more"}
-                  </button>
-                )}
-              </td>
-              <td style={{ ...cell, whiteSpace: "nowrap" }}>
-                <button onClick={() => startEdit(d)} style={{ border: "1px solid #ddd", background: "#fff", borderRadius: 4, padding: "3px 12px", fontSize: 12, cursor: "pointer" }}>Edit</button>
-                <div style={{ marginTop: 6 }}>
-                  <button
-                    disabled={busy === d.id}
-                    onClick={() => {
-                      if (confirm(`Delete "${d.title}"? MIRA will stop being able to answer from it.`)) {
-                        send({ action: "delete", id: d.id }, d.id);
-                      }
-                    }}
-                    style={{ border: "none", background: "none", color: "#b00", cursor: "pointer", fontSize: 12 }}
-                  >
-                    delete
-                  </button>
-                </div>
-              </td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
+              </div>
+              <div className="flex shrink-0 items-center gap-2">
+                <Button size="sm" variant="outline" onClick={() => startEdit(d)}>
+                  Edit
+                </Button>
+                <Button
+                  size="sm"
+                  variant="ghost"
+                  disabled={busy === d.id}
+                  className="text-danger hover:bg-danger-muted"
+                  onClick={() => {
+                    if (confirm(`Delete "${d.title}"? MIRA will stop being able to answer from it.`)) {
+                      send({ action: "delete", id: d.id }, d.id);
+                    }
+                  }}
+                >
+                  Delete
+                </Button>
+              </div>
+            </div>
+            <p className="mt-2 max-w-3xl whitespace-pre-wrap text-xs leading-relaxed text-muted-foreground">
+              {expanded === d.id ? d.content : `${d.content.slice(0, 180)}${d.content.length > 180 ? "…" : ""}`}
+            </p>
+            {d.content.length > 180 && (
+              <button
+                type="button"
+                onClick={() => setExpanded(expanded === d.id ? null : d.id)}
+                className="mt-1 text-[11px] text-brand hover:underline"
+              >
+                {expanded === d.id ? "less" : "more"}
+              </button>
+            )}
+          </div>
+        ))}
+      </div>
 
       {/* ---- Test search ---- */}
-      <h2 style={h2}>Test a search</h2>
-      <p style={sub}>
-        Runs the real ranking function — the same one MIRA and Dify both call. Scores are lexical and
-        run low: 0.78, 0.62, 0.29 and 0.07 can all be correct hits on the same document. That is why
-        Dify&apos;s <code>score_threshold</code> must be <strong>0</strong>; its default of 0.5 would
-        discard half of them.
-      </p>
-      <div style={{ display: "flex", gap: 8, marginTop: 12, flexWrap: "wrap" }}>
-        <input
+      <SectionHeader
+        title="Test a search"
+        description={
+          <>
+            Runs the real ranking function, the same one MIRA and Dify both call. Scores are lexical
+            and run low: 0.78, 0.62, 0.29 and 0.07 can all be correct hits on the same document. That
+            is why Dify&apos;s <code>score_threshold</code> must be{" "}
+            <strong className="text-foreground">0</strong>; its default of 0.5 would discard half of
+            them.
+          </>
+        }
+      />
+      <div className="flex flex-wrap gap-2">
+        <Input
           value={testQuery}
           onChange={(e) => setTestQuery(e.target.value)}
           onKeyDown={(e) => e.key === "Enter" && runTest()}
           placeholder="e.g. how do we handle stale content"
-          style={{ ...input, width: 340 }}
+          aria-label="Test search query"
+          className="w-80"
         />
-        <button onClick={runTest} disabled={busy === "test"} style={{ fontSize: 13, padding: "6px 16px", borderRadius: 4, border: "1px solid #ddd", background: "#fff", cursor: "pointer" }}>
+        <Button size="sm" variant="outline" onClick={runTest} disabled={busy === "test"}>
+          <Search className="size-4" />
           {busy === "test" ? "Searching…" : "Search"}
-        </button>
+        </Button>
       </div>
       {hits && (
-        <div style={{ marginTop: 12, maxWidth: 900 }}>
+        <div className="mt-3 max-w-4xl">
           {hits.length === 0 ? (
-            <p style={{ color: "#c80", fontSize: 13 }}>
+            <p className="rounded-lg border border-warning/40 bg-warning-muted px-3 py-2 text-[13px]">
               No match. That is what MIRA would say to this question too — worth writing the document
               that answers it.
             </p>
           ) : (
-            hits.map((h) => (
-              <div key={h.document_id} style={{ borderTop: "1px solid #eee", padding: "10px 0", fontSize: 13 }}>
-                <strong>{h.title}</strong>
-                <span style={{ marginLeft: 8, color: h.score > 0.5 ? "#0a7" : "#c80", fontSize: 12 }}>
-                  score {h.score.toFixed(3)}
-                </span>
-                <div style={{ color: "#666", fontSize: 12, marginTop: 4, lineHeight: 1.6 }}>
-                  {h.content.slice(0, 200)}…
+            <div className="flex flex-col divide-y rounded-lg border bg-card">
+              {hits.map((h) => (
+                <div key={h.document_id} className="p-3 text-[13px]">
+                  <div className="flex items-baseline gap-2">
+                    <span className="font-medium">{h.title}</span>
+                    <span className="text-xs text-muted-foreground tabular">
+                      score {h.score.toFixed(3)}
+                    </span>
+                  </div>
+                  <p className="mt-1 text-xs leading-relaxed text-muted-foreground">
+                    {h.content.slice(0, 200)}…
+                  </p>
                 </div>
-              </div>
-            ))
+              ))}
+            </div>
           )}
         </div>
       )}
 
       {/* ---- What people actually asked ---- */}
-      <h2 style={h2}>What people have asked</h2>
-      <p style={sub}>
-        The best guide to what to write next. A question that got a thin answer is a document that
-        does not exist yet — and that is far more useful than guessing at what might be needed.
-      </p>
-      <ul style={{ marginTop: 12, fontSize: 13, color: "#555", lineHeight: 1.9, maxWidth: 760 }}>
+      <SectionHeader
+        title="What people have asked"
+        description="The best guide to what to write next. A question that got a thin answer is a document that does not exist yet, and that is far more useful than guessing at what might be needed."
+      />
+      <ul className="flex max-w-3xl flex-col gap-1.5 text-[13px]">
         {recentQuestions.slice(0, 12).map((q, i) => (
-          <li key={i}>
-            {q.question}
-            <span style={{ color: "#bbb", fontSize: 11 }}> · {q.created_at.slice(0, 10)}</span>
+          <li key={i} className="flex flex-wrap items-baseline gap-2">
+            <span>{q.question}</span>
+            <span className="text-[11px] text-muted-foreground/70">{q.created_at.slice(0, 10)}</span>
           </li>
         ))}
-        {!recentQuestions.length && <li style={{ color: "#999" }}>Nothing asked yet.</li>}
+        {!recentQuestions.length && <li className="text-muted-foreground">Nothing asked yet.</li>}
       </ul>
     </>
   );
 }
+
+/** Kept for the sort links on the page, which are plain anchors. */
+export const knowledgeSortLinkClass = (active: boolean) =>
+  cn("rounded-md px-1.5 py-0.5 hover:bg-muted", active ? "text-foreground" : "text-brand");

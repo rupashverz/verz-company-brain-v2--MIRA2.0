@@ -1,5 +1,8 @@
 import Link from "next/link";
 import { supabaseService } from "@/lib/supabase";
+import { PageHeader, EmptyState } from "@/components/ui/section";
+import { Badge } from "@/components/ui/badge";
+import { TableWrap, Table, TBody, TR, TD } from "@/components/ui/table";
 import { requireAdmin } from "@/lib/admin/guard";
 
 export const dynamic = "force-dynamic";
@@ -101,65 +104,77 @@ export default async function RecordHistoryPage({
           : v || "(empty)"
         : JSON.stringify(v).slice(0, 80);
 
-  const cell: React.CSSProperties = { padding: "10px 12px", borderTop: "1px solid #eee", fontSize: 13, verticalAlign: "top" };
-
   return (
     <>
-      <h1 style={{ fontSize: 24, marginBottom: 4 }}>History</h1>
-      <p style={{ color: "#666", marginTop: 0, fontSize: 14, maxWidth: 760, lineHeight: 1.6 }}>
-        <strong>{subject}</strong> · <code>{table}</code>
-      </p>
+      <PageHeader
+        title="History"
+        description={
+          <>
+            <strong className="text-foreground">{subject}</strong> ·{" "}
+            <code className="rounded bg-muted px-1 py-0.5 text-xs">{table}</code>
+          </>
+        }
+        actions={
+          <Link href="/admin/platform/audit" className="text-xs text-brand hover:underline">
+            Whole audit log →
+          </Link>
+        }
+      />
 
-      {error && <p style={{ color: "#b00", fontSize: 13 }}>{error.message}</p>}
-
-      {!entries?.length ? (
-        <p style={{ fontSize: 13, color: "#666", marginTop: 20, maxWidth: 700, lineHeight: 1.7 }}>
-          Nothing recorded against this record. That usually means it arrived with a sync and has not
-          been touched by hand since — syncs write one audit row per run rather than one per row, so
-          a record nobody has edited has no history of its own.
+      {error && (
+        <p className="rounded-lg border border-danger/30 bg-danger-muted px-3 py-2 text-[13px] text-danger">
+          {error.message}
         </p>
-      ) : (
-        <table style={{ borderCollapse: "collapse", marginTop: 18, maxWidth: 960 }}>
-          <tbody>
-            {entries.map((e) => {
-              const changes = diff(e.before, e.after);
-              return (
-                <tr key={e.id}>
-                  <td style={{ ...cell, paddingLeft: 0, whiteSpace: "nowrap", color: "#888" }}>
-                    {e.created_at.slice(0, 16).replace("T", " ")}
-                  </td>
-                  <td style={{ ...cell, whiteSpace: "nowrap" }}>
-                    {actorName[e.actor_id ?? ""] ?? e.actor_id ?? "—"}
-                    <div style={{ fontSize: 11, color: "#aaa" }}>{e.actor_type}</div>
-                  </td>
-                  <td style={{ ...cell, whiteSpace: "nowrap", color: e.action === "delete" ? "#b00" : "#111" }}>
-                    {e.action}
-                  </td>
-                  <td style={cell}>
-                    {changes.length === 0 ? (
-                      <span style={{ color: "#aaa" }}>no field-level detail recorded</span>
-                    ) : (
-                      changes.map((c) => (
-                        <div key={c.field} style={{ marginBottom: 3 }}>
-                          <code style={{ color: "#666" }}>{c.field}</code>{" "}
-                          <span style={{ color: "#b00" }}>{show(c.from)}</span>
-                          {" → "}
-                          <span style={{ color: "#0a7" }}>{show(c.to)}</span>
-                        </div>
-                      ))
-                    )}
-                  </td>
-                </tr>
-              );
-            })}
-          </tbody>
-        </table>
       )}
 
-      <p style={{ marginTop: 30, fontSize: 12, color: "#888" }}>
-        <Link href="/admin/platform/audit">The whole audit log</Link> · every write anything made,
-        filterable by table, person and action.
-      </p>
+      {!entries?.length ? (
+        <EmptyState
+          title="Nothing recorded against this record"
+          description="That usually means it arrived with a sync and has not been touched by hand since. Syncs write one audit row per run rather than one per row, so a record nobody has edited has no history of its own."
+        />
+      ) : (
+        <TableWrap className="max-w-5xl">
+          <Table>
+            <TBody>
+              {entries.map((e) => {
+                const changes = diff(e.before, e.after);
+                return (
+                  <TR key={e.id}>
+                    <TD className="whitespace-nowrap text-xs text-muted-foreground tabular">
+                      {e.created_at.slice(0, 16).replace("T", " ")}
+                    </TD>
+                    <TD className="whitespace-nowrap">
+                      {actorName[e.actor_id ?? ""] ?? e.actor_id ?? "—"}
+                      <div className="text-[11px] text-muted-foreground">{e.actor_type}</div>
+                    </TD>
+                    <TD className="whitespace-nowrap">
+                      {e.action === "delete" ? (
+                        <Badge tone="danger">delete</Badge>
+                      ) : (
+                        <Badge dot={false}>{e.action}</Badge>
+                      )}
+                    </TD>
+                    <TD>
+                      {changes.length === 0 ? (
+                        <span className="text-muted-foreground">no field-level detail recorded</span>
+                      ) : (
+                        changes.map((c) => (
+                          <div key={c.field} className="mb-0.5">
+                            <code className="text-xs text-muted-foreground">{c.field}</code>{" "}
+                            <span className="text-danger">{show(c.from)}</span>
+                            {" → "}
+                            <span className="text-success">{show(c.to)}</span>
+                          </div>
+                        ))
+                      )}
+                    </TD>
+                  </TR>
+                );
+              })}
+            </TBody>
+          </Table>
+        </TableWrap>
+      )}
     </>
   );
 }

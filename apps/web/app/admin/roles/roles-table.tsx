@@ -2,6 +2,11 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
+import { Check, Minus, AlertTriangle, Plus } from "lucide-react";
+import { cn } from "@/lib/ui";
+import { Button } from "@/components/ui/button";
+import { Badge } from "@/components/ui/badge";
+import { TableWrap, Table, THead, TBody, TR, TH, TD, Input } from "@/components/ui/table";
 
 /**
  * The Roles matrix, editable.
@@ -11,6 +16,16 @@ import { useRouter } from "next/navigation";
  * new joiner gets. Nothing here needs a deploy, which is the point — the
  * seeded roles are a starting position and somebody has to be able to move
  * off it.
+ *
+ * THE CELL IS A CHECK OR A DASH, not a tick in green and a dot in grey. A
+ * matrix read at a glance is exactly where colour-only state fails: nine rows
+ * by seven columns of `#0a7` against `#ddd` is unreadable to anyone who cannot
+ * separate those two, and unreadable to everyone in a greyscale screenshot,
+ * which is how this table gets shared (§2.10.5.7). Each cell also carries its
+ * own `aria-pressed` and a sentence naming the role and the capability, because
+ * "button" repeated 63 times is what a screen reader had before.
+ *
+ * NOT PAGINATED, deliberately: nine rows. Paginating this would be ceremony.
  */
 export function RolesTable({
   roles,
@@ -52,131 +67,152 @@ export function RolesTable({
     }
   }
 
-  const cell: React.CSSProperties = { padding: "8px 10px", borderTop: "1px solid #eee", fontSize: 13 };
-
   return (
     <>
-      {error && <div style={{ color: "#b00", fontSize: 13, margin: "12px 0" }}>{error}</div>}
+      {error && (
+        <div
+          role="alert"
+          className="mt-4 flex items-start gap-2 rounded-lg border border-danger/30 bg-danger-muted px-3 py-2 text-[13px] text-danger"
+        >
+          <AlertTriangle className="mt-0.5 size-4 shrink-0" />
+          <span>{error}</span>
+        </div>
+      )}
 
-      <table style={{ borderCollapse: "collapse", marginTop: 24, fontSize: 13 }}>
-        <thead>
-          <tr>
-            <th style={{ textAlign: "left", padding: "8px 14px 8px 0", fontSize: 12, color: "#666" }}>Role</th>
-            {capabilities.map((c) => (
-              <th
-                key={c.key}
-                title={c.description ?? ""}
-                style={{ padding: "8px 10px", fontSize: 12, color: "#666", fontWeight: 500 }}
-              >
-                {c.label}
-              </th>
-            ))}
-            <th style={{ padding: "8px 10px", fontSize: 12, color: "#666" }}>Assistants</th>
-            <th style={{ padding: "8px 10px", fontSize: 12, color: "#666" }}>People</th>
-          </tr>
-        </thead>
-        <tbody>
-          {roles.map((role) => (
-            <tr key={role.key}>
-              <td style={{ ...cell, paddingLeft: 0, whiteSpace: "nowrap" }}>
-                <strong>{role.name}</strong>
-                {role.is_default ? (
-                  <span style={{ marginLeft: 6, fontSize: 11, color: "#0a7" }} title="New people get this automatically">
-                    default
-                  </span>
-                ) : (
-                  role.key !== "suspended" && (
-                    <button
-                      disabled={busy}
-                      onClick={() => send({ action: "set_default", roleKey: role.key })}
-                      title="Make this what a new joiner gets"
-                      style={{ marginLeft: 6, border: "none", background: "none", color: "#aaa", cursor: "pointer", fontSize: 11 }}
-                    >
-                      set default
-                    </button>
-                  )
-                )}
-                {role.is_system && (
-                  <span style={{ marginLeft: 6, fontSize: 11, color: "#999" }} title="Cannot be deleted">
-                    system
-                  </span>
-                )}
-                <div style={{ color: "#888", fontSize: 11, fontWeight: 400, maxWidth: 210 }}>{role.description}</div>
-                {!role.is_system && (
-                  <div style={{ marginTop: 4, display: "flex", gap: 8 }}>
-                    <button
-                      disabled={busy}
-                      onClick={() => {
-                        const next = prompt(`Rename "${role.name}" to:`, role.name);
-                        if (next && next.trim() && next.trim() !== role.name) {
-                          send({ action: "rename_role", roleKey: role.key, name: next.trim() });
-                        }
-                      }}
-                      title="Changes the display name only. The underlying key stays, because employees and assistants reference it."
-                      style={{ border: "none", background: "none", color: "#aaa", cursor: "pointer", fontSize: 11, padding: 0 }}
-                    >
-                      rename
-                    </button>
-                    <button
-                      disabled={busy}
-                      onClick={() => {
-                        const n = peopleByRole[role.key] ?? 0;
-                        if (n > 0) {
-                          setError(
-                            `${n} ${n === 1 ? "person is" : "people are"} on "${role.name}". Move them to another role first — deleting it would leave them with no capabilities at all.`
-                          );
-                          return;
-                        }
-                        if (confirm(`Delete the role "${role.name}"?`)) {
-                          send({ action: "delete_role", roleKey: role.key });
-                        }
-                      }}
-                      style={{ border: "none", background: "none", color: "#c88", cursor: "pointer", fontSize: 11, padding: 0 }}
-                    >
-                      delete
-                    </button>
-                  </div>
-                )}
-              </td>
-
-              {capabilities.map((c) => {
-                const on = has.has(`${role.key}|${c.key}`);
-                const locked = role.key === "super_admin";
-                return (
-                  <td key={c.key} style={{ ...cell, textAlign: "center" }}>
-                    <button
-                      disabled={busy || locked}
-                      onClick={() => send({ action: "toggle_capability", roleKey: role.key, capabilityKey: c.key })}
-                      title={
-                        locked
-                          ? "Super Admin always holds everything — that is what keeps the console reachable."
-                          : on
-                            ? `Remove ${c.label} from ${role.name}`
-                            : `Give ${c.label} to ${role.name}`
-                      }
-                      style={{
-                        border: "none",
-                        background: "none",
-                        cursor: locked ? "default" : "pointer",
-                        color: on ? "#0a7" : "#ddd",
-                        fontSize: 15,
-                        padding: "0 6px",
-                      }}
-                    >
-                      {on ? "✓" : "·"}
-                    </button>
-                  </td>
-                );
-              })}
-
-              <td style={{ ...cell, textAlign: "center", color: "#666" }}>
-                {(assistantsByRole[role.key] ?? []).join(", ") || "—"}
-              </td>
-              <td style={{ ...cell, textAlign: "center" }}>{peopleByRole[role.key] ?? 0}</td>
+      <TableWrap className="mt-5">
+        <Table>
+          <THead>
+            <tr>
+              <TH className="min-w-[190px]">Role</TH>
+              {capabilities.map((c) => (
+                <TH key={c.key} title={c.description ?? ""} className="text-center">
+                  {c.label}
+                </TH>
+              ))}
+              <TH className="text-center">Assistants</TH>
+              <TH className="text-center">People</TH>
             </tr>
-          ))}
-        </tbody>
-      </table>
+          </THead>
+          <TBody>
+            {roles.map((role) => (
+              <TR key={role.key}>
+                <TD className="align-top">
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    <span className="font-medium">{role.name}</span>
+                    {role.is_default ? (
+                      <Badge tone="success" dot={false} title="New people get this automatically">
+                        default
+                      </Badge>
+                    ) : (
+                      role.key !== "suspended" && (
+                        <button
+                          type="button"
+                          disabled={busy}
+                          onClick={() => send({ action: "set_default", roleKey: role.key })}
+                          title="Make this what a new joiner gets"
+                          className="text-[11px] text-muted-foreground hover:text-brand hover:underline"
+                        >
+                          set default
+                        </button>
+                      )
+                    )}
+                    {role.is_system && (
+                      <Badge dot={false} title="Cannot be deleted">
+                        system
+                      </Badge>
+                    )}
+                  </div>
+                  {role.description && (
+                    <p className="mt-1 max-w-[220px] text-[11px] leading-relaxed text-muted-foreground">
+                      {role.description}
+                    </p>
+                  )}
+                  {!role.is_system && (
+                    <div className="mt-1.5 flex gap-3 text-[11px]">
+                      <button
+                        type="button"
+                        disabled={busy}
+                        onClick={() => {
+                          const next = prompt(`Rename "${role.name}" to:`, role.name);
+                          if (next && next.trim() && next.trim() !== role.name) {
+                            send({ action: "rename_role", roleKey: role.key, name: next.trim() });
+                          }
+                        }}
+                        title="Changes the display name only. The underlying key stays, because employees and assistants reference it."
+                        className="text-muted-foreground hover:text-foreground hover:underline"
+                      >
+                        rename
+                      </button>
+                      <button
+                        type="button"
+                        disabled={busy}
+                        onClick={() => {
+                          // THE BLAST RADIUS IS CHECKED BEFORE THE CONFIRM, not
+                          // after. `role_key` is ON DELETE SET NULL, so deleting
+                          // a role somebody holds SUCCEEDS and silently strips
+                          // every capability from all of them.
+                          const n = peopleByRole[role.key] ?? 0;
+                          if (n > 0) {
+                            setError(
+                              `${n} ${n === 1 ? "person is" : "people are"} on "${role.name}". Move them to another role first — deleting it would leave them with no capabilities at all.`
+                            );
+                            return;
+                          }
+                          if (confirm(`Delete the role "${role.name}"?`)) {
+                            send({ action: "delete_role", roleKey: role.key });
+                          }
+                        }}
+                        className="text-danger/80 hover:text-danger hover:underline"
+                      >
+                        delete
+                      </button>
+                    </div>
+                  )}
+                </TD>
+
+                {capabilities.map((c) => {
+                  const on = has.has(`${role.key}|${c.key}`);
+                  const locked = role.key === "super_admin";
+                  return (
+                    <TD key={c.key} className="text-center">
+                      <button
+                        type="button"
+                        disabled={busy || locked}
+                        aria-pressed={on}
+                        onClick={() =>
+                          send({ action: "toggle_capability", roleKey: role.key, capabilityKey: c.key })
+                        }
+                        title={
+                          locked
+                            ? "Super Admin always holds everything — that is what keeps the console reachable."
+                            : on
+                              ? `Remove ${c.label} from ${role.name}`
+                              : `Give ${c.label} to ${role.name}`
+                        }
+                        className={cn(
+                          "inline-flex size-6 items-center justify-center rounded-md",
+                          on ? "bg-success-muted text-success" : "text-muted-foreground/40",
+                          locked ? "cursor-default" : "hover:bg-muted"
+                        )}
+                      >
+                        {on ? <Check className="size-4" /> : <Minus className="size-3.5" />}
+                        <span className="sr-only">
+                          {role.name} {on ? "has" : "does not have"} {c.label}
+                        </span>
+                      </button>
+                    </TD>
+                  );
+                })}
+
+                <TD className="text-center text-muted-foreground">
+                  {(assistantsByRole[role.key] ?? []).join(", ") || "—"}
+                </TD>
+                <TD className="text-center tabular">{peopleByRole[role.key] ?? 0}</TD>
+              </TR>
+            ))}
+          </TBody>
+        </Table>
+      </TableWrap>
 
       {creating ? (
         <form
@@ -186,29 +222,27 @@ export function RolesTable({
             setNewName("");
             setCreating(false);
           }}
-          style={{ marginTop: 18, display: "flex", gap: 8, alignItems: "center" }}
+          className="mt-4 flex flex-wrap items-center gap-2"
         >
-          <input
+          <Input
             autoFocus
             value={newName}
             onChange={(e) => setNewName(e.target.value)}
             placeholder="Role name, e.g. Renewals Team"
-            style={{ fontSize: 13, padding: "5px 8px", border: "1px solid #ddd", borderRadius: 4, width: 200 }}
+            aria-label="New role name"
+            className="w-52"
           />
-          <button type="submit" disabled={busy} style={{ fontSize: 13, padding: "5px 14px", borderRadius: 4, border: "none", background: "#111", color: "#fff", cursor: "pointer" }}>
+          <Button size="sm" type="submit" disabled={busy || !newName.trim()}>
             Create
-          </button>
-          <button type="button" onClick={() => setCreating(false)} style={{ border: "none", background: "none", color: "#888", cursor: "pointer", fontSize: 13 }}>
+          </Button>
+          <Button size="sm" type="button" variant="ghost" onClick={() => setCreating(false)}>
             Cancel
-          </button>
+          </Button>
         </form>
       ) : (
-        <button
-          onClick={() => setCreating(true)}
-          style={{ marginTop: 18, border: "1px solid #ddd", background: "#fafafa", borderRadius: 6, padding: "6px 14px", fontSize: 13, cursor: "pointer" }}
-        >
-          + New role
-        </button>
+        <Button variant="outline" size="sm" className="mt-4" onClick={() => setCreating(true)}>
+          <Plus className="size-4" /> New role
+        </Button>
       )}
     </>
   );

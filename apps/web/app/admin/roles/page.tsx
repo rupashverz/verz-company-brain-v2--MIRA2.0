@@ -1,6 +1,7 @@
 import { supabaseService } from "@/lib/supabase";
 import { RolesTable } from "./roles-table";
 import { requireAdmin } from "@/lib/admin/guard";
+import { PageHeader } from "@/components/ui/section";
 
 export const dynamic = "force-dynamic";
 
@@ -37,13 +38,17 @@ export default async function RolesPage() {
 
   return (
     <>
-      <h1 style={{ fontSize: 24, marginBottom: 4 }}>Roles</h1>
-      <p style={{ color: "#666", marginTop: 0, fontSize: 14, maxWidth: 740, lineHeight: 1.6 }}>
-        A role is a set of <strong>capabilities</strong> and the assistants they apply to. There are
-        seven capabilities on purpose — few enough to hold in your head. When a new tool is added it
-        joins an existing capability, so every role that already has it picks the tool up and
-        nothing here needs revisiting.
-      </p>
+      <PageHeader
+        title="Roles"
+        description={
+          <>
+            A role is a set of <strong className="text-foreground">capabilities</strong> and the
+            assistants they apply to. There are seven capabilities on purpose, few enough to hold in
+            your head. When a new tool is added it joins an existing capability, so every role that
+            already has it picks the tool up and nothing here needs revisiting.
+          </>
+        }
+      />
 
       <RolesTable
         roles={roles ?? []}
@@ -53,8 +58,8 @@ export default async function RolesPage() {
         peopleByRole={peopleByRole}
       />
 
-      <p style={{ marginTop: 22, fontSize: 12, color: "#888", maxWidth: 740, lineHeight: 1.7 }}>
-        <strong>Staff</strong> is the default — what every new joiner gets without anyone choosing.
+      <p className="mt-6 max-w-3xl text-xs leading-relaxed text-muted-foreground">
+        <strong className="text-foreground">Staff</strong> is the default — what every new joiner gets without anyone choosing.
         That makes it the role most likely to be wrong for longest, so it is deliberately useful but
         not privileged: enough to answer what Verz does for a client, what is expiring, what they
         last raised and how a process works — and not contract values, prices or service-credit
@@ -62,7 +67,7 @@ export default async function RolesPage() {
         makes rather than a default nobody reviewed.
         <br />
         <br />
-        <strong>Suspended</strong> holds no capabilities — that is how someone is banned, using the
+        <strong className="text-foreground">Suspended</strong> holds no capabilities — that is how someone is banned, using the
         same mechanism as everything else rather than a separate flag to remember.
       </p>
     </>

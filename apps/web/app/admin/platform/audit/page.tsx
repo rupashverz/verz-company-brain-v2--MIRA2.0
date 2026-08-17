@@ -2,6 +2,8 @@ import Link from "next/link";
 import { supabaseService } from "@/lib/supabase";
 import { AuditFilters } from "./audit-filters";
 import { requireAdmin } from "@/lib/admin/guard";
+import { PageHeader } from "@/components/ui/section";
+import { TableWrap, Table, THead, TBody, TR, TH, TD } from "@/components/ui/table";
 
 export const dynamic = "force-dynamic";
 
@@ -72,81 +74,110 @@ export default async function AuditPage({
     : { data: [] };
   const nameById = Object.fromEntries((people ?? []).map((p) => [p.id, p.full_name]));
 
-  const cell: React.CSSProperties = { padding: "9px 12px", borderTop: "1px solid #eee", fontSize: 12, verticalAlign: "top" };
-  const th: React.CSSProperties = { textAlign: "left", padding: "6px 12px", fontSize: 12, color: "#666", fontWeight: 500 };
   const total = count ?? 0;
 
   return (
     <>
-      <h1 style={{ fontSize: 24, marginBottom: 4 }}>Audit log</h1>
-      <p style={{ color: "#666", marginTop: 0, fontSize: 14, maxWidth: 780, lineHeight: 1.6 }}>
-        Every write anything made — syncs, role changes, group approvals, prompt saves, model edits,
-        knowledge edits. <strong>{total.toLocaleString()}</strong> entries.{" "}
-        <Link href="/admin/platform">← back to Platform</Link>
-      </p>
+      <PageHeader
+        title="Audit log"
+        description={
+          <>
+            Every write anything made: syncs, role changes, group approvals, prompt saves, model
+            edits, knowledge edits. <strong className="text-foreground">{total.toLocaleString()}</strong>{" "}
+            entries, and none of them can be altered or removed — the table is append-only at the
+            database (migration 0060).
+          </>
+        }
+        actions={
+          <Link href="/admin/platform" className="text-xs text-brand hover:underline">
+            ← Platform
+          </Link>
+        }
+      />
 
       <AuditFilters tables={tables} actors={actors} nameById={nameById} current={searchParams} />
 
-      <table style={{ borderCollapse: "collapse", marginTop: 16, width: "100%" }}>
-        <thead>
-          <tr>{["When", "Who", "What", "Before → after"].map((h) => <th key={h} style={th}>{h}</th>)}</tr>
-        </thead>
-        <tbody>
-          {!rows?.length && (
+      <TableWrap className="mt-4">
+        <Table>
+          <THead>
             <tr>
-              <td colSpan={4} style={{ padding: "24px 0", color: "#999", fontSize: 13 }}>
-                Nothing matches those filters.
-              </td>
+              {["When", "Who", "What", "Before → after"].map((h) => (
+                <TH key={h}>{h}</TH>
+              ))}
             </tr>
-          )}
-          {(rows ?? []).map((r) => (
-            <tr key={r.id}>
-              <td style={{ ...cell, paddingLeft: 0, color: "#666", whiteSpace: "nowrap" }}>
-                {r.created_at.slice(0, 19).replace("T", " ")}
-              </td>
-              <td style={{ ...cell, color: "#666" }}>
-                {nameById[r.actor_id] ?? r.actor_id}
-                <div style={{ color: "#aaa", fontSize: 11 }}>{r.actor_type}</div>
-              </td>
-              <td style={{ ...cell }}>
-                <strong>{r.action}</strong> {r.entity_table}
-                {r.entity_id && (
-                  <div style={{ color: "#aaa", fontSize: 11, fontFamily: "ui-monospace, monospace" }}>
-                    {String(r.entity_id).slice(0, 40)}
-                  </div>
-                )}
-              </td>
-              <td style={{ ...cell, color: "#777", fontFamily: "ui-monospace, monospace", maxWidth: 520, overflowWrap: "anywhere" }}>
-                {r.before != null && (
-                  <div style={{ color: "#b55" }}>− {JSON.stringify(r.before).slice(0, 400)}</div>
-                )}
-                {r.after != null && (
-                  <div style={{ color: "#075" }}>+ {JSON.stringify(r.after).slice(0, 400)}</div>
-                )}
-                {r.before == null && r.after == null && r.metadata != null && (
-                  <div>{JSON.stringify(r.metadata).slice(0, 400)}</div>
-                )}
-              </td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
+          </THead>
+          <TBody>
+            {!rows?.length && (
+              <tr>
+                <TD colSpan={4} className="py-8 text-center text-muted-foreground">
+                  Nothing matches those filters.
+                </TD>
+              </tr>
+            )}
+            {(rows ?? []).map((r) => (
+              <TR key={r.id}>
+                <TD className="whitespace-nowrap text-xs text-muted-foreground tabular">
+                  {r.created_at.slice(0, 19).replace("T", " ")}
+                </TD>
+                <TD className="text-xs">
+                  {nameById[r.actor_id] ?? r.actor_id}
+                  <div className="text-[11px] text-muted-foreground">{r.actor_type}</div>
+                </TD>
+                <TD className="text-xs">
+                  <span className="font-medium">{r.action}</span> {r.entity_table}
+                  {r.entity_id && (
+                    <div className="font-mono text-[11px] text-muted-foreground/70">
+                      {String(r.entity_id).slice(0, 40)}
+                    </div>
+                  )}
+                </TD>
+                {/* The diff keeps its red/green, and here that is not
+                    colour-alone: the − and + carry the same information, which
+                    is the convention every diff in the world already uses. */}
+                <TD className="max-w-[520px] break-words font-mono text-[11px]">
+                  {r.before != null && (
+                    <div className="text-danger">− {JSON.stringify(r.before).slice(0, 400)}</div>
+                  )}
+                  {r.after != null && (
+                    <div className="text-success">+ {JSON.stringify(r.after).slice(0, 400)}</div>
+                  )}
+                  {r.before == null && r.after == null && r.metadata != null && (
+                    <div className="text-muted-foreground">
+                      {JSON.stringify(r.metadata).slice(0, 400)}
+                    </div>
+                  )}
+                </TD>
+              </TR>
+            ))}
+          </TBody>
+        </Table>
+      </TableWrap>
 
-      <div style={{ display: "flex", gap: 12, marginTop: 18, fontSize: 13, alignItems: "center" }}>
-        {page > 0 && (
-          <Link href={{ pathname: "/admin/platform/audit", query: { ...searchParams, page: page - 1 } }}>
-            ← newer
+      <nav className="mt-3 flex items-center gap-3 text-xs" aria-label="Pagination">
+        {page > 0 ? (
+          <Link
+            href={{ pathname: "/admin/platform/audit", query: { ...searchParams, page: page - 1 } }}
+            className="rounded-md border px-2 py-1 hover:bg-muted"
+          >
+            ← Newer
           </Link>
+        ) : (
+          <span className="rounded-md border px-2 py-1 opacity-40">← Newer</span>
         )}
-        <span style={{ color: "#888" }}>
+        <span className="text-muted-foreground tabular">
           {total ? `${page * PAGE_SIZE + 1}–${Math.min((page + 1) * PAGE_SIZE, total)} of ${total}` : ""}
         </span>
-        {(page + 1) * PAGE_SIZE < total && (
-          <Link href={{ pathname: "/admin/platform/audit", query: { ...searchParams, page: page + 1 } }}>
-            older →
+        {(page + 1) * PAGE_SIZE < total ? (
+          <Link
+            href={{ pathname: "/admin/platform/audit", query: { ...searchParams, page: page + 1 } }}
+            className="rounded-md border px-2 py-1 hover:bg-muted"
+          >
+            Older →
           </Link>
+        ) : (
+          <span className="rounded-md border px-2 py-1 opacity-40">Older →</span>
         )}
-      </div>
+      </nav>
     </>
   );
 }

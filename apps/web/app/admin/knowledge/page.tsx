@@ -1,8 +1,10 @@
 import Link from "next/link";
+import { AlertTriangle } from "lucide-react";
 import { readListState, sortRows, listHref, ListSearch, Pager } from "@/lib/admin/list-controls";
 import { supabaseService } from "@/lib/supabase";
 import { KnowledgeTable } from "./knowledge-table";
 import { requireAdmin } from "@/lib/admin/guard";
+import { PageHeader } from "@/components/ui/section";
 
 export const dynamic = "force-dynamic";
 
@@ -84,38 +86,28 @@ export default async function KnowledgePage({
 
   return (
     <>
-      <h1 style={{ fontSize: 24, marginBottom: 4 }}>Knowledge</h1>
-      <p style={{ color: "#666", marginTop: 0, fontSize: 14, maxWidth: 760, lineHeight: 1.6 }}>
-        What MIRA answers &ldquo;how do we handle X&rdquo; from. Search is full-text with real
-        relevance ranking, and the same function serves both MIRA and Dify — two callers ranking one
-        corpus differently is how a question starts getting two answers depending which door it came
-        in by.
-      </p>
+      <PageHeader
+        title="Knowledge"
+        description="What MIRA answers “how do we handle X” from. Search is full-text with real relevance ranking, and the same function serves both MIRA and Dify — two callers ranking one corpus differently is how a question starts getting two answers depending which door it came in by."
+      />
 
       {(documents ?? []).length <= 1 && (
-        <div
-          style={{
-            border: "1px solid #e0a800",
-            background: "#fff9e6",
-            borderRadius: 6,
-            padding: "14px 16px",
-            margin: "18px 0",
-            fontSize: 13,
-            lineHeight: 1.6,
-          }}
-        >
-          <strong>There is one document here, and it is a placeholder.</strong>
-          <div style={{ marginTop: 6, color: "#5a4a00" }}>
-            Everything that reads from this is finished and tested — the ranking, the retrieval
-            endpoint, MIRA&apos;s <code>knowledge_search</code> tool. They are all searching a corpus
-            of one. This is the single largest gap in what the Brain can do, and closing it is
-            writing, not engineering.
+        <div className="mb-4 flex items-start gap-2 rounded-lg border border-warning/40 bg-warning-muted px-3 py-2.5 text-[13px] leading-relaxed">
+          <AlertTriangle className="mt-0.5 size-4 shrink-0 text-warning-foreground" />
+          <div>
+            <strong>There is one document here, and it is a placeholder.</strong>
+            <div className="mt-1 text-muted-foreground">
+              Everything that reads from this is finished and tested: the ranking, the retrieval
+              endpoint, MIRA&apos;s <code>knowledge_search</code> tool. They are all searching a
+              corpus of one. This is the single largest gap in what the Brain can do, and closing it
+              is writing, not engineering.
+            </div>
           </div>
         </div>
       )}
 
       {stale > 0 && (
-        <p style={{ color: "#c80", fontSize: 13 }}>
+        <p className="text-[13px] text-warning-foreground">
           {stale} document{stale === 1 ? " has" : "s have"} not been touched in over a year. A stale
           SOP is a wrong answer waiting to be retrieved.
         </p>
@@ -140,7 +132,7 @@ export default async function KnowledgePage({
           faking a header row over a card layout would look like a table and
           behave like one only by accident. Sortable headings go where there
           are genuine columns. */}
-      <div style={{ display: "flex", gap: 6, alignItems: "center", marginTop: 10, fontSize: 12, color: "#888" }}>
+      <div className="mt-2.5 flex flex-wrap items-center gap-1.5 text-xs text-muted-foreground">
         <span>Sort:</span>
         {[
           ["updated_at", "recently updated"],
@@ -156,7 +148,11 @@ export default async function KnowledgePage({
               dir: state.sort === field && state.dir === "asc" ? "desc" : "asc",
               page: 1,
             })}
-            style={{ color: state.sort === field ? "#111" : "#06c", textDecoration: "none" }}
+            className={
+              state.sort === field
+                ? "rounded-md bg-muted px-1.5 py-0.5 text-foreground"
+                : "rounded-md px-1.5 py-0.5 text-brand hover:bg-muted"
+            }
           >
             {label}
             {state.sort === field ? (state.dir === "desc" ? " ↓" : " ↑") : ""}

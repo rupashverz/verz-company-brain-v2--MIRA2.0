@@ -112,14 +112,28 @@ export function SortableTh({
   // rows and landing there looks like the filter broke.
   const nextDir = active && state.dir === "asc" ? "desc" : "asc";
   return (
-    <th style={{ padding: "8px 10px", textAlign: "left", fontWeight: 500, ...style }}>
+    <th
+      aria-sort={active ? (state.dir === "asc" ? "ascending" : "descending") : "none"}
+      className="px-3 text-left align-middle text-xs font-medium text-muted-foreground"
+      style={style}
+    >
       <Link
         href={listHref(basePath, state, { sort: field, dir: nextDir, page: 1 })}
-        style={{ color: active ? "#111" : "#888", textDecoration: "none" }}
+        className={`-mx-1 inline-flex items-center gap-1 rounded px-1 py-1 hover:text-foreground ${
+          active ? "text-foreground" : ""
+        }`}
       >
         {label}
-        <span style={{ color: active ? "#06c" : "transparent", marginLeft: 4 }}>
-          {active && state.dir === "desc" ? "↓" : "↑"}
+        <span className={active ? "text-brand" : "text-muted-foreground/40"} aria-hidden>
+          {!active ? "↕" : state.dir === "desc" ? "↓" : "↑"}
+        </span>
+        {/* The arrow alone is not an accessible name, which is what this
+            control had. `aria-sort` states the current order; this states what
+            the click does. */}
+        <span className="sr-only">
+          {active
+            ? `sorted ${state.dir === "asc" ? "ascending" : "descending"}, click to reverse`
+            : "click to sort"}
         </span>
       </Link>
     </th>
@@ -141,28 +155,32 @@ export function ListSearch({
   shown: number;
 }) {
   return (
-    <div style={{ display: "flex", gap: 8, alignItems: "center", marginTop: 16, flexWrap: "wrap" }}>
-      <form method="get" action={basePath} style={{ display: "flex", gap: 6 }}>
+    <div className="mt-4 flex flex-wrap items-center gap-2">
+      <form method="get" action={basePath} className="flex gap-1.5">
         <input
           name="q"
           defaultValue={state.q}
           placeholder={placeholder}
-          style={{ fontSize: 13, padding: "6px 10px", border: "1px solid #ddd", borderRadius: 4, width: 260 }}
+          aria-label={placeholder}
+          className="h-8 w-64 rounded-md border border-input bg-card px-2.5 text-[13px] placeholder:text-muted-foreground/70"
         />
         {/* Sort survives a search; the page does not, for the same reason as
             above — searching lands you on page 1 of the new result, not page 3
             of it. */}
         {state.sort && <input type="hidden" name="sort" value={state.sort} />}
         {state.dir !== "asc" && <input type="hidden" name="dir" value={state.dir} />}
-        <button type="submit" style={{ fontSize: 13, padding: "6px 14px", border: "1px solid #ddd", background: "#fff", borderRadius: 4, cursor: "pointer" }}>
+        <button
+          type="submit"
+          className="h-8 rounded-md border border-input bg-card px-3 text-[13px] hover:bg-muted"
+        >
           Search
         </button>
       </form>
-      <span style={{ fontSize: 12, color: "#888" }}>
+      <span className="text-xs text-muted-foreground tabular">
         {shown === total ? `${total}` : `${shown} of ${total}`}
       </span>
       {(state.q || state.sort) && (
-        <Link href={basePath} style={{ fontSize: 12, color: "#06c" }}>
+        <Link href={basePath} className="text-xs text-brand hover:underline">
           clear
         </Link>
       )}
@@ -186,27 +204,33 @@ export function Pager({
   const to = Math.min(state.page * state.perPage, total);
 
   return (
-    <div style={{ display: "flex", gap: 12, alignItems: "center", marginTop: 14, fontSize: 13 }}>
+    <nav className="mt-3 flex items-center gap-3 text-xs" aria-label="Pagination">
       {state.page > 1 ? (
-        <Link href={listHref(basePath, state, { page: state.page - 1 })} style={{ color: "#06c" }}>
-          ← previous
+        <Link
+          href={listHref(basePath, state, { page: state.page - 1 })}
+          className="rounded-md border px-2 py-1 hover:bg-muted"
+        >
+          ← Previous
         </Link>
       ) : (
-        <span style={{ color: "#ccc" }}>← previous</span>
+        <span className="rounded-md border px-2 py-1 opacity-40">← Previous</span>
       )}
-      <span style={{ color: "#666" }}>
+      <span className="text-muted-foreground tabular">
         {from}–{to} of {total}
       </span>
       {state.page < pages ? (
-        <Link href={listHref(basePath, state, { page: state.page + 1 })} style={{ color: "#06c" }}>
-          next →
+        <Link
+          href={listHref(basePath, state, { page: state.page + 1 })}
+          className="rounded-md border px-2 py-1 hover:bg-muted"
+        >
+          Next →
         </Link>
       ) : (
-        <span style={{ color: "#ccc" }}>next →</span>
+        <span className="rounded-md border px-2 py-1 opacity-40">Next →</span>
       )}
-      <span style={{ color: "#bbb", fontSize: 12 }}>
+      <span className="ml-auto text-muted-foreground/70 tabular">
         page {state.page} of {pages}
       </span>
-    </div>
+    </nav>
   );
 }
