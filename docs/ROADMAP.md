@@ -694,7 +694,7 @@ onto the same screen.
 - 2.10.4.6 ⬜ Approval tiers per role (2.3.7, `max_approval_tier` unused)
 - 2.10.4.7 ⬜ Triage a thumbs-down: mark handled, with a note
 
-### 2.10.5 The UI itself — ⬜
+### 2.10.5 The UI itself — 🔨 *foundation landed 2026-08-17*
 
 **Tailwind + shadcn/ui, chosen by Rupash 2026-08-17.** Today the console is
 4,936 lines of inline style objects with **zero `aria-` attributes** and no
@@ -702,15 +702,67 @@ shared components, and that single fact is why it looks plain, why it is
 unusable on a phone (2.1.6), and why it has no charts. Build the foundation once
 and the rest gets cheap.
 
-- 2.10.5.1 ⬜ Tokens, AppShell with a collapsing sidebar, Card, Badge, Dialog,
-  Toast, EmptyState, Skeleton
+- 2.10.5.1 🔨 Tokens, AppShell with a collapsing sidebar, Card, Badge, Stat,
+  PageHeader / SectionHeader, EmptyState, Button. **Dialog, Toast and Skeleton
+  deliberately not yet** — they belong with 2.10.5.4 rather than shipping as
+  stubs nobody calls.
+  - Colours are the **real Verz palette** (orange `F27835`, teal `13A99B`,
+    charcoal `3A3838`), not shadcn's default slate, so it looks like Verz for
+    no extra work. Confirmed in the browser rather than in the config: body ink
+    resolves to `rgb(57,55,55)`, the chart mark to `rgb(242,129,54)`
+  - **Two typefaces on purpose.** Poppins is the brand face and a geometric
+    display font: good at 24px in a heading, poor at 12px across 126 rows. It
+    carries headings, Inter carries everything dense. Both self-hosted by
+    `next/font` at build time, so nothing is fetched at runtime and the CSP
+    needs no `font-src` exception
+  - **Dark mode defined now, not retrofitted** — its own steps, not a flip, and
+    a blocking inline script sets the class before first paint so it cannot
+    flash white. Measured both ways: light `rgb(250,250,250)` surface with
+    `rgb(255,255,255)` cards, dark `rgb(29,27,27)` with `rgb(37,35,35)`
+  - **A transitional rule carries the ten unconverted screens.** Tailwind's
+    preflight strips the default link colour and those pages style links with
+    nothing, so `a:not([class])` catches exactly them. Pages migrate one at a
+    time instead of all at once behind a flag. Delete the rule when the last
+    inline-styled page is gone
+  - **The obvious sidebar spelling was wrong and only measurement caught it.**
+    `-translate-x-full` with `lg:translate-x-0` to undo it left the sidebar at
+    `matrix(1,0,0,1,-256,0)` on a 1366px viewport: off screen, with the 256px
+    it reserves in the flex row sitting empty, on the widest layout, where
+    nobody would think to look for a hamburger. Both classes were present and
+    `lg:sticky` had applied. Now the transform only EXISTS below `lg`
+    (`max-lg:`), so desktop has no rule to override and no ordering to get
+    wrong. **A layout bug that only appears on the size you are not testing at
+    is why step 7 of the dataviz procedure says render it and look**
 - 2.10.5.2 ⬜ **DataTable**: server-side sort, filter and paging, sticky header,
   column visibility, row selection. Replaces the same markup written thirteen
   times, and is what makes 2.10.3 possible without hand-rolling it per screen
-- 2.10.5.3 ⬜ **Charts that answer a question**, not decoration: questions per
-  day with trend, cost per day against a budget line, latency p50/p90 (the p90
-  of 38s is what people actually feel), adoption against the 126, channel mix,
-  connection run history as a status timeline
+- 2.10.5.3 🔨 **Charts that answer a question**, not decoration. First one is
+  live on the Overview: **questions per day, fourteen days**. Still to come:
+  cost per day against a budget line, latency p50/p90 (the p90 of 38s is what
+  people actually feel), adoption against the 126, channel mix, connection run
+  history as a status timeline.
+  - Bars, not a line: a line implies a continuous quantity sampled at points,
+    and "how many questions arrived on Tuesday" is a count of things that
+    happened. One series, so no legend — the heading names it
+  - **Machine traffic is deliberately not a second series**, even though the
+    data is right there. The whole reason it is separated on this screen is
+    that it is not adoption, and putting it in the same chart invites exactly
+    the addition the Overview spends a paragraph avoiding
+  - **Bucketed by Singapore date, not UTC.** Supabase's session is UTC, so
+    between SGT midnight and 08:00 a question lands on the previous day — the
+    same one-day error migration 0025 exists to fix in the expiry views, which
+    here would show as a last bar that is always mysteriously short in the
+    morning
+  - No chart library. Fourteen rectangles do not justify a dependency, and it
+    stays a server component with zero client JavaScript: hover text is a
+    native SVG `<title>` and the same numbers repeat in a screen-reader table,
+    so the chart is never the only way to reach them
+- 2.10.5.9 ⬜ **A real preview path for the console.** Verifying this needed a
+  throwaway fixture page, because `/admin` needs an admin session and nothing
+  in the repo mints one any more (`.session-cookie.txt` is in `.gitignore` and
+  the script that made it is gone). Standing the guard down locally to take a
+  screenshot is the wrong instinct and was correctly refused. Options are a
+  Storybook-style route behind the same guard, or a fixture session helper
 - 2.10.5.4 ⬜ Toasts and undo in place of `setError` plus a full
   `router.refresh()`; typed confirmation with blast radius shown ("this role is
   held by 41 people") in place of `window.confirm` and `prompt`
@@ -723,8 +775,11 @@ and the rest gets cheap.
 - 2.10.5.7 ⬜ Accessibility as a consequence of the primitives: labels, focus
   states, accessible names on the sort buttons, and status never signalled by
   colour alone
-- 2.10.5.8 ⬜ Mobile, which is 2.1.6 and stops being its own job once the shell
-  and DataTable exist
+- 2.10.5.8 🔨 Mobile, which is 2.1.6. The shell half is **done and measured at
+  375px**: the sidebar is off canvas at `x=-256` with a hamburger, slides to
+  `x=0` when opened, closes on navigation, and `document.scrollWidth` equals
+  the viewport so nothing runs off the side. What is left is the TABLES, which
+  is 2.10.5.2 — People has seven columns and still scrolls sideways
 
 ### 2.10.6 Push, do not wait — ⬜
 

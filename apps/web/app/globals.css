@@ -1,0 +1,132 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+/**
+ * Tokens. Roadmap §2.10.5.1.
+ *
+ * Every value below is a decision that used to be re-taken per file: the
+ * console carried thirteen private copies of "what colour is a muted label"
+ * as inline style objects, which is why nothing quite matched and why there
+ * was no route to dark mode or to a phone layout.
+ *
+ * Sourced from the real Verz palette (orange F27835, teal 13A99B, charcoal
+ * 3A3838), converted to HSL channel triples so Tailwind can apply opacity.
+ */
+
+@layer base {
+  :root {
+    --background: 0 0% 98%;
+    --foreground: 0 2% 22%;          /* charcoal 3A3838 */
+
+    --card: 0 0% 100%;
+    --card-foreground: 0 2% 22%;
+
+    --muted: 0 0% 95%;
+    --muted-foreground: 0 0% 43%;    /* 6E6E6E */
+
+    --border: 0 0% 90%;
+    --input: 0 0% 88%;
+    --ring: 24 88% 58%;
+
+    --brand: 24 88% 58%;             /* F27835 */
+    --brand-foreground: 0 0% 100%;
+    --brand-muted: 24 88% 95%;
+
+    --accent: 174 79% 37%;           /* 13A99B teal */
+    --accent-foreground: 0 0% 100%;
+
+    /* Status. Deliberately NOT the palette's own orange for warning: the
+       brand colour and "something needs attention" must never be the same
+       colour, or every screen reads as an alarm. Warning borrows the house
+       gold F9AD4C, which is a sibling rather than a twin. */
+    --danger: 0 65% 42%;
+    --danger-foreground: 0 0% 100%;
+    --danger-muted: 0 65% 96%;
+
+    --warning: 36 94% 64%;           /* F9AD4C */
+    --warning-foreground: 30 60% 18%;
+    --warning-muted: 36 94% 95%;
+
+    --success: 168 100% 26%;         /* close to 004C3F, legible at 12px */
+    --success-foreground: 0 0% 100%;
+    --success-muted: 168 45% 94%;
+
+    --radius: 0.6rem;
+  }
+
+  /* Dark mode is defined now rather than retrofitted. Retrofitting is what
+     produces a console with two hardcoded greys per component and no way to
+     tell which one was meant to be the surface. */
+  .dark {
+    --background: 0 3% 11%;
+    --foreground: 0 0% 92%;
+
+    --card: 0 3% 14%;
+    --card-foreground: 0 0% 92%;
+
+    --muted: 0 3% 18%;
+    --muted-foreground: 0 0% 64%;
+
+    --border: 0 3% 22%;
+    --input: 0 3% 26%;
+    --ring: 24 88% 58%;
+
+    --brand: 24 88% 62%;
+    --brand-foreground: 0 3% 11%;
+    --brand-muted: 24 40% 18%;
+
+    --accent: 174 60% 45%;
+    --accent-foreground: 0 3% 11%;
+
+    --danger: 0 70% 62%;
+    --danger-foreground: 0 3% 11%;
+    --danger-muted: 0 40% 18%;
+
+    --warning: 36 90% 62%;
+    --warning-foreground: 0 3% 11%;
+    --warning-muted: 36 40% 18%;
+
+    --success: 168 55% 45%;
+    --success-foreground: 0 3% 11%;
+    --success-muted: 168 30% 16%;
+  }
+
+  * {
+    @apply border-border;
+  }
+
+  body {
+    @apply bg-background text-foreground antialiased;
+    font-feature-settings: "cv02", "cv03", "cv04", "tnum";
+  }
+
+  /* Tabular numerals wherever figures are compared down a column. A cost of
+     $0.005 above $0.037 that does not line up is a table people misread. */
+  table,
+  .tabular {
+    font-variant-numeric: tabular-nums;
+  }
+
+  /* Focus is visible, everywhere, without each component remembering to say
+     so. The old console had no focus styling at all, which makes it
+     unusable by keyboard however good the mouse path is. */
+  :focus-visible {
+    @apply outline-none ring-2 ring-ring ring-offset-2 ring-offset-background;
+  }
+
+  /**
+   * TRANSITIONAL: Tailwind's preflight strips the default link colour, and
+   * the screens not yet converted style their links with nothing but the
+   * browser default. `:not([class])` catches exactly those — every converted
+   * component carries a class — so the old pages keep working while they are
+   * migrated one at a time instead of all at once behind a flag.
+   *
+   * Delete this block when the last inline-styled page is gone. If it is
+   * still here and nothing looks wrong, check whether a NEW link was written
+   * without a class rather than assuming the migration finished.
+   */
+  a:not([class]) {
+    @apply text-brand hover:underline;
+  }
+}

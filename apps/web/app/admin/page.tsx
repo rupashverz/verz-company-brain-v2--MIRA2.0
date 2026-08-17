@@ -1,6 +1,12 @@
 import Link from "next/link";
+import { CheckCircle2, ArrowUpRight } from "lucide-react";
 import { supabaseService } from "@/lib/supabase";
 import { requireAdmin } from "@/lib/admin/guard";
+import { PageHeader, SectionHeader, EmptyState } from "@/components/ui/section";
+import { Stat, StatRow } from "@/components/ui/stat";
+import { Card, CardHeader, CardTitle, CardDescription, CardContent } from "@/components/ui/card";
+import { DailyBars } from "@/components/admin/daily-bars";
+import { money, count } from "@/lib/ui";
 
 export const dynamic = "force-dynamic";
 
@@ -47,7 +53,7 @@ export default async function AdminOverview() {
     { data: connections },
     { data: toolCalls },
     { data: knowledge },
-    { data: siteChecks },
+    { count: unhealthySites },
     { data: models },
     { count: blockedChats },
   ] = await Promise.all([
@@ -56,21 +62,27 @@ export default async function AdminOverview() {
       .select("id, requested_by_employee_id, channel, cost_usd, rating, created_at, model_used, input_tokens")
       .gte("created_at", since7),
     // The week before, so "is it growing" is a comparison rather than a feeling.
+    // `created_at` is selected here as well as in the block above because the
+    // chart plots fourteen days, not seven.
     supabase
       .from("ai_conversations")
-      .select("id, requested_by_employee_id, channel")
+      .select("id, requested_by_employee_id, channel, created_at")
       .gte("created_at", since14)
       .lt("created_at", since7),
     supabase.from("employees").select("id, active, role_key, is_super_admin"),
     supabase.from("connections").select("key, name, status, last_run_at, last_run_status, schedule"),
     supabase.from("tool_calls").select("tool_name, ok, result_rows").gte("created_at", since30),
     supabase.from("knowledge_documents").select("id, updated_at"),
-    supabase.from("site_checks").select("verdict").neq("verdict", "up").limit(2000),
+    // COUNTED IN THE DATABASE, not by measuring the length of a capped read.
+    // This was `.select("verdict").neq(...).limit(2000)` followed by
+    // `.length`, which is correct at today's 564 and silently becomes "2000"
+    // later — the same family as the 1000-row `.select()` cap that has cost
+    // this project real data twice (§2.10.3.2).
+    supabase.from("site_checks").select("*", { count: "exact", head: true }).neq("verdict", "up"),
     // `status`, not `active` — the first version of this asked for a column
     // that does not exist, and PostgREST answered with nothing rather than an
     // error. The card would have reported zero unpriced models forever while
-    // looking like it had checked. Same silent-wrong shape as the 1000-row
-    // `.select()` cap this project has been bitten by twice.
+    // looking like it had checked.
     supabase.from("models").select("key, input_cost_per_mtok, status"),
     supabase.from("assistant_chats").select("chat_id", { count: "exact", head: true }).neq("status", "approved"),
   ]);
@@ -96,6 +108,32 @@ export default async function AdminOverview() {
   const weekOnWeek = previousHuman.length
     ? Math.round(((asked.length - previousHuman.length) / previousHuman.length) * 100)
     : null;
+
+  // ---- The 14-day shape --------------------------------------------------
+  //
+  // BUCKETED BY SINGAPORE DATE, not by UTC. Supabase's session is UTC, and
+  // between Singapore midnight and 08:00 that puts a question on the previous
+  // day — the same one-day error that migration 0025 exists to fix in the
+  // expiry views, and it would show here as a chart whose last bar is always
+  // suspiciously short in the morning.
+  const sgtDay = (iso: string) => new Date(new Date(iso).getTime() + 8 * 3600_000).toISOString().slice(0, 10);
+  const perDay = new Map<string, number>();
+  for (const c of [...previousHuman, ...asked]) {
+    if (!c.created_at) continue;
+    const key = sgtDay(c.created_at);
+    perDay.set(key, (perDay.get(key) ?? 0) + 1);
+  }
+  const today = sgtDay(new Date().toISOString());
+  const days = Array.from({ length: 14 }, (_, i) => {
+    const d = new Date(`${today}T00:00:00Z`);
+    d.setUTCDate(d.getUTCDate() - (13 - i));
+    const day = d.toISOString().slice(0, 10);
+    return {
+      day,
+      label: d.toLocaleDateString("en-SG", { day: "numeric", month: "short", timeZone: "UTC" }),
+      value: perDay.get(day) ?? 0,
+    };
+  });
 
   // ---- 2. Quality --------------------------------------------------------
   const rated = asked.filter((c) => c.rating != null);
@@ -181,138 +219,149 @@ export default async function AdminOverview() {
     });
   }
 
-  const brokenSites = (siteChecks ?? []).length;
-
-  const card: React.CSSProperties = {
-    border: "1px solid #eee",
-    borderRadius: 8,
-    padding: "16px 18px",
-    minWidth: 200,
-    flex: "1 1 200px",
-  };
-  const big: React.CSSProperties = { fontSize: 28, fontWeight: 600, lineHeight: 1.1 };
-  const label: React.CSSProperties = { fontSize: 12, color: "#888", marginTop: 4 };
-  const statLabelMuted: React.CSSProperties = { fontSize: 11, color: "#999", marginTop: 4, lineHeight: 1.5 };
-  const h2: React.CSSProperties = { fontSize: 15, marginTop: 34, marginBottom: 10 };
+  const brokenSites = unhealthySites ?? 0;
 
   return (
     <>
-      <h1 style={{ fontSize: 24, marginBottom: 4 }}>Overview</h1>
-      <p style={{ color: "#666", marginTop: 0, fontSize: 14, maxWidth: 720, lineHeight: 1.6 }}>
-        The last seven days. Everything here is measured from what actually happened, not
-        configured — if a number looks wrong, the thing it measures is wrong.
-      </p>
+      <PageHeader
+        title="Overview"
+        description="The last seven days. Everything here is measured from what actually happened, not configured — if a number looks wrong, the thing it measures is wrong."
+      />
 
       {/* ---- 1. Is anyone using it? ---- */}
-      <h2 style={h2}>Is it being used?</h2>
-      <div style={{ display: "flex", gap: 12, flexWrap: "wrap" }}>
-        <div style={card}>
-          <div style={big}>{asked.length}</div>
-          <div style={label}>
-            questions from PEOPLE this week
-            {weekOnWeek != null && (
-              <span style={{ color: weekOnWeek >= 0 ? "#0a7" : "#c60" }}>
-                {" "}
-                {weekOnWeek >= 0 ? "+" : ""}
-                {weekOnWeek}% on last week
-              </span>
-            )}
-          </div>
-        </div>
-        <div style={card}>
-          <div style={big}>
-            {askers.size}
-            <span style={{ fontSize: 15, color: "#aaa", fontWeight: 400 }}> / {activeStaff}</span>
-          </div>
-          <div style={label}>
-            people asked{prevAskers.size ? ` (was ${prevAskers.size})` : ""}. A Brain nobody asks is
-            a failed project however good the schema is.
-          </div>
-        </div>
-        {machine > 0 && (
-          <div style={card}>
-            <div style={{ ...big, color: "#888" }}>{machine}</div>
-            <div style={statLabelMuted}>
-              machine calls — the eval suite and scripted checks, on the <code>api</code> channel.
-              Counted separately because folding them into the figure above would have reported
-              roughly eight times the real usage, in the flattering direction.
-            </div>
-          </div>
-        )}
-        <div style={card}>
-          <div style={big}>
-            {new Set(asked.map((c) => c.channel)).size}
-          </div>
-          <div style={label}>
-            channels in use — {[...new Set(asked.map((c) => c.channel))].join(", ") || "none yet"}
-          </div>
+      <SectionHeader title="Is it being used?" className="mt-0" />
+      <div className="grid gap-3 lg:grid-cols-3">
+        <Card className="lg:col-span-2">
+          <CardHeader>
+            <CardTitle>Questions from people, per day</CardTitle>
+            <CardDescription>
+              Fourteen days, bucketed by Singapore date rather than UTC. Machine calls are excluded,
+              for the reason in the tile beside this.
+            </CardDescription>
+          </CardHeader>
+          <CardContent>
+            <DailyBars data={days} />
+          </CardContent>
+        </Card>
+
+        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-1">
+          <Stat
+            value={count(asked.length)}
+            label="questions from people this week"
+            note={
+              weekOnWeek != null ? (
+                <span className={weekOnWeek >= 0 ? "text-success" : "text-warning-foreground"}>
+                  {weekOnWeek >= 0 ? "+" : ""}
+                  {weekOnWeek}% on last week
+                </span>
+              ) : undefined
+            }
+          />
+          <Stat
+            value={count(askers.size)}
+            secondary={`/ ${activeStaff}`}
+            label={`people asked${prevAskers.size ? ` (was ${prevAskers.size})` : ""}`}
+            note="A Brain nobody asks is a failed project however good the schema is."
+          />
         </div>
       </div>
+
+      <StatRow className="mt-3">
+        {machine > 0 && (
+          <Stat
+            value={count(machine)}
+            label="machine calls, counted separately"
+            note={
+              <>
+                The eval suite and scripted checks, on the <code>api</code> channel. Folding them in
+                would have reported roughly eight times the real usage, in the flattering direction.
+              </>
+            }
+          />
+        )}
+        <Stat
+          value={count(new Set(asked.map((c) => c.channel)).size)}
+          label="channels in use"
+          note={[...new Set(asked.map((c) => c.channel))].join(", ") || "none yet"}
+        />
+      </StatRow>
 
       {/* ---- 2. Are the answers good? ---- */}
-      <h2 style={h2}>Are the answers any good?</h2>
-      <div style={{ display: "flex", gap: 12, flexWrap: "wrap" }}>
-        <div style={card}>
-          <div style={big}>
-            {rated.length}
-            <span style={{ fontSize: 15, color: "#aaa", fontWeight: 400 }}> / {asked.length}</span>
-          </div>
-          <div style={label}>
-            answers rated. <strong>Unrated is not approval</strong> — most answers are never rated,
-            so this figure is about coverage, not satisfaction.
-          </div>
-        </div>
-        <div style={{ ...card, borderColor: unhappy ? "#f0cfcf" : "#eee" }}>
-          <div style={{ ...big, color: unhappy ? "#b00" : "#111" }}>{unhappy}</div>
-          <div style={label}>marked unhelpful</div>
-        </div>
-        <div style={{ ...card, borderColor: deadEnds ? "#eadfc0" : "#eee" }}>
-          <div style={{ ...big, color: deadEnds ? "#c60" : "#111" }}>{deadEnds}</div>
-          <div style={label}>
-            searches that found no client, of {searches.length} (30 days). Each is a question MIRA
-            could not ground — and it needs nobody to report it.
-          </div>
-        </div>
-        <div style={{ ...card, borderColor: toolErrors ? "#f0cfcf" : "#eee" }}>
-          <div style={{ ...big, color: toolErrors ? "#b00" : "#111" }}>{toolErrors}</div>
-          <div style={label}>tool errors (30 days)</div>
-        </div>
-      </div>
-      <p style={{ fontSize: 12, color: "#888", marginTop: 8 }}>
-        <Link href="/admin/platform/quality">Answer quality</Link> has the questions themselves.
-      </p>
+      <SectionHeader
+        title="Are the answers any good?"
+        description="Everything else on this page measures the machine, and the machine can look perfect while every answer is wrong."
+        actions={
+          <Link
+            href="/admin/platform/quality"
+            className="inline-flex items-center gap-1 text-xs text-brand hover:underline"
+          >
+            The questions themselves <ArrowUpRight className="size-3" />
+          </Link>
+        }
+      />
+      <StatRow>
+        <Stat
+          value={count(rated.length)}
+          secondary={`/ ${asked.length}`}
+          label="answers rated"
+          note={
+            <>
+              <strong className="text-foreground">Unrated is not approval.</strong> Most answers are
+              never rated, so this is about coverage, not satisfaction.
+            </>
+          }
+        />
+        <Stat
+          value={count(unhappy)}
+          label="marked unhelpful"
+          tone={unhappy ? "danger" : "neutral"}
+        />
+        <Stat
+          value={count(deadEnds)}
+          secondary={`of ${searches.length}`}
+          label="searches that found no client (30 days)"
+          tone={deadEnds ? "warning" : "neutral"}
+          note="Each is a question MIRA could not ground, and it needs nobody to report it."
+        />
+        <Stat
+          value={count(toolErrors)}
+          label="tool errors (30 days)"
+          tone={toolErrors ? "danger" : "neutral"}
+        />
+      </StatRow>
 
       {/* ---- 3. What is it costing? ---- */}
-      <h2 style={h2}>What is it costing?</h2>
-      <div style={{ display: "flex", gap: 12, flexWrap: "wrap" }}>
-        <div style={card}>
-          <div style={big}>${weekCost.toFixed(2)}</div>
-          <div style={label}>this week, priced at the rates in force when each answer ran</div>
-        </div>
-        <div style={card}>
-          <div style={big}>${perAnswer.toFixed(3)}</div>
-          <div style={label}>per answer on average</div>
-        </div>
-        <div style={card}>
-          <div style={big}>${(perAnswer * asked.length * 52).toFixed(0)}</div>
-          <div style={label}>
-            a year at this rate — an extrapolation from one week, not a forecast
-          </div>
-        </div>
+      <SectionHeader title="What is it costing?" />
+      <StatRow>
+        <Stat
+          value={money(weekCost)}
+          label="this week"
+          note="Priced at the rates in force when each answer ran."
+        />
+        <Stat value={money(perAnswer)} label="per answer on average" />
+        <Stat
+          value={`$${(perAnswer * asked.length * 52).toFixed(0)}`}
+          label="a year at this rate"
+          note="An extrapolation from one week, not a forecast."
+        />
         {unpricedWithTokens > 0 && (
-          <div style={{ ...card, borderColor: "#eadfc0" }}>
-            <div style={{ ...big, color: "#c60" }}>{unpricedWithTokens}</div>
-            <div style={label}>
-              answers that used a model with no price set, so the totals above are an{" "}
-              <strong>under</strong>count
-            </div>
-          </div>
+          <Stat
+            value={count(unpricedWithTokens)}
+            label="answers on a model with no price set"
+            tone="warning"
+            note={
+              <>
+                So the totals beside this are an <strong className="text-foreground">under</strong>
+                count.
+              </>
+            }
+          />
         )}
-      </div>
+      </StatRow>
 
       {preInstrumentation > 0 && (
-        <p style={{ fontSize: 12, color: "#888", marginTop: 8, maxWidth: 760 }}>
-          A further {preInstrumentation} answers this week carry no token count at all — they either
+        <p className="mt-3 max-w-3xl text-xs leading-relaxed text-muted-foreground">
+          A further {preInstrumentation} answers this week carry no token count at all. They either
           predate the usage accounting (wired 2026-08-15) or were the static introduction, which runs
           no model and costs nothing. Not a pricing gap, and separated from the figure above so it
           does not read like one.
@@ -320,32 +369,63 @@ export default async function AdminOverview() {
       )}
 
       {/* ---- 4. What needs attention ---- */}
-      <h2 style={h2}>Needs attention</h2>
+      <SectionHeader
+        title="Needs attention"
+        description="Only things somebody can act on today. A dashboard where everything is a warning is a dashboard where nothing is."
+      />
       {attention.length === 0 ? (
-        <p style={{ fontSize: 13, color: "#0a7" }}>
-          Nothing. Every sync ran, every active model is priced, no answer was marked unhelpful, and
-          no group is waiting on approval.
-        </p>
+        <EmptyState
+          tone="success"
+          icon={<CheckCircle2 className="size-5" />}
+          title="Nothing needs attention"
+          description="Every sync ran, every active model is priced, no answer was marked unhelpful, and no group is waiting on approval."
+        />
       ) : (
-        <ul style={{ fontSize: 13, lineHeight: 1.9, paddingLeft: 18, maxWidth: 760 }}>
+        <ul className="flex flex-col gap-2">
           {attention
             .sort((a, b) => (a.severity === b.severity ? 0 : a.severity === "high" ? -1 : 1))
             .map((a, i) => (
-              <li key={i} style={{ color: a.severity === "high" ? "#b00" : "#c60" }}>
-                {a.text} · <Link href={a.href}>look</Link>
+              <li key={i}>
+                <Link
+                  href={a.href}
+                  className={cnAttention(a.severity)}
+                >
+                  <span
+                    aria-hidden
+                    className={
+                      a.severity === "high"
+                        ? "mt-1.5 size-1.5 shrink-0 rounded-full bg-danger"
+                        : "mt-1.5 size-1.5 shrink-0 rounded-full bg-warning"
+                    }
+                  />
+                  <span className="min-w-0 flex-1 text-sm leading-relaxed">{a.text}</span>
+                  <ArrowUpRight className="mt-0.5 size-4 shrink-0 text-muted-foreground" />
+                </Link>
               </li>
             ))}
         </ul>
       )}
 
       {brokenSites > 0 && (
-        <p style={{ fontSize: 12, color: "#888", marginTop: 14, maxWidth: 760, lineHeight: 1.7 }}>
-          Separately, <strong>{brokenSites} client domains</strong> are not healthy — no DNS, no
-          response, or a bad certificate. That is client infrastructure rather than something wrong
-          with the Brain, so it is not in the list above; MIRA now volunteers it when anyone asks
-          about one of those clients. <Link href="/admin/platform">Platform</Link> has the detail.
+        <p className="mt-6 max-w-3xl text-xs leading-relaxed text-muted-foreground">
+          Separately, <strong className="text-foreground">{count(brokenSites)} client domains</strong>{" "}
+          are not healthy: no DNS, no response, or a bad certificate. That is client infrastructure
+          rather than something wrong with the Brain, so it is not in the list above; MIRA volunteers
+          it when anyone asks about one of those clients.{" "}
+          <Link href="/admin/platform" className="text-brand hover:underline">
+            Platform
+          </Link>{" "}
+          has the detail.
         </p>
       )}
     </>
   );
+}
+
+/** Severity decides the border, never the text colour on its own (§2.10.5.7). */
+function cnAttention(severity: "high" | "medium") {
+  return [
+    "flex items-start gap-2.5 rounded-lg border bg-card px-3 py-2.5 transition-colors hover:bg-muted/50",
+    severity === "high" ? "border-danger/30" : "border-warning/40",
+  ].join(" ");
 }

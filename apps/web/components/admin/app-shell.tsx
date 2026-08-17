@@ -1,0 +1,255 @@
+"use client";
+
+import * as React from "react";
+import Link from "next/link";
+import { usePathname } from "next/navigation";
+import {
+  LayoutDashboard,
+  Bot,
+  Users,
+  ShieldCheck,
+  BookOpen,
+  Cpu,
+  Plug,
+  ClipboardList,
+  Gauge,
+  Menu,
+  X,
+  Moon,
+  Sun,
+  ArrowLeft,
+} from "lucide-react";
+import { cn } from "@/lib/ui";
+
+/**
+ * The console shell. Roadmap §2.10.5.1 and §2.10.2.3.
+ *
+ * THE NAV IS GROUPED, and the grouping is the information architecture Rupash
+ * asked for: *"instead should have separate sub pages under platform"*. One
+ * flat list of seven links could not say that Assistants and Roles are things
+ * you CONFIGURE while the audit log is something that HAPPENED, so Platform
+ * became the page everything landed on. Two headed groups say it without a
+ * word of explanation.
+ *
+ * Only routes that exist are linked. The rest of the split (Connections,
+ * Backups, Site health, Settings, Questions, Refusals, Cost) lands as those
+ * pages are built, rather than shipping a nav full of 404s to demonstrate an
+ * intention.
+ *
+ * THE SIDEBAR COLLAPSES, which is the whole of §2.1.6. It was a fixed 200px
+ * that ate half a 390px screen, and the tables ran off the side. It is now off
+ * canvas below `lg` with a button, and the state is local rather than
+ * persisted: a phone user wants it shut after every tap, and a desktop user
+ * never sees the button.
+ */
+
+interface NavItem {
+  href: string;
+  label: string;
+  icon: React.ComponentType<{ className?: string }>;
+  /** Marks the item active for any deeper path, not just an exact match. */
+  deep?: boolean;
+}
+
+const OVERVIEW: NavItem = { href: "/admin", label: "Overview", icon: LayoutDashboard };
+
+const GROUPS: { heading: string; items: NavItem[] }[] = [
+  {
+    heading: "Configure",
+    items: [
+      { href: "/admin/assistants", label: "Assistants", icon: Bot, deep: true },
+      { href: "/admin/people", label: "People", icon: Users },
+      { href: "/admin/roles", label: "Roles", icon: ShieldCheck },
+      { href: "/admin/knowledge", label: "Knowledge", icon: BookOpen },
+      { href: "/admin/models", label: "Models", icon: Cpu },
+    ],
+  },
+  {
+    heading: "Platform",
+    items: [{ href: "/admin/platform", label: "Connections & syncs", icon: Plug }],
+  },
+  {
+    heading: "Activity",
+    items: [
+      { href: "/admin/platform/quality", label: "Answer quality", icon: Gauge },
+      { href: "/admin/platform/audit", label: "Audit log", icon: ClipboardList },
+    ],
+  },
+];
+
+function isActive(pathname: string, item: NavItem) {
+  return item.deep ? pathname.startsWith(item.href) : pathname === item.href;
+}
+
+function ThemeToggle() {
+  const [dark, setDark] = React.useState(false);
+
+  React.useEffect(() => {
+    setDark(document.documentElement.classList.contains("dark"));
+  }, []);
+
+  return (
+    <button
+      type="button"
+      onClick={() => {
+        const next = !dark;
+        setDark(next);
+        document.documentElement.classList.toggle("dark", next);
+        // Read back by the blocking script in the root layout, so the next
+        // page load paints in the right theme instead of flashing white.
+        try {
+          window.localStorage.setItem("brain-theme", next ? "dark" : "light");
+        } catch {
+          // Private browsing, or storage disabled. The toggle still works for
+          // this page; it just will not be remembered, which is a better
+          // outcome than a console that throws on a click.
+        }
+      }}
+      className="inline-flex h-8 w-8 items-center justify-center rounded-md text-muted-foreground hover:bg-muted hover:text-foreground"
+      aria-label={dark ? "Switch to light theme" : "Switch to dark theme"}
+    >
+      {dark ? <Sun className="size-4" /> : <Moon className="size-4" />}
+    </button>
+  );
+}
+
+export function AppShell({
+  email,
+  children,
+}: {
+  email: string | null;
+  children: React.ReactNode;
+}) {
+  const pathname = usePathname() ?? "/admin";
+  const [open, setOpen] = React.useState(false);
+
+  // Close the drawer on navigation. Without this a phone tap opens the new
+  // page behind a sidebar that is still covering it.
+  React.useEffect(() => {
+    setOpen(false);
+  }, [pathname]);
+
+  const link = (item: NavItem) => {
+    const active = isActive(pathname, item);
+    const Icon = item.icon;
+    return (
+      <Link
+        key={item.href}
+        href={item.href}
+        aria-current={active ? "page" : undefined}
+        className={cn(
+          "flex items-center gap-2.5 rounded-md px-2.5 py-1.5 text-sm transition-colors",
+          active
+            ? "bg-brand-muted font-medium text-brand"
+            : "text-muted-foreground hover:bg-muted hover:text-foreground"
+        )}
+      >
+        <Icon className="size-4 shrink-0" />
+        <span className="truncate">{item.label}</span>
+      </Link>
+    );
+  };
+
+  return (
+    <div className="min-h-screen bg-background">
+      {/* Top bar on small screens only. */}
+      <header className="sticky top-0 z-30 flex h-14 items-center gap-2 border-b bg-card px-3 lg:hidden">
+        <button
+          type="button"
+          onClick={() => setOpen((v) => !v)}
+          className="inline-flex h-9 w-9 items-center justify-center rounded-md hover:bg-muted"
+          aria-label={open ? "Close menu" : "Open menu"}
+          aria-expanded={open}
+        >
+          {open ? <X className="size-5" /> : <Menu className="size-5" />}
+        </button>
+        <span className="font-display text-sm font-semibold">Company Brain</span>
+        <span className="ml-auto">
+          <ThemeToggle />
+        </span>
+      </header>
+
+      {open && (
+        <div
+          className="fixed inset-0 z-40 bg-foreground/20 lg:hidden"
+          onClick={() => setOpen(false)}
+          aria-hidden
+        />
+      )}
+
+      <div className="flex">
+        <nav
+          className={cn(
+            "fixed inset-y-0 left-0 z-50 flex w-64 shrink-0 flex-col border-r bg-card transition-transform lg:sticky lg:top-0 lg:h-screen",
+            // `max-lg:` rather than a base transform plus an `lg:` override.
+            // The obvious spelling — `-translate-x-full` with `lg:translate-x-0`
+            // to undo it — MEASURED WRONG at 1366px: both classes were present,
+            // `lg:sticky` had applied, and the computed transform was still
+            // matrix(1,0,0,1,-256,0). So the sidebar was off screen while the
+            // 256px it reserves in the flex row stayed empty, on the widest
+            // layout, where nobody is looking for a hamburger.
+            //
+            // Rather than depend on which of two same-specificity rules the
+            // stylesheet happens to emit last, the transform now only EXISTS
+            // below lg. Desktop has no transform rule at all, so there is
+            // nothing to override and nothing to get the order wrong.
+            open ? "max-lg:translate-x-0" : "max-lg:-translate-x-full"
+          )}
+          aria-label="Admin sections"
+        >
+          <div className="flex h-14 items-center gap-2 border-b px-4">
+            <div className="flex size-7 items-center justify-center rounded-md bg-brand text-xs font-bold text-brand-foreground">
+              CB
+            </div>
+            <div className="min-w-0">
+              <div className="font-display text-sm font-semibold leading-tight">Company Brain</div>
+              <div className="text-[11px] leading-tight text-muted-foreground">admin console</div>
+            </div>
+            <button
+              type="button"
+              onClick={() => setOpen(false)}
+              className="ml-auto inline-flex size-7 items-center justify-center rounded-md hover:bg-muted lg:hidden"
+              aria-label="Close menu"
+            >
+              <X className="size-4" />
+            </button>
+          </div>
+
+          <div className="flex-1 overflow-y-auto p-3">
+            {link(OVERVIEW)}
+            {GROUPS.map((group) => (
+              <div key={group.heading} className="mt-5">
+                <div className="px-2.5 pb-1 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground/70">
+                  {group.heading}
+                </div>
+                <div className="flex flex-col gap-0.5">{group.items.map(link)}</div>
+              </div>
+            ))}
+          </div>
+
+          <div className="border-t p-3">
+            <Link
+              href="/"
+              className="flex items-center gap-2 rounded-md px-2.5 py-1.5 text-xs text-muted-foreground hover:bg-muted hover:text-foreground"
+            >
+              <ArrowLeft className="size-3.5" />
+              Back to MIRA-Web
+            </Link>
+            <div className="mt-2 flex items-center gap-2 px-2.5">
+              <div className="min-w-0 flex-1 truncate text-[11px] text-muted-foreground" title={email ?? ""}>
+                {email}
+              </div>
+              <span className="hidden lg:block">
+                <ThemeToggle />
+              </span>
+            </div>
+          </div>
+        </nav>
+
+        <main className="min-w-0 flex-1 px-4 py-6 lg:px-8 lg:py-8">
+          <div className="mx-auto max-w-6xl">{children}</div>
+        </main>
+      </div>
+    </div>
+  );
+}
