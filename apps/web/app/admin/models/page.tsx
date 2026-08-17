@@ -1,6 +1,8 @@
 import { supabaseService } from "@/lib/supabase";
 import { ModelsTable } from "./models-table";
 import { requireAdmin } from "@/lib/admin/guard";
+import { PageHeader, SectionHeader, EmptyState } from "@/components/ui/section";
+import { TableWrap, Table, THead, TBody, TR, TH, TD } from "@/components/ui/table";
 
 export const dynamic = "force-dynamic";
 
@@ -106,12 +108,10 @@ export default async function ModelsPage() {
 
   return (
     <>
-      <h1 style={{ fontSize: 24, marginBottom: 4 }}>Models &amp; providers</h1>
-      <p style={{ color: "#666", marginTop: 0, fontSize: 14, maxWidth: 760, lineHeight: 1.6 }}>
-        Which model answers which kind of question, and what it costs. Changing a tier here takes
-        effect within a minute — no deploy. The versions in the code stay as the floor, so an
-        unfinished edit cannot leave MIRA with no model to call.
-      </p>
+      <PageHeader
+        title="Models & providers"
+        description="Which model answers which kind of question, and what it costs. Changing a tier here takes effect within a minute, with no deploy. The versions in the code stay as the floor, so an unfinished edit cannot leave MIRA with no model to call."
+      />
 
       <ModelsTable
         providers={providers ?? []}
@@ -123,85 +123,81 @@ export default async function ModelsPage() {
         totals={{ cost: totalCost, calls: totalCalls, unpriced: totalUnpriced }}
       />
 
-      <h2 style={{ fontSize: 18, marginTop: 36, marginBottom: 4 }}>Measured performance</h2>
-      <p style={{ color: "#666", marginTop: 0, fontSize: 13, maxWidth: 760, lineHeight: 1.6 }}>
-        Every model run against the same nine questions, repeatedly, so the fallback order above can
-        be set from evidence rather than from an impression. <strong>Pass rate sits beside speed on
-        purpose</strong> — a fast model that answers wrong is not a better model. Refresh with{" "}
-        <code>npm run benchmark:models</code>.
-      </p>
+      <SectionHeader
+        title="Measured performance"
+        description={
+          <>
+            Every model run against the same nine questions, repeatedly, so the fallback order above
+            can be set from evidence rather than from an impression.{" "}
+            <strong className="text-foreground">Pass rate sits beside speed on purpose</strong>: a
+            fast model that answers wrong is not a better model. Refresh with{" "}
+            <code>npm run benchmark:models</code>.
+          </>
+        }
+      />
 
       {benchErr ? (
-        <p style={{ fontSize: 13, color: "#b3541e" }}>
+        <p className="rounded-lg border border-danger/30 bg-danger-muted px-3 py-2 text-[13px] text-danger">
           Could not read the benchmark summary: {benchErr.message}
         </p>
       ) : !benchmarks?.length ? (
-        <p style={{ fontSize: 13, color: "#666" }}>
-          No benchmarks recorded yet. Run <code>npm run benchmark:models</code> — about $0.30 and
-          fifteen minutes for three runs of nine questions per model.
-        </p>
+        <EmptyState
+          title="No benchmarks recorded yet"
+          description="Run npm run benchmark:models — about $0.30 and fifteen minutes for three runs of nine questions per model."
+        />
       ) : (
-        <table style={{ borderCollapse: "collapse", fontSize: 13, width: "100%", maxWidth: 860 }}>
-          <thead>
-            <tr style={{ textAlign: "left", borderBottom: "1px solid #ddd" }}>
-              <th style={{ padding: "6px 10px 6px 0" }}>Model</th>
-              <th style={{ padding: "6px 10px" }}>Runs</th>
-              <th style={{ padding: "6px 10px" }}>Median</th>
-              <th style={{ padding: "6px 10px" }}>p90</th>
-              <th style={{ padding: "6px 10px" }}>Spread</th>
-              <th style={{ padding: "6px 10px" }}>Cost/question</th>
-              <th style={{ padding: "6px 10px" }}>Correct</th>
-              <th style={{ padding: "6px 10px" }}>Last run</th>
-            </tr>
-          </thead>
-          <tbody>
-            {benchmarks.map((b) => {
-              const rate = Number(b.pass_rate_pct ?? 0);
-              return (
-                <tr key={b.model_id} style={{ borderBottom: "1px solid #f0f0f0" }}>
-                  <td style={{ padding: "6px 10px 6px 0", fontFamily: "monospace" }}>
-                    {b.model_id}
-                    {b.tier ? <span style={{ color: "#888" }}> ({b.tier})</span> : null}
-                  </td>
-                  <td style={{ padding: "6px 10px" }}>
-                    {b.runs}
-                    <span style={{ color: "#888" }}> / {b.scenarios}q</span>
-                  </td>
-                  <td style={{ padding: "6px 10px" }}>{(b.median_latency_ms / 1000).toFixed(1)}s</td>
-                  <td style={{ padding: "6px 10px" }}>{(b.p90_latency_ms / 1000).toFixed(1)}s</td>
-                  {/* The spread is here because it is the reason repeats exist:
-                      identical questions measured 21s to 51s on 2026-08-17, and a
-                      median with no spread beside it invites more confidence than
-                      the sample supports. */}
-                  <td style={{ padding: "6px 10px", color: "#888" }}>
-                    {(b.fastest_ms / 1000).toFixed(0)}–{(b.slowest_ms / 1000).toFixed(0)}s
-                  </td>
-                  <td style={{ padding: "6px 10px" }}>
-                    ${Number(b.median_cost_usd ?? 0).toFixed(4)}
-                  </td>
-                  <td
-                    style={{
-                      padding: "6px 10px",
-                      // Coloured only when it is NOT 100%. A green tick on every
-                      // row trains the eye to skip the column, which is the one
-                      // column that must not be skipped.
-                      color: rate < 100 ? "#b3541e" : undefined,
-                      fontWeight: rate < 100 ? 600 : undefined,
-                    }}
-                  >
-                    {rate}%
-                    {rate < 100 ? (
-                      <span style={{ fontWeight: 400 }}> — do not promote on speed</span>
-                    ) : null}
-                  </td>
-                  <td style={{ padding: "6px 10px", color: "#888" }}>
-                    {b.last_run_at ? String(b.last_run_at).slice(0, 10) : "—"}
-                  </td>
-                </tr>
-              );
-            })}
-          </tbody>
-        </table>
+        <TableWrap className="max-w-4xl">
+          <Table>
+            <THead>
+              <tr>
+                {["Model", "Runs", "Median", "p90", "Spread", "Cost/question", "Correct", "Last run"].map(
+                  (h) => (
+                    <TH key={h}>{h}</TH>
+                  )
+                )}
+              </tr>
+            </THead>
+            <TBody>
+              {benchmarks.map((b) => {
+                const rate = Number(b.pass_rate_pct ?? 0);
+                return (
+                  <TR key={b.model_id}>
+                    <TD className="font-mono text-xs">
+                      {b.model_id}
+                      {b.tier ? <span className="text-muted-foreground"> ({b.tier})</span> : null}
+                    </TD>
+                    <TD className="tabular">
+                      {b.runs}
+                      <span className="text-muted-foreground"> / {b.scenarios}q</span>
+                    </TD>
+                    <TD className="tabular">{(b.median_latency_ms / 1000).toFixed(1)}s</TD>
+                    <TD className="tabular">{(b.p90_latency_ms / 1000).toFixed(1)}s</TD>
+                    {/* The spread is here because it is the reason repeats exist:
+                        identical questions measured 21s to 51s on 2026-08-17, and a
+                        median with no spread beside it invites more confidence than
+                        the sample supports. */}
+                    <TD className="text-muted-foreground tabular">
+                      {(b.fastest_ms / 1000).toFixed(0)}–{(b.slowest_ms / 1000).toFixed(0)}s
+                    </TD>
+                    <TD className="tabular">${Number(b.median_cost_usd ?? 0).toFixed(4)}</TD>
+                    {/* Called out only when it is NOT 100%. A green tick on every
+                        row trains the eye to skip the column, which is the one
+                        column that must not be skipped. */}
+                    <TD className={rate < 100 ? "font-medium text-warning-foreground" : "tabular"}>
+                      {rate}%
+                      {rate < 100 ? (
+                        <span className="font-normal"> — do not promote on speed</span>
+                      ) : null}
+                    </TD>
+                    <TD className="text-muted-foreground tabular">
+                      {b.last_run_at ? String(b.last_run_at).slice(0, 10) : "—"}
+                    </TD>
+                  </TR>
+                );
+              })}
+            </TBody>
+          </Table>
+        </TableWrap>
       )}
     </>
   );
