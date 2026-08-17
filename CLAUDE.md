@@ -3,6 +3,46 @@
 This file is auto-loaded by Claude Code. Read it before making changes —
 it captures decisions already made so you don't re-litigate them.
 
+## TWO SESSIONS, ONE WORKING TREE — read this before your first edit (2026-08-17)
+
+Rupash runs more than one Claude Code session against this repo, and on
+2026-08-17 two were live at once, both committing to `main` **in the same
+working directory** minutes apart. Git does not protect you here. A branch does
+not isolate anything when the other session shares the filesystem: you would
+both be editing the same bytes, and `git checkout`/`git stash`/`commit -a` from
+one session sweeps up the other's half-finished work with no conflict marker,
+because nothing is merging. Read-modify-write on a file the other session
+rewrote between your read and your edit is the same hazard, quieter.
+
+**So the rule is: a second session works in its own `git worktree`, never in
+the shared checkout.**
+
+```
+git worktree add ../verz-company-brain-<topic> -b <topic>
+```
+
+Separate directory, separate branch, one shared history, zero file collisions,
+and the merge back is explicit. Vercel gives the branch its own preview URL, so
+a large UI change can be seen before it touches production. Two one-time costs:
+`node_modules` and `.env.local` are git-ignored, so the new worktree needs
+`npm install` and a copy of the env file.
+
+**Claim your scope in `docs/ROADMAP.md` before you start, in a section of your
+own, and commit that immediately.** An uncommitted roadmap edit is precisely
+what the other session overwrites. Append a new numbered section rather than
+threading changes through someone else's; two sessions editing the same
+paragraph is the one conflict this arrangement still allows.
+
+Currently claimed:
+
+| Scope | Section | Branch |
+|---|---|---|
+| Admin console v2: security, IA, control surface, Tailwind/shadcn UI | §2.10 | `admin-console-v2` (worktree) |
+
+If you are the session on `main`, leave `app/admin/**`, `app/api/admin/**`,
+`middleware.ts`, `app/auth/callback/route.ts` and `next.config.js` alone, or say
+so in §2.10 first.
+
 ## What this project is
 
 The Verz AI Transformation programme: a shared **Company Brain** data/AI

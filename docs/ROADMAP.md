@@ -496,6 +496,169 @@ Cost ~$0.30 to benchmark a model. Estimated 3-4h. Unblocks 6.16.4 and gives
 
 ---
 
+## 2.10 Admin console v2 — 🔨 *raised by Rupash 2026-08-17*
+
+*"the backend is not user friendly and seems single pages has lot of info which
+may cause loading issue later ... the backend seems very plain and should use
+enterprise grade backend which has lot of functions, graphics, interactive, all
+things can be changed from there."* Plus: think about it from a security point
+of view.
+
+**Claimed by the admin-console session. Branch `admin-console-v2`, worked in a
+separate git worktree so it cannot collide with work happening on `main`.**
+See CLAUDE.md §"Two sessions, one working tree".
+
+### 2.10.1 Security — ⬜
+
+Everything here was found by reading the deployed code on 2026-08-17, and the
+first item was reproduced rather than suspected.
+
+- 2.10.1.1 ⬜ **Open redirect in `app/auth/callback/route.ts`, CONFIRMED.** The
+  destination is built by concatenation, `` `${origin}${redirect}` ``, over an
+  unvalidated query parameter. `?redirect=@evil.com` produces
+  `https://verz-company-brain.vercel.app@evil.com`, where the origin becomes a
+  userinfo segment and **the host is `evil.com`**. Tested against the URL
+  parser, all six shapes: `//evil.com` and `/\evil.com` stay on-site,
+  `https://evil.com` throws, `@evil.com` escapes. The attack is a phishing
+  chain, land the victim on an attacker page in the seconds after a genuine
+  login. Whether the magic-link email carries it depends on the Supabase
+  Redirect URLs allowlist, which is still a pending manual step, so that is not
+  a control we may lean on. **Fix: accept the redirect only when it starts with
+  `/` and not `//`.** One line
+- 2.10.1.2 ⬜ **No security headers at all.** `next.config.js` sets none, so
+  there is no `frame-ancestors` or `X-Frame-Options` (the console is framable,
+  and its destructive buttons clickjackable), no CSP, no HSTS and no
+  `Referrer-Policy`. The Platform screen links out to GitHub, so admin URLs
+  carrying search terms and record ids travel in the referrer
+- 2.10.1.3 ⬜ **The admin pages are guarded in one place.** Only
+  `app/admin/layout.tsx` calls `getAdminSession()`; no page under `/admin`
+  checks for itself, and middleware only verifies "signed in on an allowed
+  domain", which is every `@verzdesign.com` address. Next's own guidance is not
+  to authorize in a layout, because a shared layout is not re-rendered on
+  client-side navigation. **The distance between any of the ~50 staff addresses
+  and the client database is one function call in one file, and a seventh admin
+  page added later is unprotected by omission rather than by decision**
+- 2.10.1.4 ⬜ **`audit_logs` is not append-only.** No policy, revoke, rule or
+  trigger touches it in any of the 58 migrations, and every admin route runs as
+  the service role. An audit trail the application can rewrite is not one
+- 2.10.1.5 ⬜ **An admin action succeeds when its audit row fails.**
+  `lib/audit.ts` logs to `console.error` and returns. The condition under which
+  the log is most likely to break is the one under which it matters most
+- 2.10.1.6 ⬜ **No CSRF defence, currently safe by inheritance.** Mutating admin
+  routes accept a cookie-authenticated POST with no Origin check; Supabase's
+  `SameSite=Lax` cookie default is what blocks the cross-site POST today. An
+  explicit check in a shared wrapper stops that depending on a library default
+- 2.10.1.7 ⬜ **Export is unthrottled and unalerted.** It will serve 50,000 rows
+  of client contacts and contract values to any live admin cookie. It is
+  audited, which is right; bulk export is also the clearest exfiltration signal
+  this system has, and nothing watches it. Rate limit (0044 already exists),
+  alert to Lark, and require re-authentication
+- 2.10.1.8 ⬜ **No session policy.** No MFA, no idle timeout, no step-up before
+  a destructive action
+- 2.10.1.9 ⬜ **One authorization test**, looping every route under
+  `app/api/admin` and asserting 403 for a non-admin, plus an assertion that
+  every page under `app/admin` calls the guard. This closes 2.10.1.3's whole
+  class permanently rather than one instance of it
+- Verified as already correct, so nobody re-opens them: the export allowlist,
+  `safeCompare` on webhook secrets, storing env var NAMES and never values on
+  the Models screen, and the three-layer super-admin lock
+
+### 2.10.2 Information architecture — ⬜
+
+Rupash's complaint is precise: Platform is one page holding Connections, client
+sites that disagree with our records, Refused requests, Recent questions,
+Backups, and the Audit log. **The mix is the problem, not just the length.**
+Configuration and history are different jobs and belong in different places.
+
+- 2.10.2.1 ⬜ **Platform** keeps what you CHANGE: `connections`, `backups`,
+  `site-health`, `settings`, `export`
+- 2.10.2.2 ⬜ **Activity** takes what HAPPENED: `questions`, `quality`,
+  `refusals`, `audit` and the per-record history page, `cost`
+- 2.10.2.3 ⬜ Two-level nav in the shell to carry the split
+
+### 2.10.3 The capped reads, which fail silently — ⬜
+
+Measured against the live database, 2026-08-17, so this is sizing rather than a
+worry: 414 `ai_conversations`, 376 `audit_logs`, 313 `tool_calls`, 47
+`lark_events`, 2,179 `site_checks`, 126 employees, 30,057 tickets. Nothing is
+slow today. Queries per page load: Assistants/[key] 18, Platform 11, Overview
+11, Quality 11.
+
+**The defect is not slowness, it is silence**, which is the failure mode this
+repo keeps meeting.
+
+- 2.10.3.1 ⬜ Platform pulls the most recent **1,000** conversations (414 rows,
+  118 KB today) and searches them in JavaScript to display 20. At 126 staff even
+  light adoption crosses 1,000 within weeks, and from that moment the search box
+  quietly stops covering older questions while still returning results. Same
+  shape as the PostgREST 1,000-row cap that has already cost this project twice.
+  **Server-side search, filter and count**
+- 2.10.3.2 ⬜ The Overview reads `site_checks` with `.limit(2000)` and reports
+  `.length`. There are **564** non-healthy rows against **3,595** websites, so
+  the figure is right today and becomes capped later with nothing saying so.
+  Count in the database, never in the page
+
+### 2.10.4 It reports, it does not control — ⬜
+
+The Platform screen says its actions are read-only because they need "the
+droplet that does not exist yet". **That is no longer true.**
+`daily-backup`, `scheduled-sync`, `sync-users` and `live-site-checks` all
+already declare `workflow_dispatch`, so a GitHub REST call turns every one of
+those into a real button today, with no server, and the run status polls back
+onto the same screen.
+
+- 2.10.4.1 ⬜ Run a sync, back up now, re-check sites, all via `workflow_dispatch`
+- 2.10.4.2 ⬜ Test a connection's credentials (2.5.1.2)
+- 2.10.4.3 ⬜ **Acknowledge a site-check finding.** `acknowledged_at` exists and
+  is written by nothing, while 517 unacknowledged findings sit behind a
+  25-row list with no paging
+- 2.10.4.4 ⬜ **Settings screen** (2.5.6): access mode, rate limits, daily caps,
+  routing toggles. Today each is an env var, so changing one is a deploy and
+  none of it is audited
+- 2.10.4.5 ⬜ Escalation routes editor (0054 is a table with no UI)
+- 2.10.4.6 ⬜ Approval tiers per role (2.3.7, `max_approval_tier` unused)
+- 2.10.4.7 ⬜ Triage a thumbs-down: mark handled, with a note
+
+### 2.10.5 The UI itself — ⬜
+
+**Tailwind + shadcn/ui, chosen by Rupash 2026-08-17.** Today the console is
+4,936 lines of inline style objects with **zero `aria-` attributes** and no
+shared components, and that single fact is why it looks plain, why it is
+unusable on a phone (2.1.6), and why it has no charts. Build the foundation once
+and the rest gets cheap.
+
+- 2.10.5.1 ⬜ Tokens, AppShell with a collapsing sidebar, Card, Badge, Dialog,
+  Toast, EmptyState, Skeleton
+- 2.10.5.2 ⬜ **DataTable**: server-side sort, filter and paging, sticky header,
+  column visibility, row selection. Replaces the same markup written thirteen
+  times, and is what makes 2.10.3 possible without hand-rolling it per screen
+- 2.10.5.3 ⬜ **Charts that answer a question**, not decoration: questions per
+  day with trend, cost per day against a budget line, latency p50/p90 (the p90
+  of 38s is what people actually feel), adoption against the 126, channel mix,
+  connection run history as a status timeline
+- 2.10.5.4 ⬜ Toasts and undo in place of `setError` plus a full
+  `router.refresh()`; typed confirmation with blast radius shown ("this role is
+  held by 41 people") in place of `window.confirm` and `prompt`
+- 2.10.5.5 ⬜ Soft delete and restore for anything an admin can destroy.
+  Knowledge delete is a hard `DELETE` today
+- 2.10.5.6 ⬜ `error.tsx` and `loading.tsx` boundaries. There are none anywhere
+  in the app, so a failed query gives the admin Next's generic error page. And
+  routes return `error.message` from PostgREST straight to the browser, which
+  leaks schema detail
+- 2.10.5.7 ⬜ Accessibility as a consequence of the primitives: labels, focus
+  states, accessible names on the sort buttons, and status never signalled by
+  colour alone
+- 2.10.5.8 ⬜ Mobile, which is 2.1.6 and stops being its own job once the shell
+  and DataTable exist
+
+### 2.10.6 Push, do not wait — ⬜
+
+- 2.10.6.1 ⬜ The Overview's "needs attention" list arrives in Lark daily. Lark
+  messaging already works for backup results, so this is a sender and a
+  schedule. A dashboard only helps the person who remembers to open it
+
+---
+
 ## 3. Infrastructure — ⛔ Monday
 
 ### 3.1 DigitalOcean droplet — ⬜
