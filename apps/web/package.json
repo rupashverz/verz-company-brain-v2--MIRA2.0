@@ -22,7 +22,8 @@
     "trace": "node scripts/trace-report.mjs",
     "merge:clients": "node scripts/merge-duplicate-clients.mjs",
     "prompts": "node scripts/check-prompt-versions.mjs",
-    "eval:mention-gate": "node evals/lark-mention-gate.mjs"
+    "eval:mention-gate": "node evals/lark-mention-gate.mjs",
+    "benchmark:models": "node scripts/benchmark-models.mjs"
   },
   "dependencies": {
     "@supabase/ssr": "^0.12.4",
