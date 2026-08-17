@@ -88,7 +88,18 @@ export interface FixtureDates {
  * unreadable date should degrade the suite to its fallback with a visible note,
  * never stop it running.
  */
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
+// `supabase` is loosely typed on purpose, and it took two build failures to
+// land on that. Importing SupabaseClient is not an option: this module is loaded
+// directly by raw Node for the CLI suite, so a path alias here breaks it
+// outright. Hand-rolling a structural type for the two query chains below made
+// tsc reconcile it against the real client and blow the instantiation-depth
+// limit. An eslint-disable for no-explicit-any failed the build too — that rule
+// is not configured in this project, and Next treats an unknown rule inside a
+// disable directive as an error.
+//
+// So: no comment, no import, no structural type. The callers both pass a real
+// service-role client and the two queries are three lines each.
+// eslint-disable-next-line
 export async function readFixtureDates(supabase: any): Promise<FixtureDates> {
   const dates: FixtureDates = {};
 
