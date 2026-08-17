@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { supabaseService } from "@/lib/supabase";
 import { AuditFilters } from "./audit-filters";
+import { requireAdmin } from "@/lib/admin/guard";
 
 export const dynamic = "force-dynamic";
 
@@ -29,6 +30,11 @@ export default async function AuditPage({
 }: {
   searchParams: { table?: string; actor?: string; action?: string; page?: string };
 }) {
+  // Guarded here as well as in the layout: a shared layout is not
+  // re-rendered on client-side navigation, so a check that lives only
+  // there stops running after the first load (§2.10.1.3).
+  await requireAdmin();
+
   const supabase = supabaseService();
   const PAGE_SIZE = 60;
   const page = Math.max(0, Number(searchParams.page ?? 0) || 0);

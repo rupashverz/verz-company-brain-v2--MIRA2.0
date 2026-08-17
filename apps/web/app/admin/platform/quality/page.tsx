@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { supabaseService } from "@/lib/supabase";
+import { requireAdmin } from "@/lib/admin/guard";
 
 export const dynamic = "force-dynamic";
 
@@ -25,6 +26,11 @@ export const dynamic = "force-dynamic";
  *   still a trickle.
  */
 export default async function QualityPage() {
+  // Guarded here as well as in the layout: a shared layout is not
+  // re-rendered on client-side navigation, so a check that lives only
+  // there stops running after the first load (§2.10.1.3).
+  await requireAdmin();
+
   const supabase = supabaseService();
   const since = new Date(Date.now() - 30 * 86_400_000).toISOString();
 

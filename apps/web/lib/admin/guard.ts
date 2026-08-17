@@ -1,5 +1,7 @@
 import { createServerClient } from "@supabase/ssr";
 import { cookies } from "next/headers";
+import { notFound } from "next/navigation";
+import { NextResponse, type NextRequest } from "next/server";
 import { supabaseService } from "@/lib/supabase";
 import { resolveIdentity, type BrainIdentity } from "@/lib/brain/access";
 
@@ -60,4 +62,94 @@ export async function getAdminSession(): Promise<AdminSession> {
     // the point of having roles at all.
     isAdmin: identity.capabilities.has("admin"),
   };
+}
+
+/**
+ * Call this at the top of EVERY page under /admin. Roadmap §2.10.1.3.
+ *
+ * The console was guarded in exactly one place, `app/admin/layout.tsx`, and no
+ * page checked for itself. Two things are wrong with that, and the second is
+ * the one that bites:
+ *
+ *   Next does not re-render a shared layout on client-side navigation, so a
+ *   check that lives only in the layout is a check that runs on the first load
+ *   and then stops running. Someone whose Administration capability is removed
+ *   mid-session keeps moving between admin screens until they hard-refresh.
+ *
+ *   And middleware only asks "signed in on an allowed domain", which is every
+ *   @verzdesign.com address. So the distance between ~50 staff mailboxes and
+ *   the client database was one function call in one file, and the eighth admin
+ *   page somebody adds later is unprotected by FORGETTING rather than by
+ *   decision. That is the failure mode this repo keeps meeting: the service
+ *   token exemption, the decorative money capability, the super admin that
+ *   three places had to refuse before it was actually refused.
+ *
+ * `notFound()` rather than a message, because a page you may not open should
+ * not confirm that it exists. The friendly explanation still lives in the
+ * layout, which is what somebody following a link from the app will hit.
+ */
+export async function requireAdmin(): Promise<AdminSession> {
+  const session = await getAdminSession();
+  if (!session.isAdmin) notFound();
+  return session;
+}
+
+/**
+ * The same gate for a route handler, plus the cross-site check the console
+ * never had.
+ *
+ * Every mutating admin route accepts a cookie-authenticated POST and nothing
+ * looks at where the request came from. That is safe today only because
+ * Supabase's session cookie is `SameSite=Lax` by default and Lax blocks a
+ * cross-site POST — protection this application inherits rather than chose, and
+ * inherited protection disappears in a library upgrade with no test failing.
+ *
+ * Same-origin is asserted against the `host` header, which Vercel sets from the
+ * request line, not from anything the caller can invent independently of it.
+ * A missing Origin is allowed through: `fetch` from our own pages sends one,
+ * but curl and the eval suite do not, and refusing them would break machine
+ * callers to defend against a browser-only attack.
+ */
+export async function requireAdminApi(
+  req: NextRequest
+): Promise<{ session: AdminSession } | { response: NextResponse }> {
+  const origin = req.headers.get("origin");
+  if (origin && req.method !== "GET" && req.method !== "HEAD") {
+    const host = req.headers.get("host");
+    let originHost: string | null = null;
+    try {
+      originHost = new URL(origin).host;
+    } catch {
+      originHost = null;
+    }
+    if (!host || originHost !== host) {
+      return {
+        response: NextResponse.json(
+          { error: "Cross-site request refused" },
+          { status: 403 }
+        ),
+      };
+    }
+  }
+
+  const session = await getAdminSession();
+  if (!session.isAdmin) {
+    return {
+      response: NextResponse.json(
+        { error: "Administration capability required" },
+        { status: 403 }
+      ),
+    };
+  }
+  return { session };
+}
+
+/**
+ * Who to record an admin action against.
+ *
+ * Every route wrote this expression out by hand, and one of them writing it
+ * differently is how an audit trail acquires two spellings of the same person.
+ */
+export function actorId(session: AdminSession): string {
+  return session.identity.employee?.id ?? session.email ?? "unknown-admin";
 }

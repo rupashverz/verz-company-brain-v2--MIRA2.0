@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { supabaseService } from "@/lib/supabase";
-import { getAdminSession } from "@/lib/admin/guard";
+import { requireAdminApi } from "@/lib/admin/guard";
 import { writeAuditLog } from "@/lib/audit";
 import { answerQuestion } from "@/lib/brain/reasoner";
 import { getPromptVersion } from "@/lib/brain/assistant-config";
@@ -28,10 +28,12 @@ export const maxDuration = 120;
  * approval that was granted and then revoked.
  */
 export async function POST(req: NextRequest) {
-  const session = await getAdminSession();
-  if (!session.isAdmin) {
-    return NextResponse.json({ error: "Administration capability required" }, { status: 403 });
-  }
+  // One gate for every admin route, carrying the capability check AND the
+  // cross-site check the console never had (§2.10.1.3, §2.10.1.6). Written once
+  // so a route added later cannot ship a subtly different version of either.
+  const guard = await requireAdminApi(req);
+  if ("response" in guard) return guard.response;
+  const { session } = guard;
 
   const body = (await req.json()) as {
     action?: string;

@@ -2,6 +2,7 @@ import Link from "next/link";
 import { readListState, sortRows, listHref, ListSearch, Pager } from "@/lib/admin/list-controls";
 import { supabaseService } from "@/lib/supabase";
 import { KnowledgeTable } from "./knowledge-table";
+import { requireAdmin } from "@/lib/admin/guard";
 
 export const dynamic = "force-dynamic";
 
@@ -26,6 +27,11 @@ export default async function KnowledgePage({
 }: {
   searchParams: Record<string, string | string[] | undefined>;
 }) {
+  // Guarded here as well as in the layout: a shared layout is not
+  // re-rendered on client-side navigation, so a check that lives only
+  // there stops running after the first load (§2.10.1.3).
+  await requireAdmin();
+
   const supabase = supabaseService();
   const state = readListState(searchParams, { sort: "updated_at", dir: "desc" });
 

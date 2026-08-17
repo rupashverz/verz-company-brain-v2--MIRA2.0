@@ -16,6 +16,38 @@ export function isAllowedEmail(email: string | null | undefined): boolean {
 }
 
 /**
+ * Where a sign-in is allowed to land.
+ *
+ * `app/auth/callback/route.ts` used to redirect to `` `${origin}${redirect}` ``
+ * over a raw query parameter, and **that is an open redirect**, reproduced
+ * 2026-08-17 rather than suspected. The concatenation defends most shapes by
+ * accident, which is what made it look safe:
+ *
+ *   ?redirect=/admin            -> host verz-company-brain.vercel.app   ok
+ *   ?redirect=//evil.com        -> host verz-company-brain.vercel.app   ok
+ *   ?redirect=https://evil.com  -> throws                               ok
+ *   ?redirect=@evil.com         -> host EVIL.COM                        <-- escapes
+ *
+ * An `@` turns everything before it into a userinfo segment, so the origin we
+ * pasted on the front becomes a username and the attacker's domain becomes the
+ * host. The victim signs in for real and lands on someone else's page in the
+ * one moment they have most reason to trust the site.
+ *
+ * ALLOWLIST THE SHAPE, do not blocklist the characters. A path we accept must
+ * start with a single `/`, and that single rule covers `@`, `\`, protocol-
+ * relative `//`, absolute URLs, and whatever encoding trick comes next.
+ * Anything else falls back to the home page rather than being repaired, because
+ * a redirect we cannot read is not one we should be guessing at.
+ */
+export function safeRedirectPath(value: string | null | undefined): string {
+  if (!value || !value.startsWith("/") || value.startsWith("//")) return "/";
+  // A backslash is a path separator to the URL parser but not to a reader, so
+  // `/\evil.com` looks relative and does not stay that way everywhere.
+  if (value.includes("\\")) return "/";
+  return value;
+}
+
+/**
  * Constant-time secret comparison, built on Web Crypto (`crypto.subtle`)
  * rather than Node's `crypto.timingSafeEqual` — this file is imported by
  * middleware.ts, which runs on the Edge Runtime and has no Node `crypto`

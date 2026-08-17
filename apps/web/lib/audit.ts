@@ -19,7 +19,25 @@ export interface AuditLogEntry {
   metadata?: Record<string, unknown>;
 }
 
-export async function writeAuditLog(entry: AuditLogEntry) {
+/**
+ * Returns whether the entry was actually recorded. §2.10.1.5.
+ *
+ * It used to return nothing, log to `console.error` and carry on, which meant
+ * an admin action could succeed while the record of it did not exist — and the
+ * conditions under which this write fails (the database refusing, a schema
+ * change, a bad actor id) are exactly the conditions under which somebody will
+ * later want the record. A caller that can refuse should refuse: the export
+ * endpoint now does, because "we handed over the client list but did not write
+ * down that we had" is the worst of the possible outcomes there.
+ *
+ * WHAT THIS STILL IS NOT is atomic. The mutation has already been committed by
+ * the time we get here, so a caller that mutates can only report the gap, not
+ * undo it. Making the pair transactional means moving both into one
+ * `SECURITY DEFINER` function per action, which is real work and is tracked
+ * rather than half-done here — the half-fix that reads as a fix is a shape this
+ * project has met more than once.
+ */
+export async function writeAuditLog(entry: AuditLogEntry): Promise<boolean> {
   const supabase = supabaseService();
   const { error } = await supabase.from("audit_logs").insert({
     actor_type: entry.actorType,
@@ -34,5 +52,7 @@ export async function writeAuditLog(entry: AuditLogEntry) {
   if (error) {
     // Audit logging failing should be loud, not silent — surface it.
     console.error("[audit] failed to write audit log", error, entry);
+    return false;
   }
+  return true;
 }

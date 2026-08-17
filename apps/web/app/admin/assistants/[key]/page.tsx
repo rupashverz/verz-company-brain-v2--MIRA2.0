@@ -4,6 +4,7 @@ import { supabaseService } from "@/lib/supabase";
 import { getAssistantConfig } from "@/lib/brain/assistant-config";
 import { GroupsTable } from "./groups-table";
 import { ConfigEditor } from "./config-editor";
+import { requireAdmin } from "@/lib/admin/guard";
 
 export const dynamic = "force-dynamic";
 
@@ -25,6 +26,11 @@ export const dynamic = "force-dynamic";
  * question about access twice and eventually differently.
  */
 export default async function AssistantPage({ params }: { params: { key: string } }) {
+  // Guarded here as well as in the layout: a shared layout is not
+  // re-rendered on client-side navigation, so a check that lives only
+  // there stops running after the first load (§2.10.1.3).
+  await requireAdmin();
+
   const supabase = supabaseService();
   const key = params.key;
 

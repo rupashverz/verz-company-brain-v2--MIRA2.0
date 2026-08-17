@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { supabaseService } from "@/lib/supabase";
-import { getAdminSession } from "@/lib/admin/guard";
+import { requireAdminApi, actorId } from "@/lib/admin/guard";
 import { writeAuditLog } from "@/lib/audit";
 
 export const dynamic = "force-dynamic";
@@ -55,10 +55,12 @@ function toCsv(rows: Record<string, unknown>[]): string {
 }
 
 export async function GET(req: NextRequest) {
-  const session = await getAdminSession();
-  if (!session.isAdmin) {
-    return NextResponse.json({ error: "Administration capability required" }, { status: 403 });
-  }
+  // One gate for every admin route, carrying the capability check AND the
+  // cross-site check the console never had (§2.10.1.3, §2.10.1.6). Written once
+  // so a route added later cannot ship a subtly different version of either.
+  const guard = await requireAdminApi(req);
+  if ("response" in guard) return guard.response;
+  const { session } = guard;
 
   const table = req.nextUrl.searchParams.get("table") ?? "";
   const format = req.nextUrl.searchParams.get("format") === "json" ? "json" : "csv";
@@ -86,9 +88,9 @@ export async function GET(req: NextRequest) {
     if (rows.length >= 50_000) break;
   }
 
-  await writeAuditLog({
+  const recorded = await writeAuditLog({
     actorType: "employee",
-    actorId: session.identity.employee?.id ?? session.email ?? "unknown-admin",
+    actorId: actorId(session),
     entityTable: table,
     entityId: "export",
     // `action` is constrained to create / update / delete /
@@ -100,6 +102,22 @@ export async function GET(req: NextRequest) {
     action: "update",
     after: { operation: "export", rows: rows.length, format },
   });
+
+  // NO RECORD, NO EXPORT. This is the one endpoint whose whole job is moving
+  // client names, emails, phone numbers and contract values out of the system,
+  // and the audit row is the only thing that makes that reviewable afterwards.
+  // Serving the file anyway would produce the single worst outcome available
+  // here: the data left, and nothing says so. Refusing is recoverable — the
+  // admin sees why and can try again once the log is writable.
+  if (!recorded) {
+    return NextResponse.json(
+      {
+        error:
+          "Export refused: the audit entry could not be written, and an unrecorded export of client data is not something this endpoint will do. Check the audit_logs table and try again.",
+      },
+      { status: 503 }
+    );
+  }
 
   const stamp = new Date().toISOString().slice(0, 10);
   const body = format === "json" ? JSON.stringify(rows, null, 1) : toCsv(rows);

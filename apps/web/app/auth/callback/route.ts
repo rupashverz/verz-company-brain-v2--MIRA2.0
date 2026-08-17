@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { createServerClient } from "@supabase/ssr";
 import { cookies } from "next/headers";
-import { isAllowedEmail } from "@/lib/auth";
+import { isAllowedEmail, safeRedirectPath } from "@/lib/auth";
 
 /**
  * Exchanges the magic-link code for a session, writing the Supabase auth
@@ -12,7 +12,9 @@ import { isAllowedEmail } from "@/lib/auth";
 export async function GET(request: NextRequest) {
   const { searchParams, origin } = new URL(request.url);
   const code = searchParams.get("code");
-  const redirect = searchParams.get("redirect") ?? "/";
+  // Never concatenate a raw query parameter onto the origin — see
+  // safeRedirectPath, where the `@evil.com` escape is written out in full.
+  const redirect = safeRedirectPath(searchParams.get("redirect"));
 
   if (code) {
     const cookieStore = cookies();

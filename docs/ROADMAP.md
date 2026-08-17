@@ -524,12 +524,12 @@ of view.
 separate git worktree so it cannot collide with work happening on `main`.**
 See CLAUDE.md §"Two sessions, one working tree".
 
-### 2.10.1 Security — ⬜
+### 2.10.1 Security — 🔨 *six of nine done 2026-08-17, `npm run eval:admin-auth` 44/44*
 
 Everything here was found by reading the deployed code on 2026-08-17, and the
 first item was reproduced rather than suspected.
 
-- 2.10.1.1 ⬜ **Open redirect in `app/auth/callback/route.ts`, CONFIRMED.** The
+- 2.10.1.1 ✅ **Open redirect in `app/auth/callback/route.ts`, CONFIRMED.** The
   destination is built by concatenation, `` `${origin}${redirect}` ``, over an
   unvalidated query parameter. `?redirect=@evil.com` produces
   `https://verz-company-brain.vercel.app@evil.com`, where the origin becomes a
@@ -541,12 +541,12 @@ first item was reproduced rather than suspected.
   Redirect URLs allowlist, which is still a pending manual step, so that is not
   a control we may lean on. **Fix: accept the redirect only when it starts with
   `/` and not `//`.** One line
-- 2.10.1.2 ⬜ **No security headers at all.** `next.config.js` sets none, so
+- 2.10.1.2 ✅ **No security headers at all.** `next.config.js` sets none, so
   there is no `frame-ancestors` or `X-Frame-Options` (the console is framable,
   and its destructive buttons clickjackable), no CSP, no HSTS and no
   `Referrer-Policy`. The Platform screen links out to GitHub, so admin URLs
   carrying search terms and record ids travel in the referrer
-- 2.10.1.3 ⬜ **The admin pages are guarded in one place.** Only
+- 2.10.1.3 ✅ **The admin pages are guarded in one place.** Only
   `app/admin/layout.tsx` calls `getAdminSession()`; no page under `/admin`
   checks for itself, and middleware only verifies "signed in on an allowed
   domain", which is every `@verzdesign.com` address. Next's own guidance is not
@@ -554,13 +554,28 @@ first item was reproduced rather than suspected.
   client-side navigation. **The distance between any of the ~50 staff addresses
   and the client database is one function call in one file, and a seventh admin
   page added later is unprotected by omission rather than by decision**
-- 2.10.1.4 ⬜ **`audit_logs` is not append-only.** No policy, revoke, rule or
+- 2.10.1.4 🔨 **`audit_logs` is not append-only.** No policy, revoke, rule or
   trigger touches it in any of the 58 migrations, and every admin route runs as
-  the service role. An audit trail the application can rewrite is not one
-- 2.10.1.5 ⬜ **An admin action succeeds when its audit row fails.**
+  the service role. An audit trail the application can rewrite is not one.
+  **Migration 0059 written, NOT YET APPLIED.** It revokes UPDATE/DELETE/TRUNCATE
+  from `anon`/`authenticated`/`service_role` and adds a trigger that refuses
+  both and names the reason. Confirmed safe first: the only two callers in the
+  repo INSERT (`lib/audit.ts`, `scripts/audit-log.mjs`), nothing updates or
+  deletes. Left unapplied because this repo applies migrations by hand and
+  checks `local == remote`, so applying from an unmerged branch would put the
+  live database ahead of `main`. **Run `supabase db push` when this branch
+  merges**
+- 2.10.1.5 🔨 **An admin action succeeds when its audit row fails.**
   `lib/audit.ts` logs to `console.error` and returns. The condition under which
-  the log is most likely to break is the one under which it matters most
-- 2.10.1.6 ⬜ **No CSRF defence, currently safe by inheritance.** Mutating admin
+  the log is most likely to break is the one under which it matters most.
+  `writeAuditLog` now returns whether it recorded anything, and **export
+  refuses to serve the file when it did not** — that endpoint exists to move
+  client contacts and contract values out of the system, so "the data left and
+  nothing says so" is the one outcome worth a 503. **Mutating routes still only
+  report**: the row is already committed by the time the audit write is
+  attempted, and making the pair atomic means one `SECURITY DEFINER` function
+  per action. Tracked as 2.10.1.10 rather than half-done
+- 2.10.1.6 ✅ **No CSRF defence, currently safe by inheritance.** Mutating admin
   routes accept a cookie-authenticated POST with no Origin check; Supabase's
   `SameSite=Lax` cookie default is what blocks the cross-site POST today. An
   explicit check in a shared wrapper stops that depending on a library default
@@ -571,10 +586,17 @@ first item was reproduced rather than suspected.
   alert to Lark, and require re-authentication
 - 2.10.1.8 ⬜ **No session policy.** No MFA, no idle timeout, no step-up before
   a destructive action
-- 2.10.1.9 ⬜ **One authorization test**, looping every route under
-  `app/api/admin` and asserting 403 for a non-admin, plus an assertion that
-  every page under `app/admin` calls the guard. This closes 2.10.1.3's whole
-  class permanently rather than one instance of it
+- 2.10.1.9 ✅ **One authorization test.** `npm run eval:admin-auth`, 44 checks,
+  all passing. **Mostly STATIC, and that is the point**: the bug class is
+  omission, so it reads every page and route on disk and fails on the one
+  somebody forgot, where a request-based test only ever covers the routes it was
+  told about. Also asserts the eight redirect shapes and the headers.
+  `-- --live <url>` adds unauthenticated calls against the deployment.
+  **Honest about what it does not cover**: with no second account it proves the
+  outer gate, not that a signed-in non-admin is refused
+- 2.10.1.10 ⬜ **Atomic audit.** One `SECURITY DEFINER` function per mutating
+  action so the change and its record commit together, replacing the
+  report-after-the-fact in 2.10.1.5
 - Verified as already correct, so nobody re-opens them: the export allowlist,
   `safeCompare` on webhook secrets, storing env var NAMES and never values on
   the Models screen, and the three-layer super-admin lock

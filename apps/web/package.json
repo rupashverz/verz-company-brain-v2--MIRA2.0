@@ -23,6 +23,7 @@
     "merge:clients": "node scripts/merge-duplicate-clients.mjs",
     "prompts": "node scripts/check-prompt-versions.mjs",
     "eval:mention-gate": "node evals/lark-mention-gate.mjs",
+    "eval:admin-auth": "node evals/admin-authorization.mjs",
     "benchmark:models": "node scripts/benchmark-models.mjs"
   },
   "dependencies": {

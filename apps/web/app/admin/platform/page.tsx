@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { supabaseService } from "@/lib/supabase";
 import { readListState, ListSearch, Pager } from "@/lib/admin/list-controls";
+import { requireAdmin } from "@/lib/admin/guard";
 
 export const dynamic = "force-dynamic";
 
@@ -28,6 +29,11 @@ export default async function PlatformPage({
 }: {
   searchParams: Record<string, string | string[] | undefined>;
 }) {
+  // Guarded here as well as in the layout: a shared layout is not
+  // re-rendered on client-side navigation, so a check that lives only
+  // there stops running after the first load (§2.10.1.3).
+  await requireAdmin();
+
   const supabase = supabaseService();
   // Only the questions list gets these. Connections is five rows, refusals is
   // fifteen, and the audit log already has its own filtered page — paginating
