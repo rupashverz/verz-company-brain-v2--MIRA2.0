@@ -34,6 +34,20 @@ export default async function ModelsPage() {
       supabase.from("assistants").select("key, name, model_profile, spend_cap_usd, rate_limit_per_hour, spend_cap_action"),
     ]);
 
+  // Measured speed, cost and CORRECTNESS per model (0059). Read here rather
+  // than threaded through ModelsTable because the requirement is that the
+  // figures sit on the same screen as `fallback_order` — the whole point is that
+  // the order stops being set from judgement.
+  //
+  // `error` is checked and shown rather than swallowed: an empty benchmark panel
+  // and a broken query look identical, and this project has been caught by that
+  // exact equivalence four times (a bad column name returns an error, not
+  // partial data).
+  const { data: benchmarks, error: benchErr } = await supabase
+    .from("v_model_benchmarks")
+    .select("*")
+    .order("median_latency_ms");
+
   // Whether each provider's key is PRESENT. Never its value — the env var name
   // is all the database holds, deliberately (see 0038).
   const keyPresent: Record<string, boolean> = {};
@@ -102,6 +116,87 @@ export default async function ModelsPage() {
         assistants={assistants ?? []}
         totals={{ cost: totalCost, calls: totalCalls, unpriced: totalUnpriced }}
       />
+
+      <h2 style={{ fontSize: 18, marginTop: 36, marginBottom: 4 }}>Measured performance</h2>
+      <p style={{ color: "#666", marginTop: 0, fontSize: 13, maxWidth: 760, lineHeight: 1.6 }}>
+        Every model run against the same nine questions, repeatedly, so the fallback order above can
+        be set from evidence rather than from an impression. <strong>Pass rate sits beside speed on
+        purpose</strong> — a fast model that answers wrong is not a better model. Refresh with{" "}
+        <code>npm run benchmark:models</code>.
+      </p>
+
+      {benchErr ? (
+        <p style={{ fontSize: 13, color: "#b3541e" }}>
+          Could not read the benchmark summary: {benchErr.message}
+        </p>
+      ) : !benchmarks?.length ? (
+        <p style={{ fontSize: 13, color: "#666" }}>
+          No benchmarks recorded yet. Run <code>npm run benchmark:models</code> — about $0.30 and
+          fifteen minutes for three runs of nine questions per model.
+        </p>
+      ) : (
+        <table style={{ borderCollapse: "collapse", fontSize: 13, width: "100%", maxWidth: 860 }}>
+          <thead>
+            <tr style={{ textAlign: "left", borderBottom: "1px solid #ddd" }}>
+              <th style={{ padding: "6px 10px 6px 0" }}>Model</th>
+              <th style={{ padding: "6px 10px" }}>Runs</th>
+              <th style={{ padding: "6px 10px" }}>Median</th>
+              <th style={{ padding: "6px 10px" }}>p90</th>
+              <th style={{ padding: "6px 10px" }}>Spread</th>
+              <th style={{ padding: "6px 10px" }}>Cost/question</th>
+              <th style={{ padding: "6px 10px" }}>Correct</th>
+              <th style={{ padding: "6px 10px" }}>Last run</th>
+            </tr>
+          </thead>
+          <tbody>
+            {benchmarks.map((b) => {
+              const rate = Number(b.pass_rate_pct ?? 0);
+              return (
+                <tr key={b.model_id} style={{ borderBottom: "1px solid #f0f0f0" }}>
+                  <td style={{ padding: "6px 10px 6px 0", fontFamily: "monospace" }}>
+                    {b.model_id}
+                    {b.tier ? <span style={{ color: "#888" }}> ({b.tier})</span> : null}
+                  </td>
+                  <td style={{ padding: "6px 10px" }}>
+                    {b.runs}
+                    <span style={{ color: "#888" }}> / {b.scenarios}q</span>
+                  </td>
+                  <td style={{ padding: "6px 10px" }}>{(b.median_latency_ms / 1000).toFixed(1)}s</td>
+                  <td style={{ padding: "6px 10px" }}>{(b.p90_latency_ms / 1000).toFixed(1)}s</td>
+                  {/* The spread is here because it is the reason repeats exist:
+                      identical questions measured 21s to 51s on 2026-08-17, and a
+                      median with no spread beside it invites more confidence than
+                      the sample supports. */}
+                  <td style={{ padding: "6px 10px", color: "#888" }}>
+                    {(b.fastest_ms / 1000).toFixed(0)}–{(b.slowest_ms / 1000).toFixed(0)}s
+                  </td>
+                  <td style={{ padding: "6px 10px" }}>
+                    ${Number(b.median_cost_usd ?? 0).toFixed(4)}
+                  </td>
+                  <td
+                    style={{
+                      padding: "6px 10px",
+                      // Coloured only when it is NOT 100%. A green tick on every
+                      // row trains the eye to skip the column, which is the one
+                      // column that must not be skipped.
+                      color: rate < 100 ? "#b3541e" : undefined,
+                      fontWeight: rate < 100 ? 600 : undefined,
+                    }}
+                  >
+                    {rate}%
+                    {rate < 100 ? (
+                      <span style={{ fontWeight: 400 }}> — do not promote on speed</span>
+                    ) : null}
+                  </td>
+                  <td style={{ padding: "6px 10px", color: "#888" }}>
+                    {b.last_run_at ? String(b.last_run_at).slice(0, 10) : "—"}
+                  </td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+      )}
     </>
   );
 }
