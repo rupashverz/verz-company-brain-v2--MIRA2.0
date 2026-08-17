@@ -13,6 +13,10 @@ import {
   Plug,
   ClipboardList,
   Gauge,
+  HeartPulse,
+  Database,
+  MessagesSquare,
+  ShieldX,
   Menu,
   X,
   Moon,
@@ -66,12 +70,18 @@ const GROUPS: { heading: string; items: NavItem[] }[] = [
   },
   {
     heading: "Platform",
-    items: [{ href: "/admin/platform", label: "Connections & syncs", icon: Plug }],
+    items: [
+      { href: "/admin/platform", label: "Connections & syncs", icon: Plug },
+      { href: "/admin/platform/site-health", label: "Site health", icon: HeartPulse },
+      { href: "/admin/platform/backups", label: "Backups & export", icon: Database },
+    ],
   },
   {
     heading: "Activity",
     items: [
+      { href: "/admin/activity/questions", label: "Questions", icon: MessagesSquare },
       { href: "/admin/platform/quality", label: "Answer quality", icon: Gauge },
+      { href: "/admin/activity/refusals", label: "Refusals", icon: ShieldX },
       { href: "/admin/platform/audit", label: "Audit log", icon: ClipboardList },
     ],
   },
