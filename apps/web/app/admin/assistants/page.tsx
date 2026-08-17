@@ -1,7 +1,11 @@
 import Link from "next/link";
+import { ArrowRight } from "lucide-react";
 import { supabaseService } from "@/lib/supabase";
 import { NewAssistant } from "./new-assistant";
 import { requireAdmin } from "@/lib/admin/guard";
+import { PageHeader } from "@/components/ui/section";
+import { Badge } from "@/components/ui/badge";
+import { TableWrap, Table, THead, TBody, TR, TH, TD } from "@/components/ui/table";
 
 export const dynamic = "force-dynamic";
 
@@ -40,70 +44,75 @@ export default async function AssistantsPage() {
   const count = <T extends { assistant_key: string }>(rows: T[] | null, key: string, pred?: (r: T) => boolean) =>
     (rows ?? []).filter((r) => r.assistant_key === key && (!pred || pred(r))).length;
 
-  const cell: React.CSSProperties = { padding: "12px 14px", borderTop: "1px solid #eee", fontSize: 13 };
-  const th: React.CSSProperties = { textAlign: "left", padding: "6px 14px", fontSize: 12, color: "#666", fontWeight: 500 };
-
   return (
     <>
-      <h1 style={{ fontSize: 24, marginBottom: 4 }}>Assistants</h1>
-      <p style={{ color: "#666", marginTop: 0, fontSize: 14, maxWidth: 780, lineHeight: 1.6 }}>
-        Each one is a set of rows, not a set of files. Adding TIRA needs no migration and no deploy —
-        which is the point of keeping every per-assistant thing keyed by assistant rather than
-        global.
-      </p>
+      <PageHeader
+        title="Assistants"
+        description="Each one is a set of rows, not a set of files. Adding TIRA needs no migration and no deploy, which is the point of keeping every per-assistant thing keyed by assistant rather than global."
+      />
 
-      <table style={{ borderCollapse: "collapse", marginTop: 22, width: "100%", maxWidth: 1000 }}>
-        <thead>
-          <tr>{["Assistant", "Channels", "Tools", "Groups", "Reachable by", ""].map((h) => <th key={h} style={th}>{h}</th>)}</tr>
-        </thead>
-        <tbody>
-          {(assistants ?? []).map((a) => (
-            <tr key={a.key}>
-              <td style={{ ...cell, paddingLeft: 0 }}>
-                <Link href={`/admin/assistants/${a.key}`} style={{ fontWeight: 600, fontSize: 14 }}>
-                  {a.name}
-                </Link>
-                <span
-                  style={{ marginLeft: 8, fontSize: 11, color: a.status === "active" ? "#0a7" : "#999" }}
-                >
-                  {a.status}
-                </span>
-                <div style={{ color: "#888", fontSize: 12, maxWidth: 380, lineHeight: 1.5, marginTop: 2 }}>
-                  {a.description}
-                </div>
-              </td>
-              <td style={{ ...cell, color: "#666" }}>
-                {(channels ?? [])
-                  .filter((c) => c.assistant_key === a.key)
-                  .map((c) => c.kind)
-                  .join(", ") || <span style={{ color: "#c80" }}>none</span>}
-              </td>
-              <td style={{ ...cell, color: "#666" }}>
-                {count(tools, a.key, (t) => (t as { enabled: boolean }).enabled)} of {count(tools, a.key)}
-              </td>
-              <td style={{ ...cell, color: "#666" }}>
-                {count(chats, a.key, (c) => (c as { status: string }).status === "approved")} approved
-              </td>
-              <td style={{ ...cell, color: "#666" }}>
-                {count(roleLinks, a.key) || <span style={{ color: "#c80" }}>no roles</span>}
-              </td>
-              <td style={cell}>
-                <Link href={`/admin/assistants/${a.key}`} style={{ fontSize: 12 }}>
-                  configure →
-                </Link>
-              </td>
+      <TableWrap>
+        <Table>
+          <THead>
+            <tr>
+              {["Assistant", "Channels", "Tools", "Groups", "Reachable by", ""].map((h, i) => (
+                <TH key={i}>{h}</TH>
+              ))}
             </tr>
-          ))}
-        </tbody>
-      </table>
+          </THead>
+          <TBody>
+            {(assistants ?? []).map((a) => (
+              <TR key={a.key}>
+                <TD>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <Link
+                      href={`/admin/assistants/${a.key}`}
+                      className="font-display text-sm font-semibold text-brand hover:underline"
+                    >
+                      {a.name}
+                    </Link>
+                    <Badge tone={a.status === "active" ? "success" : "neutral"}>{a.status}</Badge>
+                  </div>
+                  <p className="mt-1 max-w-[380px] text-xs leading-relaxed text-muted-foreground">
+                    {a.description}
+                  </p>
+                </TD>
+                <TD className="text-muted-foreground">
+                  {(channels ?? [])
+                    .filter((c) => c.assistant_key === a.key)
+                    .map((c) => c.kind)
+                    .join(", ") || <Badge tone="warning">none</Badge>}
+                </TD>
+                <TD className="text-muted-foreground tabular">
+                  {count(tools, a.key, (t) => (t as { enabled: boolean }).enabled)} of {count(tools, a.key)}
+                </TD>
+                <TD className="text-muted-foreground tabular">
+                  {count(chats, a.key, (c) => (c as { status: string }).status === "approved")} approved
+                </TD>
+                <TD className="text-muted-foreground tabular">
+                  {count(roleLinks, a.key) || <Badge tone="warning">no roles</Badge>}
+                </TD>
+                <TD>
+                  <Link
+                    href={`/admin/assistants/${a.key}`}
+                    className="inline-flex items-center gap-1 whitespace-nowrap text-xs text-brand hover:underline"
+                  >
+                    Configure <ArrowRight className="size-3" />
+                  </Link>
+                </TD>
+              </TR>
+            ))}
+          </TBody>
+        </Table>
+      </TableWrap>
 
       <NewAssistant roles={roles ?? []} existingKeys={(assistants ?? []).map((a) => a.key)} />
 
-      <p style={{ marginTop: 30, fontSize: 12, color: "#888", maxWidth: 780, lineHeight: 1.7 }}>
-        A new assistant starts with <strong>no tools and no roles</strong>, which means it can be
-        reached by nobody and can read nothing until somebody decides otherwise. That is deliberate:
-        an assistant that arrives already able to read client contracts is a security decision made
-        by whoever clicked a button, rather than by whoever thought about it.
+      <p className="mt-6 max-w-3xl text-xs leading-relaxed text-muted-foreground">
+        A new assistant starts with <strong className="text-foreground">no tools and no roles</strong>,
+        which means it can be reached by nobody and can read nothing until somebody decides otherwise.
+        That is deliberate: an assistant that arrives already able to read client contracts is a
+        security decision made by whoever clicked a button, rather than by whoever thought about it.
       </p>
     </>
   );

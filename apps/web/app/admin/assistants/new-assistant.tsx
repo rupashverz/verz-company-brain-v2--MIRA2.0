@@ -2,6 +2,9 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
+import { AlertTriangle, Plus } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/table";
 
 /**
  * Creating an assistant.
@@ -66,75 +69,99 @@ export function NewAssistant({
     }
   }
 
-  const input: React.CSSProperties = { fontSize: 13, padding: "6px 10px", border: "1px solid #ddd", borderRadius: 4 };
-
   if (!open) {
     return (
-      <button
-        onClick={() => setOpen(true)}
-        style={{ marginTop: 20, border: "none", background: "#111", color: "#fff", borderRadius: 6, padding: "8px 18px", fontSize: 13, cursor: "pointer" }}
-      >
-        + New assistant
-      </button>
+      <Button size="sm" className="mt-4" onClick={() => setOpen(true)}>
+        <Plus className="size-4" /> New assistant
+      </Button>
     );
   }
 
   return (
-    <form onSubmit={submit} style={{ marginTop: 20, padding: 18, border: "1px solid #ddd", borderRadius: 8, background: "#fafafa", maxWidth: 780 }}>
-      {error && <div style={{ color: "#b00", fontSize: 13, marginBottom: 10 }}>{error}</div>}
+    <form onSubmit={submit} className="mt-4 max-w-3xl rounded-lg border bg-card p-4">
+      {error && (
+        <div
+          role="alert"
+          className="mb-3 flex items-start gap-2 rounded-lg border border-danger/30 bg-danger-muted px-3 py-2 text-[13px] text-danger"
+        >
+          <AlertTriangle className="mt-0.5 size-4 shrink-0" />
+          <span>{error}</span>
+        </div>
+      )}
 
-      <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
-        <input required value={name} onChange={(e) => setName(e.target.value)} placeholder="Name, e.g. TIRA" style={{ ...input, width: 180 }} />
-        <input value={description} onChange={(e) => setDescription(e.target.value)} placeholder="What is it for?" style={{ ...input, flex: 1, minWidth: 280 }} />
+      <div className="flex flex-wrap gap-2">
+        <Input
+          required
+          value={name}
+          onChange={(e) => setName(e.target.value)}
+          placeholder="Name, e.g. TIRA"
+          aria-label="Assistant name"
+          className="w-44"
+        />
+        <Input
+          value={description}
+          onChange={(e) => setDescription(e.target.value)}
+          placeholder="What is it for?"
+          aria-label="Description"
+          className="min-w-[280px] flex-1"
+        />
       </div>
       {key && (
-        <div style={{ fontSize: 11, color: clash ? "#b00" : "#888", marginTop: 6, fontFamily: "ui-monospace, monospace" }}>
+        <div
+          className={`mt-1.5 font-mono text-[11px] ${clash ? "text-danger" : "text-muted-foreground"}`}
+        >
           key: {key}
           {clash && " — already taken"}
         </div>
       )}
 
-      <label style={{ display: "block", marginTop: 14, fontSize: 13 }}>
-        <input type="checkbox" checked={copyTools} onChange={(e) => setCopyTools(e.target.checked)} />{" "}
+      <label className="mt-4 block text-[13px]">
+        <input
+          type="checkbox"
+          checked={copyTools}
+          onChange={(e) => setCopyTools(e.target.checked)}
+          className="align-middle"
+        />{" "}
         Copy MIRA&apos;s tools
-        <div style={{ color: "#888", fontSize: 12, marginLeft: 22, marginTop: 2, lineHeight: 1.5, maxWidth: 600 }}>
+        <span className="ml-5 mt-1 block max-w-2xl text-xs leading-relaxed text-muted-foreground">
           Off by default. Copying gives the new assistant the same reach into client records,
           renewals and tickets — useful for a sister assistant, wrong for one that should only see
           its own ground.
-        </div>
+        </span>
       </label>
 
-      <div style={{ marginTop: 14, fontSize: 13 }}>
+      <div className="mt-4 text-[13px]">
         Reachable by:
-        <div style={{ display: "flex", gap: 10, flexWrap: "wrap", marginTop: 6 }}>
+        <div className="mt-1.5 flex flex-wrap gap-3">
           {roles.map((r) => (
-            <label key={r.key} style={{ fontSize: 12, color: "#555" }}>
+            <label key={r.key} className="text-xs text-muted-foreground">
               <input
                 type="checkbox"
                 checked={roleKeys.includes(r.key)}
                 onChange={(e) =>
                   setRoleKeys(e.target.checked ? [...roleKeys, r.key] : roleKeys.filter((k) => k !== r.key))
                 }
+                className="align-middle"
               />{" "}
               {r.name}
             </label>
           ))}
         </div>
         {!roleKeys.length && (
-          <div style={{ color: "#c80", fontSize: 12, marginTop: 6 }}>
+          <p className="mt-1.5 text-xs text-warning-foreground">
             With no roles, nobody can reach it. That is a valid way to create one and configure it
             before anyone can use it.
-          </div>
+          </p>
         )}
       </div>
 
-      <div style={{ display: "flex", gap: 8, marginTop: 16 }}>
-        <button type="submit" disabled={busy || !key || Boolean(clash)} style={{ fontSize: 13, padding: "6px 18px", borderRadius: 4, border: "none", background: key && !clash ? "#111" : "#ccc", color: "#fff", cursor: key && !clash ? "pointer" : "default" }}>
+      <div className="mt-4 flex gap-2">
+        <Button size="sm" type="submit" disabled={busy || !key || Boolean(clash)}>
           {busy ? "Creating…" : "Create"}
-        </button>
-        <button type="button" onClick={() => setOpen(false)} style={{ border: "none", background: "none", color: "#888", cursor: "pointer", fontSize: 13 }}>
+        </Button>
+        <Button size="sm" type="button" variant="ghost" onClick={() => setOpen(false)}>
           Cancel
-        </button>
+        </Button>
       </div>
     </form>
   );

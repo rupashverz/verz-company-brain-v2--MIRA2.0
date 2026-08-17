@@ -2,6 +2,13 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
+import { AlertTriangle, Plus } from "lucide-react";
+import { cn } from "@/lib/ui";
+import { Button } from "@/components/ui/button";
+import { Badge } from "@/components/ui/badge";
+import { SectionHeader } from "@/components/ui/section";
+import { Stat, StatRow } from "@/components/ui/stat";
+import { TableWrap, Table, THead, TBody, TR, TH, TD, Input, Select } from "@/components/ui/table";
 
 interface Provider {
   key: string;
@@ -47,14 +54,27 @@ export function ModelsTable({
   keyPresent: Record<string, boolean>;
   usage: Usage;
   quota: Record<string, { used: number; pct: number; unit: string; windowStart: string } | null>;
-  assistants: { key: string; name: string; model_profile: string | null; spend_cap_usd: number | null; rate_limit_per_hour: number | null; spend_cap_action: string | null }[];
+  assistants: {
+    key: string;
+    name: string;
+    model_profile: string | null;
+    spend_cap_usd: number | null;
+    rate_limit_per_hour: number | null;
+    spend_cap_action: string | null;
+  }[];
   totals: { cost: number; calls: number; unpriced: number };
 }) {
   const router = useRouter();
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [adding, setAdding] = useState(false);
-  const [draft, setDraft] = useState({ providerKey: providers[0]?.key ?? "", modelId: "", name: "", inCost: "", outCost: "" });
+  const [draft, setDraft] = useState({
+    providerKey: providers[0]?.key ?? "",
+    modelId: "",
+    name: "",
+    inCost: "",
+    outCost: "",
+  });
 
   async function send(body: Record<string, unknown>, tag: string) {
     setBusy(tag);
@@ -75,241 +95,315 @@ export function ModelsTable({
     }
   }
 
-  const h2: React.CSSProperties = { fontSize: 16, marginTop: 36, marginBottom: 6 };
-  const sub: React.CSSProperties = { color: "#666", fontSize: 13, marginTop: 0, maxWidth: 760, lineHeight: 1.6 };
-  const cell: React.CSSProperties = { padding: "9px 12px", borderTop: "1px solid #eee", fontSize: 13 };
-  const th: React.CSSProperties = { textAlign: "left", padding: "6px 12px", fontSize: 12, color: "#666", fontWeight: 500 };
   const money = (n: number) => (n < 0.01 && n > 0 ? `$${n.toFixed(4)}` : `$${n.toFixed(2)}`);
 
   return (
     <>
-      {error && <div style={{ color: "#b00", fontSize: 13, margin: "12px 0" }}>{error}</div>}
-
-      {/* ---- Spend ---- */}
-      <div style={{ display: "flex", gap: 12, marginTop: 22, flexWrap: "wrap" }}>
-        {[
-          { label: "Spent, last 1000 answers", value: money(totals.cost) },
-          { label: "Answers", value: totals.calls },
-          ...(totals.unpriced
-            ? [{ label: "Unpriced calls", value: totals.unpriced, warn: true }]
-            : []),
-        ].map((s) => (
-          <div key={s.label} style={{ border: "1px solid #e5e5e5", borderRadius: 6, padding: "12px 16px", minWidth: 160 }}>
-            <div style={{ fontSize: 20, fontWeight: 600, color: s.warn ? "#c80" : undefined }}>{s.value}</div>
-            <div style={{ fontSize: 12, color: "#666", marginTop: 2 }}>{s.label}</div>
-          </div>
-        ))}
-      </div>
-      {totals.unpriced > 0 && (
-        <p style={{ ...sub, marginTop: 10, color: "#c80" }}>
-          {totals.unpriced} answers came from a model with no prices set, so they contribute nothing to
-          that total — it is an undercount, not a bill. Set prices below to fix it.
-        </p>
+      {error && (
+        <div
+          role="alert"
+          className="mt-4 flex items-start gap-2 rounded-lg border border-danger/30 bg-danger-muted px-3 py-2 text-[13px] text-danger"
+        >
+          <AlertTriangle className="mt-0.5 size-4 shrink-0" />
+          <span>{error}</span>
+        </div>
       )}
 
+      {/* ---- Spend ---- */}
+      <StatRow className="mt-5">
+        <Stat value={money(totals.cost)} label="spent, last 1000 answers" />
+        <Stat value={totals.calls.toLocaleString()} label="answers" />
+        {totals.unpriced > 0 && (
+          <Stat
+            value={totals.unpriced}
+            label="unpriced calls"
+            tone="warning"
+            note="They contribute nothing to the total beside them, so it is an undercount rather than a bill. Set prices below to fix it."
+          />
+        )}
+      </StatRow>
+
       {/* ---- Providers ---- */}
-      <h2 style={h2}>Providers</h2>
-      <p style={sub}>
-        The database stores the <strong>name</strong> of the environment variable holding each key,
-        never the key. This screen can tell you whether one is present; it cannot show you its value,
-        and neither can anything that reads a database backup.
-      </p>
-      <table style={{ borderCollapse: "collapse", marginTop: 12, width: "100%", maxWidth: 940 }}>
-        <thead>
-          <tr>{["Provider", "Endpoint", "Key", "Status", ""].map((h) => <th key={h} style={th}>{h}</th>)}</tr>
-        </thead>
-        <tbody>
-          {providers.map((p) => (
-            <tr key={p.key}>
-              <td style={{ ...cell, paddingLeft: 0 }}>
-                <strong>{p.name}</strong>
-                {p.notes && <div style={{ color: "#888", fontSize: 11, maxWidth: 340, lineHeight: 1.5 }}>{p.notes}</div>}
-              </td>
-              <td style={{ ...cell, color: "#666", fontSize: 11, fontFamily: "ui-monospace, monospace" }}>{p.base_url}</td>
-              <td style={cell}>
-                {keyPresent[p.key] ? (
-                  <span style={{ color: "#0a7" }} title={`${p.api_key_env} is set`}>present</span>
-                ) : (
-                  <span style={{ color: "#b00" }} title={`${p.api_key_env} is not set in this environment`}>missing</span>
-                )}
-                <div style={{ color: "#aaa", fontSize: 11, fontFamily: "ui-monospace, monospace" }}>{p.api_key_env}</div>
-              </td>
-              <td style={{ ...cell, color: p.status === "active" ? "#0a7" : "#999" }}>{p.status}</td>
-              <td style={cell}>
-                <button
-                  disabled={busy === p.key}
-                  onClick={() => send({ action: "toggle_provider", providerKey: p.key }, p.key)}
-                  style={{ fontSize: 12, padding: "3px 12px", borderRadius: 4, border: "1px solid #ddd", background: "#fff", cursor: "pointer" }}
-                >
-                  {busy === p.key ? "…" : p.status === "active" ? "Disable" : "Enable"}
-                </button>
-              </td>
+      <SectionHeader
+        title="Providers"
+        description={
+          <>
+            The database stores the <strong className="text-foreground">name</strong> of the
+            environment variable holding each key, never the key. This screen can tell you whether one
+            is present; it cannot show you its value, and neither can anything that reads a database
+            backup.
+          </>
+        }
+      />
+      <TableWrap>
+        <Table>
+          <THead>
+            <tr>
+              {["Provider", "Endpoint", "Key", "Status", ""].map((h, i) => (
+                <TH key={i}>{h}</TH>
+              ))}
             </tr>
-          ))}
-        </tbody>
-      </table>
+          </THead>
+          <TBody>
+            {providers.map((p) => (
+              <TR key={p.key}>
+                <TD>
+                  <div className="font-medium">{p.name}</div>
+                  {p.notes && (
+                    <p className="mt-0.5 max-w-[340px] text-[11px] leading-relaxed text-muted-foreground">
+                      {p.notes}
+                    </p>
+                  )}
+                </TD>
+                <TD className="font-mono text-[11px] text-muted-foreground">{p.base_url}</TD>
+                <TD>
+                  {keyPresent[p.key] ? (
+                    <Badge tone="success" title={`${p.api_key_env} is set`}>
+                      present
+                    </Badge>
+                  ) : (
+                    <Badge tone="danger" title={`${p.api_key_env} is not set in this environment`}>
+                      missing
+                    </Badge>
+                  )}
+                  <div className="mt-1 font-mono text-[11px] text-muted-foreground/70">
+                    {p.api_key_env}
+                  </div>
+                </TD>
+                <TD>
+                  <Badge tone={p.status === "active" ? "success" : "neutral"}>{p.status}</Badge>
+                </TD>
+                <TD>
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    disabled={busy === p.key}
+                    onClick={() => send({ action: "toggle_provider", providerKey: p.key }, p.key)}
+                  >
+                    {busy === p.key ? "…" : p.status === "active" ? "Disable" : "Enable"}
+                  </Button>
+                </TD>
+              </TR>
+            ))}
+          </TBody>
+        </Table>
+      </TableWrap>
 
       {/* ---- Models ---- */}
-      <h2 style={h2}>Models</h2>
-      <p style={sub}>
-        A tier is how work is routed: <strong>cheap</strong> for classification and extraction,{" "}
-        <strong>medium</strong> for the question loop, <strong>strong</strong> for multi-step
-        investigation. Only one active model may hold a tier — the database enforces it, because two
-        would make which one answers depend on row order.
-      </p>
-      <p style={{ ...sub, marginTop: 10 }}>
-        A tier can hold <strong>several</strong> models. <em>Order</em> is the failover chain — 1 is
-        the first choice, and when it passes its quota warning the next one takes over
-        automatically, between questions rather than mid-answer. A model with no order is never
-        auto-selected, which is what registering one to benchmark should look like.
-      </p>
-      <table style={{ borderCollapse: "collapse", marginTop: 12, width: "100%", maxWidth: 1180 }}>
-        <thead>
-          <tr>{["Model", "Tier", "Order", "Quota", "Used", "$/Mtok in", "$/Mtok out", "Calls", "Cost", ""].map((h) => <th key={h} style={th}>{h}</th>)}</tr>
-        </thead>
-        <tbody>
-          {models.map((m) => {
-            const u = usage[m.model_id];
-            const q = quota[m.model_id];
-            const priced = m.input_cost_per_mtok != null && m.output_cost_per_mtok != null;
-            return (
-              <tr key={m.key}>
-                <td style={{ ...cell, paddingLeft: 0 }}>
-                  <strong>{m.name ?? m.key}</strong>
-                  {m.status !== "active" && <span style={{ marginLeft: 6, fontSize: 11, color: "#999" }}>inactive</span>}
-                  <div style={{ color: "#888", fontSize: 11, fontFamily: "ui-monospace, monospace" }}>{m.model_id}</div>
-                  {m.notes && <div style={{ color: "#999", fontSize: 11, maxWidth: 320, lineHeight: 1.5 }}>{m.notes}</div>}
-                </td>
-                <td style={cell}>
-                  <select
-                    value={m.tier ?? ""}
-                    disabled={busy === m.key}
-                    onChange={(e) => send({ action: "set_tier", modelKey: m.key, tier: e.target.value || null }, m.key)}
-                    style={{ fontSize: 13, padding: "3px 6px" }}
-                  >
-                    <option value="">— not routed —</option>
-                    {TIERS.map((t) => <option key={t} value={t}>{t}</option>)}
-                  </select>
-                </td>
-                <td style={cell}>
-                  <input
-                    defaultValue={m.fallback_order ?? ""}
-                    placeholder="—"
-                    disabled={busy === m.key}
-                    onBlur={(e) => {
-                      const v = e.target.value.trim();
-                      if (v !== String(m.fallback_order ?? "")) {
-                        send({ action: "set_order", modelKey: m.key, value: v || null }, m.key);
+      <SectionHeader
+        title="Models"
+        description={
+          <>
+            A tier is how work is routed: <strong className="text-foreground">cheap</strong> for
+            classification and extraction, <strong className="text-foreground">medium</strong> for the
+            question loop, <strong className="text-foreground">strong</strong> for multi-step
+            investigation. Only one active model may hold a tier — the database enforces it, because
+            two would make which one answers depend on row order. A tier can hold several models, and{" "}
+            <em>order</em> is the failover chain: 1 is the first choice, and when it passes its quota
+            warning the next takes over between questions rather than mid-answer. A model with no
+            order is never auto-selected, which is what registering one to benchmark should look like.
+          </>
+        }
+      />
+      <TableWrap>
+        <Table>
+          <THead>
+            <tr>
+              {["Model", "Tier", "Order", "Quota", "Used", "$/Mtok in", "$/Mtok out", "Calls", "Cost", ""].map(
+                (h, i) => (
+                  <TH key={i}>{h}</TH>
+                )
+              )}
+            </tr>
+          </THead>
+          <TBody>
+            {models.map((m) => {
+              const u = usage[m.model_id];
+              const q = quota[m.model_id];
+              const priced = m.input_cost_per_mtok != null && m.output_cost_per_mtok != null;
+              return (
+                <TR key={m.key}>
+                  <TD>
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <span className="font-medium">{m.name ?? m.key}</span>
+                      {m.status !== "active" && <Badge dot={false}>inactive</Badge>}
+                    </div>
+                    <div className="font-mono text-[11px] text-muted-foreground">{m.model_id}</div>
+                    {m.notes && (
+                      <p className="mt-0.5 max-w-[320px] text-[11px] leading-relaxed text-muted-foreground/80">
+                        {m.notes}
+                      </p>
+                    )}
+                  </TD>
+                  <TD>
+                    <Select
+                      value={m.tier ?? ""}
+                      disabled={busy === m.key}
+                      aria-label={`Tier for ${m.name ?? m.key}`}
+                      onChange={(e) =>
+                        send({ action: "set_tier", modelKey: m.key, tier: e.target.value || null }, m.key)
                       }
-                    }}
-                    title="Position in this tier's failover chain. Blank means never auto-selected."
-                    style={{ width: 38, fontSize: 12, padding: "3px 6px", border: "1px solid #ddd", borderRadius: 3 }}
-                  />
-                </td>
-
-                <td style={cell}>
-                  <div style={{ display: "flex", gap: 4, alignItems: "center" }}>
-                    <input
-                      defaultValue={m.quota_amount != null ? String(m.quota_amount) : ""}
-                      placeholder="none"
-                      disabled={busy === m.key}
-                      onBlur={(e) => {
-                        const v = e.target.value.trim();
-                        if (v !== (m.quota_amount != null ? String(m.quota_amount) : "")) {
-                          send({ action: "set_quota", modelKey: m.key, field: "quota_amount", value: v || null }, m.key);
-                        }
-                      }}
-                      style={{ width: 78, fontSize: 12, padding: "3px 6px", border: "1px solid #ddd", borderRadius: 3 }}
-                    />
-                    <select
-                      value={m.quota_unit ?? ""}
-                      disabled={busy === m.key}
-                      onChange={(e) => send({ action: "set_quota", modelKey: m.key, field: "quota_unit", value: e.target.value || null }, m.key)}
-                      style={{ fontSize: 11, padding: "2px" }}
                     >
-                      <option value="">unit</option>
-                      <option value="tokens">tokens</option>
-                      <option value="requests">requests</option>
-                      <option value="usd">$</option>
-                    </select>
-                  </div>
-                  <select
-                    value={m.quota_window ?? ""}
-                    disabled={busy === m.key}
-                    onChange={(e) => send({ action: "set_quota", modelKey: m.key, field: "quota_window", value: e.target.value || null }, m.key)}
-                    style={{ fontSize: 11, padding: "2px", marginTop: 3, width: "100%" }}
-                  >
-                    <option value="">refills…</option>
-                    <option value="rolling_4h">every 4 hours</option>
-                    <option value="rolling_24h">every 24 hours</option>
-                    <option value="daily">daily (SGT)</option>
-                    <option value="monthly">monthly (SGT)</option>
-                    <option value="none">never (prepaid)</option>
-                  </select>
-                </td>
-
-                <td style={cell}>
-                  {q ? (
-                    <>
-                      <div style={{ color: q.pct >= 90 ? "#b00" : q.pct >= 70 ? "#c80" : "#0a7", fontWeight: 500 }}>
-                        {q.pct.toFixed(0)}%
-                      </div>
-                      <div style={{ color: "#999", fontSize: 11 }}>
-                        {q.unit === "usd" ? `$${q.used.toFixed(2)}` : q.used.toLocaleString()} used
-                      </div>
-                      {q.pct >= 90 && (
-                        <div style={{ color: "#b00", fontSize: 10 }}>failing over</div>
-                      )}
-                    </>
-                  ) : (
-                    <span style={{ color: "#bbb", fontSize: 11 }}>unmetered</span>
-                  )}
-                </td>
-
-                {(["input_cost_per_mtok", "output_cost_per_mtok"] as const).map((f) => (
-                  <td key={f} style={cell}>
-                    <input
-                      defaultValue={m[f] != null ? String(m[f]) : ""}
+                      <option value="">— not routed —</option>
+                      {TIERS.map((t) => (
+                        <option key={t} value={t}>
+                          {t}
+                        </option>
+                      ))}
+                    </Select>
+                  </TD>
+                  <TD>
+                    <Input
+                      defaultValue={m.fallback_order ?? ""}
                       placeholder="—"
                       disabled={busy === m.key}
+                      aria-label={`Failover order for ${m.name ?? m.key}`}
                       onBlur={(e) => {
                         const v = e.target.value.trim();
-                        const current = m[f] != null ? String(m[f]) : "";
-                        if (v !== current) send({ action: "set_price", modelKey: m.key, field: f, value: v || null }, m.key);
+                        if (v !== String(m.fallback_order ?? "")) {
+                          send({ action: "set_order", modelKey: m.key, value: v || null }, m.key);
+                        }
                       }}
-                      style={{ width: 70, fontSize: 12, padding: "3px 6px", border: "1px solid #ddd", borderRadius: 3 }}
+                      title="Position in this tier's failover chain. Blank means never auto-selected."
+                      className="w-12 text-center"
                     />
-                  </td>
-                ))}
-                <td style={{ ...cell, color: "#666" }}>
-                  {u ? (
-                    <>
-                      {u.calls}
-                      <div style={{ fontSize: 11, color: "#999" }}>
-                        {(u.inTok / 1000).toFixed(0)}k in · {(u.outTok / 1000).toFixed(0)}k out
-                      </div>
-                    </>
-                  ) : (
-                    <span style={{ color: "#bbb" }}>never</span>
-                  )}
-                </td>
-                <td style={{ ...cell, color: priced ? "#666" : "#c80" }}>
-                  {u ? (priced ? money(u.cost) : "unpriced") : "—"}
-                </td>
-                <td style={cell}>
-                  <button
-                    disabled={busy === m.key}
-                    onClick={() => send({ action: "toggle_model", modelKey: m.key }, m.key)}
-                    style={{ fontSize: 12, padding: "3px 12px", borderRadius: 4, border: "1px solid #ddd", background: "#fff", cursor: "pointer" }}
-                  >
-                    {busy === m.key ? "…" : m.status === "active" ? "Disable" : "Enable"}
-                  </button>
-                </td>
-              </tr>
-            );
-          })}
-        </tbody>
-      </table>
+                  </TD>
+
+                  <TD>
+                    <div className="flex items-center gap-1">
+                      <Input
+                        defaultValue={m.quota_amount != null ? String(m.quota_amount) : ""}
+                        placeholder="none"
+                        disabled={busy === m.key}
+                        aria-label={`Quota amount for ${m.name ?? m.key}`}
+                        onBlur={(e) => {
+                          const v = e.target.value.trim();
+                          if (v !== (m.quota_amount != null ? String(m.quota_amount) : "")) {
+                            send(
+                              { action: "set_quota", modelKey: m.key, field: "quota_amount", value: v || null },
+                              m.key
+                            );
+                          }
+                        }}
+                        className="w-20"
+                      />
+                      <Select
+                        value={m.quota_unit ?? ""}
+                        disabled={busy === m.key}
+                        aria-label="Quota unit"
+                        onChange={(e) =>
+                          send(
+                            { action: "set_quota", modelKey: m.key, field: "quota_unit", value: e.target.value || null },
+                            m.key
+                          )
+                        }
+                        className="h-8 px-1 text-[11px]"
+                      >
+                        <option value="">unit</option>
+                        <option value="tokens">tokens</option>
+                        <option value="requests">requests</option>
+                        <option value="usd">$</option>
+                      </Select>
+                    </div>
+                    <Select
+                      value={m.quota_window ?? ""}
+                      disabled={busy === m.key}
+                      aria-label="Quota refill window"
+                      onChange={(e) =>
+                        send(
+                          { action: "set_quota", modelKey: m.key, field: "quota_window", value: e.target.value || null },
+                          m.key
+                        )
+                      }
+                      className="mt-1 h-8 w-full text-[11px]"
+                    >
+                      <option value="">refills…</option>
+                      <option value="rolling_4h">every 4 hours</option>
+                      <option value="rolling_24h">every 24 hours</option>
+                      <option value="daily">daily (SGT)</option>
+                      <option value="monthly">monthly (SGT)</option>
+                      <option value="none">never (prepaid)</option>
+                    </Select>
+                  </TD>
+
+                  <TD>
+                    {q ? (
+                      <>
+                        {/* A BAR AS WELL AS A NUMBER. Consumption was a
+                            percentage in one of three colours, which says
+                            nothing to anyone who cannot separate them and
+                            nothing at all in a screenshot. The bar encodes the
+                            same value by length. */}
+                        <div className="text-xs font-medium tabular">{q.pct.toFixed(0)}%</div>
+                        <div className="mt-1 h-1 w-16 overflow-hidden rounded-full bg-muted">
+                          <div
+                            className={cn(
+                              "h-full rounded-full",
+                              q.pct >= 90 ? "bg-danger" : q.pct >= 70 ? "bg-warning" : "bg-success"
+                            )}
+                            style={{ width: `${Math.min(100, q.pct)}%` }}
+                          />
+                        </div>
+                        <div className="mt-1 text-[11px] text-muted-foreground">
+                          {q.unit === "usd" ? `$${q.used.toFixed(2)}` : q.used.toLocaleString()} used
+                        </div>
+                        {q.pct >= 90 && (
+                          <div className="text-[10px] font-medium text-danger">failing over</div>
+                        )}
+                      </>
+                    ) : (
+                      <span className="text-[11px] text-muted-foreground/70">unmetered</span>
+                    )}
+                  </TD>
+
+                  {(["input_cost_per_mtok", "output_cost_per_mtok"] as const).map((f) => (
+                    <TD key={f}>
+                      <Input
+                        defaultValue={m[f] != null ? String(m[f]) : ""}
+                        placeholder="—"
+                        disabled={busy === m.key}
+                        aria-label={`${f === "input_cost_per_mtok" ? "Input" : "Output"} price per Mtok for ${m.name ?? m.key}`}
+                        onBlur={(e) => {
+                          const v = e.target.value.trim();
+                          const current = m[f] != null ? String(m[f]) : "";
+                          if (v !== current)
+                            send({ action: "set_price", modelKey: m.key, field: f, value: v || null }, m.key);
+                        }}
+                        className="w-20"
+                      />
+                    </TD>
+                  ))}
+                  <TD className="text-muted-foreground">
+                    {u ? (
+                      <>
+                        <span className="tabular">{u.calls}</span>
+                        <div className="text-[11px] text-muted-foreground/70">
+                          {(u.inTok / 1000).toFixed(0)}k in · {(u.outTok / 1000).toFixed(0)}k out
+                        </div>
+                      </>
+                    ) : (
+                      <span className="text-muted-foreground/60">never</span>
+                    )}
+                  </TD>
+                  <TD className={priced ? "tabular" : "text-warning-foreground"}>
+                    {u ? (priced ? money(u.cost) : "unpriced") : "—"}
+                  </TD>
+                  <TD>
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      disabled={busy === m.key}
+                      onClick={() => send({ action: "toggle_model", modelKey: m.key }, m.key)}
+                    >
+                      {busy === m.key ? "…" : m.status === "active" ? "Disable" : "Enable"}
+                    </Button>
+                  </TD>
+                </TR>
+              );
+            })}
+          </TBody>
+        </Table>
+      </TableWrap>
 
       {adding ? (
         <form
@@ -319,97 +413,159 @@ export function ModelsTable({
             setDraft({ providerKey: providers[0]?.key ?? "", modelId: "", name: "", inCost: "", outCost: "" });
             setAdding(false);
           }}
-          style={{ marginTop: 14, display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" }}
+          className="mt-3 flex flex-wrap items-center gap-2"
         >
-          <select value={draft.providerKey} onChange={(e) => setDraft({ ...draft, providerKey: e.target.value })} style={{ fontSize: 13, padding: "5px" }}>
-            {providers.map((p) => <option key={p.key} value={p.key}>{p.name}</option>)}
-          </select>
-          <input required value={draft.modelId} onChange={(e) => setDraft({ ...draft, modelId: e.target.value })} placeholder="model id, e.g. claude-sonnet-5" style={{ fontSize: 13, padding: "5px 8px", border: "1px solid #ddd", borderRadius: 4, width: 210 }} />
-          <input value={draft.name} onChange={(e) => setDraft({ ...draft, name: e.target.value })} placeholder="display name" style={{ fontSize: 13, padding: "5px 8px", border: "1px solid #ddd", borderRadius: 4, width: 140 }} />
-          <input value={draft.inCost} onChange={(e) => setDraft({ ...draft, inCost: e.target.value })} placeholder="$/Mtok in" style={{ fontSize: 13, padding: "5px 8px", border: "1px solid #ddd", borderRadius: 4, width: 90 }} />
-          <input value={draft.outCost} onChange={(e) => setDraft({ ...draft, outCost: e.target.value })} placeholder="$/Mtok out" style={{ fontSize: 13, padding: "5px 8px", border: "1px solid #ddd", borderRadius: 4, width: 90 }} />
-          <button type="submit" disabled={busy === "add"} style={{ fontSize: 13, padding: "5px 14px", borderRadius: 4, border: "none", background: "#111", color: "#fff", cursor: "pointer" }}>Add</button>
-          <button type="button" onClick={() => setAdding(false)} style={{ border: "none", background: "none", color: "#888", cursor: "pointer", fontSize: 13 }}>Cancel</button>
+          <Select
+            value={draft.providerKey}
+            onChange={(e) => setDraft({ ...draft, providerKey: e.target.value })}
+            aria-label="Provider"
+          >
+            {providers.map((p) => (
+              <option key={p.key} value={p.key}>
+                {p.name}
+              </option>
+            ))}
+          </Select>
+          <Input
+            required
+            value={draft.modelId}
+            onChange={(e) => setDraft({ ...draft, modelId: e.target.value })}
+            placeholder="model id, e.g. claude-sonnet-5"
+            aria-label="Model id"
+            className="w-56"
+          />
+          <Input
+            value={draft.name}
+            onChange={(e) => setDraft({ ...draft, name: e.target.value })}
+            placeholder="display name"
+            aria-label="Display name"
+            className="w-36"
+          />
+          <Input
+            value={draft.inCost}
+            onChange={(e) => setDraft({ ...draft, inCost: e.target.value })}
+            placeholder="$/Mtok in"
+            aria-label="Input price per Mtok"
+            className="w-24"
+          />
+          <Input
+            value={draft.outCost}
+            onChange={(e) => setDraft({ ...draft, outCost: e.target.value })}
+            placeholder="$/Mtok out"
+            aria-label="Output price per Mtok"
+            className="w-24"
+          />
+          <Button size="sm" type="submit" disabled={busy === "add"}>
+            Add
+          </Button>
+          <Button size="sm" type="button" variant="ghost" onClick={() => setAdding(false)}>
+            Cancel
+          </Button>
         </form>
       ) : (
-        <button onClick={() => setAdding(true)} style={{ marginTop: 14, border: "1px solid #ddd", background: "#fafafa", borderRadius: 6, padding: "6px 14px", fontSize: 13, cursor: "pointer" }}>
-          + Register a model
-        </button>
+        <Button variant="outline" size="sm" className="mt-3" onClick={() => setAdding(true)}>
+          <Plus className="size-4" /> Register a model
+        </Button>
       )}
-      <p style={{ ...sub, marginTop: 10, fontSize: 12 }}>
-        Registering a model does not route traffic to it — leave the tier as{" "}
-        <em>not routed</em> to benchmark it first. That is what the tier column is for.
+      <p className="mt-2 max-w-3xl text-xs text-muted-foreground">
+        Registering a model does not route traffic to it — leave the tier as <em>not routed</em> to
+        benchmark it first. That is what the tier column is for.
       </p>
 
       {/* ---- Limits ---- */}
-      <h2 style={h2}>Limits</h2>
-      <p style={sub}>
-        Two different controls. The <strong>rate limit</strong> is a runaway-loop detector — nobody
-        types sixty questions an hour, so tripping it means something is retrying, and it refuses.
-        The <strong>spend cap</strong> is a business decision: whether to refuse everyone, or just
-        say something and carry on, depends on whether you would rather over-spend or under-serve.
-        It defaults to <em>alert</em> for that reason — a cap that silently switches MIRA off
-        mid-morning, with nobody having agreed to it, is worse than a bill.
-      </p>
-      <table style={{ borderCollapse: "collapse", marginTop: 12, maxWidth: 820 }}>
-        <thead>
-          <tr>{["Assistant", "Questions/hour", "Daily cap", "At the cap", ""].map((h) => <th key={h} style={th}>{h}</th>)}</tr>
-        </thead>
-        <tbody>
-          {assistants.map((a) => (
-            <tr key={a.key}>
-              <td style={{ ...cell, paddingLeft: 0, fontWeight: 500 }}>{a.name}</td>
-              <td style={cell}>
-                <input
-                  defaultValue={a.rate_limit_per_hour ?? 60}
-                  disabled={busy === a.key}
-                  onBlur={(e) => {
-                    const v = e.target.value.trim();
-                    if (v !== String(a.rate_limit_per_hour ?? 60)) {
-                      send({ action: "set_limit", assistantKey: a.key, field: "rate_limit_per_hour", value: v }, a.key);
-                    }
-                  }}
-                  style={{ width: 60, fontSize: 12, padding: "3px 6px", border: "1px solid #ddd", borderRadius: 3 }}
-                />
-              </td>
-              <td style={cell}>
-                <input
-                  defaultValue={a.spend_cap_usd != null ? String(a.spend_cap_usd) : ""}
-                  placeholder="no cap"
-                  disabled={busy === a.key}
-                  onBlur={(e) => {
-                    const v = e.target.value.trim();
-                    const cur = a.spend_cap_usd != null ? String(a.spend_cap_usd) : "";
-                    if (v !== cur) {
-                      send({ action: "set_limit", assistantKey: a.key, field: "spend_cap_usd", value: v || null }, a.key);
-                    }
-                  }}
-                  style={{ width: 80, fontSize: 12, padding: "3px 6px", border: "1px solid #ddd", borderRadius: 3 }}
-                />
-              </td>
-              <td style={cell}>
-                <select
-                  value={a.spend_cap_action ?? "alert"}
-                  disabled={busy === a.key}
-                  onChange={(e) => send({ action: "set_limit", assistantKey: a.key, field: "spend_cap_action", value: e.target.value }, a.key)}
-                  style={{ fontSize: 12, padding: "3px 6px" }}
-                >
-                  <option value="alert">log it, keep answering</option>
-                  <option value="refuse">stop answering</option>
-                </select>
-              </td>
-              <td style={{ ...cell, color: "#888", fontSize: 11 }}>
-                {a.spend_cap_usd == null
-                  ? "no cap set — the rate limit still applies"
-                  : a.spend_cap_action === "refuse"
-                    ? "MIRA stops until midnight (Singapore)"
-                    : "answers anyway, logged loudly"}
-              </td>
+      <SectionHeader
+        title="Limits"
+        description={
+          <>
+            Two different controls. The <strong className="text-foreground">rate limit</strong> is a
+            runaway-loop detector: nobody types sixty questions an hour, so tripping it means
+            something is retrying, and it refuses. The{" "}
+            <strong className="text-foreground">spend cap</strong> is a business decision — whether to
+            refuse everyone, or say something and carry on, depends on whether you would rather
+            over-spend or under-serve. It defaults to <em>alert</em> for that reason: a cap that
+            silently switches MIRA off mid-morning, with nobody having agreed to it, is worse than a
+            bill.
+          </>
+        }
+      />
+      <TableWrap className="max-w-4xl">
+        <Table>
+          <THead>
+            <tr>
+              {["Assistant", "Questions/hour", "Daily cap", "At the cap", ""].map((h, i) => (
+                <TH key={i}>{h}</TH>
+              ))}
             </tr>
-          ))}
-        </tbody>
-      </table>
-      <p style={{ ...sub, marginTop: 10, fontSize: 12 }}>
+          </THead>
+          <TBody>
+            {assistants.map((a) => (
+              <TR key={a.key}>
+                <TD className="font-medium">{a.name}</TD>
+                <TD>
+                  <Input
+                    defaultValue={a.rate_limit_per_hour ?? 60}
+                    disabled={busy === a.key}
+                    aria-label={`Questions per hour for ${a.name}`}
+                    onBlur={(e) => {
+                      const v = e.target.value.trim();
+                      if (v !== String(a.rate_limit_per_hour ?? 60)) {
+                        send(
+                          { action: "set_limit", assistantKey: a.key, field: "rate_limit_per_hour", value: v },
+                          a.key
+                        );
+                      }
+                    }}
+                    className="w-20"
+                  />
+                </TD>
+                <TD>
+                  <Input
+                    defaultValue={a.spend_cap_usd != null ? String(a.spend_cap_usd) : ""}
+                    placeholder="no cap"
+                    disabled={busy === a.key}
+                    aria-label={`Daily spend cap for ${a.name}`}
+                    onBlur={(e) => {
+                      const v = e.target.value.trim();
+                      const cur = a.spend_cap_usd != null ? String(a.spend_cap_usd) : "";
+                      if (v !== cur) {
+                        send(
+                          { action: "set_limit", assistantKey: a.key, field: "spend_cap_usd", value: v || null },
+                          a.key
+                        );
+                      }
+                    }}
+                    className="w-24"
+                  />
+                </TD>
+                <TD>
+                  <Select
+                    value={a.spend_cap_action ?? "alert"}
+                    disabled={busy === a.key}
+                    aria-label={`What happens at the cap for ${a.name}`}
+                    onChange={(e) =>
+                      send(
+                        { action: "set_limit", assistantKey: a.key, field: "spend_cap_action", value: e.target.value },
+                        a.key
+                      )
+                    }
+                  >
+                    <option value="alert">log it, keep answering</option>
+                    <option value="refuse">stop answering</option>
+                  </Select>
+                </TD>
+                <TD className="text-[11px] text-muted-foreground">
+                  {a.spend_cap_usd == null
+                    ? "no cap set — the rate limit still applies"
+                    : a.spend_cap_action === "refuse"
+                      ? "MIRA stops until midnight (Singapore)"
+                      : "answers anyway, logged loudly"}
+                </TD>
+              </TR>
+            ))}
+          </TBody>
+        </Table>
+      </TableWrap>
+      <p className="mt-2 max-w-3xl text-xs leading-relaxed text-muted-foreground">
         Super admins and machine callers are exempt from the rate limit — locking out the
         administrator is the one failure an access system must not have, and the eval suite fires
         twenty-five questions in a few minutes. Machine callers are <em>not</em> exempt from the
