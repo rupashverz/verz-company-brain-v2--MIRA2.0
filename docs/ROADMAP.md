@@ -849,6 +849,56 @@ pieces had to be built, because each one makes the next possible.
   subscribed and the app re-published — a Rupash step, listed in §0 only if he
   wants it; the reply path works today without it.
 
+
+### 6.16 Answer latency — 🔨 *raised by Rupash 2026-08-17*
+
+*"it takes 10-20 seconds for MIRA to answer simple questions and this is not
+right as users will not wait till then."* Fair, and measurable.
+
+**Where the time actually goes**, from `tool_calls` and `ai_conversations`:
+the database is **4%** of it (median 1.3s — `search_clients` 543ms,
+`client_360` 1.2s). The other 96% is the model, spread across sequential round
+trips: classify → decide to search → decide to load → write the answer. Real
+human questions median 7.8s with a p90 of 38s, so it is the tail being felt.
+
+- 6.16.1 ❌ **Turn model routing off — TESTED AND REVERTED, my hypothesis was
+  wrong.** The reasoning was that the complexity classifier is a fourth model
+  call costing ~7s to save a few cents. That figure was ARITHMETIC (total time
+  minus tool time, divided by four calls), and it assumed every model call costs
+  the same. It does not: the classifier carries a tiny prompt and returns one
+  word, where a reasoner turn carries the whole conversation plus tool results.
+  Measured on three identical questions, routing OFF was **slower and 3.9x
+  dearer** — kimi-k2.6 28.2s / $0.0279 against kimi-k3 31.9s / $0.1094.
+  **Routing is doing its job on both axes and stays on.** Reusable harness:
+  `node scripts/measure-latency.mjs --label <name>`.
+- 6.16.2 ⬜ **Merge `search_clients` + `client_360` into one tool** — ~1.5h,
+  agreed with Rupash for after 3pm on 2026-08-17. Every "tell me about client X"
+  question runs the pair in fixed order, so making the model ask twice costs a
+  whole round trip for nothing. Removes ~7s AND one full resend of the context,
+  so it is cheaper as well as faster. `search_clients` stays for searches that
+  match many clients. Needs a `summariseToolResult` case and 9/9 on
+  `npm run eval:v1` before it counts.
+- 6.16.3 ⏸️ **Streaming — HELD by Rupash**, *"worth revisiting properly rather
+  than rushing; there may be a better approach than card-updating."* Agreed. I
+  first called it "about an hour, same work as the card polish" and that was
+  wrong: nothing in the codebase streams, `LlmProvider.chat()` returns a
+  finished response, **Lark plain-text messages cannot be edited at all** (only
+  interactive cards), Lark rate-limits card updates, and answer logging, cost
+  accounting, tracing and feedback all currently run after completion. 5-7h, and
+  it makes the wait *feel* shorter without making it shorter. Find a better
+  approach before building this one.
+- 6.16.4 ⬜ **Benchmark a faster model on the cheap tier** — recorded on
+  Rupash's instruction, deliberately not built. **And the controlled test above
+  refines it:** I had said k3 and k2.6 were the same speed, from aggregate
+  medians over different question mixes. On identical questions k2.6 is
+  genuinely faster (28.2s vs 31.9s), so tier already buys speed as well as
+  money. A non-reasoning model should therefore be tested on latency, not
+  assumed to be a wash. Gate it on `npm run eval:v1` at 9/9.
+
+**The standing lesson:** 6.16.1 was refuted by a ten-minute measurement that
+cost nothing, after being argued from arithmetic that looked solid. Measure
+before building on an inference, especially one you labelled an inference.
+
 ---
 
 ## 7. Freshdesk AI assistant — ⬜ *Plan Phase 5, 3–4 weeks*
