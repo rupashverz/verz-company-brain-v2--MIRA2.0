@@ -461,7 +461,7 @@ with what is done and what is left.
   there is no version table for knowledge yet, so that is the only copy
 
 
-## 2.9 Model benchmarking — ⬜ *Rupash's spec, 2026-08-17*
+## 2.9 Model benchmarking — ✅ mostly built same day, 2026-08-17
 
 His words: *"whenever admin add new MODEL, first thing system will do is to
 check the speed by using various scenarios so that it can record and show it in
@@ -473,17 +473,17 @@ identical questions showed a four-second gap and a 3.9x cost gap. Ad-hoc
 comparison is how you get confidently wrong numbers, and `fallback_order` is
 currently set from judgement rather than evidence.
 
-- 2.9.1 ⬜ `model_benchmarks` — model, scenario, latency, cost, tokens, and
+- 2.9.1 ✅ `model_benchmarks` (migration 0059) — model, scenario, latency, cost, tokens, and
   **whether the answer was correct**, one row per run
-- 2.9.2 ⬜ **Scenarios come from `lib/brain/eval-suite.ts`.** The nine v1
+- 2.9.2 ✅ **Scenarios come from `lib/brain/eval-suite.ts`.** The nine v1
   questions already exist and already encode what a right answer looks like, so
   speed and correctness get measured in the same pass rather than drifting apart
-- 2.9.3 ⬜ Runs automatically on model creation, in the background, plus a
+- 2.9.3 ⬜ **THE ONLY PIECE LEFT.** Runs automatically on model creation, in the background, plus a
   **Re-benchmark** button — a provider's performance changes without telling you
-- 2.9.4 ⬜ **Repeat each scenario ~3 times and take the median.** Not optional:
+- 2.9.4 ✅ **Repeat each scenario ~3 times and take the median.** Not optional:
   identical questions measured 21.9s to 39.5s on 2026-08-17, so a single sample
   is noise presented as a fact
-- 2.9.5 ⬜ `/admin/models` shows median latency, p90, cost per question and pass
+- 2.9.5 ✅ `/admin/models` shows median latency, p90, cost per question and pass
   rate, with `fallback_order` editable beside those numbers
 
 **Two rules to bake in.** Every model runs the SAME scenarios or the comparison
@@ -491,8 +491,24 @@ is meaningless — precisely the mistake that produced the wrong claim. And **a
 fast model that answers wrong is not a better model**: pass rate sits next to
 latency so the order can never be set on speed alone.
 
-Cost ~$0.30 to benchmark a model. Estimated 3-4h. Unblocks 6.16.4 and gives
-6.16.5-6.16.8 a way to prove themselves.
+**Built and verified the same day.** `npm run benchmark:models`. The smoke test
+made the case for repeats better than the spec did: two questions, two runs, one
+model — **20,990ms to 51,006ms, a 2.4x spread on identical input.** Every latency
+figure quoted earlier that day came from three samples, which is why two
+predictions failed.
+
+**One bug worth keeping.** The first version read `data.model_used` and
+`data.cost_usd` from the response, which returns only answer, conversationId and
+latencyMs. Every row recorded "tier:cheap" and $0.0000 — a benchmark table full
+of zero-cost unnamed models, **worse than an empty one because it looks like
+data.** Same shape as the trace summariser reading `r.tickets`. Now read from the
+conversation row via the id the route returns.
+
+**2.9.3 needs a background job, not a hook** — a benchmark is ~15 minutes and
+cannot run inside a serverless request. That is the reason it is still open.
+
+Cost ~$0.30 per model. Unblocks 6.16.4 and gives 6.16.5-6.16.8 a way to prove
+themselves.
 
 ---
 
@@ -1036,7 +1052,7 @@ pieces had to be built, because each one makes the next possible.
 - 6.15.3 ✅ **Whether the answers are any good** *(migration 0051)*. Everything
   else measures the machine and can look perfect while every answer is wrong.
   Two signals, and the second is the one that works from day one:
-  - ⬜ **👍/👎 BUTTONS IN LARK TOO — Rupash, 2026-08-17.** Today Lark rating is
+  - ⬜ **👍/👎 BUTTONS IN LARK TOO — Rupash, 2026-08-17** (task #80). Today Lark rating is
     word-based only, which asks people to know the magic words. Buttons ask
     nothing. Needs an interactive **card** (plain Lark text cannot carry a
     button) plus a `card.action.trigger` handler, so it shares the card work
@@ -1098,8 +1114,17 @@ human questions median 7.8s with a p90 of 38s, so it is the tail being felt.
   dearer** — kimi-k2.6 28.2s / $0.0279 against kimi-k3 31.9s / $0.1094.
   **Routing is doing its job on both axes and stays on.** Reusable harness:
   `node scripts/measure-latency.mjs --label <name>`.
-- 6.16.2 ⬜ **Merge `search_clients` + `client_360` into one tool** — ~1.5h,
-  agreed with Rupash for after 3pm on 2026-08-17. Every "tell me about client X"
+- 6.16.2 ✅ **Merged into `find_client`** (migration 0058), and **it did not buy
+  the latency I predicted.** Traces confirm one tool round instead of two, and
+  cost fell ~13% on identical questions — but median latency went 28.2s to 30.7s,
+  flat inside the measured variance. **Second failed latency prediction of the
+  day, same flaw as the first: treating model calls as equal cost.** The round
+  trip removed was the CHEAP one; the expensive call digests a full client record
+  and writes the answer, and is untouched. Kept on honest grounds — cheaper,
+  simpler, fewer chances for the model to go wrong — not faster. Registered on
+  `client.read` not `client.search`: it returns what client_360 returns, so the
+  weaker capability would have been a privilege escalation through a convenience
+  wrapper. Originally scoped ~1.5h, Every "tell me about client X"
   question runs the pair in fixed order, so making the model ask twice costs a
   whole round trip for nothing. Removes ~7s AND one full resend of the context,
   so it is cheaper as well as faster. `search_clients` stays for searches that
@@ -1154,9 +1179,32 @@ human questions median 7.8s with a p90 of 38s, so it is the tail being felt.
   **Prompt caching** is already working, 1,536 of 1,713 tokens served cached.
 
 
-**The standing lesson:** 6.16.1 was refuted by a ten-minute measurement that
-cost nothing, after being argued from arithmetic that looked solid. Measure
-before building on an inference, especially one you labelled an inference.
+- 6.16.10 ✅ **The eval gate was a sample, not a gate — fixed 2026-08-17.** Two
+  faults, found while trying to gate 6.16.2. First, the suite asserted a MOVING
+  date against a FIXED row: seed.sql sets the fixture's dates once as
+  `current_date + interval`, the check recomputed `now + interval` every run, and
+  they drifted a day apart per day. Q2 had reported a **false failure for days**
+  while "passed 9/9" was quoted as evidence. All four dates had it and were queued
+  to fail one at a time, each looking like a fresh regression. Now read from the
+  database (rule S3, reconcile against the source), via `readFixtureDates()`
+  shared by the CLI **and** the console Test button — writing it inline in the CLI
+  first recreated the two-sources-of-truth split within the hour. Second, the
+  suite ran each question ONCE, against a measured 2.4x answer-time spread; a
+  single 8/9 nearly reverted a working tool. It now escalates on failure to a
+  majority verdict, prints `! FLAKY` on a split, and shows a FAILING attempt's
+  output when the verdict is a fail. Deliberately asymmetric — catches false
+  failures, not false passes — because a fifteen-minute gate stops being run.
+  `--repeats N` forces the stronger mode.
+
+
+**THREE STANDING LESSONS, all earned on 2026-08-17.** 6.16.1 was refuted by a
+ten-minute measurement after being argued from arithmetic that looked solid, and
+6.16.2 was refuted the same way — **measure before building on an inference,
+especially one you labelled an inference.** 6.16.10 is the sharper one: the
+measuring instrument itself was wrong for days while its output was quoted as
+proof. **Check the gate before trusting what it says about the code.** And the
+spread in 2.9 explains both failed predictions: three samples of a 2.4x-variance
+quantity is noise, and I read it as signal twice.
 
 ---
 
