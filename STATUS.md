@@ -279,6 +279,25 @@ the fallback order is set from evidence. Today is the argument for it: my wrong
 speed claim came from comparing two models on different questions, which is not
 a comparison at all.
 
+### "CareCorner" now finds Care Corner
+
+You searched the company name without a space and MIRA said it had nothing. It
+did — the record is filed under project name "Care Corner" against the contact
+Gabriel Yue.
+
+**Spacing, capitals and punctuation no longer decide whether a client exists.**
+"CareCorner", "Care Corner", "carecorner" and "Care-Corner" all find the same
+client now, and the same applies to every company, contact and former name in
+the system.
+
+What made this one slip through is worth a line: half of it was already fixed.
+A search typed WITH a space was already being squashed down to match a domain —
+so the problem looked handled. It only ever worked in that one direction. Typed
+without the space, nothing squashed it, and the search went looking for a
+literal "CareCorner" that is stored nowhere. **A fix that works one way round
+reads as finished until somebody types it the other way round**, which is why
+there are now four tests for this rather than one.
+
 ### MIRA now stays out of group conversations she wasn't asked into
 
 You spotted her reacting to Maria's message to Poonam. **There was no check at
