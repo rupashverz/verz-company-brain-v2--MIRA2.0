@@ -115,6 +115,34 @@ const CASES = [
     query: "snm.org.sg",
     expect: /sree|narayana|nishani|snm|jayasree/i,
   },
+  // Rupash, 2026-08-17: asked about "CareCorner" and was told nothing was on
+  // file. The client is there under project name "Care Corner", filed against
+  // the contact Gabriel Yue. Migration 0057 + the despaced queries fix it.
+  //
+  // All four spellings are here on purpose. The bug was that de-spacing ran in
+  // ONE direction only — a multi-word query was normalised so it could reach a
+  // domain, a single-word query never was — and testing only the spelling that
+  // already worked is exactly how that survived.
+  {
+    label: "one word, stored with a space (CareCorner -> Care Corner)",
+    query: "CareCorner",
+    expect: /care\s*corner|gabriel/i,
+  },
+  {
+    label: "same name spaced, still found",
+    query: "Care Corner",
+    expect: /care\s*corner|gabriel/i,
+  },
+  {
+    label: "all lower case, no space",
+    query: "carecorner",
+    expect: /care\s*corner|gabriel/i,
+  },
+  {
+    label: "punctuation instead of a space",
+    query: "Care-Corner",
+    expect: /care\s*corner|gabriel/i,
+  },
 ];
 
 async function ask(question) {
