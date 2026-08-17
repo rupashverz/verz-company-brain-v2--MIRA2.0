@@ -1,6 +1,6 @@
 # Roadmap — Verz AI Transformation
 
-Last updated 2026-08-17.
+Last updated 2026-08-17, end of day.
 
 The complete programme, reconciled against [`PROGRAMME_PLAN.md`](PROGRAMME_PLAN.md)
 — its ten phases, the Maintenance Brain's four intelligence layers, the three
@@ -14,6 +14,43 @@ the blockers is the point of §0. Phase numbers from the programme plan are
 carried on each item so nothing is lost in the re-cut.
 
 Status: **✅ done** · **🔨 in progress** · **⛔ blocked** · **⬜ not started**
+
+---
+
+## START HERE — picked up 2026-08-18
+
+**My order, highest value first.** Each task carries the measurement it depends
+on, so none of them begins by re-deriving yesterday's numbers.
+
+1. **#83 rules-based fast path (§6.16.5)** — the only route to sub-2-second
+   answers. Two round-trip removals (6.16.1, 6.16.2) both failed to move latency
+   because the expensive call is always the LAST one, and neither touched it.
+   Begin by reading real questions out of `ai_conversations` to find which shapes
+   actually recur, rather than guessing the top three.
+2. **#88 one refusal per person per hour (§1.6.5)** — small, approved, and the
+   note about rate-limiting the REFUSAL and not the CHECK is the whole task.
+3. **#85 reasoning-effort cap (§6.16.7)** — research first. If Moonshot has no
+   such parameter, close it with that finding.
+4. **#84, #86, #87, #79, #80** — see each task.
+
+**Two things to read before touching anything:**
+
+- **§2.10 arrived from a concurrent session** on 2026-08-17 and I have not read
+  it. It added `requireAdmin()` to eleven admin pages on the reasoning that *"a
+  shared layout is not re-rendered on client-side navigation, so a check that
+  lives only there stops running after the first load"*. That is a real gap in
+  code I had reviewed and not caught. Read §2.10 before assuming the console's
+  guards are as documented elsewhere.
+- **Two agents were committing to one working tree.** Nothing was lost, partly
+  by luck: an uncommitted roadmap edit was swept into the other session's commit.
+  Confirm no other session is running before starting.
+
+**The habit worth keeping.** Every defect found on 2026-08-17 came from Rupash
+using MIRA and checking her against the source — the missing contact emails, the
+unprompted group reaction, "CareCorner". None came from code review, mine
+included. And three of my own claims that day were refuted by measurement I could
+have run first. **Measure the thing, not the proxy; and check the gate before
+trusting what it says about the code.**
 
 ---
 

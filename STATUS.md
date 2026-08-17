@@ -8,6 +8,41 @@ follows in [`apps/web/scripts/merge-rules.mjs`](apps/web/scripts/merge-rules.mjs
 
 ---
 
+## Where 17 August ended
+
+**Live today:** MIRA only answers when tagged in a group · she says "🔎 MIRA is on
+it..." while working · 1,050 recovered contacts · 179 service lines on the right
+client · four client merges applied · "CareCorner" finds Care Corner · one lookup
+instead of two · and the test suite now reads real dates instead of guessing.
+
+**Three things I got wrong and corrected**, since you should hear them from me
+rather than find them:
+
+- I recommended turning model routing off to save time. Measured: **slower and
+  nearly four times dearer.** Reverted within the minute.
+- I said merging two lookups would save seven seconds. It saved **none** — 13% of
+  the cost, but no time. The step I removed was the cheap one.
+- The test suite had been reporting a false failure **for days** while I quoted
+  "9 out of 9" as proof it was healthy.
+
+The common thread: I was estimating where I could have measured. Everything above
+is now measured, and the tools to measure it are in the repo rather than in my
+head.
+
+**What you found, versus what I found.** Every defect fixed today came from you
+using MIRA and checking her answers against Lark. None came from my code review.
+That is worth knowing about how to spend your time on this — ten minutes of real
+questions is finding more than an afternoon of my reading does.
+
+**Waiting on you, four:** R8 (the six questions — still the one thing gating
+everything autonomous) · R12 roles · R16 client data in GitHub · R5 droplet
+Monday.
+
+**Tomorrow starts with** the fast path: answering "when does X expire" without
+involving the AI at all, which is the only route to sub-two-second answers.
+
+---
+
 ## Where things stand, 16 August
 
 **Access control is on.** Only people in your Lark directory can use MIRA.
