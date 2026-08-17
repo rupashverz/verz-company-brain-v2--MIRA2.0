@@ -638,20 +638,20 @@ first item was reproduced rather than suspected.
   `safeCompare` on webhook secrets, storing env var NAMES and never values on
   the Models screen, and the three-layer super-admin lock
 
-### 2.10.2 Information architecture — ⬜
+### 2.10.2 Information architecture — ✅ *done 2026-08-17*
 
 Rupash's complaint is precise: Platform is one page holding Connections, client
 sites that disagree with our records, Refused requests, Recent questions,
 Backups, and the Audit log. **The mix is the problem, not just the length.**
 Configuration and history are different jobs and belong in different places.
 
-- 2.10.2.1 ⬜ **Platform** keeps what you CHANGE: `connections`, `backups`,
+- 2.10.2.1 ✅ **Platform** keeps what you CHANGE: `connections`, `backups`,
   `site-health`, `settings`, `export`
-- 2.10.2.2 ⬜ **Activity** takes what HAPPENED: `questions`, `quality`,
+- 2.10.2.2 ✅ **Activity** takes what HAPPENED: `questions`, `quality`,
   `refusals`, `audit` and the per-record history page, `cost`
-- 2.10.2.3 ⬜ Two-level nav in the shell to carry the split
+- 2.10.2.3 ✅ Two-level nav in the shell to carry the split
 
-### 2.10.3 The capped reads, which fail silently — ⬜
+### 2.10.3 The capped reads, which fail silently — ✅ *both closed 2026-08-17*
 
 Measured against the live database, 2026-08-17, so this is sizing rather than a
 worry: 414 `ai_conversations`, 376 `audit_logs`, 313 `tool_calls`, 47
@@ -662,13 +662,13 @@ slow today. Queries per page load: Assistants/[key] 18, Platform 11, Overview
 **The defect is not slowness, it is silence**, which is the failure mode this
 repo keeps meeting.
 
-- 2.10.3.1 ⬜ Platform pulls the most recent **1,000** conversations (414 rows,
+- 2.10.3.1 ✅ Platform pulled the most recent **1,000** conversations (414 rows,
   118 KB today) and searches them in JavaScript to display 20. At 126 staff even
   light adoption crosses 1,000 within weeks, and from that moment the search box
   quietly stops covering older questions while still returning results. Same
   shape as the PostgREST 1,000-row cap that has already cost this project twice.
   **Server-side search, filter and count**
-- 2.10.3.2 ⬜ The Overview reads `site_checks` with `.limit(2000)` and reports
+- 2.10.3.2 ✅ The Overview read `site_checks` with `.limit(2000)` and reports
   `.length`. There are **564** non-healthy rows against **3,595** websites, so
   the figure is right today and becomes capped later with nothing saying so.
   Count in the database, never in the page
@@ -694,7 +694,14 @@ onto the same screen.
 - 2.10.4.6 ⬜ Approval tiers per role (2.3.7, `max_approval_tier` unused)
 - 2.10.4.7 ⬜ Triage a thumbs-down: mark handled, with a note
 
-### 2.10.5 The UI itself — 🔨 *foundation landed 2026-08-17*
+### 2.10.5 The UI itself — 🔨 *every screen converted 2026-08-17*
+
+**All eleven admin screens are on the design system**, plus the four new ones
+from the split. `grep` over `app/admin` finds **zero hardcoded colours** — the
+check worth keeping, because one stray `#666` is invisible in light mode and
+wrong in dark. The one file whose MARKUP is still inline-styled is the prompt
+config editor; its colours are tokens, so it themes correctly while its
+structure waits (2.10.5.10).
 
 **Tailwind + shadcn/ui, chosen by Rupash 2026-08-17.** Today the console is
 4,936 lines of inline style objects with **zero `aria-` attributes** and no
@@ -757,7 +764,17 @@ and the rest gets cheap.
     stays a server component with zero client JavaScript: hover text is a
     native SVG `<title>` and the same numbers repeat in a screen-reader table,
     so the chart is never the only way to reach them
-- 2.10.5.9 ⬜ **A real preview path for the console.** Verifying this needed a
+- 2.10.5.10 ⬜ **The prompt config editor's markup.** 538 lines, the eval-gate
+  flow and the revert path inside it. Its colours are already tokens so it
+  themes correctly; what is left is turning its inline layout into the shared
+  primitives. Deliberately not rushed at the end of a long session — this is the
+  screen where a mistake changes what MIRA says to 126 people
+- 2.10.5.9 ✅ **A real preview path for the console** — no longer needed the way
+  it was framed. Rupash signed in and the console can now be read directly on
+  production, which is how the misattributed cost tile was found. A fixture
+  route is still worth having for pure design review, but it is a convenience
+  rather than the only way to see anything. Original note kept below.
+- 2.10.5.9a ⬜ **A real preview path for the console.** Verifying this needed a
   throwaway fixture page, because `/admin` needs an admin session and nothing
   in the repo mints one any more (`.session-cookie.txt` is in `.gitignore` and
   the script that made it is gone). Standing the guard down locally to take a
