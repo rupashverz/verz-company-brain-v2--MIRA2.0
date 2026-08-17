@@ -327,6 +327,54 @@ client out of three unrelated businesses. Both groups are reported, not guessed.
 Match is exact after normalising, five characters minimum so a description of
 "SSL" cannot claim a client.
 
+## LATENCY — 96% OF THE WAIT IS THE MODEL, AND I WAS WRONG ABOUT WHY (2026-08-17)
+
+Rupash: *"it takes 10-20 seconds for MIRA to answer simple questions and this is
+not right as users will not wait till then."*
+
+**Measured, not guessed.** The database is **4%** of the wait: median 1.3s
+across all tools (`search_clients` 543ms, `client_360` 1.2s). The other 96% is
+the model, across sequential round trips — classify, decide to search, decide to
+load, write. Real human questions median 7.8s with a **p90 of 38s**, so it is
+the tail being felt, not the typical case.
+
+**THE ROUTING-OFF RECOMMENDATION WAS REFUTED BY TEN MINUTES OF MEASUREMENT.** I
+argued the complexity classifier was a fourth model call costing ~7s to save a
+few cents. That was ARITHMETIC — total minus tool time, over four calls — and
+the flaw was assuming every model call costs the same. It does not: the
+classifier sends a tiny prompt and returns one word; a reasoner turn carries the
+whole conversation plus tool results. On three identical questions:
+
+| | Model | Median | Cost / 3 questions |
+|---|---|---|---|
+| routing ON | kimi-k2.6 | **28.2s** | **$0.0279** |
+| routing OFF | kimi-k3 | 31.9s | $0.1094 |
+
+**Slower AND 3.9x dearer. Routing stays on.** Also corrected: I had said the two
+models were the same speed, from aggregate medians over *different question
+mixes* — not a comparison. On identical questions k2.6 is genuinely faster, so
+the cheap tier already buys speed as well as money.
+
+**Failover is independent of routing**, verified before touching it: `ESCALATION`
+is a fixed tier map and `loadChains()` orders by `models.fallback_order`. The
+toggle only picks which tier a question STARTS on.
+
+`node scripts/measure-latency.mjs --label <name>` is the harness. Three fixed
+**simple-shape** questions — the only shape routing changes — run against live.
+
+**Closed off by measurement, do not re-propose:** deploy region is already
+`sin1`, same as Supabase; parallel tool execution would help **6% of rounds**;
+answers already median 296 chars; prompt caching already serves 1,536 of 1,713
+tokens. **What is left is `docs/ROADMAP.md` §6.16.5-6.16.8** — a rules-based
+fast path for common question shapes, a pre-emptive first lookup, a reasoning-
+effort cap (unverified against Moonshot's API), and splitting fast/strong across
+turns.
+
+**Rupash's benchmarking spec is §2.9**, and today is the argument for it: every
+model must run the SAME scenarios, repeated ~3 times because identical questions
+measured 21.9s to 39.5s, with **pass rate beside latency so a fast wrong model
+can never win the order**.
+
 ## IN A GROUP, MIRA ANSWERS ONLY WHEN @-MENTIONED (2026-08-17)
 
 Rupash watched MIRA react to a message Maria had addressed to **Poonam**:

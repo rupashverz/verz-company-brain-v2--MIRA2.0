@@ -441,6 +441,40 @@ with what is done and what is left.
 - 2.7.8 ✅ Edits and deletes keep the FULL previous content in the audit row —
   there is no version table for knowledge yet, so that is the only copy
 
+
+## 2.9 Model benchmarking — ⬜ *Rupash's spec, 2026-08-17*
+
+His words: *"whenever admin add new MODEL, first thing system will do is to
+check the speed by using various scenarios so that it can record and show it in
+the backend and then admin can set the order/sequence."*
+
+**Today is the argument for it.** I told Rupash two models had the same speed,
+from aggregate medians taken over DIFFERENT question mixes. A controlled run on
+identical questions showed a four-second gap and a 3.9x cost gap. Ad-hoc
+comparison is how you get confidently wrong numbers, and `fallback_order` is
+currently set from judgement rather than evidence.
+
+- 2.9.1 ⬜ `model_benchmarks` — model, scenario, latency, cost, tokens, and
+  **whether the answer was correct**, one row per run
+- 2.9.2 ⬜ **Scenarios come from `lib/brain/eval-suite.ts`.** The nine v1
+  questions already exist and already encode what a right answer looks like, so
+  speed and correctness get measured in the same pass rather than drifting apart
+- 2.9.3 ⬜ Runs automatically on model creation, in the background, plus a
+  **Re-benchmark** button — a provider's performance changes without telling you
+- 2.9.4 ⬜ **Repeat each scenario ~3 times and take the median.** Not optional:
+  identical questions measured 21.9s to 39.5s on 2026-08-17, so a single sample
+  is noise presented as a fact
+- 2.9.5 ⬜ `/admin/models` shows median latency, p90, cost per question and pass
+  rate, with `fallback_order` editable beside those numbers
+
+**Two rules to bake in.** Every model runs the SAME scenarios or the comparison
+is meaningless — precisely the mistake that produced the wrong claim. And **a
+fast model that answers wrong is not a better model**: pass rate sits next to
+latency so the order can never be set on speed alone.
+
+Cost ~$0.30 to benchmark a model. Estimated 3-4h. Unblocks 6.16.4 and gives
+6.16.5-6.16.8 a way to prove themselves.
+
 ---
 
 ## 3. Infrastructure — ⛔ Monday
@@ -894,6 +928,38 @@ human questions median 7.8s with a p90 of 38s, so it is the tail being felt.
   genuinely faster (28.2s vs 31.9s), so tier already buys speed as well as
   money. A non-reasoning model should therefore be tested on latency, not
   assumed to be a wash. Gate it on `npm run eval:v1` at 9/9.
+
+- 6.16.5 ⬜ **A deterministic fast path for the common question shapes** —
+  *the biggest structural win available.* "When does abc.com expire?" does not
+  need a model to plan anything; it needs a domain lookup and a date. Detect the
+  shape with rules, run the query, and either format the answer directly or hand
+  it to one small model call. **Sub-2 seconds against today's 30.** Falls through
+  to the full reasoner whenever the pattern does not match confidently, so the
+  failure mode is "slow but correct". Same instinct as the rest of this codebase:
+  rules where rules suffice (`canonical_domain()` as a generated column, CP7-CP9
+  as code), models where judgement is genuinely needed.
+- 6.16.6 ⬜ **Pre-emptive first lookup** — if the question contains something
+  shaped like a domain or a client name, run `search_clients` BEFORE the first
+  model call and pass the result in alongside the question. Removes an entire
+  round trip (~7s). Worst case is harmless: the model ignores data it did not
+  need. Composes with 6.16.2 rather than duplicating it.
+- 6.16.7 ⬜ **Cap the reasoning effort on simple questions** — Kimi spends most
+  of each turn deliberating in a hidden channel (the reason the classifier's
+  token cap had to be 512, not 8). If Moonshot exposes a reasoning-effort or
+  thinking-budget parameter this could be the single largest lever. **UNVERIFIED
+  — check their API docs before planning on it.**
+- 6.16.8 ⬜ **Split fast and strong across turns** — tool SELECTION is
+  mechanical, answer COMPOSITION is where quality lives. A fast model could drive
+  the tool rounds with the strong model writing only the final answer.
+- 6.16.9 ❌ **Closed off, measured 2026-08-17 — do not re-propose these:**
+  **Deploy region** is already `sin1`, the same region as Supabase
+  (`ap-southeast-1`), so there is no cross-region penalty to remove.
+  **Parallel tool execution** — the reasoner runs `toolCalls` sequentially, but
+  only **6% of rounds request more than one tool**, so `Promise.all` is hygiene,
+  not a strategy. **Answer verbosity** — the median answer is 296 characters
+  (~74 tokens), already short; trimming would only touch the p90 tail of 1,718.
+  **Prompt caching** is already working, 1,536 of 1,713 tokens served cached.
+
 
 **The standing lesson:** 6.16.1 was refuted by a ten-minute measurement that
 cost nothing, after being argued from arithmetic that looked solid. Measure

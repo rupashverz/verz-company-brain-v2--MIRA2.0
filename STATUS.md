@@ -245,6 +245,40 @@ All three are now held for you rather than merged. **This is why the four that
 remain are worth your one command** (R17 below): every one is either an
 identical name or a person's name filed where the company should be.
 
+### Why MIRA takes 20-30 seconds, and what would actually fix it
+
+You asked, and it turned out to be measurable rather than a matter of opinion.
+
+**The database is 4% of the wait.** Looking up a client takes half a second;
+loading their full record takes one. The other 96% is the AI model thinking, and
+it thinks several times per question — once to decide what to look up, again
+after seeing the result, again to write the answer.
+
+**I recommended a change and then proved myself wrong, which is the useful
+part.** I thought one of those steps (deciding which model to use) was costing
+seven seconds for almost no benefit, and suggested switching it off. Ten minutes
+of measuring showed the opposite: with it off, answers were **slower and nearly
+four times more expensive**. Switched back on within the minute. The estimate had
+been arithmetic rather than a measurement, and I had said so at the time — which
+is exactly why it was the thing to test first.
+
+**What is genuinely worth doing**, now recorded in the roadmap:
+
+- Combining two lookups into one, so the model asks once instead of twice —
+  agreed, and the next thing I will build
+- A shortcut for the obvious questions. "When does abc.com expire?" does not
+  need an AI to plan anything; it needs a date. Answering those directly would
+  take them from 30 seconds to under two
+- Looking up the client before the model even starts, when the question plainly
+  names one
+
+**And your benchmarking idea is now specified in the roadmap (§2.9).** Every new
+model gets timed on the same set of real questions, several times over, and the
+console shows speed, cost and *whether it answered correctly* side by side — so
+the fallback order is set from evidence. Today is the argument for it: my wrong
+speed claim came from comparing two models on different questions, which is not
+a comparison at all.
+
 ### MIRA now stays out of group conversations she wasn't asked into
 
 You spotted her reacting to Maria's message to Poonam. **There was no check at
