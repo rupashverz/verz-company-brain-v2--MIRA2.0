@@ -395,9 +395,13 @@ async function main() {
   console.log(`  ${existingClients.length} clients, ${existingWebsites.length} websites`);
 
   const websiteByUrl = new Map();
+  // Who owns each website, so a service line can follow its own domain rather
+  // than its Lark family — see "A LINE FOLLOWS ITS OWN WEBSITE" below.
+  const websiteOwnerById = new Map();
   for (const w of existingWebsites) {
     const key = w.domain || normalizeUrl(w.primary_url);
     if (key) websiteByUrl.set(key, w);
+    if (w.client_id) websiteOwnerById.set(w.id, w.client_id);
   }
   const clientsByName = new Map();
   for (const c of existingClients) {
@@ -596,17 +600,61 @@ async function main() {
     const { description, parentId, domainLinked, domainFromDescription, urlKey, urlSource } = recordInfo.get(recordId);
     const clientId = recordClientId.get(recordId) ?? null;
 
-    if (clientId && !clientContacts.has(clientId)) {
+    if (clientId) {
       const pocName = row["POC Name"]?.trim() || null;
       const emails = parseEmails(row["Email Address"]);
       const phone = stripMarkdownLinks(row["Contact No."])?.trim() || null;
-      // contacts.full_name is NOT NULL — some POCs have only an email or
-      // phone with no name filled in, so fall back through what's
-      // available rather than pass null and fail the insert.
-      const fullName = pocName || (emails[0] ? emails[0].split("@")[0] : null) || phone || null;
-      if (fullName) {
-        clientContacts.set(clientId, { full_name: fullName, email: emails[0] ?? null, phone });
+
+      // ONE CONTACT PER EMAIL, AND EVERY ROW IN THE FAMILY IS READ.
+      //
+      // This block used to be guarded by `!clientContacts.has(clientId)` and
+      // stored `emails[0]`, which is rule S5 broken twice over in the file
+      // that documents it: the first row of a family won, and within that row
+      // the first address won. Rupash found it by asking MIRA for the contact
+      // at pactrims.org and getting one address when Lark plainly shows two.
+      //
+      // Measured before fixing: **818 service lines carry more than one POC
+      // email, across 682 clients** — and they are not one person with two
+      // addresses. Real examples: dickson.teo@ and albert.wong@aprentalshk.com,
+      // or leowcailing@gmail.com and pa.engleeho@proinvest.com.sg. Those are
+      // different people, and one of each pair was invisible to search, to
+      // client_360 and to MIRA.
+      //
+      // The first address keeps the POC name, because that is who Lark says
+      // the point of contact is. Later addresses take their name from the
+      // local part — the SAME fallback this file already uses when there is no
+      // POC name at all. Naming the second contact "Kim Teo" would assert that
+      // Albert Wong is called Dickson Teo, which is a worse failure than an
+      // unpolished name.
+      const bucket = clientContacts.get(clientId) ?? new Map();
+      emails.forEach((email, i) => {
+        const fullName = i === 0 ? pocName || email.split("@")[0] : email.split("@")[0];
+        // Dedup within the client: the same address on the parent row and a
+        // child row is one person, not two.
+        if (!bucket.has(email)) {
+          bucket.set(email, {
+            full_name: fullName,
+            email,
+            // The phone sits beside the POC name in Lark, so it belongs to the
+            // named contact. Attaching it to a colleague's row would invent a
+            // number for someone who never gave one.
+            phone: i === 0 ? phone : null,
+            role: i === 0 ? "primary" : "additional",
+            is_primary: i === 0,
+          });
+        }
+      });
+
+      // A POC with a name or phone but NO email at all still has to land, and
+      // it has no email to key on — hence the name/phone identity fallback.
+      if (!emails.length) {
+        const fullName = pocName || phone || null;
+        if (fullName && !bucket.has(fullName)) {
+          bucket.set(fullName, { full_name: fullName, email: null, phone, role: "primary", is_primary: true });
+        }
       }
+
+      if (bucket.size) clientContacts.set(clientId, bucket);
     }
 
     let websiteId = null;
@@ -622,6 +670,32 @@ async function main() {
       websiteId = pending.id ?? pending.tempId;
     }
 
+    // A LINE FOLLOWS ITS OWN WEBSITE, NOT ITS FAMILY.
+    //
+    // `clientId` above is resolved once per Lark FAMILY, which was right when
+    // one family meant one client. The bundle split ended that: a family can
+    // now span several clients, because "Yeo Law" was holding Divorce Bureau
+    // and HCLI was holding SGLN.HCLI — separated on Rupash's own instruction.
+    // The family client then pulled every line back to the root while the
+    // websites stayed with the children.
+    //
+    // 135 lines had drifted this way. `fix-service-line-owners.mjs` corrected
+    // them in the morning and THIS SYNC PUT THEM BACK the same evening, which
+    // is the alias-table lesson in a new place: **a one-off data fix that the
+    // sync will undo on its next run is not a fix.** The invariant belongs
+    // here, where it holds every run.
+    //
+    // The website's owner wins because that link is evidence (this domain
+    // belongs to this client) where the family link is an inference. Lines
+    // with no website keep the family client — there is nothing better.
+    let lineClientId = clientId;
+    if (websiteId) {
+      const owner =
+        websiteOwnerById.get(websiteId) ??
+        (typeof websiteId === "string" && websiteId.startsWith("neww:") ? clientId : null);
+      if (owner) lineClientId = owner;
+    }
+
     const lineType = classifyLineType(description, row["Provider"]?.[0]);
     lineTypeCounts[lineType] = (lineTypeCounts[lineType] || 0) + 1;
 
@@ -631,7 +705,7 @@ async function main() {
     // of silently going stale. Same design as the Laravel sync.
     lineRows.push({
       lark_record_id: recordId,
-      _tempClientId: clientId,
+      _tempClientId: lineClientId,
       _tempWebsiteId: websiteId,
       lark_parent_record_id: parentId,
       parent_company_name: parentId ? rootDescriptionOf(row) : null,
@@ -721,14 +795,26 @@ async function main() {
     existingContacts.map((c) => `${c.client_id}:${(c.email || c.full_name || c.phone || "").toLowerCase()}`)
   );
   const contactsToInsert = [];
-  for (const [tempOrRealClientId, contact] of clientContacts) {
+  for (const [tempOrRealClientId, bucket] of clientContacts) {
     const clientId = resolveClientId(tempOrRealClientId);
     if (!clientId) continue;
-    const identity = (contact.email || contact.full_name || contact.phone || "").toLowerCase();
-    if (!identity) continue;
-    const key = `${clientId}:${identity}`;
-    if (existingContactKeys.has(key)) continue;
-    contactsToInsert.push({ client_id: clientId, ...contact, role: "primary", is_primary: true });
+    // `bucket` is a Map of identity -> contact, because a client has MANY
+    // contacts. It was a single object until 2026-08-16, which is what lost
+    // one of the two addresses on 682 clients.
+    for (const contact of bucket.values()) {
+      const identity = (contact.email || contact.full_name || contact.phone || "").toLowerCase();
+      if (!identity) continue;
+      const key = `${clientId}:${identity}`;
+      if (existingContactKeys.has(key)) continue;
+      // Guard against the same new contact being queued twice in one run —
+      // `existingContactKeys` only knows what was in the database when this
+      // step started.
+      existingContactKeys.add(key);
+      // role and is_primary now come FROM the contact: only the first address
+      // on a row is the primary one, and hardcoding them here would have
+      // marked every colleague as the primary contact.
+      contactsToInsert.push({ client_id: clientId, ...contact });
+    }
   }
   for (let i = 0; i < contactsToInsert.length; i += INSERT_CHUNK) {
     const { error } = await supabase.from("contacts").insert(contactsToInsert.slice(i, i + INSERT_CHUNK));
