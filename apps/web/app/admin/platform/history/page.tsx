@@ -45,7 +45,7 @@ export default async function RecordHistoryPage({
     return (
       <>
         <h1 style={{ fontSize: 24, marginBottom: 4 }}>Record history</h1>
-        <p style={{ color: "#666", fontSize: 14 }}>
+        <p className="text-sm text-muted-foreground">
           Open this from a record — it needs <code>?table=…&amp;id=…</code>. The whole log is at{" "}
           <Link href="/admin/platform/audit">Audit</Link>.
         </p>

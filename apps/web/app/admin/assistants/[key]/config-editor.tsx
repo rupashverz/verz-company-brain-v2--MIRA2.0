@@ -154,7 +154,7 @@ export function ConfigEditor({
   }
 
   const h2: React.CSSProperties = { fontSize: 16, marginTop: 40, marginBottom: 6 };
-  const sub: React.CSSProperties = { color: "#666", fontSize: 13, marginTop: 0, maxWidth: 720, lineHeight: 1.6 };
+  const sub: React.CSSProperties = { color: "hsl(var(--muted-foreground))", fontSize: 13, marginTop: 0, maxWidth: 720, lineHeight: 1.6 };
   const area: React.CSSProperties = {
     width: "100%",
     maxWidth: 900,
@@ -162,7 +162,7 @@ export function ConfigEditor({
     fontSize: 12,
     lineHeight: 1.6,
     padding: 12,
-    border: "1px solid #ddd",
+    border: "1px solid hsl(var(--input))",
     borderRadius: 6,
     marginTop: 10,
   };
@@ -170,9 +170,9 @@ export function ConfigEditor({
     fontSize: 13,
     padding: "6px 16px",
     borderRadius: 4,
-    border: primary ? "none" : "1px solid #ddd",
-    background: primary ? "#111" : "#fff",
-    color: primary ? "#fff" : "#555",
+    border: primary ? "none" : "1px solid hsl(var(--input))",
+    background: primary ? "hsl(var(--brand))" : "hsl(var(--card))",
+    color: primary ? "hsl(var(--brand-foreground))" : "hsl(var(--foreground))",
     cursor: "pointer",
   });
   /**
@@ -185,15 +185,15 @@ export function ConfigEditor({
    */
   const verdict = (v: PromptVersion) => {
     if (v.eval_status === "passed")
-      return <span style={{ color: "#0a7" }}>passed {v.eval_score}/{v.eval_total}</span>;
+      return <span style={{ color: "hsl(var(--success))" }}>passed {v.eval_score}/{v.eval_total}</span>;
     if (v.eval_status === "failed")
-      return <span style={{ color: "#b00" }}>failed {v.eval_score}/{v.eval_total}</span>;
-    return <span style={{ color: "#999" }}>untested</span>;
+      return <span style={{ color: "hsl(var(--danger))" }}>failed {v.eval_score}/{v.eval_total}</span>;
+    return <span style={{ color: "hsl(var(--muted-foreground))" }}>untested</span>;
   };
 
   const badge = (source: string) => (
     <span
-      style={{ fontSize: 11, color: source === "database" ? "#0a7" : "#999", marginLeft: 8, fontWeight: 400 }}
+      style={{ fontSize: 11, color: source === "database" ? "hsl(var(--success))" : "hsl(var(--muted-foreground))", marginLeft: 8, fontWeight: 400 }}
       title={
         source === "database"
           ? "Overridden here. Revert to built-in to go back to the version in the code."
@@ -207,7 +207,7 @@ export function ConfigEditor({
   return (
     <>
       {error && (
-        <div style={{ color: "#b00", fontSize: 13, margin: "12px 0", maxWidth: 900 }}>{error}</div>
+        <div style={{ color: "hsl(var(--danger))", fontSize: 13, margin: "12px 0", maxWidth: 900 }}>{error}</div>
       )}
 
       {/* ---- System prompt ---- */}
@@ -261,26 +261,26 @@ export function ConfigEditor({
           <tbody>
             {versions.map((v) => (
               <tr key={v.id}>
-                <td style={{ padding: "6px 12px 6px 0", borderTop: "1px solid #eee", color: "#666", whiteSpace: "nowrap" }}>
+                <td style={{ padding: "6px 12px 6px 0", borderTop: "1px solid hsl(var(--border))", color: "hsl(var(--muted-foreground))", whiteSpace: "nowrap" }}>
                   {v.changed_at.slice(0, 16).replace("T", " ")}
-                  {v.is_live && <strong style={{ color: "#111", marginLeft: 6 }}>live</strong>}
+                  {v.is_live && <strong style={{ color: "hsl(var(--foreground))", marginLeft: 6 }}>live</strong>}
                 </td>
-                <td style={{ padding: "6px 12px", borderTop: "1px solid #eee", color: "#666" }}>
+                <td style={{ padding: "6px 12px", borderTop: "1px solid hsl(var(--border))", color: "hsl(var(--muted-foreground))" }}>
                   {v.changed_by_name ?? "—"}
                 </td>
-                <td style={{ padding: "6px 12px", borderTop: "1px solid #eee", color: "#888" }}>
+                <td style={{ padding: "6px 12px", borderTop: "1px solid hsl(var(--border))", color: "hsl(var(--muted-foreground))" }}>
                   {v.system_prompt ? `${v.system_prompt.length} chars` : "reverted to built-in"}
                 </td>
-                <td style={{ padding: "6px 12px", borderTop: "1px solid #eee", whiteSpace: "nowrap" }}>
+                <td style={{ padding: "6px 12px", borderTop: "1px solid hsl(var(--border))", whiteSpace: "nowrap" }}>
                   {verdict(v)}
                 </td>
-                <td style={{ padding: "6px 0", borderTop: "1px solid #eee", whiteSpace: "nowrap" }}>
+                <td style={{ padding: "6px 0", borderTop: "1px solid hsl(var(--border))", whiteSpace: "nowrap" }}>
                   {!v.is_live && (
                     <button
                       disabled={busy !== null}
                       onClick={() => send({ action: "revert_prompt", versionId: v.id }, "prompt")}
                       title="Put this version's text back live. Its test result comes with it — the text is identical, so the verdict still applies."
-                      style={{ border: "none", background: "none", color: "#06c", cursor: "pointer", fontSize: 12 }}
+                      style={{ border: "none", background: "none", color: "hsl(var(--brand))", cursor: "pointer", fontSize: 12 }}
                     >
                       make live
                     </button>
@@ -288,7 +288,7 @@ export function ConfigEditor({
                   <button
                     disabled={busy !== null}
                     onClick={() => runEval(v.id)}
-                    style={{ border: "none", background: "none", color: "#06c", cursor: "pointer", fontSize: 12 }}
+                    style={{ border: "none", background: "none", color: "hsl(var(--brand))", cursor: "pointer", fontSize: 12 }}
                   >
                     test
                   </button>
@@ -317,9 +317,13 @@ export function ConfigEditor({
             borderRadius: 6,
             fontSize: 13,
             background:
-              liveVersion.eval_status === "passed" ? "#f2fbf6" : liveVersion.eval_status === "failed" ? "#fdf2f2" : "#fbf8ef",
+              liveVersion.eval_status === "passed" ? "hsl(var(--success-muted))" : liveVersion.eval_status === "failed" ? "hsl(var(--danger-muted))" : "hsl(var(--warning-muted))",
             border: `1px solid ${
-              liveVersion.eval_status === "passed" ? "#cbe9d8" : liveVersion.eval_status === "failed" ? "#f0cfcf" : "#eadfc0"
+              liveVersion.eval_status === "passed"
+                ? "hsl(var(--success) / 0.3)"
+                : liveVersion.eval_status === "failed"
+                  ? "hsl(var(--danger) / 0.3)"
+                  : "hsl(var(--warning) / 0.4)"
             }`,
           }}
         >
@@ -375,7 +379,7 @@ export function ConfigEditor({
             : "Test the live prompt"}
         </button>
         {evalResults.length > 0 && busy !== "eval" && (
-          <span style={{ fontSize: 13, color: "#555" }}>
+          <span style={{ fontSize: 13, color: "hsl(var(--foreground))" }}>
             {evalResults.filter((r) => r.passed).length}/{evalResults.length} passed
           </span>
         )}
@@ -386,28 +390,28 @@ export function ConfigEditor({
           <tbody>
             {evalResults.map((r) => (
               <tr key={r.id}>
-                <td style={{ padding: "6px 10px 6px 0", borderTop: "1px solid #eee", verticalAlign: "top" }}>
-                  <span style={{ color: r.passed ? "#0a7" : "#b00", fontWeight: 600 }}>
+                <td style={{ padding: "6px 10px 6px 0", borderTop: "1px solid hsl(var(--border))", verticalAlign: "top" }}>
+                  <span style={{ color: r.passed ? "hsl(var(--success))" : "hsl(var(--danger))", fontWeight: 600 }}>
                     {r.passed ? "PASS" : "FAIL"}
                   </span>
                 </td>
-                <td style={{ padding: "6px 10px", borderTop: "1px solid #eee", verticalAlign: "top" }}>
-                  <div style={{ color: "#111" }}>{r.question}</div>
+                <td style={{ padding: "6px 10px", borderTop: "1px solid hsl(var(--border))", verticalAlign: "top" }}>
+                  <div style={{ color: "hsl(var(--foreground))" }}>{r.question}</div>
                   {!r.passed && (
                     <>
                       {/* The expectation, then the answer. A failing check on a
                           correct answer means the CHECK is wrong, and that has
                           happened three times here — showing only "FAIL" makes
                           the two indistinguishable. */}
-                      <div style={{ color: "#b00", marginTop: 4 }}>expected: {r.why}</div>
-                      <div style={{ color: "#666", marginTop: 4 }}>
+                      <div style={{ color: "hsl(var(--danger))", marginTop: 4 }}>expected: {r.why}</div>
+                      <div style={{ color: "hsl(var(--muted-foreground))", marginTop: 4 }}>
                         {r.error ?? `${r.answer.slice(0, 300)}${r.answer.length > 300 ? "…" : ""}`}
                       </div>
                     </>
                   )}
                 </td>
                 <td
-                  style={{ padding: "6px 0", borderTop: "1px solid #eee", color: "#999", whiteSpace: "nowrap", verticalAlign: "top" }}
+                  style={{ padding: "6px 0", borderTop: "1px solid hsl(var(--border))", color: "hsl(var(--muted-foreground))", whiteSpace: "nowrap", verticalAlign: "top" }}
                 >
                   {(r.latencyMs / 1000).toFixed(1)}s
                 </td>
@@ -472,17 +476,17 @@ export function ConfigEditor({
               <td
                 style={{
                   padding: "8px 14px 8px 0",
-                  borderTop: "1px solid #eee",
+                  borderTop: "1px solid hsl(var(--border))",
                   fontFamily: "ui-monospace, monospace",
                   fontSize: 12,
                 }}
               >
                 {t.tool_name}
               </td>
-              <td style={{ padding: "8px 14px", borderTop: "1px solid #eee", color: "#666", fontSize: 12 }}>
+              <td style={{ padding: "8px 14px", borderTop: "1px solid hsl(var(--border))", color: "hsl(var(--muted-foreground))", fontSize: 12 }}>
                 {t.permission_key}
               </td>
-              <td style={{ padding: "8px 0", borderTop: "1px solid #eee" }}>
+              <td style={{ padding: "8px 0", borderTop: "1px solid hsl(var(--border))" }}>
                 <button
                   disabled={busy === t.tool_name}
                   onClick={() => send({ action: "toggle_tool", toolName: t.tool_name }, t.tool_name)}
@@ -490,9 +494,9 @@ export function ConfigEditor({
                     fontSize: 12,
                     padding: "3px 12px",
                     borderRadius: 4,
-                    border: "1px solid #ddd",
-                    background: t.enabled ? "#fff" : "#111",
-                    color: t.enabled ? "#0a7" : "#fff",
+                    border: "1px solid hsl(var(--input))",
+                    background: t.enabled ? "hsl(var(--card))" : "hsl(var(--foreground))",
+                    color: t.enabled ? "hsl(var(--success))" : "hsl(var(--card))",
                     cursor: "pointer",
                     minWidth: 74,
                   }}
@@ -516,16 +520,16 @@ export function ConfigEditor({
       <div style={{ marginTop: 12, fontSize: 13 }}>
         {dmPolicy.mode === "allowlist" ? (
           <>
-            <strong style={{ color: "#0a7" }}>Restricted</strong> — {dmPolicy.allowed.length} person
+            <strong style={{ color: "hsl(var(--success))" }}>Restricted</strong> — {dmPolicy.allowed.length} person
             {dmPolicy.allowed.length === 1 ? "" : "s"} allowed. Everyone else is redirected to a group.
           </>
         ) : (
           <>
-            <strong style={{ color: "#b00" }}>Open</strong> — anyone in the tenant can DM{" "}
+            <strong style={{ color: "hsl(var(--danger))" }}>Open</strong> — anyone in the tenant can DM{" "}
             {assistantName} privately.
           </>
         )}
-        <div style={{ color: "#888", fontSize: 12, marginTop: 8, maxWidth: 720, lineHeight: 1.6 }}>
+        <div style={{ color: "hsl(var(--muted-foreground))", fontSize: 12, marginTop: 8, maxWidth: 720, lineHeight: 1.6 }}>
           Set by <code>MIRA_DM_ALLOWED_OPEN_IDS</code> in Vercel, not from this screen — deliberately.
           The list is Lark <code>open_id</code>s, which are scoped per app and cannot be typed from
           memory: the id on file for Rupash from a different app matches nobody here, so a text box would

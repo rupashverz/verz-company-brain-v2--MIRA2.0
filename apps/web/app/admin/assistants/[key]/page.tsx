@@ -1,5 +1,11 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { CheckCircle2, AlertTriangle } from "lucide-react";
+import { cn } from "@/lib/ui";
+import { PageHeader, SectionHeader } from "@/components/ui/section";
+import { Stat, StatRow } from "@/components/ui/stat";
+import { Badge } from "@/components/ui/badge";
+import { TableWrap, Table, TBody, TR, TD } from "@/components/ui/table";
 import { supabaseService } from "@/lib/supabase";
 import { getAssistantConfig } from "@/lib/brain/assistant-config";
 import { GroupsTable } from "./groups-table";
@@ -156,133 +162,151 @@ export default async function AssistantPage({ params }: { params: { key: string 
     .filter(Boolean);
   const dmPolicy = { mode: dmAllowed.length ? "allowlist" : "open", allowed: dmAllowed };
 
-  const h2: React.CSSProperties = { fontSize: 16, marginTop: 40, marginBottom: 6 };
-  const sub: React.CSSProperties = { color: "#666", fontSize: 13, marginTop: 0, maxWidth: 720, lineHeight: 1.6 };
-  const cell: React.CSSProperties = { padding: "8px 12px", borderTop: "1px solid #eee", fontSize: 13 };
-  const statCard: React.CSSProperties = { border: "1px solid #eee", borderRadius: 8, padding: "14px 16px", minWidth: 170, flex: "1 1 170px" };
-  const statBig: React.CSSProperties = { fontSize: 26, fontWeight: 600, lineHeight: 1.1 };
-  const statLabel: React.CSSProperties = { fontSize: 12, color: "#888", marginTop: 4 };
-
   return (
     <>
-      <h1 style={{ fontSize: 24, marginBottom: 4 }}>
-        {assistant.name}{" "}
-        <span style={{ fontSize: 12, color: assistant.status === "active" ? "#0a7" : "#b00", fontWeight: 400 }}>
-          {assistant.status}
-        </span>
-      </h1>
-      <p style={sub}>{assistant.description}</p>
+      <PageHeader
+        title={
+          <span className="flex flex-wrap items-center gap-2">
+            {assistant.name}
+            <Badge tone={assistant.status === "active" ? "success" : "danger"}>
+              {assistant.status}
+            </Badge>
+          </span>
+        }
+        description={assistant.description}
+      />
 
       {/* ---- This assistant's numbers ---- */}
-      <div style={{ display: "flex", gap: 12, flexWrap: "wrap", marginTop: 18 }}>
-        <div style={statCard}>
-          <div style={statBig}>{week.length}</div>
-          <div style={statLabel}>
-            questions this week · {new Set(week.map((c) => c.requested_by_employee_id).filter(Boolean)).size} people
-          </div>
-        </div>
-        <div style={statCard}>
-          <div style={statBig}>${weekCost.toFixed(2)}</div>
-          <div style={statLabel}>this week{week.length ? ` · $${(weekCost / week.length).toFixed(3)} an answer` : ""}</div>
-        </div>
-        <div style={statCard}>
-          <div style={statBig}>{medianLatency != null ? `${(medianLatency / 1000).toFixed(1)}s` : "—"}</div>
-          <div style={statLabel}>median answer time</div>
-        </div>
-        <div style={{ ...statCard, borderColor: unhappy ? "#f0cfcf" : "#eee" }}>
-          <div style={{ ...statBig, color: unhappy ? "#b00" : "#111" }}>
-            {helpful}
-            <span style={{ fontSize: 15, color: "#aaa", fontWeight: 400 }}> / {unhappy}</span>
-          </div>
-          <div style={statLabel}>helpful / unhelpful, 30 days</div>
-        </div>
-      </div>
+      <StatRow>
+        <Stat
+          value={week.length}
+          label="questions this week"
+          note={`${new Set(week.map((c) => c.requested_by_employee_id).filter(Boolean)).size} people asked`}
+        />
+        <Stat
+          value={`$${weekCost.toFixed(2)}`}
+          label="this week"
+          note={week.length ? `$${(weekCost / week.length).toFixed(3)} an answer` : undefined}
+        />
+        <Stat
+          value={medianLatency != null ? `${(medianLatency / 1000).toFixed(1)}s` : "—"}
+          label="median answer time"
+        />
+        <Stat
+          value={helpful}
+          secondary={`/ ${unhappy}`}
+          label="helpful / unhelpful, 30 days"
+          tone={unhappy ? "danger" : "neutral"}
+        />
+      </StatRow>
 
       {/* The live prompt's test result, right at the top. It is the single
           thing most worth knowing about an assistant whose prompt is editable:
           a bad edit does not throw, the answers just quietly get worse. */}
       {livePrompt && (
-        <p
-          style={{
-            fontSize: 13,
-            marginTop: 14,
-            padding: "8px 14px",
-            borderRadius: 6,
-            maxWidth: 900,
-            background:
-              livePrompt.eval_status === "passed" ? "#f2fbf6" : livePrompt.eval_status === "failed" ? "#fdf2f2" : "#fbf8ef",
-            border: `1px solid ${
-              livePrompt.eval_status === "passed" ? "#cbe9d8" : livePrompt.eval_status === "failed" ? "#f0cfcf" : "#eadfc0"
-            }`,
-          }}
+        <div
+          className={cn(
+            "mt-4 flex max-w-4xl items-start gap-2 rounded-lg border px-3 py-2 text-[13px]",
+            livePrompt.eval_status === "passed"
+              ? "border-success/30 bg-success-muted"
+              : livePrompt.eval_status === "failed"
+                ? "border-danger/30 bg-danger-muted"
+                : "border-warning/40 bg-warning-muted"
+          )}
         >
-          <strong>The live prompt</strong>{" "}
-          {livePrompt.eval_status === "passed"
-            ? `passed ${livePrompt.eval_score}/${livePrompt.eval_total} on ${livePrompt.eval_ran_at?.slice(0, 10)}.`
-            : livePrompt.eval_status === "failed"
-              ? `FAILED ${livePrompt.eval_score}/${livePrompt.eval_total} and is answering questions right now.`
-              : "has never been tested, and is answering questions right now."}
-        </p>
+          {livePrompt.eval_status === "passed" ? (
+            <CheckCircle2 className="mt-0.5 size-4 shrink-0 text-success" />
+          ) : (
+            <AlertTriangle
+              className={cn(
+                "mt-0.5 size-4 shrink-0",
+                livePrompt.eval_status === "failed" ? "text-danger" : "text-warning-foreground"
+              )}
+            />
+          )}
+          <span>
+            <strong>The live prompt</strong>{" "}
+            {livePrompt.eval_status === "passed"
+              ? `passed ${livePrompt.eval_score}/${livePrompt.eval_total} on ${livePrompt.eval_ran_at?.slice(0, 10)}.`
+              : livePrompt.eval_status === "failed"
+                ? `failed ${livePrompt.eval_score}/${livePrompt.eval_total} and is answering questions right now.`
+                : "has never been tested, and is answering questions right now."}
+          </span>
+        </div>
       )}
 
       {/* Which model actually answered, and how each tool behaved. Both are
           things you can only learn from what happened, not from configuration —
           the model mix reveals whether routing is doing anything, and a tool
           that comes back EMPTY is a different problem from one that errors. */}
-      <div style={{ display: "flex", gap: 32, flexWrap: "wrap", marginTop: 18, fontSize: 12, color: "#666" }}>
-        <div>
-          <strong style={{ color: "#111" }}>Models used, 30 days</strong>
-          {[...byModel.entries()].sort((a, b) => b[1] - a[1]).map(([m, n]) => (
-            <div key={m}>
-              <code>{m}</code> — {n}
-            </div>
-          ))}
+      <div className="mt-4 grid gap-4 text-xs text-muted-foreground sm:grid-cols-2 lg:max-w-3xl">
+        <div className="rounded-lg border bg-card p-3">
+          <div className="mb-1 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground/70">
+            Models used, 30 days
+          </div>
+          {[...byModel.entries()]
+            .sort((a, b) => b[1] - a[1])
+            .map(([m, n]) => (
+              <div key={m}>
+                <code>{m}</code> — <span className="tabular">{n}</span>
+              </div>
+            ))}
           {byModel.size === 0 && <div>nothing yet</div>}
         </div>
-        <div>
-          <strong style={{ color: "#111" }}>Tools, 30 days</strong>
-          {[...toolStats.entries()].sort((a, b) => b[1].calls - a[1].calls).map(([t, s]) => (
-            <div key={t}>
-              <code>{t}</code> — {s.calls} calls
-              {s.empty > 0 && <span style={{ color: "#c60" }}>, {s.empty} found nothing</span>}
-              {s.errors > 0 && <span style={{ color: "#b00" }}>, {s.errors} errored</span>}
-            </div>
-          ))}
+        <div className="rounded-lg border bg-card p-3">
+          <div className="mb-1 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground/70">
+            Tools, 30 days
+          </div>
+          {[...toolStats.entries()]
+            .sort((a, b) => b[1].calls - a[1].calls)
+            .map(([t, s]) => (
+              <div key={t}>
+                <code>{t}</code> — {s.calls} calls
+                {s.empty > 0 && (
+                  <span className="text-warning-foreground">, {s.empty} found nothing</span>
+                )}
+                {s.errors > 0 && <span className="text-danger">, {s.errors} errored</span>}
+              </div>
+            ))}
           {toolStats.size === 0 && <div>nothing yet</div>}
         </div>
       </div>
 
       {/* ---- Channels: the sister arrangement ---- */}
-      <h2 style={h2}>Channels</h2>
-      <p style={sub}>
-        One assistant, reached two ways. Both share this page&apos;s prompt, tools and permissions — a
-        person&apos;s access does not change with the door they came in by.
-      </p>
-      <table style={{ borderCollapse: "collapse", marginTop: 12 }}>
-        <tbody>
-          {(channels ?? []).map((c) => (
-            <tr key={c.key}>
-              <td style={{ ...cell, paddingLeft: 0, fontWeight: 500 }}>{c.name}</td>
-              <td style={{ ...cell, color: "#666" }}>{c.kind}</td>
-              <td style={{ ...cell, color: c.status === "active" ? "#0a7" : "#b00" }}>{c.status}</td>
-              <td style={{ ...cell, color: "#888", fontSize: 12 }}>
-                {c.kind === "lark"
-                  ? "Direct messages restricted to Rupash; groups need approval below."
-                  : "Web sign-in, same roles and capabilities."}
-              </td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
+      <SectionHeader
+        title="Channels"
+        description="One assistant, reached two ways. Both share this page’s prompt, tools and permissions — a person’s access does not change with the door they came in by."
+      />
+      <TableWrap className="max-w-3xl">
+        <Table>
+          <TBody>
+            {(channels ?? []).map((c) => (
+              <TR key={c.key}>
+                <TD className="font-medium">{c.name}</TD>
+                <TD className="text-muted-foreground">{c.kind}</TD>
+                <TD>
+                  <Badge tone={c.status === "active" ? "success" : "danger"}>{c.status}</Badge>
+                </TD>
+                <TD className="text-xs text-muted-foreground">
+                  {c.kind === "lark"
+                    ? "Direct messages restricted to Rupash; groups need approval below."
+                    : "Web sign-in, same roles and capabilities."}
+                </TD>
+              </TR>
+            ))}
+          </TBody>
+        </Table>
+      </TableWrap>
 
       {/* ---- Groups: the actionable one ---- */}
-      <h2 style={h2}>Group chats</h2>
-      <p style={sub}>
-        Where {assistant.name} is allowed to work. A group that isn&apos;t approved gets refused, including
-        one nobody has decided about yet — so adding {assistant.name} to a chat is a request, not an
-        action. When someone without Administration adds it, {assistant.name} says so and leaves, and the
-        attempt is recorded here.
-      </p>
+      <SectionHeader title="Group chats" description={
+        <>
+          Where {assistant.name} is allowed to work. A group that isn&apos;t approved gets refused,
+          including one nobody has decided about yet — so adding {assistant.name} to a chat is a
+          request, not an action. When someone without Administration adds it, {assistant.name} says
+          so and leaves, and the attempt is recorded here.
+        </>
+      } />
       <GroupsTable
         assistantKey={key}
         assistantName={assistant.name}
@@ -290,13 +314,13 @@ export default async function AssistantPage({ params }: { params: { key: string 
       />
 
       {/* ---- Data sources ---- */}
-      <h2 style={h2}>Data sources</h2>
-      <p style={sub}>
-        What {assistant.name} reads. All read-only: nothing is ever written back to Laravel, Lark or
-        Freshdesk.
-      </p>
-      <table style={{ borderCollapse: "collapse", marginTop: 12 }}>
-        <tbody>
+      <SectionHeader
+        title="Data sources"
+        description={`What ${assistant.name} reads. All read-only: nothing is ever written back to Laravel, Lark or Freshdesk.`}
+      />
+      <TableWrap className="max-w-3xl">
+        <Table>
+          <TBody>
           {(sources ?? []).map((s) => {
             const c = s.connections as unknown as {
               name?: string;
@@ -307,30 +331,32 @@ export default async function AssistantPage({ params }: { params: { key: string 
               last_run_status?: string;
             } | null;
             return (
-              <tr key={s.connection_key}>
-                <td style={{ ...cell, paddingLeft: 0, fontWeight: 500 }}>{c?.name ?? s.connection_key}</td>
-                <td style={{ ...cell, color: "#666" }}>{c?.schedule ?? "manual"}</td>
-                <td style={{ ...cell, color: "#666" }}>
+              <TR key={s.connection_key}>
+                <TD className="font-medium">{c?.name ?? s.connection_key}</TD>
+                <TD className="text-muted-foreground">{c?.schedule ?? "manual"}</TD>
+                <TD className="text-xs text-muted-foreground">
                   {c?.last_run_at ? `last ran ${c.last_run_at.slice(0, 16).replace("T", " ")}` : "never run"}
-                </td>
-                <td
-                  style={{
-                    ...cell,
-                    color: c?.last_run_status === "ok" ? "#0a7" : c?.last_run_status ? "#b00" : "#999",
-                  }}
-                >
-                  {c?.last_run_status ?? "—"}
-                </td>
-              </tr>
+                </TD>
+                <TD>
+                  {c?.last_run_status ? (
+                    <Badge tone={c.last_run_status === "ok" ? "success" : "danger"}>
+                      {c.last_run_status}
+                    </Badge>
+                  ) : (
+                    <span className="text-muted-foreground">—</span>
+                  )}
+                </TD>
+              </TR>
             );
           })}
           {!sources?.length && (
-            <tr>
-              <td style={{ ...cell, paddingLeft: 0, color: "#999" }}>No sources linked.</td>
-            </tr>
+            <TR>
+              <TD className="text-muted-foreground">No sources linked.</TD>
+            </TR>
           )}
-        </tbody>
-      </table>
+          </TBody>
+        </Table>
+      </TableWrap>
 
       {/* ---- Prompt, introduction, tools, DM policy ---- */}
       <ConfigEditor
@@ -359,10 +385,12 @@ export default async function AssistantPage({ params }: { params: { key: string 
         dmPolicy={dmPolicy}
       />
 
-      <p style={{ marginTop: 36, fontSize: 12, color: "#888" }}>
+      <p className="mt-8 text-xs text-muted-foreground">
         Reachable by {(roles ?? []).length} role{(roles ?? []).length === 1 ? "" : "s"} · see{" "}
-        <Link href="/admin/roles">Roles</Link> · model profile{" "}
-        <code>{assistant.model_profile ?? "default"}</code>
+        <Link href="/admin/roles" className="text-brand hover:underline">
+          Roles
+        </Link>{" "}
+        · model profile <code>{assistant.model_profile ?? "default"}</code>
         {assistant.spend_cap_usd ? ` · spend cap $${assistant.spend_cap_usd}` : ""}
       </p>
     </>
