@@ -1,6 +1,8 @@
+import { AlertTriangle } from "lucide-react";
 import { supabaseService } from "@/lib/supabase";
 import { PeopleTable } from "./people-table";
 import { requireAdmin } from "@/lib/admin/guard";
+import { PageHeader } from "@/components/ui/section";
 
 export const dynamic = "force-dynamic";
 
@@ -49,28 +51,25 @@ export default async function PeoplePage() {
 
   return (
     <>
-      <h1 style={{ fontSize: 24, marginBottom: 4 }}>People</h1>
-      <p style={{ color: "#666", marginTop: 0, fontSize: 14, maxWidth: 760, lineHeight: 1.6 }}>
-        Everyone who may use the Brain. <strong>Resolved</strong> is what the person actually gets —
-        their role, plus any per-person grants, minus any denies. Deny always wins, so a role change
-        never quietly hands back something you took away.
-      </p>
+      <PageHeader
+        title="People"
+        description={
+          <>
+            Everyone who may use the Brain. <strong className="text-foreground">Resolved</strong> is
+            what the person actually gets: their role, plus any per-person grants, minus any denies.
+            Deny always wins, so a role change never quietly hands back something you took away.
+          </>
+        }
+      />
 
       {(employees ?? []).length <= 2 && (
-        <div
-          style={{
-            border: "1px solid #e0a800",
-            background: "#fff9e6",
-            borderRadius: 6,
-            padding: "12px 16px",
-            margin: "18px 0",
-            fontSize: 13,
-            lineHeight: 1.6,
-          }}
-        >
-          The directory is nearly empty — only the seeded rows are here. The Lark user sync
-          (Phase B) fills it. <strong>Do not switch on whitelist mode until it has run</strong>, or
-          everyone except the super admin loses access.
+        <div className="mb-4 flex items-start gap-2 rounded-lg border border-warning/40 bg-warning-muted px-3 py-2.5 text-[13px] leading-relaxed">
+          <AlertTriangle className="mt-0.5 size-4 shrink-0 text-warning-foreground" />
+          <span>
+            The directory is nearly empty — only the seeded rows are here. The Lark user sync (Phase
+            B) fills it. <strong>Do not switch on whitelist mode until it has run</strong>, or
+            everyone except the super admin loses access.
+          </span>
         </div>
       )}
 

@@ -150,16 +150,45 @@ export default async function AdminOverview() {
   const weekCost = priced.reduce((n, c) => n + Number(c.cost_usd), 0);
   const perAnswer = priced.length ? weekCost / priced.length : 0;
 
-  // "Unpriced" splits into two very different things, and reporting them
-  // together would raise an alarm about something already fixed.
+  // "Unpriced" splits into THREE things, not two, and the original split got
+  // the middle one wrong in a way that only showed up against live data.
   //
-  // An answer with TOKENS but no price is a real gap — a model nobody has
-  // priced, and the spend total is genuinely short by that much. An answer with
-  // NO tokens at all predates the usage accounting (wired 2026-08-15) or came
-  // from the static introduction, which costs nothing because no model ran.
-  // Only the first is worth anyone's attention.
-  const unpricedWithTokens = everything.filter((c) => c.cost_usd == null && c.input_tokens != null).length;
-  const preInstrumentation = everything.filter((c) => c.cost_usd == null && c.input_tokens == null).length;
+  // The old rule read "tokens but no cost" as "a model nobody has priced" and
+  // coloured it as something to go and fix. On 2026-08-17 that tile reported 48
+  // such answers, all on `kimi-k3` — a model priced at $3/$15 per Mtok since
+  // before any of them ran. Nobody could have acted on it, because there was
+  // nothing to set.
+  //
+  // What they actually are is historical. The last one is timestamped
+  // 15:19:58 and the first PRICED kimi-k3 answer 15:21:51, under two minutes
+  // later: a deploy boundary, not a gap. They are the token-carrying half of
+  // exactly the same "predates the cost accounting" bucket the tokenless rows
+  // were already in.
+  //
+  // So the test is now against the MODELS TABLE rather than against the row:
+  // if the model that answered has no price today, the total is genuinely short
+  // and somebody can fix it. If it is priced, the row simply predates the
+  // arithmetic, and saying so is the difference between a dashboard that
+  // reports and one that nags.
+  //
+  // Compared on a NORMALISED key, because the two tables spell one model
+  // differently: `models.key` is `kimi-k2-6` and `ai_conversations.model_used`
+  // is `kimi-k2.6`. An exact-match lookup would classify every K2.6 answer as
+  // running on an unknown, unpriced model — a join that fails silently and
+  // reports the failure as a finding.
+  const normaliseModelKey = (k: string | null) => (k ?? "").toLowerCase().replace(/\./g, "-");
+  const pricedModelKeys = new Set(
+    (models ?? [])
+      .filter((m) => m.input_cost_per_mtok != null)
+      .map((m) => normaliseModelKey(m.key))
+  );
+  const noCostWithTokens = everything.filter((c) => c.cost_usd == null && c.input_tokens != null);
+  const unpricedWithTokens = noCostWithTokens.filter(
+    (c) => !pricedModelKeys.has(normaliseModelKey(c.model_used))
+  ).length;
+  const preInstrumentation =
+    everything.filter((c) => c.cost_usd == null && c.input_tokens == null).length +
+    (noCostWithTokens.length - unpricedWithTokens);
 
   // ---- 4. What needs attention -------------------------------------------
   const attention: { text: string; href: string; severity: "high" | "medium" }[] = [];
@@ -361,10 +390,11 @@ export default async function AdminOverview() {
 
       {preInstrumentation > 0 && (
         <p className="mt-3 max-w-3xl text-xs leading-relaxed text-muted-foreground">
-          A further {preInstrumentation} answers this week carry no token count at all. They either
-          predate the usage accounting (wired 2026-08-15) or were the static introduction, which runs
-          no model and costs nothing. Not a pricing gap, and separated from the figure above so it
-          does not read like one.
+          A further {preInstrumentation} answers this week carry no cost for a reason nobody needs to
+          act on: they predate the usage accounting (wired 2026-08-15, and the boundary is visible to
+          the minute in the data), or they were the static introduction, which runs no model and
+          costs nothing. Not a pricing gap, and kept apart from the figure above so it cannot read
+          like one.
         </p>
       )}
 

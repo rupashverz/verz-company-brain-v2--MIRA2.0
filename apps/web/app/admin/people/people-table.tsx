@@ -2,6 +2,25 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
+import Link from "next/link";
+import { AlertTriangle, X, Plus } from "lucide-react";
+import { cn } from "@/lib/ui";
+import { Button } from "@/components/ui/button";
+import { Badge } from "@/components/ui/badge";
+import {
+  TableWrap,
+  Table,
+  THead,
+  TBody,
+  TR,
+  TH,
+  TD,
+  SortTH,
+  Pager,
+  Toolbar,
+  Input,
+  Select,
+} from "@/components/ui/table";
 
 /**
  * Rows per page on the People screen.
@@ -34,13 +53,31 @@ interface Employee {
   updated_at: string | null;
 }
 
+type Adjustment = {
+  employee_id: string;
+  capability_key: string;
+  effect: string;
+  channel_key: string | null;
+};
+type EmailRow = { employee_id: string; email: string; is_primary: boolean; source: string };
+type Role = { key: string; name: string };
+type Capability = { key: string; label: string };
+
 /**
  * The editable half of the People screen.
  *
- * A client component only because changing a role needs a select and a POST;
- * everything read stays server-rendered. Kept deliberately plain — a role
- * dropdown and a capability toggle are the two things that get used, and
- * anything else on this row would be in the way of them.
+ * REBUILT ON THE DESIGN SYSTEM, 2026-08-17 (§2.10.5.2). The logic is unchanged
+ * — the filtering, the scoped bulk selection, the capability override model and
+ * every rule they encode were already right. What changed is the chrome, and
+ * one thing that was not chrome:
+ *
+ * BELOW `md` THIS IS NOT A TABLE. Seven columns on a 375px screen is what
+ * §2.1.6 meant by "the listing tables scroll sideways off the edge", and a
+ * horizontal scrollbar is not a fix — it hides the capability toggles, which
+ * are the entire reason somebody opens this page, behind a gesture nobody makes
+ * on a page that already scrolls vertically. Each person becomes a card
+ * instead. The controls are shared components so the two layouts cannot drift
+ * into disagreeing about what a super admin may do.
  */
 export function PeopleTable({
   employees,
@@ -51,10 +88,10 @@ export function PeopleTable({
   resolved,
 }: {
   employees: Employee[];
-  roles: { key: string; name: string }[];
-  capabilities: { key: string; label: string }[];
-  adjustments: { employee_id: string; capability_key: string; effect: string; channel_key: string | null }[];
-  emails: { employee_id: string; email: string; is_primary: boolean; source: string }[];
+  roles: Role[];
+  capabilities: Capability[];
+  adjustments: Adjustment[];
+  emails: EmailRow[];
   resolved: Record<string, string[]>;
 }) {
   const router = useRouter();
@@ -68,38 +105,6 @@ export function PeopleTable({
   const [sortField, setSortField] = useState("name");
   const [sortDir, setSortDir] = useState<"asc" | "desc">("asc");
   const [page, setPage] = useState(1);
-
-  /**
-   * A clickable column heading.
-   *
-   * Clicking the active column flips its direction; clicking a different one
-   * starts ascending and returns to page 1 — page 3 of a different ordering is
-   * a different set of people, and landing there looks like the filter broke.
-   */
-  const SortTh = ({ label, field }: { label: string; field: string }) => (
-    <th style={{ padding: "8px 10px", fontWeight: 500 }}>
-      <button
-        onClick={() => {
-          setSortDir(sortField === field && sortDir === "asc" ? "desc" : "asc");
-          setSortField(field);
-          setPage(1);
-        }}
-        style={{
-          border: "none",
-          background: "none",
-          padding: 0,
-          font: "inherit",
-          cursor: "pointer",
-          color: sortField === field ? "#111" : "#666",
-        }}
-      >
-        {label}
-        <span style={{ color: sortField === field ? "#06c" : "transparent", marginLeft: 3 }}>
-          {sortField === field && sortDir === "desc" ? "↓" : "↑"}
-        </span>
-      </button>
-    </th>
-  );
 
   const adjustmentFor = (employeeId: string, capabilityKey: string) =>
     adjustments.find((a) => a.employee_id === employeeId && a.capability_key === capabilityKey);
@@ -165,6 +170,17 @@ export function PeopleTable({
   const selectedVisible = visibleIds.filter((id) => selected.has(id));
   const allVisibleSelected = visibleIds.length > 0 && selectedVisible.length === visibleIds.length;
 
+  /**
+   * Clicking the active column flips its direction; clicking a different one
+   * starts ascending and returns to page 1 — page 3 of a different ordering is
+   * a different set of people, and landing there looks like the filter broke.
+   */
+  function onSort(field: string) {
+    setSortDir(sortField === field && sortDir === "asc" ? "desc" : "asc");
+    setSortField(field);
+    setPage(1);
+  }
+
   function toggleAll() {
     const next = new Set(selected);
     if (allVisibleSelected) visibleIds.forEach((id) => next.delete(id));
@@ -209,26 +225,42 @@ export function PeopleTable({
     }
   }
 
-  const cell: React.CSSProperties = { padding: "10px 10px", borderTop: "1px solid #eee", fontSize: 13, verticalAlign: "top" };
+  const act = (employee: Employee) => ({
+    busy: busy === employee.id,
+    send: (body: Record<string, unknown>) => send({ ...body, employeeId: employee.id }, employee.id),
+  });
 
   return (
     <>
       {error && (
-        <div style={{ color: "#b00", fontSize: 13, margin: "12px 0" }}>{error}</div>
+        <div
+          role="alert"
+          className="mt-4 flex items-start gap-2 rounded-lg border border-danger/30 bg-danger-muted px-3 py-2 text-[13px] text-danger"
+        >
+          <AlertTriangle className="mt-0.5 size-4 shrink-0" />
+          <span>{error}</span>
+        </div>
       )}
 
       {/* ---- Toolbar ---- */}
-      <div style={{ display: "flex", gap: 8, alignItems: "center", marginTop: 20, flexWrap: "wrap" }}>
-        <input
+      <Toolbar className="mt-5">
+        <Input
           value={query}
-          onChange={(ev) => setQuery(ev.target.value)}
+          onChange={(ev) => {
+            setQuery(ev.target.value);
+            setPage(1);
+          }}
           placeholder="Search name or email…"
-          style={{ fontSize: 13, padding: "6px 10px", border: "1px solid #ddd", borderRadius: 4, width: 240 }}
+          aria-label="Search people by name or email"
+          className="w-56"
         />
-        <select
+        <Select
           value={roleFilter}
-          onChange={(ev) => setRoleFilter(ev.target.value)}
-          style={{ fontSize: 13, padding: "6px" }}
+          onChange={(ev) => {
+            setRoleFilter(ev.target.value);
+            setPage(1);
+          }}
+          aria-label="Filter by role"
         >
           <option value="">All roles</option>
           {roles.map((r) => (
@@ -236,348 +268,474 @@ export function PeopleTable({
               {r.name} ({employees.filter((e) => e.role_key === r.key).length})
             </option>
           ))}
-        </select>
-        <select
+        </Select>
+        <Select
           value={statusFilter}
-          onChange={(ev) => setStatusFilter(ev.target.value)}
-          style={{ fontSize: 13, padding: "6px" }}
+          onChange={(ev) => {
+            setStatusFilter(ev.target.value);
+            setPage(1);
+          }}
+          aria-label="Filter by status"
         >
           <option value="">Any status</option>
           <option value="active">Active</option>
           <option value="inactive">Inactive</option>
           <option value="no_lark">Not linked to Lark</option>
           <option value="no_email">No email address</option>
-        </select>
-        <span style={{ fontSize: 12, color: "#888" }}>
+        </Select>
+        <span className="text-xs text-muted-foreground tabular">
           {matching.length} of {employees.length}
         </span>
         {(q || roleFilter || statusFilter) && (
-          <button
+          <Button
+            variant="link"
+            size="sm"
             onClick={() => {
               setQuery("");
               setRoleFilter("");
               setStatusFilter("");
             }}
-            style={{ border: "none", background: "none", color: "#06c", cursor: "pointer", fontSize: 12 }}
           >
             clear
-          </button>
+          </Button>
         )}
-      </div>
+      </Toolbar>
 
       {/* ---- Bulk bar, only when something is selected ---- */}
       {selectedVisible.length > 0 && (
-        <div
-          style={{
-            display: "flex",
-            gap: 8,
-            alignItems: "center",
-            marginTop: 12,
-            padding: "10px 14px",
-            background: "#f4f8ff",
-            border: "1px solid #d6e4ff",
-            borderRadius: 6,
-            fontSize: 13,
-          }}
-        >
+        <div className="mt-3 flex flex-wrap items-center gap-2 rounded-lg border border-brand/25 bg-brand-muted px-3 py-2 text-[13px]">
           <strong>{selectedVisible.length} selected</strong>
-          <span style={{ color: "#666" }}>· set role to</span>
-          <select value={bulkRole} onChange={(ev) => setBulkRole(ev.target.value)} style={{ fontSize: 13, padding: "4px 6px" }}>
+          <span className="text-muted-foreground">set role to</span>
+          <Select value={bulkRole} onChange={(ev) => setBulkRole(ev.target.value)} aria-label="Role to apply in bulk">
             <option value="">choose…</option>
             {roles.map((r) => (
               <option key={r.key} value={r.key}>
                 {r.name}
               </option>
             ))}
-          </select>
-          <button
-            disabled={!bulkRole || busy === "bulk"}
-            onClick={applyBulkRole}
-            style={{
-              fontSize: 13,
-              padding: "5px 14px",
-              borderRadius: 4,
-              border: "none",
-              background: bulkRole ? "#111" : "#ccc",
-              color: "#fff",
-              cursor: bulkRole ? "pointer" : "default",
-            }}
-          >
+          </Select>
+          <Button size="sm" disabled={!bulkRole || busy === "bulk"} onClick={applyBulkRole}>
             {busy === "bulk" ? "Applying…" : "Apply"}
-          </button>
-          <button
-            onClick={() => setSelected(new Set())}
-            style={{ border: "none", background: "none", color: "#888", cursor: "pointer", fontSize: 12 }}
-          >
+          </Button>
+          <Button size="sm" variant="ghost" onClick={() => setSelected(new Set())}>
             cancel
-          </button>
-          <span style={{ color: "#888", fontSize: 12, marginLeft: "auto" }}>
+          </Button>
+          <span className="ml-auto text-xs text-muted-foreground">
             Super admins are skipped. Per-person grants and denies are left alone.
           </span>
         </div>
       )}
 
-      <table style={{ borderCollapse: "collapse", marginTop: 16, width: "100%", fontSize: 13 }}>
-        <thead>
-          <tr style={{ textAlign: "left", color: "#666", fontSize: 12 }}>
-            <th style={{ padding: "8px 8px 8px 0", width: 24 }}>
-              <input
-                type="checkbox"
-                checked={allVisibleSelected}
-                onChange={toggleAll}
-                title="Select everyone currently shown"
-              />
-            </th>
-            {/* Clickable headings. Kept as component state on this page rather
-                than in the URL like the other lists, because everything else
-                here — the search box, the role and status filters, the bulk
-                selection — is already component state, and half a page reading
-                from the URL while the other half does not is worse than either
-                on its own. The trade is that a sorted view is not a link here.
-                Worth revisiting if this page is ever rebuilt. */}
-            <SortTh label="Person" field="name" />
-            <SortTh label="Role" field="role" />
-            <SortTh label="Status" field="status" />
-            <th style={{ padding: "8px 10px" }}>Resolved capabilities</th>
-            <SortTh label="Used" field="used" />
-            <SortTh label="Added" field="created" />
-          </tr>
-        </thead>
-        <tbody>
-          {!visible.length && (
+      {/* ---- md and up: the table ---- */}
+      <TableWrap className="mt-4 hidden md:block">
+        <Table>
+          <THead>
             <tr>
-              <td colSpan={5} style={{ padding: "20px 0", color: "#999" }}>
-                Nobody matches that.
-              </td>
-            </tr>
-          )}
-          {visible.map((e) => (
-            <tr key={e.id} style={selected.has(e.id) ? { background: "#f8fbff" } : undefined}>
-              <td style={{ ...cell, paddingLeft: 0 }}>
+              <TH className="w-8">
                 <input
                   type="checkbox"
-                  checked={selected.has(e.id)}
-                  onChange={() => toggleOne(e.id)}
-                  disabled={e.is_super_admin}
-                  title={e.is_super_admin ? "A super admin's role cannot be changed in bulk" : ""}
+                  checked={allVisibleSelected}
+                  onChange={toggleAll}
+                  aria-label="Select everyone currently shown"
                 />
-              </td>
-              <td style={{ ...cell, paddingLeft: 0 }}>
-                <strong>{e.full_name}</strong>
-                {e.is_super_admin && (
-                  <span style={{ marginLeft: 6, fontSize: 11, color: "#0a7" }}>super admin</span>
-                )}
-                {!e.active && <span style={{ marginLeft: 6, fontSize: 11, color: "#b00" }}>inactive</span>}
-                <EmailList
-                  employeeId={e.id}
-                  emails={emails.filter((m) => m.employee_id === e.id)}
-                  busy={busy === e.id}
-                  onChange={(action, email) => send({ action, employeeId: e.id, email }, e.id)}
-                />
-                {!e.lark_open_id && (
-                  <div style={{ color: "#c80", fontSize: 11 }} title="MIRA identifies people by open_id; without one this person cannot be recognised in Lark">
-                    not linked to Lark
-                  </div>
-                )}
-              </td>
-
-              <td style={cell}>
-                {/* A SUPER ADMIN HAS NO ROLE DROPDOWN AT ALL.
-                    Rupash, 2026-08-16: "No need of role dropdown as it should be
-                    non-editable." A disabled control still invites the click and
-                    then refuses it; showing what is true instead is the honest
-                    version. Also refused by the API and by a database trigger
-                    (0055), because the control not being on screen is not a
-                    security boundary. */}
-                {e.is_super_admin ? (
-                  <span
-                    style={{ fontSize: 12, color: "#666" }}
-                    title="A super admin holds every capability and their role cannot be changed. Remove the super-admin flag first, deliberately, if that is really what you mean."
-                  >
-                    Super Admin <span style={{ color: "#aaa" }}>· fixed</span>
-                  </span>
-                ) : (
-                  <select
-                    value={e.role_key ?? ""}
-                    disabled={busy === e.id}
-                    onChange={(ev) => send({ action: "set_role", employeeId: e.id, roleKey: ev.target.value }, e.id)}
-                    style={{ fontSize: 13, padding: "3px 6px" }}
-                  >
-                    <option value="">— none —</option>
-                    {roles.map((r) => (
-                      <option key={r.key} value={r.key}>
-                        {r.name}
-                      </option>
-                    ))}
-                  </select>
-                )}
-              </td>
-
-              {/* Active / inactive, with what it actually means spelled out.
-                  "Inactive" and "Suspended" both refuse everything and are not
-                  the same thing: inactive means not here (the resolver never
-                  finds them, MIRA says "you're not on the staff list"),
-                  suspended means here but not allowed. Saying so on the control
-                  is cheaper than explaining it every time somebody asks. */}
-              <td style={{ ...cell, whiteSpace: "nowrap" }}>
-                <button
-                  disabled={busy === e.id || e.is_super_admin}
-                  onClick={() => {
-                    const note = e.active
-                      ? window.prompt(
-                          `Deactivate ${e.full_name}?\n\nThey become invisible to MIRA — it will tell them they are not on the Verz staff list. To keep them visible but blocked, set the Suspended role instead.\n\nWhy? (optional, but it is the only thing that answers "why is this person off" later)`
-                        )
-                      : "";
-                    if (e.active && note === null) return; // cancelled
-                    send({ action: "set_active", employeeId: e.id, active: !e.active, note }, e.id);
-                  }}
-                  title={
-                    e.is_super_admin
-                      ? "A super admin cannot be deactivated — that is what stops everyone being locked out."
-                      : e.active
-                        ? "Deactivate. The nightly Lark sync will stop managing this person."
-                        : "Activate."
-                  }
-                  style={{
-                    fontSize: 11,
-                    padding: "2px 10px",
-                    borderRadius: 12,
-                    cursor: e.is_super_admin ? "default" : "pointer",
-                    border: "1px solid " + (e.active ? "#cbe9d8" : "#f0cfcf"),
-                    background: e.active ? "#f2fbf6" : "#fdf2f2",
-                    color: e.active ? "#065" : "#b00",
-                  }}
-                >
-                  {e.active ? "Active" : "Inactive"}
-                </button>
-                {e.active_locked && (
-                  <div style={{ fontSize: 10, color: "#c80", marginTop: 3 }} title={e.active_note ?? ""}>
-                    set by hand
-                    {" · "}
-                    <button
-                      onClick={() => send({ action: "unlock_active", employeeId: e.id }, e.id)}
-                      style={{ border: "none", background: "none", color: "#06c", cursor: "pointer", fontSize: 10, padding: 0 }}
-                      title="Hand this person back to the nightly Lark sync."
-                    >
-                      hand back to sync
-                    </button>
-                  </div>
-                )}
-              </td>
-
-              <td style={cell}>
-                <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
-                  {capabilities.map((c) => {
-                    const on = (resolved[e.id] ?? []).includes(c.key);
-                    const adj = adjustmentFor(e.id, c.key);
-                    return (
-                      <button
-                        key={c.key}
-                        disabled={busy === e.id || e.is_super_admin}
-                        title={
-                          e.is_super_admin
-                            ? "A super admin always holds everything — that is what stops the console being locked."
-                            : adj
-                              ? `Per-person ${adj.effect} — click to clear and fall back to the role`
-                              : on
-                                ? "From the role — click to deny for this person only"
-                                : "Not in the role — click to grant for this person only"
-                        }
-                        onClick={() =>
-                          send(
-                            {
-                              action: adj ? "clear_adjustment" : on ? "deny" : "grant",
-                              employeeId: e.id,
-                              capabilityKey: c.key,
-                            },
-                            e.id
-                          )
-                        }
-                        style={{
-                          fontSize: 11,
-                          padding: "2px 8px",
-                          borderRadius: 12,
-                          cursor: e.is_super_admin ? "default" : "pointer",
-                          border: adj ? "1px solid #c80" : "1px solid #ddd",
-                          background: on ? "#e9f7f1" : "#fafafa",
-                          color: on ? "#065" : "#999",
-                        }}
-                      >
-                        {c.label}
-                        {adj && <span style={{ color: "#c80" }}> ·{adj.effect === "deny" ? "−" : "+"}</span>}
-                      </button>
-                    );
-                  })}
-                </div>
-              </td>
-
-              <td style={{ ...cell, whiteSpace: "nowrap", color: "#666" }}>
-                {e.question_count > 0 ? (
-                  <>
-                    {e.question_count}
-                    <div style={{ fontSize: 11, color: "#999" }}>
-                      {e.last_seen_at?.slice(0, 10) ?? ""}
-                    </div>
-                  </>
-                ) : (
-                  <span style={{ color: "#bbb" }}>never</span>
-                )}
-              </td>
-
-              {/* When this person appeared, and when their record last changed.
-                  Rupash: "all listing pages should have info like when added,
-                  when modified." Most of these arrived in one afternoon from
-                  the Lark sync, so "added" is mostly the same date — the useful
-                  one is "changed", which is how you spot a record somebody
-                  touched by hand. */}
-              <td style={{ ...cell, whiteSpace: "nowrap", color: "#888", fontSize: 11 }}>
-                <a
-                  href={`/admin/platform/history?table=employees&id=${e.id}`}
-                  style={{ color: "#06c", textDecoration: "none" }}
-                  title="Everything that has ever happened to this record"
-                >
-                  {e.created_at?.slice(0, 10) ?? "history"}
-                </a>
-                {e.updated_at && e.updated_at.slice(0, 10) !== e.created_at?.slice(0, 10) && (
-                  <div title={`Record last changed ${e.updated_at.slice(0, 16).replace("T", " ")}`}>
-                    changed {e.updated_at.slice(0, 10)}
-                  </div>
-                )}
-              </td>
+              </TH>
+              <SortTH label="Person" field="name" active={sortField === "name"} direction={sortDir} onSort={onSort} />
+              <SortTH label="Role" field="role" active={sortField === "role"} direction={sortDir} onSort={onSort} />
+              <SortTH label="Status" field="status" active={sortField === "status"} direction={sortDir} onSort={onSort} />
+              <TH>Resolved capabilities</TH>
+              <SortTH label="Used" field="used" active={sortField === "used"} direction={sortDir} onSort={onSort} />
+              <SortTH label="Added" field="created" active={sortField === "created"} direction={sortDir} onSort={onSort} />
             </tr>
-          ))}
-        </tbody>
-      </table>
+          </THead>
+          <TBody>
+            {!visible.length && (
+              <tr>
+                <TD colSpan={7} className="py-8 text-center text-muted-foreground">
+                  Nobody matches that.
+                </TD>
+              </tr>
+            )}
+            {visible.map((e) => (
+              <TR key={e.id} selected={selected.has(e.id)}>
+                <TD>
+                  <input
+                    type="checkbox"
+                    checked={selected.has(e.id)}
+                    onChange={() => toggleOne(e.id)}
+                    disabled={e.is_super_admin}
+                    aria-label={`Select ${e.full_name}`}
+                    title={e.is_super_admin ? "A super admin's role cannot be changed in bulk" : ""}
+                  />
+                </TD>
+                <TD>
+                  <PersonIdentity
+                    employee={e}
+                    emails={emails.filter((m) => m.employee_id === e.id)}
+                    {...act(e)}
+                  />
+                </TD>
+                <TD>
+                  <RoleControl employee={e} roles={roles} {...act(e)} />
+                </TD>
+                <TD className="whitespace-nowrap">
+                  <ActiveControl employee={e} {...act(e)} />
+                </TD>
+                <TD>
+                  <CapabilityToggles
+                    employee={e}
+                    capabilities={capabilities}
+                    resolved={resolved[e.id] ?? []}
+                    adjustmentFor={adjustmentFor}
+                    {...act(e)}
+                  />
+                </TD>
+                <TD className="whitespace-nowrap text-muted-foreground">
+                  <Usage employee={e} />
+                </TD>
+                <TD className="whitespace-nowrap text-xs text-muted-foreground">
+                  <History employee={e} />
+                </TD>
+              </TR>
+            ))}
+          </TBody>
+        </Table>
+      </TableWrap>
 
-      {pages > 1 && (
-        <div style={{ display: "flex", gap: 12, alignItems: "center", marginTop: 14, fontSize: 13 }}>
-          <button
-            disabled={safePage <= 1}
-            onClick={() => setPage(safePage - 1)}
-            style={{ border: "none", background: "none", color: safePage <= 1 ? "#ccc" : "#06c", cursor: safePage <= 1 ? "default" : "pointer", fontSize: 13, padding: 0 }}
+      {/* ---- below md: one card per person ---- */}
+      <div className="mt-4 flex flex-col gap-2 md:hidden">
+        {!visible.length && (
+          <p className="py-8 text-center text-sm text-muted-foreground">Nobody matches that.</p>
+        )}
+        {visible.map((e) => (
+          <div
+            key={e.id}
+            className={cn(
+              "rounded-lg border bg-card p-3",
+              selected.has(e.id) && "border-brand/40 bg-brand-muted/40"
+            )}
           >
-            ← previous
-          </button>
-          <span style={{ color: "#666" }}>
-            {(safePage - 1) * PER_PAGE + 1}–{Math.min(safePage * PER_PAGE, sorted.length)} of {sorted.length}
-          </span>
-          <button
-            disabled={safePage >= pages}
-            onClick={() => setPage(safePage + 1)}
-            style={{ border: "none", background: "none", color: safePage >= pages ? "#ccc" : "#06c", cursor: safePage >= pages ? "default" : "pointer", fontSize: 13, padding: 0 }}
-          >
-            next →
-          </button>
-          <span style={{ color: "#bbb", fontSize: 12 }}>page {safePage} of {pages}</span>
-        </div>
-      )}
+            <div className="flex items-start gap-2">
+              <input
+                type="checkbox"
+                className="mt-1"
+                checked={selected.has(e.id)}
+                onChange={() => toggleOne(e.id)}
+                disabled={e.is_super_admin}
+                aria-label={`Select ${e.full_name}`}
+              />
+              <div className="min-w-0 flex-1">
+                <PersonIdentity
+                  employee={e}
+                  emails={emails.filter((m) => m.employee_id === e.id)}
+                  {...act(e)}
+                />
+              </div>
+              <ActiveControl employee={e} {...act(e)} />
+            </div>
+
+            <div className="mt-3 flex flex-wrap items-center gap-2 border-t pt-3">
+              <RoleControl employee={e} roles={roles} {...act(e)} />
+              <span className="ml-auto text-xs text-muted-foreground">
+                <Usage employee={e} />
+              </span>
+            </div>
+
+            <div className="mt-3">
+              <CapabilityToggles
+                employee={e}
+                capabilities={capabilities}
+                resolved={resolved[e.id] ?? []}
+                adjustmentFor={adjustmentFor}
+                {...act(e)}
+              />
+            </div>
+
+            <div className="mt-2 text-xs text-muted-foreground">
+              <History employee={e} />
+            </div>
+          </div>
+        ))}
+      </div>
+
+      <Pager page={safePage} pages={pages} total={sorted.length} perPage={PER_PAGE} onPage={setPage} />
 
       <AddPerson roles={roles} busy={busy === "new"} onAdd={(p) => send({ action: "add_person", ...p }, "new")} />
 
-      <p style={{ marginTop: 18, fontSize: 12, color: "#888", maxWidth: 760, lineHeight: 1.6 }}>
+      <p className="mt-5 max-w-3xl text-xs leading-relaxed text-muted-foreground">
         Click a capability to override it for one person. An orange outline means an override is in
         force — click again to clear it and fall back to whatever the role says.
       </p>
+    </>
+  );
+}
+
+/* ------------------------------------------------------------------------- */
+/* Shared controls. Written once so the table and the card layout cannot come  */
+/* to disagree about what a super admin may do.                                */
+/* ------------------------------------------------------------------------- */
+
+function PersonIdentity({
+  employee: e,
+  emails,
+  busy,
+  send,
+}: {
+  employee: Employee;
+  emails: EmailRow[];
+  busy: boolean;
+  send: (body: Record<string, unknown>) => void;
+}) {
+  return (
+    <div className="min-w-0">
+      <div className="flex flex-wrap items-center gap-1.5">
+        <span className="font-medium">{e.full_name}</span>
+        {e.is_super_admin && (
+          <Badge tone="success" dot={false}>
+            super admin
+          </Badge>
+        )}
+        {!e.active && (
+          <Badge tone="danger" dot={false}>
+            inactive
+          </Badge>
+        )}
+      </div>
+      <EmailList
+        emails={emails}
+        busy={busy}
+        onChange={(action, email) => send({ action, email })}
+      />
+      {!e.lark_open_id && (
+        <div
+          className="mt-0.5 text-[11px] text-warning-foreground"
+          title="MIRA identifies people by open_id; without one this person cannot be recognised in Lark"
+        >
+          not linked to Lark
+        </div>
+      )}
+    </div>
+  );
+}
+
+/**
+ * A SUPER ADMIN HAS NO ROLE DROPDOWN AT ALL.
+ *
+ * Rupash, 2026-08-16: "No need of role dropdown as it should be non-editable."
+ * A disabled control still invites the click and then refuses it; showing what
+ * is true instead is the honest version. Also refused by the API and by a
+ * database trigger (0055), because the control not being on screen is not a
+ * security boundary.
+ */
+function RoleControl({
+  employee: e,
+  roles,
+  busy,
+  send,
+}: {
+  employee: Employee;
+  roles: Role[];
+  busy: boolean;
+  send: (body: Record<string, unknown>) => void;
+}) {
+  if (e.is_super_admin) {
+    return (
+      <span
+        className="text-xs text-muted-foreground"
+        title="A super admin holds every capability and their role cannot be changed. Remove the super-admin flag first, deliberately, if that is really what you mean."
+      >
+        Super Admin <span className="text-muted-foreground/60">· fixed</span>
+      </span>
+    );
+  }
+  return (
+    <Select
+      value={e.role_key ?? ""}
+      disabled={busy}
+      aria-label={`Role for ${e.full_name}`}
+      onChange={(ev) => send({ action: "set_role", roleKey: ev.target.value })}
+    >
+      <option value="">— none —</option>
+      {roles.map((r) => (
+        <option key={r.key} value={r.key}>
+          {r.name}
+        </option>
+      ))}
+    </Select>
+  );
+}
+
+/**
+ * Active / inactive, with what it actually means spelled out.
+ *
+ * "Inactive" and "Suspended" both refuse everything and are not the same thing:
+ * inactive means not here (the resolver never finds them, MIRA says "you're not
+ * on the staff list"), suspended means here but not allowed. Saying so on the
+ * control is cheaper than explaining it every time somebody asks.
+ *
+ * STILL A `window.prompt`, and it should not be. Replacing it with a real
+ * dialog that states the blast radius is §2.10.5.4, and doing it here alone
+ * would leave the same call in Roles and Knowledge looking deliberate.
+ */
+function ActiveControl({
+  employee: e,
+  busy,
+  send,
+}: {
+  employee: Employee;
+  busy: boolean;
+  send: (body: Record<string, unknown>) => void;
+}) {
+  return (
+    <div>
+      <button
+        type="button"
+        disabled={busy || e.is_super_admin}
+        onClick={() => {
+          const note = e.active
+            ? window.prompt(
+                `Deactivate ${e.full_name}?\n\nThey become invisible to MIRA — it will tell them they are not on the Verz staff list. To keep them visible but blocked, set the Suspended role instead.\n\nWhy? (optional, but it is the only thing that answers "why is this person off" later)`
+              )
+            : "";
+          if (e.active && note === null) return; // cancelled
+          send({ action: "set_active", active: !e.active, note });
+        }}
+        title={
+          e.is_super_admin
+            ? "A super admin cannot be deactivated — that is what stops everyone being locked out."
+            : e.active
+              ? "Deactivate. The nightly Lark sync will stop managing this person."
+              : "Activate."
+        }
+        className={cn(
+          "inline-flex items-center gap-1.5 rounded-full border px-2 py-0.5 text-xs font-medium transition-colors",
+          e.active
+            ? "border-success/25 bg-success-muted text-success"
+            : "border-danger/25 bg-danger-muted text-danger",
+          e.is_super_admin ? "cursor-default" : "hover:opacity-80"
+        )}
+      >
+        <span
+          aria-hidden
+          className={cn("size-1.5 rounded-full", e.active ? "bg-success" : "bg-danger")}
+        />
+        {e.active ? "Active" : "Inactive"}
+      </button>
+      {e.active_locked && (
+        <div className="mt-1 text-[10px] text-warning-foreground" title={e.active_note ?? ""}>
+          set by hand ·{" "}
+          <button
+            type="button"
+            onClick={() => send({ action: "unlock_active" })}
+            className="text-brand hover:underline"
+            title="Hand this person back to the nightly Lark sync."
+          >
+            hand back to sync
+          </button>
+        </div>
+      )}
+    </div>
+  );
+}
+
+function CapabilityToggles({
+  employee: e,
+  capabilities,
+  resolved,
+  adjustmentFor,
+  busy,
+  send,
+}: {
+  employee: Employee;
+  capabilities: Capability[];
+  resolved: string[];
+  adjustmentFor: (employeeId: string, capabilityKey: string) => Adjustment | undefined;
+  busy: boolean;
+  send: (body: Record<string, unknown>) => void;
+}) {
+  return (
+    <div className="flex flex-wrap gap-1.5">
+      {capabilities.map((c) => {
+        const on = resolved.includes(c.key);
+        const adj = adjustmentFor(e.id, c.key);
+        return (
+          <button
+            key={c.key}
+            type="button"
+            disabled={busy || e.is_super_admin}
+            aria-pressed={on}
+            title={
+              e.is_super_admin
+                ? "A super admin always holds everything — that is what stops the console being locked."
+                : adj
+                  ? `Per-person ${adj.effect} — click to clear and fall back to the role`
+                  : on
+                    ? "From the role — click to deny for this person only"
+                    : "Not in the role — click to grant for this person only"
+            }
+            onClick={() =>
+              send({
+                action: adj ? "clear_adjustment" : on ? "deny" : "grant",
+                capabilityKey: c.key,
+              })
+            }
+            className={cn(
+              "rounded-full border px-2 py-0.5 text-[11px] transition-colors",
+              on
+                ? "border-success/25 bg-success-muted text-success"
+                : "border-border bg-muted text-muted-foreground",
+              // The override outline has to beat both states above, because
+              // "this was set for this person" is the thing you are scanning
+              // for, not whether it happens to be on.
+              adj && "border-warning ring-1 ring-warning/40",
+              e.is_super_admin ? "cursor-default opacity-70" : "hover:opacity-80"
+            )}
+          >
+            {c.label}
+            {adj && (
+              <span className="ml-0.5 font-medium text-warning-foreground">
+                {adj.effect === "deny" ? "−" : "+"}
+              </span>
+            )}
+          </button>
+        );
+      })}
+    </div>
+  );
+}
+
+function Usage({ employee: e }: { employee: Employee }) {
+  if (!e.question_count) return <span className="text-muted-foreground/60">never</span>;
+  return (
+    <>
+      <span className="tabular">{e.question_count}</span>
+      <div className="text-[11px] text-muted-foreground/70">{e.last_seen_at?.slice(0, 10) ?? ""}</div>
+    </>
+  );
+}
+
+/**
+ * When this person appeared, and when their record last changed.
+ *
+ * Rupash: "all listing pages should have info like when added, when modified."
+ * Most of these arrived in one afternoon from the Lark sync, so "added" is
+ * mostly the same date — the useful one is "changed", which is how you spot a
+ * record somebody touched by hand.
+ */
+function History({ employee: e }: { employee: Employee }) {
+  return (
+    <>
+      <Link
+        href={`/admin/platform/history?table=employees&id=${e.id}`}
+        className="text-brand hover:underline"
+        title="Everything that has ever happened to this record"
+      >
+        {e.created_at?.slice(0, 10) ?? "history"}
+      </Link>
+      {e.updated_at && e.updated_at.slice(0, 10) !== e.created_at?.slice(0, 10) && (
+        <div title={`Record last changed ${e.updated_at.slice(0, 16).replace("T", " ")}`}>
+          changed {e.updated_at.slice(0, 10)}
+        </div>
+      )}
     </>
   );
 }
@@ -595,12 +753,10 @@ export function PeopleTable({
  * still sees and will never re-add one added by hand.
  */
 function EmailList({
-  employeeId,
   emails,
   busy,
   onChange,
 }: {
-  employeeId: string;
   emails: { email: string; is_primary: boolean; source: string }[];
   busy: boolean;
   onChange: (action: "add_email" | "remove_email", email: string) => void;
@@ -609,24 +765,26 @@ function EmailList({
   const [value, setValue] = useState("");
 
   return (
-    <div style={{ fontSize: 11, color: "#888", marginTop: 2 }}>
-      {emails.length === 0 && <div style={{ color: "#c80" }}>no email</div>}
+    <div className="mt-0.5 text-[11px] text-muted-foreground">
+      {emails.length === 0 && <div className="text-warning-foreground">no email</div>}
       {emails.map((m) => (
-        <div key={m.email} style={{ display: "flex", alignItems: "center", gap: 4 }}>
-          <span style={{ color: m.is_primary ? "#555" : "#999" }}>{m.email}</span>
+        <div key={m.email} className="flex items-center gap-1">
+          <span className={m.is_primary ? "text-foreground/80" : ""}>{m.email}</span>
           {m.source === "lark" && (
-            <span style={{ color: "#bbb" }} title="From the Lark directory — a sync will keep it">
+            <span className="text-muted-foreground/60" title="From the Lark directory — a sync will keep it">
               ·lark
             </span>
           )}
           {emails.length > 1 && (
             <button
+              type="button"
               disabled={busy}
               onClick={() => onChange("remove_email", m.email)}
+              aria-label={`Remove ${m.email}`}
               title="Remove this address"
-              style={{ border: "none", background: "none", color: "#c88", cursor: "pointer", padding: 0, fontSize: 11 }}
+              className="text-danger/70 hover:text-danger"
             >
-              ×
+              <X className="size-3" />
             </button>
           )}
         </div>
@@ -640,25 +798,27 @@ function EmailList({
             setValue("");
             setAdding(false);
           }}
-          style={{ marginTop: 3 }}
+          className="mt-1"
         >
-          <input
+          <Input
             autoFocus
             value={value}
             onChange={(ev) => setValue(ev.target.value)}
             onBlur={() => !value && setAdding(false)}
             placeholder="another@verzdesign.com"
-            style={{ fontSize: 11, padding: "2px 4px", width: 175 }}
+            aria-label="Additional email address"
+            className="h-7 w-48 text-[11px]"
           />
         </form>
       ) : (
         <button
+          type="button"
           disabled={busy}
           onClick={() => setAdding(true)}
-          title={`Add another address for this person — any of them will sign in as ${employeeId ? "them" : "them"}`}
-          style={{ border: "none", background: "none", color: "#48a", cursor: "pointer", padding: 0, fontSize: 11, marginTop: 2 }}
+          title="Add another address for this person — any of them will sign them in"
+          className="mt-1 inline-flex items-center gap-0.5 text-brand hover:underline"
         >
-          + email
+          <Plus className="size-3" /> email
         </button>
       )}
     </div>
@@ -683,7 +843,7 @@ function AddPerson({
   busy,
   onAdd,
 }: {
-  roles: { key: string; name: string }[];
+  roles: Role[];
   busy: boolean;
   onAdd: (p: { fullName: string; email: string; larkOpenId: string; roleKey: string }) => void;
 }) {
@@ -695,71 +855,70 @@ function AddPerson({
 
   if (!open) {
     return (
-      <button
-        onClick={() => setOpen(true)}
-        style={{
-          marginTop: 18,
-          border: "1px solid #ddd",
-          background: "#fafafa",
-          borderRadius: 6,
-          padding: "6px 14px",
-          fontSize: 13,
-          cursor: "pointer",
-        }}
-      >
-        + Add person
-      </button>
+      <Button variant="outline" size="sm" className="mt-5" onClick={() => setOpen(true)}>
+        <Plus className="size-4" /> Add person
+      </Button>
     );
   }
 
-  const field: React.CSSProperties = { fontSize: 13, padding: "5px 8px", border: "1px solid #ddd", borderRadius: 4 };
-
   return (
     <form
-      onSubmit={(e) => {
-        e.preventDefault();
+      onSubmit={(ev) => {
+        ev.preventDefault();
         if (!fullName.trim()) return;
         onAdd({ fullName, email, larkOpenId, roleKey });
         setFullName("");
         setEmail("");
         setLarkOpenId("");
+        setRoleKey("");
         setOpen(false);
       }}
-      style={{
-        marginTop: 18,
-        padding: 14,
-        border: "1px solid #e5e5e5",
-        borderRadius: 6,
-        display: "flex",
-        gap: 8,
-        flexWrap: "wrap",
-        alignItems: "center",
-        background: "#fcfcfc",
-      }}
+      className="mt-5 rounded-lg border bg-card p-3"
     >
-      <input autoFocus value={fullName} onChange={(e) => setFullName(e.target.value)} placeholder="Full name" style={{ ...field, width: 170 }} />
-      <input value={email} onChange={(e) => setEmail(e.target.value)} placeholder="email@verzdesign.com" style={{ ...field, width: 210 }} />
-      <input
-        value={larkOpenId}
-        onChange={(e) => setLarkOpenId(e.target.value)}
-        placeholder="Lark open_id (optional)"
-        title="Only needed for MIRA in Lark, and it fills itself in the first time they message MIRA. Leave blank if you don't know it."
-        style={{ ...field, width: 190 }}
-      />
-      <select value={roleKey} onChange={(e) => setRoleKey(e.target.value)} style={field}>
-        <option value="">— default role —</option>
-        {roles.map((r) => (
-          <option key={r.key} value={r.key}>
-            {r.name}
-          </option>
-        ))}
-      </select>
-      <button type="submit" disabled={busy || !fullName.trim()} style={{ ...field, cursor: "pointer", background: "#111", color: "#fff", border: "none", padding: "6px 14px" }}>
-        Add
-      </button>
-      <button type="button" onClick={() => setOpen(false)} style={{ border: "none", background: "none", color: "#888", cursor: "pointer", fontSize: 13 }}>
-        Cancel
-      </button>
+      <div className="flex flex-wrap items-center gap-2">
+        <Input
+          required
+          autoFocus
+          value={fullName}
+          onChange={(ev) => setFullName(ev.target.value)}
+          placeholder="Full name"
+          aria-label="Full name"
+          className="w-44"
+        />
+        <Input
+          type="email"
+          value={email}
+          onChange={(ev) => setEmail(ev.target.value)}
+          placeholder="name@verzdesign.com"
+          aria-label="Email address"
+          className="w-56"
+        />
+        <Input
+          value={larkOpenId}
+          onChange={(ev) => setLarkOpenId(ev.target.value)}
+          placeholder="Lark open_id (optional)"
+          aria-label="Lark open id"
+          className="w-52"
+        />
+        <Select value={roleKey} onChange={(ev) => setRoleKey(ev.target.value)} aria-label="Role">
+          <option value="">— no role —</option>
+          {roles.map((r) => (
+            <option key={r.key} value={r.key}>
+              {r.name}
+            </option>
+          ))}
+        </Select>
+        <Button size="sm" type="submit" disabled={busy || !fullName.trim()}>
+          {busy ? "Adding…" : "Add"}
+        </Button>
+        <Button size="sm" type="button" variant="ghost" onClick={() => setOpen(false)}>
+          Cancel
+        </Button>
+      </div>
+      <p className="mt-2 text-xs text-muted-foreground">
+        The Lark id is optional. It arrives by itself the first time that person messages MIRA, and
+        is only needed for Lark — MIRA-Web matches on email.
+      </p>
     </form>
   );
 }
