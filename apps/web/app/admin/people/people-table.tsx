@@ -7,6 +7,7 @@ import { AlertTriangle, X, Plus } from "lucide-react";
 import { cn } from "@/lib/ui";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
+import { Panel } from "@/components/ui/panel";
 import {
   TableWrap,
   Table,
@@ -230,20 +231,10 @@ export function PeopleTable({
     send: (body: Record<string, unknown>) => send({ ...body, employeeId: employee.id }, employee.id),
   });
 
-  return (
-    <>
-      {error && (
-        <div
-          role="alert"
-          className="mt-4 flex items-start gap-2 rounded-lg border border-danger/30 bg-danger-muted px-3 py-2 text-[13px] text-danger"
-        >
-          <AlertTriangle className="mt-0.5 size-4 shrink-0" />
-          <span>{error}</span>
-        </div>
-      )}
-
-      {/* ---- Toolbar ---- */}
-      <Toolbar className="mt-5">
+  // Rendered inside the panel header rather than floating above it, so the
+  // controls visibly belong to the table they filter.
+  const toolbar = (
+    <Toolbar>
         <Input
           value={query}
           onChange={(ev) => {
@@ -299,7 +290,21 @@ export function PeopleTable({
             clear
           </Button>
         )}
-      </Toolbar>
+    </Toolbar>
+  );
+
+  return (
+    <>
+      {error && (
+        <div
+          role="alert"
+          className="mt-4 flex items-start gap-2 rounded-lg border border-danger/30 bg-danger-muted px-3 py-2 text-[13px] text-danger"
+        >
+          <AlertTriangle className="mt-0.5 size-4 shrink-0" />
+          <span>{error}</span>
+        </div>
+      )}
+
 
       {/* ---- Bulk bar, only when something is selected ---- */}
       {selectedVisible.length > 0 && (
@@ -327,7 +332,14 @@ export function PeopleTable({
       )}
 
       {/* ---- md and up: the table ---- */}
-      <TableWrap className="mt-4 hidden md:block">
+      <Panel
+        className="mt-4 hidden md:block"
+        title="Directory"
+        count={`${matching.length} of ${employees.length}`}
+        description="Resolved is what the person actually gets: their role, plus any per-person grants, minus any denies. Deny always wins."
+        toolbar={toolbar}
+      >
+        <TableWrap flush>
         <Table>
           <THead>
             <tr>
@@ -399,7 +411,8 @@ export function PeopleTable({
             ))}
           </TBody>
         </Table>
-      </TableWrap>
+        </TableWrap>
+      </Panel>
 
       {/* ---- below md: one card per person ---- */}
       <div className="mt-4 flex flex-col gap-2 md:hidden">
@@ -474,6 +487,15 @@ export function PeopleTable({
 /* to disagree about what a super admin may do.                                */
 /* ------------------------------------------------------------------------- */
 
+/**
+ * Two lines, never five.
+ *
+ * This cell is what made a row 111px tall: a name, then every email address on
+ * its own line, then an "+ email" control, then a Lark warning. All of it is
+ * worth having and almost none of it is worth reading on every row of a list of
+ * 126 people. So the primary address shows, the rest collapse behind "+2", and
+ * the editing controls appear when you open them. Nothing was removed.
+ */
 function PersonIdentity({
   employee: e,
   emails,
@@ -485,10 +507,14 @@ function PersonIdentity({
   busy: boolean;
   send: (body: Record<string, unknown>) => void;
 }) {
+  const [open, setOpen] = useState(false);
+  const primary = emails.find((m) => m.is_primary) ?? emails[0];
+  const others = emails.length - (primary ? 1 : 0);
+
   return (
     <div className="min-w-0">
-      <div className="flex flex-wrap items-center gap-1.5">
-        <span className="font-medium">{e.full_name}</span>
+      <div className="flex min-w-0 flex-wrap items-center gap-1.5">
+        <span className="truncate font-medium">{e.full_name}</span>
         {e.is_super_admin && (
           <Badge tone="success" dot={false}>
             super admin
@@ -499,19 +525,37 @@ function PersonIdentity({
             inactive
           </Badge>
         )}
+        {!e.lark_open_id && (
+          <Badge
+            tone="warning"
+            dot={false}
+            title="MIRA identifies people by open_id; without one this person cannot be recognised in Lark"
+          >
+            no Lark id
+          </Badge>
+        )}
       </div>
-      <EmailList
-        emails={emails}
-        busy={busy}
-        onChange={(action, email) => send({ action, email })}
-      />
-      {!e.lark_open_id && (
-        <div
-          className="mt-0.5 text-[11px] text-warning-foreground"
-          title="MIRA identifies people by open_id; without one this person cannot be recognised in Lark"
-        >
-          not linked to Lark
-        </div>
+
+      <div className="flex min-w-0 items-center gap-1.5 text-[11px] text-muted-foreground">
+        {primary ? (
+          <span className="truncate">{primary.email}</span>
+        ) : (
+          <span className="text-warning-foreground">no email</span>
+        )}
+        {(others > 0 || !open) && (
+          <button
+            type="button"
+            onClick={() => setOpen((v) => !v)}
+            className="shrink-0 text-brand hover:underline"
+            aria-expanded={open}
+          >
+            {open ? "hide" : others > 0 ? `+${others}` : "edit"}
+          </button>
+        )}
+      </div>
+
+      {open && (
+        <EmailList emails={emails} busy={busy} onChange={(action, email) => send({ action, email })} />
       )}
     </div>
   );

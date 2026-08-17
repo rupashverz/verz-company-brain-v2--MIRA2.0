@@ -5,6 +5,15 @@ import { cn } from "@/lib/ui";
  * A page's heading, and a section's heading. One place, so that eleven screens
  * cannot each decide what 24px means.
  */
+/**
+ * The page's title bar.
+ *
+ * A RULE UNDER IT, and the description clamped to two lines. Before this, a
+ * page opened with a heading and up to four lines of grey prose, so the first
+ * actual content began 130px down and every screen looked like an essay. The
+ * border is what separates "which page am I on" from "what is on it" — the same
+ * job the panel edges do further down.
+ */
 export function PageHeader({
   title,
   description,
@@ -15,11 +24,11 @@ export function PageHeader({
   actions?: React.ReactNode;
 }) {
   return (
-    <div className="mb-6 flex flex-wrap items-start justify-between gap-3">
+    <div className="mb-5 flex flex-wrap items-start justify-between gap-3 border-b pb-4">
       <div className="min-w-0">
-        <h1 className="font-display text-2xl font-semibold tracking-tight">{title}</h1>
+        <h1 className="font-display text-xl font-semibold tracking-tight">{title}</h1>
         {description && (
-          <p className="mt-1 max-w-3xl text-sm leading-relaxed text-muted-foreground">
+          <p className="mt-1 line-clamp-2 max-w-3xl text-[13px] leading-relaxed text-muted-foreground">
             {description}
           </p>
         )}

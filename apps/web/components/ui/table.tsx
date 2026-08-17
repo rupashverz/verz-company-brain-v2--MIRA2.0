@@ -18,10 +18,21 @@ import { cn } from "@/lib/ui";
  * long list keeps its column names without the shell moving.
  */
 
-export function TableWrap({ className, ...props }: React.HTMLAttributes<HTMLDivElement>) {
+export function TableWrap({
+  className,
+  flush,
+  ...props
+}: React.HTMLAttributes<HTMLDivElement> & {
+  /** Inside a Panel, which already supplies the surface and its edge. */
+  flush?: boolean;
+}) {
   return (
     <div
-      className={cn("relative overflow-x-auto rounded-lg border bg-card", className)}
+      className={cn(
+        "relative overflow-x-auto",
+        !flush && "rounded-lg border bg-card",
+        className
+      )}
       {...props}
     />
   );
@@ -73,8 +84,21 @@ export function TH({ className, ...props }: React.ThHTMLAttributes<HTMLTableCell
   );
 }
 
+/**
+ * DENSITY IS A FEATURE OF A DATA TABLE, not a detail of it.
+ *
+ * Measured on production before changing this: a People row was **111px tall**,
+ * so twenty-five of them made a 3,200px page and you could see nine at a time.
+ * The cells were not padded wrongly — they were stacking three or four lines of
+ * secondary detail each. `align-middle` and tighter padding are half the fix;
+ * the other half is each screen putting its secondary detail on one line and
+ * letting it truncate.
+ *
+ * The target is 44–56px a row, which is where a table stops being a list of
+ * paragraphs and starts being something you can scan.
+ */
 export function TD({ className, ...props }: React.TdHTMLAttributes<HTMLTableCellElement>) {
-  return <td className={cn("px-3 py-2.5 align-top text-[13px]", className)} {...props} />;
+  return <td className={cn("px-3 py-2 align-middle text-[13px]", className)} {...props} />;
 }
 
 /**

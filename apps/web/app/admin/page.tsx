@@ -2,7 +2,8 @@ import Link from "next/link";
 import { CheckCircle2, ArrowUpRight } from "lucide-react";
 import { supabaseService } from "@/lib/supabase";
 import { requireAdmin } from "@/lib/admin/guard";
-import { PageHeader, SectionHeader, EmptyState } from "@/components/ui/section";
+import { PageHeader, EmptyState } from "@/components/ui/section";
+import { Panel } from "@/components/ui/panel";
 import { Stat, StatRow } from "@/components/ui/stat";
 import { Card, CardHeader, CardTitle, CardDescription, CardContent } from "@/components/ui/card";
 import { DailyBars } from "@/components/admin/daily-bars";
@@ -258,7 +259,11 @@ export default async function AdminOverview() {
       />
 
       {/* ---- 1. Is anyone using it? ---- */}
-      <SectionHeader title="Is it being used?" className="mt-0" />
+      {/* Each answer is a PANEL, not a heading over floating boxes. The old
+          composition put four bare grids on the page background, which is what
+          made a console converted to the design system still read as a
+          document. */}
+      <Panel title="Is it being used?" bodyClassName="p-3">
       <div className="grid gap-3 lg:grid-cols-3">
         <Card className="lg:col-span-2">
           <CardHeader>
@@ -314,9 +319,11 @@ export default async function AdminOverview() {
           note={[...new Set(asked.map((c) => c.channel))].join(", ") || "none yet"}
         />
       </StatRow>
+      </Panel>
 
       {/* ---- 2. Are the answers good? ---- */}
-      <SectionHeader
+      <Panel
+        className="mt-4"
         title="Are the answers any good?"
         description="Everything else on this page measures the machine, and the machine can look perfect while every answer is wrong."
         actions={
@@ -327,7 +334,8 @@ export default async function AdminOverview() {
             The questions themselves <ArrowUpRight className="size-3" />
           </Link>
         }
-      />
+        bodyClassName="p-3"
+      >
       <StatRow>
         <Stat
           value={count(rated.length)}
@@ -359,8 +367,10 @@ export default async function AdminOverview() {
         />
       </StatRow>
 
+      </Panel>
+
       {/* ---- 3. What is it costing? ---- */}
-      <SectionHeader title="What is it costing?" />
+      <Panel className="mt-4" title="What is it costing?" bodyClassName="p-3">
       <StatRow>
         <Stat
           value={money(weekCost)}
@@ -397,12 +407,16 @@ export default async function AdminOverview() {
           like one.
         </p>
       )}
+      </Panel>
 
       {/* ---- 4. What needs attention ---- */}
-      <SectionHeader
+      <Panel
+        className="mt-4"
         title="Needs attention"
+        count={attention.length || undefined}
         description="Only things somebody can act on today. A dashboard where everything is a warning is a dashboard where nothing is."
-      />
+        bodyClassName="p-3"
+      >
       {attention.length === 0 ? (
         <EmptyState
           tone="success"
@@ -437,17 +451,17 @@ export default async function AdminOverview() {
       )}
 
       {brokenSites > 0 && (
-        <p className="mt-6 max-w-3xl text-xs leading-relaxed text-muted-foreground">
+        <p className="mt-3 text-xs leading-relaxed text-muted-foreground">
           Separately, <strong className="text-foreground">{count(brokenSites)} client domains</strong>{" "}
-          are not healthy: no DNS, no response, or a bad certificate. That is client infrastructure
-          rather than something wrong with the Brain, so it is not in the list above; MIRA volunteers
-          it when anyone asks about one of those clients.{" "}
-          <Link href="/admin/platform" className="text-brand hover:underline">
-            Platform
+          are not healthy. That is client infrastructure rather than anything wrong with the Brain,
+          so it is not in the list above.{" "}
+          <Link href="/admin/platform/site-health" className="text-brand hover:underline">
+            Site health
           </Link>{" "}
-          has the detail.
+          has them.
         </p>
       )}
+      </Panel>
     </>
   );
 }
