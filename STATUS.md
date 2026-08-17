@@ -245,6 +245,31 @@ All three are now held for you rather than merged. **This is why the four that
 remain are worth your one command** (R17 below): every one is either an
 identical name or a person's name filed where the company should be.
 
+### MIRA now stays out of group conversations she wasn't asked into
+
+You spotted her reacting to Maria's message to Poonam. **There was no check at
+all** — MIRA treated every message in an approved group as a question to her,
+reacted to it, sent it to the model and paid for it. Maria's list of five ticket
+numbers became "the question", partly because MIRA strips out the @-names before
+reading the text, so "@Poonam Gaba" had already vanished.
+
+Now she answers in a group only when the tag is actually hers. Matched on her
+account id rather than her name, so renaming the app cannot break it and nobody
+else called MIRA can trigger her. **Your direct messages are unchanged** — those
+are you only, and need no tag.
+
+It also quietly fixed a second one you would have hit soon: the "I'm not set up
+to work in this group yet" reply was sitting behind the same missing check, so
+adding MIRA to any unapproved group would have had her answer *every* message
+with that refusal.
+
+**And I nearly shipped it broken.** My first version refused everything —
+including MIRA herself — because of a mismatch in how one Lark response is
+shaped. It would have made her silent in every group while looking like a
+working fix. I caught it by testing the case the check is meant to *allow*,
+after the two "correctly ignored" cases already passed. Those passing is exactly
+what made it look finished.
+
 ### You found a real one: 1,050 missing contacts
 
 You asked MIRA for the contact at pactrims.org, got one email, and checked it

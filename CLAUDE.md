@@ -327,6 +327,55 @@ client out of three unrelated businesses. Both groups are reported, not guessed.
 Match is exact after normalising, five characters minimum so a description of
 "SSL" cannot claim a client.
 
+## IN A GROUP, MIRA ANSWERS ONLY WHEN @-MENTIONED (2026-08-17)
+
+Rupash watched MIRA react to a message Maria had addressed to **Poonam**:
+*"MIRA should only react and give answer once anyone in the group tag MIRA and
+ask question."*
+
+**There was no mention check at all.** Every text message in an approved group
+was treated as a question — reacted to, sent to the reasoner, and billed.
+Maria's list of five ticket numbers became "the question", helped along by
+`cleanQuestion` stripping `@Poonam Gaba` out of the text before anything looked
+at it.
+
+- **Compared on `open_id`, never on name.** A name match breaks the moment the
+  app is renamed and would fire for anyone the tenant happens to call MIRA.
+  `getBotOpenId()` reads `/open-apis/bot/v3/info` once and caches for the
+  process lifetime — a bot's open_id is fixed.
+- **The gate sits BEFORE the group-approval check, and that ordering is a second
+  bug.** The approval check *replies* when a group is not approved. Behind the
+  mention gate, MIRA would have answered every message in an unapproved group
+  with "I'm not set up to work in this group yet" — one unapproved group turning
+  into a stream of refusals aimed at people who never addressed her.
+- **Fails closed.** No verifiable bot id means no answering in groups. DMs are
+  untouched: `chat_type === "p2p"` is Rupash alone and needs no tag.
+- A group message that mentions somebody else logs the mention **shape** (ids
+  only, never text), because the gate rests on `mentions[].id.open_id` existing
+  and a change there would silence MIRA in a way indistinguishable from nobody
+  asking.
+
+## `larkGet` UNWRAPS `data` — TWO ENDPOINTS DON'T HAVE ONE
+
+**The mention gate shipped refusing everything, including MIRA herself**, and it
+looked like a working fix.
+
+`larkGet` returns `body.data`, correct for nearly every endpoint here.
+`/open-apis/bot/v3/info` answers `{code, msg, bot:{…}}` **with no `data` field**,
+so the read came back `undefined` — silently, because undefined is an ordinary
+"not found" everywhere else. The gate then did exactly what it was designed to
+do with an unknown bot id and failed closed.
+
+Now split: `larkGetEnvelope` (full body) and `larkGet` (`body.data`, unchanged
+for existing callers). **Check whether a Lark endpoint nests its payload under
+`data` before reading it through `larkGet`.**
+
+**THE LESSON IS THE TEST ORDER, NOT THE UNWRAPPING.** Both refusal cases passed
+first — a group message mentioning someone else, and one mentioning nobody —
+and those passing is what made it look finished. **A gate that correctly refuses
+everything is indistinguishable from a gate that works.** Test the case it is
+supposed to LET THROUGH, and test it against production, before believing it.
+
 ## RULE S5 WAS BROKEN TWICE IN THE FILE THAT DOCUMENTS IT (2026-08-16)
 
 Rupash asked MIRA for the contact at `pactrims.org` and got one email. The Lark
