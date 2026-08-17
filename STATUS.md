@@ -241,9 +241,9 @@ wrong.** Each for a different reason, so each got its own rule:
   for. Different national entities — the same shape you already ruled on for the
   NUS departments.
 
-All three are now held for you rather than merged. **This is why the four that
-remain are worth your one command** (R17 below): every one is either an
-identical name or a person's name filed where the company should be.
+All three are now held for you rather than merged. **The four that remained were
+applied on 17 August** (R17), every one either an identical name or a person's
+name filed where the company should be.
 
 ### Why MIRA takes 20-30 seconds, and what would actually fix it
 
@@ -403,15 +403,15 @@ reasoning, is the R-table at the top of [`ROADMAP.md`](docs/ROADMAP.md).
 | **R5** | The DigitalOcean droplet | You said Monday. Unblocks nightly Laravel/Lark syncs, Dify and n8n |
 | **R14** | A GitHub token, *only* if you want "back up now" buttons inside the console | Pure convenience — the links out to GitHub work today |
 
-For **R17**, from `apps/web`:
+**Closed on 17 August, on your instruction:**
 
-```bash
-npm run merge:clients -- --apply
-```
-
-Run it without `--apply` first if you want to read all thirteen and the reason
-each was held. I could not run it myself — it deletes client rows, and the
-permission guard refused, which is the guard working correctly.
+- **R17 — done.** The four merges are applied. Clients 3,547 → 3,543, domains
+  held by more than one client 14 → 10, and all 15 integrity checks passing. The
+  nine I held back are still held, each with its own reason on record.
+- **R15 — closed.** You said ignore it, so nobody is chasing those 19 dead
+  domains. They still surface *inside* an answer about one of those clients,
+  which is what you asked for back on the 16th — they are just not a task any
+  more.
 
 
 ### The number that actually decides this
