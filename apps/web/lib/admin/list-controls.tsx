@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { ChevronsUpDown, ArrowUp, ArrowDown } from "lucide-react";
 
 /**
  * Shared list behaviour for the admin console — search, sortable columns and
@@ -131,15 +132,33 @@ export function SortableTh({
       className="px-3 text-left align-middle text-xs font-medium text-muted-foreground"
       style={style}
     >
+      {/*
+        THE AFFORDANCE HAS TO BE VISIBLE OR THE COLUMN IS NOT SORTABLE IN
+        PRACTICE. Rupash, 2026-08-18, on freshly-shipped sorting: "I can't see
+        it." He was right — this rendered a text ↕ at `text-muted-foreground/40`,
+        which is 40% opacity of an already-muted colour sitting on a muted
+        header background, and `TH` and `SortableTh` otherwise carry IDENTICAL
+        classes. A sortable column was pixel-for-pixel a plain one.
+
+        Now: a real icon at full muted contrast, the label in the foreground
+        colour so a sortable heading reads differently from a static one, and a
+        hover background so the whole cell announces itself as a control.
+      */}
       <Link
         href={listHref(basePath, state, { sort: field, dir: nextDir, page: 1 }, extra)}
-        className={`-mx-1 inline-flex items-center gap-1 rounded px-1 py-1 hover:text-foreground ${
-          active ? "text-foreground" : ""
+        className={`-mx-1 inline-flex items-center gap-1 rounded px-1.5 py-1 font-medium hover:bg-background hover:text-foreground ${
+          active ? "bg-background text-brand" : "text-foreground/80"
         }`}
       >
         {label}
-        <span className={active ? "text-brand" : "text-muted-foreground/40"} aria-hidden>
-          {!active ? "↕" : state.dir === "desc" ? "↓" : "↑"}
+        <span className={active ? "text-brand" : "text-muted-foreground"} aria-hidden>
+          {!active ? (
+            <ChevronsUpDown className="size-3.5" />
+          ) : state.dir === "desc" ? (
+            <ArrowDown className="size-3.5" />
+          ) : (
+            <ArrowUp className="size-3.5" />
+          )}
         </span>
         {/* The arrow alone is not an accessible name, which is what this
             control had. `aria-sort` states the current order; this states what
