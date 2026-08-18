@@ -4,7 +4,7 @@ import { supabaseService } from "@/lib/supabase";
 import { requireAdmin } from "@/lib/admin/guard";
 import { matchClientIds } from "@/lib/admin/search";
 import { ExportView } from "@/components/admin/export-view";
-import { readListState, ListSearch, ListFilters, Pager } from "@/lib/admin/list-controls";
+import { readListState, ListSearch, ListFilters, SortableTh, Pager } from "@/lib/admin/list-controls";
 import { PageHeader } from "@/components/ui/section";
 import { Panel } from "@/components/ui/panel";
 import { Badge } from "@/components/ui/badge";
@@ -72,12 +72,29 @@ export default async function ClientsPage({
   let idQuery = supabase
     .from("v_client_rollup")
     .select("client_id, lifecycle, next_expiry, days_until_expiry", { count: "exact" })
+    ;
+
+  // Allowlisted, and applied in the DATABASE rather than by sortRows in memory:
+  // this list pages server-side over 3,493 rows, so an in-memory sort would
+  // reorder the visible 50 and present that as the sorted list.
+  const SORTABLE: Record<string, string> = {
+    name: "name",
+    lifecycle: "lifecycle_rank",
+    days_until_expiry: "days_until_expiry",
+    websites: "websites",
+  };
+  const sortCol = state.sort ? SORTABLE[state.sort] : null;
+  if (sortCol) {
+    idQuery = idQuery.order(sortCol, { ascending: state.dir === "asc", nullsFirst: false });
+  } else {
     // "Order them those who has active services": live contract, then live
     // infrastructure, then nothing-dated, then wholly lapsed — and within a
     // band, whatever needs attention soonest.
-    .order("lifecycle_rank", { ascending: true })
-    .order("days_until_expiry", { ascending: true, nullsFirst: false })
-    .order("name", { ascending: true });
+    idQuery = idQuery
+      .order("lifecycle_rank", { ascending: true })
+      .order("days_until_expiry", { ascending: true, nullsFirst: false })
+      .order("name", { ascending: true });
+  }
   if (lifecycle) idQuery = idQuery.eq("lifecycle", lifecycle);
   if (website === "with") idQuery = idQuery.gt("websites", 0);
   if (website === "without") idQuery = idQuery.eq("websites", 0);
@@ -205,6 +222,7 @@ function ClientsShell({
               placeholder="Search a company or a domain…"
               total={total}
               shown={rows.length}
+              extra={filters}
             />
             <ListFilters
               basePath="/admin/clients"
@@ -250,9 +268,11 @@ function ClientsShell({
           <Table>
             <THead>
               <tr>
-                {["Client", "Domains", "Lifecycle", "Added", ""].map((h, i) => (
-                  <TH key={i}>{h}</TH>
-                ))}
+                <SortableTh label="Client" field="name" basePath="/admin/clients" state={state} extra={filters} />
+                <SortableTh label="Domains" field="websites" basePath="/admin/clients" state={state} extra={filters} />
+                <SortableTh label="Lifecycle" field="lifecycle" basePath="/admin/clients" state={state} extra={filters} />
+                <TH>Added</TH>
+                <TH />
               </tr>
             </THead>
             <TBody>
@@ -331,7 +351,7 @@ function ClientsShell({
         </TableWrap>
       </Panel>
 
-      <Pager basePath="/admin/clients" state={state} total={total} />
+      <Pager basePath="/admin/clients" state={state} total={total} extra={filters} />
     </>
   );
 }

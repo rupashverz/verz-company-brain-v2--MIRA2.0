@@ -49,11 +49,21 @@ export function readListState(
   };
 }
 
-/** Build a URL that keeps the current state and changes only what is passed. */
+/**
+ * Build a URL that keeps the current state and changes only what is passed.
+ *
+ * `extra` carries a page's own filter params (status, lifecycle, website…),
+ * which are NOT part of ListState. Without it every control built on this
+ * silently drops them: paging to 2 or clicking a column heading would clear the
+ * filter and return the full list, which looks like the filter broke rather
+ * than like a lost parameter. Added when ListFilters arrived and immediately
+ * needed by Pager, SortableTh and ListSearch — the three that already existed.
+ */
 export function listHref(
   basePath: string,
   state: ListState,
-  changes: Partial<ListState> & { page?: number }
+  changes: Partial<ListState> & { page?: number },
+  extra?: Record<string, string>
 ): string {
   const next = { ...state, ...changes };
   const params = new URLSearchParams();
@@ -62,6 +72,7 @@ export function listHref(
   if (next.dir !== "asc") params.set("dir", next.dir);
   if (next.page > 1) params.set("page", String(next.page));
   if (next.perPage !== 25) params.set("per", String(next.perPage));
+  for (const [k, v] of Object.entries(extra ?? {})) if (v) params.set(k, v);
   const qs = params.toString();
   return qs ? `${basePath}?${qs}` : basePath;
 }
@@ -99,12 +110,15 @@ export function SortableTh({
   basePath,
   state,
   style,
+  extra,
 }: {
   label: string;
   field: string;
   basePath: string;
   state: ListState;
   style?: React.CSSProperties;
+  /** The page's own filter params, so sorting does not clear the filter. */
+  extra?: Record<string, string>;
 }) {
   const active = state.sort === field;
   // Clicking the active column flips it; clicking a new one starts ascending.
@@ -118,7 +132,7 @@ export function SortableTh({
       style={style}
     >
       <Link
-        href={listHref(basePath, state, { sort: field, dir: nextDir, page: 1 })}
+        href={listHref(basePath, state, { sort: field, dir: nextDir, page: 1 }, extra)}
         className={`-mx-1 inline-flex items-center gap-1 rounded px-1 py-1 hover:text-foreground ${
           active ? "text-foreground" : ""
         }`}
@@ -147,12 +161,16 @@ export function ListSearch({
   placeholder,
   total,
   shown,
+  extra,
 }: {
   basePath: string;
   state: ListState;
   placeholder: string;
   total: number;
   shown: number;
+  /** The page's own filter params. A GET form only submits its own fields, so
+   *  without hidden inputs a search would silently clear the active filter. */
+  extra?: Record<string, string>;
 }) {
   return (
     <div className="mt-4 flex flex-wrap items-center gap-2">
@@ -169,6 +187,9 @@ export function ListSearch({
             of it. */}
         {state.sort && <input type="hidden" name="sort" value={state.sort} />}
         {state.dir !== "asc" && <input type="hidden" name="dir" value={state.dir} />}
+        {Object.entries(extra ?? {}).map(([k, v]) =>
+          v ? <input key={k} type="hidden" name={k} value={v} /> : null
+        )}
         <button
           type="submit"
           className="h-8 rounded-md border border-input bg-card px-3 text-[13px] hover:bg-muted"
@@ -193,10 +214,13 @@ export function Pager({
   basePath,
   state,
   total,
+  extra,
 }: {
   basePath: string;
   state: ListState;
   total: number;
+  /** The page's own filter params, so page 2 is page 2 OF THE FILTER. */
+  extra?: Record<string, string>;
 }) {
   const pages = Math.ceil(total / state.perPage);
   if (pages <= 1) return null;
@@ -207,7 +231,7 @@ export function Pager({
     <nav className="mt-3 flex items-center gap-3 text-xs" aria-label="Pagination">
       {state.page > 1 ? (
         <Link
-          href={listHref(basePath, state, { page: state.page - 1 })}
+          href={listHref(basePath, state, { page: state.page - 1 }, extra)}
           className="rounded-md border px-2 py-1 hover:bg-muted"
         >
           ← Previous
@@ -220,7 +244,7 @@ export function Pager({
       </span>
       {state.page < pages ? (
         <Link
-          href={listHref(basePath, state, { page: state.page + 1 })}
+          href={listHref(basePath, state, { page: state.page + 1 }, extra)}
           className="rounded-md border px-2 py-1 hover:bg-muted"
         >
           Next →

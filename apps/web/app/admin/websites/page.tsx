@@ -2,7 +2,7 @@ import Link from "next/link";
 import { ArrowRight } from "lucide-react";
 import { supabaseService } from "@/lib/supabase";
 import { requireAdmin } from "@/lib/admin/guard";
-import { readListState, ListSearch, ListFilters, Pager } from "@/lib/admin/list-controls";
+import { readListState, ListSearch, ListFilters, SortableTh, Pager } from "@/lib/admin/list-controls";
 import { PageHeader } from "@/components/ui/section";
 import { Panel } from "@/components/ui/panel";
 import { Badge } from "@/components/ui/badge";
@@ -74,12 +74,41 @@ export default async function WebsitesPage({
     .select("website_id, domain, site_status, maintenance_plans, hosting_lines, ssl_lines, next_expiry, days_until_expiry, expiry_rank, client_id", {
       count: "exact",
     })
-    // Expiring soonest first, already-expired last. `expiry_rank` buckets them
-    // (0 = live and dated, 1 = undated, 2 = expired) so a thing that lapsed 400
-    // days ago cannot outrank a thing lapsing tomorrow on a signed day count.
-    .order("expiry_rank", { ascending: true })
-    .order("days_until_expiry", { ascending: true, nullsFirst: false })
-    .order("domain", { ascending: true });
+    ;
+
+  /**
+   * SORTING IS DONE IN THE DATABASE HERE, not by `sortRows` in memory.
+   *
+   * That helper is right for the lists it was written for — 126 people, 16
+   * documents — where the page holds every row. This one pages server-side over
+   * 3,607 rows, so an in-memory sort would reorder the visible 50 and call it
+   * sorted: page 1 of "sort by domain" would be the 50 soonest-expiring rows in
+   * alphabetical order, which is not the same list and gives no hint that it
+   * is not.
+   *
+   * ALLOWLISTED, exactly as list-controls warns: `order` takes a column name
+   * from the URL, and passing that through unchecked is the injection point
+   * that comment is about.
+   */
+  const SORTABLE: Record<string, string> = {
+    domain: "domain",
+    site_status: "site_status",
+    maintenance_plans: "maintenance_plans",
+    days_until_expiry: "days_until_expiry",
+  };
+  const sortCol = state.sort ? SORTABLE[state.sort] : null;
+  if (sortCol) {
+    query = query.order(sortCol, { ascending: state.dir === "asc", nullsFirst: false });
+  } else {
+    // The default: expiring soonest first, already-expired last. `expiry_rank`
+    // buckets them (0 = live and dated, 1 = undated, 2 = expired) so a thing
+    // that lapsed 400 days ago cannot outrank a thing lapsing tomorrow on a
+    // signed day count.
+    query = query
+      .order("expiry_rank", { ascending: true })
+      .order("days_until_expiry", { ascending: true, nullsFirst: false })
+      .order("domain", { ascending: true });
+  }
 
   if (status) query = query.eq("site_status", status);
   // Derived from the view's own plan count, so "no maintenance" means exactly
@@ -139,6 +168,7 @@ export default async function WebsitesPage({
               placeholder="Search domain…"
               total={count ?? 0}
               shown={(rows ?? []).length}
+              extra={{ status, contract }}
             />
             <ListFilters
               basePath="/admin/websites"
@@ -175,12 +205,12 @@ export default async function WebsitesPage({
           <Table>
             <THead>
               <TR>
-                <TH>Domain</TH>
+                <SortableTh label="Domain" field="domain" basePath="/admin/websites" state={state} extra={{ status, contract }} />
                 <TH>Client</TH>
-                <TH>Status</TH>
-                <TH>Contracts</TH>
+                <SortableTh label="Status" field="site_status" basePath="/admin/websites" state={state} extra={{ status, contract }} />
+                <SortableTh label="Contracts" field="maintenance_plans" basePath="/admin/websites" state={state} extra={{ status, contract }} />
                 <TH>Infrastructure</TH>
-                <TH>Expires next</TH>
+                <SortableTh label="Expires next" field="days_until_expiry" basePath="/admin/websites" state={state} extra={{ status, contract }} />
                 <TH />
               </TR>
             </THead>
@@ -244,7 +274,7 @@ export default async function WebsitesPage({
             </TBody>
           </Table>
         </TableWrap>
-        <Pager basePath="/admin/websites" state={state} total={count ?? 0} />
+        <Pager basePath="/admin/websites" state={state} total={count ?? 0} extra={{ status, contract }} />
       </Panel>
     </div>
   );
