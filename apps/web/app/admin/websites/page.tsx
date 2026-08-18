@@ -71,10 +71,15 @@ export default async function WebsitesPage({
 
   let query = supabase
     .from("v_website_status")
-    .select("website_id, domain, site_status, maintenance_plans, hosting_lines, ssl_lines, latest_plan_end, latest_line_expiry, client_id", {
+    .select("website_id, domain, site_status, maintenance_plans, hosting_lines, ssl_lines, next_expiry, days_until_expiry, expiry_rank, client_id", {
       count: "exact",
     })
-    .order("domain");
+    // Expiring soonest first, already-expired last. `expiry_rank` buckets them
+    // (0 = live and dated, 1 = undated, 2 = expired) so a thing that lapsed 400
+    // days ago cannot outrank a thing lapsing tomorrow on a signed day count.
+    .order("expiry_rank", { ascending: true })
+    .order("days_until_expiry", { ascending: true, nullsFirst: false })
+    .order("domain", { ascending: true });
 
   if (status) query = query.eq("site_status", status);
   // Derived from the view's own plan count, so "no maintenance" means exactly
@@ -175,14 +180,18 @@ export default async function WebsitesPage({
                 <TH>Status</TH>
                 <TH>Contracts</TH>
                 <TH>Infrastructure</TH>
-                <TH>Next expiry</TH>
+                <TH>Expires next</TH>
                 <TH />
               </TR>
             </THead>
             <TBody>
               {(rows ?? []).map((r) => {
                 const tone = STATUS_TONE[r.site_status as SiteStatus] ?? "neutral";
-                const next = [r.latest_plan_end, r.latest_line_expiry].filter(Boolean).sort().at(-1);
+                // The view already computed the soonest FUTURE date across both
+                // contracts and service lines. The old version picked the
+                // LATEST of the two, which on a site with hosting to 2027 and
+                // an SSL lapsing on Friday reported 2027 and hid the urgent one.
+                const days = r.days_until_expiry as number | null;
                 return (
                   <TR key={r.website_id}>
                     <TD className="font-medium">{r.domain ?? <span className="text-muted-foreground">no domain</span>}</TD>
@@ -207,7 +216,20 @@ export default async function WebsitesPage({
                         .filter(Boolean)
                         .join(", ") || "—"}
                     </TD>
-                    <TD className="text-muted-foreground">{next ?? "—"}</TD>
+                    <TD>
+                      {r.next_expiry ? (
+                        <span className="whitespace-nowrap">
+                          <span className={days !== null && days <= 30 ? "font-medium text-warning" : "text-muted-foreground"}>
+                            {days === 0 ? "today" : days === 1 ? "1 day" : `${days} days`}
+                          </span>
+                          <span className="ml-1.5 text-xs text-muted-foreground">{r.next_expiry}</span>
+                        </span>
+                      ) : (
+                        <span className="text-muted-foreground">
+                          {r.expiry_rank === 2 ? "expired" : "—"}
+                        </span>
+                      )}
+                    </TD>
                     <TD>
                       <Link
                         href={`/admin/websites/${r.website_id}`}
