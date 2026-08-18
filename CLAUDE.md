@@ -1785,6 +1785,12 @@ move to Lark/Freshdesk automation (Phase 4–5). Building AI actions (Phase
 - `docs/DIFY_SETUP.md` — wiring Dify to the Brain's own retrieval endpoint,
   and the score_threshold that must be 0
 - `docs/ARCHITECTURE.md` — component map, request flow, deployment topology
+- `docs/ARCHITECTURE_REVIEW.md` — the 2026-08-19 platform review (Agent /
+  Channel / Reasoner / Model separation), 81 findings, deliverables A–K.
+  Roadmap §15 is this review turned into 25 trackable steps
+- `docs/VERSIONS.md` — **read before any "roll back" request.** Which tag,
+  which commit, which database snapshot, and the actual restore commands —
+  do not guess or re-derive this from git log
 - `docs/DATA_MODEL.md` — table-by-table schema reference
 - `docs/PERMISSIONS.md` — risk tiers and audit contract
 - `docs/PROGRAMME_PLAN.md` — the full narrative roadmap and cost strategy
