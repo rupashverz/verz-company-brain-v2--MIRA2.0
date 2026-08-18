@@ -1126,6 +1126,59 @@ Ordered by what breaks or stays invisible without it, not by how it looks.
 
 ## 3. Infrastructure — ⛔ Monday
 
+### 3.0 Infrastructure decisions — discussed 2026-08-17 evening
+
+Recorded so they are not re-argued. Nothing here is built yet.
+
+- 3.0.1 ⬜ **CHECK A STATIC-IP PROXY BEFORE BUYING ANYTHING.** Five jobs already
+  run on GitHub Actions with no server. The ONLY thing that genuinely needs a
+  machine is a stable outbound IP for Laravel's MySQL whitelist. A ~$20/month
+  static-IP proxy, or a dedicated egress IP on Vercel if one is available on Pro
+  (**unverified — ask them, do not assume**), would close R5 with no VPS at all.
+  Do this before spending on hardware.
+- 3.0.2 ⬜ **If a box is bought: DigitalOcean over Bluehost.** $200 credit over
+  60 days, Singapore region, dedicated IP by default rather than a question for
+  support. Rupash was looking at a Bluehost 4 vCPU / 8 GB with "Extra IPs: 0" —
+  the spec is right, but **confirm a dedicated static IPv4 is included**, because
+  without one the box cannot do the only job it is for.
+- 3.0.3 ⬜ **Dify: build `POST /api/brain/tool` FIRST — it commits to nothing.**
+  Per-person permissions and money redaction live in our tool layer; Dify would
+  call our retrieval endpoint with ONE shared token and cannot know who is
+  asking. The fix is the pattern already used by the Lark webhook: the caller
+  names the PERSON, we look up their capabilities server-side. Never trust
+  capabilities sent in the payload. This endpoint is needed whether Dify happens
+  or not, and it is what makes Dify safe rather than a permissions hole.
+- 3.0.4 ⬜ **Advice given: put Dify behind the SECOND agent, not MIRA.** A switch
+  you can use both ways means maintaining two copies of every agent forever,
+  which is the opposite of easy to manage. `BRAIN_REASONER` should be rollback
+  insurance during a migration, not a habit — one engine at a time, one
+  definition per agent. Rupash may still choose MIRA; if so, gate the cutover on
+  `npm run eval:v1` at 9/9 **plus a redaction test** (ask as Staff, confirm no
+  contract values return).
+- 3.0.5 ❌ **Dify and n8n CANNOT run on Vercel, at any plan tier.** They are
+  always-on multi-container applications; Vercel runs functions that die after
+  responding. No persistent disk, no background workers, no Docker. And Vercel
+  Pro would not improve MIRA's latency either — 96% of the wait is model time.
+- 3.0.6 ⬜ **Keep Vercel for the app, keep Supabase managed.** Moving the app to
+  a VPS is a contained two-day job later (one real dependency: `waitUntil` in the
+  Lark webhook, ~1h to replace; `maxDuration` is simply ignored off Vercel).
+  Moving SUPABASE is a different matter — it is six services, it makes one box a
+  single point of failure for all client data, and backups plus restore-testing
+  become yours. Not recommended.
+- 3.0.7 ⏸️ **On-premise — parked at Rupash's request, 2026-08-17.** Scoped for
+  when it returns: **1-2 weeks of engineering** onto hardware that exists,
+  **6-10 weeks in reality** once procurement and networking are counted. It ports
+  fast because of choices already made — 60 versioned migrations, Docker/Caddy
+  written, `LlmProvider` interface, and almost no vendor-specific code. **Two
+  things to say when it comes back:** the biggest data exposure is the MODEL, not
+  the hosting — client data goes to Moonshot on every question, and moving
+  Postgres in-house changes nothing about that. And MIRA lives in Lark, so an
+  on-prem box must accept inbound webhooks from the public internet; on-prem
+  changes who HOLDS the data, not how exposed it is.
+
+---
+
+
 ### 3.1 DigitalOcean droplet — ⬜
 - 3.1.1 ⬜ Create it
 - 3.1.2 ⬜ Whitelist its IP on Laravel's MySQL. **The real reason this matters**:
