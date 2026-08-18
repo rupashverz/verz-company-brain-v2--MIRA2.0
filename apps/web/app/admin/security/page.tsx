@@ -1,4 +1,4 @@
-import { requireAdmin } from "@/lib/admin/guard";
+import { requireAdminAllowingEnrolment } from "@/lib/admin/guard";
 import { PageHeader } from "@/components/ui/section";
 import { Panel } from "@/components/ui/panel";
 import { MfaSetup } from "./mfa-setup";
@@ -15,7 +15,12 @@ export const dynamic = "force-dynamic";
  * Mixing them would put "who may use MIRA" next to "your authenticator app".
  */
 export default async function SecurityPage() {
-  const session = await requireAdmin();
+  // NOT requireAdmin(). When two-factor is compulsory this is the page every
+  // un-enrolled admin is sent to, so guarding it on having enrolled would send
+  // them here and immediately away again — a loop with the only door on the
+  // outside. Same reasoning as /auth/mfa sitting outside the middleware
+  // matcher, and it is still admin-only.
+  const session = await requireAdminAllowingEnrolment();
 
   return (
     <>

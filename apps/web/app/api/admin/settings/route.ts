@@ -1,3 +1,5 @@
+import { createServerClient } from "@supabase/ssr";
+import { cookies } from "next/headers";
 import { NextRequest, NextResponse } from "next/server";
 import { supabaseService } from "@/lib/supabase";
 import { requireAdminApi, actorId } from "@/lib/admin/guard";
@@ -34,6 +36,28 @@ export async function POST(req: NextRequest) {
     .maybeSingle();
   if (readError) return NextResponse.json({ error: readError.message }, { status: 400 });
   if (!existing) return NextResponse.json({ error: `No such setting: ${key}` }, { status: 404 });
+
+  // ---- The one setting that can lock the person changing it out ----------
+  //
+  // Switching BRAIN_MFA_REQUIRED to 'admins' from an account with no verified
+  // factor is one click to being unable to open the console — and the way back
+  // is the Supabase dashboard, which is exactly the recovery route this whole
+  // feature is meant to stop depending on. The Security screen already hides
+  // the control until you are enrolled; this is the boundary, that is the
+  // courtesy. Same pairing as the super-admin lock in 0055.
+  if (key === "BRAIN_MFA_REQUIRED" && (body.value ?? "").trim() === "admins") {
+    const { data: factors, error: factorError } = await ssrForFactors().auth.mfa.listFactors();
+    const enrolled = !factorError && (factors?.totp ?? []).some((f) => f.status === "verified");
+    if (!enrolled) {
+      return NextResponse.json(
+        {
+          error:
+            "Set up your own authenticator first. Making two-factor compulsory from an account that has none would lock you out of this console on the next page load, and the only way back would be removing the factor from the Supabase dashboard.",
+        },
+        { status: 409 }
+      );
+    }
+  }
 
   // Empty means "hand it back to the environment", which is the undo for every
   // change here and the reason `value` is nullable rather than defaulted.
@@ -78,4 +102,27 @@ export async function POST(req: NextRequest) {
   revalidateSettings();
 
   return NextResponse.json({ ok: true, audited: recorded });
+}
+
+/**
+ * A client running as the SIGNED-IN PERSON, not as the service role.
+ *
+ * The factor list must be read as them: "does this account have an
+ * authenticator" is a question about the caller, and asking it with the
+ * service role would answer for whoever the key belongs to.
+ */
+function ssrForFactors() {
+  const cookieStore = cookies();
+  return createServerClient(
+    process.env.NEXT_PUBLIC_SUPABASE_URL!,
+    process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,
+    {
+      cookies: {
+        getAll() {
+          return cookieStore.getAll();
+        },
+        setAll() {},
+      },
+    }
+  );
 }

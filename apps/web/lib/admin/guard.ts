@@ -1,9 +1,10 @@
 import { createServerClient } from "@supabase/ssr";
 import { cookies } from "next/headers";
-import { notFound } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
 import { NextResponse, type NextRequest } from "next/server";
 import { supabaseService } from "@/lib/supabase";
 import { resolveIdentity, type BrainIdentity } from "@/lib/brain/access";
+import { refreshSettings, setting } from "@/lib/settings";
 
 /**
  * Who is signed in to the admin console, and may they be here?
@@ -88,7 +89,67 @@ export async function getAdminSession(): Promise<AdminSession> {
  * not confirm that it exists. The friendly explanation still lives in the
  * layout, which is what somebody following a link from the app will hit.
  */
+/**
+ * Is two-factor compulsory, and has this person got one?
+ *
+ * Returns true only when the answer is "compulsory, and no". Everything else —
+ * the setting off, a factor already enrolled, an unreadable setting, a failed
+ * lookup — returns false.
+ *
+ * FAILS OPEN, on purpose and consistently with the middleware block it sits
+ * beside. If this throws, the worst case is a session that skipped an
+ * enrolment it should have been pushed into. The alternative is nobody being
+ * able to open the console because a settings read timed out, and that is a
+ * worse day than a delayed enrolment.
+ */
+async function mustEnrolFirst(): Promise<boolean> {
+  try {
+    await refreshSettings();
+    if (setting("BRAIN_MFA_REQUIRED") !== "admins") return false;
+
+    const cookieStore = cookies();
+    const ssr = createServerClient(
+      process.env.NEXT_PUBLIC_SUPABASE_URL!,
+      process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,
+      {
+        cookies: {
+          getAll() {
+            return cookieStore.getAll();
+          },
+          setAll() {},
+        },
+      }
+    );
+    const { data, error } = await ssr.auth.mfa.listFactors();
+    // An error is NOT "no factors". PostgREST taught this project the same
+    // lesson four times in one day: a failed read and an empty result look
+    // identical if nobody checks, and here the difference is whether somebody
+    // gets sent to an enrolment page they do not need.
+    if (error) return false;
+    return !(data?.totp ?? []).some((f) => f.status === "verified");
+  } catch {
+    return false;
+  }
+}
+
 export async function requireAdmin(): Promise<AdminSession> {
+  const session = await getAdminSession();
+  if (!session.isAdmin) notFound();
+
+  // Mandatory two-factor, when it is switched on (0066). The Security screen
+  // is exempt for the obvious reason: it is where you enrol, so gating it on
+  // having enrolled is a closed loop with the person on the outside. Same
+  // shape as /auth/mfa sitting outside the middleware matcher.
+  if (await mustEnrolFirst()) redirect("/admin/security?enrol=required");
+
+  return session;
+}
+
+/**
+ * The Security page's own guard: admin, but never redirected away for not
+ * having the thing this page exists to give you.
+ */
+export async function requireAdminAllowingEnrolment(): Promise<AdminSession> {
   const session = await getAdminSession();
   if (!session.isAdmin) notFound();
   return session;

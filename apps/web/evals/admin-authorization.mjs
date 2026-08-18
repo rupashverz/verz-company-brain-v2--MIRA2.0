@@ -53,12 +53,32 @@ const rel = (f) => path.relative(webRoot, f).replace(/\\/g, "/");
 // 1. Every page under /admin resolves the guard for itself
 // ---------------------------------------------------------------------------
 console.log("\nEvery admin page guards itself");
+/**
+ * The ONE page allowed to use the weaker guard, named explicitly.
+ *
+ * requireAdminAllowingEnrolment() is still admin-only; what it skips is the
+ * mandatory-two-factor redirect (0066). Security has to skip it because it is
+ * where you enrol — sending an un-enrolled admin there and then bouncing them
+ * off it is a loop with the only door on the outside.
+ *
+ * IT IS AN ALLOWLIST OF ONE, and it must stay one. A blanket "either guard
+ * counts" would let any future page opt out of mandatory 2FA by choosing the
+ * softer name — the forgetting-rather-than-deciding failure this whole eval
+ * exists to catch.
+ */
+const MAY_SKIP_ENROLMENT_REDIRECT = new Set(["app/admin/security/page.tsx"]);
 for (const file of walk(path.join(webRoot, "app", "admin"), "page.tsx")) {
   const src = fs.readFileSync(file, "utf8");
+  const name = rel(file);
+  const exempt = MAY_SKIP_ENROLMENT_REDIRECT.has(name);
   check(
-    /await\s+requireAdmin\(\)/.test(src),
-    rel(file),
-    "no `await requireAdmin()`. The layout is not enough: Next does not re-render a shared layout on client-side navigation."
+    exempt
+      ? /await\s+requireAdminAllowingEnrolment\(\)/.test(src)
+      : /await\s+requireAdmin\(\)/.test(src),
+    name,
+    exempt
+      ? "is on the enrolment-redirect allowlist but does not call `await requireAdminAllowingEnrolment()`. If it no longer needs the exemption, take it off the list rather than leaving both."
+      : "no `await requireAdmin()`. The layout is not enough: Next does not re-render a shared layout on client-side navigation."
   );
 }
 
