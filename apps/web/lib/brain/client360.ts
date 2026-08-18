@@ -254,6 +254,32 @@ export async function getClient360(supabase: SupabaseClient, id: string) {
    * parent and its siblings. Someone landing on "ESR Funds Management" needs to
    * see the other three regardless of which row they arrived at.
    */
+  /**
+   * THE HONEST STATUS, AND THE REASON `clients.status` IS STRIPPED BELOW.
+   *
+   * Rupash, 2026-08-18: "even though your system says ACTIVE but are not having
+   * active services/maintenance plan or domain hosting etc... the status in your
+   * backend shouldn't be active for those." The console was fixed the same day.
+   * MIRA was not, and MIRA is the surface that matters more: `client_360`
+   * spreads the whole row, so it handed the reasoner `status: "active"` for a
+   * client whose last contract lapsed years ago. Asked "is this an active
+   * client", it had every reason to say yes.
+   *
+   * Measured: 2,031 of 3,493 clients — 58% — carry a stored status of 'active'
+   * with nothing live at all. The syncs write it once at creation and nothing
+   * revisits it, so the column has always meant "we created this row".
+   *
+   * `v_client_rollup.lifecycle` (0071/0072) derives it from live plans and
+   * service lines on every read, and is the SAME value and vocabulary the
+   * console shows — so the two surfaces cannot disagree about whether a client
+   * is active, which is the failure this repo keeps re-learning.
+   */
+  const { data: rollup } = await supabase
+    .from("v_client_rollup")
+    .select("lifecycle, next_expiry, days_until_expiry, maintenance_plans, service_lines, websites")
+    .eq("client_id", client.id)
+    .maybeSingle();
+
   const groupParentId = client.parent_account_id ?? client.id;
   const { data: groupRows } = await supabase
     .from("clients")
@@ -411,7 +437,28 @@ export async function getClient360(supabase: SupabaseClient, id: string) {
 
   return {
     summary,
-    client,
+    /**
+     * `status` is REMOVED from the row, not passed through with a caveat. A
+     * caveat beside a field saying "active" loses to the field: the reasoner
+     * sees a status column on a client record and uses it, which is exactly
+     * what it should be able to do. The honest value is `lifecycle` below.
+     */
+    client: (({ status: _staleStatus, ...rest }) => rest)(client),
+    /**
+     * maintained | infrastructure | lapsed | no_dated_records — derived on
+     * every read from live plans and service lines, and the same value the
+     * admin console shows.
+     */
+    lifecycle: rollup?.lifecycle ?? "no_dated_records",
+    lifecycle_note:
+      "This is whether the client is ACTIVE, derived from live maintenance contracts and service lines. " +
+      "There is no usable status column on the client record: the syncs set one at creation and never revisit it, " +
+      "so it reads 'active' for 58% of clients that have nothing live. Answer 'are they still a client' from this. " +
+      "'maintained' = a live maintenance contract; 'infrastructure' = domain/hosting/SSL still live but no contract; " +
+      "'lapsed' = everything they had has expired; 'no_dated_records' = nothing with a date on file.",
+    ...(rollup?.next_expiry
+      ? { next_expiry: rollup.next_expiry, days_until_next_expiry: rollup.days_until_expiry }
+      : {}),
     // Deliberately named so it cannot be skimmed past. Absent entirely when
     // every domain is healthy.
     ...(liveFindings.length ? { live_problems: liveFindings } : {}),
