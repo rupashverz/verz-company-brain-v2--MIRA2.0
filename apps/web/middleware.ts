@@ -65,6 +65,36 @@ export async function middleware(request: NextRequest) {
     return NextResponse.redirect(loginUrl);
   }
 
+  // ---- Second factor, for those who have one (roadmap §2.12.1) -----------
+  //
+  // ENFORCEMENT FOLLOWS ENROLMENT, and never the other way round. Supabase
+  // reports two levels: what this session HAS reached, and what it COULD reach
+  // given the factors on the account. Requiring the challenge only when those
+  // differ means a person with no factor is untouched, so turning this on could
+  // not lock out 126 people and could not lock out the administrator who would
+  // have to undo it.
+  //
+  // The call is local — it reads the level out of the session's own token
+  // rather than asking the server — so this costs nothing per request, which is
+  // what makes it affordable on the Edge at all.
+  //
+  // FAILS OPEN, like the session stamps below and for the same reason: if this
+  // throws, the worst case is a session that skipped a challenge it should have
+  // had, against a best case of nobody being able to sign in at all.
+  try {
+    const { data: aal } = await supabase.auth.mfa.getAuthenticatorAssuranceLevel();
+    if (aal && aal.currentLevel === "aal1" && aal.nextLevel === "aal2") {
+      if (pathname.startsWith("/api/")) {
+        return NextResponse.json({ error: "Two-factor check required" }, { status: 401 });
+      }
+      const mfaUrl = new URL("/auth/mfa", request.url);
+      mfaUrl.searchParams.set("redirect", pathname);
+      return NextResponse.redirect(mfaUrl);
+    }
+  } catch (err) {
+    console.error("[middleware] MFA level check failed, letting the request through", err);
+  }
+
   // ---- Session policy (roadmap §2.12.1) ----------------------------------
   //
   // A session lived exactly as long as its cookie, which is to say until the

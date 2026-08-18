@@ -87,6 +87,7 @@ const GROUPS: { heading: string; items: NavItem[] }[] = [
       { href: "/admin/platform/site-health", label: "Site health", icon: HeartPulse },
       { href: "/admin/platform/backups", label: "Backups & export", icon: Database },
       { href: "/admin/platform/settings", label: "Settings", icon: SlidersHorizontal },
+      { href: "/admin/security", label: "Security", icon: ShieldCheck },
     ],
   },
   {
