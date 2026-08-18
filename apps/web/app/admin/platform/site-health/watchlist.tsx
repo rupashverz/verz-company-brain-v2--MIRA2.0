@@ -205,8 +205,29 @@ export function Watchlist({ sites }: { sites: WatchedSite[] }) {
               "Forms",
               result.forms_ok as boolean | null,
               result.form_results
-                ? (result.form_results as Array<{ url: string; error: string | null }>)
-                    .map((f) => `${f.url}${f.error ? ` — ${f.error}` : " ok"}`)
+                ? (
+                    result.form_results as Array<{
+                      url: string;
+                      error: string | null;
+                      submission?: { attempted: boolean; accepted?: boolean; blockedBy?: string; reason?: string; detail?: string };
+                    }>
+                  )
+                    .map((f) => {
+                      // Rendering and submission are two facts and are shown as
+                      // two. "Renders, cannot be submitted because of a
+                      // reCAPTCHA" is the common case and it is not a failure —
+                      // collapsing it into one word would either raise a false
+                      // alarm or hide that nothing was actually posted.
+                      const rendered = f.error ? f.error : "renders";
+                      const sub = f.submission
+                        ? f.submission.attempted
+                          ? f.submission.accepted
+                            ? "submission accepted"
+                            : `submission refused — ${f.submission.detail ?? "no reason given"}`
+                          : `not submitted — ${f.submission.blockedBy ?? f.submission.reason ?? "not requested"}`
+                        : "submission not tested";
+                      return `${f.url}: ${rendered}, ${sub}`;
+                    })
                     .join(" · ")
                 : "none configured for this site"
             )}

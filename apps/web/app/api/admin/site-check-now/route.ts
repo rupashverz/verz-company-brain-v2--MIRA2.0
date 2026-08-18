@@ -71,7 +71,27 @@ export async function POST(req: NextRequest) {
     const forms = (Array.isArray(watched?.forms) ? watched.forms : []) as Array<
       string | { url?: string; label?: string }
     >;
-    result = await fullCheck(domain, { forms });
+    // The manual check submits under exactly the same conditions as the
+    // nightly one — master switch on, address set, that form marked. A manual
+    // check that submitted when the nightly one would not would give a
+    // different answer to the same question, which is the whole failure this
+    // shared module exists to prevent.
+    const { data: settingRows } = await supabase
+      .from("settings")
+      .select("key, value")
+      .in("key", ["SITE_CHECK_SUBMIT_FORMS", "SITE_CHECK_TEST_EMAIL", "SITE_CHECK_TEST_MESSAGE"]);
+    const setting = new Map((settingRows ?? []).map((r) => [r.key as string, (r.value ?? "").trim()]));
+    const submit =
+      setting.get("SITE_CHECK_SUBMIT_FORMS") === "on" && setting.get("SITE_CHECK_TEST_EMAIL")
+        ? {
+            email: setting.get("SITE_CHECK_TEST_EMAIL") as string,
+            message:
+              setting.get("SITE_CHECK_TEST_MESSAGE") ||
+              "Automated health check from Verz Design. Please ignore this message - no reply is needed.",
+          }
+        : null;
+
+    result = await fullCheck(domain, { forms, submit });
   } catch (err) {
     // A crashed check is not a failed site, and saying "down" here would be a
     // lie about somebody's business.

@@ -21,18 +21,33 @@
  * looks like a passing one is the single failure mode this file is written to
  * avoid.
  *
- * NOTHING HERE SUBMITS A FORM. Detection only: the page loads and it contains a
- * form. Actually POSTing to a client's contact form would send a real message
- * to a real inbox on every run — a nightly job spamming clients is a worse
- * outcome than not knowing whether the handler works, and it is not a decision
- * this file should take on its own. Flagged for Rupash rather than assumed
- * either way.
+ * IT CAN SUBMIT A FORM, AND ONLY WHEN TWO SWITCHES AGREE. Rupash asked for the
+ * submission itself to be tested rather than only the rendering: a form that
+ * looks perfect and silently drops every enquiry is the failure that costs
+ * money, and rendering cannot see it. So submitForm() fills the form and posts
+ * it — but only when the master setting is on AND that specific form is marked
+ * for it. A nightly job posting to every client contact form is not something
+ * one flag should be able to start.
+ *
+ * WHAT "WORKING" MEANS HERE, AND WHAT IT DOES NOT. This proves the site's own
+ * handler ACCEPTED the submission — Contact Form 7 answering mail_sent, or a
+ * 2xx without an error marker. It does NOT prove the email arrived: that means
+ * reading the destination mailbox, and this system has no mail access at all
+ * (R26 — Lark is the only channel). A handler that accepts and then fails to
+ * deliver still passes here. Real, smaller than the gap it replaces, and said
+ * out loud rather than implied by a green tick.
+ *
+ * A CAPTCHA IS NOT A FAILURE. Plenty of these forms sit behind reCAPTCHA or
+ * Turnstile and cannot be submitted by anything automated. Reporting that as
+ * "submission broken" would be a false alarm on every run forever, so it is
+ * its own state: checked, and not submittable.
  */
 
 import { connect as tlsConnect } from "node:tls";
 import { resolve4, resolveNs, resolveMx } from "node:dns/promises";
 
 const TIMEOUT_MS = 8000;
+const UA = "VerzCompanyBrain-HealthCheck/1.0 (+admin console)";
 
 /** Strip a URL down to a hostname, the same shape canonical_domain() produces. */
 export function hostOf(raw) {
@@ -96,7 +111,7 @@ async function httpProbe(url) {
         redirect: "follow",
         // A site that answers a browser and refuses a bare fetch is common
         // enough that not sending a user agent produces false outages.
-        headers: { "user-agent": "VerzCompanyBrain-HealthCheck/1.0 (+admin console)" },
+        headers: { "user-agent": UA },
       })
     );
     return { ok: true, status: res.status, url: res.url };
@@ -124,7 +139,7 @@ export async function checkForm(url) {
   }
   try {
     const res = await withTimeout(
-      fetch(url, { headers: { "user-agent": "VerzCompanyBrain-HealthCheck/1.0" } })
+      fetch(url, { headers: { "user-agent": UA } })
     );
     const html = await withTimeout(res.text());
     // Deliberately crude, and honest about it: a <form> tag, or one of the
@@ -137,6 +152,203 @@ export async function checkForm(url) {
     return { url, loaded: true, hasForm, status: probe.status, error: hasForm ? null : "no form element found on the page" };
   } catch (err) {
     return { url, loaded: true, hasForm: null, status: probe.status, error: String(err?.message ?? err) };
+  }
+}
+
+
+// ---------------------------------------------------------------------------
+// Submitting
+// ---------------------------------------------------------------------------
+
+/** Pull the first <form> out of a page, with its fields. Regex, and honest about it. */
+function parseForm(html, pageUrl) {
+  const m = html.match(/<form\b[^>]*>[\s\S]*?<\/form>/i);
+  if (!m) return null;
+  const block = m[0];
+
+  const attr = (name) => {
+    const re = new RegExp('<form\\b[^>]*?\\b' + name + '\\s*=\\s*["\']([^"\']*)["\']', 'i');
+    const a = block.match(re);
+    return a ? a[1] : null;
+  };
+
+  const fields = [];
+  // Inputs, textareas and selects with their name, type and preset value.
+  // HIDDEN FIELDS MATTER MOST: WordPress nonces and Contact Form 7's unit tag
+  // live there, and a submission without them is rejected as spam — which
+  // would look like a broken form rather than a wrong request.
+  for (const tag of html.match(/<(input|textarea|select)\b[^>]*>/gi) || []) {
+    const name = (tag.match(/\bname\s*=\s*["'][^"']+["']/i) || [null])[0];
+    const nameVal = name ? name.replace(/^[^"']*["']|["']$/g, '') : null;
+    if (!nameVal) continue;
+    const typeM = tag.match(/\btype\s*=\s*["']([^"']+)["']/i);
+    const valM = tag.match(/\bvalue\s*=\s*["']([^"']*)["']/i);
+    fields.push({
+      name: nameVal,
+      type: (typeM ? typeM[1] : 'text').toLowerCase(),
+      value: valM ? valM[1] : '',
+      required: /\brequired\b/i.test(tag),
+    });
+  }
+
+  let action = attr('action') || pageUrl;
+  try {
+    action = new URL(action, pageUrl).toString();
+  } catch {
+    action = pageUrl;
+  }
+  return { action, method: (attr('method') || 'post').toLowerCase(), fields };
+}
+
+/** reCAPTCHA, hCaptcha, Turnstile — anything that exists to stop exactly this. */
+function captchaIn(html) {
+  if (/g-recaptcha|grecaptcha|recaptcha/i.test(html)) return 'reCAPTCHA';
+  if (/h-captcha|hcaptcha/i.test(html)) return 'hCaptcha';
+  if (/cf-turnstile|turnstile/i.test(html)) return 'Turnstile';
+  return null;
+}
+
+/**
+ * Fill a form with obviously-marked test values.
+ *
+ * Guessed from the field NAME and TYPE, because these forms have no schema
+ * and never will. A field it cannot place gets the test message, which is
+ * safe: the wording makes it unmistakable as an automated check rather than
+ * a real enquiry.
+ */
+function fillFields(fields, opts) {
+  const body = new URLSearchParams();
+  for (const f of fields) {
+    if (['submit', 'button', 'image', 'file', 'reset'].includes(f.type)) continue;
+    const n = f.name.toLowerCase();
+
+    // Preserve every hidden field EXACTLY. Nonces, form ids and unit tags
+    // live here and a submission missing them is rejected.
+    if (f.type === 'hidden') { body.set(f.name, f.value); continue; }
+
+    if (f.type === 'checkbox' || f.type === 'radio') {
+      // Consent boxes are usually required, and an unticked one is the most
+      // common reason a genuine submission is refused.
+      if (f.required || /consent|agree|privacy|terms|policy/.test(n)) body.set(f.name, f.value || '1');
+      continue;
+    }
+    if (f.type === 'email' || /e-?mail/.test(n)) { body.set(f.name, opts.email); continue; }
+    if (f.type === 'tel' || /phone|mobile|contact-?number/.test(n)) { body.set(f.name, '+6580000000'); continue; }
+    if (/company|organisation|organization/.test(n)) { body.set(f.name, 'Verz Design (automated check)'); continue; }
+    if (/name/.test(n)) { body.set(f.name, opts.name); continue; }
+    if (/subject|title/.test(n)) { body.set(f.name, 'Automated health check - please ignore'); continue; }
+    body.set(f.name, opts.message);
+  }
+  return body;
+}
+
+/**
+ * Post a test message and report whether the site accepted it.
+ *
+ * Returns a STATE, never a bare boolean: accepted, rejected, blocked by a
+ * captcha, or not attempted. Four different things to do next, and squashing
+ * them into true/false is how "submission broken" comes to mean "there is a
+ * reCAPTCHA on it" every night, forever.
+ *
+ * @param {string} url
+ * @param {{ email?: string, message?: string, name?: string }} opts
+ */
+export async function submitForm(url, opts) {
+  const email = opts && opts.email;
+  const message = (opts && opts.message) || 'Automated health check from Verz. Please ignore this message.';
+  const name = (opts && opts.name) || 'Verz Health Check';
+  if (!email) return { attempted: false, reason: 'no test address configured' };
+
+  let html;
+  let pageUrl = url;
+  try {
+    const res = await withTimeout(fetch(url, { headers: { 'user-agent': UA } }));
+    pageUrl = res.url || url;
+    html = await withTimeout(res.text());
+  } catch (err) {
+    return { attempted: false, reason: 'could not load the page: ' + (err && err.message ? err.message : err) };
+  }
+
+  const captcha = captchaIn(html);
+  if (captcha) {
+    return {
+      attempted: false,
+      blockedBy: captcha,
+      reason: captcha + ' present - a person can submit this, an automated check cannot',
+    };
+  }
+
+  const form = parseForm(html, pageUrl);
+  if (!form) return { attempted: false, reason: 'no form element found to submit' };
+
+  // Contact Form 7 does not accept a plain POST to the page; it has its own
+  // REST endpoint and answers with a status WORD, which is a far better
+  // signal than guessing from returned HTML. Detected by the unit tag rather
+  // than by the plugin's stylesheet, because a theme can ship the CSS
+  // without the plugin.
+  const cf7 = form.fields.find((f) => f.name === '_wpcf7');
+  const body = fillFields(form.fields, { email, message, name });
+
+  try {
+    if (cf7 && cf7.value) {
+      const endpoint = new URL(pageUrl).origin + '/wp-json/contact-form-7/v1/contact-forms/' + cf7.value + '/feedback';
+      const res = await withTimeout(
+        fetch(endpoint, {
+          method: 'POST',
+          headers: { 'user-agent': UA, 'content-type': 'application/x-www-form-urlencoded' },
+          body,
+        }),
+        15000
+      );
+      const json = await res.json().catch(() => null);
+      const status = json && json.status ? json.status : null;
+      return {
+        attempted: true,
+        accepted: status === 'mail_sent',
+        status,
+        // The plugin says WHY in plain words, and that is worth keeping: it
+        // separates "your mail server refused it" from "the consent box was
+        // not ticked".
+        detail: (json && json.message) || ('HTTP ' + res.status),
+        endpoint: 'contact-form-7',
+        confident: true,
+      };
+    }
+
+    const res = await withTimeout(
+      fetch(form.action, {
+        method: form.method === 'get' ? 'GET' : 'POST',
+        headers: { 'user-agent': UA, 'content-type': 'application/x-www-form-urlencoded' },
+        body: form.method === 'get' ? undefined : body,
+        redirect: 'follow',
+      }),
+      15000
+    );
+    const text = await withTimeout(res.text()).catch(() => '');
+    // A 2xx ALONE IS NOT ACCEPTANCE: plenty of forms re-render the page with
+    // an error and a 200. Checked both ways round, and reported as unproven
+    // when neither appears rather than guessed into a pass.
+    const looksAccepted = /thank you|thanks|success|received|we will|submitted/i.test(text);
+    const looksRejected = /error|required|invalid|failed|try again|spam/i.test(text);
+    const accepted = res.ok && looksAccepted && !looksRejected;
+    return {
+      attempted: true,
+      accepted,
+      status: res.status,
+      detail: accepted
+        ? 'the site responded with a success message'
+        : res.ok && looksRejected
+          ? 'the site responded with an error message'
+          : res.ok
+            ? 'the site accepted the request but said nothing recognisable - treat as unproven'
+            : 'HTTP ' + res.status,
+      endpoint: 'form action',
+      // Only a CF7 mail_sent is a confident yes. A generic form matched on
+      // wording is a guess, and saying so stops a guess hardening into fact.
+      confident: false,
+    };
+  } catch (err) {
+    return { attempted: true, accepted: false, detail: 'submission failed: ' + (err && err.message ? err.message : err) };
   }
 }
 
@@ -155,9 +367,9 @@ export async function checkForm(url) {
  * empty default and refuses every real caller.
  *
  * @param {string} domain
- * @param {{ forms?: Array<string | { url?: string, label?: string | null }> }} [options]
+ * @param {{ forms?: Array<string | { url?: string, label?: string | null, submit?: boolean }>, submit?: { email?: string, message?: string } | null }} [options]
  */
-export async function fullCheck(domain, { forms = [] } = {}) {
+export async function fullCheck(domain, { forms = [], submit = null } = {}) {
   const host = hostOf(domain);
 
   // ONE SHAPE FROM EVERY PATH. The invalid-domain exit used to return a
@@ -262,15 +474,33 @@ export async function fullCheck(domain, { forms = [] } = {}) {
   if (forms.length > 0) {
     const checked = [];
     for (const f of forms) {
-      const url = typeof f === "string" ? f : f?.url;
+      const url = typeof f === "string" ? f : f && f.url;
       if (!url) continue;
       const r = await checkForm(url);
-      checked.push({ ...r, label: typeof f === "object" ? f?.label ?? null : null });
+      const entry = { ...r, label: typeof f === "object" && f ? f.label ?? null : null };
+
+      // SUBMISSION IS OPT-IN TWICE: the caller passes credentials (which the
+      // nightly job only does when the master setting is on) AND this
+      // particular form is marked for it. Either alone does nothing. A single
+      // switch that starts posting to every client's contact form is not a
+      // thing this should be able to do by accident.
+      const wantsSubmit = typeof f === "object" && f && f.submit === true;
+      if (wantsSubmit && submit && submit.email && r.loaded) {
+        entry.submission = await submitForm(url, { email: submit.email, message: submit.message });
+      }
+      checked.push(entry);
     }
     result.form_results = checked;
-    // "Not checked" stays null. False only when something was actually tried
-    // and failed.
-    result.forms_ok = checked.length ? checked.every((r) => r.loaded && r.hasForm) : null;
+
+    // THREE STATES, NOT TWO, and the middle one is the point. A form behind a
+    // reCAPTCHA cannot be submitted by anything automated — Verz's own contact
+    // form is one — so counting that as a failure would raise a false alarm
+    // every night forever. It renders, so it passes the render check, and the
+    // submission is recorded as "not attempted, and here is why".
+    const rendered = checked.every((r) => r.loaded && r.hasForm);
+    const submissionsTried = checked.filter((r) => r.submission && r.submission.attempted);
+    const submissionsFailed = submissionsTried.filter((r) => !r.submission.accepted);
+    result.forms_ok = !checked.length ? null : rendered && submissionsFailed.length === 0;
   }
 
   // ---- The headline ------------------------------------------------------

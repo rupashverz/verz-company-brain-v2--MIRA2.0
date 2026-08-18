@@ -81,7 +81,38 @@ async function main() {
     return;
   }
 
-  console.log(`Checking ${watched.length} watched site${watched.length === 1 ? "" : "s"}...`);
+  // ---- Submission credentials, read once -------------------------------
+  //
+  // Both must be present or nothing is submitted: the master switch AND a test
+  // address. An empty address with the switch on is treated as OFF rather than
+  // as an invitation to invent one — a form submission carrying a made-up
+  // email address is worse than no test.
+  const { data: settingRows } = await supabase
+    .from("settings")
+    .select("key, value")
+    .in("key", ["SITE_CHECK_SUBMIT_FORMS", "SITE_CHECK_TEST_EMAIL", "SITE_CHECK_TEST_MESSAGE"]);
+  const setting = new Map((settingRows ?? []).map((r) => [r.key, (r.value ?? "").trim()]));
+  const submitOn = setting.get("SITE_CHECK_SUBMIT_FORMS") === "on";
+  const testEmail = setting.get("SITE_CHECK_TEST_EMAIL") || "";
+  const submitConfig =
+    submitOn && testEmail
+      ? {
+          email: testEmail,
+          message:
+            setting.get("SITE_CHECK_TEST_MESSAGE") ||
+            "Automated health check from Verz Design. Please ignore this message - no reply is needed.",
+        }
+      : null;
+
+  if (submitOn && !testEmail) {
+    console.log("  (form submission is switched on but no test address is set, so nothing will be submitted)");
+  }
+
+  console.log(
+    `Checking ${watched.length} watched site${watched.length === 1 ? "" : "s"}` +
+      (submitConfig ? " (submitting forms marked for it)" : "") +
+      "..."
+  );
 
   const results = [];
   const queue = [...watched];
@@ -91,7 +122,10 @@ async function main() {
         const site = queue.shift();
         if (!site) break;
         try {
-          const r = await fullCheck(site.domain, { forms: Array.isArray(site.forms) ? site.forms : [] });
+          const r = await fullCheck(site.domain, {
+            forms: Array.isArray(site.forms) ? site.forms : [],
+            submit: submitConfig,
+          });
           results.push(r);
           const flags = [
             r.ns_ok === false && "no NS",

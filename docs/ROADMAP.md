@@ -85,7 +85,8 @@ for the record, struck through.
 | ~~R31~~ | ~~The primary button fails WCAG AA~~ — **DECIDED AND DONE 2026-08-18. Rupash chose A**, darken the orange in light mode. Shipped as one token, `--brand` 58% → 38% (`B6500C`), dark mode untouched because it never failed. **The decision brief understated the problem in two ways, both found while implementing**: it said links keep the swatch, but `text-brand` on a white card is the same two colours reversed and failed identically at 2.79 — 44 uses against 10 buttons, so links were the larger half. And the tightest surface was neither: the active nav item is brand text on a pale brand tint, which is why the value is 38% and not the 40% that clears white alone. Measured in a browser after the change: button 5.07, link 5.07, active nav 4.54, all above the 4.5 floor. Original note: Measured, not estimated: white on `#F27835` is **2.79:1** against a 4.5:1 floor for 13px text. Charcoal on the same orange is 4.17 — better, still short. The hue only clears AA at about 40% lightness (`#C0540C`, 4.65:1). Dark mode already passes, because it flips to dark text on a lighter orange. So the choice is: darken the button orange in light mode and accept it is no longer exactly the brand swatch, keep the swatch and accept the console fails AA, or make buttons larger/bolder so the 3:1 large-text threshold applies. **This is a brand decision, not an engineering one**, which is why it is here rather than done | a decision | §2.10.5 |
 | ~~R32~~ | ~~Apply migration 0065~~ — **DONE 2026-08-18**, verified rather than assumed: the table is reachable, an INSERT succeeds, and both UPDATE and DELETE come back `permission denied` — so the append-only property is real rather than declared. A labelled `__verify__` row from that check is in the table and cannot be removed, which is the property working as intended. Original note: `git pull --ff-only` then `npx supabase db push --linked`. It keeps every sync run instead of only the latest. Right now `connections` has three columns that are overwritten twice a day, so the console can say how last night went and cannot say whether a sync has been failing all week. **Nothing breaks until you apply it**: the new connection detail page says plainly that history is not being recorded, and `recordRun()` reports the missing table and still updates the connection row. History starts accumulating from the first sync after it runs | one command | §2.12.4 |
 | R33 | **Apply migration 0068** — `git pull --ff-only` then `npx supabase db push --linked`. It creates the site watchlist and the per-layer check columns. **Nothing breaks before it runs**: the Site health screen says the table is missing rather than erroring, and the nightly job reports `degraded` with "the watchlist is unreadable" instead of a clean run over nothing. After it, add the sites worth watching in the box on that screen | one command | §2.12.16 |
-| R34 | **Decide whether a form check should SUBMIT the form.** Today it confirms the page loads and a form renders, which catches a moved URL or a plugin that stopped rendering and cannot catch a handler that silently drops messages. Testing delivery means POSTing a real message to a real inbox on every run, so it needs somewhere for those to go: a dedicated address, a value the site is configured to discard, or a decision that the render check is enough. **This is the difference between "the form is there" and "enquiries are arriving"**, and the second is the one that loses business | a decision | §2.12.16 |
+| ~~R34~~ | ~~Decide whether a form check should SUBMIT the form~~ — **DECIDED 2026-08-18: yes, and built.** Rupash: *"I want to check if not just rendered but also check if the form submission working or not as well"*. Off by default and needs two switches to agree — the master setting plus a per-form flag — because a nightly job posting to every client contact form should not be one flag away. **Two things to know**: it proves the site ACCEPTED the submission, not that the email arrived, so `SITE_CHECK_TEST_EMAIL` must be a real Verz mailbox somebody watches; and a form behind reCAPTCHA cannot be submitted by anything automated, which is recorded as its own state rather than as a failure. Verz's own contact form is already one | done | §2.12.17 |
+| R36 | **Set the two form-submission settings, if you want submissions tested.** At Platform → Settings: turn `SITE_CHECK_SUBMIT_FORMS` on, and put a real Verz address in `SITE_CHECK_TEST_EMAIL` — that address is where the test messages land, and reading them is the ONLY way to learn whether a form that accepts a submission actually delivers it. Then mark the individual forms on the watchlist. All three are needed; any one missing means nothing is submitted | a decision and an address | §2.12.17 |
 | R35 | **Give me the site list, and the forms per site.** The watchlist is empty, so the nightly check currently does nothing — which is not the same as everything being healthy, and the run says so rather than reporting success. Add them at Platform → Site health, or send the list and I will load it | a list | §2.12.16 |
 | ~~R20~~ | ~~Turn on two-factor for yourself~~ — **DONE 2026-08-18.** Enrolled, and the session invalidation that followed confirmed it took. Export now needs a code from the last 15 minutes, which is the first real control on it rather than more detection. **R21 is now live rather than hypothetical**: losing that authenticator means removing the factor from the Supabase dashboard, so that route should be written down somewhere outside this console. Original note: **Turn on two-factor for yourself**, at Platform → Security. One click and an authenticator app. Sign-in today is a magic link, which is possession of an inbox and nothing more, so anyone who can read that mailbox is an administrator of a system holding thousands of client contacts and every contract value on file. **Enforcement follows enrolment**, so nobody else is affected until they enrol too | `/admin/security` | §2.12.1 — and it is the prerequisite for real step-up auth before export |
 | R21 | **Two-factor: the switch now EXISTS (0066), and the recommendation is not to use it yet.** Rupash asked how mandatory would be turned on and off, which it could not be — enforcement followed enrolment and nothing else. `BRAIN_MFA_REQUIRED` is now a setting (`off` / `admins`) on Platform → Settings, audited like every other change, enforced in `requireAdmin()` rather than middleware, and impossible to switch on from an account with no factor of its own. **What is still open is the decision, and the advice is: leave it off while there is one administrator** — it protects nothing today (he is already enrolled) and adds a way to be locked out. Turn it on the day a second person holds `admin`. **The real gap is recovery**: save the TOTP secret in a password manager, or enrol the same secret on a second device, so the Supabase dashboard is a backstop rather than the only door | a decision, plus two minutes | §2.12.1 |
@@ -1392,6 +1393,57 @@ rather than timing out through four HTTP attempts.
 
 **The 520 old findings are kept, not deleted.** "We stopped looking at 2,179
 sites" should be visible rather than achieved by quietly dropping the evidence.
+
+### 2.12.17 Form submission is tested, and the 520 are gone — 2026-08-18
+
+Two instructions from Rupash after 2.12.16: delete the old findings, and check
+that a form **submits**, not just that it renders.
+
+**THE OLD SWEEP'S ROWS ARE DELETED (0069).** Identified by `checked_scope IS
+NULL`, never by date: every row written since 0068 carries `watchlist` or
+`manual`, so a null is exactly and only a row from the old sweep. A date cutoff
+would have been a guess that quietly took a manual check somebody ran this
+morning along with it.
+
+**SUBMISSION IS TESTED, AND IT NEEDS TWO SWITCHES TO AGREE.** A master setting
+(`SITE_CHECK_SUBMIT_FORMS`, off by default) plus a per-form `submit` flag. A
+nightly job that starts posting to every client contact form should not be one
+flag away, and a migration should certainly not be able to start it.
+
+**WHAT "WORKING" PROVES, AND WHAT IT DOES NOT.** This proves the site's own
+handler ACCEPTED the submission — Contact Form 7 answering `mail_sent`, or a
+2xx carrying success wording. It does NOT prove the email arrived: that means
+reading the destination mailbox, and this system has no mail access at all
+(R26 — Lark is the only channel). A handler that accepts and then fails to
+deliver still passes. Real gap, smaller than the one it replaces, and said out
+loud rather than implied by a green tick — which is why the test address must
+be a real Verz mailbox somebody actually watches.
+
+**MOST FORMS WILL NOT BE SUBMITTABLE, and the first one tested proved it.**
+Verz's own contact form is behind reCAPTCHA. Automated submission cannot pass
+that, and treating it as a failure would raise a false alarm every night
+forever — so a captcha is its own recorded state: *renders, not submittable,
+and here is why*. Measured, not predicted: the checker returned
+`blockedBy: "reCAPTCHA"` against `verzdesign.com/contact-us/` on the first run,
+and `forms_ok` correctly stayed true.
+
+Three separate facts are now kept per form — it loaded, it contains a form, the
+submission was accepted — because they fail for different reasons and send
+somebody looking in different places. A 404 is a moved URL; a page that loads
+with no form is a broken template; an accepted-then-refused submission is a
+mail configuration problem on the client's side.
+
+Contact Form 7 gets its own path: it refuses a plain POST to the page and has a
+REST endpoint that answers with a status word and a human-readable reason.
+Detected by the `_wpcf7` hidden field rather than by the plugin's stylesheet,
+because a theme can ship the CSS without the plugin. Hidden fields are
+preserved exactly — nonces and unit tags live there, and a submission missing
+them is rejected as spam, which would read as a broken form rather than a wrong
+request.
+
+A generic form is matched on response wording and is marked `confident: false`,
+because that is a guess. A 2xx alone is not acceptance: plenty of forms
+re-render the page with an error and a 200.
 
 ### 2.12.9 What to build, in order — ⬜
 
