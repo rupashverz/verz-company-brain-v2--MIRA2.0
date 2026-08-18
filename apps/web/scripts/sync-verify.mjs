@@ -412,6 +412,52 @@ export async function verifySync(supabase, { verbose = true } = {}) {
     }`
   );
 
+  /**
+   * 18 and 19. THE SAME PAIR FOR LARAVEL CONTRACTS (0073).
+   *
+   * Deliberately NOT modelled on 15/16's watermark. Those infer deletion from
+   * "the last full sync did not touch this row", which needs a `synced_at`
+   * column that `maintenance_plans` does not have — and inventing one would put
+   * a second, weaker definition of deleted beside the direct one. Laravel is
+   * fetched in a single statement, so the sync compares against the real id set
+   * and these checks assert the CONSEQUENCES instead: a tombstone must be
+   * consistent with the row it sits on, and must be invisible to the views.
+   *
+   * A contract with no laravel_maintenance_id can never be deleted at source,
+   * because it never came from there — the seed fixture is the case.
+   */
+  const allPlans = await fetchAll(supabase, "maintenance_plans", "id, laravel_maintenance_id, source_deleted_at, end_date");
+
+  const impossible = allPlans.filter((p) => p.source_deleted_at && !p.laravel_maintenance_id);
+  check(
+    "no contract is marked deleted at source without a source id to have been deleted from",
+    impossible.length === 0,
+    `${impossible.length} maintenance_plans carry source_deleted_at with no laravel_maintenance_id${
+      impossible.length ? ` e.g. ${impossible.slice(0, 3).map((p) => p.id).join(", ")}` : ""
+    }`
+  );
+
+  /**
+   * The one that matters, and the reason 0062's lesson is restated in 0073: the
+   * COLUMN is not the fix, the read paths are. If v_maintenance_expiry ever
+   * stops filtering, a deleted contract reappears as a renewal to chase and
+   * every screen keeps saying maintained — silently, because the flag is still
+   * set and looks like it is working.
+   */
+  const markedIds = new Set(allPlans.filter((p) => p.source_deleted_at).map((p) => p.id));
+  let leaked = [];
+  if (markedIds.size) {
+    const visible = await fetchAll(supabase, "v_maintenance_expiry", "id");
+    leaked = visible.filter((v) => markedIds.has(v.id));
+  }
+  check(
+    "contracts deleted in Laravel are excluded from v_maintenance_expiry",
+    leaked.length === 0,
+    markedIds.size
+      ? `${leaked.length} of ${markedIds.size} deleted contracts are still visible as renewals to chase`
+      : "no contracts are marked deleted yet, so nothing was excluded (vacuous — see CP8)"
+  );
+
   const failed = checks.filter((c) => !c.ok);
   return { passed: checks.length - failed.length, failed: failed.length, checks };
 }

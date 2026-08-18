@@ -28,6 +28,7 @@ import mysql from "mysql2/promise";
 import { createClient } from "@supabase/supabase-js";
 import { writeAuditLog } from "./audit-log.mjs";
 import { verifySync } from "./sync-verify.mjs";
+import { planDeletionReconcile } from "./reconcile-deletions.mjs";
 import { recordRun, statusFromVerdict } from "./record-run.mjs";
 import { canonicalDomain } from "./canonical-domain.mjs";
 
@@ -73,6 +74,14 @@ function laravelDate(v) {
     return `${y}-${m}-${d}`;
   }
   return String(v).slice(0, 10);
+}
+
+/** Split into batches — PostgREST has a URL length limit, so an .in() over
+ *  thousands of ids has to go in pieces. */
+function chunkArray(arr, size) {
+  const out = [];
+  for (let i = 0; i < arr.length; i += size) out.push(arr.slice(i, i + size));
+  return out;
 }
 
 function normalizeName(raw) {
@@ -535,6 +544,81 @@ async function main() {
     if (error) throw new Error(`upserting maintenance_plans chunk ${i}: ${error.message}`);
     upserted += chunk.length;
     console.log(`  upserted ${upserted}/${planRows.length}`);
+  }
+
+  /**
+   * A CONTRACT DELETED IN THE PORTAL STOPS BEING A LIVE CONTRACT (0073, rule S7).
+   *
+   * This sync was upsert-only, so it could write every row it fetched and had no
+   * way to represent one that had gone. A maintenance record deleted in Laravel
+   * kept its end_date here forever and stayed indistinguishable from a live one
+   * — and since `maintenance_plans` is what makes a client read as MAINTAINED,
+   * that client stayed green-badged and sorted to the top of "live work first".
+   * Same hole 0067 closed for the Lark Base, on the table where it matters more.
+   *
+   * Absence is trustworthy HERE in a way it was not for Lark: this is one
+   * statement (`SELECT * FROM maintenances ORDER BY id`), not a paginated walk,
+   * so the returned set IS the table. What has to be guarded is the fetch being
+   * partial — which is exactly what `--limit` produces, and what a half-failed
+   * query looks like. `planDeletionReconcile` refuses unless the caller states
+   * the fetch was complete, and refuses again on an empty source or a drop above
+   * 10% without `--allow-mass-delete`.
+   *
+   * The decision lives in `reconcile-deletions.mjs` rather than inline because
+   * THIS SCRIPT CANNOT RUN ON A LAPTOP — the Laravel host IP-whitelists — so
+   * anything written here ships unexecuted. `npm run eval:deletions` exercises
+   * the rule, including the number-vs-string id case that would otherwise
+   * tombstone all 4,538 contracts at once.
+   */
+  const fetchWasComplete = !limit;
+  let deletionSummary = { marked: 0, unmarked: 0, skipped: "not attempted" };
+  if (!fetchWasComplete) {
+    console.log("\n--limit run: deletion reconciliation SKIPPED (a partial fetch cannot prove absence).");
+    deletionSummary.skipped = "--limit run";
+  } else {
+    const existingPlans = await fetchAll(supabase, "maintenance_plans", "id, laravel_maintenance_id, source_deleted_at");
+    try {
+      const plan = planDeletionReconcile({
+        sourceIds: rows.map((r) => r.id),
+        localRows: existingPlans.map((p) => ({
+          id: p.id,
+          source_id: p.laravel_maintenance_id,
+          source_deleted_at: p.source_deleted_at,
+        })),
+        fetchWasComplete: true,
+        allowMassDelete: process.argv.includes("--allow-mass-delete"),
+      });
+
+      const stamp = new Date().toISOString();
+      for (const chunk of chunkArray(plan.toMark, 200)) {
+        const { error } = await supabase
+          .from("maintenance_plans")
+          .update({ source_deleted_at: stamp })
+          .in("id", chunk.map((r) => r.id));
+        if (error) throw new Error(`marking deleted: ${error.message}`);
+      }
+      // Revival matters as much as marking: a record restored in the portal must
+      // lose its tombstone or it stays invisible to every renewal view while
+      // being perfectly live at source.
+      for (const chunk of chunkArray(plan.toUnmark, 200)) {
+        const { error } = await supabase
+          .from("maintenance_plans")
+          .update({ source_deleted_at: null })
+          .in("id", chunk.map((r) => r.id));
+        if (error) throw new Error(`clearing deletion mark: ${error.message}`);
+      }
+      deletionSummary = { marked: plan.toMark.length, unmarked: plan.toUnmark.length, skipped: null };
+      console.log(
+        `\n  deleted at source: marked ${plan.toMark.length}, un-marked ${plan.toUnmark.length} ` +
+          `(${plan.skippedNoSourceId} rows have no laravel id and were skipped)`
+      );
+    } catch (err) {
+      // A refusal is a finding, not a crash: the upserts above are already
+      // committed and correct, and stopping the whole sync over an unsafe
+      // deletion pass would throw away good work to avoid a bad optional step.
+      console.error(`\n  DELETION RECONCILIATION REFUSED: ${err.message}`);
+      deletionSummary.skipped = err.message;
+    }
   }
 
   writeFileSync(REVIEW_FILE, JSON.stringify(needsReview, null, 2));
