@@ -151,6 +151,116 @@ export async function getClient360(supabase: SupabaseClient, id: string) {
     };
   });
 
+  /**
+   * THE SAME DATA, GROUPED BY THE THING ALL THREE SOURCES ACTUALLY ATTACH IT TO.
+   *
+   * Laravel hangs maintenance off `project_url`, Lark hangs hosting and SSL off
+   * the domain line, Freshdesk tickets are about a domain. This function
+   * returned six FLAT lists — websites, domains, hosting, ssl, cdn, plans,
+   * tickets — and left the reader to do that join in their head. For a client
+   * with one site that is merely verbose; for the 178 clients holding more than
+   * one it is the difference between an answer and a pile of records. Yamato
+   * Singapore is maintained on its main site and infrastructure-only on three
+   * subdomains, and no flat list says so.
+   *
+   * ADDITIVE, NOT A REPLACEMENT. The flat keys stay exactly as they were:
+   * MIRA's system prompt, the eval suite and `GET /api/brain/client/:id`
+   * callers all read them, and quietly reshaping a response every consumer
+   * depends on is how one screen starts disagreeing with another. This is a
+   * second view of the same rows.
+   *
+   * NO EXTRA QUERIES FOR THE JOIN ITSELF — it is a regroup of what was already
+   * fetched, so the cost is one status lookup, not N.
+   *
+   * Money redaction needs nothing added for this. `redact.ts` walks the whole
+   * structure rather than naming keys, precisely because the old key-list
+   * version leaked prices through the `byType` buckets while claiming to have
+   * removed them. Anything nested here is covered because it exists.
+   */
+  const { data: siteStatuses } = await supabase
+    .from("v_website_status")
+    .select("website_id, site_status, latest_plan_end, latest_line_expiry")
+    .eq("client_id", client.id);
+  const statusByWebsite = new Map((siteStatuses ?? []).map((s) => [s.website_id, s]));
+
+  // Every ticket for this client, not the 5 most recent: a per-site count from
+  // a 5-row sample would be wrong, and wrong quietly. Only three columns, and
+  // capped — the busiest client here has well under 1000.
+  const { data: ticketIndex } = await supabase
+    .from("tickets")
+    .select("id, website_id, status, subject, created_at")
+    .eq("client_id", client.id)
+    .order("created_at", { ascending: false })
+    .limit(1000);
+  const OPEN = new Set(["open", "pending"]);
+
+  const sites = (websites ?? []).map((w) => {
+    const siteLines = lines.filter((l) => l.website_id === w.id);
+    const sitePlans = plans.filter((p) => p.website_id === w.id);
+    const siteTickets = (ticketIndex ?? []).filter((t) => t.website_id === w.id);
+    const st = statusByWebsite.get(w.id);
+    return {
+      website_id: w.id,
+      domain: w.domain,
+      primary_url: w.primary_url,
+      // 'maintained' | 'infrastructure' | 'lapsed' | 'no_dated_records',
+      // derived per site by v_website_status (0070) rather than inherited from
+      // the client, because a client can hold one live domain and one lapsed.
+      site_status: st?.site_status ?? "no_dated_records",
+      maintenance: sitePlans,
+      domains: siteLines.filter((l) => l.line_type === "domain"),
+      hosting: siteLines.filter((l) => l.line_type === "hosting"),
+      ssl: siteLines.filter((l) => l.line_type === "ssl"),
+      cdn: siteLines.filter((l) => l.line_type === "cdn"),
+      other_lines: siteLines.filter((l) => !["domain", "hosting", "ssl", "cdn"].includes(l.line_type)),
+      tickets_total: siteTickets.length,
+      tickets_open: siteTickets.filter((t) => OPEN.has(String(t.status ?? "").toLowerCase())).length,
+      recent_tickets: siteTickets.slice(0, 3).map((t) => ({ id: t.id, subject: t.subject, status: t.status, created_at: t.created_at })),
+    };
+  });
+
+  /**
+   * What belongs to the COMPANY rather than to any one of its sites.
+   *
+   * Not a leftovers bin — it is a real category and it must not be dropped.
+   * 25% of service lines on multi-site clients carry no `website_id`, and they
+   * are overwhelmingly the company-header rows whose description is the firm's
+   * own name. An intranet or mobile-app engagement has no domain by nature
+   * (see `no_website_reason` below), and 31% of tickets never resolved to a
+   * specific site. Hiding any of that inside a site would assert a link the
+   * data does not make; omitting it would lose records entirely.
+   */
+  const unattributed = {
+    maintenance: plans.filter((p) => !p.website_id),
+    service_lines: lines.filter((l) => !l.website_id),
+    tickets_total: (ticketIndex ?? []).filter((t) => !t.website_id).length,
+  };
+
+  /**
+   * The rest of the group, when one real company is deliberately several rows.
+   *
+   * ESR is four client records; NUS departments, Kumon's country sites, Terumo
+   * and Verz Design/Verz Consulting are the same shape. Rupash has ruled twice
+   * that these stay SEPARATE ("NUS are also sepeartes but they are sister
+   * companies"; and on 2026-08-18, "Divorce Bureau and Yeo Law are two
+   * different company... verzconsulting and verzdesign are sister companies").
+   *
+   * So this is a pointer, not a merge, and it is read-only here. Nothing infers
+   * membership — `parent_account_id` (0070) is set by a human, because guessing
+   * it from a shared brand word is exactly the CP9 mistake that had "Terumo
+   * Indonesia" swallowing "Terumo 4 websites".
+   *
+   * Works from either end: a parent lists its children, a child names its
+   * parent and its siblings. Someone landing on "ESR Funds Management" needs to
+   * see the other three regardless of which row they arrived at.
+   */
+  const groupParentId = client.parent_account_id ?? client.id;
+  const { data: groupRows } = await supabase
+    .from("clients")
+    .select("id, name, status, parent_account_id")
+    .or(`id.eq.${groupParentId},parent_account_id.eq.${groupParentId}`);
+  const groupMembers = (groupRows ?? []).filter((g) => g.id !== client.id);
+
   // A stated summary rather than one the reader has to assemble.
   //
   // The raw arrays already contain all of this, but an answer built from
@@ -307,6 +417,26 @@ export async function getClient360(supabase: SupabaseClient, id: string) {
     ...(liveFindings.length ? { live_problems: liveFindings } : {}),
     contacts: contacts ?? [],
     websites: websites ?? [],
+    /**
+     * The site-grouped view of everything below. PREFER THIS when answering
+     * "what do they have" — each entry already says what is live on that
+     * specific domain, which the flat lists below cannot. The flat lists
+     * remain for callers that predate this and for whole-client totals.
+     */
+    sites,
+    ...(unattributed.maintenance.length || unattributed.service_lines.length || unattributed.tickets_total
+      ? { not_site_specific: unattributed }
+      : {}),
+    // Absent unless the company really is filed as several rows, so the common
+    // case carries no empty key and nobody reads a group where there is none.
+    ...(groupMembers.length
+      ? {
+          group_members: groupMembers,
+          group_note:
+            "This company is deliberately held as several client records (sister companies or separate legal entities). " +
+            "They are NOT duplicates and must not be merged. Records above cover only this entity; the others are listed so the group can be seen.",
+        }
+      : {}),
     // Absent entirely when the client has a website, so a reader never sees an
     // empty "no site" field beside a perfectly good domain.
     ...(nonWebEngagements.length

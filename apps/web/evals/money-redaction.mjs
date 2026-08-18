@@ -36,6 +36,7 @@ import { readFileSync } from "node:fs";
 import { createClient } from "@supabase/supabase-js";
 import { redactMoney, MONEY_FIELDS } from "../lib/brain/redact.ts";
 import { getClient360 } from "../lib/brain/client360.ts";
+import { getWebsite360 } from "../lib/brain/website360.ts";
 
 function loadEnvLocal() {
   const env = { ...process.env };
@@ -229,6 +230,49 @@ async function main() {
     check(
       "a price on a Lark-deleted line is redacted too",
       moneyPaths(redactMoney(histRecord, false).data).length === 0
+    );
+  }
+
+  // ---- website_360 (roadmap §14) ----------------------------------------
+  //
+  // A SECOND RESULT SHAPE MEANS A SECOND CHANCE TO LEAK, and this one has the
+  // exact structure that leaked before: `domains` / `hosting` / `ssl` / `cdn`
+  // are byType filters holding the SAME row objects as the array they came
+  // from, plus `maintenance` rows carrying contract_value. That is the shared-
+  // reference case the WeakSet version got wrong and the memo fixed, so it is
+  // asserted here rather than assumed to be covered because the walk is generic.
+  //
+  // Its `coverage.hours_remaining` must SURVIVE. Service credits are
+  // deliberately not commercial — Rupash: "service credits balances can be
+  // visible to staffs as those are not sensitive data" — and a redactor that
+  // over-removes is its own failure, taking from the support agent the one
+  // number they needed.
+  const { data: pricedSite, error: pricedSiteError } = await supabase
+    .from("maintenance_plans")
+    .select("website_id, contract_value")
+    .not("website_id", "is", null)
+    .not("contract_value", "is", null)
+    .limit(1);
+  if (pricedSiteError) throw new Error("priced-website lookup failed: " + pricedSiteError.message);
+
+  if (!pricedSite?.length) {
+    console.log("  SKIP  no website has a priced maintenance plan; website_360 was not exercised");
+  } else {
+    const siteRecord = await getWebsite360(supabase, pricedSite[0].website_id);
+    check(
+      "website_360 really carries money before redaction",
+      moneyPaths(redactMoney(siteRecord, true).data).length > 0,
+      "nothing to strip, so the next check proves nothing (CP8)"
+    );
+    const siteRedacted = redactMoney(siteRecord, false);
+    check("no money field survives anywhere in website_360", moneyPaths(siteRedacted.data).length === 0);
+    check(
+      "hours_remaining SURVIVES redaction — operational, not commercial",
+      siteRedacted.data.coverage?.hours_remaining === siteRecord.coverage.hours_remaining
+    );
+    check(
+      "website_360 rows are kept, not dropped",
+      (siteRedacted.data.maintenance || []).length === siteRecord.maintenance.length
     );
   }
 

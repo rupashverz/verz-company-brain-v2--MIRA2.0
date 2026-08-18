@@ -110,6 +110,46 @@ export function summariseToolResult(
       };
     }
 
+    /**
+     * Written from website360.ts's actual return shape, not guessed — the
+     * client_360 case above exists as a warning about exactly that.
+     *
+     * The most diagnostic thing here is `covered`, not the row counts: the
+     * question this tool was built for is "is work on this site chargeable",
+     * and a trace that records only how many lines came back cannot tell you
+     * whether MIRA had the answer in front of it. The ambiguous-domain branch
+     * returns `matches` instead and has to be distinguished, or a trace would
+     * read as a loaded site when nothing was loaded.
+     */
+    case "website_360": {
+      if (Array.isArray(r.matches)) {
+        const n = r.matches.length;
+        return {
+          ok: true,
+          rows: n,
+          summary: n === 0 ? "NO WEBSITE for that domain" : `${n} website rows share that domain, none loaded`,
+        };
+      }
+      const website = r.website as Record<string, unknown> | undefined;
+      const coverage = r.coverage as Record<string, unknown> | undefined;
+      const domain = (website?.domain as string) ?? "unnamed site";
+      const covered = coverage?.covered_by_live_contract
+        ? `covered to ${coverage.contract_ends ?? "?"} (${coverage.hours_remaining ?? "?"}h left)`
+        : "NOT covered by a live contract";
+      const lines =
+        (Array.isArray(r.hosting) ? r.hosting.length : 0) +
+        (Array.isArray(r.ssl) ? r.ssl.length : 0) +
+        (Array.isArray(r.domains) ? r.domains.length : 0) +
+        (Array.isArray(r.cdn) ? r.cdn.length : 0);
+      const tickets = Array.isArray(r.tickets) ? r.tickets.length : 0;
+      const redacted = r.access_note ? " [money redacted]" : "";
+      return {
+        ok: true,
+        rows: lines + tickets,
+        summary: `${domain}: ${r.site_status}, ${covered}, ${lines} lines, ${tickets} tickets${redacted}`,
+      };
+    }
+
     case "knowledge_search": {
       const n = Array.isArray(r.documents) ? r.documents.length : 0;
       // Also high-signal while the corpus holds one document: every zero here

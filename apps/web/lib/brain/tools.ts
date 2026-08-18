@@ -1,6 +1,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { LlmToolDef } from "@/lib/brain/llm/types";
 import { getClient360 } from "@/lib/brain/client360";
+import { getWebsite360, findWebsitesByDomain } from "@/lib/brain/website360";
 import { checkSite, compareWithRecord } from "@/lib/brain/live-check";
 import { redactMoney } from "@/lib/brain/redact";
 
@@ -62,6 +63,30 @@ export const brainTools: LlmToolDef[] = [
         },
       },
       required: ["clientId"],
+    },
+  },
+  {
+    name: "website_360",
+    /**
+     * The domain-scoped twin of client_360, added because the two answer
+     * genuinely different questions. "What does this company have" is not the
+     * same as "is THIS site covered", and a client holding several domains
+     * makes the second unanswerable from the first without a join the model has
+     * to do in its head — 178 clients hold more than one site.
+     */
+    description:
+      "Everything about ONE website: whether it is covered by a live maintenance contract and how many service-credit hours remain, its domain/hosting/SSL/CDN lines with expiry dates, its full contract history, the tickets raised about it, and the contacts (starred when their email domain matches the site). PREFER THIS over client_360 when the question is about a specific domain — 'is this covered', 'when does this site's hosting expire', 'do they have hours left for this fix'. Pass websiteId from search_clients' matching_sites, or pass domain to look it up.",
+    parameters: {
+      type: "object",
+      properties: {
+        websiteId: { type: "string", description: "The website's Supabase id (uuid). Preferred." },
+        domain: {
+          type: "string",
+          description:
+            "A domain to resolve instead, in any format. Returns a choice rather than guessing if more than one website row carries it.",
+        },
+      },
+      required: [],
     },
   },
   {
@@ -467,6 +492,40 @@ export async function executeBrainTool(
       await Promise.all(queries);
       const matches = Array.from(seen.values());
 
+      /**
+       * WHICH SITE MATCHED, not just which client.
+       *
+       * A domain query used to return the owning client and stop, leaving the
+       * asker one level above what they typed: a client with four domains gave
+       * back four domains' worth of records when they had named one. Attaching
+       * the specific website lets the model call `website_360` on the right
+       * site instead of reasoning across all of them.
+       *
+       * Matched against `websites.domain`, the generated canonical column, so
+       * this agrees with what the syncs key on rather than with `primary_url`,
+       * which holds every format at once.
+       */
+      if (matches.length) {
+        const { data: siteHits } = await supabase
+          .from("websites")
+          .select("id, domain, client_id")
+          .in("client_id", matches.map((m) => m.id))
+          .ilike("domain", `%${rawQuery.toLowerCase()}%`)
+          .limit(60);
+        if (siteHits?.length) {
+          const byClient = new Map<string, Array<{ website_id: string; domain: string }>>();
+          for (const w of siteHits) {
+            if (!w.client_id || !w.domain) continue;
+            if (!byClient.has(w.client_id)) byClient.set(w.client_id, []);
+            byClient.get(w.client_id)!.push({ website_id: w.id, domain: w.domain });
+          }
+          for (const m of matches) {
+            const hits = byClient.get(m.id);
+            if (hits?.length) (m as Record<string, unknown>).matching_sites = hits;
+          }
+        }
+      }
+
       // EXPLAIN A DOMAIN MATCH, OR IT GETS THROWN AWAY.
       //
       // Caught on the very run that verified the domain matching above: asked
@@ -544,6 +603,37 @@ export async function executeBrainTool(
       // callers and allow_all mode get — nothing changes for n8n or the evals.
       const canSeeMoney = !capabilities || capabilities.has("client.money");
       const { data, note } = redactMoney(result as Record<string, unknown>, canSeeMoney);
+      return note ? { ...data, access_note: note } : data;
+    }
+
+    case "website_360": {
+      let websiteId = String(args.websiteId ?? "").trim();
+
+      if (!websiteId) {
+        const domain = String(args.domain ?? "").trim();
+        if (!domain) return { error: "websiteId or domain is required" };
+        const hits = await findWebsitesByDomain(supabase, domain);
+        if (hits.length === 0) return { matches: [], note: `No website on record for "${domain}".` };
+        // 18 domains genuinely carry more than one website row. Picking the
+        // first would hide the other and quietly answer about the wrong record,
+        // which is the whole class of bug this system keeps paying for.
+        if (hits.length > 1) {
+          return {
+            matches: hits.map((w) => ({ websiteId: w.id, domain: w.domain, client: (w as { clients?: { name?: string } }).clients?.name })),
+            note: `${hits.length} website records carry this domain. Pick one by websiteId and call website_360 again; do not assume they are the same site.`,
+          };
+        }
+        websiteId = hits[0].id;
+      }
+
+      const site = await getWebsite360(supabase, websiteId);
+      if (!site) return { error: "Website not found" };
+
+      // Same redaction as client_360: the walk covers whatever this returns,
+      // including the nested `maintenance` rows that carry contract_value.
+      // `hours_remaining` in `coverage` is NOT money and stays visible.
+      const canSee = !capabilities || capabilities.has("client.money");
+      const { data, note } = redactMoney(site as unknown as Record<string, unknown>, canSee);
       return note ? { ...data, access_note: note } : data;
     }
 

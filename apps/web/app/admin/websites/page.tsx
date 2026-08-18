@@ -1,0 +1,201 @@
+import Link from "next/link";
+import { ArrowRight } from "lucide-react";
+import { supabaseService } from "@/lib/supabase";
+import { requireAdmin } from "@/lib/admin/guard";
+import { readListState, ListSearch, Pager } from "@/lib/admin/list-controls";
+import { PageHeader } from "@/components/ui/section";
+import { Panel } from "@/components/ui/panel";
+import { Badge } from "@/components/ui/badge";
+import { Stat } from "@/components/ui/stat";
+import { TableWrap, Table, THead, TBody, TR, TH, TD } from "@/components/ui/table";
+
+export const dynamic = "force-dynamic";
+
+/**
+ * Websites — the entity all three source systems actually attach their records
+ * to, and the one with no screen until now. Roadmap §14.
+ *
+ * Laravel hangs maintenance off `project_url`, Lark hangs hosting and SSL off
+ * the domain line, Freshdesk tickets are about a domain. The console could open
+ * a client and show six flat lists; it could not open a SITE. For a support
+ * agent holding a ticket about one domain, the client page is the wrong
+ * altitude — it shows every domain that client owns and leaves the reader to
+ * work out which records apply.
+ *
+ * STATUS IS PER SITE, NOT PER CLIENT. `clients.status` is one value, but 71
+ * clients have sites in genuinely different states — Yamato Singapore is
+ * maintained on its main site and infrastructure-only on three subdomains.
+ * `v_website_status` (0070) derives it per site on read, because every input is
+ * a date compared against today and a stored copy would be wrong by morning.
+ */
+
+const STATUS_TONE = {
+  maintained: "success",
+  infrastructure: "brand",
+  lapsed: "warning",
+  no_dated_records: "neutral",
+} as const;
+
+const STATUS_LABEL = {
+  maintained: "Maintained",
+  infrastructure: "Infrastructure only",
+  lapsed: "Lapsed",
+  no_dated_records: "No dated records",
+} as const;
+
+type SiteStatus = keyof typeof STATUS_TONE;
+
+export default async function WebsitesPage({
+  searchParams,
+}: {
+  searchParams: Record<string, string | string[] | undefined>;
+}) {
+  await requireAdmin();
+  const supabase = supabaseService();
+  const state = readListState(searchParams, { perPage: 50 });
+  const status = typeof searchParams.status === "string" ? searchParams.status : "";
+
+  // Counts come from a separate unfiltered read, so the facet numbers keep
+  // saying how many exist rather than how many survived the current filter.
+  // A facet that renumbers itself as you click it cannot be used to navigate.
+  const { data: allStatuses, error: countError } = await supabase
+    .from("v_website_status")
+    .select("site_status")
+    .limit(10000);
+  if (countError) throw new Error(countError.message);
+  const counts = (allStatuses ?? []).reduce<Record<string, number>>((acc, r) => {
+    acc[r.site_status] = (acc[r.site_status] ?? 0) + 1;
+    return acc;
+  }, {});
+
+  let query = supabase
+    .from("v_website_status")
+    .select("website_id, domain, site_status, maintenance_plans, hosting_lines, ssl_lines, latest_plan_end, latest_line_expiry, client_id", {
+      count: "exact",
+    })
+    .order("domain");
+
+  if (status) query = query.eq("site_status", status);
+  // `domain` is the canonical generated column, so a search here matches the
+  // same value the syncs key on rather than the raw primary_url, which holds
+  // every format at once (protocol, www, trailing slash, markdown).
+  if (state.q) query = query.ilike("domain", `%${state.q.trim().toLowerCase()}%`);
+
+  const from = (state.page - 1) * state.perPage;
+  const { data: rows, count, error } = await query.range(from, from + state.perPage - 1);
+  if (error) throw new Error(error.message);
+
+  const clientIds = [...new Set((rows ?? []).map((r) => r.client_id).filter(Boolean))];
+  const { data: clients } = clientIds.length
+    ? await supabase.from("clients").select("id, name").in("id", clientIds)
+    : { data: [] };
+  const clientName = new Map((clients ?? []).map((c) => [c.id, c.name]));
+
+  return (
+    <div className="space-y-6">
+      <PageHeader
+        title="Websites"
+        description="Every domain Verz holds a record for, and what is live on each one."
+      />
+
+      <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+        {(Object.keys(STATUS_LABEL) as SiteStatus[]).map((s) => (
+          <Link key={s} href={`/admin/websites?status=${s}`} className="block">
+            <Stat
+              value={counts[s] ?? 0}
+              label={STATUS_LABEL[s]}
+              tone={s === "lapsed" ? "warning" : s === "maintained" ? "success" : "neutral"}
+              note={
+                s === "infrastructure"
+                  ? "Domain, hosting or SSL live, no maintenance contract"
+                  : s === "no_dated_records"
+                    ? "Nothing with a date attached"
+                    : undefined
+              }
+            />
+          </Link>
+        ))}
+      </div>
+
+      <Panel
+        title={status ? STATUS_LABEL[status as SiteStatus] ?? "Websites" : "All websites"}
+        count={count ?? 0}
+        description="Status is derived per site from its own plans and service lines, not inherited from the client — a client can hold one live domain and one lapsed."
+        toolbar={
+          <div className="flex items-center gap-3">
+            <ListSearch
+              basePath="/admin/websites"
+              state={state}
+              placeholder="Search domain…"
+              total={count ?? 0}
+              shown={(rows ?? []).length}
+            />
+            {status ? (
+              <Link href="/admin/websites" className="text-sm text-muted-foreground hover:text-foreground">
+                Clear filter
+              </Link>
+            ) : null}
+          </div>
+        }
+      >
+        <TableWrap>
+          <Table>
+            <THead>
+              <TR>
+                <TH>Domain</TH>
+                <TH>Client</TH>
+                <TH>Status</TH>
+                <TH>Contracts</TH>
+                <TH>Infrastructure</TH>
+                <TH>Next expiry</TH>
+                <TH />
+              </TR>
+            </THead>
+            <TBody>
+              {(rows ?? []).map((r) => {
+                const tone = STATUS_TONE[r.site_status as SiteStatus] ?? "neutral";
+                const next = [r.latest_plan_end, r.latest_line_expiry].filter(Boolean).sort().at(-1);
+                return (
+                  <TR key={r.website_id}>
+                    <TD className="font-medium">{r.domain ?? <span className="text-muted-foreground">no domain</span>}</TD>
+                    <TD>
+                      {r.client_id ? (
+                        <Link href={`/admin/clients/${r.client_id}`} className="hover:underline">
+                          {clientName.get(r.client_id) ?? "—"}
+                        </Link>
+                      ) : (
+                        <span className="text-muted-foreground">unassigned</span>
+                      )}
+                    </TD>
+                    <TD>
+                      <Badge tone={tone}>{STATUS_LABEL[r.site_status as SiteStatus] ?? r.site_status}</Badge>
+                    </TD>
+                    <TD>{r.maintenance_plans || <span className="text-muted-foreground">—</span>}</TD>
+                    <TD className="text-muted-foreground">
+                      {[
+                        r.hosting_lines ? `${r.hosting_lines} hosting` : null,
+                        r.ssl_lines ? `${r.ssl_lines} SSL` : null,
+                      ]
+                        .filter(Boolean)
+                        .join(", ") || "—"}
+                    </TD>
+                    <TD className="text-muted-foreground">{next ?? "—"}</TD>
+                    <TD>
+                      <Link
+                        href={`/admin/websites/${r.website_id}`}
+                        className="inline-flex items-center gap-1 text-sm text-brand hover:underline"
+                      >
+                        Open <ArrowRight className="h-3.5 w-3.5" />
+                      </Link>
+                    </TD>
+                  </TR>
+                );
+              })}
+            </TBody>
+          </Table>
+        </TableWrap>
+        <Pager basePath="/admin/websites" state={state} total={count ?? 0} />
+      </Panel>
+    </div>
+  );
+}
