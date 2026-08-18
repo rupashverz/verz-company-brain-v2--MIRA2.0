@@ -29,7 +29,38 @@
     --input: 0 0% 88%;
     --ring: 24 88% 58%;
 
-    --brand: 24 88% 58%;             /* F27835 */
+    /* THE BRAND ORANGE IS DARKER IN LIGHT MODE THAN THE SWATCH, deliberately,
+       and Rupash took the decision on 2026-08-18 after seeing the numbers.
+
+       Verz orange is F27835. White text on it measures 2.79:1 and the floor
+       for 13px text is 4.5:1, so EVERY primary button in this console failed —
+       and so did every link, because `text-brand` on a white card is the same
+       two colours the other way round. 44 uses of text-brand, 10 of bg-brand.
+       Same hue, same saturation, lightness 58% -> 38%: B6500C.
+
+       38% RATHER THAN THE 40% THAT CLEARS WHITE, because the console has a
+       THIRD brand surface and it is the tightest of the three: the active nav
+       item is text-brand on bg-brand-muted, a pale tint rather than the white
+       card. Measured across candidate values — 40% gives 4.65 on white and
+       only 4.16 on the tint; 38% gives 5.07 and 4.54, so one value clears all
+       three. Lightening the tint instead was tried and rejected: at 97% it
+       cleared the floor but the tint measured 1.07 against the card, which is
+       too faint to read as "this page is selected" at all.
+
+       IT IS ONE TOKEN RATHER THAN TWO ON PURPOSE. The obvious alternative was
+       to keep F27835 for "decorative" orange and darken only the buttons, and
+       that fails on inspection: nothing here is purely decorative. The badge
+       dot sits beside its own label, the sidebar mark carries initials, the
+       links ARE text. Two tokens would have meant deciding, per use, whether
+       something counts as text — and getting that wrong silently.
+
+       DARK MODE IS UNTOUCHED because it never had the problem: it already
+       flips to dark text on a lighter orange, which measures fine. A single
+       darker value applied to both would have made the dark theme muddy.
+
+       The swatch is unchanged everywhere it is not a UI surface — this is a
+       console token, not a rebrand. */
+    --brand: 24 88% 38%;             /* B6500C — F27835 darkened for contrast */
     --brand-foreground: 0 0% 100%;
     --brand-muted: 24 88% 95%;
 
