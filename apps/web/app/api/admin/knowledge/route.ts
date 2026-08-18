@@ -131,6 +131,24 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ ok: true });
     }
 
+    case "restore": {
+      if (!body.id) return NextResponse.json({ error: "id is required" }, { status: 400 });
+      const { error } = await supabase
+        .from("knowledge_documents")
+        .update({ deleted_at: null, deleted_by: null })
+        .eq("id", body.id);
+      if (error) return NextResponse.json({ error: error.message }, { status: 400 });
+      await writeAuditLog({
+        actorType: "employee",
+        actorId,
+        entityTable: "knowledge_documents",
+        entityId: body.id,
+        action: "update",
+        after: { restored: true },
+      });
+      return NextResponse.json({ ok: true });
+    }
+
     case "delete": {
       if (!body.id) return NextResponse.json({ error: "id is required" }, { status: 400 });
       const { data: before } = await supabase
@@ -139,7 +157,14 @@ export async function POST(req: NextRequest) {
         .eq("id", body.id)
         .maybeSingle();
 
-      const { error } = await supabase.from("knowledge_documents").delete().eq("id", body.id);
+      // SOFT (0062). There is no version history for documents, so a hard
+      // DELETE took the text with the row on the one table written entirely by
+      // hand. The row stays, search_knowledge() excludes it, and Restore is one
+      // click rather than a recovery from the audit log by hand.
+      const { error } = await supabase
+        .from("knowledge_documents")
+        .update({ deleted_at: new Date().toISOString(), deleted_by: session.identity.employee?.id ?? null })
+        .eq("id", body.id);
       if (error) return NextResponse.json({ error: error.message }, { status: 400 });
 
       // Full content in the audit row. Deleting an SOP removes MIRA's ability

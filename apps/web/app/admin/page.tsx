@@ -73,7 +73,9 @@ export default async function AdminOverview() {
     supabase.from("employees").select("id, active, role_key, is_super_admin"),
     supabase.from("connections").select("key, name, status, last_run_at, last_run_status, schedule"),
     supabase.from("tool_calls").select("tool_name, ok, result_rows").gte("created_at", since30),
-    supabase.from("knowledge_documents").select("id, updated_at"),
+    // Live documents only: a deleted one cannot be a stale SOP waiting to be
+    // retrieved, because nothing can retrieve it (0062).
+    supabase.from("knowledge_documents").select("id, updated_at").is("deleted_at", null),
     // COUNTED IN THE DATABASE, not by measuring the length of a capped read.
     // This was `.select("verdict").neq(...).limit(2000)` followed by
     // `.length`, which is correct at today's 564 and silently becomes "2000"

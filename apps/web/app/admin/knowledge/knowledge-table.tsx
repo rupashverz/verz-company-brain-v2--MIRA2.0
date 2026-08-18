@@ -4,7 +4,7 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { useToast } from "@/components/ui/toast";
 import { useConfirm } from "@/components/ui/confirm";
-import { AlertTriangle, Plus, Search } from "lucide-react";
+import { AlertTriangle, Plus, Search, RotateCcw } from "lucide-react";
 import { cn } from "@/lib/ui";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -51,9 +51,11 @@ const DOC_TYPES = ["sop", "faq", "troubleshooting", "policy", "technical"];
 export function KnowledgeTable({
   documents,
   recentQuestions,
+  deleted,
 }: {
   documents: Doc[];
   recentQuestions: { question: string; created_at: string }[];
+  deleted: { id: string; title: string; doc_type: string | null; source: string | null; deleted_at: string }[];
 }) {
   const router = useRouter();
   const toast = useToast();
@@ -232,18 +234,25 @@ export function KnowledgeTable({
                   disabled={busy === d.id}
                   className="text-danger hover:bg-danger-muted"
                   onClick={async () => {
+                    // The wording tracks the BEHAVIOUR. Before 0062 this
+                    // said "there is no version history, so this is the only
+                    // copy", which was true of a hard DELETE and is now a
+                    // lie — and a safeguard that overstates the danger gets
+                    // clicked through exactly like one that understates it.
+                    // The typed confirmation went with it: that cost is
+                    // reserved for the irreversible, and this is restorable
+                    // from the trash below.
                     const result = await confirmAction({
                       title: `Delete "${d.title}"?`,
                       destructive: true,
                       confirmLabel: "Delete document",
                       consequences: [
-                        "MIRA stops being able to answer from it, on every channel.",
-                        "The text is removed. There is no version history for documents yet, so this is the only copy.",
+                        "MIRA stops being able to answer from it, on every channel, immediately.",
+                        "It moves to the trash on this page and can be restored from there.",
                         d.source === "lark"
-                          ? "It came from the Lark wiki, so the next wiki sync will bring it back."
-                          : "It was written here, so nothing will restore it.",
+                          ? "It came from the Lark wiki, so the next wiki sync will bring it back anyway."
+                          : "It was written here, so restoring it from the trash is the only way back.",
                       ],
-                      typeToConfirm: "delete",
                     });
                     if (result) {
                       send({ action: "delete", id: d.id }, d.id, `"${d.title}" deleted`);
@@ -324,6 +333,36 @@ export function KnowledgeTable({
       )}
 
       </Panel>
+
+      {/* ---- Trash ---- */}
+      {deleted.length > 0 && (
+        <Panel
+          className="mt-4"
+          title="Deleted"
+          count={deleted.length}
+          description="Soft-deleted since 0062: excluded from search so MIRA cannot answer from them, and restorable. A hard delete took the text with the row, on the one table written entirely by hand."
+          bodyClassName="divide-y"
+        >
+          {deleted.map((d) => (
+            <div key={d.id} className="flex flex-wrap items-center gap-2 p-3">
+              <div className="min-w-0 flex-1">
+                <div className="text-[13px] font-medium">{d.title}</div>
+                <div className="text-[11px] text-muted-foreground">
+                  {d.doc_type} · {d.source ?? "manual"} · deleted {d.deleted_at.slice(0, 10)}
+                </div>
+              </div>
+              <Button
+                size="sm"
+                variant="outline"
+                disabled={busy === d.id}
+                onClick={() => send({ action: "restore", id: d.id }, d.id, `"${d.title}" restored`)}
+              >
+                <RotateCcw className="size-3.5" /> Restore
+              </Button>
+            </div>
+          ))}
+        </Panel>
+      )}
 
       {/* ---- What people actually asked ---- */}
       <Panel

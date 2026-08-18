@@ -37,10 +37,11 @@ export default async function KnowledgePage({
   const supabase = supabaseService();
   const state = readListState(searchParams, { sort: "updated_at", dir: "desc" });
 
-  const [{ data: documents }, { data: conversations }] = await Promise.all([
+  const [{ data: documents }, { data: conversations }, { data: deleted }] = await Promise.all([
     supabase
       .from("knowledge_documents")
-      .select("id, title, doc_type, source, source_url, content, tags, created_at, updated_at, source_synced_at")
+      .select("id, title, doc_type, source, source_url, content, tags, created_at, updated_at, source_synced_at, deleted_at")
+      .is("deleted_at", null)
       .order("updated_at", { ascending: false }),
     // What people asked that knowledge could plausibly have answered. The
     // highest-value input to writing SOPs is what was actually asked and
@@ -49,6 +50,14 @@ export default async function KnowledgePage({
       .from("ai_conversations")
       .select("question, created_at")
       .order("created_at", { ascending: false })
+      .limit(50),
+    // The trash. Small by nature and worth showing on the same screen: a
+    // deleted document nobody can see is only half a soft delete.
+    supabase
+      .from("knowledge_documents")
+      .select("id, title, doc_type, source, deleted_at")
+      .not("deleted_at", "is", null)
+      .order("deleted_at", { ascending: false })
       .limit(50),
   ]);
 
@@ -160,7 +169,11 @@ export default async function KnowledgePage({
         ))}
       </div>
 
-      <KnowledgeTable documents={paged} recentQuestions={conversations ?? []} />
+      <KnowledgeTable
+        documents={paged}
+        recentQuestions={conversations ?? []}
+        deleted={deleted ?? []}
+      />
 
       <Pager basePath="/admin/knowledge" state={state} total={filtered.length} />
     </>
