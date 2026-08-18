@@ -234,3 +234,100 @@ export function Pager({
     </nav>
   );
 }
+
+/**
+ * Facet filters as pills, driven by the URL like everything else here.
+ *
+ * Rupash, 2026-08-18: *"we should have the top tools and filters on the listing
+ * page which is missing in both Client and website page"*. Both had a search box
+ * and nothing else, so "show me the lapsed ones" or "show me clients with no
+ * website" meant reading 3,493 rows.
+ *
+ * IT LIVES BESIDE `ListSearch` AND `Pager` FOR THE REASON THIS FILE ALREADY
+ * GIVES: six near-identical copies is how five of them quietly stop matching the
+ * sixth. Two pages need it today and the client screen is owned by another
+ * branch, so the odds of a second implementation appearing were high.
+ *
+ * FILTER KEYS ARE NOT PART OF ListState, and that is deliberate — each page has
+ * its own (status, website, group), and widening the shared type for every
+ * page's private vocabulary would make the common case carry everyone's
+ * specifics. They travel as an opaque `extra` map instead, preserved across
+ * search, sort and paging so the three compose rather than clearing each other.
+ *
+ * SELECTING THE ACTIVE PILL CLEARS IT. A filter you can turn on and not off is
+ * a trap, and "All" alone does not read as an undo when the pill beside it is
+ * highlighted.
+ *
+ * PAGE RESETS TO 1 ON EVERY CHANGE. Filtering to 40 rows while on page 7 shows
+ * an empty table, which reads as "no results" rather than "wrong page" — the
+ * kind of wrong answer that looks exactly like a right one.
+ */
+export function ListFilters({
+  basePath,
+  state,
+  extra,
+  groups,
+}: {
+  basePath: string;
+  state: ListState;
+  /** Current values of this page's own filter params, e.g. { status: "lapsed" }. */
+  extra: Record<string, string>;
+  groups: Array<{
+    key: string;
+    label: string;
+    options: Array<{ value: string; label: string; count?: number }>;
+  }>;
+}) {
+  const href = (key: string, value: string) => {
+    const params = new URLSearchParams();
+    if (state.q) params.set("q", state.q);
+    if (state.sort) params.set("sort", state.sort);
+    if (state.dir !== "asc") params.set("dir", state.dir);
+    if (state.perPage !== 25) params.set("per", String(state.perPage));
+    for (const [k, v] of Object.entries(extra)) {
+      if (k !== key && v) params.set(k, v);
+    }
+    // Same value again = clear it.
+    if (value && extra[key] !== value) params.set(key, value);
+    const qs = params.toString();
+    return qs ? `${basePath}?${qs}` : basePath;
+  };
+
+  const anyActive = groups.some((g) => extra[g.key]);
+
+  return (
+    <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+      {groups.map((g) => (
+        <div key={g.key} className="flex flex-wrap items-center gap-1.5">
+          <span className="text-xs font-medium uppercase tracking-wide text-muted-foreground">{g.label}</span>
+          {g.options.map((o) => {
+            const active = extra[g.key] === o.value;
+            return (
+              <Link
+                key={o.value}
+                href={href(g.key, o.value)}
+                aria-pressed={active}
+                className={
+                  "rounded-full border px-2.5 py-1 text-xs transition-colors " +
+                  (active
+                    ? "border-brand bg-brand-muted font-medium text-brand"
+                    : "border-border text-muted-foreground hover:bg-muted hover:text-foreground")
+                }
+              >
+                {o.label}
+                {typeof o.count === "number" ? (
+                  <span className={active ? "ml-1 opacity-70" : "ml-1 opacity-60"}>{o.count}</span>
+                ) : null}
+              </Link>
+            );
+          })}
+        </div>
+      ))}
+      {anyActive ? (
+        <Link href={basePath} className="text-xs text-muted-foreground underline hover:text-foreground">
+          Clear all
+        </Link>
+      ) : null}
+    </div>
+  );
+}

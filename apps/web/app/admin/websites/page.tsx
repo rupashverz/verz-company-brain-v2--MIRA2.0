@@ -2,7 +2,7 @@ import Link from "next/link";
 import { ArrowRight } from "lucide-react";
 import { supabaseService } from "@/lib/supabase";
 import { requireAdmin } from "@/lib/admin/guard";
-import { readListState, ListSearch, Pager } from "@/lib/admin/list-controls";
+import { readListState, ListSearch, ListFilters, Pager } from "@/lib/admin/list-controls";
 import { PageHeader } from "@/components/ui/section";
 import { Panel } from "@/components/ui/panel";
 import { Badge } from "@/components/ui/badge";
@@ -54,6 +54,7 @@ export default async function WebsitesPage({
   const supabase = supabaseService();
   const state = readListState(searchParams, { perPage: 50 });
   const status = typeof searchParams.status === "string" ? searchParams.status : "";
+  const contract = typeof searchParams.contract === "string" ? searchParams.contract : "";
 
   // Counts come from a separate unfiltered read, so the facet numbers keep
   // saying how many exist rather than how many survived the current filter.
@@ -76,6 +77,10 @@ export default async function WebsitesPage({
     .order("domain");
 
   if (status) query = query.eq("site_status", status);
+  // Derived from the view's own plan count, so "no maintenance" means exactly
+  // what the Contracts column shows rather than a second definition of it.
+  if (contract === "with") query = query.gt("maintenance_plans", 0);
+  if (contract === "without") query = query.eq("maintenance_plans", 0);
   // `domain` is the canonical generated column, so a search here matches the
   // same value the syncs key on rather than the raw primary_url, which holds
   // every format at once (protocol, www, trailing slash, markdown).
@@ -122,7 +127,7 @@ export default async function WebsitesPage({
         count={count ?? 0}
         description="Status is derived per site from its own plans and service lines, not inherited from the client — a client can hold one live domain and one lapsed."
         toolbar={
-          <div className="flex items-center gap-3">
+          <div className="space-y-3">
             <ListSearch
               basePath="/admin/websites"
               state={state}
@@ -130,11 +135,34 @@ export default async function WebsitesPage({
               total={count ?? 0}
               shown={(rows ?? []).length}
             />
-            {status ? (
-              <Link href="/admin/websites" className="text-sm text-muted-foreground hover:text-foreground">
-                Clear filter
-              </Link>
-            ) : null}
+            <ListFilters
+              basePath="/admin/websites"
+              state={state}
+              extra={{ status, contract }}
+              groups={[
+                {
+                  key: "status",
+                  label: "Status",
+                  options: (Object.keys(STATUS_LABEL) as SiteStatus[]).map((s) => ({
+                    value: s,
+                    label: STATUS_LABEL[s],
+                    count: counts[s] ?? 0,
+                  })),
+                },
+                {
+                  // The commercially interesting cut, and the reason it is its
+                  // own filter rather than a column you scan: 1,083 sites are
+                  // live on domain/hosting/SSL with no maintenance contract.
+                  // That is the largest live segment and it is a sales list.
+                  key: "contract",
+                  label: "Contract",
+                  options: [
+                    { value: "with", label: "Has maintenance" },
+                    { value: "without", label: "No maintenance" },
+                  ],
+                },
+              ]}
+            />
           </div>
         }
       >

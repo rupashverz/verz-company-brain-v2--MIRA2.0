@@ -84,7 +84,7 @@ async function main() {
 
   console.log("Reading current state...");
   const [clients, serviceLines, maintenancePlans, tickets, contacts, websites] = await Promise.all([
-    fetchAll(supabase, "clients", "id, name"),
+    fetchAll(supabase, "clients", "id, name, parent_account_id"),
     fetchAll(supabase, "service_lines", "client_id"),
     fetchAll(supabase, "maintenance_plans", "client_id"),
     fetchAll(supabase, "tickets", "client_id"),
@@ -125,8 +125,35 @@ async function main() {
     websitesByClient.get(w.client_id).push(w);
   }
 
-  const orphans = clients.filter((c) => !hasRealData(c.id));
+  /**
+   * A GROUPING PARENT IS NEVER AN ORPHAN, however empty it looks.
+   *
+   * `parent_account_id` (0070) lets one real company be held as several client
+   * rows — ESR, NUS, Kumon, Terumo, Verz — and where no member is the natural
+   * parent, the parent is a row created purely to hold the group together:
+   * "National University of Singapore" has 14 departments beneath it and zero
+   * service lines, plans, tickets, contacts and websites of its own.
+   *
+   * Which is precisely this script's definition of safe to delete. And the FK
+   * is ON DELETE SET NULL, so deleting one would not fail loudly — it would
+   * quietly blank 14 children's parent_account_id and the group would cease to
+   * exist with nothing reporting that it had. The "Postgres would refuse"
+   * backstop this script leans on does not apply to a column that nulls itself.
+   *
+   * So emptiness is not the test for these rows; being pointed at is. Checked
+   * against the CHILDREN rather than a flag on the parent, because that is the
+   * fact that matters and it cannot drift out of step with itself.
+   */
+  const groupParentIds = new Set(clients.map((c) => c.parent_account_id).filter(Boolean));
+  const orphans = clients.filter((c) => !hasRealData(c.id) && !groupParentIds.has(c.id));
+  const protectedParents = clients.filter((c) => !hasRealData(c.id) && groupParentIds.has(c.id));
   console.log(`\n${orphans.length} clients have zero service_lines/maintenance_plans/tickets.`);
+  if (protectedParents.length) {
+    console.log(
+      `  ${protectedParents.length} empty client(s) EXCLUDED as grouping parents: ` +
+        protectedParents.map((c) => `"${c.name}"`).join(", ")
+    );
+  }
 
   const safeToDelete = [];
   const needsReview = [];

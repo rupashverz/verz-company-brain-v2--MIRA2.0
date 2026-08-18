@@ -4,7 +4,7 @@ import { supabaseService } from "@/lib/supabase";
 import { requireAdmin } from "@/lib/admin/guard";
 import { matchClientIds } from "@/lib/admin/search";
 import { ExportView } from "@/components/admin/export-view";
-import { readListState, ListSearch, Pager } from "@/lib/admin/list-controls";
+import { readListState, ListSearch, ListFilters, Pager } from "@/lib/admin/list-controls";
 import { PageHeader } from "@/components/ui/section";
 import { Panel } from "@/components/ui/panel";
 import { Badge } from "@/components/ui/badge";
@@ -51,27 +51,54 @@ export default async function ClientsPage({
   // palette in the same edit.
   const matchedIds = await matchClientIds(state.q);
 
-  let query = supabase
-    .from("clients")
-    .select("id, name, status, created_at, websites(domain)", { count: "exact" })
-    .order("name");
+  const lifecycle = typeof searchParams.lifecycle === "string" ? searchParams.lifecycle : "";
+  const website = typeof searchParams.website === "string" ? searchParams.website : "";
+  const group = typeof searchParams.group === "string" ? searchParams.group : "";
+
+  /**
+   * FILTERING HAPPENS ON `v_client_rollup` (0071), THE LIST IS HYDRATED AFTER.
+   *
+   * "Has a live contract" and "has no website" are not expressible against
+   * `clients`: the first needs the same date arithmetic v_website_status
+   * already owns, and computing it here would be a second definition of live
+   * that agrees with the first only until one is edited. The second is a NOT
+   * EXISTS over a to-many, which a PostgREST embed cannot say at all — the page
+   * would have to pull every website id and pass thousands back in an `.in()`.
+   *
+   * So the view decides WHICH clients and in what order, and only the visible
+   * page (50 rows) is then read back from `clients` for its domains. One extra
+   * round trip, bounded by page size rather than by table size.
+   */
+  let idQuery = supabase.from("v_client_rollup").select("client_id", { count: "exact" }).order("name");
+  if (lifecycle) idQuery = idQuery.eq("lifecycle", lifecycle);
+  if (website === "with") idQuery = idQuery.gt("websites", 0);
+  if (website === "without") idQuery = idQuery.eq("websites", 0);
+  if (group === "in") idQuery = idQuery.eq("in_group", true);
 
   if (matchedIds) {
     // An empty match list must return nothing rather than everything, which is
     // what `.in()` with an empty array would do in some clients — so it is
     // short-circuited explicitly.
     if (matchedIds.length === 0) {
-      return (
-        <ClientsShell state={state} total={0} rows={[]} exportIds={[]} />
-      );
+      return <ClientsShell state={state} total={0} rows={[]} exportIds={[]} filters={{ lifecycle, website, group }} />;
     }
-    query = query.in("id", matchedIds.slice(0, 1000));
+    idQuery = idQuery.in("client_id", matchedIds.slice(0, 1000));
   }
 
-  const { data: rows, count } = await query.range(
+  const { data: pageIds, count, error: idError } = await idQuery.range(
     (state.page - 1) * state.perPage,
     state.page * state.perPage - 1
   );
+  if (idError) throw new Error(idError.message);
+
+  const orderedIds = (pageIds ?? []).map((r) => r.client_id);
+  const { data: hydrated } = orderedIds.length
+    ? await supabase.from("clients").select("id, name, status, created_at, websites(domain)").in("id", orderedIds)
+    : { data: [] };
+  // `.in()` does not preserve the order it was given, and the view's ordering
+  // is the whole point of asking it first.
+  const byId = new Map((hydrated ?? []).map((c) => [c.id, c]));
+  const rows = orderedIds.map((id) => byId.get(id)).filter(Boolean) as Row[];
 
   // The ids the SEARCH matched, passed straight through. The export sends
   // these rather than re-running the filter server-side, so the file cannot
@@ -82,6 +109,7 @@ export default async function ClientsPage({
       total={count ?? 0}
       rows={rows ?? []}
       exportIds={matchedIds}
+      filters={{ lifecycle, website, group }}
     />
   );
 }
@@ -99,6 +127,7 @@ function ClientsShell({
   total,
   rows,
   exportIds,
+  filters,
 }: {
   state: ReturnType<typeof readListState>;
   total: number;
@@ -110,6 +139,7 @@ function ClientsShell({
    * the right tool.
    */
   exportIds: string[] | null;
+  filters: { lifecycle: string; website: string; group: string };
 }) {
   return (
     <>
@@ -128,13 +158,52 @@ function ClientsShell({
           ) : null
         }
         toolbar={
-          <ListSearch
-            basePath="/admin/clients"
-            state={state}
-            placeholder="Search a company or a domain…"
-            total={total}
-            shown={rows.length}
-          />
+          <div className="space-y-3">
+            <ListSearch
+              basePath="/admin/clients"
+              state={state}
+              placeholder="Search a company or a domain…"
+              total={total}
+              shown={rows.length}
+            />
+            <ListFilters
+              basePath="/admin/clients"
+              state={state}
+              extra={filters}
+              groups={[
+                {
+                  // Same four words as the Websites screen, from the same view
+                  // family, so a client and its sites are never described in two
+                  // different vocabularies.
+                  key: "lifecycle",
+                  label: "Lifecycle",
+                  options: [
+                    { value: "maintained", label: "Maintained" },
+                    { value: "infrastructure", label: "Infrastructure only" },
+                    { value: "lapsed", label: "Lapsed" },
+                    { value: "no_dated_records", label: "No dated records" },
+                  ],
+                },
+                {
+                  key: "website",
+                  label: "Website",
+                  options: [
+                    { value: "with", label: "Has one" },
+                    { value: "without", label: "None" },
+                  ],
+                },
+                {
+                  // Sister companies and departments held as separate rows on
+                  // purpose (ESR, NUS, Kumon, Terumo, Verz). Worth a filter
+                  // because "why are there four ESRs" is otherwise a puzzle
+                  // rather than a documented decision.
+                  key: "group",
+                  label: "Group",
+                  options: [{ value: "in", label: "Part of a group" }],
+                },
+              ]}
+            />
+          </div>
         }
       >
         <TableWrap flush>
