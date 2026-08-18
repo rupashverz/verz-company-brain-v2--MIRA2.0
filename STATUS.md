@@ -640,8 +640,12 @@ and the Brain **independently** and compare them record by record.
 |---|---|---|
 | Records missing | 0 | 0 |
 | Extra records | 0 | 0 |
-| Fields that disagree | **0 of 4,538** | **0 of 6,211** |
+| Fields that disagree | **0 of 4,538** | **0 of 6,212** |
 | Source fields not captured | none | none |
+
+Lark also shows **1,000 lines deleted at source and marked as such** — see
+the next section. They are counted separately from "extra records" on
+purpose, because they are supposed to be there.
 
 Run any time with `reconcile-laravel.mjs` and `reconcile-lark.mjs`.
 
@@ -656,6 +660,28 @@ back on something rather than because a test caught it.
 Laravel said 20 Feb, the Brain said 19 Feb. Cause: converting a plain date
 through a timezone, and Singapore is UTC+8. **Every expiry date was wrong**,
 so renewal reminders would have fired a day early.
+
+**A thousand lines you deleted in Lark were still being treated as live.**
+Someone cleared about a thousand long-dead lines out of the renewals Base
+between the 17th and the 18th — all expired, none later than 2024, mostly
+whole client families. The sync only ever *added* what it found, so it had
+no way to notice something had gone: those thousand rows kept their expiry
+dates and their statuses and stayed in the renewals view MIRA and the
+morning digest read from. All fifteen integrity checks passed the whole
+time, because none of them compared the count to anything.
+
+Nothing about it was visible until the run counts were lined up: nineteen
+runs in a row wrote exactly 6,211 lines, then the next one wrote 5,211.
+
+They are now marked as deleted at source and kept as history — still on the
+client's record, no longer counted as renewals. Nothing was thrown away. If
+you ever restore one in Lark, the next sync un-marks it automatically. Two
+new checks watch both directions, so this cannot come back quietly.
+
+Worth being straight about the actual damage: because every deleted line had
+already expired, nothing was being *chased* wrongly — the morning digest
+never listed one. That was luck about which lines got deleted, not the code
+working.
 
 **We were syncing a stale copy of your renewals sheet.** The copy shared
 every record ID and every field with your production Base, so it looked

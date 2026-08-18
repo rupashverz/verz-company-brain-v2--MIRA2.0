@@ -89,7 +89,23 @@ export async function getClient360(supabase: SupabaseClient, id: string) {
   const projectTypeById = new Map((projectTypes ?? []).map((t) => [t.id, t.title]));
   const hostingTypeById = new Map((hostingTypes ?? []).map((t) => [t.id, t]));
 
-  const lines = serviceLines ?? [];
+  // Lines deleted in Lark are split out, not filtered away (migration 0067).
+  //
+  // v_service_expiry excludes them outright, which is right for the digest
+  // and for expiring_services — those answer "what needs renewing", and a
+  // line that no longer exists at source does not. This function is the
+  // other kind of read: somebody, or MIRA on their behalf, is looking at one
+  // client and asking what Verz has done for them. "This hosting line was
+  // removed from the renewals Base on 12 Aug" is part of that answer, and
+  // dropping it silently would be the collapse of history CP0 forbids.
+  //
+  // So they stay, under a key that cannot be mistaken for a live one. The
+  // renewal buckets below — domains / hosting / ssl / cdn, and the counts in
+  // the summary — are built from live lines only, because those are what the
+  // reasoner treats as things to chase.
+  const allLines = serviceLines ?? [];
+  const lines = allLines.filter((l) => !l.source_deleted_at);
+  const removedLines = allLines.filter((l) => l.source_deleted_at);
   const byType = (t: string) => lines.filter((l) => l.line_type === t);
 
   // Resolve plan_type from the joined lookup, falling back to the
@@ -263,6 +279,14 @@ export async function getClient360(supabase: SupabaseClient, id: string) {
     ssl: byType("ssl"),
     cdn: byType("cdn"),
     service_lines: lines,
+    ...(removedLines.length
+      ? {
+          service_lines_removed_from_lark: removedLines,
+          service_lines_removed_note:
+            "These lines were deleted from the Lark renewals Base and no longer exist at source. " +
+            "They are kept as history and are NOT upcoming renewals — never list them as something to chase or renew.",
+        }
+      : {}),
     maintenance_plans: plans,
     recent_tickets: tickets ?? [],
   };

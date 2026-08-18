@@ -1421,6 +1421,62 @@ expiry. `reconcile-lark.mjs` asserts the derivation RULE for such fields
 rather than skipping them, so a token that quietly stops returning a field
 can't still look like a clean reconcile.
 
+**The Lark sync was upsert-only, so it could not see a deletion — fixed
+2026-08-18 (migration 0067, rule S7).** `sync-lark.mjs` wrote every record
+it fetched and did nothing about the rest, so a record deleted in the Base
+kept its expiry date, status and renew_note in `service_lines` forever and
+stayed indistinguishable from a live line. All 15 integrity checks passed
+throughout, because none of them compared the row count to anything.
+
+Found by the run counts in `audit_logs.metadata`: nineteen consecutive runs
+from 2026-08-14 to 2026-08-17 01:33 each wrote exactly 6,211 service lines,
+and both runs on 2026-08-18 wrote exactly 5,211. A cliff, not drift.
+
+**Four explanations fit that shape and only one of them was true**, so each
+was ruled out rather than argued away:
+
+| Candidate | How it was excluded |
+|---|---|
+| Pagination stopping early | `+record-list --offset 5211` returns 0 rows, `has_more: false` |
+| Records moved to another table | `+table-list` shows the Base holds ONE table, `records_count: 5211` |
+| Hidden from the bot's view | `+record-get` says "Record not found" under the bot identity **and** under Rupash's own user identity |
+| Deleted at source | What is left, and consistent with everything else |
+
+And it was housekeeping, not an accident: of the 1,000, zero are Active
+(665 Expired, 335 with no status), zero carry an expiry later than 2024, and
+596 have a parent that also went — whole dead client families removed
+together. Nothing currently due for renewal was affected, which is luck about
+this particular purge, not a property of the old code.
+
+What the fix does, and the two parts worth keeping in mind:
+
+- **Absence is confirmed, not inferred.** A record missing from a paginated
+  fetch might have been deleted, or its page came back short, or the table
+  changed under the offsets, or a permission narrowed. Each candidate now
+  gets a direct `+record-get` (batched 100, reading `record_not_found` off
+  the manifest, **not** the ndjson — a missing record still gets a row there
+  with every field null) before anything is written. A false tombstone hides
+  a live renewal, which is this same bug pointed the other way.
+- **The filter lives in `v_service_expiry`, not in each caller.** That view
+  is read by MIRA's `expiring_services` tool *and* by the 08:00 n8n digest
+  over PostgREST, so filtering it once is what stops the two answering the
+  same question differently — the 0062 lesson, which was that the read paths
+  are the dangerous half of a soft delete, not the column.
+
+Nothing is deleted: 6,214 rows before, 6,214 after, 1,000 carrying
+`source_deleted_at`. `v_service_expiry` went 3,957 → 3,292 dated lines.
+Two integrity checks now police both directions (a stale row left unmarked,
+and a revived row left marked), taking the suite from 15 to 17.
+
+Two things this turned up that are worth knowing before touching that script:
+**the bot has `base:record:read` and nothing else** — `base:table:read` is
+still unapplied, so `+table-list` and its authoritative `records_count`
+are not available to the scheduled sync, which is why confirmation is
+per-record. And **`synced_at` used to be `new Date()` evaluated per row**,
+spreading one run across 372 distinct timestamps; it is now one value per
+run, which is what makes "did the last full sync touch this row?" an exact
+question instead of a date-eyeballing exercise.
+
 **Lark real-time push is built but not wired up.**
 `/api/integrations/lark/base-webhook` accepts Lark Base Automation's "Send
 HTTP request", tested against production (auth rejects, partial payload

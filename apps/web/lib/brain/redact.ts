@@ -87,6 +87,14 @@ export function redactMoney<T extends Record<string, unknown>>(
   if (Array.isArray(out.service_lines)) {
     out.service_lines = (out.service_lines as Record<string, unknown>[]).map(stripRow);
   }
+  // Lines deleted in Lark (0067) are still service_lines rows and still carry
+  // a price. A historical charge is exactly as commercially sensitive as a
+  // current one.
+  if (Array.isArray(out.service_lines_removed_from_lark)) {
+    out.service_lines_removed_from_lark = (
+      out.service_lines_removed_from_lark as Record<string, unknown>[]
+    ).map(stripRow);
+  }
 
   return {
     data: out as T,

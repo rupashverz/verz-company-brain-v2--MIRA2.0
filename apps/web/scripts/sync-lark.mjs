@@ -25,7 +25,16 @@
  * single flat level — the documented sample was 2 levels, but the real
  * base turned out to have at least one genuine 3-level chain).
  *
- * Usage: node scripts/sync-lark.mjs [--dry-run] [--limit N]
+ * NOT PURELY ADDITIVE ANY MORE. Until 2026-08-18 this script only ever
+ * upserted, so it had no way to represent a record that had been deleted in
+ * Lark; 1,000 such rows sat in the Brain looking live. It now reconciles both
+ * directions — a record gone from the Base is marked `source_deleted_at`
+ * (never deleted; CP0), and a record that comes back has that mark cleared.
+ * Absence is CONFIRMED against Lark record by record before anything is
+ * written, because missing from a paginated fetch and deleted at source are
+ * not the same claim. See migration 0067 and `confirmAbsentAtSource` below.
+ *
+ * Usage: node scripts/sync-lark.mjs [--dry-run] [--limit N] [--allow-mass-delete]
  */
 
 import { readFileSync, unlinkSync, existsSync } from "node:fs";
@@ -244,9 +253,96 @@ function classifyLineType(description, provider) {
   return "other";
 }
 
+/**
+ * The identity flags every Lark read in this file shares.
+ *
+ * `--as bot`, and this is what makes the sync SCHEDULABLE.
+ *
+ * Without it lark-cli falls back to user identity: Rupash's own OAuth
+ * token, cached in his OS keychain. That works on his laptop and
+ * nowhere else — no keychain and no browser in a container or a CI
+ * runner — which is why this was the one sync that could not be
+ * automated anywhere, on any host.
+ *
+ * `--as bot` mints a tenant token from the app id and secret in
+ * lark-cli's own config instead, so there is no human session in the
+ * loop. It needed two things on the Lark side, both now done and both
+ * verified by the error CHANGING rather than by anyone's say-so:
+ *   base:record:read granted    99991672 app_scope_not_applied -> gone
+ *   MIRA added to the Base      91403 no permission            -> gone
+ *
+ * The bot has `base:record:read` and NOTHING ELSE — `base:table:read` is
+ * still unapplied (99991672, re-confirmed 2026-08-18), so `+table-list`
+ * and the authoritative `records_count` it reports are NOT available to
+ * the scheduled sync. That ruled out the obvious way to prove a fetch was
+ * complete, and is why `confirmAbsentAtSource` below asks about records
+ * one at a time instead.
+ *
+ * The profile carrying MIRA's credentials must be selected by the
+ * caller (LARK_CLI_PROFILE); the app secret is never passed on the
+ * command line, where it would show up in a process list.
+ */
+function larkIdentityArgs(env) {
+  return ["--as", "bot", ...(env.LARK_CLI_PROFILE ? ["--profile", env.LARK_CLI_PROFILE] : [])];
+}
+
+/**
+ * Run a lark-cli command that writes an ndjson artifact; return the parsed
+ * stdout, the records, and the manifest. Always cleans up both files.
+ *
+ * shell: true on Windows — npx resolves to npx.cmd via PATHEXT the way a
+ * shell finds it; execFileSync without a shell doesn't do that resolution
+ * and fails with ENOENT even though `npx ...` works fine typed directly
+ * into a terminal. Node warns that shell:true args are concatenated rather
+ * than escaped, so NO ARGUMENT HERE MAY CONTAIN A SPACE. That is not a
+ * theoretical constraint: adding `--field-id "Task Description"` to the
+ * confirmation call below split it into two args and the CLI rejected
+ * `Description` as a positional. Every argument this file passes is a
+ * hardcoded flag, a token, a number, a relative path, or a Lark record id
+ * (`rec` plus alphanumerics) — space-free by construction, never external
+ * input.
+ */
+function runLarkNdjson(args, tmpFile) {
+  const manifestFile = tmpFile.replace(/\.ndjson$/, ".manifest.json");
+  try {
+    const stdout = JSON.parse(
+      execFileSync("npx", args, { encoding: "utf8", maxBuffer: 1024 * 1024 * 64, shell: true })
+    );
+    const records = readFileSync(tmpFile, "utf8")
+      .trim()
+      .split("\n")
+      .filter(Boolean)
+      .map((line) => JSON.parse(line));
+    const manifest = existsSync(manifestFile) ? JSON.parse(readFileSync(manifestFile, "utf8")) : null;
+    return { stdout, records, manifest };
+  } finally {
+    if (existsSync(tmpFile)) unlinkSync(tmpFile);
+    if (existsSync(manifestFile)) unlinkSync(manifestFile);
+  }
+}
+
+/**
+ * Returns { records, exhausted, revs }.
+ *
+ * `exhausted` is true ONLY when pagination ended because Lark said
+ * has_more: false — this is the whole table, not a prefix of it. A run that
+ * stopped early on --limit returns false, and the tombstone pass refuses to
+ * run on it. Before this the two exits were indistinguishable from outside
+ * the function, which is exactly the ambiguity that lets a partial fetch be
+ * read as "everything else was deleted".
+ *
+ * `revs` is the Base revision each page reported. Offset pagination over a
+ * table somebody is editing can skip rows that shift between pages, so a rev
+ * that moves mid-fetch means this is not a consistent snapshot. It does not
+ * make the upserts wrong — every record fetched is still current — but it
+ * does make "absent from the fetch" unreliable, which the tombstone pass
+ * accounts for.
+ */
 async function fetchAllLarkRecords(env, limit) {
   const records = [];
+  const revs = [];
   let offset = 0;
+  let exhausted = false;
   const PAGE = 2000;
   for (;;) {
     // Relative, not absolute — an absolute path here ("...AI Transformation...")
@@ -269,48 +365,72 @@ async function fetchAllLarkRecords(env, limit) {
       "--offset",
       String(offset),
       "--minimal-stdout",
-      // --as bot, and this is what makes the sync SCHEDULABLE.
-      //
-      // Without it lark-cli falls back to user identity: Rupash's own OAuth
-      // token, cached in his OS keychain. That works on his laptop and
-      // nowhere else — no keychain and no browser in a container or a CI
-      // runner — which is why this was the one sync that could not be
-      // automated anywhere, on any host.
-      //
-      // `--as bot` mints a tenant token from the app id and secret in
-      // lark-cli's own config instead, so there is no human session in the
-      // loop. It needed two things on the Lark side, both now done and both
-      // verified by the error CHANGING rather than by anyone's say-so:
-      //   base:record:read granted    99991672 app_scope_not_applied -> gone
-      //   MIRA added to the Base      91403 no permission            -> gone
-      //
-      // The profile carrying MIRA's credentials must be selected by the
-      // caller (LARK_CLI_PROFILE below); the app secret is never passed on
-      // the command line, where it would show up in a process list.
-      "--as",
-      "bot",
-      ...(env.LARK_CLI_PROFILE ? ["--profile", env.LARK_CLI_PROFILE] : []),
+      ...larkIdentityArgs(env),
     ];
-    // shell: true on Windows — npx resolves to npx.cmd via PATHEXT the way
-    // a shell finds it; execFileSync without a shell doesn't do that
-    // resolution and fails with ENOENT even though `npx ...` works fine
-    // typed directly into a terminal. Node warns that shell:true args are
-    // concatenated rather than escaped — safe here specifically, since
-    // every arg is either a hardcoded flag/token or a number/relative path
-    // this script builds itself, never external input.
-    const out = JSON.parse(
-      execFileSync("npx", args, { encoding: "utf8", maxBuffer: 1024 * 1024 * 64, shell: true })
-    );
-    const lines = readFileSync(tmpFile, "utf8").trim().split("\n").filter(Boolean);
-    for (const line of lines) records.push(JSON.parse(line));
-    unlinkSync(tmpFile);
-    if (existsSync(tmpFile.replace(/\.ndjson$/, ".manifest.json"))) {
-      unlinkSync(tmpFile.replace(/\.ndjson$/, ".manifest.json"));
+    const { stdout, records: page, manifest } = runLarkNdjson(args, tmpFile);
+    records.push(...page);
+    if (manifest?.rev != null) revs.push(manifest.rev);
+    offset += page.length;
+    if (!stdout.has_more) {
+      exhausted = true;
+      break;
     }
-    offset += lines.length;
-    if (!out.has_more || (limit && records.length >= limit)) break;
+    if (limit && records.length >= limit) break;
   }
-  return records;
+  return { records, exhausted, revs };
+}
+
+/**
+ * Ask Lark directly whether each of these record ids still exists.
+ *
+ * THE POINT OF THIS FUNCTION IS THAT "MISSING FROM THE LIST" IS NOT EVIDENCE.
+ * A record can be absent from a paginated fetch because it was deleted at
+ * source, or because a page came back short, or because the table changed
+ * underneath the offsets, or because a permission narrowed. Only the first
+ * justifies a tombstone, and the cost of getting it wrong is a live renewal
+ * silently dropping out of the morning digest — the same failure this whole
+ * change exists to fix, pointed the other way. So every candidate is
+ * confirmed one by one before anything is written.
+ *
+ * `+record-get` reports absences in its manifest's `record_not_found`, and
+ * that is the authoritative signal. The ndjson artifact is NOT: a missing
+ * record still gets a row there with every field null, so reading the
+ * records would make a deleted line and an empty live one look identical.
+ *
+ * Batched at 100, Lark's cap for a batch get. Measured 2026-08-18 on a
+ * deliberately mixed batch of 95 known-deleted and 5 known-live ids:
+ * 95 reported absent, 0 false positives, 1.7s per batch.
+ */
+const CONFIRM_BATCH = 100;
+
+function confirmAbsentAtSource(env, recordIds) {
+  const absent = [];
+  const stillPresent = [];
+  for (let i = 0; i < recordIds.length; i += CONFIRM_BATCH) {
+    const batch = recordIds.slice(i, i + CONFIRM_BATCH);
+    const tmpFile = `scripts/_lark-confirm-${i}.ndjson`;
+    const args = [
+      "lark-cli",
+      "base",
+      "+record-get",
+      "--base-token",
+      BASE_TOKEN,
+      "--table-id",
+      TABLE_ID,
+      ...batch.flatMap((id) => ["--record-id", id]),
+      "--output",
+      tmpFile,
+      "--minimal-stdout",
+      ...larkIdentityArgs(env),
+    ];
+    const { manifest } = runLarkNdjson(args, tmpFile);
+    // No manifest means no `record_not_found`, and an absence we cannot read
+    // is not an absence we may act on — treat the whole batch as present.
+    const notFound = new Set(manifest?.record_not_found ?? []);
+    for (const id of batch) (notFound.has(id) ? absent : stillPresent).push(id);
+    console.log(`  confirmed ${Math.min(i + CONFIRM_BATCH, recordIds.length)}/${recordIds.length}`);
+  }
+  return { absent, stillPresent };
 }
 
 async function fetchAll(supabase, table, columns) {
@@ -328,6 +448,11 @@ async function fetchAll(supabase, table, columns) {
 async function main() {
   const args = process.argv.slice(2);
   const dryRun = args.includes("--dry-run");
+  // Escape hatch for the mass-deletion guard below. Not a flag anyone should
+  // reach for casually — it exists so that a genuinely huge, genuinely
+  // intended source-side clearout can be completed in one run instead of
+  // needing this file edited under time pressure.
+  const allowMassDelete = args.includes("--allow-mass-delete");
   const limitArg = args.find((a) => a.startsWith("--limit"));
   const limit = limitArg ? Number(limitArg.split("=")[1] ?? args[args.indexOf(limitArg) + 1]) : null;
 
@@ -337,8 +462,18 @@ async function main() {
     global: { fetch: (url, init) => fetch(url, { ...init, cache: "no-store" }) },
   });
 
+  // ONE timestamp for the whole run, stamped on every row it writes.
+  //
+  // This used to be `new Date()` evaluated per row, which spread a single
+  // run across 372 distinct values of `synced_at` — measured. That made
+  // "which rows did the last full sync touch?" unanswerable except by
+  // eyeballing a date, and that question is the entire basis of the
+  // tombstone pass below and of the two integrity checks that police it.
+  // One value per run makes it exact set membership instead of a guess.
+  const runStartedAt = new Date().toISOString();
+
   console.log("Fetching Lark records (paginated)...");
-  const records = await fetchAllLarkRecords(env, limit);
+  const { records, exhausted, revs } = await fetchAllLarkRecords(env, limit);
   console.log(`  ${records.length} records`);
 
   const recordById = new Map(records.map((r) => [r.record_id, r]));
@@ -802,7 +937,14 @@ async function main() {
       details: Object.fromEntries(
         Object.entries(row).filter(([k]) => !LARK_FIELDS_WITH_OWN_COLUMN.has(k))
       ),
-      synced_at: new Date().toISOString(),
+      synced_at: runStartedAt,
+      // A record present in this fetch is present at source, full stop. If it
+      // carried a tombstone from an earlier run it has been restored in Lark
+      // (or was never really gone), and clearing it here — on the same upsert
+      // that refreshes every other value — is what keeps the mark honest.
+      // Leaving resurrection to a separate pass would mean a restored line
+      // stayed invisible to the digest until somebody noticed.
+      source_deleted_at: null,
       sync_warnings: [],
     });
   }
@@ -810,12 +952,92 @@ async function main() {
   console.log(`Resolved: ${newClients.size} new clients, ${newWebsites.size} new websites, ${lineRows.length} service_lines to write, ${needsReview.length} rows flagged for review`);
   console.log("Line type distribution:", lineTypeCounts);
 
+  // ---------------------------------------------------------------------------
+  // RECONCILE AGAINST THE SOURCE: which rows vanished, and which came back
+  // ---------------------------------------------------------------------------
+  //
+  // Everything above this point only ever ADDS knowledge. That was the whole
+  // gap: `service_lines` is upsert-only on `lark_record_id`, so a record
+  // deleted in Lark kept its last-known expiry date, its status and its
+  // renew_note forever, and nothing downstream could tell it apart from a
+  // live line. It stayed in `v_service_expiry`, which is what MIRA answers
+  // renewal questions from and what the 08:00 digest reads, so a service
+  // nobody sells any more could still be reported as an upcoming renewal.
+  //
+  // Read BEFORE the upsert, so both halves of the reconciliation are measured
+  // against the same snapshot: what disappeared, and what was tombstoned but
+  // has reappeared.
+  const existingLines = await fetchAll(supabase, "service_lines", "lark_record_id, source_deleted_at");
+  const fetchedIds = new Set(lineRows.map((r) => r.lark_record_id));
+  const larkKeyed = existingLines.filter((l) => l.lark_record_id);
+  const revivedIds = larkKeyed.filter((l) => l.source_deleted_at && fetchedIds.has(l.lark_record_id));
+  const candidates = larkKeyed
+    .filter((l) => !l.source_deleted_at && !fetchedIds.has(l.lark_record_id))
+    .map((l) => l.lark_record_id);
+
+  // A source-side clearout this large is either a genuine archive sweep or a
+  // sign that something about this fetch is wrong in a way the guards below
+  // did not catch. Either way it deserves a human before 1 in 4 of the
+  // renewal book stops being reported. Today's real event — 1,000 dead lines
+  // of 6,211, 16.1% — sits under this deliberately, so the threshold has
+  // headroom over a known-legitimate purge rather than being set at it.
+  const MASS_DELETE_FRACTION = 0.25;
+
+  let toTombstone = [];
+  let tombstoneSkipped = null;
+  if (limit) {
+    // A bounded run sees a prefix of the table by construction. Everything
+    // past the limit would look deleted.
+    tombstoneSkipped = `--limit ${limit} was passed, so this run saw only part of the table`;
+  } else if (!exhausted) {
+    tombstoneSkipped = "pagination did not reach the end of the table (has_more was still true)";
+  } else if (candidates.length === 0) {
+    tombstoneSkipped = null;
+  } else if (candidates.length > larkKeyed.length * MASS_DELETE_FRACTION && !allowMassDelete) {
+    tombstoneSkipped =
+      `${candidates.length} of ${larkKeyed.length} rows (${((candidates.length / larkKeyed.length) * 100).toFixed(1)}%) ` +
+      `are missing from this fetch, over the ${MASS_DELETE_FRACTION * 100}% ceiling. ` +
+      `Nothing was marked. Check the Base, then re-run with --allow-mass-delete if this is real`;
+  }
+
+  if (candidates.length && !tombstoneSkipped) {
+    // The revs are context, not a gate. An inconsistent snapshot (someone
+    // editing the Base mid-fetch) can make a live record miss its page, but
+    // the per-record confirmation below catches exactly that case — such a
+    // record answers "present" and is left alone. Worth printing because it
+    // explains a run where confirmation contradicts the fetch.
+    if (new Set(revs).size > 1) {
+      console.log(`  note: Base revision changed mid-fetch (${[...new Set(revs)].join(" -> ")}) — not a consistent snapshot`);
+    }
+    console.log(`\nConfirming ${candidates.length} record(s) absent at source before marking anything...`);
+    const { absent, stillPresent } = confirmAbsentAtSource(env, candidates);
+    toTombstone = absent;
+    if (stillPresent.length) {
+      // This is the good outcome of the confirmation step doing its job: the
+      // paginated fetch missed rows that genuinely exist. Loud, because it
+      // means the fetch is unreliable even though the sync "succeeded".
+      console.warn(
+        `  WARNING: ${stillPresent.length} record(s) were missing from the fetch but DO still exist at source. ` +
+          `Not marked. The paginated read is dropping rows: e.g. ${stillPresent.slice(0, 5).join(", ")}`
+      );
+    }
+    console.log(`  ${absent.length} confirmed deleted at source, ${stillPresent.length} still present`);
+  }
+
+  if (tombstoneSkipped) console.log(`\nSource-deletion check skipped: ${tombstoneSkipped}`);
+  if (revivedIds.length) {
+    console.log(`${revivedIds.length} previously-deleted record(s) are back at source and will be un-marked`);
+  }
+
   if (dryRun) {
     const { writeFileSync } = await import("node:fs");
     writeFileSync(REVIEW_FILE, JSON.stringify(needsReview, null, 2));
     console.log(`--dry-run: no writes made. Review queue written to sync-lark-review.json (${needsReview.length} rows)`);
     console.log("Sample new clients:", [...newClients.values()].slice(0, 5));
     console.log("Sample service_lines:", lineRows.slice(0, 3));
+    console.log(
+      `--dry-run: would mark ${toTombstone.length} service_lines deleted at source and un-mark ${revivedIds.length}`
+    );
     return;
   }
 
@@ -890,6 +1112,30 @@ async function main() {
     console.log(`  upserted ${upserted}/${lineRows.length}`);
   }
 
+  // NOT A DELETE. CP0 in docs/SYNC_RUNBOOK.md — history is never collapsed —
+  // and a line Verz invoiced against is history whatever Lark says today. The
+  // row keeps every value it had, its client link and its place in the
+  // renewal chain; it stops counting as a live renewal. `source_deleted_at`
+  // rather than 0062's `deleted_at`/`deleted_by`, because nobody here did
+  // this: see the header of migration 0067 for that distinction.
+  //
+  // Chunked at 200, not INSERT_CHUNK's 500. This filter travels in the query
+  // string of a PATCH, and 500 record ids is roughly 6KB of URL — past the
+  // 8KB header buffer proxies commonly default to, and a truncated filter on
+  // an UPDATE is not a failure mode worth risking.
+  const TOMBSTONE_CHUNK = 200;
+  let tombstoned = 0;
+  for (let i = 0; i < toTombstone.length; i += TOMBSTONE_CHUNK) {
+    const chunk = toTombstone.slice(i, i + TOMBSTONE_CHUNK);
+    const { error } = await supabase
+      .from("service_lines")
+      .update({ source_deleted_at: runStartedAt })
+      .in("lark_record_id", chunk);
+    if (error) throw new Error(`marking service_lines deleted at source, chunk ${i}: ${error.message}`);
+    tombstoned += chunk.length;
+    console.log(`  marked deleted at source ${tombstoned}/${toTombstone.length}`);
+  }
+
   const { writeFileSync } = await import("node:fs");
   writeFileSync(REVIEW_FILE, JSON.stringify(needsReview, null, 2));
 
@@ -898,6 +1144,8 @@ async function main() {
   console.log(`  websites created: ${newWebsites.size}`);
   console.log(`  contacts created: ${contactsToInsert.length}`);
   console.log(`  service_lines upserted: ${upserted}`);
+  console.log(`  service_lines marked deleted at source: ${tombstoned}`);
+  console.log(`  service_lines un-marked (back at source): ${revivedIds.length}`);
   console.log(`  rows flagged for review: ${needsReview.length} (see sync-lark-review.json)`);
   console.log(`  line type distribution:`, lineTypeCounts);
 
@@ -911,6 +1159,13 @@ async function main() {
       websitesCreated: newWebsites.size,
       contactsCreated: contactsToInsert.length,
       serviceLinesUpserted: upserted,
+      // Recorded alongside the upsert count on purpose. The cliff that
+      // exposed this bug was only visible because serviceLinesUpserted was
+      // in every run's metadata — 19 runs at 6,211, then 5,211 — so the
+      // number that explains such a drop belongs in the same place.
+      serviceLinesSourceDeleted: tombstoned,
+      serviceLinesRevived: revivedIds.length,
+      ...(tombstoneSkipped ? { sourceDeletionCheckSkipped: tombstoneSkipped } : {}),
       flaggedForReview: needsReview.length,
       lineTypeCounts,
     },
@@ -927,7 +1182,7 @@ async function main() {
 
   await recordRun("lark", {
     status: statusFromVerdict(verdict),
-    summary: `${upserted} service lines upserted, ${newClients.size} new clients, ${newWebsites.size} new websites, ${needsReview.length} flagged for review`,
+    summary: `${upserted} service lines upserted, ${tombstoned} marked deleted at source, ${revivedIds.length} revived, ${newClients.size} new clients, ${newWebsites.size} new websites, ${needsReview.length} flagged for review`,
   });
 }
 

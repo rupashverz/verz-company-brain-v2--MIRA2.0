@@ -71,7 +71,7 @@ export async function verifySync(supabase, { verbose = true } = {}) {
     fetchAll(supabase, "websites", "id, client_id, primary_url, domain"),
     fetchAll(supabase, "contacts", "id, client_id, email"),
     fetchAll(supabase, "maintenance_plans", "id, client_id, website_id, project_url, plan_type, laravel_type_id, laravel_maintenance_id, project_type_raw, hosting_type_raw"),
-    fetchAll(supabase, "service_lines", "id, client_id, website_id, lark_record_id, domain_linked, domain_from_description"),
+    fetchAll(supabase, "service_lines", "id, client_id, website_id, lark_record_id, domain_linked, domain_from_description, synced_at, source_deleted_at"),
     fetchAll(supabase, "tickets", "id, client_id"),
     fetchAll(supabase, "maintenance_types", "id, title"),
   ]);
@@ -344,6 +344,72 @@ export async function verifySync(supabase, { verbose = true } = {}) {
     "Multi-year renewal chains intact",
     renewalChains >= 500,
     `${renewalChains} client+domain combinations have more than one maintenance period on record`
+  );
+
+  // 15. LINES DELETED IN LARK ARE MARKED, NOT LEFT LOOKING LIVE. The gap that
+  // none of the checks above could see, and the reason this one exists:
+  // sync-lark.mjs was upsert-only, so a record deleted at source kept its
+  // expiry date, status and renew_note indefinitely. On 2026-08-18 exactly
+  // 1,000 such rows were sitting in service_lines — 19 consecutive runs had
+  // written 6,211 lines, that day's wrote 5,211 — and all 15 checks passed.
+  // Every one of them was a domain/hosting/SSL line feeding v_service_expiry,
+  // which is what MIRA answers renewal questions from and what the 08:00
+  // digest reads.
+  //
+  // THE WATERMARK IS THE MODAL synced_at, NOT THE MAX. A full sync stamps one
+  // timestamp on every row it writes (thousands of them). The Lark Base
+  // webhook stamps now() on exactly one row when a single record changes, so
+  // the maximum is routinely a webhook touch a few hours newer than the last
+  // full sync — and comparing against it would report every row in the table
+  // as stale. The value held by the most rows is the last full sync, by a
+  // margin of thousands to one.
+  const larkLines = lines.filter((l) => l.lark_record_id);
+  const syncedAtCounts = new Map();
+  for (const l of larkLines) {
+    if (!l.source_deleted_at && l.synced_at) {
+      syncedAtCounts.set(l.synced_at, (syncedAtCounts.get(l.synced_at) ?? 0) + 1);
+    }
+  }
+  const watermark = [...syncedAtCounts.entries()].sort((a, b) => b[1] - a[1])[0]?.[0] ?? null;
+  // Compared as instants, not as strings. Postgres renders timestamptz with
+  // trailing fractional zeros trimmed, so the same moment can come back as
+  // ".1+00:00" or ".100+00:00" depending on the value — close enough to
+  // sorting correctly to pass a spot check and wrong at the boundary, which
+  // is the only place this check ever looks.
+  const watermarkMs = watermark ? Date.parse(watermark) : null;
+  // A row is stale if the last full sync did not touch it. `synced_at` newer
+  // than the watermark is a webhook touch and is fine; NULL cannot be
+  // compared, so it counts as stale — a Lark-keyed row has no other way to
+  // have arrived.
+  const staleUnmarked = watermark
+    ? larkLines.filter((l) => !l.source_deleted_at && (!l.synced_at || Date.parse(l.synced_at) < watermarkMs))
+    : [];
+  check(
+    "Lark lines missing from the last full sync are marked deleted at source",
+    staleUnmarked.length === 0,
+    watermark
+      ? `${staleUnmarked.length} of ${larkLines.length} Lark-keyed service_lines were not written by the last full sync (${watermark}) and carry no source_deleted_at${
+          staleUnmarked.length ? ` e.g. ${staleUnmarked.slice(0, 3).map((l) => l.lark_record_id).join(", ")}` : ""
+        }`
+      : "no live Lark-keyed rows to establish a watermark from"
+  );
+
+  // 16. THE SAME CHECK POINTED THE OTHER WAY. A tombstone that outlives the
+  // record coming back is the more dangerous direction of the two: check 15
+  // fails towards reporting a renewal nobody sells, this one fails towards
+  // NOT reporting one that is live and about to lapse, which is the outcome
+  // the digest exists to prevent. The upsert clears source_deleted_at on
+  // every record it writes, so a row that the last full sync touched and that
+  // still carries a mark means that clearing has stopped working.
+  const zombies = watermark
+    ? larkLines.filter((l) => l.source_deleted_at && l.synced_at && Date.parse(l.synced_at) >= watermarkMs)
+    : [];
+  check(
+    "Lark lines that came back at source have their deletion mark cleared",
+    zombies.length === 0,
+    `${zombies.length} service_lines were written by the last full sync but still carry source_deleted_at${
+      zombies.length ? ` e.g. ${zombies.slice(0, 3).map((l) => l.lark_record_id).join(", ")}` : ""
+    }`
   );
 
   const failed = checks.filter((c) => !c.ok);

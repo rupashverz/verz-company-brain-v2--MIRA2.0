@@ -106,6 +106,8 @@ rules. Import `evaluateMerge`; never re-derive them inline.
 | S3 | Reconcile against the source, not against your own mapping |
 | S4 | Check column precision before calling a difference a bug |
 | S5 | A one-to-many relationship never gets "first one wins" |
+| S6 | A one-off data fix that the sync will undo is not a fix |
+| S7 | An upsert-only sync cannot see a deletion, and silence looks like agreement |
 
 ---
 
@@ -120,7 +122,19 @@ combine or delete them.
 
 **Nothing is ever written back to a source system.** Laravel is `SELECT`
 only (and read-only at the database grant, so even a bug couldn't write);
-Lark is `record-list` only; Freshdesk is read plus receiving webhooks.
+Lark is `record-list` and `record-get` only; Freshdesk is read plus
+receiving webhooks.
+
+**A deletion at source is recorded, never applied.** From 2026-08-18 the
+Lark sync reconciles both directions: a record gone from the Base gets
+`service_lines.source_deleted_at` set, which takes it out of
+`v_service_expiry` and out of client_360's renewal buckets, and a record
+that reappears has that cleared on the next run. The row itself is never
+deleted — CP0 covers the source's history as much as our own, and a line
+Verz invoiced against stays on the client's record. Absence is confirmed
+with a direct `+record-get` per candidate before anything is marked;
+missing from a paginated fetch and deleted at source are different claims,
+and only the second may be acted on. Migration 0067 and rule S7.
 
 **A client is a company, not a contact person.** A contact is identified by
 email, never by name — one first name routinely covers a dozen different
@@ -139,4 +153,10 @@ people at a dozen companies.
 
 Real-time keeps individual records fresh. It does **not** replace the full
 sync, which is what resolves families, repairs anything that arrived without
-enough context, and runs the checks.
+enough context, reconciles deletions at source, and runs the checks.
+
+Specifically on deletions: Lark Base automations fire on create and change,
+**not on delete**, so the webhook can revive a line (any event for a record
+proves it exists) but can never retire one. Only the full sync closes that
+half. The failure mode of the gap is a deleted line staying live for a few
+hours, not a live line disappearing — which is the right way round.

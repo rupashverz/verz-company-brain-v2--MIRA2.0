@@ -109,7 +109,7 @@ async function main() {
   const dst = await fetchAll(
     supabase,
     "service_lines",
-    "lark_record_id, lark_parent_record_id, description, plan_name, provider, domain_linked, start_date, expires_at, status, renew_note, years_purchased, price, currency, last_purchased_at, poc_name, poc_emails, address, remarks"
+    "lark_record_id, lark_parent_record_id, description, plan_name, provider, domain_linked, start_date, expires_at, status, renew_note, years_purchased, price, currency, last_purchased_at, poc_name, poc_emails, address, remarks, source_deleted_at"
   );
   const byId = new Map(dst.filter((r) => r.lark_record_id).map((r) => [r.lark_record_id, r]));
   console.log(`  ${dst.length} service_lines (${byId.size} with a Lark record id)`);
@@ -117,10 +117,24 @@ async function main() {
   // ---- Presence ---------------------------------------------------------
   const missing = src.filter((r) => !byId.has(r.record_id));
   const srcIds = new Set(src.map((r) => r.record_id));
-  const extra = [...byId.keys()].filter((id) => !srcIds.has(id));
+  // Tombstoned rows are split out rather than counted as extras. They ARE
+  // legitimately in Supabase and not in Lark — that is exactly what the mark
+  // records (migration 0067) — so leaving them in the "extra" figure would
+  // print 1,000 for ever and train whoever reads this to skip the line that
+  // matters.
+  //
+  // Worth noting what this block already did right: "in Supabase but NOT in
+  // Lark" was computed here all along, and on 2026-08-18 it would have
+  // printed 1,000. It printed to a terminal in a script nobody had run since
+  // the deletion — the difference between a signal and a check. sync-verify
+  // now asserts the same fact on every sync run (rule S7).
+  const absentHere = [...byId.entries()].filter(([id]) => !srcIds.has(id));
+  const tombstoned = absentHere.filter(([, r]) => r.source_deleted_at).map(([id]) => id);
+  const extra = absentHere.filter(([, r]) => !r.source_deleted_at).map(([id]) => id);
   console.log(`\nPRESENCE`);
   console.log(`  in Lark but NOT in Supabase: ${missing.length}${missing.length ? ` (e.g. ${missing.slice(0, 6).map((r) => r.record_id).join(", ")})` : ""}`);
   console.log(`  in Supabase but NOT in Lark: ${extra.length}${extra.length ? ` (e.g. ${extra.slice(0, 6).join(", ")})` : ""}`);
+  console.log(`  deleted at source, marked as such: ${tombstoned.length} (expected — history, excluded from renewals)`);
 
   // ---- Field-by-field ---------------------------------------------------
   // Status and Yrs Purchased are FORMULA fields that the production token

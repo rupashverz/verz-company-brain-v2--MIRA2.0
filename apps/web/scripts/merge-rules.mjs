@@ -92,6 +92,36 @@
  *     recomputes, the rule belongs IN the sync, not in a script beside it.
  *     After repairing data, ask what will recreate it, and run the sync to
  *     find out rather than assuming.
+ *
+ * S7. AN UPSERT-ONLY SYNC CANNOT SEE A DELETION, AND SILENCE LOOKS LIKE
+ *     AGREEMENT. `sync-lark.mjs` upserted every record it fetched and did
+ *     nothing about the rest, so when 1,000 records were deleted in the Lark
+ *     Base on 2026-08-17 those rows kept their expiry dates, their statuses
+ *     and their renew notes indefinitely, and stayed in `v_service_expiry`
+ *     — which is what MIRA answers renewal questions from and what the
+ *     morning digest reads. All 15 integrity checks passed throughout. A row
+ *     the source no longer has is not the same as a row the source did not
+ *     mention, and only a sync that reconciles BOTH directions can tell them
+ *     apart.
+ *
+ *     Two halves, and the second is the one that is easy to skip:
+ *
+ *     a) ABSENCE FROM A FETCH IS NOT EVIDENCE OF DELETION. A short page, a
+ *        mid-fetch edit shifting offsets, a narrowed permission and a real
+ *        deletion all look identical from the reading end. Confirm each
+ *        candidate against the source individually before writing anything;
+ *        a false tombstone hides a live renewal, which is the same bug
+ *        pointed the other way. Here that is a `+record-get` per 100
+ *        candidates, reading `record_not_found` off the manifest.
+ *
+ *     b) A RECORD THAT COMES BACK MUST BE UN-MARKED, on the same pass that
+ *        refreshes everything else. A tombstone nothing can clear is a slow
+ *        leak of live rows out of the read paths.
+ *
+ *     Mark, never delete — CP0 applies to the source's history too. And the
+ *     filter belongs in the shared read path (`v_service_expiry`, migration
+ *     0067), not in each caller, or the tool and the digest answer the same
+ *     question differently.
  */
 
 const LEGAL_SUFFIX_RE = /\b(pte\.?\s*ltd|private\s+limited|limited|ltd|llp|llc|inc|corp|corporation|company|group|holdings|enterprise|sdn\.?\s*bhd|pty)\b/i;

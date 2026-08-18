@@ -196,6 +196,19 @@ export async function POST(req: NextRequest) {
   const patch: Record<string, unknown> = {
     lark_record_id: recordId,
     synced_at: new Date().toISOString(),
+    // Lark only fires this automation for a record that exists, so receiving
+    // one is proof the line is back — clear any tombstone the full sync left
+    // on it (migration 0067). Without this a restored record would stay out
+    // of v_service_expiry until the next full sync, and sync-verify's
+    // "came back at source" check would fail in the meantime, correctly.
+    //
+    // NOTE THE ASYMMETRY: this endpoint can revive a line but can never
+    // tombstone one. Lark Base automations fire on create and change, not on
+    // delete, so a deletion is invisible here and is caught only by the full
+    // sync's reconciliation pass. That is the right way round — the failure
+    // mode of the missing half is a line staying live a few hours too long,
+    // not a live line disappearing.
+    source_deleted_at: null,
   };
   if (has("parent_record_id")) patch.lark_parent_record_id = parentRecordId;
   if (has("task_description")) {
