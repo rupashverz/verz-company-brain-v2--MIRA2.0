@@ -26,6 +26,7 @@ import {
 } from "lucide-react";
 import { cn } from "@/lib/ui";
 import { ToastProvider } from "@/components/ui/toast";
+import { ConfirmProvider } from "@/components/ui/confirm";
 
 /**
  * The console shell. Roadmap §2.10.5.1 and §2.10.2.3.
@@ -165,6 +166,7 @@ export function AppShell({
 
   return (
     <ToastProvider>
+    <ConfirmProvider>
     <div className="min-h-screen bg-background">
       {/* Top bar on small screens only. */}
       <header className="sticky top-0 z-30 flex h-14 items-center gap-2 border-b bg-card px-3 lg:hidden">
@@ -282,6 +284,7 @@ export function AppShell({
         </main>
       </div>
     </div>
+    </ConfirmProvider>
     </ToastProvider>
   );
 }

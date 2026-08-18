@@ -9,6 +9,7 @@ import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Panel } from "@/components/ui/panel";
 import { useToast } from "@/components/ui/toast";
+import { useConfirm } from "@/components/ui/confirm";
 import {
   TableWrap,
   Table,
@@ -682,9 +683,10 @@ function RoleControl({
  * on the staff list"), suspended means here but not allowed. Saying so on the
  * control is cheaper than explaining it every time somebody asks.
  *
- * STILL A `window.prompt`, and it should not be. Replacing it with a real
- * dialog that states the blast radius is §2.10.5.4, and doing it here alone
- * would leave the same call in Roles and Knowledge looking deliberate.
+ * The reason is asked for in a real dialog rather than a `window.prompt`,
+ * which could not state the consequences and could not be styled or trapped
+ * for focus. Deactivating asks; activating does not, because turning somebody
+ * back on is not a decision anyone regrets.
  */
 function ActiveControl({
   employee: e,
@@ -695,18 +697,35 @@ function ActiveControl({
   busy: boolean;
   send: PersonSend;
 }) {
+  const confirmAction = useConfirm();
   return (
     <div>
       <button
         type="button"
         disabled={busy || e.is_super_admin}
-        onClick={() => {
-          const note = e.active
-            ? window.prompt(
-                `Deactivate ${e.full_name}?\n\nThey become invisible to MIRA — it will tell them they are not on the Verz staff list. To keep them visible but blocked, set the Suspended role instead.\n\nWhy? (optional, but it is the only thing that answers "why is this person off" later)`
-              )
-            : "";
-          if (e.active && note === null) return; // cancelled
+        onClick={async () => {
+          // Deactivating asks; activating does not. Turning somebody back ON
+          // is not a decision anyone regrets, and a dialog on both would be
+          // the ceremony that teaches people to click through the one that
+          // matters.
+          let note = "";
+          if (e.active) {
+            const result = await confirmAction({
+              title: `Deactivate ${e.full_name}?`,
+              confirmLabel: "Deactivate",
+              consequences: [
+                "MIRA will tell them they are not on the Verz staff list.",
+                "To keep them visible but blocked instead, set the Suspended role.",
+                "The nightly Lark sync stops managing this person until you hand them back.",
+              ],
+              prompt: {
+                label: "Why? Optional, and the only thing that answers “why is this person off” in six months.",
+                placeholder: "left the company, contractor finished…",
+              },
+            });
+            if (!result) return;
+            note = result.value;
+          }
           send(
             { action: "set_active", active: !e.active, note },
             e.active

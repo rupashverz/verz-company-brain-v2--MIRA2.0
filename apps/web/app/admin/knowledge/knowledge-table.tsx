@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { useToast } from "@/components/ui/toast";
+import { useConfirm } from "@/components/ui/confirm";
 import { AlertTriangle, Plus, Search } from "lucide-react";
 import { cn } from "@/lib/ui";
 import { Button } from "@/components/ui/button";
@@ -56,6 +57,7 @@ export function KnowledgeTable({
 }) {
   const router = useRouter();
   const toast = useToast();
+  const confirmAction = useConfirm();
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [editing, setEditing] = useState<string | null>(null);
@@ -229,8 +231,21 @@ export function KnowledgeTable({
                   variant="ghost"
                   disabled={busy === d.id}
                   className="text-danger hover:bg-danger-muted"
-                  onClick={() => {
-                    if (confirm(`Delete "${d.title}"? MIRA will stop being able to answer from it.`)) {
+                  onClick={async () => {
+                    const result = await confirmAction({
+                      title: `Delete "${d.title}"?`,
+                      destructive: true,
+                      confirmLabel: "Delete document",
+                      consequences: [
+                        "MIRA stops being able to answer from it, on every channel.",
+                        "The text is removed. There is no version history for documents yet, so this is the only copy.",
+                        d.source === "lark"
+                          ? "It came from the Lark wiki, so the next wiki sync will bring it back."
+                          : "It was written here, so nothing will restore it.",
+                      ],
+                      typeToConfirm: "delete",
+                    });
+                    if (result) {
                       send({ action: "delete", id: d.id }, d.id, `"${d.title}" deleted`);
                     }
                   }}

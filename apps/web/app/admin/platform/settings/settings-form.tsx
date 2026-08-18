@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { useToast } from "@/components/ui/toast";
+import { useConfirm } from "@/components/ui/confirm";
 import { AlertTriangle, ShieldAlert, RotateCcw } from "lucide-react";
 import { cn } from "@/lib/ui";
 import { Button } from "@/components/ui/button";
@@ -41,6 +42,7 @@ export interface SettingRow {
 export function SettingsForm({ settings }: { settings: SettingRow[] }) {
   const router = useRouter();
   const toast = useToast();
+  const confirmAction = useConfirm();
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [draft, setDraft] = useState<Record<string, string>>(
@@ -52,9 +54,19 @@ export function SettingsForm({ settings }: { settings: SettingRow[] }) {
     // confirmation names the consequence rather than asking "are you sure".
     if (row.is_security) {
       const to = next.trim() === "" ? "the environment default" : `"${next.trim()}"`;
-      const ok = window.confirm(
-        `${row.label} decides who can reach client data.\n\nChange it to ${to}?\n\nThis takes effect within 30 seconds on every channel, and is recorded in the audit log against your name.`
-      );
+      const ok = await confirmAction({
+        title: `Change ${row.label} to ${to}?`,
+        body: `${row.label} decides who can reach client data.`,
+        confirmLabel: "Change it",
+        destructive: true,
+        consequences: [
+          "It takes effect within 30 seconds, on every channel.",
+          "It is recorded in the audit log against your name, and that record cannot be edited or removed.",
+          row.key === "BRAIN_ACCESS_MODE" && next.trim() === "allow_all"
+            ? "allow_all means the staff directory stops deciding anything: anyone the channel lets through is answered."
+            : "The previous value can be restored here at any time.",
+        ],
+      });
       if (!ok) return;
     }
 

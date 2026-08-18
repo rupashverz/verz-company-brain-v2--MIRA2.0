@@ -4,6 +4,7 @@ import { useState } from "react";
 import { Panel } from "@/components/ui/panel";
 import { useRouter } from "next/navigation";
 import { useToast } from "@/components/ui/toast";
+import { useConfirm } from "@/components/ui/confirm";
 import { Check, Minus, AlertTriangle, Plus } from "lucide-react";
 import { cn } from "@/lib/ui";
 import { Button } from "@/components/ui/button";
@@ -44,6 +45,7 @@ export function RolesTable({
 }) {
   const router = useRouter();
   const toast = useToast();
+  const confirmAction = useConfirm();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [creating, setCreating] = useState(false);
@@ -149,12 +151,18 @@ export function RolesTable({
                       <button
                         type="button"
                         disabled={busy}
-                        onClick={() => {
-                          const next = prompt(`Rename "${role.name}" to:`, role.name);
-                          if (next && next.trim() && next.trim() !== role.name) {
+                        onClick={async () => {
+                          const result = await confirmAction({
+                            title: `Rename "${role.name}"`,
+                            body: "The display name changes. The underlying key stays, because employees and assistants reference it, so nobody's access changes.",
+                            confirmLabel: "Rename",
+                            prompt: { label: "New name", placeholder: role.name, required: true },
+                          });
+                          const next = result?.value.trim();
+                          if (next && next !== role.name) {
                             send(
-                              { action: "rename_role", roleKey: role.key, name: next.trim() },
-                              `Renamed to ${next.trim()}`
+                              { action: "rename_role", roleKey: role.key, name: next },
+                              `Renamed to ${next}`
                             );
                           }
                         }}
@@ -166,19 +174,31 @@ export function RolesTable({
                       <button
                         type="button"
                         disabled={busy}
-                        onClick={() => {
-                          // THE BLAST RADIUS IS CHECKED BEFORE THE CONFIRM, not
-                          // after. `role_key` is ON DELETE SET NULL, so deleting
-                          // a role somebody holds SUCCEEDS and silently strips
-                          // every capability from all of them.
+                        onClick={async () => {
+                          // THE BLAST RADIUS IS STATED BEFORE THE DECISION, not
+                          // reported after it. `role_key` is ON DELETE SET NULL,
+                          // so deleting a role somebody holds SUCCEEDS and
+                          // silently strips every capability from all of them —
+                          // which is exactly why this refuses rather than warns.
                           const n = peopleByRole[role.key] ?? 0;
                           if (n > 0) {
-                            setError(
-                              `${n} ${n === 1 ? "person is" : "people are"} on "${role.name}". Move them to another role first — deleting it would leave them with no capabilities at all.`
-                            );
+                            const message = `${n} ${n === 1 ? "person is" : "people are"} on "${role.name}". Move them to another role first — deleting it would leave them with no capabilities at all.`;
+                            setError(message);
+                            toast.error(message);
                             return;
                           }
-                          if (confirm(`Delete the role "${role.name}"?`)) {
+                          const result = await confirmAction({
+                            title: `Delete the role "${role.name}"?`,
+                            destructive: true,
+                            confirmLabel: "Delete role",
+                            consequences: [
+                              "The role and its capability grants are removed permanently.",
+                              "Nobody is on it, so no capabilities change today.",
+                              "Any assistant reachable through this role loses that route.",
+                            ],
+                            typeToConfirm: role.name,
+                          });
+                          if (result) {
                             send({ action: "delete_role", roleKey: role.key }, `${role.name} deleted`);
                           }
                         }}
