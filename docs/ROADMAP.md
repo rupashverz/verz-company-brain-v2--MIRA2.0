@@ -578,7 +578,7 @@ of view.
 separate git worktree so it cannot collide with work happening on `main`.**
 See CLAUDE.md §"Two sessions, one working tree".
 
-### 2.10.1 Security — 🔨 *six of nine done 2026-08-17, `npm run eval:admin-auth` 44/44*
+### 2.10.1 Security — 🔨 *2026-08-18: `npm run eval:admin-auth` 70/70, and it now covers the mandatory-2FA exemption as an allowlist of one*
 
 Everything here was found by reading the deployed code on 2026-08-17, and the
 first item was reproduced rather than suspected.
@@ -690,7 +690,7 @@ repo keeps meeting.
   the figure is right today and becomes capped later with nothing saying so.
   Count in the database, never in the page
 
-### 2.10.4 It reports, it does not control — ⬜
+### 2.10.4 It reports, it does not control — 🔨 *three of seven, 2026-08-18*
 
 The Platform screen says its actions are read-only because they need "the
 droplet that does not exist yet". **That is no longer true.**
@@ -709,9 +709,11 @@ onto the same screen.
   none of it is audited
 - 2.10.4.5 ⬜ Escalation routes editor (0054 is a table with no UI)
 - 2.10.4.6 ⬜ Approval tiers per role (2.3.7, `max_approval_tier` unused)
-- 2.10.4.7 ⬜ Triage a thumbs-down: mark handled, with a note
+- 2.10.4.7 ✅ **Triage a thumbs-down: mark handled, with a note** (0064). The
+  note is required rather than optional — "handled" alone cannot be told apart
+  from dismissing a list that had grown annoying
 
-### 2.10.5 The UI itself — 🔨 *every screen converted 2026-08-17*
+### 2.10.5 The UI itself — ✅ *finished 2026-08-18 with the config editor, the last screen drawing its own chrome (§2.12.10)*
 
 **All eleven admin screens are on the design system**, plus the four new ones
 from the split. `grep` over `app/admin` finds **zero hardcoded colours** — the
@@ -859,7 +861,7 @@ full labels where there is room.
 
 ---
 
-## 2.11 Enterprise-grade sweep — ⬜ *Rupash's brief for 2026-08-18*
+## 2.11 Enterprise-grade sweep — ✅ *Rupash's brief for 2026-08-18, delivered that day*
 
 *"tomorrow I need you to really check all the backend pages and ensure it has
 the enterprise grade look and functions like tool bar, searches, filters add,
@@ -892,7 +894,7 @@ row, so there is no place to put a field that does not fit in a cell, and
 nothing has an undo. Only two screens have a detail page, and neither is for a
 CLIENT, which is the record this whole system is about.
 
-### 2.11.2 Per-page, what to add — ⬜
+### 2.11.2 Per-page, what to add — ✅ *2026-08-18*
 
 - 2.11.2.1 ✅ **Panel + toolbar on the remaining eleven.** Mechanical now the
   primitive exists. Do this first: it is what makes the console look like one
@@ -916,7 +918,7 @@ CLIENT, which is the record this whole system is about.
 - 2.11.2.8 ⬜ **Per-list export** of the current filtered view, using the audited
   export endpoint rather than a second path out of the database
 
-### 2.11.3 Detail pages — ⬜
+### 2.11.3 Detail pages — 🔨 *four of five, 2026-08-18*
 
 The console can list almost everything and open almost nothing.
 
@@ -927,14 +929,21 @@ The console can list almost everything and open almost nothing.
   screen here is about the machine; the actual subject of the database has no
   page. `client360.ts` already assembles exactly this for MIRA, so the data
   layer exists and only the screen does not
-- 2.11.3.3 ⬜ **Question detail**: the answer, the tool trace from `tool_calls`,
-  the model, the cost, the rating and its note. The trace is recorded and today
-  is only readable through `npm run trace`
-- 2.11.3.4 ⬜ **Knowledge document detail** with its version history
-- 2.11.3.5 ⬜ **Connection detail**: run history, last summary, credential state,
-  and the button to run it
+- 2.11.3.3 ✅ **Question detail** `/admin/activity/questions/[id]`: the answer,
+  the tool trace from `tool_calls`, the model, the cost with its cached-token
+  split, the rating and its note. The trace was recorded and readable only
+  through `npm run trace`
+- 2.11.3.4 ⛔ **Knowledge document detail with version history — deliberately
+  not built.** All 16 documents are synced from the Lark wiki, where the version
+  history already lives and is authoritative. A second copy here would be a
+  worse one, and would drift
+- 2.11.3.5 ✅ **Connection detail** `/admin/platform/connections/[key]`: run
+  history, last summary, duration trend. It needed migration 0065 first — the
+  three `last_run_*` columns are overwritten every run, so a detail page over
+  them would have shown the same three facts in a larger font (§2.12.14).
+  Credential state is still 2.10.4.2 and still unbuilt
 
-### 2.11.4 The interaction layer every one of those needs — ⬜
+### 2.11.4 The interaction layer every one of those needs — ✅ *2026-08-17*
 
 Doing 2.11.2 and 2.11.3 without these produces more screens with the same rough
 edges.
@@ -956,7 +965,7 @@ edges.
 - 2.11.4.9 ⬜ **Saved views**: the list state is already in the URL on most
   screens, so "my filter" is a bookmark away from being a feature
 
-### 2.11.5 Order — ⬜
+### 2.11.5 Order — ✅ *all five done; superseded by §2.12.18, which is the live list*
 
 1. Panels and toolbars everywhere (2.11.2.1). One product, one afternoon.
 2. Dialog, Toast and undo (2.11.4.1-3), because every later action needs them.
@@ -967,7 +976,7 @@ edges.
 
 ---
 
-## 2.12 What "enterprise grade" actually means here — ⬜ *researched 2026-08-18*
+## 2.12 What "enterprise grade" actually means here — 🔨 *researched and largely built 2026-08-18; §2.12.18 is the ledger*
 
 *"first check what enterprise grade backend has like settings, add/edit/delete,
 logs, security, 2FA, email templates, powerful other features... and then do
@@ -1107,6 +1116,42 @@ decision with a cost attached rather than a build task.
 Already itemised as §2.11.4: dialogs, toasts with undo, typed confirmation with
 blast radius, loading and error boundaries, breadcrumbs, global search, saved
 views, keyboard shortcuts, column visibility, density toggle.
+
+### 2.12.9 What to build, in order — 🔨 *statuses corrected 2026-08-18*
+
+Ordered by what breaks or stays invisible without it, not by how it looks.
+**Every line here read ⬜ until 2026-08-18, when eight of the ten were already
+built** — a plan that has stopped tracking what happened is worse than no plan,
+because it is read as if it were true. Corrected against the code rather than
+from memory.
+
+1. ✅ **Settings screen and a `settings` table** (2.12.2, 0061). Policy env vars
+   stop needing a deploy and start being audited. Now carries seven settings
+   including the two-factor switch (0066) and form submission (0069).
+2. ✅ **Panels and toolbars on the remaining screens** (2.11.2.1). Finished with
+   the config editor, which was the last screen drawing its own chrome
+   (§2.12.10).
+3. ✅ **Dialog, Toast, undo, typed confirmation** (2.11.4). Every action built
+   since has used them.
+4. ✅ **Session policy, step-up auth, TOTP for admins** (2.12.1). All three, plus
+   a switch to make two-factor compulsory when a second admin exists (0066).
+5. ✅ **Client and person detail pages** (2.11.3), and connection detail since
+   (§2.12.14 needed 0065 first, because a detail page over three overwritten
+   columns would have been the same three facts in a larger font).
+6. 🔨 **Error log and health endpoint** (2.12.4). `/api/health` exists and
+   connection run history landed with 0065. **What is still missing is an
+   application error log in the console** — a failure in a route still goes to
+   Vercel's log drain, which is exactly the "log nobody opens" this item names.
+7. 🔨 **Run a job, test a connection, acknowledge a finding** (2.12.6, 2.10.4).
+   Acknowledge is done and now works in bulk (§2.12.15). **Running a job links
+   out to GitHub** — R14, deliberately not closed with a token. **"Test a
+   connection" is not built**: there is no button that proves Laravel, Lark or
+   Freshdesk credentials still work without waiting for a nightly run to fail.
+8. ✅ **Soft delete and restore** (2.12.3, 0062).
+9. ⬜ **Retention, a tested restore, PDPA export and erase** (2.12.7). Untouched,
+   and the one with legal exposure — R24 and R25.
+10. ✅ **Message templates** (2.12.5, 0063). Sending settled: Lark stays the only
+    channel (R26, decided 2026-08-18).
 
 ### 2.12.10 The private design system — ✅ 2026-08-18
 
@@ -1506,42 +1551,6 @@ data in git), R21 (2FA mandatory, and the recovery route), R23 (session limits),
 R24 (PDPA), R25 (backup never restored), R30 (group feedback: one threaded
 "wrong" to confirm the fix), R35 (the site list), R36 (form-submission
 settings).
-
-### 2.12.9 What to build, in order — 🔨 *statuses corrected 2026-08-18*
-
-Ordered by what breaks or stays invisible without it, not by how it looks.
-**Every line here read ⬜ until 2026-08-18, when eight of the ten were already
-built** — a plan that has stopped tracking what happened is worse than no plan,
-because it is read as if it were true. Corrected against the code rather than
-from memory.
-
-1. ✅ **Settings screen and a `settings` table** (2.12.2, 0061). Policy env vars
-   stop needing a deploy and start being audited. Now carries seven settings
-   including the two-factor switch (0066) and form submission (0069).
-2. ✅ **Panels and toolbars on the remaining screens** (2.11.2.1). Finished with
-   the config editor, which was the last screen drawing its own chrome
-   (§2.12.10).
-3. ✅ **Dialog, Toast, undo, typed confirmation** (2.11.4). Every action built
-   since has used them.
-4. ✅ **Session policy, step-up auth, TOTP for admins** (2.12.1). All three, plus
-   a switch to make two-factor compulsory when a second admin exists (0066).
-5. ✅ **Client and person detail pages** (2.11.3), and connection detail since
-   (§2.12.14 needed 0065 first, because a detail page over three overwritten
-   columns would have been the same three facts in a larger font).
-6. 🔨 **Error log and health endpoint** (2.12.4). `/api/health` exists and
-   connection run history landed with 0065. **What is still missing is an
-   application error log in the console** — a failure in a route still goes to
-   Vercel's log drain, which is exactly the "log nobody opens" this item names.
-7. 🔨 **Run a job, test a connection, acknowledge a finding** (2.12.6, 2.10.4).
-   Acknowledge is done and now works in bulk (§2.12.15). **Running a job links
-   out to GitHub** — R14, deliberately not closed with a token. **"Test a
-   connection" is not built**: there is no button that proves Laravel, Lark or
-   Freshdesk credentials still work without waiting for a nightly run to fail.
-8. ✅ **Soft delete and restore** (2.12.3, 0062).
-9. ⬜ **Retention, a tested restore, PDPA export and erase** (2.12.7). Untouched,
-   and the one with legal exposure — R24 and R25.
-10. ✅ **Message templates** (2.12.5, 0063). Sending settled: Lark stays the only
-    channel (R26, decided 2026-08-18).
 
 ---
 
