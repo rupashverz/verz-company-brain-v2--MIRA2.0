@@ -84,6 +84,9 @@ for the record, struck through.
 | R30 | **ANSWERED 2026-08-18, and the answer is a defect — see §2.12.11. Group feedback is impossible.** Rupash asked MIRA twice in a group (both answered) and replied a bare “wrong”. It produced **no row of any kind** — not a rating, not a rejection. The mention gate added 2026-08-17 returns before the event is claimed, so an un-mentioned group message leaves no trace. Before that gate, a bare “wrong” in an approved group was processed. **That is why 432 conversations carry zero ratings: not apathy, a gate doing its job with a side effect nobody looked for**, and 49 of the 53 real human questions are in groups. Remaining decision: whether to accept feedback tokens inside the thread MIRA already replies in — see the section for why that shape and not a looser one | a decision, then a small change | §2.12.11 |
 | ~~R31~~ | ~~The primary button fails WCAG AA~~ — **DECIDED AND DONE 2026-08-18. Rupash chose A**, darken the orange in light mode. Shipped as one token, `--brand` 58% → 38% (`B6500C`), dark mode untouched because it never failed. **The decision brief understated the problem in two ways, both found while implementing**: it said links keep the swatch, but `text-brand` on a white card is the same two colours reversed and failed identically at 2.79 — 44 uses against 10 buttons, so links were the larger half. And the tightest surface was neither: the active nav item is brand text on a pale brand tint, which is why the value is 38% and not the 40% that clears white alone. Measured in a browser after the change: button 5.07, link 5.07, active nav 4.54, all above the 4.5 floor. Original note: Measured, not estimated: white on `#F27835` is **2.79:1** against a 4.5:1 floor for 13px text. Charcoal on the same orange is 4.17 — better, still short. The hue only clears AA at about 40% lightness (`#C0540C`, 4.65:1). Dark mode already passes, because it flips to dark text on a lighter orange. So the choice is: darken the button orange in light mode and accept it is no longer exactly the brand swatch, keep the swatch and accept the console fails AA, or make buttons larger/bolder so the 3:1 large-text threshold applies. **This is a brand decision, not an engineering one**, which is why it is here rather than done | a decision | §2.10.5 |
 | ~~R32~~ | ~~Apply migration 0065~~ — **DONE 2026-08-18**, verified rather than assumed: the table is reachable, an INSERT succeeds, and both UPDATE and DELETE come back `permission denied` — so the append-only property is real rather than declared. A labelled `__verify__` row from that check is in the table and cannot be removed, which is the property working as intended. Original note: `git pull --ff-only` then `npx supabase db push --linked`. It keeps every sync run instead of only the latest. Right now `connections` has three columns that are overwritten twice a day, so the console can say how last night went and cannot say whether a sync has been failing all week. **Nothing breaks until you apply it**: the new connection detail page says plainly that history is not being recorded, and `recordRun()` reports the missing table and still updates the connection row. History starts accumulating from the first sync after it runs | one command | §2.12.4 |
+| R33 | **Apply migration 0068** — `git pull --ff-only` then `npx supabase db push --linked`. It creates the site watchlist and the per-layer check columns. **Nothing breaks before it runs**: the Site health screen says the table is missing rather than erroring, and the nightly job reports `degraded` with "the watchlist is unreadable" instead of a clean run over nothing. After it, add the sites worth watching in the box on that screen | one command | §2.12.16 |
+| R34 | **Decide whether a form check should SUBMIT the form.** Today it confirms the page loads and a form renders, which catches a moved URL or a plugin that stopped rendering and cannot catch a handler that silently drops messages. Testing delivery means POSTing a real message to a real inbox on every run, so it needs somewhere for those to go: a dedicated address, a value the site is configured to discard, or a decision that the render check is enough. **This is the difference between "the form is there" and "enquiries are arriving"**, and the second is the one that loses business | a decision | §2.12.16 |
+| R35 | **Give me the site list, and the forms per site.** The watchlist is empty, so the nightly check currently does nothing — which is not the same as everything being healthy, and the run says so rather than reporting success. Add them at Platform → Site health, or send the list and I will load it | a list | §2.12.16 |
 | ~~R20~~ | ~~Turn on two-factor for yourself~~ — **DONE 2026-08-18.** Enrolled, and the session invalidation that followed confirmed it took. Export now needs a code from the last 15 minutes, which is the first real control on it rather than more detection. **R21 is now live rather than hypothetical**: losing that authenticator means removing the factor from the Supabase dashboard, so that route should be written down somewhere outside this console. Original note: **Turn on two-factor for yourself**, at Platform → Security. One click and an authenticator app. Sign-in today is a magic link, which is possession of an inbox and nothing more, so anyone who can read that mailbox is an administrator of a system holding thousands of client contacts and every contract value on file. **Enforcement follows enrolment**, so nobody else is affected until they enrol too | `/admin/security` | §2.12.1 — and it is the prerequisite for real step-up auth before export |
 | R21 | **Two-factor: the switch now EXISTS (0066), and the recommendation is not to use it yet.** Rupash asked how mandatory would be turned on and off, which it could not be — enforcement followed enrolment and nothing else. `BRAIN_MFA_REQUIRED` is now a setting (`off` / `admins`) on Platform → Settings, audited like every other change, enforced in `requireAdmin()` rather than middleware, and impossible to switch on from an account with no factor of its own. **What is still open is the decision, and the advice is: leave it off while there is one administrator** — it protects nothing today (he is already enrolled) and adds a way to be locked out. Turn it on the day a second person holds `admin`. **The real gap is recovery**: save the TOTP secret in a password manager, or enrol the same secret on a second device, so the Supabase dashboard is a backstop rather than the only door | a decision, plus two minutes | §2.12.1 |
 | ~~R22~~ | ~~Set `LARK_ALERT_OPEN_ID`~~ — **CLOSED IN CODE 2026-08-18, no longer yours.** The id was already on your employee record, put there by the Lark sync, and the console had been showing it on the People screen all along; asking for it as an env var was a task this code invented rather than one the problem required. The export alert now falls back to the sole super admin's Lark id, and stays silent with a log line when there are two, because picking the first row would send security alerts to whoever sorts first. Original note: **Set `LARK_ALERT_OPEN_ID`** to your Lark open_id if you want the export alert to actually arrive. Without it, bulk exports are still rate limited (six an hour) and still audited — they are just not announced. Your open_id is already on your employee record | Vercel env | §2.12.1 — detection rather than a block |
@@ -1343,6 +1346,52 @@ two real rows and restoring them exactly (520 before, 520 after). The audit
 inserts were deliberately NOT simulated: faking rows in an append-only log that
 nothing actually wrote is worse than leaving that half unproven, so the HTTP
 path itself is confirmed by the first real use.
+
+### 2.12.16 Site health becomes a watchlist — ✅ 2026-08-18
+
+Rupash asked for the nightly check to run against a list he supplies rather
+than every website, and for those sites to get a full check: up or down, SSL,
+NS and A records, MX, and a few named forms. Plus a box to check one URL on
+demand.
+
+**THE OLD SWEEP WAS BROAD AND SHALLOW, WHICH IS THE WRONG WAY ROUND.** It asked
+2,179 domains two questions — does it resolve, does it answer — and produced
+520 findings nobody worked through, 376 of them a single kind. Breadth without
+depth produces a list; depth on the sites that matter produces an action. A
+client whose MX record has gone is not receiving email, and that sweep could
+not have noticed it on any of the 2,179 domains it checked.
+
+Six layers now, each recorded separately: nameservers, A record, MX, HTTP
+reachability, TLS certificate, forms.
+
+**EACH LAYER GETS ITS OWN NULLABLE BOOLEAN, and NULL means NOT CHECKED.** They
+fail independently and for different people — a missing MX is an email outage
+for support to chase, an expiring certificate is a renewal, a broken contact
+form is an enquiry nobody will ever hear about. One verdict column cannot say
+"site up, mail down". And an erroring check that reads as a passing one is the
+equivalence that has cost this project four bugs already.
+
+**ONE IMPLEMENTATION, TWO CALLERS.** `lib/site-health/full-check.mjs` is called
+by the nightly script and by the console box. Two copies would mean the manual
+check calling a site healthy while the nightly one flags it, with nothing to
+say which was lying — the same failure as two definitions of "what date is
+correct" and two of "does this client exist". Plain `.mjs` with no path aliases
+so raw Node and Next can both load it.
+
+**NOTHING SUBMITS A FORM, and that is a decision for Rupash rather than for
+this code.** The check confirms the page loads and contains a form. Actually
+POSTing would send a real message to a real inbox on every run, and a nightly
+job spamming clients is worse than not knowing whether the handler works. See
+R34.
+
+Verified against real domains before shipping: verzdesign.com resolves,
+answers, has Google MX, a Google Trust Services certificate to 2026-11-09 and a
+contact form that renders; carecorner.org.sg the same with Outlook mail and
+Let us Encrypt; an invented domain correctly reports no_ns and stops there
+rather than timing out through four HTTP attempts.
+
+**The 520 old findings are kept, not deleted.** "We stopped looking at 2,179
+sites" should be visible rather than achieved by quietly dropping the evidence.
 
 ### 2.12.9 What to build, in order — ⬜
 

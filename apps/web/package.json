@@ -26,7 +26,8 @@
     "eval:admin-auth": "node evals/admin-authorization.mjs",
     "benchmark:models": "node scripts/benchmark-models.mjs",
     "digest": "node scripts/send-digest.mjs",
-    "verify": "npm run typecheck && npm run lint && npm run build"
+    "verify": "npm run typecheck && npm run lint && npm run build",
+    "check:watchlist": "node scripts/check-watchlist.mjs"
   },
   "dependencies": {
     "@radix-ui/react-dialog": "^1.1.23",

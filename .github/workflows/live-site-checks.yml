@@ -80,7 +80,15 @@ jobs:
         env:
           NEXT_PUBLIC_SUPABASE_URL: ${{ secrets.NEXT_PUBLIC_SUPABASE_URL }}
           SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
-        run: node scripts/check-live-vs-records.mjs --concurrency ${{ inputs.concurrency || '8' }}
+        # The WATCHLIST, not every domain (0068). Rupash's instruction on
+        # 2026-08-18: check the sites he names, and check them properly — DNS,
+        # NS, A, MX, TLS and forms — rather than asking 2,179 domains two
+        # shallow questions and producing 520 findings nobody works through.
+        #
+        # check-live-vs-records.mjs still exists and still runs on demand, for
+        # the one thing a broad sweep is good at: spotting domains that stopped
+        # resolving entirely.
+        run: node scripts/check-watchlist.mjs --concurrency ${{ inputs.concurrency || '6' }}
 
       # The report names client domains and says which of their sites are down,
       # so it is git-ignored and must not become a public build artifact either.

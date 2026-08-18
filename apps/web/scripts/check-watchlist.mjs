@@ -1,0 +1,179 @@
+/**
+ * The nightly health check, over the watchlist rather than every domain.
+ *
+ * REPLACES A BROAD, SHALLOW SWEEP WITH A NARROW, DEEP ONE. Rupash, 2026-08-18:
+ * *"we don't really need site health to run every website and should only do
+ * those websites that I will give the list from backend"*.
+ *
+ * The old `check-live-vs-records.mjs` asked 2,179 domains two questions — does
+ * it resolve, does it answer — and produced 520 findings nobody worked through,
+ * 376 of them the same kind. Breadth without depth produces a list; depth on
+ * the sites that matter produces an action. A client whose MX record has gone
+ * is not receiving email, and that sweep had no way to notice it on any of the
+ * 2,179 domains it checked.
+ *
+ * THE OLD SCRIPT IS NOT DELETED. It still exists and still runs on demand, for
+ * the one thing it is good at: a broad look for domains that stopped resolving
+ * entirely. What changes is what runs every night.
+ *
+ * Every check goes through `lib/site-health/full-check.mjs`, the same function
+ * the console's manual check calls, so the two cannot disagree about whether a
+ * site is healthy.
+ */
+import { readFileSync } from "node:fs";
+import { createClient } from "@supabase/supabase-js";
+import { fullCheck } from "../lib/site-health/full-check.mjs";
+import { recordRun } from "./record-run.mjs";
+
+const args = process.argv.slice(2);
+const ONLY = args.includes("--domain") ? args[args.indexOf("--domain") + 1] : null;
+// Six at a time. The old sweep used twelve against 2,179 domains; a watchlist
+// is tens, and being polite to a client's server costs nothing here.
+const CONCURRENCY = Number(args[args.indexOf("--concurrency") + 1]) || 6;
+
+function loadEnvLocal() {
+  const env = { ...process.env };
+  try {
+    for (const line of readFileSync(new URL("../.env.local", import.meta.url), "utf8").split("\n")) {
+      const m = line.match(/^([A-Z0-9_]+)=(.*)$/);
+      if (m && !env[m[1]]) env[m[1]] = m[2].trim();
+    }
+  } catch {
+    /* CI has no .env.local; process.env is the source there */
+  }
+  return env;
+}
+
+const env = loadEnvLocal();
+if (!env.NEXT_PUBLIC_SUPABASE_URL || !env.SUPABASE_SERVICE_ROLE_KEY) {
+  console.error("Missing Supabase credentials");
+  process.exit(1);
+}
+
+const supabase = createClient(env.NEXT_PUBLIC_SUPABASE_URL, env.SUPABASE_SERVICE_ROLE_KEY, {
+  auth: { persistSession: false, autoRefreshToken: false },
+  global: { fetch: (url, init) => fetch(url, { ...init, cache: "no-store" }) },
+});
+
+async function main() {
+  let query = supabase.from("site_watchlist").select("domain, label, forms, active").eq("active", true);
+  if (ONLY) query = query.eq("domain", ONLY);
+  const { data: watched, error } = await query;
+
+  // Checked, not assumed: PostgREST answers a missing table with an ERROR and
+  // a null body, which reads exactly like "no rows" if nobody looks. That
+  // equivalence has cost this project four bugs, and here it would report a
+  // clean run over an empty list when the truth is that 0068 has not been
+  // applied.
+  if (error) {
+    console.error(`Could not read the watchlist: ${error.message}`);
+    await recordRun("live_checks", { status: "failed", summary: `watchlist unreadable: ${error.message}` });
+    process.exit(1);
+  }
+
+  if (!watched?.length) {
+    // A watchlist nobody has filled in is not a failure, and it is not a clean
+    // bill of health either. Saying so plainly is the difference between "we
+    // checked and everything is fine" and "we checked nothing".
+    const summary = "The watchlist is empty, so nothing was checked. Add sites at Platform → Site health.";
+    console.log(summary);
+    await recordRun("live_checks", { status: "degraded", summary });
+    return;
+  }
+
+  console.log(`Checking ${watched.length} watched site${watched.length === 1 ? "" : "s"}...`);
+
+  const results = [];
+  const queue = [...watched];
+  await Promise.all(
+    Array.from({ length: Math.min(CONCURRENCY, queue.length) }, async () => {
+      for (;;) {
+        const site = queue.shift();
+        if (!site) break;
+        try {
+          const r = await fullCheck(site.domain, { forms: Array.isArray(site.forms) ? site.forms : [] });
+          results.push(r);
+          const flags = [
+            r.ns_ok === false && "no NS",
+            r.a_ok === false && "no A",
+            r.mx_ok === false && "no MX",
+            r.reachable === false && "unreachable",
+            r.forms_ok === false && "form",
+            r.cert_days_remaining != null && r.cert_days_remaining < 0 && "cert expired",
+          ].filter(Boolean);
+          console.log(`  ${r.finding === "ok" ? "ok  " : "FLAG"} ${site.domain}${flags.length ? "  (" + flags.join(", ") + ")" : ""}`);
+        } catch (err) {
+          // One site that throws must not end the run for the rest — and it
+          // must not be recorded as healthy either.
+          console.error(`  ERR  ${site.domain}: ${err?.message ?? err}`);
+          results.push({
+            domain: site.domain,
+            checked_at: new Date().toISOString(),
+            finding: "down_but_active",
+            check_error: String(err?.message ?? err),
+            reachable: null,
+          });
+        }
+      }
+    })
+  );
+
+  // What our own records claim, read once for everything rather than per site.
+  const domains = results.map((r) => r.domain);
+  const { data: lines } = await supabase
+    .from("service_lines")
+    .select("domain_linked, status, expires_at")
+    .in("domain_linked", domains);
+  const recorded = new Map();
+  for (const l of lines ?? []) {
+    if (!recorded.has(l.domain_linked)) recorded.set(l.domain_linked, l);
+  }
+
+  const rows = results.map((r) => ({
+    domain: r.domain,
+    last_checked_at: r.checked_at,
+    reachable: r.reachable,
+    http_status: r.http_status ?? null,
+    cert_valid_to: r.cert_valid_to ?? null,
+    cert_days_remaining: r.cert_days_remaining ?? null,
+    cert_issuer: r.cert_issuer ?? null,
+    ns_ok: r.ns_ok ?? null,
+    ns_records: r.ns_records ?? null,
+    a_ok: r.a_ok ?? null,
+    a_records: r.a_records ?? null,
+    mx_ok: r.mx_ok ?? null,
+    mx_records: r.mx_records ?? null,
+    forms_ok: r.forms_ok ?? null,
+    form_results: r.form_results ?? null,
+    check_error: r.check_error ?? null,
+    checked_scope: "watchlist",
+    recorded_status: recorded.get(r.domain)?.status ?? null,
+    recorded_expiry: recorded.get(r.domain)?.expires_at ?? null,
+    finding: r.finding,
+  }));
+
+  const { error: writeError } = await supabase.from("site_checks").upsert(rows, { onConflict: "domain" });
+  if (writeError) {
+    console.error("Could not store results:", writeError.message);
+    await recordRun("live_checks", { status: "failed", summary: `results not stored: ${writeError.message}` });
+    process.exit(1);
+  }
+
+  const flagged = results.filter((r) => r.finding !== "ok");
+  const summary =
+    `${results.length} watched site${results.length === 1 ? "" : "s"} checked: ` +
+    `${flagged.length} flagged` +
+    (flagged.length ? ` (${flagged.slice(0, 4).map((f) => `${f.domain} ${f.finding}`).join(", ")}${flagged.length > 4 ? ", …" : ""})` : "");
+  console.log("\n" + summary);
+
+  // 'degraded' rather than 'failed' when sites are flagged: the run did its
+  // job. Failing here would make a broken sync and a broken client site look
+  // like the same event on the Platform screen.
+  await recordRun("live_checks", { status: flagged.length ? "degraded" : "ok", summary });
+}
+
+main().catch(async (err) => {
+  console.error("WATCHLIST CHECK FAILED:", err);
+  await recordRun("live_checks", { status: "failed", summary: String(err?.message ?? err) });
+  process.exit(1);
+});

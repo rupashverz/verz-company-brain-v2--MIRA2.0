@@ -5,6 +5,7 @@ import { readListState, ListSearch, Pager } from "@/lib/admin/list-controls";
 import { PageHeader, EmptyState } from "@/components/ui/section";
 import { Badge } from "@/components/ui/badge";
 import { FindingsTable } from "./findings-table";
+import { Watchlist, WatchlistPending, type WatchedSite } from "./watchlist";
 import { TableWrap, Table, THead, TBody, TR, TH, TD } from "@/components/ui/table";
 import { when } from "@/lib/ui";
 
@@ -61,17 +62,62 @@ export default async function SiteHealthPage({
 
   const total = count ?? 0;
 
+  // ---- The watchlist (0068) ----------------------------------------------
+  //
+  // Read separately and tolerantly: until the migration is applied this table
+  // does not exist, and PostgREST answers that with an ERROR and a null body —
+  // which reads exactly like "no rows" if nobody checks. The screen says which
+  // it is rather than showing an empty list that means two different things.
+  const watchlistResult = await supabase
+    .from("site_watchlist")
+    .select("domain, label, active, forms, created_at, clients(name)")
+    .order("domain");
+  const watchlistMissing = Boolean(watchlistResult.error);
+
+  // The latest check for each watched site, so the list can say what happened
+  // rather than only what is being watched.
+  const watchedDomains = (watchlistResult.data ?? []).map((w) => w.domain as string);
+  const { data: latest } = watchedDomains.length
+    ? await supabase
+        .from("site_checks")
+        .select("domain, finding, last_checked_at, mx_ok, ns_ok, forms_ok")
+        .in("domain", watchedDomains)
+    : { data: [] };
+  const latestBy = new Map((latest ?? []).map((r) => [r.domain as string, r]));
+
+  const watched: WatchedSite[] = (watchlistResult.data ?? []).map((w) => {
+    const l = latestBy.get(w.domain as string);
+    const client = w.clients as { name?: string } | { name?: string }[] | null;
+    return {
+      domain: w.domain as string,
+      label: (w.label as string) ?? null,
+      active: w.active as boolean,
+      forms: (w.forms as WatchedSite["forms"]) ?? null,
+      created_at: w.created_at as string,
+      client_name: Array.isArray(client) ? client[0]?.name ?? null : client?.name ?? null,
+      last_finding: (l?.finding as string) ?? null,
+      last_checked_at: (l?.last_checked_at as string) ?? null,
+      mx_ok: (l?.mx_ok as boolean | null) ?? null,
+      ns_ok: (l?.ns_ok as boolean | null) ?? null,
+      forms_ok: (l?.forms_ok as boolean | null) ?? null,
+    };
+  });
+
   return (
     <>
       <PageHeader
         title="Client site health"
-        description="From the live reconciliation sweep. This is client infrastructure rather than anything wrong with the Brain, which is why it does not sit in the Overview's attention list — but MIRA volunteers it when anyone asks about one of these clients."
+        description="The sites we watch, checked properly: nameservers, A record, mail, certificate and forms. This is client infrastructure rather than anything wrong with the Brain, which is why it does not sit in the Overview's attention list — but MIRA volunteers it when anyone asks about one of these clients."
       />
+
+      {watchlistMissing ? <WatchlistPending /> : <Watchlist sites={watched} />}
 
 
       <Panel
-        title="Findings"
+        className="mt-4"
+        title="Outstanding findings"
         count={total}
+        description="Everything unacknowledged, including the 520 the old whole-database sweep left behind. Those rows are kept rather than deleted: 'we stopped looking at 2,179 sites' should be visible, not achieved by quietly dropping the evidence."
         toolbar={
         <ListSearch
           basePath="/admin/platform/site-health"
