@@ -235,6 +235,39 @@ export async function getClient360(supabase: SupabaseClient, id: string) {
   // otherwise every client-360 answer would carry a paragraph confirming that
   // nothing is wrong, which is how a warning stops being read.
   const domains = [...new Set((websites ?? []).map((w) => w.domain).filter(Boolean))];
+
+  /**
+   * What Verz built, when it was never a website. 195 clients have no website
+   * row, and for a large share of them that is the CORRECT answer rather than
+   * missing data: Laravel's `project_url` holds "Intranet", "Mobile App" or
+   * "N/A" because the engagement was an internal system or an app. Gardens by
+   * the Bay obviously has a website; Verz was not engaged on it.
+   *
+   * Derived here, never copied onto `clients`. The value already lives in
+   * `maintenance_plans.project_url`, and a second stored copy is the failure
+   * this repo keeps re-learning — one that drifts the moment Laravel is edited
+   * and nobody re-runs the backfill.
+   *
+   * NO WEBSITE ROW IS CREATED FOR IT, deliberately. `canonical_domain()`
+   * returns NULL for "Intranet", so such a row would carry a null domain, and
+   * a website whose generated domain is null is invisible to the sync's own
+   * lookup — it gets recreated on every run, forever. That exact defect
+   * happened with "Will not renew anymore" and is what verify check 10 exists
+   * to catch. `websites` means "a site with a domain"; this is the honest
+   * place for everything else.
+   *
+   * Only computed when there are no websites at all. A client with a real site
+   * AND an intranet engagement is already answered by the site.
+   */
+  const nonWebEngagements = (websites ?? []).length
+    ? []
+    : [
+        ...new Set(
+          (maintenancePlans ?? [])
+            .map((p) => String(p.project_url ?? "").trim())
+            .filter((v) => v && v.toLowerCase() !== "n/a")
+        ),
+      ];
   let liveFindings: Array<Record<string, unknown>> = [];
   if (domains.length) {
     const { data: checks } = await supabase
@@ -274,6 +307,16 @@ export async function getClient360(supabase: SupabaseClient, id: string) {
     ...(liveFindings.length ? { live_problems: liveFindings } : {}),
     contacts: contacts ?? [],
     websites: websites ?? [],
+    // Absent entirely when the client has a website, so a reader never sees an
+    // empty "no site" field beside a perfectly good domain.
+    ...(nonWebEngagements.length
+      ? {
+          no_website_reason: nonWebEngagements,
+          no_website_note:
+            "This client has no website on record because the work was not a website — Laravel's Project URL says what it was instead " +
+            "(e.g. Intranet, Mobile App). Do NOT report this as a missing domain or a data gap, and do not go looking for their public site.",
+        }
+      : {}),
     domains: byType("domain"),
     hosting: byType("hosting"),
     ssl: byType("ssl"),

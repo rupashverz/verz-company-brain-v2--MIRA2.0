@@ -45,3 +45,38 @@ export function canonicalDomain(raw) {
   s = s.replace(/[/?#,&\s].*$/s, "");
   return LOOKS_LIKE_DOMAIN.test(s) ? s : null;
 }
+
+/**
+ * Does this canonical domain end in a real public suffix?
+ *
+ * **NOT part of the SQL twin above, deliberately.** `canonicalDomain` must stay
+ * byte-identical to `canonical_domain()` in Postgres (0011) or the sync creates
+ * duplicate websites; `check-domain-parity.mjs` proves that and this function is
+ * outside its scope. Nothing here changes what `canonicalDomain` returns.
+ *
+ * It exists because `LOOKS_LIKE_DOMAIN` accepts any dot-separated alphanumeric
+ * labels, which is correct for a URL field but dangerous when applied to FREE
+ * TEXT. Real company names in the Lark descriptions tokenise into things that
+ * pass it and are not domains at all:
+ *
+ *   "Y.H.H Marine Engineering Pte Ltd"   -> y.h.h
+ *   "S.K OVERSEAS PTE LTD"               -> s.k
+ *   "STRAT.O.SPHERE CONSULTING PTE LTD"  -> strat.o.sphere
+ *   "PACCOM.PTE.LTD"                     -> paccom.pte.ltd
+ *
+ * Creating websites from those is the same defect as "Released Live app in App
+ * Store" reducing to `released` and then false-matching every client whose
+ * project_url began with that word. Measured on the real data: this guard
+ * rejects 11 such values and keeps all 123 genuine domains.
+ *
+ * An allowlist rather than a pattern, and knowingly incomplete: an unlisted
+ * suffix means a domain is skipped and stays visible as missing, where a wrong
+ * one means a junk website that behaves as a shared domain. Add suffixes as
+ * real ones appear.
+ */
+const KNOWN_SUFFIX =
+  /\.(com|net|org|biz|info|io|co|ai|asia|sg|my|hk|cn|jp|tw|kr|id|th|ph|vn|au|nz|uk|us|eu|in|tv|me|cc|shop|online|store|site|app|dev|tech|agency|company|solutions|group|edu|gov|estate)(\.[a-z]{2,3})?$/;
+
+export function hasKnownSuffix(domain) {
+  return domain != null && KNOWN_SUFFIX.test(String(domain));
+}

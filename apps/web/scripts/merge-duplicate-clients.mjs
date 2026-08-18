@@ -49,6 +49,7 @@ import { createClient } from "@supabase/supabase-js";
 import { writeAuditLog } from "./audit-log.mjs";
 import { canonicalDomain } from "./canonical-domain.mjs";
 import { evaluateMerge } from "./merge-rules.mjs";
+import { applyClientMerge } from "./merge-apply.mjs";
 
 const REPORT_FILE = new URL("../merge-clients-report.json", import.meta.url);
 
@@ -569,71 +570,23 @@ async function main() {
     const from = m.victim.id;
     const to = m.survivor.id;
 
-    // Move every reference. contacts last, so its dedupe sees final state.
-    for (const table of ["websites", "service_lines", "maintenance_plans", "tickets", "ai_conversations"]) {
-      const { error } = await supabase.from(table).update({ client_id: to }).eq("client_id", from);
-      if (error) throw new Error(`moving ${table} ${from} -> ${to}: ${error.message}`);
-    }
-
-    // Contacts: move, then drop any that duplicate one already on the
-    // survivor (same email, or same name when there's no email).
-    //
-    // The survivor's contacts are re-read from the database, NOT taken from
-    // the `contacts` snapshot fetched before this loop. Several stubs can
-    // merge into the SAME survivor in one run, and the snapshot doesn't
-    // include contacts an earlier iteration already moved there — so the
-    // second merge sees no clash and inserts a duplicate. That produced 4
-    // duplicate (client_id, email) rows before this was fixed, caught by
-    // sync-verify check 7 rather than by reading the code.
-    const { data: survivorContacts, error: scError } = await supabase
-      .from("contacts")
-      .select("id, client_id, full_name, email")
-      .eq("client_id", to);
-    if (scError) throw new Error(`reading survivor contacts ${to}: ${scError.message}`);
-    const victimContacts = contacts.filter((c) => c.client_id === from);
-    const survivorKeys = new Set(survivorContacts.map((c) => (c.email || c.full_name || "").toLowerCase()));
-    for (const c of victimContacts) {
-      const key = (c.email || c.full_name || "").toLowerCase();
-      if (key && survivorKeys.has(key)) {
-        const { error } = await supabase.from("contacts").delete().eq("id", c.id);
-        if (error) throw new Error(`deleting duplicate contact ${c.id}: ${error.message}`);
-      } else {
-        const { error } = await supabase.from("contacts").update({ client_id: to }).eq("id", c.id);
-        if (error) throw new Error(`moving contact ${c.id}: ${error.message}`);
-        survivorKeys.add(key);
-      }
-    }
-
-    if (m.renameTo) {
-      const { error } = await supabase.from("clients").update({ name: m.renameTo }).eq("id", to);
-      if (error) throw new Error(`renaming survivor ${to}: ${error.message}`);
-    }
-
-    // Record the discarded name as an alias BEFORE deleting the row.
-    // Without this the merge is undone on the next sync: Laravel's
-    // maintenances rows still say "Agnes", and a row whose project_url
-    // doesn't resolve to a website falls back to name matching, finds no
-    // "Agnes", and creates her again. Observed for real, which is why this
-    // exists. An alias already claimed by a DIFFERENT client is genuinely
-    // ambiguous, so it's skipped and reported rather than overwritten.
-    const alias = cleanName(m.victim.name).toLowerCase();
-    if (alias) {
-      const { data: existing } = await supabase.from("client_aliases").select("client_id").eq("alias", alias).maybeSingle();
-      if (!existing) {
-        const { error } = await supabase.from("client_aliases").insert({
-          alias,
-          client_id: to,
-          source: "merge-duplicate-clients",
-          note: `merged into "${m.renameTo ?? m.survivor.name}" on shared domain ${m.sharedDomains.join(", ")}${m.corroboratedByEmail ? ` (also shares contact email domain ${m.sharedEmailDomains.join(", ")})` : ""}`,
-        });
-        if (error) throw new Error(`recording alias "${alias}": ${error.message}`);
-      } else if (existing.client_id !== to) {
-        ambiguousAliases.push({ alias, alreadyPointsTo: existing.client_id, wantedToPointTo: to });
-      }
-    }
-
-    const { error: delError } = await supabase.from("clients").delete().eq("id", from);
-    if (delError) throw new Error(`deleting merged client ${from}: ${delError.message}`);
+    // The move/dedupe/alias/delete sequence lives in `merge-apply.mjs`, shared
+    // with `merge-markdown-duplicate-clients.mjs`. That script proves identity
+    // from a shared contact EMAIL rather than a shared domain, but the
+    // consequences of a merge are identical, and keeping a second copy of them
+    // is how two implementations of one rule drift apart. THIS script still
+    // owns the decision — nothing in merge-apply.mjs judges whether two rows
+    // are the same company.
+    const { ambiguousAlias } = await applyClientMerge(supabase, {
+      from,
+      to,
+      victimName: m.victim.name,
+      renameTo: m.renameTo,
+      aliasSource: "merge-duplicate-clients",
+      aliasNote: `merged into "${m.renameTo ?? m.survivor.name}" on shared domain ${m.sharedDomains.join(", ")}${m.corroboratedByEmail ? ` (also shares contact email domain ${m.sharedEmailDomains.join(", ")})` : ""}`,
+      cleanName,
+    });
+    if (ambiguousAlias) ambiguousAliases.push(ambiguousAlias);
 
     merged++;
     if (merged % 20 === 0) console.log(`  merged ${merged}/${toMerge.length}`);

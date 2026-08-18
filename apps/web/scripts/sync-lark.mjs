@@ -43,7 +43,7 @@ import { createClient } from "@supabase/supabase-js";
 import { writeAuditLog } from "./audit-log.mjs";
 import { verifySync } from "./sync-verify.mjs";
 import { recordRun, statusFromVerdict } from "./record-run.mjs";
-import { canonicalDomain } from "./canonical-domain.mjs";
+import { canonicalDomain, hasKnownSuffix } from "./canonical-domain.mjs";
 
 // Written next to the app, not to process.cwd() — these files were
 // previously created wherever the script happened to be launched from, so
@@ -646,8 +646,37 @@ async function main() {
     const description = row["Task Description"] || "";
     const parentId = row["Parent items"]?.[0]?.id ?? null;
     const domainLinked = stripMarkdownLinks(row["Domain Linked"]);
+    /**
+     * A domain line labels itself ("Domain: www.x.com") — usually. 134 rows
+     * put the BARE domain in the description with no label at all, and every
+     * one of them produced no key and therefore no website: measured
+     * 2026-08-18, 134 of 134 linked to nothing. 12 real domains
+     * (`fotonsg.com`, `globalmove.com.sg`, `evvocybersecurity.com`,
+     * `warenest.com.sg`, …) existed nowhere in `websites` because of it, and
+     * 10 clients had no website at all as a result.
+     *
+     * THE UNLABELLED FALLBACK NEEDS A PUBLIC-SUFFIX CHECK AND THE LABELLED
+     * ONE DOES NOT. "Domain:" is a human asserting that what follows is a
+     * domain, so `canonicalDomain` alone can be trusted after it. Without
+     * that assertion the description is arbitrary free text, and
+     * `canonicalDomain` accepts any dot-separated tokens — so the first word
+     * of "Y.H.H Marine Engineering Pte Ltd" becomes the domain `y.h.h`, and
+     * "S.K OVERSEAS PTE LTD" becomes `s.k`. Those then behave as shared
+     * domains and false-match unrelated clients, which is precisely what
+     * "Released Live app in App Store" -> `released` did before 0011.
+     * `hasKnownSuffix` rejects 11 such values and keeps all 123 real ones.
+     *
+     * FIRST TOKEN ONLY, never the whole string: a description like
+     * "www.x.com renewed until 2027" must not turn into a key that includes
+     * the note. `canonicalDomain` already cuts at whitespace, so this is
+     * belt and braces rather than the only guard.
+     */
     const domainFromDescMatch = description.match(/domain\s*(?:name)?\s*:\s*(\S+)/i);
-    const domainFromDescription = domainFromDescMatch ? domainFromDescMatch[1] : null;
+    let domainFromDescription = domainFromDescMatch ? domainFromDescMatch[1] : null;
+    if (!domainFromDescription) {
+      const firstToken = stripMarkdownLinks(description).trim().split(/\s+/)[0] ?? "";
+      if (hasKnownSuffix(canonicalDomain(firstToken))) domainFromDescription = firstToken;
+    }
     // urlKey and urlSource must come from the SAME field. "Domain Linked"
     // sometimes holds free text rather than a domain (a real value: "Will
     // not renew anymore"), in which case the key falls through to the
