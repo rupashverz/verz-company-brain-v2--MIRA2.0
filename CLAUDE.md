@@ -409,6 +409,37 @@ client out of three unrelated businesses. Both groups are reported, not guessed.
 Match is exact after normalising, five characters minimum so a description of
 "SSL" cannot claim a client.
 
+## CI BUILDS WITHOUT CREDENTIALS, AND A LOCAL BUILD DOES NOT (2026-08-18)
+
+**Five commits merged to main with CI red and nobody noticed**, because the
+Vercel deployment status was checked after every merge and the CI workflow was
+not. Vercel builds WITH the environment variables set; CI builds without them,
+deliberately, and `ci.yml` says why in a comment that turned out to be a
+prediction:
+
+> *"No .env is provided on purpose. The build must not require real
+> credentials; anything that reads Supabase/Dify config has to do it at request
+> time, not at module load. If this step ever fails for a missing env var, that
+> is the bug."*
+
+It was the bug. `/auth/mfa` called `supabaseBrowser()` in the component
+**body**, and a client component's body still executes during prerendering — so
+it ran at BUILD time and threw when there were no credentials. `useMemo` would
+not have helped; it runs in that same render. Construct the client inside the
+handler or effect that uses it.
+
+**`npm run verify` runs what CI runs** (typecheck, lint, build). To reproduce
+CI exactly, move the env file aside first:
+
+```
+mv .env.local .env.local.bak && npm run verify; mv .env.local.bak .env.local
+```
+
+**Check `gh run list --workflow=ci.yml` after pushing, not only the deployment
+status.** A green deploy with a red CI means the code works with credentials and
+would not build without them. Those are different claims, and this repo has
+chosen to care about the second.
+
 ## npm run build, NOT tsc --noEmit (2026-08-17)
 
 **A deploy failed because I typechecked instead of building.** `next build` also
