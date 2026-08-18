@@ -69,7 +69,15 @@ export default async function ClientsPage({
    * page (50 rows) is then read back from `clients` for its domains. One extra
    * round trip, bounded by page size rather than by table size.
    */
-  let idQuery = supabase.from("v_client_rollup").select("client_id", { count: "exact" }).order("name");
+  let idQuery = supabase
+    .from("v_client_rollup")
+    .select("client_id, lifecycle, next_expiry, days_until_expiry", { count: "exact" })
+    // "Order them those who has active services": live contract, then live
+    // infrastructure, then nothing-dated, then wholly lapsed — and within a
+    // band, whatever needs attention soonest.
+    .order("lifecycle_rank", { ascending: true })
+    .order("days_until_expiry", { ascending: true, nullsFirst: false })
+    .order("name", { ascending: true });
   if (lifecycle) idQuery = idQuery.eq("lifecycle", lifecycle);
   if (website === "with") idQuery = idQuery.gt("websites", 0);
   if (website === "without") idQuery = idQuery.eq("websites", 0);
@@ -98,7 +106,17 @@ export default async function ClientsPage({
   // `.in()` does not preserve the order it was given, and the view's ordering
   // is the whole point of asking it first.
   const byId = new Map((hydrated ?? []).map((c) => [c.id, c]));
-  const rows = orderedIds.map((id) => byId.get(id)).filter(Boolean) as Row[];
+  // The rollup's own lifecycle travels with each row, so the Status column
+  // shows what is derived rather than the stored value that never updates.
+  const rollupById = new Map((pageIds ?? []).map((r) => [r.client_id, r]));
+  const rows = orderedIds
+    .map((id) => {
+      const base = byId.get(id);
+      if (!base) return null;
+      const roll = rollupById.get(id);
+      return { ...base, lifecycle: roll?.lifecycle ?? null, days_until_expiry: roll?.days_until_expiry ?? null };
+    })
+    .filter(Boolean) as Row[];
 
   // The ids the SEARCH matched, passed straight through. The export sends
   // these rather than re-running the filter server-side, so the file cannot
@@ -114,12 +132,34 @@ export default async function ClientsPage({
   );
 }
 
+const LIFECYCLE_LABEL: Record<string, string> = {
+  maintained: "Maintained",
+  infrastructure: "Infrastructure only",
+  lapsed: "Lapsed",
+  no_dated_records: "No dated records",
+};
+const LIFECYCLE_TONE: Record<string, "success" | "brand" | "warning" | "neutral"> = {
+  maintained: "success",
+  infrastructure: "brand",
+  lapsed: "warning",
+  no_dated_records: "neutral",
+};
+
 type Row = {
   id: string;
   name: string | null;
+  /**
+   * The stored column, kept on the type because the export and other callers
+   * still read it. NOT shown on this screen: it says 'active' for a client
+   * whose last contract lapsed years ago, because the syncs set it once at
+   * creation and nothing revisits it. `lifecycle` below is the honest answer.
+   */
   status: string | null;
   created_at: string | null;
   websites: { domain: string | null }[] | null;
+  /** From v_client_rollup, derived on read — cannot go stale. */
+  lifecycle?: string | null;
+  days_until_expiry?: number | null;
 };
 
 function ClientsShell({
@@ -210,7 +250,7 @@ function ClientsShell({
           <Table>
             <THead>
               <tr>
-                {["Client", "Domains", "Status", "Added", ""].map((h, i) => (
+                {["Client", "Domains", "Lifecycle", "Added", ""].map((h, i) => (
                   <TH key={i}>{h}</TH>
                 ))}
               </tr>
@@ -247,12 +287,30 @@ function ClientsShell({
                         <span className="text-muted-foreground/60">none</span>
                       )}
                     </TD>
+                    {/*
+                      THE DERIVED LIFECYCLE, NOT `clients.status`.
+                      Rupash, 2026-08-18: "even though your system says ACTIVE
+                      but are not having active services/maintenance plan or
+                      domain hosting etc... the status in your backend shouldn't
+                      be active for those as they are not active anymore."
+                      He is right, and the column was meaningless: the syncs
+                      write 'active' once at creation and nothing ever revisits
+                      it, so it says active for a client whose last contract
+                      lapsed in 2019. This reads v_client_rollup instead, which
+                      derives the answer from live plans and service lines on
+                      every read and therefore cannot go stale.
+                    */}
                     <TD>
-                      {c.status ? (
-                        <Badge tone={c.status === "active" ? "success" : "neutral"}>{c.status}</Badge>
-                      ) : (
-                        <span className="text-muted-foreground">—</span>
-                      )}
+                      <Badge tone={LIFECYCLE_TONE[c.lifecycle ?? "no_dated_records"] ?? "neutral"}>
+                        {LIFECYCLE_LABEL[c.lifecycle ?? "no_dated_records"] ?? c.lifecycle}
+                      </Badge>
+                      {c.days_until_expiry !== null && c.days_until_expiry !== undefined ? (
+                        <div className="mt-0.5 text-xs text-muted-foreground">
+                          {c.days_until_expiry === 0
+                            ? "renews today"
+                            : `${c.days_until_expiry}d to next renewal`}
+                        </div>
+                      ) : null}
                     </TD>
                     <TD className="whitespace-nowrap text-xs text-muted-foreground tabular">
                       {c.created_at?.slice(0, 10) ?? "—"}
