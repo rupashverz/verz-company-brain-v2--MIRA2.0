@@ -57,7 +57,20 @@ export default async function ClientDetailPage({ params }: { params: { id: strin
   const problems = (c.live_problems ?? []) as Record<string, any>[];
 
   const active = plans.filter((p) => p.contract_status === "active");
-  const hoursRemaining = active.reduce((n, p) => n + Number(p.hours_remaining ?? 0), 0);
+
+  // `bal_man_hours` is the column on the plan row; `hours_remaining` is what
+  // the SUMMARY renames it to. Reading only the latter here summed nothing and
+  // reported "—" for a client whose active contract genuinely has 0 left.
+  //
+  // AND ZERO IS NOT UNKNOWN. `0 || "—"` renders an em dash, which says "no
+  // figure on record" when the truth is "none left" — the more urgent of the
+  // two, and the one somebody answering a ticket needs. Distinguished
+  // explicitly: null only when no active contract carries a balance at all.
+  const balances = active
+    .map((p) => p.bal_man_hours ?? p.hours_remaining)
+    .filter((v) => v != null)
+    .map(Number);
+  const hoursRemaining = balances.length ? balances.reduce((n, v) => n + v, 0) : null;
 
   return (
     <>
@@ -100,8 +113,9 @@ export default async function ClientDetailPage({ params }: { params: { id: strin
       <StatRow>
         <Stat value={active.length} label="active contracts" note={`${plans.length} in total, all years`} />
         <Stat
-          value={hoursRemaining || "—"}
+          value={hoursRemaining ?? "—"}
           label="service credit hours left"
+          tone={hoursRemaining === 0 ? "warning" : "neutral"}
           note="Across active contracts. Paid and free credits are the same quantity under two names; each contract below says which it is."
         />
         <Stat value={summary?.services_with_verz?.active_renewal_lines ?? 0} label="live renewal lines" />
