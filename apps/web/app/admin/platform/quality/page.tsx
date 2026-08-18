@@ -4,6 +4,7 @@ import { ThumbsUp, ThumbsDown } from "lucide-react";
 import { PageHeader, SectionHeader, EmptyState } from "@/components/ui/section";
 import { Stat, StatRow } from "@/components/ui/stat";
 import { Badge } from "@/components/ui/badge";
+import { Triage } from "./triage";
 import { TableWrap, Table, THead, TBody, TR, TH, TD } from "@/components/ui/table";
 import { supabaseService } from "@/lib/supabase";
 import { requireAdmin } from "@/lib/admin/guard";
@@ -44,7 +45,7 @@ export default async function QualityPage() {
     await Promise.all([
       supabase
         .from("ai_conversations")
-        .select("id, created_at, question, answer, model_used, rating, rating_note, requested_by_employee_id, channel")
+        .select("id, created_at, question, answer, model_used, rating, rating_note, requested_by_employee_id, channel, triaged_at, triaged_by, triage_note")
         .not("rating", "is", null)
         .gte("created_at", since)
         .order("rated_at", { ascending: false })
@@ -71,7 +72,13 @@ export default async function QualityPage() {
     ]);
 
   // Names for the people who rated, in one query rather than per row.
-  const raterIds = [...new Set((rated ?? []).map((r) => r.requested_by_employee_id).filter(Boolean))];
+  // Both the person who complained and the person who closed it, resolved in
+  // the one query rather than two.
+  const raterIds = [
+    ...new Set(
+      (rated ?? []).flatMap((r) => [r.requested_by_employee_id, r.triaged_by]).filter(Boolean)
+    ),
+  ];
   const { data: people } = raterIds.length
     ? await supabase.from("employees").select("id, full_name").in("id", raterIds)
     : { data: [] };
@@ -173,6 +180,16 @@ export default async function QualityPage() {
                       <div className="mt-1 text-xs text-muted-foreground">
                         {(r.answer ?? "").replace(/\s+/g, " ").slice(0, 220)}…
                       </div>
+                    )}
+                  </TD>
+                  <TD className="text-right">
+                    {r.rating === -1 && (
+                      <Triage
+                        id={r.id}
+                        triagedAt={r.triaged_at}
+                        triageNote={r.triage_note}
+                        triagedByName={nameById[r.triaged_by ?? ""] ?? null}
+                      />
                     )}
                   </TD>
                 </TR>
