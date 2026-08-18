@@ -2,6 +2,7 @@ import Link from "next/link";
 import { ArrowRight } from "lucide-react";
 import { supabaseService } from "@/lib/supabase";
 import { requireAdmin } from "@/lib/admin/guard";
+import { matchClientIds } from "@/lib/admin/search";
 import { readListState, ListSearch, Pager } from "@/lib/admin/list-controls";
 import { PageHeader } from "@/components/ui/section";
 import { Panel } from "@/components/ui/panel";
@@ -41,25 +42,13 @@ export default async function ClientsPage({
   const supabase = supabaseService();
   const state = readListState(searchParams, { perPage: 50 });
 
-  // The same normalisation the generated column uses.
-  const needle = state.q.toLowerCase().replace(/[^a-z0-9]/g, "");
-
-  let matchedIds: string[] | null = null;
-  if (needle) {
-    // Two lookups rather than one `or` across an embedded table: PostgREST
-    // cannot filter a parent by a child's column inside `or`, and pretending
-    // otherwise returns everything while looking like it searched.
-    const [{ data: byName }, { data: byDomain }] = await Promise.all([
-      supabase.from("clients").select("id").ilike("searchable_name", `%${needle}%`).limit(500),
-      supabase.from("websites").select("client_id").ilike("domain", `%${needle}%`).limit(500),
-    ]);
-    matchedIds = [
-      ...new Set([
-        ...(byName ?? []).map((r) => r.id as string),
-        ...(byDomain ?? []).map((r) => r.client_id as string).filter(Boolean),
-      ]),
-    ];
-  }
+  // THE SEARCH ITSELF LIVES IN lib/admin/search.ts, and this screen calls it
+  // rather than owning it. It was inline here, and the ⌘K palette was given a
+  // copy that had been "extracted" — which meant two implementations for a day,
+  // exactly the failure the extraction was supposed to prevent. Both call this
+  // now, so a fix to how a client is found reaches the search box and the
+  // palette in the same edit.
+  const matchedIds = await matchClientIds(state.q);
 
   let query = supabase
     .from("clients")

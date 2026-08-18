@@ -1,4 +1,9 @@
 import { supabaseService } from "@/lib/supabase";
+// The SQL function's JS twin, already proven to agree with it on all 3,599
+// real rows by scripts/check-domain-parity.mjs. Reused rather than
+// reimplemented: a third normaliser is how two callers come to disagree about
+// what a domain is.
+import { canonicalDomain } from "@/scripts/canonical-domain.mjs";
 
 /**
  * One implementation of "what does this console find", used by the Clients
@@ -46,24 +51,103 @@ export function normaliseNeedle(raw: string): string {
  * up listing every client.
  */
 export async function matchClientIds(rawNeedle: string, limit = 500): Promise<string[] | null> {
-  const needle = normaliseNeedle(rawNeedle);
-  if (!needle) return null;
+  const raw = rawNeedle.trim();
+  if (!raw) return null;
+
+  const needle = normaliseNeedle(raw);
+
+  // THE DOMAIN PATH, and the bug it fixes.
+  //
+  // Rupash, 2026-08-18: "generally we search by domain name and we should be
+  // able to find it". Typing a full domain found NOTHING — not the email-domain
+  // case, the ordinary one. `carecorner.org.sg` returned zero while
+  // `websites.domain` held exactly that string, because the needle was
+  // de-dotted to `carecornerorgsg` and compared with ilike against a value
+  // that still had its dots.
+  //
+  // That is the SAME SHAPE as the bug 0057 exists for: a normalisation applied
+  // to one side only, which reads as working for as long as nobody types it
+  // the other way round. "carecorner" worked, so the whole thing looked fine.
+  //
+  // So the domain column is searched with the domain as written, canonicalised
+  // the way the database canonicalises it, AND with the de-dotted needle, which
+  // is what lets a bare "carecorner" still find carecorner.org.sg.
+  const typedEmail = raw.includes("@") ? raw.toLowerCase() : null;
+  const domain = canonicalDomain(typedEmail ? typedEmail.split("@").pop() : raw) as string | null;
 
   const supabase = supabaseService();
+
+  // Each lookup maps its own rows to client ids as it resolves. A Supabase
+  // query builder is thenable but is not a Promise, so `.then()` here is what
+  // turns it into one — and it keeps the loose typing this repo already
+  // settled on: a hand-rolled structural type for these chains sends tsc into
+  // "type instantiation is excessively deep".
+  //
   // Two lookups rather than one `or` across an embedded table: PostgREST
   // cannot filter a parent by a child's column inside `or`, and pretending
   // otherwise returns everything while looking like it searched.
-  const [{ data: byName }, { data: byDomain }] = await Promise.all([
-    supabase.from("clients").select("id").ilike("searchable_name", `%${needle}%`).limit(limit),
-    supabase.from("websites").select("client_id").ilike("domain", `%${needle}%`).limit(limit),
-  ]);
-
-  return [
-    ...new Set([
-      ...(byName ?? []).map((r) => r.id as string),
-      ...(byDomain ?? []).map((r) => r.client_id as string).filter(Boolean),
-    ]),
+  // PromiseLike, not Promise: the builder's own `then` returns its thenable
+  // rather than a real Promise, and `Promise.all` is happy with either.
+  const parts: PromiseLike<string[]>[] = [
+    supabase
+      .from("clients")
+      .select("id")
+      .ilike("searchable_name", `%${needle}%`)
+      .limit(limit)
+      .then((r) => (r.data ?? []).map((x) => x.id as string)),
+    supabase
+      .from("websites")
+      .select("client_id")
+      .ilike("domain", `%${needle}%`)
+      .limit(limit)
+      .then((r) => (r.data ?? []).map((x) => x.client_id as string)),
   ];
+
+  if (domain) {
+    // The website itself, matched on the domain as typed.
+    parts.push(
+      supabase
+        .from("websites")
+        .select("client_id")
+        .ilike("domain", `%${domain}%`)
+        .limit(limit)
+        .then((r) => (r.data ?? []).map((x) => x.client_id as string))
+    );
+    // AND THE MAIL DOMAIN. A bare domain is also an EMAIL domain — the gap the
+    // trace harness found within an hour of being built: Sree Narayana Mission
+    // has four contacts at @snm.org.sg and its website at
+    // sreenarayanamission.org, so the one thing somebody would naturally type
+    // was the one thing that found nothing. Anchored to `@` so it is a suffix
+    // match rather than a substring, which is what keeps it precise.
+    parts.push(
+      supabase
+        .from("contacts")
+        .select("client_id")
+        .ilike("email", `%@${domain}`)
+        .limit(limit)
+        .then((r) => (r.data ?? []).map((x) => x.client_id as string))
+    );
+  }
+
+  // A whole address pasted in, which is how somebody arrives from an email
+  // thread. Exact, not fuzzy: a contact is identified by their address, never
+  // by their name — that rule cost this project 425 fused client records.
+  if (typedEmail) {
+    parts.push(
+      supabase
+        .from("contacts")
+        .select("client_id")
+        .eq("email", typedEmail)
+        .limit(limit)
+        .then((r) => (r.data ?? []).map((x) => x.client_id as string))
+    );
+  }
+
+  const ids = new Set<string>();
+  for (const group of await Promise.all(parts)) {
+    for (const id of group) if (id) ids.add(id);
+  }
+  return [...ids];
 }
 
 export interface SearchHit {

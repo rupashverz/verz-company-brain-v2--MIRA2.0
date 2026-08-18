@@ -1218,6 +1218,47 @@ contract values, no contact details. A search box is exactly the shape of
 endpoint that gets built without a guard because it "only reads", and this one
 reads the two things the access-control layer exists to protect.
 
+### 2.12.13 Typing a domain found nothing — 2026-08-18
+
+Rupash, on being told the palette could not find `snm.org.sg`: *"generally we
+search by domain name and we should be able to find it"*. Correct, and checking
+it found a bigger fault than the one he was pointing at.
+
+**`carecorner.org.sg` returned zero, while `websites.domain` held exactly that
+string.** Not the email-domain case — the ordinary one. The needle was
+de-dotted to `carecornerorgsg` and compared with `ilike` against a value that
+still had its dots. So the Clients screen could not find a client by the thing
+staff most often type, and had not been able to since it was built.
+
+**IT IS THE SAME SHAPE AS 0057**, which is what makes it worth recording rather
+than just fixing: a normalisation applied to ONE SIDE ONLY, which reads as
+working for exactly as long as nobody types it the other way round. "carecorner"
+matched, so the feature looked finished. 0057's own entry says it: *"one
+direction of a two-way problem reads as solved until somebody types it the other
+way round"*, and it happened again in the next screen built.
+
+Three lookups now, and each exists for a case measured against production:
+
+| Typed | Found by |
+|---|---|
+| `carecorner` | de-dotted needle against name and domain — the original path, kept |
+| `carecorner.org.sg`, `www.…`, `https://…/` | `canonicalDomain()` then domain match |
+| `snm.org.sg` | contacts' MAIL domain, anchored to `@` |
+| `jayasree@snm.org.sg` | exact contact address |
+
+`canonicalDomain()` is the existing JS twin of the SQL function, already proven
+to agree with it on all 3,599 real rows. Reused rather than reimplemented: a
+third normaliser is how two callers come to disagree about what a domain is.
+
+**AND A CORRECTION TO §2.12.12, which overstated what had been done.** That
+entry and its commit said the search was "extracted, not copied" and that the
+Clients screen and the palette both call it. The module existed and the palette
+used it; the Clients screen still had its own inline copy. So for one day there
+were two implementations — the precise thing the extraction was supposed to
+prevent, described as if it had been prevented. The Clients screen calls
+`matchClientIds()` now, which is also why this fix reached both screens in one
+edit.
+
 ### 2.12.9 What to build, in order — ⬜
 
 Ordered by what breaks or stays invisible without it, not by how it looks.
