@@ -163,7 +163,9 @@ export default async function QualityPage() {
                     {nameById[r.requested_by_employee_id ?? ""] ?? "—"}
                   </TD>
                   <TD>
-                    <div>{r.question}</div>
+                    <Link href={`/admin/activity/questions/${r.id}`} className="text-brand hover:underline">
+                      {r.question}
+                    </Link>
                     {r.rating_note && (
                       <div className="mt-1 text-danger">&ldquo;{r.rating_note}&rdquo;</div>
                     )}

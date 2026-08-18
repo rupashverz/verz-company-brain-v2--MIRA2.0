@@ -130,7 +130,11 @@ export default async function QuestionsPage({
                   )}
                 </TD>
                 <TD className="text-xs text-muted-foreground">{c.channel}</TD>
-                <TD className="max-w-[320px]">{c.question}</TD>
+                <TD className="max-w-[320px]">
+                  <Link href={`/admin/activity/questions/${c.id}`} className="text-brand hover:underline">
+                    {c.question}
+                  </Link>
+                </TD>
                 <TD className="font-mono text-[11px] text-muted-foreground">{c.model_used}</TD>
                 <TD className="whitespace-nowrap text-xs text-muted-foreground tabular">
                   {c.latency_ms != null ? `${(c.latency_ms / 1000).toFixed(1)}s` : "—"}
