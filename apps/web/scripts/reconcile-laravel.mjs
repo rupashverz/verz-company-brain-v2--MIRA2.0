@@ -18,6 +18,7 @@
 import { readFileSync } from "node:fs";
 import mysql from "mysql2/promise";
 import { createClient } from "@supabase/supabase-js";
+import { fetchAllOrdered } from "./paginate.mjs";
 
 function loadEnvLocal() {
   const envPath = new URL("../.env.local", import.meta.url);
@@ -29,16 +30,8 @@ function loadEnvLocal() {
   return env;
 }
 
-async function fetchAll(supabase, table, columns) {
-  const PAGE = 1000;
-  const all = [];
-  for (let from = 0; ; from += PAGE) {
-    const { data, error } = await supabase.from(table).select(columns).range(from, from + PAGE - 1);
-    if (error) throw new Error(`reading ${table}: ${error.message}`);
-    all.push(...data);
-    if (data.length < PAGE) break;
-  }
-  return all;
+async function fetchAll(supabase, table, columns, opts) {
+  return fetchAllOrdered(supabase, table, columns, opts);
 }
 
 /** Laravel DATE/TIMESTAMP -> YYYY-MM-DD as the calendar date Laravel shows. */

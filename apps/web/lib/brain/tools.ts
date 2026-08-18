@@ -21,7 +21,7 @@ export const brainTools: LlmToolDef[] = [
   {
     name: "search_clients",
     description:
-      "Search for Verz clients. Matches broadly and on purpose, the way staff actually search: company name (full or short — 'ABC' finds 'ABC Pte Ltd'), a contact person's name (Laravel sometimes stores the contact instead of the company as the client name), website/domain in any format (with or without https://, www., or a trailing slash — all normalized before matching), project name, a contact's email address, or a colleague's email — searching one person's email also surfaces everyone else at the same @company-domain. Returns id, name, status and which signal(s) matched for each result. Use this first when the question names a client but you don't have their id yet, then pass the id to client_360 to pull all their domain/hosting/maintenance/ticket records together.",
+      "Search for Verz clients. Every result carries `lifecycle` (maintained / infrastructure / lapsed / no_dated_records), which is the ONLY correct answer to whether they are still an active client — derived on read, never a stored status. Matches broadly and on purpose, the way staff actually search: company name (full or short — 'ABC' finds 'ABC Pte Ltd'), a contact person's name (Laravel sometimes stores the contact instead of the company as the client name), website/domain in any format (with or without https://, www., or a trailing slash — all normalized before matching), project name, a contact's email address, or a colleague's email — searching one person's email also surfaces everyone else at the same @company-domain. Returns id, name, lifecycle and which signal(s) matched for each result. Use this first when the question names a client but you don't have their id yet, then pass the id to client_360 to pull all their domain/hosting/maintenance/ticket records together.",
     parameters: {
       type: "object",
       properties: {
@@ -505,6 +505,33 @@ export async function executeBrainTool(
        * this agrees with what the syncs key on rather than with `primary_url`,
        * which holds every format at once.
        */
+      /**
+       * THE CANDIDATE LIST CARRIED THE STALE STATUS TOO.
+       *
+       * Every branch above embeds `clients(id, name, status)`, so a search
+       * returned `status: "active"` for clients whose last contract lapsed
+       * years ago — the same defect fixed in client_360, leaking through the
+       * screen before it. Fixing one surface and not the other is how the
+       * console and the assistant come to disagree about whether a company is
+       * still a client.
+       *
+       * Replaced, not supplemented: a row carrying both `status: "active"` and
+       * `lifecycle: "lapsed"` invites the model to quote the one that reads
+       * more definite.
+       */
+      if (matches.length) {
+        const { data: rollups } = await supabase
+          .from("v_client_rollup")
+          .select("client_id, lifecycle")
+          .in("client_id", matches.map((m) => m.id));
+        const lifecycleById = new Map((rollups ?? []).map((r) => [r.client_id, r.lifecycle]));
+        for (const m of matches) {
+          const row = m as Record<string, unknown>;
+          delete row.status;
+          row.lifecycle = lifecycleById.get(m.id) ?? "no_dated_records";
+        }
+      }
+
       if (matches.length) {
         const { data: siteHits } = await supabase
           .from("websites")

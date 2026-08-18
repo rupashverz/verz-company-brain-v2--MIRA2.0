@@ -51,6 +51,7 @@ import { readFileSync, writeFileSync } from "node:fs";
 import { createClient } from "@supabase/supabase-js";
 import { writeAuditLog } from "./audit-log.mjs";
 import { canonicalDomain } from "./canonical-domain.mjs";
+import { fetchAllOrdered } from "./paginate.mjs";
 
 const REPORT_FILE = new URL("../split-clients-report.json", import.meta.url);
 
@@ -64,16 +65,8 @@ function loadEnvLocal() {
   return env;
 }
 
-async function fetchAll(supabase, table, columns) {
-  const PAGE = 1000;
-  const all = [];
-  for (let from = 0; ; from += PAGE) {
-    const { data, error } = await supabase.from(table).select(columns).range(from, from + PAGE - 1);
-    if (error) throw new Error(`reading ${table}: ${error.message}`);
-    all.push(...data);
-    if (data.length < PAGE) break;
-  }
-  return all;
+async function fetchAll(supabase, table, columns, opts) {
+  return fetchAllOrdered(supabase, table, columns, opts);
 }
 
 const cleanName = (s) =>

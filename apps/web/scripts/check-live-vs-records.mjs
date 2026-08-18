@@ -31,6 +31,7 @@ import { connect as tlsConnect } from "node:tls";
 import { resolve4 as dnsResolve4 } from "node:dns/promises";
 import { createClient } from "@supabase/supabase-js";
 import { recordRun } from "./record-run.mjs";
+import { fetchAllOrdered } from "./paginate.mjs";
 
 const args = process.argv.slice(2);
 const LIMIT = Number(args[args.indexOf("--limit") + 1]) || Infinity;
@@ -58,17 +59,8 @@ const supabase = createClient(env.NEXT_PUBLIC_SUPABASE_URL, env.SUPABASE_SERVICE
 });
 
 /** Read every row; `.select()` alone stops at 1000 with no warning. */
-async function fetchAll(table, columns, filter) {
-  const out = [];
-  for (let from = 0; ; from += 1000) {
-    let q = supabase.from(table).select(columns).range(from, from + 999);
-    if (filter) q = filter(q);
-    const { data, error } = await q;
-    if (error) throw new Error(`${table}: ${error.message}`);
-    out.push(...(data ?? []));
-    if ((data ?? []).length < 1000) break;
-  }
-  return out;
+async function fetchAll(table, columns, opts) {
+  return fetchAllOrdered(supabase, table, columns, opts);
 }
 
 function certOf(host) {

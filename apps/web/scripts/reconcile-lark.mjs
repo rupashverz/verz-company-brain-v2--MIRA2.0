@@ -14,6 +14,7 @@
 import { readFileSync, unlinkSync, existsSync } from "node:fs";
 import { execFileSync } from "node:child_process";
 import { createClient } from "@supabase/supabase-js";
+import { fetchAllOrdered } from "./paginate.mjs";
 
 // MUST default to whatever sync-lark.mjs actually reads — currently the
 // PRODUCTION base. This defaulted to the old base for one commit after the
@@ -38,16 +39,8 @@ function loadEnvLocal() {
   return env;
 }
 
-async function fetchAll(supabase, table, columns) {
-  const PAGE = 1000;
-  const all = [];
-  for (let from = 0; ; from += PAGE) {
-    const { data, error } = await supabase.from(table).select(columns).range(from, from + PAGE - 1);
-    if (error) throw new Error(`reading ${table}: ${error.message}`);
-    all.push(...data);
-    if (data.length < PAGE) break;
-  }
-  return all;
+async function fetchAll(supabase, table, columns, opts) {
+  return fetchAllOrdered(supabase, table, columns, opts);
 }
 
 function fetchLarkRecords() {

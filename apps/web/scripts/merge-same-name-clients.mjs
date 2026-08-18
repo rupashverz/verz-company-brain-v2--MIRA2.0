@@ -68,6 +68,7 @@ import { readFileSync, writeFileSync } from "node:fs";
 import { writeAuditLog } from "./audit-log.mjs";
 import { cleanName, normalizeCompany } from "./merge-rules.mjs";
 import { applyClientMerge } from "./merge-apply.mjs";
+import { fetchAllOrdered } from "./paginate.mjs";
 
 function loadEnvLocal() {
   const env = { ...process.env };
@@ -92,15 +93,8 @@ const supabase = createClient(env.NEXT_PUBLIC_SUPABASE_URL, env.SUPABASE_SERVICE
 
 /** Paginated, `error` checked — PostgREST caps at 1000 and errors (not
  *  partial-results) on a bad column, which reads exactly like "no rows". */
-async function fetchAll(table, columns) {
-  const out = [];
-  for (let from = 0; ; from += 1000) {
-    const { data, error } = await supabase.from(table).select(columns).range(from, from + 999);
-    if (error) throw new Error(`${table}: ${error.message}`);
-    out.push(...(data ?? []));
-    if (!data || data.length < 1000) break;
-  }
-  return out;
+async function fetchAll(table, columns, opts) {
+  return fetchAllOrdered(supabase, table, columns, opts);
 }
 
 const clients = await fetchAll("clients", "id, name, status");
@@ -109,7 +103,7 @@ const contacts = await fetchAll("contacts", "id, client_id, full_name, email");
 const lines = await fetchAll("service_lines", "id, client_id");
 const plans = await fetchAll("maintenance_plans", "id, client_id");
 const tickets = await fetchAll("tickets", "id, client_id");
-const aliases = await fetchAll("client_aliases", "alias, client_id, source");
+const aliases = await fetchAll("client_aliases", "alias, client_id, source", { orderBy: "alias" });
 
 const splitCreated = new Set(aliases.filter((a) => a.source === "split-bundled-clients").map((a) => a.client_id));
 

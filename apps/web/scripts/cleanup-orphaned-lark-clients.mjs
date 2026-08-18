@@ -32,6 +32,7 @@
 import { readFileSync, writeFileSync } from "node:fs";
 import { createClient } from "@supabase/supabase-js";
 import { writeAuditLog } from "./audit-log.mjs";
+import { fetchAllOrdered } from "./paginate.mjs";
 
 // Written next to the app, not to process.cwd() — these files were
 // previously created wherever the script happened to be launched from, so
@@ -62,16 +63,8 @@ function normalizeUrl(raw) {
   }
 }
 
-async function fetchAll(supabase, table, columns) {
-  const PAGE = 1000;
-  const all = [];
-  for (let from = 0; ; from += PAGE) {
-    const { data, error } = await supabase.from(table).select(columns).range(from, from + PAGE - 1);
-    if (error) throw new Error(`reading ${table}: ${error.message}`);
-    all.push(...data);
-    if (data.length < PAGE) break;
-  }
-  return all;
+async function fetchAll(supabase, table, columns, opts) {
+  return fetchAllOrdered(supabase, table, columns, opts);
 }
 
 async function main() {

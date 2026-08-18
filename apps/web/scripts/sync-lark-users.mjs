@@ -48,6 +48,7 @@ import { fileURLToPath } from "node:url";
 import { createClient } from "@supabase/supabase-js";
 import { writeAuditLog } from "./audit-log.mjs";
 import { recordRun } from "./record-run.mjs";
+import { fetchAllOrdered } from "./paginate.mjs";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const LARK_HOST = "https://open.larksuite.com";
@@ -255,15 +256,8 @@ async function fetchUsers(token, openIds) {
 }
 
 /** Read every existing row; `.select()` alone stops at 1000 with no warning. */
-async function fetchAll(table, columns) {
-  const rows = [];
-  for (let from = 0; ; from += 1000) {
-    const { data, error } = await supabase.from(table).select(columns).range(from, from + 999);
-    if (error) throw new Error(`${table}: ${error.message}`);
-    rows.push(...data);
-    if (data.length < 1000) break;
-  }
-  return rows;
+async function fetchAll(table, columns, opts) {
+  return fetchAllOrdered(supabase, table, columns, opts);
 }
 
 // ---------------------------------------------------------------------------

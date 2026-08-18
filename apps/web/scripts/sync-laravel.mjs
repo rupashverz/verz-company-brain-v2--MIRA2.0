@@ -31,6 +31,7 @@ import { verifySync } from "./sync-verify.mjs";
 import { planDeletionReconcile } from "./reconcile-deletions.mjs";
 import { recordRun, statusFromVerdict } from "./record-run.mjs";
 import { canonicalDomain } from "./canonical-domain.mjs";
+import { fetchAllOrdered } from "./paginate.mjs";
 
 // Written next to the app, not to process.cwd() — these files were
 // previously created wherever the script happened to be launched from, so
@@ -98,16 +99,8 @@ function normalizeName(raw) {
  * than trust an unbounded `.select()` to return everything, here and
  * anywhere else this script reads a table that could grow past 1000 rows.
  */
-async function fetchAll(supabase, table, columns) {
-  const PAGE = 1000;
-  const all = [];
-  for (let from = 0; ; from += PAGE) {
-    const { data, error } = await supabase.from(table).select(columns).range(from, from + PAGE - 1);
-    if (error) throw new Error(`reading ${table}: ${error.message}`);
-    all.push(...data);
-    if (data.length < PAGE) break;
-  }
-  return all;
+async function fetchAll(supabase, table, columns, opts) {
+  return fetchAllOrdered(supabase, table, columns, opts);
 }
 
 async function main() {
@@ -192,7 +185,7 @@ async function main() {
   // duplicate — undoing the merge on every single run. Confirmed for real:
   // "Agnes" came straight back on the first sync after being merged into
   // "Hong Seh Marine Pte Ltd".
-  const aliasRows = await fetchAll(supabase, "client_aliases", "alias, client_id");
+  const aliasRows = await fetchAll(supabase, "client_aliases", "alias, client_id", { orderBy: "alias" });
   const clientIdByAlias = new Map(aliasRows.map((a) => [a.alias, a.client_id]));
   console.log(`  ${clientIdByAlias.size} client aliases loaded`);
 

@@ -50,6 +50,7 @@ import { writeAuditLog } from "./audit-log.mjs";
 import { canonicalDomain } from "./canonical-domain.mjs";
 import { evaluateMerge } from "./merge-rules.mjs";
 import { applyClientMerge } from "./merge-apply.mjs";
+import { fetchAllOrdered } from "./paginate.mjs";
 
 const REPORT_FILE = new URL("../merge-clients-report.json", import.meta.url);
 
@@ -63,16 +64,8 @@ function loadEnvLocal() {
   return env;
 }
 
-async function fetchAll(supabase, table, columns) {
-  const PAGE = 1000;
-  const all = [];
-  for (let from = 0; ; from += PAGE) {
-    const { data, error } = await supabase.from(table).select(columns).range(from, from + PAGE - 1);
-    if (error) throw new Error(`reading ${table}: ${error.message}`);
-    all.push(...data);
-    if (data.length < PAGE) break;
-  }
-  return all;
+async function fetchAll(supabase, table, columns, opts) {
+  return fetchAllOrdered(supabase, table, columns, opts);
 }
 
 const LEGAL_SUFFIX = /\b(pte\.?\s*ltd|private\s+limited|limited|ltd|llp|llc|inc|corp|corporation|company|group|holdings|enterprise|sdn\.?\s*bhd|pty)\b/gi;
