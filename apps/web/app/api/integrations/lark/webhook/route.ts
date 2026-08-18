@@ -68,6 +68,18 @@ interface LarkMessageEvent {
        * `getBotOpenId`.
        */
       mentions?: Array<{ key?: string; name?: string; id?: { open_id?: string } }>;
+      /**
+       * Threading. `root_id` is the message that STARTED the thread, which for
+       * a MIRA thread is the question somebody asked her — the same value
+       * `lark_events.message_id` already holds. `parent_id` is the message
+       * being replied to directly, one level up.
+       *
+       * Both are absent on a message that is not a reply, and that absence is
+       * load-bearing rather than incidental: it is what makes the feedback
+       * exception below fail closed.
+       */
+      root_id?: string;
+      parent_id?: string;
     };
     sender?: { sender_id?: { open_id?: string; union_id?: string; user_id?: string } };
   };
@@ -316,7 +328,74 @@ export async function POST(req: NextRequest) {
         // a busy group must not turn one broken call into thousands of rows.
         await recordRejection("bot_identity_unavailable", "cannot verify whether MIRA was mentioned");
       }
-      return NextResponse.json({ ok: true, ignored: "not mentioned in a group chat" });
+      // ---- The one exception: feedback inside MIRA's own thread ----------
+      //
+      // WHY THIS EXISTS. This gate had a side effect nobody looked for: it
+      // killed feedback in groups entirely, and 49 of the 53 real human
+      // questions are in groups. 432 conversations carried ZERO ratings and it
+      // read as apathy. It was not — a bare "wrong" mentions nobody, so it was
+      // dropped here, BEFORE the event claim, leaving no row at all. Not
+      // answered, not rejected, no trace. Rupash proved it on 2026-08-18 by
+      // sending one. Roadmap §2.12.11.
+      //
+      // Neither this gate nor the detector was wrong on its own. The order was:
+      // feedback is the one message shape deliberately addressed to NOBODY.
+      // You do not @-mention a bot to tell it that it was wrong.
+      //
+      // THE THREAD IS WHAT MAKES THIS SAFE, and it is why the exception is not
+      // simply "accept a bare token anywhere in an approved group". That looser
+      // version would catch every "thanks" somebody types to a colleague thirty
+      // seconds after MIRA answers — the same class of error as reading "the
+      // hosting record is wrong" as a downvote, and worse than collecting no
+      // ratings at all. A message inside the thread MIRA is answering in is
+      // unambiguously about that answer.
+      //
+      // FOUR CONDITIONS, all required, and it fails closed on every one:
+      //   - the whole message is a feedback token (detectFeedback, unchanged)
+      //   - it is a threaded reply, so root_id exists
+      //   - that root is a question WE answered, in THIS chat
+      //   - by the SAME person, within the same 30 minutes the rating window
+      //     already uses
+      //
+      // Nothing new is stored and no migration is needed: lark_events already
+      // holds message_id, chat_id and sender_id per question. The lookup is
+      // bounded by created_at, which is the table's index.
+      const threadRoot = message.root_id ?? message.parent_id ?? null;
+      const feedbackShaped = detectFeedback(question);
+      if (feedbackShaped && threadRoot && chatId && senderId) {
+        const windowStart = new Date(Date.now() - 30 * 60_000).toISOString();
+        const { data: parentEvent } = await supabase
+          .from("lark_events")
+          .select("event_id")
+          .eq("message_id", threadRoot)
+          .eq("chat_id", chatId)
+          .eq("sender_id", senderId)
+          .eq("status", "answered")
+          .gte("created_at", windowStart)
+          .maybeSingle();
+        if (parentEvent) {
+          console.info(
+            "[lark/webhook] bare feedback inside MIRA's own thread — allowed without a mention",
+            JSON.stringify({ root: threadRoot, chat: chatId })
+          );
+          // Fall through: the access checks, the event claim and the existing
+          // rating branch all run exactly as they would for a mentioned
+          // message. This exception decides only whether the message is HEARD.
+        } else {
+          return NextResponse.json({ ok: true, ignored: "feedback token, but not in a thread we answered" });
+        }
+      } else {
+        // A feedback-shaped message with no thread id at all is the case worth
+        // seeing, because it is indistinguishable in the data from nobody
+        // giving feedback — and if Lark ever stops sending root_id this is the
+        // only thing that would say so.
+        if (feedbackShaped && !threadRoot) {
+          console.info(
+            "[lark/webhook] feedback-shaped group message with no thread id — ignored, and this is the line to check if ratings stop arriving"
+          );
+        }
+        return NextResponse.json({ ok: true, ignored: "not mentioned in a group chat" });
+      }
     }
   }
 
