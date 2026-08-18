@@ -78,6 +78,13 @@ for the record, struck through.
 | R14 | **A GitHub personal access token with `actions:write`**, if you want one-click "back up now" and "sync now" buttons INSIDE the console. Without it the console can show every workflow and its last run and link out to GitHub to press the button, which is what it will do | GitHub → Settings → Developer settings → Fine-grained tokens | §2.8.5 — a convenience, nothing is blocked |
 | ~~R13~~ | ~~Review the 21 merge groups~~ — **PARTLY DISSOLVED, AND I OVERSTATED IT.** Fixing the two split defects did remove the false evidence those groups were built on, and 8 unambiguous merges were applied. But "held back nothing" was not the clean result I read it as: the same fix had also **blinded the detector**, because it found candidates only via a service line straddling two clients and that fix removed every straddle. Corrected the same day — the script now asserts the shared domain directly, and 14 real duplicate-domain clients reappeared. See R17 | — | ✅ superseded by R17 |
 | ~~R15~~ | ~~19 client domains resolve to `127.0.0.1`~~ — **CLOSED 2026-08-17, Rupash: "ignore it".** Kept visible in the live-site sweep so it surfaces inside an answer about one of those clients (per the R10 ruling), but no action is being chased. Original note: **19 client domains resolve to `127.0.0.1`** — their DNS points at localhost, so those sites are dead for everyone and no host can fix it. Owndays Singapore, Hai Sia Seafood, Mirana Cake House, Panevo, NTUC Administration, two Yeo & Associates sites among them | whoever manages those domains | nothing technical — but they are live client sites that do not work |
+| R20 | **Turn on two-factor for yourself**, at Platform → Security. One click and an authenticator app. Sign-in today is a magic link, which is possession of an inbox and nothing more, so anyone who can read that mailbox is an administrator of a system holding thousands of client contacts and every contract value on file. **Enforcement follows enrolment**, so nobody else is affected until they enrol too | `/admin/security` | §2.12.1 — and it is the prerequisite for real step-up auth before export |
+| R21 | **Decide whether two-factor becomes mandatory for admins**, and what the recovery route is when somebody loses their authenticator. Today the only way back is removing the factor from the Supabase dashboard. That answer needs to exist BEFORE it is compulsory, not after somebody is locked out | a decision | §2.12.1 |
+| R22 | **Set `LARK_ALERT_OPEN_ID`** to your Lark open_id if you want the export alert to actually arrive. Without it, bulk exports are still rate limited (six an hour) and still audited — they are just not announced. Your open_id is already on your employee record | Vercel env | §2.12.1 — detection rather than a block |
+| R23 | **Are the session limits right?** Four hours idle, seven days absolute. Both are guesses at what suits one person working through the day, and both are env-overridable (`BRAIN_IDLE_TIMEOUT_MINUTES`, `BRAIN_SESSION_MAX_MINUTES`). Tell me if being signed out at four hours is annoying rather than reassuring | a judgement | §2.12.1 |
+| R24 | **PDPA: there is no way to export or erase one person's data.** This database holds thousands of named contacts at client companies — names, emails, phone numbers — and nothing in the console can answer "send me everything you hold on me" or "delete it". That is a legal exposure rather than a feature gap, and whether it matters is a business call rather than mine | a decision | §2.12.7 |
+| R25 | **The nightly backup has never been restored.** It runs, it reports success, and nobody has ever proven the file can rebuild the database. An untested backup is a hope. Restoring into a scratch Supabase project would settle it in an afternoon, and needs a project rather than a decision | a scratch project | §2.12.7 |
+| R26 | **Message templates: no email can be sent from this system at all.** No provider, no verified sender domain, no API key, which is why every alert goes to Lark. Templates and preview can be built without any of that; SENDING needs an account and a cost. Say whether that is worth doing, or whether Lark stays the only channel | a decision with a cost | §2.12.5 — you have already ruled that Laravel's templates stay untouched |
 | R16 | **The nightly backup now puts real client data in git** — names, emails, phone numbers, contract values, on a private branch of a private repo. You asked for GitHub backups and that is what it is; anyone with read access to the repo can now read every client record. Alternative is a separate private repo with its own access list | a decision | nothing blocked either way |
 | ~~R17~~ | ~~Four client merges queued~~ — **APPLIED 2026-08-17 on Rupash's go-ahead.** 4 merged, clients 3,547 → 3,543, domains spanning more than one client **14 → 10**, 15/15 integrity checks passing. The 9 held groups keep their named checkpoint and stay held. Original note: **Four client merges are queued and need one command.** Two rows both named "Almarc Engineering Pte Ltd", plus three companies filed under a contact person ("Jayden" on tchub.sg, "Loh Zhi Xin" on aveson.com.sg, "Carina" on seedslearning.com.sg). All four are identical-name or person-into-company, the bar you set. Nine more are held with a reason each — including PSC Corporation vs Hanwell, which I think is a parent company rather than a duplicate, and Terumo Philippines vs Terumo Indonesia, which is the sister-company shape you already ruled on | run `npm run merge:clients -- --apply` from apps/web | §4.7 — the duplicates are visible to MIRA today, so a client can be found twice |
 | ~~R18~~ | ~~MIRA returned one contact email where Lark shows two~~ — **FIXED 2026-08-16, Rupash found it.** Not one record: the sync kept only the first email in the cell AND only the first row of each Lark family, so **1,050 contacts were missing across 682 clients**. Different people, not aliases of one. Contacts 4,124 -> 5,174; searching the second address used to return nothing. Fixing it also exposed 138 service lines the sync was pulling back onto bundle-split parents, now fixed in the sync rather than in a repair script | — | ✅ |
@@ -684,7 +691,7 @@ onto the same screen.
 
 - 2.10.4.1 ⬜ Run a sync, back up now, re-check sites, all via `workflow_dispatch`
 - 2.10.4.2 ⬜ Test a connection's credentials (2.5.1.2)
-- 2.10.4.3 ⬜ **Acknowledge a site-check finding.** `acknowledged_at` exists and
+- 2.10.4.3 ✅ **Acknowledge a site-check finding.** `acknowledged_at` exists and
   is written by nothing, while 517 unacknowledged findings sit behind a
   25-row list with no paging
 - 2.10.4.4 ⬜ **Settings screen** (2.5.6): access mode, rate limits, daily caps,
@@ -877,7 +884,7 @@ CLIENT, which is the record this whole system is about.
 
 ### 2.11.2 Per-page, what to add — ⬜
 
-- 2.11.2.1 ⬜ **Panel + toolbar on the remaining eleven.** Mechanical now the
+- 2.11.2.1 ✅ **Panel + toolbar on the remaining eleven.** Mechanical now the
   primitive exists. Do this first: it is what makes the console look like one
   product rather than two.
 - 2.11.2.2 ⬜ **Search on every list**, server-side where the table grows:
@@ -903,10 +910,10 @@ CLIENT, which is the record this whole system is about.
 
 The console can list almost everything and open almost nothing.
 
-- 2.11.3.1 ⬜ **Person detail** `/admin/people/[id]`: their questions, refusals,
+- 2.11.3.1 ✅ **Person detail** `/admin/people/[id]`: their questions, refusals,
   resolved capabilities with WHERE each came from, email aliases, activity, the
   audit history already at `/admin/platform/history`. Closes 2.2.9
-- 2.11.3.2 ⬜ **Client detail** `/admin/clients/[id]`, the missing one. Every
+- 2.11.3.2 ✅ **Client detail** `/admin/clients/[id]`, the missing one. Every
   screen here is about the machine; the actual subject of the database has no
   page. `client360.ts` already assembles exactly this for MIRA, so the data
   layer exists and only the screen does not
@@ -922,17 +929,17 @@ The console can list almost everything and open almost nothing.
 Doing 2.11.2 and 2.11.3 without these produces more screens with the same rough
 edges.
 
-- 2.11.4.1 ⬜ **Dialog** — real modals for add and confirm, replacing the three
+- 2.11.4.1 ✅ **Dialog** — real modals for add and confirm, replacing the three
   remaining `window.prompt`/`confirm` calls
-- 2.11.4.2 ⬜ **Toast + undo**, replacing `setError` plus a full page refresh
+- 2.11.4.2 ✅ **Toast + undo**, replacing `setError` plus a full page refresh
   after every action
-- 2.11.4.3 ⬜ **Typed confirmation with blast radius** on destructive actions
+- 2.11.4.3 ✅ **Typed confirmation with blast radius** on destructive actions
   ("this role is held by 41 people"). Roles already computes the number and puts
   it in an error message after the fact
 - 2.11.4.4 ⬜ **Soft delete and restore.** Knowledge delete is a hard `DELETE`
-- 2.11.4.5 ⬜ **`loading.tsx` and `error.tsx`** — there are none in the app, so a
+- 2.11.4.5 ✅ **`loading.tsx` and `error.tsx`** — there are none in the app, so a
   failed query shows Next's generic error page and a slow one shows nothing
-- 2.11.4.6 ⬜ **Skeletons** on the server-rendered lists
+- 2.11.4.6 ✅ **Skeletons** on the server-rendered lists
 - 2.11.4.7 ⬜ **Breadcrumbs** once detail pages exist
 - 2.11.4.8 ⬜ **Global search** (⌘K) across people, clients, documents and
   assistants
@@ -964,7 +971,7 @@ who all sign in through one Lark tenant.
 
 Legend: ✅ have · 🟡 partial · ⬜ missing · ⛔ deliberately not for us
 
-### 2.12.1 Identity, access and security
+### 2.12.1 Identity, access and security — 🔨 *sessions, export controls and TOTP done 2026-08-18*
 
 | Capability | Here |
 |---|---|
