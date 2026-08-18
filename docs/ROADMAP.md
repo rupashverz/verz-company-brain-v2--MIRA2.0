@@ -2305,8 +2305,10 @@ neither. `npm run eval:money` re-run against the merged code on live data: 12
 passed, 0 failed. **That is the argument for the walk stated as a measurement
 rather than as a preference.**
 
-- 13.8 ⬜ **`docs/MULTI_ASSISTANT_PLAN.md` is uncommitted in the shared checkout**
-  as of 2026-08-18 12:30 SGT, alongside two generated merge reports. Not mine to
-  commit — recorded because an uncommitted file in the shared tree is exactly
-  what the two-sessions rule says gets swept away, and it is the only thing in
-  that tree not yet safe
+- 13.8 ✅ **`docs/MULTI_ASSISTANT_PLAN.md` committed on Rupash's instruction**, 283
+  lines of §13 multi-assistant planning that existed only in one working tree.
+  The two merge reports beside it were **git-ignored, not committed**: they hold
+  client names, ids and a Zoho invoice URL, which is the same sensitivity as
+  every other review file already ignored here. `markdown-merge-report.json` has
+  no writer left in the tree — an orphan of an earlier iteration, ignored rather
+  than deleted because it is not this session's to bin
