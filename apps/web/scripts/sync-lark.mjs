@@ -44,6 +44,7 @@ import { writeAuditLog } from "./audit-log.mjs";
 import { verifySync } from "./sync-verify.mjs";
 import { recordRun, statusFromVerdict } from "./record-run.mjs";
 import { canonicalDomain, hasKnownSuffix } from "./canonical-domain.mjs";
+import { isVerzOwnDomain } from "./verz-domains.mjs";
 import { fetchAllOrdered } from "./paginate.mjs";
 
 // Written next to the app, not to process.cwd() — these files were
@@ -826,8 +827,26 @@ async function main() {
             // named contact. Attaching it to a colleague's row would invent a
             // number for someone who never gave one.
             phone: i === 0 ? phone : null,
-            role: i === 0 ? "primary" : "additional",
-            is_primary: i === 0,
+            /**
+             * A VERZ ADDRESS IN THE POC FIELD IS OUR ACCOUNT MANAGER, NOT THE
+             * CLIENT'S POINT OF CONTACT — so it never becomes the primary.
+             *
+             * Lark's "Email Address" sometimes holds the Verz person handling
+             * the renewal. Written as primary, that is what a screen and MIRA
+             * then offer as the person to email AT the client: 16 of 21 such
+             * rows were is_primary before 0074.
+             *
+             * Kept rather than dropped — knowing who at Verz owns the account
+             * is real, and rule S2 means the raw list survives in
+             * `service_lines.poc_emails` regardless. It just lands as
+             * verz_team.
+             *
+             * `contacts.is_verz_staff` is GENERATED (0074), so the flag does
+             * not depend on this line being remembered. This keeps
+             * role/is_primary honest at the source too.
+             */
+            role: isVerzOwnDomain(email.split("@")[1]) ? "verz_team" : i === 0 ? "primary" : "additional",
+            is_primary: i === 0 && !isVerzOwnDomain(email.split("@")[1]),
           });
         }
       });

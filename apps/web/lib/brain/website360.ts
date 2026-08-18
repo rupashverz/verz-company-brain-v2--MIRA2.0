@@ -86,13 +86,19 @@ export async function getWebsite360(supabase: SupabaseClient, websiteId: string)
     ? await supabase.from("contacts").select("*").eq("client_id", website.client_id)
     : { data: [] };
   const siteDomain = String(website.domain ?? "").toLowerCase();
+  // Verz's own staff are split out, not ranked (0074). Without this a Verz
+  // salesman recorded against the client sorts in among the people to email
+  // about the site — and on a site whose only contacts are Verz's, he sorts
+  // first.
   const contactsRanked = (contacts ?? [])
+    .filter((c) => !c.is_verz_staff)
     .map((c) => ({
       ...c,
       matches_this_domain:
         !!siteDomain && String(c.email ?? "").toLowerCase().split("@")[1] === siteDomain,
     }))
     .sort((a, b) => Number(b.matches_this_domain) - Number(a.matches_this_domain));
+  const verzTeam = (contacts ?? []).filter((c) => c.is_verz_staff);
 
   const live = (lines ?? []).filter((l) => !l.source_deleted_at);
   const removed = (lines ?? []).filter((l) => l.source_deleted_at);
@@ -159,6 +165,7 @@ export async function getWebsite360(supabase: SupabaseClient, websiteId: string)
     current_plan: currentPlan,
     tickets: tickets ?? [],
     contacts: contactsRanked,
+    ...(verzTeam.length ? { verz_team: verzTeam } : {}),
     ...(siteCheck && siteCheck.verdict !== "up" ? { live_problem: siteCheck } : {}),
   };
 }

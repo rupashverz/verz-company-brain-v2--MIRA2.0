@@ -29,6 +29,7 @@ import { createClient } from "@supabase/supabase-js";
 import { writeAuditLog } from "./audit-log.mjs";
 import { verifySync } from "./sync-verify.mjs";
 import { planDeletionReconcile } from "./reconcile-deletions.mjs";
+import { isVerzOwnDomain } from "./verz-domains.mjs";
 import { recordRun, statusFromVerdict } from "./record-run.mjs";
 import { canonicalDomain } from "./canonical-domain.mjs";
 import { fetchAllOrdered } from "./paginate.mjs";
@@ -510,13 +511,32 @@ async function main() {
     const key = `${clientId}:${identity}`;
     if (existingContactKeys.has(key)) continue;
     existingContactKeys.add(key); // guard against a repeat within this run too
+    /**
+     * A VERZ EMPLOYEE IS NOT THE CLIENT'S PRIMARY CONTACT.
+     *
+     * Laravel's `client_email` sometimes holds the sales rep rather than the
+     * client — hou@verzdesign.com was on six unrelated clients, henry@ on four,
+     * and 16 of the 21 were written here as `is_primary: true`. So "who do I
+     * email about Yeo Law's site" answered with Verz's own salesman.
+     *
+     * Still recorded, not dropped: knowing Hou Feng handles the account is real
+     * information, and Laravel says so. It just lands as `verz_team` rather
+     * than as the person to contact AT the client.
+     *
+     * `contacts.is_verz_staff` (0074) is a GENERATED column, so the flag itself
+     * does not depend on this check — that is the point of putting it in the
+     * database. This sets role/is_primary correctly at the source anyway, so
+     * anything reading the table directly sees the truth without having to
+     * know about the generated column.
+     */
+    const isVerzStaff = isVerzOwnDomain(String(entry.email ?? "").split("@")[1]);
     contactsToInsert.push({
       client_id: clientId,
       full_name: entry.full_name,
       email: entry.email,
       phone: entry.phone,
-      role: "primary",
-      is_primary: true,
+      role: isVerzStaff ? "verz_team" : "primary",
+      is_primary: !isVerzStaff,
     });
   }
   for (let i = 0; i < contactsToInsert.length; i += INSERT_CHUNK) {

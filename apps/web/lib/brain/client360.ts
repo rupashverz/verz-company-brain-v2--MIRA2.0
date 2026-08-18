@@ -300,10 +300,18 @@ export async function getClient360(supabase: SupabaseClient, id: string) {
 
   // The primary contact, preferring one that is flagged primary and has an
   // email; a contact with no way to reach them is a poor headline.
+  //
+  // VERZ STAFF ARE EXCLUDED FROM THE PICK, and this is the line that actually
+  // caused the harm: 16 of the 21 Verz-staff contacts were is_primary, so this
+  // headline named Verz's own salesman as the person to contact at the client.
+  // Filtered from the candidate list rather than the flag being trusted —
+  // is_primary is now false on all of them (0074), but a fallback that reaches
+  // `(contacts)[0]` would still pick one on a client whose only rows are Verz's.
+  const clientOwnContacts = (contacts ?? []).filter((c) => !c.is_verz_staff);
   const primaryContact =
-    (contacts ?? []).find((c) => c.is_primary && c.email) ??
-    (contacts ?? []).find((c) => c.email) ??
-    (contacts ?? [])[0] ??
+    clientOwnContacts.find((c) => c.is_primary && c.email) ??
+    clientOwnContacts.find((c) => c.email) ??
+    clientOwnContacts[0] ??
     null;
 
   // Laravel's project_name is the COMPANY on most rows, while clients.name
@@ -462,7 +470,27 @@ export async function getClient360(supabase: SupabaseClient, id: string) {
     // Deliberately named so it cannot be skimmed past. Absent entirely when
     // every domain is healthy.
     ...(liveFindings.length ? { live_problems: liveFindings } : {}),
-    contacts: contacts ?? [],
+    /**
+     * THE CLIENT'S OWN PEOPLE ONLY. Verz employees recorded against a client —
+     * the sales rep or PM, 21 of them across 12 clients — are split out below
+     * rather than listed here, because "who do I email about this site" was
+     * answering with Verz's own salesman. `is_verz_staff` is a generated column
+     * (0074), so this cannot drift from what the database thinks.
+     */
+    contacts: (contacts ?? []).filter((c) => !c.is_verz_staff),
+    /**
+     * Kept and labelled rather than hidden: "Hou Feng handles this account" is
+     * real and useful, it is just not a client contact. Absent entirely when
+     * there are none, so the common case carries no empty key.
+     */
+    ...((contacts ?? []).some((c) => c.is_verz_staff)
+      ? {
+          verz_team: (contacts ?? []).filter((c) => c.is_verz_staff),
+          verz_team_note:
+            "These are VERZ employees (the sales rep or project manager for this account), not the client's own contacts. " +
+            "Never give one of these as the person to contact AT the client. Use them to say who at Verz handles the account.",
+        }
+      : {}),
     websites: websites ?? [],
     /**
      * The site-grouped view of everything below. PREFER THIS when answering
