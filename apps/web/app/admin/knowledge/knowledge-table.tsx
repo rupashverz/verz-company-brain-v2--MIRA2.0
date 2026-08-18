@@ -7,7 +7,7 @@ import { AlertTriangle, Plus, Search } from "lucide-react";
 import { cn } from "@/lib/ui";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
-import { SectionHeader } from "@/components/ui/section";
+import { Panel } from "@/components/ui/panel";
 import { Input, Select } from "@/components/ui/table";
 
 interface Doc {
@@ -204,13 +204,12 @@ export function KnowledgeTable({
       )}
 
       {/* ---- Documents ---- */}
-      <SectionHeader title={`Documents (${documents.length})`} />
-      <div className="flex flex-col gap-2">
+      <Panel className="mt-4" title="Documents" count={documents.length} bodyClassName="divide-y">
         {!documents.length && (
-          <p className="py-6 text-sm text-muted-foreground">Nothing matches that.</p>
+          <p className="p-6 text-center text-sm text-muted-foreground">Nothing matches that.</p>
         )}
         {documents.map((d) => (
-          <div key={d.id} className="rounded-lg border bg-card p-3">
+          <div key={d.id} className="p-3">
             <div className="flex flex-wrap items-start justify-between gap-2">
               <div className="min-w-0">
                 <div className="font-medium">{d.title}</div>
@@ -254,21 +253,20 @@ export function KnowledgeTable({
             )}
           </div>
         ))}
-      </div>
+      </Panel>
 
       {/* ---- Test search ---- */}
-      <SectionHeader
+      <Panel
+        className="mt-4"
+        bodyClassName="p-3"
         title="Test a search"
-        description={
-          <>
-            Runs the real ranking function, the same one MIRA and Dify both call. Scores are lexical
-            and run low: 0.78, 0.62, 0.29 and 0.07 can all be correct hits on the same document. That
-            is why Dify&apos;s <code>score_threshold</code> must be{" "}
-            <strong className="text-foreground">0</strong>; its default of 0.5 would discard half of
-            them.
-          </>
-        }
-      />
+        description="Runs the real ranking function, the same one MIRA and Dify both call. Scores are lexical and run low: 0.78, 0.62, 0.29 and 0.07 can all be correct hits on the same document."
+      >
+      <p className="mb-3 max-w-3xl text-xs leading-relaxed text-muted-foreground">
+        Scores are lexical and run low, which is why Dify&apos;s <code>score_threshold</code> must be{" "}
+        <strong className="text-foreground">0</strong>: its default of 0.5 would discard half of the
+        correct hits.
+      </p>
       <div className="flex flex-wrap gap-2">
         <Input
           value={testQuery}
@@ -310,11 +308,15 @@ export function KnowledgeTable({
         </div>
       )}
 
+      </Panel>
+
       {/* ---- What people actually asked ---- */}
-      <SectionHeader
+      <Panel
+        className="mt-4"
+        bodyClassName="p-3"
         title="What people have asked"
         description="The best guide to what to write next. A question that got a thin answer is a document that does not exist yet, and that is far more useful than guessing at what might be needed."
-      />
+      >
       <ul className="flex max-w-3xl flex-col gap-1.5 text-[13px]">
         {recentQuestions.slice(0, 12).map((q, i) => (
           <li key={i} className="flex flex-wrap items-baseline gap-2">
@@ -324,6 +326,7 @@ export function KnowledgeTable({
         ))}
         {!recentQuestions.length && <li className="text-muted-foreground">Nothing asked yet.</li>}
       </ul>
+      </Panel>
     </>
   );
 }

@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { Panel } from "@/components/ui/panel";
 import { ExternalLink, Download } from "lucide-react";
 import { requireAdmin } from "@/lib/admin/guard";
 import { PageHeader, SectionHeader } from "@/components/ui/section";
@@ -34,7 +35,7 @@ export default async function BackupsPage() {
         description="The database is backed up to GitHub every night at 01:00 Singapore, onto an orphan backups branch, and MIRA sends a message either way. Everything here can also be run on demand."
       />
 
-      <SectionHeader title="Run a backup" className="mt-0" />
+      <Panel title="Run a backup" bodyClassName="p-3">
       <a
         href="https://github.com/rupashverz/verz-company-brain/actions/workflows/daily-backup.yml"
         target="_blank"
@@ -49,11 +50,15 @@ export default async function BackupsPage() {
         costs a few hundred KB a day where a tarball would cost the full 5.9MB every night. It does
         mean real client data lives in git, which was flagged as a decision rather than assumed.
       </p>
+      </Panel>
 
-      <SectionHeader
+      <Panel
+        className="mt-4"
+        bodyClassName="p-3"
         title="Export"
-        description="CSV or JSON, straight down. Every export is recorded in the audit log — this is the one place whose whole purpose is moving client data out of the system, and “who took a copy of the client list, and when” is worth being able to answer. An export that cannot be recorded is refused rather than served."
-      />
+        count={EXPORTABLE.length}
+        description="CSV or JSON, straight down. Every export is recorded in the audit log, because this is the one place whose whole purpose is moving client data out of the system. An export that cannot be recorded is refused rather than served."
+      >
       <div className="grid gap-x-6 gap-y-1.5 sm:grid-cols-2 lg:grid-cols-3">
         {EXPORTABLE.map((t) => (
           <div key={t} className="flex items-center gap-2 text-xs">
@@ -71,7 +76,9 @@ export default async function BackupsPage() {
         ))}
       </div>
 
-      <SectionHeader title="Import" />
+      </Panel>
+
+      <Panel className="mt-4" bodyClassName="p-3" title="Import">
       <div className="max-w-3xl space-y-3 text-[13px] leading-relaxed text-muted-foreground">
         <p>
           <strong className="text-foreground">There is deliberately no CSV upload here</strong>, and
@@ -96,6 +103,7 @@ export default async function BackupsPage() {
           checks, not as a spreadsheet that can write anywhere.
         </p>
       </div>
+      </Panel>
     </>
   );
 }

@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { Panel } from "@/components/ui/panel";
 import { ThumbsUp, ThumbsDown } from "lucide-react";
 import { PageHeader, SectionHeader, EmptyState } from "@/components/ui/section";
 import { Stat, StatRow } from "@/components/ui/stat";
@@ -114,11 +115,11 @@ export default async function QualityPage() {
       />
 
       {/* ---- Ratings ---- */}
-      <SectionHeader
+      <Panel
         title="What people said"
-        description="A rating comes from the person who asked — 👍/👎 in the web chat, or a bare “wrong”/“thanks” reply in Lark. Unrated is not neutral: most answers are never rated, so the figure that matters is how many were rated at all, not the ratio between them."
-        className="mt-0"
-      />
+        description="A rating comes from the person who asked: thumbs in the web chat, or a bare “wrong” or “thanks” reply in Lark. Unrated is not neutral — most answers are never rated, so the figure that matters is how many were rated at all, not the ratio between them."
+        bodyClassName="p-3"
+      >
       <StatRow>
         <Stat
           value={helpful + unhelpful}
@@ -185,19 +186,15 @@ export default async function QualityPage() {
         />
       )}
 
+      </Panel>
+
       {/* ---- Dead ends ---- */}
-      <SectionHeader
+      <Panel
+        className="mt-4"
+        count={emptySearches?.length ?? 0}
         title="Questions MIRA could not ground"
-        description={
-          <>
-            Every one of these is a question where <code>search_clients</code> came back with{" "}
-            <strong className="text-foreground">nothing</strong>. That is a failure whether or not
-            anyone said so, and it has exactly two causes worth separating: the client is genuinely
-            not in the Brain, or the search is too narrow to find one that is. Read the question and
-            it is usually obvious which.
-          </>
-        }
-      />
+        description="Every one of these is a question where search_clients came back with nothing. That is a failure whether or not anyone said so, and it has exactly two causes worth separating: the client is genuinely not in the Brain, or the search is too narrow to find one that is."
+      >
       {emptySearches && emptySearches.length > 0 ? (
         <TableWrap className="max-w-5xl">
           <Table>
@@ -241,12 +238,16 @@ export default async function QualityPage() {
         />
       )}
 
+      </Panel>
+
       {/* ---- Tool health ---- */}
-      <SectionHeader
+      <Panel
+        className="mt-4"
         title="Tool health"
+        count={byTool.size}
         description="How each tool behaved, from the traces. A tool that errors and a tool that returns nothing look identical from the answer and are completely different problems: one is a bug, the other is a search that needs loosening or a corpus that needs filling."
-      />
-      <TableWrap className="max-w-3xl">
+      >
+      <TableWrap flush>
         <Table>
           <THead>
             <tr>
@@ -289,6 +290,7 @@ export default async function QualityPage() {
           </TBody>
         </Table>
       </TableWrap>
+      </Panel>
 
       <p className="mt-8 text-xs text-muted-foreground">
         Traces are summaries, never payloads — see migration 0049 for why.{" "}
