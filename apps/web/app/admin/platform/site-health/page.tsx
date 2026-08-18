@@ -4,6 +4,7 @@ import { requireAdmin } from "@/lib/admin/guard";
 import { readListState, ListSearch, Pager } from "@/lib/admin/list-controls";
 import { PageHeader, EmptyState } from "@/components/ui/section";
 import { Badge } from "@/components/ui/badge";
+import { Acknowledge } from "./acknowledge";
 import { TableWrap, Table, THead, TBody, TR, TH, TD } from "@/components/ui/table";
 import { when } from "@/lib/ui";
 
@@ -104,7 +105,7 @@ export default async function SiteHealthPage({
           <Table>
             <THead>
               <tr>
-                {["Domain", "Finding", "Live", "Our record", "Since"].map((h) => (
+                {["Domain", "Finding", "Live", "Our record", "Since", ""].map((h) => (
                   <TH key={h}>{h}</TH>
                 ))}
               </tr>
@@ -136,6 +137,9 @@ export default async function SiteHealthPage({
                     <TD className="whitespace-nowrap text-xs text-muted-foreground tabular">
                       {s.first_seen_down ? when(s.first_seen_down) : "—"}
                     </TD>
+                    <TD>
+                      <Acknowledge domain={s.domain} finding={label.text} />
+                    </TD>
                   </TR>
                 );
               })}
@@ -148,10 +152,11 @@ export default async function SiteHealthPage({
       <Pager basePath="/admin/platform/site-health" state={state} total={total} />
 
       <p className="mt-6 max-w-3xl text-xs leading-relaxed text-muted-foreground">
-        <strong className="text-foreground">There is no acknowledge button yet.</strong>{" "}
-        <code>site_checks.acknowledged_at</code> exists and this page already filters on it; nothing
-        writes it. Until it does, a finding you have looked at and accepted keeps coming back, which
-        is how a list of 517 stays a list of 517. Roadmap §2.10.4.3.
+        <strong className="text-foreground">Acknowledging is not fixing.</strong> It records that
+        somebody looked and decided this needs nothing, which is the true state of most of these: a
+        hosting block that drops our probes, or a domain a client moved away from deliberately. The
+        nightly sweep keeps checking them either way; what stops is the pretence that nobody has
+        looked. Every acknowledgement is recorded against the person who made it.
       </p>
     </>
   );
