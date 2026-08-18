@@ -405,7 +405,14 @@ async function main() {
   }
   const clientsByName = new Map();
   for (const c of existingClients) {
-    const key = normalizeName(c.name)?.toLowerCase();
+    // Markdown-unwrapped on BOTH sides, exactly as `nameKey` is built from the
+    // Lark description below. Normalising only the incoming side would make
+    // this fix depend on `fix-client-name-markdown.mjs` having already run:
+    // the 79 rows still holding "[GD FOOD PTE. LTD.](…zoho…)" would stop
+    // matching their own families and get a duplicate created instead. The two
+    // meet in the middle — the same reasoning as searchable_name() in 0057 —
+    // so the sync is correct before, during and after the repair.
+    const key = normalizeName(stripMarkdownLinks(c.name))?.toLowerCase();
     if (!key) continue;
     if (!clientsByName.has(key)) clientsByName.set(key, []);
     clientsByName.get(key).push(c);
@@ -532,7 +539,30 @@ async function main() {
 
   for (const [rootId, memberIds] of familyMembers) {
     const rootDescription = recordInfo.get(rootId)?.description ?? "";
-    const nameKey = normalizeName(rootDescription)?.toLowerCase();
+    /**
+     * The company NAME, with lark-cli's markdown link syntax unwrapped —
+     * the same treatment "Domain Linked", "Contact No." and every email
+     * already get, and which the description path had been missing. The
+     * ndjson export auto-links whatever looks like a URL or an invoice
+     * contact, so a Task Description arrives as
+     * "[GD FOOD PTE. LTD.](https://invoice.zoho.com/app/…)" and that whole
+     * string was being stored as `clients.name` (79 rows on 2026-08-18)
+     * and used as the resolution key.
+     *
+     * BOTH derivations below must use it, not just the stored name. If the
+     * key stayed raw while the name was cleaned, a family that resolves by
+     * NAME would stop matching its own repaired client and create a
+     * duplicate on the very next run — which is rule S6 read backwards:
+     * the sync would undo the fix by inventing a second client rather than
+     * by rewriting the first.
+     *
+     * Unwrap in place rather than taking the bracket text, because the
+     * export links only the part it recognises: "[199deal.com](http://…).sg"
+     * is one name whose ".sg" sits OUTSIDE the brackets, and link-text-only
+     * would silently truncate it to a different company's domain.
+     */
+    const rootCompanyName = stripMarkdownLinks(rootDescription) ?? "";
+    const nameKey = normalizeName(rootCompanyName)?.toLowerCase();
 
     // Try every family member's domain, root first then children in fetch
     // order — first match against an existing (or this-run-created) website
@@ -582,7 +612,7 @@ async function main() {
       const key = nameKey ?? anyUrlKey;
       let pending = newClients.get(key);
       if (!pending) {
-        pending = { tempId: `newl:${newClients.size}`, name: rootDescription.trim() || `Unknown Lark record ${rootId}`, status: "active" };
+        pending = { tempId: `newl:${newClients.size}`, name: rootCompanyName.trim() || `Unknown Lark record ${rootId}`, status: "active" };
         newClients.set(key, pending);
       }
       clientId = pending.tempId;
@@ -664,7 +694,16 @@ async function main() {
         // primary_url MUST be urlSource — the field urlKey was derived
         // from — so the generated `domain` column round-trips back to
         // urlKey and the next run finds this row instead of recreating it.
-        pending = { tempId: `neww:${newWebsites.size}`, tempClientId: clientId, name: urlSource, primary_url: urlSource, status: "live" };
+        // `name` is unwrapped, `primary_url` is NOT — deliberately, and the two
+        // are no longer the same string. primary_url is the raw observed value
+        // whose whole normalisation story lives in the generated `domain`
+        // column (0009-0012), and the invariant above is about the round-trip,
+        // which only `domain` participates in. `name` is the label a human
+        // reads on the client screen, and "[www.x.com](http://www.x.com)" is
+        // not a website name. 230 existing rows are repaired separately —
+        // websites are INSERT-only here, so unlike service_lines they do not
+        // heal themselves on the next run.
+        pending = { tempId: `neww:${newWebsites.size}`, tempClientId: clientId, name: stripMarkdownLinks(urlSource), primary_url: urlSource, status: "live" };
         newWebsites.set(urlKey, pending);
       }
       websiteId = pending.id ?? pending.tempId;
@@ -708,9 +747,26 @@ async function main() {
       _tempClientId: lineClientId,
       _tempWebsiteId: websiteId,
       lark_parent_record_id: parentId,
-      parent_company_name: parentId ? rootDescriptionOf(row) : null,
+      /**
+       * Both unwrapped at the WRITE, not at `description` in `recordInfo`.
+       * That distinction is load-bearing: `domainFromDescription` is a raw
+       * `(\S+)` capture off the same string, and every website key in this
+       * sync flows from it. Cleaning the string upstream would rewrite the
+       * input to domain resolution across 5,211 records to fix two display
+       * fields — a blast radius wildly out of proportion to the defect, and
+       * the exact shape of change that created 6 clients and 16 websites on a
+       * supposedly idempotent re-run. `canonicalDomain` already strips
+       * markdown itself, so the domain path needs nothing from this.
+       *
+       * These two heal on their own: every record is re-upserted every run
+       * (see the note above), so the 1,677 descriptions and 223
+       * parent_company_names carrying markdown are corrected by the next sync
+       * rather than by a repair script. `websites.name` is the opposite case
+       * — INSERT-only — and does need one.
+       */
+      parent_company_name: parentId ? stripMarkdownLinks(rootDescriptionOf(row)) : null,
       line_type: lineType,
-      description: description || `(no description — record ${recordId})`,
+      description: stripMarkdownLinks(description) || `(no description — record ${recordId})`,
       plan_name: row["Provider"]?.[0] ?? null,
       domain_linked: domainLinked,
       domain_from_description: domainFromDescription,

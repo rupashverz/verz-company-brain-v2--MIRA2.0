@@ -22,6 +22,8 @@ apps/web/cleanup-needs-review.json
 /cleanup-needs-review.json
 /apps/web/merge-clients-report.json
 /apps/web/split-clients-report.json
+/apps/web/client-name-markdown-report.json
+/apps/web/website-name-markdown-report.json
 
 # VPS stack secrets — the .example files are the tracked ones
 /infra/vps/.env
