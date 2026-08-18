@@ -8,6 +8,9 @@ function LoginForm() {
   const searchParams = useSearchParams();
   const redirect = searchParams.get("redirect") ?? "/";
   const domainError = searchParams.get("error") === "domain";
+  // Why they are here. A console that signs somebody out without saying why is
+  // indistinguishable from one that is broken, and that is what gets reported.
+  const reason = searchParams.get("reason");
 
   const [email, setEmail] = useState("");
   const [sent, setSent] = useState(false);
@@ -38,6 +41,17 @@ function LoginForm() {
     <main style={{ maxWidth: 420, margin: "96px auto", padding: "0 16px" }}>
       <h1 style={{ fontSize: 20 }}>MIRA-Web</h1>
       <p style={{ color: "#555" }}>Sign in with your @verzdesign.com email.</p>
+
+      {reason === "idle" && (
+        <p style={{ color: "#555" }}>
+          You were signed out after a spell of inactivity. Sign in again to carry on.
+        </p>
+      )}
+      {reason === "expired" && (
+        <p style={{ color: "#555" }}>
+          Your session reached its maximum age and was ended. Sign in again to carry on.
+        </p>
+      )}
 
       {domainError && (
         <p style={{ color: "crimson" }}>

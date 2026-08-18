@@ -65,6 +65,82 @@ export async function middleware(request: NextRequest) {
     return NextResponse.redirect(loginUrl);
   }
 
+  // ---- Session policy (roadmap §2.12.1) ----------------------------------
+  //
+  // A session lived exactly as long as its cookie, which is to say until the
+  // browser or Supabase decided otherwise. For a console that can export the
+  // client list, an unattended laptop was an open one.
+  //
+  // TWO LIMITS, doing different jobs. IDLE catches the walked-away-from
+  // machine. ABSOLUTE catches the session that stays alive forever because
+  // somebody uses it every day — the one an idle timeout never expires.
+  //
+  // KEPT IN COOKIES, NOT THE DATABASE, and that is forced rather than chosen:
+  // this runs on the Edge on every request, so a lookup per request is not
+  // affordable. It is the same constraint that keeps the admin capability
+  // check and BRAIN_ALLOWED_EMAIL_DOMAINS out of here.
+  //
+  // FAILS OPEN ON ANYTHING IT CANNOT READ. A malformed or missing stamp is
+  // treated as "now" rather than as expired. Getting this backwards would sign
+  // 126 people out on a parsing bug, which is a worse failure than a session
+  // living an hour longer than it should — and the cookies are attacker-
+  // controlled only in the sense that clearing them costs the attacker a fresh
+  // login, which is exactly what the timeout is for.
+  const now = Date.now();
+  const num = (name: string, fallbackMinutes: number) => {
+    const raw = Number(process.env[name]);
+    return Number.isFinite(raw) && raw > 0 ? raw : fallbackMinutes;
+  };
+  const idleLimitMs = num("BRAIN_IDLE_TIMEOUT_MINUTES", 240) * 60_000;
+  const absoluteLimitMs = num("BRAIN_SESSION_MAX_MINUTES", 7 * 24 * 60) * 60_000;
+
+  const readStamp = (name: string): number | null => {
+    const raw = request.cookies.get(name)?.value;
+    if (!raw) return null;
+    const n = Number(raw);
+    return Number.isFinite(n) && n > 0 && n <= now + 60_000 ? n : null;
+  };
+
+  const lastSeen = readStamp("brain-last-seen");
+  const startedAt = readStamp("brain-session-started");
+
+  const idleExpired = lastSeen !== null && now - lastSeen > idleLimitMs;
+  const absoluteExpired = startedAt !== null && now - startedAt > absoluteLimitMs;
+
+  if (idleExpired || absoluteExpired) {
+    const reason = idleExpired ? "idle" : "expired";
+    if (pathname.startsWith("/api/")) {
+      return NextResponse.json({ error: `Session ${reason}` }, { status: 401 });
+    }
+    const loginUrl = new URL("/login", request.url);
+    loginUrl.searchParams.set("redirect", pathname);
+    loginUrl.searchParams.set("reason", reason);
+    const out = NextResponse.redirect(loginUrl);
+    // Clear our own stamps AND Supabase's session cookies, so the next request
+    // is a genuine sign-in rather than a still-valid session that merely got
+    // redirected once.
+    out.cookies.delete("brain-last-seen");
+    out.cookies.delete("brain-session-started");
+    for (const c of request.cookies.getAll()) {
+      if (c.name.startsWith("sb-")) out.cookies.delete(c.name);
+    }
+    return out;
+  }
+
+  // Slide the idle window forward, and start the absolute clock the first time
+  // an authenticated request is seen.
+  const cookieOptions = {
+    httpOnly: true,
+    sameSite: "lax" as const,
+    secure: request.nextUrl.protocol === "https:",
+    path: "/",
+    maxAge: Math.floor(absoluteLimitMs / 1000),
+  };
+  response.cookies.set("brain-last-seen", String(now), cookieOptions);
+  if (startedAt === null) {
+    response.cookies.set("brain-session-started", String(now), cookieOptions);
+  }
+
   return response;
 }
 

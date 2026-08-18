@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { supabaseService } from "@/lib/supabase";
 import { requireAdminApi, actorId } from "@/lib/admin/guard";
 import { writeAuditLog } from "@/lib/audit";
+import { sendMessage } from "@/lib/integrations/lark";
 
 export const dynamic = "force-dynamic";
 // A full table can be 30,000 rows. Paging through it and serialising takes
@@ -62,6 +63,40 @@ export async function GET(req: NextRequest) {
   if ("response" in guard) return guard.response;
   const { session } = guard;
 
+  // ---- Throttle -----------------------------------------------------------
+  //
+  // This endpoint will hand over 50,000 rows of client names, emails, phone
+  // numbers and contract values to anyone holding a live admin cookie. It was
+  // audited, which answers "who took a copy" afterwards, and nothing at all
+  // limited or noticed it while it happened.
+  //
+  // Counted from the AUDIT LOG rather than a counter table, because the audit
+  // row is written by this same route and is now append-only (0060) — so the
+  // thing doing the limiting cannot be quietly reset, and there is no second
+  // place for the two to disagree about how many exports happened.
+  const actor = actorId(session);
+  const since = new Date(Date.now() - 60 * 60_000).toISOString();
+  const { count: recentExports } = await supabaseService()
+    .from("audit_logs")
+    .select("id", { count: "exact", head: true })
+    .eq("actor_id", actor)
+    .eq("entity_id", "export")
+    .gte("created_at", since);
+
+  const EXPORTS_PER_HOUR = Number(process.env.BRAIN_EXPORTS_PER_HOUR) || 6;
+  if ((recentExports ?? 0) >= EXPORTS_PER_HOUR) {
+    return NextResponse.json(
+      {
+        error:
+          "That is " + recentExports + " exports in the last hour, which is the limit. " +
+          "Bulk export is the clearest way client data leaves this system, so it is rate " +
+          "limited rather than merely recorded. Try again later, or raise " +
+          "BRAIN_EXPORTS_PER_HOUR deliberately.",
+      },
+      { status: 429 }
+    );
+  }
+
   const table = req.nextUrl.searchParams.get("table") ?? "";
   const format = req.nextUrl.searchParams.get("format") === "json" ? "json" : "csv";
   const columns = EXPORTABLE[table];
@@ -117,6 +152,34 @@ export async function GET(req: NextRequest) {
       },
       { status: 503 }
     );
+  }
+
+  // ---- Tell somebody ------------------------------------------------------
+  //
+  // An audit row answers the question afterwards, if anyone thinks to ask it.
+  // A message arrives whether or not they do, which is the difference between
+  // a record and a control. A Lark outage must not stop a legitimate export,
+  // and it must not be silent either — hence caught and logged rather than
+  // thrown or ignored.
+  const alertTarget = process.env.LARK_ALERT_OPEN_ID;
+  if (alertTarget) {
+    try {
+      await sendMessage(
+        alertTarget,
+        "**Client data exported.** " +
+          (session.email ?? actor) +
+          " took " +
+          rows.length.toLocaleString() +
+          " rows from " +
+          table +
+          " as " +
+          format.toUpperCase() +
+          ". If that was not you, end the session that did it.",
+        "open_id"
+      );
+    } catch (err) {
+      console.error("[export] alert failed, export still served", err);
+    }
   }
 
   const stamp = new Date().toISOString().slice(0, 10);
