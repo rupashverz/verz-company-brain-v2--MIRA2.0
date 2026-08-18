@@ -18,7 +18,12 @@ import { supabaseBrowser } from "@/lib/supabase";
  * helped from the Supabase dashboard rather than being stuck in a browser.
  */
 function MfaChallenge() {
-  const supabase = supabaseBrowser();
+  // Constructed lazily, never in the component body. A client component's
+  // body still runs during prerendering, so building this page without
+  // credentials — which is what CI does deliberately — would throw. See the
+  // comment in .github/workflows/ci.yml: "anything that reads Supabase config
+  // has to do it at request time, not at module load".
+  const client = () => supabaseBrowser();
   const router = useRouter();
   const params = useSearchParams();
   const redirect = params.get("redirect") ?? "/admin";
@@ -31,7 +36,7 @@ function MfaChallenge() {
 
   useEffect(() => {
     (async () => {
-      const { data, error: e } = await supabase.auth.mfa.listFactors();
+      const { data, error: e } = await client().auth.mfa.listFactors();
       if (e) {
         setError(e.message);
         setChecking(false);
@@ -56,9 +61,9 @@ function MfaChallenge() {
     setBusy(true);
     setError(null);
     try {
-      const { data: challenge, error: cErr } = await supabase.auth.mfa.challenge({ factorId });
+      const { data: challenge, error: cErr } = await client().auth.mfa.challenge({ factorId });
       if (cErr) throw new Error(cErr.message);
-      const { error: vErr } = await supabase.auth.mfa.verify({
+      const { error: vErr } = await client().auth.mfa.verify({
         factorId,
         challengeId: challenge.id,
         code: code.trim(),
@@ -106,7 +111,7 @@ function MfaChallenge() {
             <button
               type="button"
               onClick={async () => {
-                await supabase.auth.signOut();
+                await client().auth.signOut();
                 window.location.href = "/login";
               }}
               className="text-sm text-muted-foreground hover:underline"

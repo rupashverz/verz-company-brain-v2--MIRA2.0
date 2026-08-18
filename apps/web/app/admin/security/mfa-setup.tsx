@@ -40,7 +40,12 @@ interface Factor {
  * the browser client makes that structural rather than a matter of care.
  */
 export function MfaSetup({ email }: { email: string | null }) {
-  const supabase = supabaseBrowser();
+  // Constructed lazily, never in the component body. A client component's
+  // body still runs during prerendering, so building this page without
+  // credentials — which is what CI does deliberately — would throw. See the
+  // comment in .github/workflows/ci.yml: "anything that reads Supabase config
+  // has to do it at request time, not at module load".
+  const client = () => supabaseBrowser();
   const router = useRouter();
   const toast = useToast();
   const confirmAction = useConfirm();
@@ -51,7 +56,7 @@ export function MfaSetup({ email }: { email: string | null }) {
   const [busy, setBusy] = useState(false);
 
   async function load() {
-    const { data, error } = await supabase.auth.mfa.listFactors();
+    const { data, error } = await client().auth.mfa.listFactors();
     if (error) {
       toast.error(error.message);
       setFactors([]);
@@ -70,7 +75,7 @@ export function MfaSetup({ email }: { email: string | null }) {
   async function startEnrol() {
     setBusy(true);
     try {
-      const { data, error } = await supabase.auth.mfa.enroll({
+      const { data, error } = await client().auth.mfa.enroll({
         factorType: "totp",
         friendlyName: `Company Brain (${new Date().toISOString().slice(0, 10)})`,
       });
@@ -91,11 +96,11 @@ export function MfaSetup({ email }: { email: string | null }) {
     if (!enrolling) return;
     setBusy(true);
     try {
-      const { data: challenge, error: cErr } = await supabase.auth.mfa.challenge({
+      const { data: challenge, error: cErr } = await client().auth.mfa.challenge({
         factorId: enrolling.id,
       });
       if (cErr) throw new Error(cErr.message);
-      const { error: vErr } = await supabase.auth.mfa.verify({
+      const { error: vErr } = await client().auth.mfa.verify({
         factorId: enrolling.id,
         challengeId: challenge.id,
         code: code.trim(),
@@ -121,7 +126,7 @@ export function MfaSetup({ email }: { email: string | null }) {
   async function cancelEnrol() {
     if (!enrolling) return;
     // Clean up the unverified factor rather than abandoning it.
-    await supabase.auth.mfa.unenroll({ factorId: enrolling.id }).catch(() => {});
+    await client().auth.mfa.unenroll({ factorId: enrolling.id }).catch(() => {});
     setEnrolling(null);
     setCode("");
     await load();
@@ -143,7 +148,7 @@ export function MfaSetup({ email }: { email: string | null }) {
 
     setBusy(true);
     try {
-      const { error } = await supabase.auth.mfa.unenroll({ factorId: f.id });
+      const { error } = await client().auth.mfa.unenroll({ factorId: f.id });
       if (error) throw new Error(error.message);
       toast.success("Two-factor authentication is off.");
       await load();
