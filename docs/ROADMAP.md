@@ -625,12 +625,12 @@ first item was reproduced rather than suspected.
   routes accept a cookie-authenticated POST with no Origin check; Supabase's
   `SameSite=Lax` cookie default is what blocks the cross-site POST today. An
   explicit check in a shared wrapper stops that depending on a library default
-- 2.10.1.7 ⬜ **Export is unthrottled and unalerted.** It will serve 50,000 rows
+- 2.10.1.7 ✅ **Export is unthrottled and unalerted.** Six per hour per admin counted from the append-only audit log itself, plus a Lark alert rendered from a template. Waiting only on `LARK_ALERT_OPEN_ID` (R22) for the alert to have somewhere to go. It will serve 50,000 rows
   of client contacts and contract values to any live admin cookie. It is
   audited, which is right; bulk export is also the clearest exfiltration signal
   this system has, and nothing watches it. Rate limit (0044 already exists),
   alert to Lark, and require re-authentication
-- 2.10.1.8 ⬜ **No session policy.** No MFA, no idle timeout, no step-up before
+- 2.10.1.8 ✅ **No session policy.** Idle 4h, absolute 7d, both env-overridable and both failing open; TOTP available and enforced only for those enrolled. Step-up before export is the one part still open, and it needed TOTP to exist first. No MFA, no idle timeout, no step-up before
   a destructive action
 - 2.10.1.9 ✅ **One authorization test.** `npm run eval:admin-auth`, 44 checks,
   all passing. **Mostly STATIC, and that is the point**: the bug class is
@@ -696,7 +696,7 @@ onto the same screen.
 - 2.10.4.3 ✅ **Acknowledge a site-check finding.** `acknowledged_at` exists and
   is written by nothing, while 517 unacknowledged findings sit behind a
   25-row list with no paging
-- 2.10.4.4 ⬜ **Settings screen** (2.5.6): access mode, rate limits, daily caps,
+- 2.10.4.4 ✅ **Settings screen** (2.5.6): access mode, rate limits, daily caps,
   routing toggles. Today each is an env var, so changing one is a deploy and
   none of it is audited
 - 2.10.4.5 ⬜ Escalation routes editor (0054 is a table with no UI)
@@ -789,16 +789,16 @@ and the rest gets cheap.
   the script that made it is gone). Standing the guard down locally to take a
   screenshot is the wrong instinct and was correctly refused. Options are a
   Storybook-style route behind the same guard, or a fixture session helper
-- 2.10.5.4 ⬜ Toasts and undo in place of `setError` plus a full
+- 2.10.5.4 ✅ Toasts and undo in place of `setError` plus a full
   `router.refresh()`; typed confirmation with blast radius shown ("this role is
   held by 41 people") in place of `window.confirm` and `prompt`
-- 2.10.5.5 ⬜ Soft delete and restore for anything an admin can destroy.
+- 2.10.5.5 🔨 Soft delete and restore — done for knowledge documents (0062), the only hard DELETE that existed. Nothing else in the console destroys a row yet for anything an admin can destroy.
   Knowledge delete is a hard `DELETE` today
-- 2.10.5.6 ⬜ `error.tsx` and `loading.tsx` boundaries. There are none anywhere
+- 2.10.5.6 ✅ `error.tsx` and `loading.tsx` boundaries. There are none anywhere
   in the app, so a failed query gives the admin Next's generic error page. And
   routes return `error.message` from PostgREST straight to the browser, which
   leaks schema detail
-- 2.10.5.7 ⬜ Accessibility as a consequence of the primitives: labels, focus
+- 2.10.5.7 ✅ Accessibility as a consequence of the primitives: labels, focus
   states, accessible names on the sort buttons, and status never signalled by
   colour alone
 - 2.10.5.8 🔨 Mobile, which is 2.1.6. The shell half is **done and measured at
@@ -807,7 +807,7 @@ and the rest gets cheap.
   the viewport so nothing runs off the side. What is left is the TABLES, which
   is 2.10.5.2 — People has seven columns and still scrolls sideways
 
-### 2.10.6 Push, do not wait — ⬜
+### 2.10.6 Push, do not wait — 🔨 *template written, runner not scheduled*
 
 - 2.10.6.1 ⬜ The Overview's "needs attention" list arrives in Lark daily. Lark
   messaging already works for backup results, so this is a sender and a
@@ -938,7 +938,7 @@ edges.
 - 2.11.4.3 ✅ **Typed confirmation with blast radius** on destructive actions
   ("this role is held by 41 people"). Roles already computes the number and puts
   it in an error message after the fact
-- 2.11.4.4 ⬜ **Soft delete and restore.** Knowledge delete is a hard `DELETE`
+- 2.11.4.4 ✅ **Soft delete and restore.** Knowledge delete is a hard `DELETE`
 - 2.11.4.5 ✅ **`loading.tsx` and `error.tsx`** — there are none in the app, so a
   failed query shows Next's generic error page and a slow one shows nothing
 - 2.11.4.6 ✅ **Skeletons** on the server-rendered lists
