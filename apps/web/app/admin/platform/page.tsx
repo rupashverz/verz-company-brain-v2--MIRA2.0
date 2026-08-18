@@ -60,7 +60,7 @@ export default async function PlatformPage() {
       <Panel
         title="Sources"
         count={(connections ?? []).length}
-        description="degraded means the run finished but something did not reconcile, which is a different problem from a failure."
+        description="degraded means the run finished but something did not reconcile, which is a different problem from a failure. Open a source for its full run history."
       >
         <TableWrap flush>
         <Table>
@@ -74,7 +74,16 @@ export default async function PlatformPage() {
           <TBody>
             {(connections ?? []).map((c) => (
               <TR key={c.key}>
-                <TD className="font-medium">{c.name}</TD>
+                <TD className="font-medium">
+                  {/* The name is the way in. A list row that names a thing and
+                      offers no way to open it is where somebody stops. */}
+                  <Link
+                    href={`/admin/platform/connections/${encodeURIComponent(c.key)}`}
+                    className="hover:text-brand hover:underline"
+                  >
+                    {c.name}
+                  </Link>
+                </TD>
                 <TD className="text-xs text-muted-foreground">{c.schedule ?? "manual"}</TD>
                 <TD className="whitespace-nowrap text-xs text-muted-foreground tabular">
                   {c.last_run_at ? when(c.last_run_at) : "never"}

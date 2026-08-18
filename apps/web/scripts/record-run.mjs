@@ -26,6 +26,17 @@
  * because its own bookkeeping row could not be written — the bookkeeping is the
  * least important thing this script does.
  *
+ * SINCE 0065 IT ALSO KEEPS THE HISTORY. The three `last_run_*` columns are
+ * overwritten every run, so they can only ever say what is true now — which is
+ * the one thing already visible. "Has this been failing all week or once
+ * tonight?" needs the previous runs, and they were being discarded twice a day.
+ * Both writes happen in this one call, so the row and the history cannot
+ * disagree.
+ *
+ * THE INSERT COMES FIRST, deliberately. If only one of the two writes can
+ * land, the durable append-only record is the one worth keeping: the summary
+ * columns are rebuildable from it, and it is not rebuildable from them.
+ *
  * MAKES ITS OWN CLIENT rather than taking one. Every sync builds its client
  * inside main(), so a crash handler outside main() has none in scope — and the
  * crash handler is exactly where this must still work. Taking a client would
@@ -54,17 +65,48 @@ function clientFromEnv() {
   });
 }
 
-export async function recordRun(connectionKey, { status, summary } = {}) {
+export async function recordRun(connectionKey, { status, summary, details, durationMs } = {}) {
   try {
     const supabase = clientFromEnv();
     if (!supabase) return;
+    const now = new Date().toISOString();
+    const finalStatus = status ?? "ok";
+
+    // The history first — see the header. A summary object is stored whole in
+    // `details`; a summary string is the human line and stays in `summary`.
+    const { error: histError } = await supabase.from("connection_runs").insert({
+      connection_key: connectionKey,
+      status: finalStatus,
+      summary: typeof summary === "string" ? summary.slice(0, 500) : null,
+      details: summary && typeof summary === "object" ? { ...summary, ...(details ?? {}) } : (details ?? null),
+      // Nobody has to pass this and nobody has to remember to start a timer:
+      // recordRun() is called at the end of the script, so the process's own
+      // uptime IS the run duration. A sync that starts taking four times as
+      // long is a problem well before it is a failure, and nothing was
+      // measuring it. Falls back to an explicit value if a caller has one.
+      duration_ms: Number.isFinite(durationMs) ? Math.round(durationMs) : Math.round(process.uptime() * 1000),
+      created_at: now,
+    });
+
+    // Reported, never thrown, and NOT allowed to skip the update below. A sync
+    // that ran correctly must not look failed because its bookkeeping did not
+    // land, and losing one of the two writes is better than losing both.
+    if (histError) {
+      const missing = /relation .* does not exist|schema cache/i.test(histError.message ?? "");
+      console.warn(
+        missing
+          ? `  (no run history recorded: migration 0065 has not been applied yet — the connection row is still up to date)`
+          : `  (could not record run history for "${connectionKey}": ${histError.message})`
+      );
+    }
+
     const { error } = await supabase
       .from("connections")
       .update({
-        last_run_at: new Date().toISOString(),
-        last_run_status: status ?? "ok",
+        last_run_at: now,
+        last_run_status: finalStatus,
         last_run_summary: typeof summary === "string" ? summary.slice(0, 500) : summary ?? null,
-        updated_at: new Date().toISOString(),
+        updated_at: now,
       })
       .eq("key", connectionKey);
 
