@@ -6,6 +6,7 @@ import { useToast } from "@/components/ui/toast";
 import { useConfirm } from "@/components/ui/confirm";
 import { AlertTriangle, Plus, Search, RotateCcw } from "lucide-react";
 import { cn, whenDate } from "@/lib/ui";
+import { SavedViews } from "@/components/admin/saved-views";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Panel } from "@/components/ui/panel";
@@ -208,7 +209,7 @@ export function KnowledgeTable({
       )}
 
       {/* ---- Documents ---- */}
-      <Panel className="mt-4" title="Documents" count={documents.length} bodyClassName="divide-y">
+      <Panel className="mt-4" title="Documents" count={documents.length} actions={<SavedViews screen="knowledge" />} bodyClassName="divide-y">
         {!documents.length && (
           <p className="p-6 text-center text-sm text-muted-foreground">Nothing matches that.</p>
         )}

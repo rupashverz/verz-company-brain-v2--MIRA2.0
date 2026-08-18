@@ -4,6 +4,7 @@ import { supabaseService } from "@/lib/supabase";
 import { requireAdmin } from "@/lib/admin/guard";
 import { matchClientIds } from "@/lib/admin/search";
 import { ExportView } from "@/components/admin/export-view";
+import { SavedViews } from "@/components/admin/saved-views";
 import { readListState, ListSearch, ListFilters, SortableTh, Pager } from "@/lib/admin/list-controls";
 import { PageHeader } from "@/components/ui/section";
 import { Panel } from "@/components/ui/panel";
@@ -211,9 +212,10 @@ function ClientsShell({
         count={total.toLocaleString()}
         description="Search matches the normalised name, the website domain and contacts' mail domain, so CareCorner, carecorner.org.sg and snm.org.sg all find the right company."
         actions={
-          exportIds && exportIds.length > 0 ? (
-            <ExportView table="clients" ids={exportIds} />
-          ) : null
+          <div className="flex items-center gap-2">
+            <SavedViews screen="clients" />
+            {exportIds && exportIds.length > 0 && <ExportView table="clients" ids={exportIds} />}
+          </div>
         }
         toolbar={
           <div className="space-y-3">

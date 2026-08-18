@@ -1,5 +1,6 @@
 import { supabaseService } from "@/lib/supabase";
 import { Panel } from "@/components/ui/panel";
+import { SavedViews } from "@/components/admin/saved-views";
 import { requireAdmin } from "@/lib/admin/guard";
 import { readListState, Pager } from "@/lib/admin/list-controls";
 import { PageHeader, EmptyState } from "@/components/ui/section";
@@ -53,6 +54,7 @@ export default async function RefusalsPage({
       <Panel
         title="Refusals"
         count={total}
+        actions={<SavedViews screen="refusals" />}
       >
         <TableWrap flush>
           <Table>

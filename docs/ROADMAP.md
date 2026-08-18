@@ -87,6 +87,7 @@ for the record, struck through.
 | ~~R33~~ | ~~Apply migration 0068~~ — **DONE 2026-08-18**, after two failures that were both mine and both the same mistake: writing against a column as imagined rather than as defined. The finding constraint was built from 0040's original list when 0043 had widened it, and 0069 used a `value_type` the settings table forbids. Verified applied rather than assumed: the watchlist table exists, the per-layer columns exist, the 2,179 old rows are gone, and the three form settings are present | done | §2.12.16 |
 | ~~R34~~ | ~~Decide whether a form check should SUBMIT the form~~ — **DECIDED 2026-08-18: yes, and built.** Rupash: *"I want to check if not just rendered but also check if the form submission working or not as well"*. Off by default and needs two switches to agree — the master setting plus a per-form flag — because a nightly job posting to every client contact form should not be one flag away. **Two things to know**: it proves the site ACCEPTED the submission, not that the email arrived, so `SITE_CHECK_TEST_EMAIL` must be a real Verz mailbox somebody watches; and a form behind reCAPTCHA cannot be submitted by anything automated, which is recorded as its own state rather than as a failure. Verz's own contact form is already one | done | §2.12.17 |
 | R36 | **Set the two form-submission settings, if you want submissions tested.** At Platform → Settings: turn `SITE_CHECK_SUBMIT_FORMS` on, and put a real Verz address in `SITE_CHECK_TEST_EMAIL` — that address is where the test messages land, and reading them is the ONLY way to learn whether a form that accepts a submission actually delivers it. Then mark the individual forms on the watchlist. All three are needed; any one missing means nothing is submitted | a decision and an address | §2.12.17 |
+| R37 | **Convert People's filters to URL-driven state**, the same pattern the other six list screens already use (`readListState`/`listHref`, done 2026-08-16). Today its search/role/status filters are plain React state, which is why saved views (§2.12.20) deliberately does not cover it — a saved view there would open the unfiltered list and look broken. Real, separate work; not a decision, an estimate is enough to schedule it | development time | §2.12.20 |
 | R35 | **Give me the site list, and the forms per site.** The watchlist is empty, so the nightly check currently does nothing — which is not the same as everything being healthy, and the run says so rather than reporting success. Add them at Platform → Site health, or send the list and I will load it | a list | §2.12.16 |
 | ~~R20~~ | ~~Turn on two-factor for yourself~~ — **DONE 2026-08-18.** Enrolled, and the session invalidation that followed confirmed it took. Export now needs a code from the last 15 minutes, which is the first real control on it rather than more detection. **R21 is now live rather than hypothetical**: losing that authenticator means removing the factor from the Supabase dashboard, so that route should be written down somewhere outside this console. Original note: **Turn on two-factor for yourself**, at Platform → Security. One click and an authenticator app. Sign-in today is a magic link, which is possession of an inbox and nothing more, so anyone who can read that mailbox is an administrator of a system holding thousands of client contacts and every contract value on file. **Enforcement follows enrolment**, so nobody else is affected until they enrol too | `/admin/security` | §2.12.1 — and it is the prerequisite for real step-up auth before export |
 | R21 | **Two-factor: the switch now EXISTS (0066), and the recommendation is not to use it yet.** Rupash asked how mandatory would be turned on and off, which it could not be — enforcement followed enrolment and nothing else. `BRAIN_MFA_REQUIRED` is now a setting (`off` / `admins`) on Platform → Settings, audited like every other change, enforced in `requireAdmin()` rather than middleware, and impossible to switch on from an account with no factor of its own. **What is still open is the decision, and the advice is: leave it off while there is one administrator** — it protects nothing today (he is already enrolled) and adds a way to be locked out. Turn it on the day a second person holds `admin`. **The real gap is recovery**: save the TOTP secret in a password manager, or enrol the same secret on a second device, so the Supabase dashboard is a backstop rather than the only door | a decision, plus two minutes | §2.12.1 |
@@ -1150,6 +1151,44 @@ exactly the kind of thing worth a row; a hidden-columns set is not.
 
 Built on `@radix-ui/react-dropdown-menu`, already a dependency, rather than
 adding one. Verified: build clean, no ESLint warnings, 72/72 guard checks.
+
+### 2.12.20 Saved views — ✅ 2026-08-19
+
+A named URL for a filtered list, and it cost almost nothing to build because
+the state it saves already existed. Six screens read their filters from the
+URL rather than component state — Clients, Websites, Knowledge, Questions,
+Refusals, Site health — done back on 2026-08-16 precisely so a filtered view
+"has to be a link" (`lib/admin/list-controls.tsx`'s own words). A saved view
+is that link with a name on it: `params` stores the query string verbatim,
+and opening one is `router.push(pathname + "?" + params)`. Nothing to
+re-model, no per-screen filter schema.
+
+**THE DIVIDING LINE FROM COLUMN VISIBILITY (§2.12.19), STATED RATHER THAN
+LEFT IMPLICIT.** The two shipped one day apart and are easy to conflate.
+Column visibility is a personal display preference with no meaning to
+anyone else — localStorage. A saved view names a real slice of the data —
+"suspended contractors", "certificates expiring this month" — and is exactly
+the kind of thing worth a database row, because a second admin should be able
+to see it too. `saved_views` (0075) carries `created_by`, and the picker
+shows who saved it.
+
+**AUDITED ON CREATE AND DELETE, following the house rule rather than an
+exception to it.** Every mutation route in this console writes to
+`audit_logs` except the read-only search endpoint — checked directly before
+building this rather than assumed — so saved views do the same.
+
+**PEOPLE IS DELIBERATELY NOT ON THE LIST, and this is the item's one real
+finding.** Its search/role/status filters are plain React state, never
+round-tripped through the URL — the one screen where "save this view" would
+silently capture an empty query string and open the unfiltered list, looking
+like the feature is broken rather than absent. Recorded as **R37** rather
+than fixed as a side effect here: converting People to URL-driven state is
+real, separate work, and folding it into this migration would be exactly the
+undocumented scope creep CLAUDE.md warns against.
+
+Verified against production, not assumed: inserted a real row, read it back
+through the same join the API uses, deleted it, confirmed zero remained.
+Build clean, no ESLint warnings, 74/74 guard checks.
 
 ### 2.12.9 What to build, in order — 🔨 *statuses corrected 2026-08-18*
 

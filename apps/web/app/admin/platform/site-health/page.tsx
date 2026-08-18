@@ -6,6 +6,7 @@ import { PageHeader, EmptyState } from "@/components/ui/section";
 import { Badge } from "@/components/ui/badge";
 import { FindingsTable } from "./findings-table";
 import { Watchlist, WatchlistPending, type WatchedSite } from "./watchlist";
+import { SavedViews } from "@/components/admin/saved-views";
 import { TableWrap, Table, THead, TBody, TR, TH, TD } from "@/components/ui/table";
 import { when } from "@/lib/ui";
 
@@ -118,6 +119,7 @@ export default async function SiteHealthPage({
         title="Outstanding findings"
         count={total}
         description="Everything unacknowledged, including the 520 the old whole-database sweep left behind. Those rows are kept rather than deleted: 'we stopped looking at 2,179 sites' should be visible, not achieved by quietly dropping the evidence."
+        actions={<SavedViews screen="site-health" />}
         toolbar={
         <ListSearch
           basePath="/admin/platform/site-health"

@@ -7,6 +7,7 @@ import { PageHeader } from "@/components/ui/section";
 import { Panel } from "@/components/ui/panel";
 import { Badge } from "@/components/ui/badge";
 import { Stat } from "@/components/ui/stat";
+import { SavedViews } from "@/components/admin/saved-views";
 import { whenDate } from "@/lib/ui";
 import { TableWrap, Table, THead, TBody, TR, TH, TD } from "@/components/ui/table";
 
@@ -161,6 +162,7 @@ export default async function WebsitesPage({
         title={status ? STATUS_LABEL[status as SiteStatus] ?? "Websites" : "All websites"}
         count={count ?? 0}
         description="Status is derived per site from its own plans and service lines, not inherited from the client — a client can hold one live domain and one lapsed."
+        actions={<SavedViews screen="websites" />}
         toolbar={
           <div className="space-y-3">
             <ListSearch

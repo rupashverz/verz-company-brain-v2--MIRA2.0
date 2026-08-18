@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { Panel } from "@/components/ui/panel";
+import { SavedViews } from "@/components/admin/saved-views";
 import { supabaseService } from "@/lib/supabase";
 import { requireAdmin } from "@/lib/admin/guard";
 import { readListState, ListSearch, Pager } from "@/lib/admin/list-controls";
@@ -87,6 +88,7 @@ export default async function QuestionsPage({
       <Panel
         title="Questions"
         count={total}
+        actions={<SavedViews screen="questions" />}
         toolbar={
         <ListSearch
           basePath="/admin/activity/questions"
