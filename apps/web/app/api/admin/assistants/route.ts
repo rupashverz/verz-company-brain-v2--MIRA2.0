@@ -1,7 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { supabaseService } from "@/lib/supabase";
 import { requireAdminApi } from "@/lib/admin/guard";
-import { writeAuditLog } from "@/lib/audit";
 import { answerQuestion } from "@/lib/brain/reasoner";
 import { getPromptVersion } from "@/lib/brain/assistant-config";
 import { buildEvalQuestions, fixtureTickets, readFixtureDates, EVAL_CLIENT_ID } from "@/lib/brain/eval-suite";
@@ -73,11 +72,17 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: "The derived key must be lowercase letters, digits and underscores." }, { status: 400 });
     }
 
-    const { error: insErr } = await supabase.from("assistants").insert({
-      key: assistantKey,
-      name,
-      description: body.description || null,
-      status: "active",
+    // Insert + channel + optional tool copy + role links + audit, one
+    // transaction (0076/0078) — a crash between the insert and the role links
+    // used to leave an assistant that exists but is reachable by nobody.
+    const { data: rpcResult, error: insErr } = await supabase.rpc("admin_assistants_create", {
+      p_key: assistantKey,
+      p_name: name,
+      p_description: body.description || null,
+      p_copy_tools_from: body.copyToolsFrom || null,
+      p_role_keys: body.roleKeys ?? [],
+      p_actor_type: "employee",
+      p_actor_id: actorId,
     });
     if (insErr) {
       if (insErr.code === "23505") {
@@ -85,49 +90,7 @@ export async function POST(req: NextRequest) {
       }
       return NextResponse.json({ error: insErr.message }, { status: 400 });
     }
-
-    // A web channel by default. An assistant with no channel cannot be reached
-    // at all, which looks identical to one that is broken; Lark needs its own
-    // bot registered in the Lark console, so that channel is not something this
-    // endpoint can honestly create.
-    await supabase.from("channels").insert({
-      key: `${assistantKey}-web`,
-      assistant_key: assistantKey,
-      kind: "web",
-      name: `${name}-Web`,
-      status: "active",
-    });
-
-    // Tools are copied only if asked. A new assistant that silently inherits
-    // reach into client contracts is a security decision made by a default.
-    if (body.copyToolsFrom) {
-      const { data: source } = await supabase
-        .from("assistant_tools")
-        .select("tool_name, permission_key, enabled")
-        .eq("assistant_key", body.copyToolsFrom);
-      if (source?.length) {
-        await supabase
-          .from("assistant_tools")
-          .insert(source.map((t) => ({ ...t, assistant_key: assistantKey })));
-      }
-    }
-
-    for (const roleKey of body.roleKeys ?? []) {
-      await supabase.from("role_assistants").insert({ role_key: roleKey, assistant_key: assistantKey });
-    }
-
-    await writeAuditLog({
-      actorType: "employee",
-      actorId,
-      entityTable: "assistants",
-      entityId: assistantKey,
-      action: "create",
-      after: {
-        name,
-        copied_tools_from: body.copyToolsFrom ?? null,
-        roles: body.roleKeys ?? [],
-      },
-    });
+    void rpcResult;
     return NextResponse.json({ ok: true, key: assistantKey });
   }
 
@@ -135,34 +98,18 @@ export async function POST(req: NextRequest) {
     const roleKey = body.roleKey;
     if (!roleKey) return NextResponse.json({ error: "roleKey is required" }, { status: 400 });
 
-    const { data: existing } = await supabase
-      .from("role_assistants")
-      .select("role_key")
-      .eq("role_key", roleKey)
-      .eq("assistant_key", assistantKey)
-      .maybeSingle();
-
-    if (existing) {
-      const { error } = await supabase
-        .from("role_assistants")
-        .delete()
-        .eq("role_key", roleKey)
-        .eq("assistant_key", assistantKey);
-      if (error) return NextResponse.json({ error: error.message }, { status: 400 });
-      await writeAuditLog({
-        actorType: "employee", actorId, entityTable: "role_assistants",
-        entityId: `${roleKey}:${assistantKey}`, action: "delete",
-      });
-    } else {
-      const { error } = await supabase
-        .from("role_assistants")
-        .insert({ role_key: roleKey, assistant_key: assistantKey });
-      if (error) return NextResponse.json({ error: error.message }, { status: 400 });
-      await writeAuditLog({
-        actorType: "employee", actorId, entityTable: "role_assistants",
-        entityId: `${roleKey}:${assistantKey}`, action: "create",
-      });
-    }
+    const { error } = await supabase.rpc("admin_audited_toggle", {
+      p_table: "role_assistants",
+      p_col_a: "role_key",
+      p_val_a: roleKey,
+      p_col_b: "assistant_key",
+      p_val_b: assistantKey,
+      p_actor_type: "employee",
+      p_actor_id: actorId,
+      p_entity_table: "role_assistants",
+      p_entity_id: `${roleKey}:${assistantKey}`,
+    });
+    if (error) return NextResponse.json({ error: error.message }, { status: 400 });
     return NextResponse.json({ ok: true });
   }
 
@@ -180,50 +127,27 @@ export async function POST(req: NextRequest) {
     // says so in the console — "" would display as an override that is somehow
     // also the built-in, which is a state nobody can reason about.
     const normalise = (v: string | null | undefined) => (v && v.trim() ? v : null);
-    const patch =
-      action === "save_prompt"
-        ? { system_prompt: normalise(body.systemPrompt) }
-        : { introduction: normalise(body.introduction) };
+    const field = action === "save_prompt" ? "system_prompt" : "introduction";
+    const value = action === "save_prompt" ? normalise(body.systemPrompt) : normalise(body.introduction);
 
-    const { error } = await supabase.from("assistants").update(patch).eq("key", assistantKey);
-    if (error) return NextResponse.json({ error: error.message }, { status: 400 });
-
-    // Snapshot BOTH fields, not just the edited one, so a version is a complete
-    // record of how the assistant spoke rather than a diff that only means
-    // something when replayed in order.
-    const { data: version } = await supabase
-      .from("assistant_prompt_versions")
-      .insert({
-        assistant_key: assistantKey,
-        system_prompt: action === "save_prompt" ? normalise(body.systemPrompt) : before?.system_prompt ?? null,
-        introduction:
-          action === "save_introduction" ? normalise(body.introduction) : before?.introduction ?? null,
-        changed_by: session.identity.employee?.id ?? null,
-        note: action === "save_prompt" ? "system prompt" : "introduction",
-      })
-      .select("id")
-      .single();
-
-    // Point the assistant at the version its live text now comes from. Without
-    // this the console has to guess that "live" means "newest", which is true
-    // until the first revert and quietly wrong afterwards — see migration 0050.
-    if (version?.id) {
-      await supabase
-        .from("assistants")
-        .update({ live_prompt_version_id: version.id })
-        .eq("key", assistantKey);
-    }
-
-    await writeAuditLog({
-      actorType: "employee",
-      actorId,
-      entityTable: "assistants",
-      entityId: assistantKey,
-      action: "update",
-      before,
-      after: patch,
+    // Write + version snapshot + repoint live_prompt_version_id + audit, one
+    // transaction (0076) — see admin_assistants_save_text's own header for why
+    // this save path is the one place a lost audit row would also be a lost
+    // version of the wording.
+    const { data: rpcResult, error } = await supabase.rpc("admin_assistants_save_text", {
+      p_assistant_key: assistantKey,
+      p_field: field,
+      p_value: value,
+      p_prev_system: before?.system_prompt ?? null,
+      p_prev_intro: before?.introduction ?? null,
+      p_note: action === "save_prompt" ? "system prompt" : "introduction",
+      p_actor_type: "employee",
+      p_actor_id: actorId,
+      p_actor_employee: session.identity.employee?.id ?? null,
+      p_before: before ?? null,
     });
-    return NextResponse.json({ ok: true, versionId: version?.id ?? null });
+    if (error) return NextResponse.json({ error: error.message }, { status: 400 });
+    return NextResponse.json({ ok: true, versionId: rpcResult?.version_id ?? null });
   }
 
   // ---- Testing a prompt version -------------------------------------------
@@ -309,9 +233,11 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: "versionId and results are required" }, { status: 400 });
     }
     const score = results.filter((r) => r?.passed).length;
-    const { error } = await supabase
-      .from("assistant_prompt_versions")
-      .update({
+    const { error } = await supabase.rpc("admin_audited_write", {
+      p_action: "update",
+      p_table: "assistant_prompt_versions",
+      p_where: { id: versionId, assistant_key: assistantKey },
+      p_set: {
         eval_status: score === results.length ? "passed" : "failed",
         eval_score: score,
         eval_total: results.length,
@@ -321,16 +247,15 @@ export async function POST(req: NextRequest) {
         // this suite's history — and without the answer there is no way to tell
         // a bad prompt from a bad assertion.
         eval_detail: results.map((r) => ({ ...r, answer: String(r?.answer ?? "").slice(0, 4000) })),
-      })
-      .eq("id", versionId)
-      .eq("assistant_key", assistantKey);
-    if (error) return NextResponse.json({ error: error.message }, { status: 400 });
-
-    await writeAuditLog({
-      actorType: "employee", actorId, entityTable: "assistant_prompt_versions",
-      entityId: versionId, action: "update",
-      after: { eval_score: score, eval_total: results.length },
+      },
+      p_actor_type: "employee",
+      p_actor_id: actorId,
+      p_entity_table: "assistant_prompt_versions",
+      p_entity_id: versionId,
+      p_audit_action: "update",
+      p_after: { eval_score: score, eval_total: results.length },
     });
+    if (error) return NextResponse.json({ error: error.message }, { status: 400 });
     return NextResponse.json({ ok: true, score, total: results.length });
   }
 
@@ -359,21 +284,24 @@ export async function POST(req: NextRequest) {
       .eq("key", assistantKey)
       .maybeSingle();
 
-    const { error } = await supabase
-      .from("assistants")
-      .update({
+    const { error } = await supabase.rpc("admin_audited_write", {
+      p_action: "update",
+      p_table: "assistants",
+      p_where: { key: assistantKey },
+      p_set: {
         system_prompt: target.system_prompt,
         introduction: target.introduction,
         live_prompt_version_id: target.id,
-      })
-      .eq("key", assistantKey);
-    if (error) return NextResponse.json({ error: error.message }, { status: 400 });
-
-    await writeAuditLog({
-      actorType: "employee", actorId, entityTable: "assistants",
-      entityId: assistantKey, action: "update", before,
-      after: { system_prompt: target.system_prompt, live_prompt_version_id: target.id, note: "reverted" },
+      },
+      p_actor_type: "employee",
+      p_actor_id: actorId,
+      p_entity_table: "assistants",
+      p_entity_id: assistantKey,
+      p_audit_action: "update",
+      p_before: before,
+      p_after: { system_prompt: target.system_prompt, live_prompt_version_id: target.id, note: "reverted" },
     });
+    if (error) return NextResponse.json({ error: error.message }, { status: 400 });
     return NextResponse.json({ ok: true });
   }
 
@@ -390,22 +318,20 @@ export async function POST(req: NextRequest) {
 
     if (!tool) return NextResponse.json({ error: "No such tool on this assistant" }, { status: 404 });
 
-    const { error } = await supabase
-      .from("assistant_tools")
-      .update({ enabled: !tool.enabled })
-      .eq("assistant_key", assistantKey)
-      .eq("tool_name", body.toolName);
-
-    if (error) return NextResponse.json({ error: error.message }, { status: 400 });
-    await writeAuditLog({
-      actorType: "employee",
-      actorId,
-      entityTable: "assistant_tools",
-      entityId: `${assistantKey}:${body.toolName}`,
-      action: "update",
-      before: { enabled: tool.enabled },
-      after: { enabled: !tool.enabled },
+    const { error } = await supabase.rpc("admin_audited_write", {
+      p_action: "update",
+      p_table: "assistant_tools",
+      p_where: { assistant_key: assistantKey, tool_name: body.toolName },
+      p_set: { enabled: !tool.enabled },
+      p_actor_type: "employee",
+      p_actor_id: actorId,
+      p_entity_table: "assistant_tools",
+      p_entity_id: `${assistantKey}:${body.toolName}`,
+      p_audit_action: "update",
+      p_before: { enabled: tool.enabled },
+      p_after: { enabled: !tool.enabled },
     });
+    if (error) return NextResponse.json({ error: error.message }, { status: 400 });
     return NextResponse.json({ ok: true });
   }
 
@@ -422,36 +348,31 @@ export async function POST(req: NextRequest) {
     .eq("chat_id", chatId)
     .maybeSingle();
 
-  const audit = (act: "update" | "delete", after?: unknown) =>
-    writeAuditLog({
-      actorType: "employee",
-      actorId,
-      entityTable: "assistant_chats",
-      entityId: `${assistantKey}:${chatId}`,
-      action: act,
-      before,
-      after,
-    });
-
   switch (action) {
     case "approve_chat":
     case "block_chat": {
       const status = action === "approve_chat" ? "approved" : "blocked";
-      const { error } = await supabase
-        .from("assistant_chats")
-        .update({
+      const { error } = await supabase.rpc("admin_audited_write", {
+        p_action: "update",
+        p_table: "assistant_chats",
+        p_where: { assistant_key: assistantKey, chat_id: chatId },
+        p_set: {
           status,
           decided_by: session.identity.employee?.id ?? null,
           decided_at: new Date().toISOString(),
           // Clear the refusal note — it describes a decision that has now been
           // overruled, and leaving it would make the row contradict itself.
           note: status === "approved" ? null : before?.note ?? null,
-        })
-        .eq("assistant_key", assistantKey)
-        .eq("chat_id", chatId);
-
+        },
+        p_actor_type: "employee",
+        p_actor_id: actorId,
+        p_entity_table: "assistant_chats",
+        p_entity_id: `${assistantKey}:${chatId}`,
+        p_audit_action: "update",
+        p_before: before,
+        p_after: { status },
+      });
       if (error) return NextResponse.json({ error: error.message }, { status: 400 });
-      await audit("update", { status });
       return NextResponse.json({ ok: true });
     }
 
@@ -460,14 +381,19 @@ export async function POST(req: NextRequest) {
       // keeps the record of a refused group, forgotten drops a chat that no
       // longer exists. Either way the answering path refuses it, because it
       // requires status = 'approved' rather than the absence of a block.
-      const { error } = await supabase
-        .from("assistant_chats")
-        .delete()
-        .eq("assistant_key", assistantKey)
-        .eq("chat_id", chatId);
-
+      const { error } = await supabase.rpc("admin_audited_write", {
+        p_action: "delete",
+        p_table: "assistant_chats",
+        p_where: { assistant_key: assistantKey, chat_id: chatId },
+        p_set: {},
+        p_actor_type: "employee",
+        p_actor_id: actorId,
+        p_entity_table: "assistant_chats",
+        p_entity_id: `${assistantKey}:${chatId}`,
+        p_audit_action: "delete",
+        p_before: before,
+      });
       if (error) return NextResponse.json({ error: error.message }, { status: 400 });
-      await audit("delete");
       return NextResponse.json({ ok: true });
     }
 

@@ -1,7 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { supabaseService } from "@/lib/supabase";
 import { requireAdminApi, actorId } from "@/lib/admin/guard";
-import { writeAuditLog } from "@/lib/audit";
 import { fullCheck, hostOf } from "@/lib/site-health/full-check.mjs";
 
 export const dynamic = "force-dynamic";
@@ -111,37 +110,69 @@ export async function POST(req: NextRequest) {
     .limit(1)
     .maybeSingle();
 
-  const { error: writeError } = await supabase.from("site_checks").upsert(
-    {
-      domain: result.domain,
-      last_checked_at: result.checked_at,
-      reachable: result.reachable,
-      http_status: result.http_status,
-      cert_valid_to: result.cert_valid_to,
-      cert_days_remaining: result.cert_days_remaining,
-      cert_issuer: result.cert_issuer,
-      ns_ok: result.ns_ok,
-      ns_records: result.ns_records,
-      a_ok: result.a_ok,
-      a_records: result.a_records,
-      mx_ok: result.mx_ok,
-      mx_records: result.mx_records,
-      forms_ok: result.forms_ok,
-      form_results: result.form_results,
-      check_error: result.check_error,
-      checked_scope: "manual",
-      recorded_status: line?.status ?? null,
-      recorded_expiry: line?.expires_at ?? null,
-      finding: result.finding,
-      // A manual check is somebody looking on purpose, so it clears any earlier
-      // acknowledgement: the state has been re-examined and this is the current
-      // answer. Leaving a stale "acknowledged" on a fresh failure is how a real
-      // outage stays hidden behind last month's judgement.
-      acknowledged_at: null,
-      acknowledged_by: null,
-    },
-    { onConflict: "domain" }
-  );
+  const row = {
+    domain: result.domain,
+    last_checked_at: result.checked_at,
+    reachable: result.reachable,
+    http_status: result.http_status,
+    cert_valid_to: result.cert_valid_to,
+    cert_days_remaining: result.cert_days_remaining,
+    cert_issuer: result.cert_issuer,
+    ns_ok: result.ns_ok,
+    ns_records: result.ns_records,
+    a_ok: result.a_ok,
+    a_records: result.a_records,
+    mx_ok: result.mx_ok,
+    mx_records: result.mx_records,
+    forms_ok: result.forms_ok,
+    form_results: result.form_results,
+    check_error: result.check_error,
+    checked_scope: "manual",
+    recorded_status: line?.status ?? null,
+    recorded_expiry: line?.expires_at ?? null,
+    finding: result.finding,
+    // A manual check is somebody looking on purpose, so it clears any earlier
+    // acknowledgement: the state has been re-examined and this is the current
+    // answer. Leaving a stale "acknowledged" on a fresh failure is how a real
+    // outage stays hidden behind last month's judgement.
+    acknowledged_at: null,
+    acknowledged_by: null,
+  };
+
+  // Insert or update, branched on whether a check for this domain already
+  // exists — same insert-or-update shape as site-watchlist's add/update,
+  // atomic with its audit row (0078).
+  const { data: alreadyChecked } = await supabase
+    .from("site_checks")
+    .select("domain")
+    .eq("domain", result.domain)
+    .maybeSingle();
+
+  const { error: writeError } = alreadyChecked
+    ? await supabase.rpc("admin_audited_write", {
+        p_action: "update",
+        p_table: "site_checks",
+        p_where: { domain: result.domain },
+        p_set: row,
+        p_actor_type: "employee",
+        p_actor_id: actorId(session),
+        p_entity_table: "site_checks",
+        p_entity_id: result.domain,
+        p_audit_action: "update",
+        p_after: { domain: result.domain, operation: "manual check", finding: result.finding },
+      })
+    : await supabase.rpc("admin_audited_write", {
+        p_action: "insert",
+        p_table: "site_checks",
+        p_where: {},
+        p_set: row,
+        p_actor_type: "employee",
+        p_actor_id: actorId(session),
+        p_entity_table: "site_checks",
+        p_entity_id: result.domain,
+        p_audit_action: "create",
+        p_after: { domain: result.domain, operation: "manual check", finding: result.finding },
+      });
 
   if (writeError) {
     // The check ran and its answer is worth returning even if storing it
@@ -149,14 +180,6 @@ export async function POST(req: NextRequest) {
     console.error("[site-check-now] could not store the result", writeError);
     return NextResponse.json({ ok: true, stored: false, storeError: writeError.message, result });
   }
-
-  await writeAuditLog({
-    actorType: "employee",
-    actorId: actorId(session),
-    entityTable: "site_checks",
-    action: "update",
-    after: { domain: result.domain, operation: "manual check", finding: result.finding },
-  });
 
   return NextResponse.json({ ok: true, stored: true, result });
 }

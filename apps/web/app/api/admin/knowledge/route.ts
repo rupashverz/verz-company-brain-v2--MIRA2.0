@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { supabaseService } from "@/lib/supabase";
 import { requireAdminApi } from "@/lib/admin/guard";
-import { writeAuditLog } from "@/lib/audit";
+
 
 export const dynamic = "force-dynamic";
 
@@ -64,29 +64,27 @@ export async function POST(req: NextRequest) {
       if (!title || !content) {
         return NextResponse.json({ error: "A title and a body are required" }, { status: 400 });
       }
-      const { data, error } = await supabase
-        .from("knowledge_documents")
-        .insert({
-          title,
-          doc_type: body.docType ?? "sop",
-          content,
-          tags: tags.length ? tags : null,
-          source: "manual",
+      // Write and audit as one transaction (0076) — the created row's id is
+      // read back from the same call, so there is no window where the
+      // document exists and the audit row naming its id does not.
+      const { data: rpc, error } = await supabase.rpc("admin_audited_write", {
+        p_action: "insert",
+        p_table: "knowledge_documents",
+        p_where: {},
+        p_set: {
+          title, doc_type: body.docType ?? "sop", content,
+          tags: tags.length ? tags : null, source: "manual",
           source_url: (body.sourceUrl ?? "").trim() || null,
-        })
-        .select("id")
-        .single();
-      if (error) return NextResponse.json({ error: error.message }, { status: 400 });
-
-      await writeAuditLog({
-        actorType: "employee",
-        actorId,
-        entityTable: "knowledge_documents",
-        entityId: data.id,
-        action: "create",
-        after: { title, doc_type: body.docType },
+        },
+        p_actor_type: "employee",
+        p_actor_id: actorId,
+        p_entity_table: "knowledge_documents",
+        p_entity_id: "pending",
+        p_audit_action: "create",
+        p_after: { title, doc_type: body.docType },
       });
-      return NextResponse.json({ ok: true, id: data.id });
+      if (error) return NextResponse.json({ error: error.message }, { status: 400 });
+      return NextResponse.json({ ok: true, id: rpc?.row?.id });
     }
 
     case "update": {
@@ -103,49 +101,48 @@ export async function POST(req: NextRequest) {
         .eq("id", body.id)
         .maybeSingle();
 
-      const { error } = await supabase
-        .from("knowledge_documents")
-        .update({
-          title,
-          doc_type: body.docType ?? "sop",
-          content,
+      // The BEFORE content is kept in the audit row, which is the only copy of
+      // the previous wording — there is no version table for knowledge yet, and
+      // an SOP edited badly is a wrong answer with no way back otherwise. Write
+      // and audit as one transaction (0076): losing the audit row here would
+      // mean losing the only record of what the document said before.
+      const { error } = await supabase.rpc("admin_audited_write", {
+        p_action: "update",
+        p_table: "knowledge_documents",
+        p_where: { id: body.id },
+        p_set: {
+          title, doc_type: body.docType ?? "sop", content,
           tags: tags.length ? tags : null,
           source_url: (body.sourceUrl ?? "").trim() || null,
           updated_at: new Date().toISOString(),
-        })
-        .eq("id", body.id);
-      if (error) return NextResponse.json({ error: error.message }, { status: 400 });
-
-      // The BEFORE content is kept in the audit row, which is the only copy of
-      // the previous wording — there is no version table for knowledge yet, and
-      // an SOP edited badly is a wrong answer with no way back otherwise.
-      await writeAuditLog({
-        actorType: "employee",
-        actorId,
-        entityTable: "knowledge_documents",
-        entityId: body.id,
-        action: "update",
-        before,
-        after: { title, doc_type: body.docType, content },
+        },
+        p_actor_type: "employee",
+        p_actor_id: actorId,
+        p_entity_table: "knowledge_documents",
+        p_entity_id: body.id,
+        p_audit_action: "update",
+        p_before: before,
+        p_after: { title, doc_type: body.docType, content },
       });
+      if (error) return NextResponse.json({ error: error.message }, { status: 400 });
       return NextResponse.json({ ok: true });
     }
 
     case "restore": {
       if (!body.id) return NextResponse.json({ error: "id is required" }, { status: 400 });
-      const { error } = await supabase
-        .from("knowledge_documents")
-        .update({ deleted_at: null, deleted_by: null })
-        .eq("id", body.id);
-      if (error) return NextResponse.json({ error: error.message }, { status: 400 });
-      await writeAuditLog({
-        actorType: "employee",
-        actorId,
-        entityTable: "knowledge_documents",
-        entityId: body.id,
-        action: "update",
-        after: { restored: true },
+      const { error } = await supabase.rpc("admin_audited_write", {
+        p_action: "update",
+        p_table: "knowledge_documents",
+        p_where: { id: body.id },
+        p_set: { deleted_at: null, deleted_by: null },
+        p_actor_type: "employee",
+        p_actor_id: actorId,
+        p_entity_table: "knowledge_documents",
+        p_entity_id: body.id,
+        p_audit_action: "update",
+        p_after: { restored: true },
       });
+      if (error) return NextResponse.json({ error: error.message }, { status: 400 });
       return NextResponse.json({ ok: true });
     }
 
@@ -161,23 +158,24 @@ export async function POST(req: NextRequest) {
       // DELETE took the text with the row on the one table written entirely by
       // hand. The row stays, search_knowledge() excludes it, and Restore is one
       // click rather than a recovery from the audit log by hand.
-      const { error } = await supabase
-        .from("knowledge_documents")
-        .update({ deleted_at: new Date().toISOString(), deleted_by: session.identity.employee?.id ?? null })
-        .eq("id", body.id);
-      if (error) return NextResponse.json({ error: error.message }, { status: 400 });
-
-      // Full content in the audit row. Deleting an SOP removes MIRA's ability
-      // to answer from it, and "what did that document say" has to survive the
-      // deletion or the audit log is only telling you something is missing.
-      await writeAuditLog({
-        actorType: "employee",
-        actorId,
-        entityTable: "knowledge_documents",
-        entityId: body.id,
-        action: "delete",
-        before,
+      //
+      // Full content in the audit row, in the SAME transaction as the soft
+      // delete (0076). Deleting an SOP removes MIRA's ability to answer from
+      // it, and "what did that document say" has to survive the deletion —
+      // losing the audit write here would mean losing it twice over.
+      const { error } = await supabase.rpc("admin_audited_write", {
+        p_action: "update",
+        p_table: "knowledge_documents",
+        p_where: { id: body.id },
+        p_set: { deleted_at: new Date().toISOString(), deleted_by: session.identity.employee?.id ?? null },
+        p_actor_type: "employee",
+        p_actor_id: actorId,
+        p_entity_table: "knowledge_documents",
+        p_entity_id: body.id,
+        p_audit_action: "delete",
+        p_before: before,
       });
+      if (error) return NextResponse.json({ error: error.message }, { status: 400 });
       return NextResponse.json({ ok: true });
     }
 

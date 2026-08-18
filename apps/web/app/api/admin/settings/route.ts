@@ -3,7 +3,6 @@ import { cookies } from "next/headers";
 import { NextRequest, NextResponse } from "next/server";
 import { supabaseService } from "@/lib/supabase";
 import { requireAdminApi, actorId } from "@/lib/admin/guard";
-import { writeAuditLog } from "@/lib/audit";
 import { revalidateSettings } from "@/lib/settings";
 
 export const dynamic = "force-dynamic";
@@ -80,24 +79,27 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: `${existing.label} must be true or false` }, { status: 400 });
   }
 
-  const { error } = await supabase
-    .from("settings")
-    .update({ value, updated_by: session.identity.employee?.id ?? null })
-    .eq("key", key);
-  if (error) return NextResponse.json({ error: error.message }, { status: 400 });
-
-  // Audited BEFORE the cache is dropped, so the record exists even if the
-  // process dies between the two. The value is safe to record in full: this
-  // table never holds secrets, which is the rule 0061 is built on.
-  const recorded = await writeAuditLog({
-    actorType: "employee",
-    actorId: actorId(session),
-    entityTable: "settings",
-    entityId: key,
-    action: "update",
-    before: { value: existing.value },
-    after: { value, is_security: existing.is_security },
+  // The write and its audit row are one Postgres transaction (0076): if the
+  // audit insert fails, the value change rolls back with it, rather than the
+  // two-statement gap this route used to carry — a crash between them used to
+  // mean the setting changed with no record of who did it or why. The value
+  // is safe to record in full: this table never holds secrets, the rule 0061
+  // is built on.
+  const { data: rpcResult, error } = await supabase.rpc("admin_audited_write", {
+    p_action: "update",
+    p_table: "settings",
+    p_where: { key },
+    p_set: { value, updated_by: session.identity.employee?.id ?? null },
+    p_actor_type: "employee",
+    p_actor_id: actorId(session),
+    p_entity_table: "settings",
+    p_entity_id: key,
+    p_audit_action: "update",
+    p_before: { value: existing.value },
+    p_after: { value, is_security: existing.is_security },
   });
+  if (error) return NextResponse.json({ error: error.message }, { status: 400 });
+  const recorded = Boolean(rpcResult?.audit_id);
 
   revalidateSettings();
 

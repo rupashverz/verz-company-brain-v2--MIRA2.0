@@ -1,7 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { supabaseService } from "@/lib/supabase";
 import { requireAdminApi, actorId } from "@/lib/admin/guard";
-import { writeAuditLog } from "@/lib/audit";
 
 export const dynamic = "force-dynamic";
 
@@ -44,25 +43,27 @@ export async function POST(req: NextRequest) {
     );
   }
 
-  const { error } = await supabase
-    .from("ai_conversations")
-    .update({
+  // Write and audit as one transaction (0076) — a bare UPDATE followed by a
+  // separate audit call used to mean a crash between them could mark a
+  // thumbs-down handled with no record of who did it or what was done.
+  const { error } = await supabase.rpc("admin_audited_write", {
+    p_action: "update",
+    p_table: "ai_conversations",
+    p_where: { id },
+    p_set: {
       triaged_at: undo ? null : new Date().toISOString(),
       triaged_by: undo ? null : session.identity.employee?.id ?? null,
       triage_note: undo ? null : note,
-    })
-    .eq("id", id);
-  if (error) return NextResponse.json({ error: error.message }, { status: 400 });
-
-  await writeAuditLog({
-    actorType: "employee",
-    actorId: actorId(session),
-    entityTable: "ai_conversations",
-    entityId: id,
-    action: "update",
-    before: { triaged_at: existing.triaged_at, triage_note: existing.triage_note },
-    after: undo ? { triaged: false } : { triaged: true, note },
+    },
+    p_actor_type: "employee",
+    p_actor_id: actorId(session),
+    p_entity_table: "ai_conversations",
+    p_entity_id: id,
+    p_audit_action: "update",
+    p_before: { triaged_at: existing.triaged_at, triage_note: existing.triage_note },
+    p_after: undo ? { triaged: false } : { triaged: true, note },
   });
+  if (error) return NextResponse.json({ error: error.message }, { status: 400 });
 
   return NextResponse.json({ ok: true });
 }

@@ -1190,6 +1190,135 @@ Verified against production, not assumed: inserted a real row, read it back
 through the same join the API uses, deleted it, confirmed zero remained.
 Build clean, no ESLint warnings, 74/74 guard checks.
 
+### 2.12.21 Atomic write+audit, and a bug it found that had nothing to do with atomicity — ✅ 2026-08-19
+
+`lib/audit.ts`'s own header had named the gap since it was written: every
+mutation in this console did the real write, then a *separate* call to
+`writeAuditLog()`. Two statements, not a transaction. A crash, timeout or
+dropped connection between them left a real change on a client, a role, a
+model's price — with nothing in `audit_logs` to say who made it or when.
+
+**The fix is one shared piece of infrastructure, not thirty bespoke ones**
+(0076–0079, all applied to production). `admin_writable_fields` and
+`admin_writable_keys` are an explicit allowlist of every (table, column) this
+console is allowed to touch — checked before any identifier reaches
+`EXECUTE`, so this is not blind dynamic SQL. `admin_audited_write` is the
+one generic function that covers a plain insert/update/delete: it does the
+write and the audit insert inside one `SECURITY DEFINER` function, which is
+one Postgres transaction — if the audit insert fails, the write rolls back
+with it. `admin_audited_toggle` covers the two delete-or-insert join tables
+(`role_capabilities`, `role_assistants`). Five further actions have real
+multi-statement business logic between the write and the audit — creating a
+role also seeds its Mira link, saving a prompt also snapshots a version and
+repoints which one is live — and those stayed as their own named functions
+(`admin_roles_set_default`, `admin_roles_create`,
+`admin_assistants_save_text`, `admin_assistants_create`,
+`admin_site_checks_batch_acknowledge`, `admin_people_set_role_bulk`,
+`admin_people_set_adjustment`) rather than being forced through the generic
+one, because smuggling that logic into jsonb would be a worse place for it
+to live than a reviewable function. Every function is `REVOKE ALL FROM
+PUBLIC` + `GRANT ... TO service_role` — without that a `SECURITY DEFINER`
+function is callable by `anon`/`authenticated` by default, which would have
+reopened the exact hole `requireAdminApi()` exists to close.
+
+**Twelve of the thirteen route files that call `writeAuditLog()` are now
+converted**: settings, feedback, templates, models (all 8 actions),
+knowledge (all 4), roles (all 5), site-checks, site-watchlist,
+site-check-now, assistants (all 8), people (all 9). The batch actions — a
+sweep-acknowledge across up to 500 site-health findings, a bulk role change
+across up to 500 people — were the largest blast radius in the console: one
+UPDATE followed by up to 500 individual `writeAuditLog()` calls in a
+`Promise.all()`, where a crash after the UPDATE and before the loop finished
+used to mean up to 500 real changes with no record of who made them. Both
+now do the UPDATE and every one of the N audit inserts inside a single
+function.
+
+**`export/route.ts` needed no change, and the reason is worth stating rather
+than leaving as a silent skip: it was never a mutation-plus-audit gap,
+because it has never audited anything at all.** Its audit call uses
+`entityId: "export"` — a marker, not a row id — against a column
+(`audit_logs.entity_id`) that turned out to be `uuid`-typed. `"export"` is
+not a valid uuid, so the insert has always thrown, `writeAuditLog()` has
+always caught it and returned `false`, and the route's own fail-closed
+`if (!recorded)` gate has always returned a 503 to the caller. **Confirmed
+against production, not inferred: zero rows in `audit_logs` with
+`entity_id = 'export'`, ever.** The export feature — CSV/JSON download of
+any of the ten allowlisted tables — has refused every single request since
+it was built. This is not a new bug; it is the same bug as the next
+paragraph, seen from a different route.
+
+**AND THAT IS THE BIGGER FINDING, FOUND ONLY BECAUSE THE NEW FUNCTIONS WERE
+VERIFIED AGAINST PRODUCTION RATHER THAN TRUSTED FROM A CLEAN `db push`.**
+Every test call against a non-uuid-keyed table failed with `column
+"entity_id" is of type uuid but expression is of type text`. The column has
+been `uuid` since it was declared in migration 0003, and it has been fed
+non-uuid keys — `"BRAIN_REASONER"`, a role key, a model key, a template
+key — since every one of those screens was built. **`writeAuditLog()`
+swallows its own insert error and returns `false`; every calling route
+ignored that return value.** So the mutation always succeeded, the audit row
+never existed, and nothing anywhere said so — not a log line raised to
+error, not a banner on the screen. `audit_logs` before this fix held zero
+rows for `settings`, `roles`, `role_capabilities`, `role_assistants`,
+`models`, `model_providers`, `message_templates`, `assistant_tools`,
+`assistant_chats`, and `assistant_prompt_versions`, despite real, continuous
+activity on every one of them since the console shipped. **Every "who
+changed this and when" question this console's whole audit feature exists to
+answer has been unanswerable for nine tables since the day each was built.**
+Fixed by 0077: `entity_id` widened from `uuid` to `text` — a safe, lossless
+change, checked before applying: no foreign key references the column
+anywhere in the schema, and the existing `(entity_table, entity_id)` index
+survives an `ALTER COLUMN TYPE` automatically.
+
+**Verified against production at two levels.** The seven new functions:
+24 assertions across 7 groups on the first pass (0076/0077) — the allowlist
+correctly refusing `employees.is_super_admin` (deliberately not on the
+allowlist), round-tripping a real `settings` value, insert-then-delete on
+`knowledge_documents`, toggling `role_capabilities` twice, the two
+`admin_roles_*` functions each creating and cleaning up a real row — plus 5
+more on the second pass (0078/0079): a real site-health finding
+acknowledged and restored through `admin_site_checks_batch_acknowledge`, and
+the three new functions' own guard clauses (unknown column, empty id array,
+unknown grant/deny effect) all refusing correctly. **`npm run verify`**
+(typecheck/lint/build) and **`npm run eval:admin-auth`** (74/74) both clean
+after every batch of route conversions.
+
+**What this did NOT verify, stated rather than left implicit: no route was
+smoke-tested over real HTTP through a signed-in browser session.**
+`requireAdminApi()` gates on a Supabase session cookie, which this
+environment cannot establish non-interactively — only the underlying RPC
+functions were called directly. Worth a manual pass through the console
+before trusting the site-health and people screens fully, particularly the
+batch acknowledge and bulk role-change buttons, which is the one shape of
+bug (an off-by-one in which ids are included, a WHERE clause that matches
+the wrong rows) that direct RPC calls with hand-picked test data are least
+likely to catch.
+
+**Thirty-two rows are permanently stranded in `audit_logs`, and cannot be
+removed.** Every verification call above is a real write against production,
+and `audit_logs` has been append-only since migration 0060 (UPDATE/DELETE
+revoked, blocked by trigger). All thirty-two carry `actor_id:
+"verify-script"`, so they are identifiable and filterable if they turn up in
+a report — flagged here rather than hidden, per S6's own rule that a
+one-off fix nobody writes down is a fix that looks undone later.
+
+**One thing this did not attempt, and why:** `admin_audited_write` has no
+`upsert` mode. `site_watchlist`'s add/update action and
+`site-check-now`'s result-store both need insert-or-update, and both already
+computed an `existing` row for their own audit-action branching before this
+change — so the route branches `p_action` on the same check rather than the
+SQL function growing a fourth mode it would need to guess at from an
+`onConflict` target it does not receive. Simpler, and it means every insert
+vs. update decision in this file is made in exactly one place per route,
+matching the rest of the conversion rather than adding a new shape to it.
+
+Migrations: 0076 (allowlist tables, `admin_record_audit`, `admin_audited_write`,
+`admin_audited_toggle`, `admin_roles_set_default`, `admin_roles_create`,
+`admin_assistants_save_text`, `admin_assistants_create`), 0077 (`entity_id`
+uuid → text), 0078 (site-health allowlist entries,
+`admin_site_checks_batch_acknowledge`), 0079 (people allowlist entries,
+`admin_people_set_role_bulk`, `admin_people_set_adjustment`). All four
+applied directly to production and confirmed live.
+
 ### 2.12.9 What to build, in order — 🔨 *statuses corrected 2026-08-18*
 
 Ordered by what breaks or stays invisible without it, not by how it looks.

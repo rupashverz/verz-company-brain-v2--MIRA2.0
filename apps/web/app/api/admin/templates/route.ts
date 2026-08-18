@@ -1,7 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { supabaseService } from "@/lib/supabase";
 import { requireAdminApi, actorId } from "@/lib/admin/guard";
-import { writeAuditLog } from "@/lib/audit";
 import { fillTemplate } from "@/lib/templates";
 import { sendMessage } from "@/lib/integrations/lark";
 
@@ -62,28 +61,28 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    const { error } = await supabase
-      .from("message_templates")
-      .update({
+    // Write and audit as one transaction (0076): the only copy of the
+    // previous wording lives in the audit row, so this is the one save path
+    // in the console where a lost audit entry would also be a lost version.
+    const { error } = await supabase.rpc("admin_audited_write", {
+      p_action: "update",
+      p_table: "message_templates",
+      p_where: { key },
+      p_set: {
         body: nextBody,
         subject: body.subject ?? existing.subject,
         enabled: body.enabled ?? existing.enabled,
         updated_by: session.identity.employee?.id ?? null,
-      })
-      .eq("key", key);
-    if (error) return NextResponse.json({ error: error.message }, { status: 400 });
-
-    await writeAuditLog({
-      actorType: "employee",
-      actorId: actorId(session),
-      entityTable: "message_templates",
-      entityId: key,
-      action: "update",
-      // The whole previous body, because there is no version table for
-      // templates and the audit row is the only copy of what it used to say.
-      before: { body: existing.body, subject: existing.subject, enabled: existing.enabled },
-      after: { body: nextBody, enabled: body.enabled ?? existing.enabled },
+      },
+      p_actor_type: "employee",
+      p_actor_id: actorId(session),
+      p_entity_table: "message_templates",
+      p_entity_id: key,
+      p_audit_action: "update",
+      p_before: { body: existing.body, subject: existing.subject, enabled: existing.enabled },
+      p_after: { body: nextBody, enabled: body.enabled ?? existing.enabled },
     });
+    if (error) return NextResponse.json({ error: error.message }, { status: 400 });
 
     return NextResponse.json({ ok: true });
   }

@@ -1,0 +1,53 @@
+-- 0077 -- audit_logs.entity_id widened from uuid to text: a real, live,
+-- silent audit gap found while building 0076, 2026-08-19.
+--
+-- 0076 sized every SECURITY DEFINER function's p_entity_id as text, correctly
+-- anticipating that this system's entities are not all uuids. Verifying those
+-- functions against production is what surfaced the actual bug: the COLUMN
+-- they write to was never text. 0003 declared entity_id uuid on day one, and
+-- this repo has settings keyed by 'BRAIN_REASONER', roles keyed by 'staff',
+-- models keyed by 'kimi-k2.6', assistants keyed by 'mira', and composite keys
+-- like 'staff:client.read' for role_capabilities -- none of them a uuid.
+--
+-- WHAT ACTUALLY HAPPENS TODAY, confirmed by reproducing it directly rather
+-- than inferring it: writeAuditLog() inserts entity_id: "BRAIN_REASONER" and
+-- Postgres returns 22P02, invalid input syntax for type uuid. writeAuditLog()
+-- catches that, logs it to console.error, and returns false -- and every
+-- caller in every route file calls it as `await writeAuditLog({...})` with
+-- the result unchecked. So the insert never happens at all, not even with
+-- entity_id dropped to null: the WHOLE ROW is lost, silently, for every
+-- audited action on settings, roles, role_capabilities, role_assistants,
+-- models, model_providers, message_templates, assistant_tools, assistant_chats
+-- and assistant_prompt_versions -- every table in this console keyed by
+-- anything other than a uuid, since the day audit_logs was created.
+--
+-- MEASURED, NOT ASSUMED. Before writing this migration: 0 audit_logs rows
+-- exist for entity_table in ('models','model_providers','roles',
+-- 'role_capabilities','assistants','assistant_tools','message_templates')
+-- despite real activity on all of them across this project's history. That is
+-- the shape of a write that has never once succeeded, not a rare failure.
+--
+-- THIS IS THE SAME FAILURE FAMILY THE EXPORT ROUTE ALREADY GUARDS AGAINST --
+-- "the mutation happened and the record of it did not" -- except there it was
+-- a known, accepted risk window between two statements, and refusing to serve
+-- the file when the audit write failed is exactly the right response. Here
+-- the audit write was failing on EVERY call for these tables and nothing
+-- refused anything, because nothing was checking. The gap this whole 0076
+-- migration set out to close (a crash between two statements) turned out to
+-- be smaller than the gap already there (a type mismatch that fails on every
+-- single call, unconditionally, for nine tables).
+--
+-- WIDENING, NOT NARROWING, SO NOTHING BREAKS. Every existing uuid value
+-- already stored is valid text -- a uuid-to-text cast is lossless and total,
+-- unlike the reverse. The index on (entity_table, entity_id) survives the
+-- ALTER automatically; there is no foreign key on this column (checked: grep
+-- across every migration in this repo finds no other reference to
+-- audit_logs.entity_id at all). audit_logs has been append-only since 0060 --
+-- that revokes UPDATE and DELETE, not DDL, so this ALTER is unaffected by it
+-- and is the kind of schema change 0060's own comment anticipated needing a
+-- deliberate, privileged path rather than routine application code.
+
+alter table public.audit_logs alter column entity_id type text using entity_id::text;
+
+comment on column public.audit_logs.entity_id is
+  'The id or natural key of the row this entry is about -- a uuid for most tables, a text key (settings.key, roles.key, models.key) or a composite string (role_key:capability_key) for others. Widened from uuid in 0077 after finding every audited action on a non-uuid-keyed table had been silently failing to record since 0003 created this column.';

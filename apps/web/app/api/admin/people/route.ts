@@ -1,7 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { supabaseService } from "@/lib/supabase";
 import { requireAdminApi } from "@/lib/admin/guard";
-import { writeAuditLog } from "@/lib/audit";
 
 export const dynamic = "force-dynamic";
 
@@ -45,6 +44,7 @@ export async function POST(req: NextRequest) {
   const { action, employeeId } = body;
   const supabase = supabaseService();
   const actor = session.identity.employee;
+  const actorIdentifier = actor?.id ?? session.email ?? "unknown-admin";
 
   // Adding someone is the one action with no employeeId yet.
   //
@@ -62,17 +62,26 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: "That doesn't look like an email address" }, { status: 400 });
     }
 
-    const { data: created, error } = await supabase
-      .from("employees")
-      .insert({
+    const { data: rpcResult, error } = await supabase.rpc("admin_audited_write", {
+      p_action: "insert",
+      p_table: "employees",
+      p_where: {},
+      p_set: {
         full_name: fullName,
         email: email || null,
         lark_open_id: larkOpenId,
         role_key: body.roleKey || null,
         active: true,
-      })
-      .select()
-      .single();
+      },
+      p_actor_type: "employee",
+      p_actor_id: actorIdentifier,
+      p_entity_table: "employees",
+      // Not known until the insert returns — the audit row records the
+      // real id via the same function's own after-the-fact entity_id below.
+      p_entity_id: "pending",
+      p_audit_action: "create",
+      p_after: { full_name: fullName, email, role_key: body.roleKey ?? null },
+    });
 
     if (error) {
       if (error.code === "23505") {
@@ -83,16 +92,8 @@ export async function POST(req: NextRequest) {
       }
       return NextResponse.json({ error: error.message }, { status: 400 });
     }
-
-    await writeAuditLog({
-      actorType: "employee",
-      actorId: actor?.id ?? session.email ?? "unknown-admin",
-      entityTable: "employees",
-      entityId: created.id,
-      action: "create",
-      after: { full_name: fullName, email, role_key: body.roleKey ?? null },
-    });
-    return NextResponse.json({ ok: true, id: created.id });
+    const createdId = (rpcResult?.row as { id?: string } | undefined)?.id;
+    return NextResponse.json({ ok: true, id: createdId });
   }
 
   // ---- Bulk role assignment ------------------------------------------------
@@ -127,26 +128,19 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: "Nothing to change — all of those are super admins." }, { status: 400 });
     }
 
-    const { error } = await supabase
-      .from("employees")
-      .update({ role_key: roleKey, updated_at: new Date().toISOString() })
-      .in("id", changeable.map((t) => t.id));
+    // One UPDATE across the batch, one audit row per person, one transaction
+    // (0079) — the crash-between-UPDATE-and-audit-loop window this used to
+    // carry had the largest blast radius in this file: up to 500 people's
+    // role changes losing their audit trail in one failure.
+    const before = Object.fromEntries(changeable.map((t) => [t.id, { role_key: t.role_key }]));
+    const { error } = await supabase.rpc("admin_people_set_role_bulk", {
+      p_ids: changeable.map((t) => t.id),
+      p_role_key: roleKey,
+      p_before: before,
+      p_actor_type: "employee",
+      p_actor_id: actorIdentifier,
+    });
     if (error) return NextResponse.json({ error: error.message }, { status: 400 });
-
-    // One audit row per person, not one for the batch. "Who changed Poonam's
-    // role and when" has to stay answerable, and a single row saying "125
-    // people" does not answer it.
-    for (const t of changeable) {
-      await writeAuditLog({
-        actorType: "employee",
-        actorId: actor?.id ?? session.email ?? "unknown-admin",
-        entityTable: "employees",
-        entityId: t.id,
-        action: "update",
-        before: { role_key: t.role_key },
-        after: { role_key: roleKey, via: "bulk" },
-      });
-    }
 
     const skipped = (targets ?? []).length - changeable.length;
     return NextResponse.json({ ok: true, changed: changeable.length, skipped });
@@ -190,23 +184,22 @@ export async function POST(req: NextRequest) {
   switch (action) {
     case "set_role": {
       const roleKey = body.roleKey || null;
-      const { error } = await supabase
-        .from("employees")
-        .update({ role_key: roleKey, updated_at: new Date().toISOString() })
-        .eq("id", employeeId);
+      const { error } = await supabase.rpc("admin_audited_write", {
+        p_action: "update",
+        p_table: "employees",
+        p_where: { id: employeeId },
+        p_set: { role_key: roleKey, updated_at: new Date().toISOString() },
+        p_actor_type: "employee",
+        p_actor_id: actorIdentifier,
+        p_entity_table: "employees",
+        p_entity_id: employeeId,
+        p_audit_action: "update",
+        p_before: { role_key: target.role_key },
+        p_after: { role_key: roleKey },
+      });
       // The database refuses to strip the last super admin (trigger in 0029),
       // so this surfaces that message rather than inventing its own.
       if (error) return NextResponse.json({ error: error.message }, { status: 400 });
-
-      await writeAuditLog({
-        actorType: "employee",
-        actorId: actor?.id ?? session.email ?? "unknown-admin",
-        entityTable: "employees",
-        entityId: employeeId,
-        action: "update",
-        before: { role_key: target.role_key },
-        after: { role_key: roleKey },
-      });
       return NextResponse.json({ ok: true });
     }
 
@@ -219,30 +212,29 @@ export async function POST(req: NextRequest) {
     // admitting it happened — worse than not offering the button.
     case "set_active": {
       const active = Boolean(body.active);
-      const { error } = await supabase
-        .from("employees")
-        .update({
+      const { error } = await supabase.rpc("admin_audited_write", {
+        p_action: "update",
+        p_table: "employees",
+        p_where: { id: employeeId },
+        p_set: {
           active,
           active_locked: true,
           active_changed_by: actor?.id ?? null,
           active_changed_at: new Date().toISOString(),
           active_note: (body.note ?? "").trim() || null,
           updated_at: new Date().toISOString(),
-        })
-        .eq("id", employeeId);
+        },
+        p_actor_type: "employee",
+        p_actor_id: actorIdentifier,
+        p_entity_table: "employees",
+        p_entity_id: employeeId,
+        p_audit_action: "update",
+        p_before: { active: !active },
+        p_after: { active, active_locked: true, note: body.note ?? null },
+      });
       // The 0029 trigger refuses to deactivate the last super admin; surface
       // its message rather than inventing one.
       if (error) return NextResponse.json({ error: error.message }, { status: 400 });
-
-      await writeAuditLog({
-        actorType: "employee",
-        actorId: actor?.id ?? session.email ?? "unknown-admin",
-        entityTable: "employees",
-        entityId: employeeId,
-        action: "update",
-        before: { active: !active },
-        after: { active, active_locked: true, note: body.note ?? null },
-      });
       return NextResponse.json({ ok: true });
     }
 
@@ -251,20 +243,20 @@ export async function POST(req: NextRequest) {
     // person off by mistake" needs an undo that restores the previous
     // behaviour, not just the previous value.
     case "unlock_active": {
-      const { error } = await supabase
-        .from("employees")
-        .update({ active_locked: false, active_note: null, updated_at: new Date().toISOString() })
-        .eq("id", employeeId);
-      if (error) return NextResponse.json({ error: error.message }, { status: 400 });
-      await writeAuditLog({
-        actorType: "employee",
-        actorId: actor?.id ?? session.email ?? "unknown-admin",
-        entityTable: "employees",
-        entityId: employeeId,
-        action: "update",
-        before: { active_locked: true },
-        after: { active_locked: false },
+      const { error } = await supabase.rpc("admin_audited_write", {
+        p_action: "update",
+        p_table: "employees",
+        p_where: { id: employeeId },
+        p_set: { active_locked: false, active_note: null, updated_at: new Date().toISOString() },
+        p_actor_type: "employee",
+        p_actor_id: actorIdentifier,
+        p_entity_table: "employees",
+        p_entity_id: employeeId,
+        p_audit_action: "update",
+        p_before: { active_locked: true },
+        p_after: { active_locked: false },
       });
+      if (error) return NextResponse.json({ error: error.message }, { status: 400 });
       return NextResponse.json({ ok: true });
     }
 
@@ -276,34 +268,19 @@ export async function POST(req: NextRequest) {
       }
       // Delete-then-insert rather than upsert: the uniqueness rule is an
       // EXPRESSION index (coalesce over a nullable channel_key, migration
-      // 0029) and PostgREST's onConflict can only name plain columns. Two
-      // statements are honest here; a conflict target that silently does not
-      // match would insert duplicates instead of replacing.
-      await supabase
-        .from("employee_adjustments")
-        .delete()
-        .eq("employee_id", employeeId)
-        .eq("capability_key", capabilityKey)
-        .is("channel_key", null);
-
-      const { error } = await supabase.from("employee_adjustments").insert({
-        employee_id: employeeId,
-        capability_key: capabilityKey,
-        effect: action,
-        channel_key: null,
-        reason: body.reason ?? null,
-        created_by: actor?.id ?? null,
+      // 0029) and PostgREST's onConflict can only name plain columns. Both
+      // statements are unconditional, unlike a toggle, and now run as one
+      // transaction with the audit write (0079) rather than two round trips.
+      const { error } = await supabase.rpc("admin_people_set_adjustment", {
+        p_employee_id: employeeId,
+        p_capability_key: capabilityKey,
+        p_effect: action,
+        p_reason: body.reason ?? null,
+        p_created_by: actor?.id ?? null,
+        p_actor_type: "employee",
+        p_actor_id: actorIdentifier,
       });
       if (error) return NextResponse.json({ error: error.message }, { status: 400 });
-
-      await writeAuditLog({
-        actorType: "employee",
-        actorId: actor?.id ?? session.email ?? "unknown-admin",
-        entityTable: "employee_adjustments",
-        entityId: employeeId,
-        action: "create",
-        after: { capability_key: capabilityKey, effect: action },
-      });
       return NextResponse.json({ ok: true });
     }
 
@@ -312,21 +289,19 @@ export async function POST(req: NextRequest) {
       if (!capabilityKey) {
         return NextResponse.json({ error: "capabilityKey is required" }, { status: 400 });
       }
-      const { error } = await supabase
-        .from("employee_adjustments")
-        .delete()
-        .eq("employee_id", employeeId)
-        .eq("capability_key", capabilityKey);
-      if (error) return NextResponse.json({ error: error.message }, { status: 400 });
-
-      await writeAuditLog({
-        actorType: "employee",
-        actorId: actor?.id ?? session.email ?? "unknown-admin",
-        entityTable: "employee_adjustments",
-        entityId: employeeId,
-        action: "delete",
-        before: { capability_key: capabilityKey },
+      const { error } = await supabase.rpc("admin_audited_write", {
+        p_action: "delete",
+        p_table: "employee_adjustments",
+        p_where: { employee_id: employeeId, capability_key: capabilityKey },
+        p_set: {},
+        p_actor_type: "employee",
+        p_actor_id: actorIdentifier,
+        p_entity_table: "employee_adjustments",
+        p_entity_id: employeeId,
+        p_audit_action: "delete",
+        p_before: { capability_key: capabilityKey },
       });
+      if (error) return NextResponse.json({ error: error.message }, { status: 400 });
       return NextResponse.json({ ok: true });
     }
 
@@ -339,9 +314,18 @@ export async function POST(req: NextRequest) {
       if (!email.includes("@")) {
         return NextResponse.json({ error: "That doesn't look like an email address" }, { status: 400 });
       }
-      const { error } = await supabase
-        .from("employee_emails")
-        .insert({ employee_id: employeeId, email, source: "manual" });
+      const { error } = await supabase.rpc("admin_audited_write", {
+        p_action: "insert",
+        p_table: "employee_emails",
+        p_where: {},
+        p_set: { employee_id: employeeId, email, source: "manual" },
+        p_actor_type: "employee",
+        p_actor_id: actorIdentifier,
+        p_entity_table: "employee_emails",
+        p_entity_id: employeeId,
+        p_audit_action: "create",
+        p_after: { email },
+      });
       if (error) {
         // 23505 = the address already belongs to someone. Say WHOSE, because
         // "already exists" sends the admin looking in the wrong place.
@@ -359,14 +343,6 @@ export async function POST(req: NextRequest) {
         }
         return NextResponse.json({ error: error.message }, { status: 400 });
       }
-      await writeAuditLog({
-        actorType: "employee",
-        actorId: actor?.id ?? session.email ?? "unknown-admin",
-        entityTable: "employee_emails",
-        entityId: employeeId,
-        action: "create",
-        after: { email },
-      });
       return NextResponse.json({ ok: true });
     }
 
@@ -374,7 +350,7 @@ export async function POST(req: NextRequest) {
       const email = (body.email ?? "").trim().toLowerCase();
       const { data: rows } = await supabase
         .from("employee_emails")
-        .select("id, is_primary")
+        .select("id, email, is_primary")
         .eq("employee_id", employeeId);
       // Removing the last address would leave someone unreachable on
       // MIRA-Web with no way back except SQL.
@@ -384,20 +360,26 @@ export async function POST(req: NextRequest) {
           { status: 400 }
         );
       }
-      const { error } = await supabase
-        .from("employee_emails")
-        .delete()
-        .eq("employee_id", employeeId)
-        .ilike("email", email);
-      if (error) return NextResponse.json({ error: error.message }, { status: 400 });
-      await writeAuditLog({
-        actorType: "employee",
-        actorId: actor?.id ?? session.email ?? "unknown-admin",
-        entityTable: "employee_emails",
-        entityId: employeeId,
-        action: "delete",
-        before: { email },
+      // Matched case-insensitively, same as the old .ilike() call — a stored
+      // address can carry mixed case from a sync, and admin_audited_write's
+      // WHERE is an exact match, so the real stored casing is what has to
+      // travel into it.
+      const match = (rows ?? []).find((r) => (r.email ?? "").toLowerCase() === email);
+      if (!match) return NextResponse.json({ error: "That address is not on this person's record" }, { status: 404 });
+
+      const { error } = await supabase.rpc("admin_audited_write", {
+        p_action: "delete",
+        p_table: "employee_emails",
+        p_where: { employee_id: employeeId, email: match.email },
+        p_set: {},
+        p_actor_type: "employee",
+        p_actor_id: actorIdentifier,
+        p_entity_table: "employee_emails",
+        p_entity_id: employeeId,
+        p_audit_action: "delete",
+        p_before: { email: match.email },
       });
+      if (error) return NextResponse.json({ error: error.message }, { status: 400 });
       return NextResponse.json({ ok: true });
     }
 

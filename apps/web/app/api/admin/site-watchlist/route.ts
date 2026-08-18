@@ -1,7 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { supabaseService } from "@/lib/supabase";
 import { requireAdminApi, actorId } from "@/lib/admin/guard";
-import { writeAuditLog } from "@/lib/audit";
 import { hostOf } from "@/lib/site-health/full-check.mjs";
 
 export const dynamic = "force-dynamic";
@@ -62,17 +61,20 @@ export async function POST(req: NextRequest) {
       .maybeSingle();
     if (!existing) return NextResponse.json({ error: `${domain} is not on the list` }, { status: 404 });
 
-    const { error } = await supabase.from("site_watchlist").delete().eq("domain", domain);
-    if (error) return NextResponse.json({ error: error.message }, { status: 400 });
-
-    await writeAuditLog({
-      actorType: "employee",
-      actorId: actorId(session),
-      entityTable: "site_watchlist",
-      action: "delete",
-      before: { domain, label: existing.label },
-      after: { domain, watched: false },
+    const { error } = await supabase.rpc("admin_audited_write", {
+      p_action: "delete",
+      p_table: "site_watchlist",
+      p_where: { domain },
+      p_set: {},
+      p_actor_type: "employee",
+      p_actor_id: actorId(session),
+      p_entity_table: "site_watchlist",
+      p_entity_id: domain,
+      p_audit_action: "delete",
+      p_before: { domain, label: existing.label },
+      p_after: { domain, watched: false },
     });
+    if (error) return NextResponse.json({ error: error.message }, { status: 400 });
     return NextResponse.json({ ok: true, domain, watched: false });
   }
 
@@ -120,17 +122,36 @@ export async function POST(req: NextRequest) {
     added_by: session.identity.employee?.id ?? null,
   };
 
-  const { error } = await supabase.from("site_watchlist").upsert(row, { onConflict: "domain" });
+  // Insert or update, branched on the same `existing` check the audit action
+  // already needed — no upsert mode required in admin_audited_write (0078),
+  // since the route already knows which shape applies.
+  const { error } = existing
+    ? await supabase.rpc("admin_audited_write", {
+        p_action: "update",
+        p_table: "site_watchlist",
+        p_where: { domain },
+        p_set: row,
+        p_actor_type: "employee",
+        p_actor_id: actorId(session),
+        p_entity_table: "site_watchlist",
+        p_entity_id: domain,
+        p_audit_action: "update",
+        p_before: { ...existing },
+        p_after: { domain, label: row.label, active: row.active, forms: row.forms, watched: true },
+      })
+    : await supabase.rpc("admin_audited_write", {
+        p_action: "insert",
+        p_table: "site_watchlist",
+        p_where: {},
+        p_set: row,
+        p_actor_type: "employee",
+        p_actor_id: actorId(session),
+        p_entity_table: "site_watchlist",
+        p_entity_id: domain,
+        p_audit_action: "create",
+        p_after: { domain, label: row.label, active: row.active, forms: row.forms, watched: true },
+      });
   if (error) return NextResponse.json({ error: error.message }, { status: 400 });
-
-  await writeAuditLog({
-    actorType: "employee",
-    actorId: actorId(session),
-    entityTable: "site_watchlist",
-    action: existing ? "update" : "create",
-    before: existing ? { ...existing } : null,
-    after: { domain, label: row.label, active: row.active, forms: row.forms, watched: true },
-  });
 
   return NextResponse.json({ ok: true, domain, watched: row.active, linkedClient: !!site?.client_id });
 }

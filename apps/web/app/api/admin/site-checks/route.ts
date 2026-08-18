@@ -1,7 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { supabaseService } from "@/lib/supabase";
 import { requireAdminApi, actorId } from "@/lib/admin/guard";
-import { writeAuditLog } from "@/lib/audit";
 
 export const dynamic = "force-dynamic";
 
@@ -110,64 +109,34 @@ export async function POST(req: NextRequest) {
   }
 
   const found = [...onRecord.keys()];
-  const { error } = await supabase
-    .from("site_checks")
-    .update({
-      acknowledged_at: acknowledge ? new Date().toISOString() : null,
-      acknowledged_by: acknowledge ? session.identity.employee?.id ?? null : null,
-    })
-    .in("domain", found);
-  if (error) return NextResponse.json({ error: error.message }, { status: 400 });
 
-  // ONE AUDIT ROW PER DOMAIN, each naming its own finding — this is what the
-  // "one domain per request" rule was actually protecting, and it survives the
-  // batch unchanged. `batch` records that it was part of a sweep, which the
-  // single-domain design could not express at all: a considered decision about
-  // one site and one of 376 taken in a stroke should not read identically a
-  // year later.
-  //
-  // Written in parallel but awaited together, so a failure to record is
-  // visible rather than swallowed. Unlike the export endpoint, the write has
-  // already happened here — refusing afterwards would be theatre — so a failed
-  // audit is REPORTED to the caller instead, and the response says how many
-  // rows were recorded.
-  const audits = await Promise.all(
-    found.map((d) =>
-      writeAuditLog({
-        actorType: "employee",
-        actorId: actorId(session),
-        entityTable: "site_checks",
-        // site_checks is keyed by domain, not a uuid, and entity_id is a uuid
-        // column — so the domain travels in the payload where the audit page
-        // renders it, rather than being forced into a column that cannot hold
-        // it.
-        action: "update",
-        before: { domain: d, acknowledged_at: onRecord.get(d)?.acknowledged_at ?? null },
-        after: {
-          domain: d,
-          finding: onRecord.get(d)?.finding ?? null,
-          acknowledged: acknowledge,
-          note: note || null,
-          batch: found.length > 1 ? found.length : undefined,
-        },
-      })
-    )
+  // ONE UPDATE ACROSS THE BATCH, ONE AUDIT ROW PER DOMAIN, ONE TRANSACTION
+  // (0078). This is what the old "one domain per request" rule was actually
+  // protecting — a crash after the UPDATE but before all N audit inserts
+  // landed used to mean up to 500 acknowledgements with no record of who
+  // made them, the largest blast radius of any route in the console.
+  // `admin_site_checks_batch_acknowledge` does the UPDATE and every audit
+  // insert inside one Postgres function, so it is all-or-nothing.
+  const before = Object.fromEntries(
+    found.map((d) => [d, { acknowledged_at: onRecord.get(d)?.acknowledged_at ?? null, finding: onRecord.get(d)?.finding ?? null }])
   );
-
-  const recorded = audits.filter(Boolean).length;
-  if (recorded < found.length) {
-    console.error(
-      `[site-checks] ${found.length - recorded} of ${found.length} audit rows failed to write`
-    );
-  }
+  const { data: rpcResult, error } = await supabase.rpc("admin_site_checks_batch_acknowledge", {
+    p_domains: found,
+    p_acknowledge: acknowledge,
+    p_acknowledged_by: acknowledge ? session.identity.employee?.id ?? null : null,
+    p_note: note,
+    p_before: before,
+    p_actor_type: "employee",
+    p_actor_id: actorId(session),
+  });
+  if (error) return NextResponse.json({ error: error.message }, { status: 400 });
 
   return NextResponse.json({
     ok: true,
     updated: found.length,
-    recorded,
+    recorded: (rpcResult?.audit_ids as unknown[] | undefined)?.length ?? found.length,
     // Named, not just counted: "2 were not on record" without saying which is
     // an answer nobody can act on.
     missing,
   });
-  return NextResponse.json({ ok: true });
 }

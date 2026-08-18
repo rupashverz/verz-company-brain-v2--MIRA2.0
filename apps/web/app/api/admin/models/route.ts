@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { supabaseService } from "@/lib/supabase";
 import { requireAdminApi } from "@/lib/admin/guard";
-import { writeAuditLog } from "@/lib/audit";
+
 import { invalidateTierModels } from "@/lib/brain/llm/registry";
 
 export const dynamic = "force-dynamic";
@@ -43,8 +43,32 @@ export async function POST(req: NextRequest) {
 
   const supabase = supabaseService();
   const actorId = session.identity.employee?.id ?? session.email ?? "unknown-admin";
-  const audit = (table: string, id: string, action: "create" | "update" | "delete", after?: unknown, before?: unknown) =>
-    writeAuditLog({ actorType: "employee", actorId, entityTable: table, entityId: id, action, before, after });
+  // Every branch below writes and audits as one Postgres transaction (0076)
+  // via admin_audited_write, rather than a bare UPDATE/INSERT followed by a
+  // separate writeAuditLog() call — a crash between the two used to mean a
+  // model or provider changed with no record of who did it.
+  const audited = (
+    table: string,
+    where: Record<string, unknown>,
+    set: Record<string, unknown>,
+    entityId: string,
+    auditAction: "create" | "update" | "delete",
+    after?: unknown,
+    before?: unknown
+  ) =>
+    supabase.rpc("admin_audited_write", {
+      p_action: "update",
+      p_table: table,
+      p_where: where,
+      p_set: set,
+      p_actor_type: "employee",
+      p_actor_id: actorId,
+      p_entity_table: table,
+      p_entity_id: entityId,
+      p_audit_action: auditAction,
+      p_before: before ?? null,
+      p_after: after ?? null,
+    });
 
   const num = (v: string | null | undefined) => {
     if (v == null || v === "") return null;
@@ -63,12 +87,11 @@ export async function POST(req: NextRequest) {
       if (!p) return NextResponse.json({ error: "No such provider" }, { status: 404 });
 
       const next = p.status === "active" ? "inactive" : "active";
-      const { error } = await supabase
-        .from("model_providers")
-        .update({ status: next, updated_at: new Date().toISOString() })
-        .eq("key", body.providerKey);
+      const { error } = await audited(
+        "model_providers", { key: body.providerKey }, { status: next, updated_at: new Date().toISOString() },
+        body.providerKey, "update", { status: next }, { status: p.status }
+      );
       if (error) return NextResponse.json({ error: error.message }, { status: 400 });
-      await audit("model_providers", body.providerKey, "update", { status: next }, { status: p.status });
       invalidateTierModels();
       return NextResponse.json({ ok: true });
     }
@@ -83,10 +106,10 @@ export async function POST(req: NextRequest) {
       if (!m) return NextResponse.json({ error: "No such model" }, { status: 404 });
 
       const next = m.status === "active" ? "inactive" : "active";
-      const { error } = await supabase
-        .from("models")
-        .update({ status: next, updated_at: new Date().toISOString() })
-        .eq("key", body.modelKey);
+      const { error } = await audited(
+        "models", { key: body.modelKey }, { status: next, updated_at: new Date().toISOString() },
+        body.modelKey, "update", { status: next }, { status: m.status }
+      );
       if (error) {
         // 23505 here means re-enabling would collide with the model already
         // holding that tier. Say so — "duplicate key" is not an explanation.
@@ -98,7 +121,6 @@ export async function POST(req: NextRequest) {
         }
         return NextResponse.json({ error: error.message }, { status: 400 });
       }
-      await audit("models", body.modelKey, "update", { status: next }, { status: m.status });
       invalidateTierModels();
       return NextResponse.json({ ok: true });
     }
@@ -111,10 +133,10 @@ export async function POST(req: NextRequest) {
       }
       const { data: before } = await supabase.from("models").select("tier").eq("key", body.modelKey).maybeSingle();
 
-      const { error } = await supabase
-        .from("models")
-        .update({ tier, updated_at: new Date().toISOString() })
-        .eq("key", body.modelKey);
+      const { error } = await audited(
+        "models", { key: body.modelKey }, { tier, updated_at: new Date().toISOString() },
+        body.modelKey, "update", { tier }, before
+      );
       if (error) {
         if (error.code === "23505") {
           return NextResponse.json(
@@ -128,7 +150,6 @@ export async function POST(req: NextRequest) {
         }
         return NextResponse.json({ error: error.message }, { status: 400 });
       }
-      await audit("models", body.modelKey, "update", { tier }, before);
       invalidateTierModels();
       return NextResponse.json({ ok: true });
     }
@@ -143,15 +164,14 @@ export async function POST(req: NextRequest) {
       if (value === undefined) {
         return NextResponse.json({ error: "Price must be a number, zero or greater." }, { status: 400 });
       }
-      const { error } = await supabase
-        .from("models")
-        .update({ [field]: value, updated_at: new Date().toISOString() })
-        .eq("key", modelKey);
+      const { error } = await audited(
+        "models", { key: modelKey }, { [field]: value, updated_at: new Date().toISOString() },
+        modelKey, "update", { [field]: value }
+      );
       if (error) return NextResponse.json({ error: error.message }, { status: 400 });
       // No cache drop: prices do not affect routing, only what already-recorded
       // calls are reported to have cost. Existing rows keep the cost stamped on
       // them at the time — see lib/brain/cost.ts for why that is deliberate.
-      await audit("models", modelKey, "update", { [field]: value });
       return NextResponse.json({ ok: true });
     }
 
@@ -168,17 +188,24 @@ export async function POST(req: NextRequest) {
       // Derive the key so there is one field to get wrong, not two.
       const key = modelId.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
 
-      const { error } = await supabase.from("models").insert({
-        key,
-        provider_key: body.providerKey,
-        model_id: modelId,
-        name: (body.name ?? "").trim() || modelId,
-        // NOT routed on creation. A newly registered model should be benchmarked
-        // before it answers anything, and defaulting it onto a tier would take
-        // that decision away from whoever added it.
-        tier: null,
-        input_cost_per_mtok: inCost,
-        output_cost_per_mtok: outCost,
+      // NOT routed on creation. A newly registered model should be benchmarked
+      // before it answers anything, and defaulting it onto a tier would take
+      // that decision away from whoever added it.
+      const { error } = await supabase.rpc("admin_audited_write", {
+        p_action: "insert",
+        p_table: "models",
+        p_where: {},
+        p_set: {
+          key, provider_key: body.providerKey, model_id: modelId,
+          name: (body.name ?? "").trim() || modelId,
+          tier: null, input_cost_per_mtok: inCost, output_cost_per_mtok: outCost,
+        },
+        p_actor_type: "employee",
+        p_actor_id: actorId,
+        p_entity_table: "models",
+        p_entity_id: key,
+        p_audit_action: "create",
+        p_after: { model_id: modelId, provider_key: body.providerKey },
       });
       if (error) {
         if (error.code === "23505") {
@@ -186,7 +213,6 @@ export async function POST(req: NextRequest) {
         }
         return NextResponse.json({ error: error.message }, { status: 400 });
       }
-      await audit("models", key, "create", { model_id: modelId, provider_key: body.providerKey });
       return NextResponse.json({ ok: true });
     }
 
@@ -201,10 +227,10 @@ export async function POST(req: NextRequest) {
         }
         order = Math.floor(n);
       }
-      const { error } = await supabase
-        .from("models")
-        .update({ fallback_order: order, updated_at: new Date().toISOString() })
-        .eq("key", body.modelKey);
+      const { error } = await audited(
+        "models", { key: body.modelKey }, { fallback_order: order, updated_at: new Date().toISOString() },
+        body.modelKey, "update", { fallback_order: order }
+      );
       if (error) {
         if (error.code === "23505") {
           return NextResponse.json(
@@ -214,7 +240,6 @@ export async function POST(req: NextRequest) {
         }
         return NextResponse.json({ error: error.message }, { status: 400 });
       }
-      await audit("models", body.modelKey, "update", { fallback_order: order });
       invalidateTierModels();
       return NextResponse.json({ ok: true });
     }
@@ -253,13 +278,12 @@ export async function POST(req: NextRequest) {
         .eq("key", modelKey)
         .maybeSingle();
 
-      const { error } = await supabase
-        .from("models")
-        .update({ [field]: value, updated_at: new Date().toISOString() })
-        .eq("key", modelKey);
+      const { error } = await audited(
+        "models", { key: modelKey }, { [field]: value, updated_at: new Date().toISOString() },
+        modelKey, "update", { [field]: value }, before
+      );
       if (error) return NextResponse.json({ error: error.message }, { status: 400 });
 
-      await audit("models", modelKey, "update", { [field]: value }, before);
       // Quota changes affect ROUTING — a model that just gained a limit may
       // already be over it — so the cache has to go, unlike a price change.
       invalidateTierModels();
@@ -314,13 +338,11 @@ export async function POST(req: NextRequest) {
         .eq("key", assistantKey)
         .maybeSingle();
 
-      const { error } = await supabase
-        .from("assistants")
-        .update({ [field]: value })
-        .eq("key", assistantKey);
+      const { error } = await audited(
+        "assistants", { key: assistantKey }, { [field]: value },
+        assistantKey, "update", { [field]: value }, before
+      );
       if (error) return NextResponse.json({ error: error.message }, { status: 400 });
-
-      await audit("assistants", assistantKey, "update", { [field]: value }, before);
       return NextResponse.json({ ok: true });
     }
 

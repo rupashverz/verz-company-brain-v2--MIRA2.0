@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { supabaseService } from "@/lib/supabase";
 import { requireAdminApi } from "@/lib/admin/guard";
-import { writeAuditLog } from "@/lib/audit";
+
 
 export const dynamic = "force-dynamic";
 
@@ -31,21 +31,7 @@ export async function POST(req: NextRequest) {
 
   const supabase = supabaseService();
   const actor = session.identity.employee;
-  const audit = (
-    entityId: string,
-    action: "create" | "update" | "delete",
-    after?: unknown,
-    before?: unknown
-  ) =>
-    writeAuditLog({
-      actorType: "employee",
-      actorId: actor?.id ?? session.email ?? "unknown-admin",
-      entityTable: "role_capabilities",
-      entityId,
-      action,
-      before,
-      after,
-    });
+  const actorIdentifier = actor?.id ?? session.email ?? "unknown-admin";
 
   switch (body.action) {
     case "toggle_capability": {
@@ -65,28 +51,15 @@ export async function POST(req: NextRequest) {
         );
       }
 
-      const { data: existing } = await supabase
-        .from("role_capabilities")
-        .select("role_key")
-        .eq("role_key", roleKey)
-        .eq("capability_key", capabilityKey)
-        .maybeSingle();
-
-      if (existing) {
-        const { error } = await supabase
-          .from("role_capabilities")
-          .delete()
-          .eq("role_key", roleKey)
-          .eq("capability_key", capabilityKey);
-        if (error) return NextResponse.json({ error: error.message }, { status: 400 });
-        await audit(roleKey, "delete", undefined, { capability_key: capabilityKey });
-      } else {
-        const { error } = await supabase
-          .from("role_capabilities")
-          .insert({ role_key: roleKey, capability_key: capabilityKey });
-        if (error) return NextResponse.json({ error: error.message }, { status: 400 });
-        await audit(roleKey, "create", { capability_key: capabilityKey });
-      }
+      // Delete-or-insert and its audit row as one transaction (0076).
+      const { error } = await supabase.rpc("admin_audited_toggle", {
+        p_table: "role_capabilities",
+        p_col_a: "role_key", p_val_a: roleKey,
+        p_col_b: "capability_key", p_val_b: capabilityKey,
+        p_actor_type: "employee", p_actor_id: actorIdentifier,
+        p_entity_table: "role_capabilities", p_entity_id: roleKey,
+      });
+      if (error) return NextResponse.json({ error: error.message }, { status: 400 });
       return NextResponse.json({ ok: true });
     }
 
@@ -99,13 +72,14 @@ export async function POST(req: NextRequest) {
           { status: 400 }
         );
       }
-      // Demote first. Only one role may be the default (partial unique index,
-      // migration 0029) and doing these the other way round is rejected
-      // outright — learned by writing migration 0033 the wrong way first.
-      await supabase.from("roles").update({ is_default: false }).eq("is_default", true);
-      const { error } = await supabase.from("roles").update({ is_default: true }).eq("key", roleKey);
+      // Demote-then-promote and the audit row, atomic (0076,
+      // admin_roles_set_default). Only one role may be the default (partial
+      // unique index, migration 0029), and the order is load-bearing —
+      // learned by writing migration 0033 the wrong way round first.
+      const { error } = await supabase.rpc("admin_roles_set_default", {
+        p_role_key: roleKey, p_actor_type: "employee", p_actor_id: actorIdentifier,
+      });
       if (error) return NextResponse.json({ error: error.message }, { status: 400 });
-      await audit(roleKey, "update", { is_default: true });
       return NextResponse.json({ ok: true });
     }
 
@@ -117,19 +91,19 @@ export async function POST(req: NextRequest) {
       const key = name.toLowerCase().replace(/[^a-z0-9]+/g, "_").replace(/^_|_$/g, "");
       if (!name || !key) return NextResponse.json({ error: "A name is required" }, { status: 400 });
 
-      const { error } = await supabase
-        .from("roles")
-        .insert({ key, name, description: body.description ?? null });
+      // The role, its mira role_assistants row (a role reaching no assistant
+      // can hold every capability and still do nothing, which is a confusing
+      // way to start) and the audit row, atomic (0076, admin_roles_create).
+      const { error } = await supabase.rpc("admin_roles_create", {
+        p_key: key, p_name: name, p_description: body.description ?? null,
+        p_actor_type: "employee", p_actor_id: actorIdentifier,
+      });
       if (error) {
         if (error.code === "23505") {
           return NextResponse.json({ error: `A role called "${name}" already exists.` }, { status: 409 });
         }
         return NextResponse.json({ error: error.message }, { status: 400 });
       }
-      // A role that reaches no assistant can hold every capability and still
-      // do nothing, which is a confusing way to start.
-      await supabase.from("role_assistants").insert({ role_key: key, assistant_key: "mira" });
-      await audit(key, "create", { name });
       return NextResponse.json({ ok: true });
     }
 
@@ -144,12 +118,15 @@ export async function POST(req: NextRequest) {
       // people can edit is how you get orphaned rows — the display name is the
       // part anyone actually reads.
       const { data: before } = await supabase.from("roles").select("name").eq("key", roleKey).maybeSingle();
-      const { error } = await supabase
-        .from("roles")
-        .update({ name, description: body.description ?? undefined })
-        .eq("key", roleKey);
+      const patch: Record<string, unknown> = { name };
+      if (body.description !== undefined) patch.description = body.description;
+      const { error } = await supabase.rpc("admin_audited_write", {
+        p_action: "update", p_table: "roles", p_where: { key: roleKey }, p_set: patch,
+        p_actor_type: "employee", p_actor_id: actorIdentifier,
+        p_entity_table: "roles", p_entity_id: roleKey, p_audit_action: "update",
+        p_before: before, p_after: { name },
+      });
       if (error) return NextResponse.json({ error: error.message }, { status: 400 });
-      await audit(roleKey, "update", { name }, before);
       return NextResponse.json({ ok: true });
     }
 
@@ -193,9 +170,12 @@ export async function POST(req: NextRequest) {
         );
       }
 
-      const { error } = await supabase.from("roles").delete().eq("key", roleKey);
+      const { error } = await supabase.rpc("admin_audited_write", {
+        p_action: "delete", p_table: "roles", p_where: { key: roleKey }, p_set: {},
+        p_actor_type: "employee", p_actor_id: actorIdentifier,
+        p_entity_table: "roles", p_entity_id: roleKey, p_audit_action: "delete", p_before: role,
+      });
       if (error) return NextResponse.json({ error: error.message }, { status: 400 });
-      await audit(roleKey, "delete", undefined, role);
       return NextResponse.json({ ok: true });
     }
 
