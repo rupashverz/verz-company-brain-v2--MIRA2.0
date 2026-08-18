@@ -1,3 +1,4 @@
+import { isVerzOwnDomain } from "@/lib/verz-domains";
 import { supabaseService } from "@/lib/supabase";
 // The SQL function's JS twin, already proven to agree with it on all 3,599
 // real rows by scripts/check-domain-parity.mjs. Reused rather than
@@ -119,14 +120,29 @@ export async function matchClientIds(rawNeedle: string, limit = 500): Promise<st
     // sreenarayanamission.org, so the one thing somebody would naturally type
     // was the one thing that found nothing. Anchored to `@` so it is a suffix
     // match rather than a substring, which is what keeps it precise.
-    parts.push(
-      supabase
-        .from("contacts")
-        .select("client_id")
-        .ilike("email", `%@${domain}`)
-        .limit(limit)
-        .then((r) => (r.data ?? []).map((x) => x.client_id as string))
-    );
+    //
+    // …EXCEPT FOR VERZ'S OWN DOMAINS. Searching `verzdesign.com` returned 14
+    // clients, 10 of them unrelated, because Verz staff are recorded as the
+    // contact on client records: hou@verzdesign.com is a contact on six
+    // different clients, henry@ on four. The mail-domain inference is "people
+    // at this address work for this company", which is true of a client's own
+    // domain and never true of ours. Same rule as INFRA_DOMAINS in the
+    // Freshdesk sync, which was already excluding Verz's monitoring service and
+    // registrar for exactly this reason.
+    //
+    // The WEBSITE path above is untouched, so `verzdesign.com` still finds VERZ
+    // DESIGN PTE LTD — through the domain it actually owns, which is the honest
+    // route.
+    if (!isVerzOwnDomain(domain)) {
+      parts.push(
+        supabase
+          .from("contacts")
+          .select("client_id")
+          .ilike("email", `%@${domain}`)
+          .limit(limit)
+          .then((r) => (r.data ?? []).map((x) => x.client_id as string))
+      );
+    }
   }
 
   // A whole address pasted in, which is how somebody arrives from an email

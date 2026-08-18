@@ -66,33 +66,73 @@ const supabase = createClient(env.NEXT_PUBLIC_SUPABASE_URL, env.SUPABASE_SERVICE
 });
 
 const FINAL_NAME = "VERZ DESIGN PTE LTD";
-const SURVIVOR = "5b696332-d8dc-4aa2-98aa-91fa4dc8d58b"; // Verz Consulting Pte Ltd — 683 tickets
-const VICTIMS = [
-  "be20dbf9-f795-4af0-87fc-e53e2d382571", // Verz Design
-  "356ac1ab-fa8b-4c40-93f9-f9c236c604fd", // seo.verzdesign.com
-  "6e1b405a-0e08-4c68-a7ec-8f7359e075ad", // demo.verzdesign.com
-  "c56e3bd7-753b-4a99-a2f7-0e04f4ae2af6", // DO NOT RENEW IN APR 2025 AS PER SIR HENRY — sg.verzdesign.com
-  "63126f97-1454-4200-aa79-389cdd545726", // Gautam — digital.verzdesign.com
-  "cb007ed9-864a-4d15-8720-32568396be0a", // sg5.verzdesign.com
+
+/**
+ * BY NAME, NOT BY ID, SO THIS IS RE-RUNNABLE.
+ *
+ * The first version hardcoded uuids and refused if any had gone — which made it
+ * a single-use script, and the second batch (2026-08-19, below) would have
+ * needed a copy of the whole file. A copy is how two scripts that merge Verz
+ * come to disagree about what Verz is.
+ *
+ * Names are safe as the key HERE specifically, where they would not be in a
+ * general merge tool: these are Verz's own records, named by the person who
+ * owns them, and each is confirmed to resolve to exactly one row before
+ * anything moves. Anything already merged simply is not found, and is skipped.
+ */
+const SURVIVOR_NAMES = ["VERZ DESIGN PTE LTD", "Verz Consulting Pte Ltd"];
+const VICTIM_NAMES = [
+  // Batch 1 — 2026-08-19, "merge the below into one client named VERZ DESIGN Pte Ltd"
+  "Verz Design",
+  "seo.verzdesign.com",
+  "demo.verzdesign.com",
+  "DO NOT RENEW IN APR 2025 AS PER SIR HENRY", // sg.verzdesign.com
+  "Gautam", // digital.verzdesign.com
+  "sg5.verzdesign.com",
+  // Batch 2 — same day, after the search fix showed what else was Verz's own:
+  // "those highlighted/marked in red can be merged with Verz Design"
+  "VERZ DESIGN PTE LTD (INTERNAL USE)",
+  "Verz", // m2.verztest.com
+  "Test1", // test.com
 ];
 
-// IDS ARE VERIFIED AGAINST THE NAMES BEFORE ANYTHING MOVES. A hardcoded uuid
-// that has since been merged away by another script would otherwise silently
-// point at nothing, or worse, at a row that was recreated in its place.
 const { data: rows, error } = await supabase
   .from("clients")
   .select("id, name, parent_account_id")
-  .in("id", [SURVIVOR, ...VICTIMS]);
+  .in("name", [...SURVIVOR_NAMES, ...VICTIM_NAMES]);
 if (error) throw new Error(error.message);
 
-const byId = new Map((rows ?? []).map((c) => [c.id, c]));
-const missing = [SURVIVOR, ...VICTIMS].filter((id) => !byId.has(id));
-if (missing.length) {
-  throw new Error(`refusing to run: ${missing.length} of the 7 ids no longer exist (${missing.join(", ")}). Re-derive them before merging.`);
+const byName = new Map();
+for (const c of rows ?? []) {
+  if (!byName.has(c.name)) byName.set(c.name, []);
+  byName.get(c.name).push(c);
+}
+// An AMBIGUOUS name is refused, never guessed at. Two rows called "Verz" would
+// mean picking one on row order, which is the whole class of mistake this repo
+// has paid for.
+const ambiguous = [...byName.entries()].filter(([, v]) => v.length > 1);
+if (ambiguous.length) {
+  throw new Error(
+    `refusing to run: ${ambiguous.map(([n, v]) => `"${n}" matches ${v.length} clients`).join("; ")}. Resolve by hand.`
+  );
 }
 
-console.log(`survivor: ${byId.get(SURVIVOR).name}  ->  will be renamed "${FINAL_NAME}"`);
-for (const id of VICTIMS) console.log(`  merging: ${byId.get(id).name}`);
+const survivorName = SURVIVOR_NAMES.find((n) => byName.has(n));
+if (!survivorName) throw new Error(`refusing to run: no survivor found among ${SURVIVOR_NAMES.join(", ")}`);
+const SURVIVOR = byName.get(survivorName)[0].id;
+
+const victims = VICTIM_NAMES.filter((n) => byName.has(n)).map((n) => byName.get(n)[0]);
+const alreadyDone = VICTIM_NAMES.filter((n) => !byName.has(n));
+
+console.log(`survivor: ${survivorName}  ->  will be named "${FINAL_NAME}"`);
+for (const v of victims) console.log(`  merging: ${v.name}`);
+if (alreadyDone.length) console.log(`  already merged in an earlier run: ${alreadyDone.join(", ")}`);
+if (!victims.length) {
+  console.log("\nNothing left to merge.");
+  process.exit(0);
+}
+const byId = new Map((rows ?? []).map((c) => [c.id, c]));
+const VICTIMS = victims.map((v) => v.id);
 
 if (!APPLY) {
   console.log("\nDry run — nothing written. Re-run with --apply.");
@@ -121,7 +161,7 @@ if (renameError) throw new Error(`renaming survivor: ${renameError.message}`);
 // sync finds no client of that name and creates one, which is the merge undoing
 // itself in the one way applyClientMerge cannot cover: it records the victims'
 // names, not the survivor's.
-const survivorAlias = cleanName(byId.get(SURVIVOR).name).toLowerCase();
+const survivorAlias = cleanName(survivorName).toLowerCase();
 const { data: existingAlias } = await supabase
   .from("client_aliases")
   .select("client_id")

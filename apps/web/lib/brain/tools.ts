@@ -4,6 +4,7 @@ import { getClient360 } from "@/lib/brain/client360";
 import { getWebsite360, findWebsitesByDomain } from "@/lib/brain/website360";
 import { checkSite, compareWithRecord } from "@/lib/brain/live-check";
 import { redactMoney } from "@/lib/brain/redact";
+import { isVerzOwnDomain } from "@/lib/verz-domains";
 
 /**
  * The reasoner's tool set. Kept intentionally small — search_clients +
@@ -247,6 +248,22 @@ export async function executeBrainTool(
       const emailMatch = rawQuery.match(/^[^\s@]+@([^\s@]+\.[^\s@]+)$/);
       const emailDomain = emailMatch ? emailMatch[1].toLowerCase() : null;
 
+      /**
+       * VERZ'S OWN DOMAIN IS NEVER EVIDENCE OF WHICH CLIENT THIS IS.
+       *
+       * The mail-domain branches below read "people at this address work for
+       * this company", which holds for a client's own domain and never for
+       * ours: Verz staff are recorded as the contact on client records, so
+       * hou@verzdesign.com sits on six unrelated clients and henry@ on four.
+       * Searching verzdesign.com returned 14 clients, 10 of them nothing to do
+       * with Verz. Same rule the Freshdesk sync already applies via
+       * INFRA_DOMAINS, and for the same reason.
+       *
+       * The WEBSITE branch is untouched — verzdesign.com is genuinely a Verz
+       * website, so Verz's own record is still found through the domain it owns.
+       */
+      const mailDomainIsOurs = isVerzOwnDomain(bareDomain) || isVerzOwnDomain(emailDomain);
+
       // A COMPANY NAME IS OFTEN ITS DOMAIN WITH THE SPACES TAKEN OUT.
       //
       // Found by reading a trace, not by reasoning: someone asked about "Sree
@@ -403,7 +420,7 @@ export async function executeBrainTool(
         );
       }
 
-      if (bareDomain) {
+      if (bareDomain && !mailDomainIsOurs) {
         queries.push(
           runMatch(
             supabase
@@ -459,7 +476,7 @@ export async function executeBrainTool(
         );
       }
 
-      if (emailDomain) {
+      if (emailDomain && !mailDomainIsOurs) {
         // One query covers both a direct email lookup and "client
         // colleagues" — anyone else at the same @company-domain — since
         // staff commonly search by a colleague's address rather than the
