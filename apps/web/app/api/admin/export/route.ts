@@ -3,6 +3,7 @@ import { supabaseService } from "@/lib/supabase";
 import { requireAdminApi, actorId } from "@/lib/admin/guard";
 import { writeAuditLog } from "@/lib/audit";
 import { sendMessage } from "@/lib/integrations/lark";
+import { renderTemplate } from "@/lib/templates";
 
 export const dynamic = "force-dynamic";
 // A full table can be 30,000 rows. Paging through it and serialising takes
@@ -164,19 +165,22 @@ export async function GET(req: NextRequest) {
   const alertTarget = process.env.LARK_ALERT_OPEN_ID;
   if (alertTarget) {
     try {
-      await sendMessage(
-        alertTarget,
-        "**Client data exported.** " +
-          (session.email ?? actor) +
-          " took " +
-          rows.length.toLocaleString() +
-          " rows from " +
-          table +
-          " as " +
-          format.toUpperCase() +
-          ". If that was not you, end the session that did it.",
-        "open_id"
-      );
+      // Rendered from the template rather than a string literal here, so the
+      // wording is editable without a deploy (0063). A missing template
+      // means no alert rather than a made-up one: silently inventing wording
+      // because a row was renamed is worse than sending nothing and logging
+      // it, and the throttle and the audit row still applied either way.
+      const message = await renderTemplate("export_alert", {
+        who: session.email ?? actor,
+        rows: rows.length.toLocaleString(),
+        table,
+        format: format.toUpperCase(),
+      });
+      if (message?.enabled) {
+        await sendMessage(alertTarget, message.body, "open_id");
+      } else {
+        console.error("[export] no enabled export_alert template; nothing announced");
+      }
     } catch (err) {
       console.error("[export] alert failed, export still served", err);
     }
