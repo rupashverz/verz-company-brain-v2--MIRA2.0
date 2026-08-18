@@ -256,8 +256,25 @@ export function AppShell({
           </div>
         </nav>
 
+        {/*
+          FULL WIDTH, LEFT ALIGNED TO THE NAV. This was `mx-auto max-w-6xl`,
+          which centres the page inside the main area, and on a wide screen
+          that puts a band of empty space between the sidebar and the content.
+          That is what Rupash saw and called a spacing problem.
+
+          Measured at 1920: the nav ended at 256px, the content began at 505px,
+          and 263px more went spare on the right. The console was using 69% of
+          the width available to it, on screens where a data table wants every
+          pixel it can get.
+
+          A max-width belongs on PROSE, where a long line is genuinely harder
+          to read, and those blocks carry their own `max-w-3xl`. It does not
+          belong on a table of 126 people with seven columns. The cap here is
+          generous rather than absent so an ultrawide monitor does not stretch
+          a single row across 3000px.
+        */}
         <main className="min-w-0 flex-1 px-4 py-6 lg:px-8 lg:py-8">
-          <div className="mx-auto max-w-6xl">{children}</div>
+          <div className="max-w-[1600px]">{children}</div>
         </main>
       </div>
     </div>
