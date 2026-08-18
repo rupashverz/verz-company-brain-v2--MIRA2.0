@@ -145,12 +145,31 @@ async function main() {
   // that leaked. PostgREST returns an error rather than a partial result on a
   // bad column name, and an unchecked error reads as "no rows", so it is
   // checked (CLAUDE.md, four bugs in one day).
+  /**
+   * THE LINE MUST BE LIVE, AND THE PICK MUST BE DETERMINISTIC.
+   *
+   * This asked for any priced domain/hosting line and took the first row of an
+   * UNORDERED query. Both halves went wrong once 0067 landed: a line deleted at
+   * source is routed to `service_lines_removed_from_lark`, NOT into the
+   * `domains`/`hosting` buckets this eval is about, so picking one gives a
+   * client with no priced bucket line and the CP8 pre-condition correctly
+   * refuses. 43 of the 200 rows sampled are deleted, so it failed about one run
+   * in five — and being unordered, it failed on a DIFFERENT client each time,
+   * which reads as a random flake rather than a fixable bug.
+   *
+   * The pre-condition did its job: it refused to let the redaction check below
+   * pass vacuously against a client with nothing to strip. That is the whole
+   * point of CP8 and it is why this surfaced as a failure rather than as a
+   * silent green tick.
+   */
   const { data: priced, error: pricedError } = await supabase
     .from("service_lines")
     .select("client_id, line_type, price")
     .in("line_type", ["domain", "hosting"])
     .not("price", "is", null)
     .not("client_id", "is", null)
+    .is("source_deleted_at", null)
+    .order("client_id", { ascending: true })
     .limit(200);
 
   if (pricedError) throw new Error("service_lines lookup failed: " + pricedError.message);
