@@ -10,6 +10,7 @@ import { Panel, Callout } from "@/components/ui/panel";
 import { Input } from "@/components/ui/table";
 import { useToast } from "@/components/ui/toast";
 import { useConfirm } from "@/components/ui/confirm";
+import { whenDate } from "@/lib/ui";
 
 interface Factor {
   id: string;
@@ -77,7 +78,7 @@ export function MfaSetup({ email }: { email: string | null }) {
     try {
       const { data, error } = await client().auth.mfa.enroll({
         factorType: "totp",
-        friendlyName: `Company Brain (${new Date().toISOString().slice(0, 10)})`,
+        friendlyName: `Company Brain (${whenDate(new Date().toISOString())})`,
       });
       if (error) throw new Error(error.message);
       setEnrolling({
@@ -240,7 +241,7 @@ export function MfaSetup({ email }: { email: string | null }) {
               <ShieldCheck className="size-4 text-success" />
               <span>{f.friendly_name ?? "Authenticator app"}</span>
               <span className="text-xs text-muted-foreground">
-                added {f.created_at?.slice(0, 10)}
+                added {whenDate(f.created_at)}
               </span>
               <Button
                 size="sm"

@@ -7,6 +7,7 @@ import { Badge } from "@/components/ui/badge";
 import { Triage } from "./triage";
 import { TableWrap, Table, THead, TBody, TR, TH, TD } from "@/components/ui/table";
 import { supabaseService } from "@/lib/supabase";
+import { when } from "@/lib/ui";
 import { requireAdmin } from "@/lib/admin/guard";
 
 export const dynamic = "force-dynamic";
@@ -149,7 +150,7 @@ export default async function QualityPage() {
               {rated.map((r) => (
                 <TR key={r.id}>
                   <TD className="whitespace-nowrap text-xs text-muted-foreground tabular">
-                    {r.created_at.slice(0, 16).replace("T", " ")}
+                    {when(r.created_at)}
                   </TD>
                   <TD className="whitespace-nowrap">
                     {/* The verdict carries an icon and a word. It used to be
@@ -224,7 +225,7 @@ export default async function QualityPage() {
               return (
                 <TR key={`${e.conversation_id}-${i}`}>
                   <TD className="whitespace-nowrap text-xs text-muted-foreground tabular">
-                    {e.created_at.slice(0, 16).replace("T", " ")}
+                    {when(e.created_at)}
                   </TD>
                   <TD className="font-mono text-xs text-danger">{query}</TD>
                   <TD>

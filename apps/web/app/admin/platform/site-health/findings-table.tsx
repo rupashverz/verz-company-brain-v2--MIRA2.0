@@ -8,7 +8,7 @@ import { Badge } from "@/components/ui/badge";
 import { TableWrap, Table, THead, TBody, TR, TH, TD } from "@/components/ui/table";
 import { useToast } from "@/components/ui/toast";
 import { useConfirm } from "@/components/ui/confirm";
-import { when } from "@/lib/ui";
+import { when, whenDate } from "@/lib/ui";
 import { Acknowledge } from "./acknowledge";
 
 export const LABELS: Record<string, { text: string; tone: "danger" | "warning" }> = {
@@ -192,7 +192,7 @@ export function FindingsTable({ findings }: { findings: Finding[] }) {
                     {s.reachable ? `HTTP ${s.http_status}` : "no response"}
                     {s.cert_valid_to && (
                       <div className="text-muted-foreground/70">
-                        cert to {s.cert_valid_to}
+                        cert to {whenDate(s.cert_valid_to)}
                         {s.cert_days_remaining != null && ` (${s.cert_days_remaining}d)`}
                       </div>
                     )}
@@ -200,7 +200,7 @@ export function FindingsTable({ findings }: { findings: Finding[] }) {
                   <TD className="text-xs text-muted-foreground">
                     {s.recorded_status ?? "—"}
                     {s.recorded_expiry && (
-                      <div className="text-muted-foreground/70">to {s.recorded_expiry}</div>
+                      <div className="text-muted-foreground/70">to {whenDate(s.recorded_expiry)}</div>
                     )}
                   </TD>
                   <TD className="whitespace-nowrap text-xs text-muted-foreground tabular">

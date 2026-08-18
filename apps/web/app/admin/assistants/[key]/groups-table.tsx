@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { EmptyState } from "@/components/ui/section";
 import { TableWrap, Table, THead, TBody, TR, TH, TD } from "@/components/ui/table";
+import { whenDate } from "@/lib/ui";
 
 interface Chat {
   chat_id: string;
@@ -113,13 +114,13 @@ export function GroupsTable({
                       {c.added_by_open_id ? "not in the directory" : "—"}
                     </span>
                   )}
-                  <div className="text-[11px] text-muted-foreground/70">{c.added_at.slice(0, 10)}</div>
+                  <div className="text-[11px] text-muted-foreground/70">{whenDate(c.added_at)}</div>
                 </TD>
                 <TD className="text-muted-foreground">
                   <span className="tabular">{c.message_count}</span>
                   {c.last_message_at && (
                     <div className="text-[11px] text-muted-foreground/70">
-                      last {c.last_message_at.slice(0, 10)}
+                      last {whenDate(c.last_message_at)}
                     </div>
                   )}
                 </TD>

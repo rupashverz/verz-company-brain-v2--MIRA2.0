@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Panel, Callout } from "@/components/ui/panel";
 import { TableWrap, Table, THead, TBody, TR, TH, TD } from "@/components/ui/table";
+import { when, whenDate } from "@/lib/ui";
 
 interface Tool {
   tool_name: string;
@@ -291,7 +292,7 @@ export function ConfigEditor({
                 {versions.map((v) => (
                   <TR key={v.id}>
                     <TD className="whitespace-nowrap text-xs text-muted-foreground tabular">
-                      {v.changed_at.slice(0, 16).replace("T", " ")}
+                      {when(v.changed_at)}
                       {v.is_live && (
                         // Neutral, not brand. Measured in light mode: the brand
                         // badge is the Verz orange on its own muted tint, which
@@ -375,13 +376,13 @@ export function ConfigEditor({
               {liveVersion.eval_status === "passed" && (
                 <>
                   passed {liveVersion.eval_score}/{liveVersion.eval_total} on{" "}
-                  {liveVersion.eval_ran_at?.slice(0, 16).replace("T", " ")}.
+                  {when(liveVersion.eval_ran_at)}.
                 </>
               )}
               {liveVersion.eval_status === "failed" && (
                 <>
                   FAILED {liveVersion.eval_score}/{liveVersion.eval_total} on{" "}
-                  {liveVersion.eval_ran_at?.slice(0, 16).replace("T", " ")}. It is answering questions
+                  {when(liveVersion.eval_ran_at)}. It is answering questions
                   right now.
                 </>
               )}
@@ -397,7 +398,7 @@ export function ConfigEditor({
                   onClick={() => send({ action: "revert_prompt", versionId: lastGood.id }, "prompt")}
                 >
                   <Undo2 className="size-3.5" /> Put back the version that passed (
-                  {lastGood.changed_at.slice(0, 10)})
+                  {whenDate(lastGood.changed_at)})
                 </Button>
               )}
             </span>

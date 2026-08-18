@@ -5,6 +5,7 @@ import { AuditFilters } from "./audit-filters";
 import { requireAdmin } from "@/lib/admin/guard";
 import { PageHeader } from "@/components/ui/section";
 import { TableWrap, Table, THead, TBody, TR, TH, TD } from "@/components/ui/table";
+import { when } from "@/lib/ui";
 
 export const dynamic = "force-dynamic";
 
@@ -124,7 +125,7 @@ export default async function AuditPage({
             {(rows ?? []).map((r) => (
               <TR key={r.id}>
                 <TD className="whitespace-nowrap text-xs text-muted-foreground tabular">
-                  {r.created_at.slice(0, 19).replace("T", " ")}
+                  {when(r.created_at, { seconds: true })}
                 </TD>
                 <TD className="text-xs">
                   {nameById[r.actor_id] ?? r.actor_id}

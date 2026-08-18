@@ -8,7 +8,7 @@ import { Panel } from "@/components/ui/panel";
 import { Stat, StatRow } from "@/components/ui/stat";
 import { Badge } from "@/components/ui/badge";
 import { TableWrap, Table, THead, TBody, TR, TH, TD } from "@/components/ui/table";
-import { cn, when } from "@/lib/ui";
+import { cn, when, whenDate } from "@/lib/ui";
 
 export const dynamic = "force-dynamic";
 
@@ -146,7 +146,7 @@ export default async function PersonDetailPage({ params }: { params: { id: strin
         <Stat
           value={person.question_count ?? 0}
           label="questions asked"
-          note={person.last_seen_at ? `last seen ${person.last_seen_at.slice(0, 10)}` : "never used MIRA"}
+          note={person.last_seen_at ? `last seen ${whenDate(person.last_seen_at)}` : "never used MIRA"}
         />
         <Stat value={resolved.filter((c) => c.on).length} secondary={`/ ${resolved.length}`} label="capabilities" />
         <Stat

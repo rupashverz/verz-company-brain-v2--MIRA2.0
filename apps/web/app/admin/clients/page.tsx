@@ -9,6 +9,7 @@ import { PageHeader } from "@/components/ui/section";
 import { Panel } from "@/components/ui/panel";
 import { Badge } from "@/components/ui/badge";
 import { TableWrap, Table, THead, TBody, TR, TH, TD } from "@/components/ui/table";
+import { whenDate } from "@/lib/ui";
 
 export const dynamic = "force-dynamic";
 
@@ -333,7 +334,7 @@ function ClientsShell({
                       ) : null}
                     </TD>
                     <TD className="whitespace-nowrap text-xs text-muted-foreground tabular">
-                      {c.created_at?.slice(0, 10) ?? "—"}
+                      {whenDate(c.created_at)}
                     </TD>
                     <TD>
                       <Link

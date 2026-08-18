@@ -3,6 +3,7 @@ import { ModelsTable } from "./models-table";
 import { requireAdmin } from "@/lib/admin/guard";
 import { PageHeader, SectionHeader, EmptyState } from "@/components/ui/section";
 import { TableWrap, Table, THead, TBody, TR, TH, TD } from "@/components/ui/table";
+import { whenDate } from "@/lib/ui";
 
 export const dynamic = "force-dynamic";
 
@@ -190,7 +191,7 @@ export default async function ModelsPage() {
                       ) : null}
                     </TD>
                     <TD className="text-muted-foreground tabular">
-                      {b.last_run_at ? String(b.last_run_at).slice(0, 10) : "—"}
+                      {whenDate(b.last_run_at)}
                     </TD>
                   </TR>
                 );

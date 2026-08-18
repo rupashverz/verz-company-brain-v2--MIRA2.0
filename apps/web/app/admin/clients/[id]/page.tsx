@@ -10,6 +10,7 @@ import { Panel, Callout } from "@/components/ui/panel";
 import { Stat, StatRow } from "@/components/ui/stat";
 import { Badge } from "@/components/ui/badge";
 import { TableWrap, Table, THead, TBody, TR, TH, TD } from "@/components/ui/table";
+import { whenDate } from "@/lib/ui";
 
 export const dynamic = "force-dynamic";
 
@@ -120,7 +121,7 @@ export default async function ClientDetailPage({ params }: { params: { id: strin
         />
         <Stat value={summary?.services_with_verz?.active_renewal_lines ?? 0} label="live renewal lines" />
         <Stat
-          value={summary?.services_with_verz?.next_expiry?.slice(0, 10) ?? "—"}
+          value={whenDate(summary?.services_with_verz?.next_expiry)}
           label="next expiry"
           tone={summary?.services_with_verz?.next_expiry ? "warning" : "neutral"}
         />
@@ -155,7 +156,7 @@ export default async function ClientDetailPage({ params }: { params: { id: strin
                   <TD className="font-medium">{p.plan_type ?? "—"}</TD>
                   <TD className="text-xs text-muted-foreground">{p.project_name ?? "—"}</TD>
                   <TD className="whitespace-nowrap text-xs text-muted-foreground tabular">
-                    {p.start_date?.slice(0, 10) ?? "?"} → {p.end_date?.slice(0, 10) ?? "?"}
+                    {p.start_date ? whenDate(p.start_date) : "?"} → {p.end_date ? whenDate(p.end_date) : "?"}
                   </TD>
                   <TD>
                     <Badge
@@ -224,7 +225,7 @@ export default async function ClientDetailPage({ params }: { params: { id: strin
                   </TD>
                   <TD className="text-xs">{l.description ?? "—"}</TD>
                   <TD className="text-xs text-muted-foreground">{l.provider ?? "—"}</TD>
-                  <TD className="whitespace-nowrap text-xs tabular">{l.expires_at?.slice(0, 10) ?? "—"}</TD>
+                  <TD className="whitespace-nowrap text-xs tabular">{whenDate(l.expires_at)}</TD>
                   <TD className="text-xs text-muted-foreground">{l.status ?? "—"}</TD>
                 </TR>
               ))}
@@ -274,7 +275,7 @@ export default async function ClientDetailPage({ params }: { params: { id: strin
               {tickets.map((t, i) => (
                 <TR key={i}>
                   <TD className="whitespace-nowrap text-xs text-muted-foreground tabular">
-                    {t.created_at?.slice(0, 10) ?? "—"}
+                    {whenDate(t.created_at)}
                   </TD>
                   <TD className="text-xs">{t.subject ?? "—"}</TD>
                   <TD className="text-xs text-muted-foreground">{t.status ?? "—"}</TD>

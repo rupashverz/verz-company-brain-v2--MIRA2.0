@@ -10,6 +10,7 @@ import { Badge } from "@/components/ui/badge";
 import { Stat } from "@/components/ui/stat";
 import { TableWrap, Table, THead, TBody, TR, TH, TD } from "@/components/ui/table";
 import { EmptyState } from "@/components/ui/section";
+import { whenDate } from "@/lib/ui";
 
 export const dynamic = "force-dynamic";
 
@@ -86,7 +87,7 @@ export default async function WebsitePage({ params }: { params: { id: string } }
         <Callout tone="danger">
           This site failed its last check ({site.live_problem.verdict}
           {site.live_problem.http_status ? `, HTTP ${site.live_problem.http_status}` : ""}
-          {site.live_problem.last_checked_at ? `, ${String(site.live_problem.last_checked_at).slice(0, 10)}` : ""}).
+          {site.live_problem.last_checked_at ? `, ${whenDate(site.live_problem.last_checked_at)}` : ""}).
         </Callout>
       ) : null}
 
@@ -209,7 +210,7 @@ export default async function WebsitePage({ params }: { params: { id: string } }
                   <TR key={p.id}>
                     <TD>{p.plan_type ?? "—"}</TD>
                     <TD className="text-muted-foreground">
-                      {p.start_date ?? "?"} → {p.end_date ?? "?"}
+                      {p.start_date ? whenDate(p.start_date) : "?"} → {p.end_date ? whenDate(p.end_date) : "?"}
                     </TD>
                     <TD>
                       {p.bal_man_hours ?? "—"}
@@ -253,7 +254,7 @@ export default async function WebsitePage({ params }: { params: { id: string } }
                         {t.status ?? "—"}
                       </Badge>
                     </TD>
-                    <TD className="text-muted-foreground">{String(t.created_at ?? "").slice(0, 10)}</TD>
+                    <TD className="text-muted-foreground">{whenDate(t.created_at)}</TD>
                   </TR>
                 ))}
               </TBody>
@@ -284,7 +285,7 @@ export default async function WebsitePage({ params }: { params: { id: string } }
                     <TD className="capitalize">{l.line_type}</TD>
                     <TD className="max-w-md truncate text-muted-foreground">{l.description}</TD>
                     <TD className="text-muted-foreground">{l.expires_at ?? "—"}</TD>
-                    <TD className="text-muted-foreground">{String(l.source_deleted_at ?? "").slice(0, 10)}</TD>
+                    <TD className="text-muted-foreground">{whenDate(l.source_deleted_at)}</TD>
                   </TR>
                 ))}
               </TBody>

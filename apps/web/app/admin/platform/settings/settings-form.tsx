@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import { useToast } from "@/components/ui/toast";
 import { useConfirm } from "@/components/ui/confirm";
 import { AlertTriangle, ShieldAlert, RotateCcw } from "lucide-react";
-import { cn } from "@/lib/ui";
+import { cn, whenDate } from "@/lib/ui";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Panel, Callout } from "@/components/ui/panel";
@@ -208,7 +208,7 @@ export function SettingsForm({ settings }: { settings: SettingRow[] }) {
                         </Badge>
                         {row.updated_by_name && (
                           <span className="ml-1">
-                            · last changed by {row.updated_by_name} on {row.updated_at.slice(0, 10)}
+                            · last changed by {row.updated_by_name} on {whenDate(row.updated_at)}
                           </span>
                         )}
                       </div>

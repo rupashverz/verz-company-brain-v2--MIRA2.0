@@ -7,6 +7,7 @@ import { PageHeader } from "@/components/ui/section";
 import { Panel } from "@/components/ui/panel";
 import { Badge } from "@/components/ui/badge";
 import { Stat } from "@/components/ui/stat";
+import { whenDate } from "@/lib/ui";
 import { TableWrap, Table, THead, TBody, TR, TH, TD } from "@/components/ui/table";
 
 export const dynamic = "force-dynamic";
@@ -252,7 +253,7 @@ export default async function WebsitesPage({
                           <span className={days !== null && days <= 30 ? "font-medium text-warning" : "text-muted-foreground"}>
                             {days === 0 ? "today" : days === 1 ? "1 day" : `${days} days`}
                           </span>
-                          <span className="ml-1.5 text-xs text-muted-foreground">{r.next_expiry}</span>
+                          <span className="ml-1.5 text-xs text-muted-foreground">{whenDate(r.next_expiry)}</span>
                         </span>
                       ) : (
                         <span className="text-muted-foreground">

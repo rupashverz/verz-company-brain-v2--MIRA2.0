@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { CheckCircle2, AlertTriangle } from "lucide-react";
-import { cn } from "@/lib/ui";
+import { cn, when, whenDate } from "@/lib/ui";
 import { PageHeader, SectionHeader } from "@/components/ui/section";
 import { Stat, StatRow } from "@/components/ui/stat";
 import { Badge } from "@/components/ui/badge";
@@ -227,7 +227,7 @@ export default async function AssistantPage({ params }: { params: { key: string 
           <span>
             <strong>The live prompt</strong>{" "}
             {livePrompt.eval_status === "passed"
-              ? `passed ${livePrompt.eval_score}/${livePrompt.eval_total} on ${livePrompt.eval_ran_at?.slice(0, 10)}.`
+              ? `passed ${livePrompt.eval_score}/${livePrompt.eval_total} on ${whenDate(livePrompt.eval_ran_at)}.`
               : livePrompt.eval_status === "failed"
                 ? `failed ${livePrompt.eval_score}/${livePrompt.eval_total} and is answering questions right now.`
                 : "has never been tested, and is answering questions right now."}
@@ -335,7 +335,7 @@ export default async function AssistantPage({ params }: { params: { key: string 
                 <TD className="font-medium">{c?.name ?? s.connection_key}</TD>
                 <TD className="text-muted-foreground">{c?.schedule ?? "manual"}</TD>
                 <TD className="text-xs text-muted-foreground">
-                  {c?.last_run_at ? `last ran ${c.last_run_at.slice(0, 16).replace("T", " ")}` : "never run"}
+                  {c?.last_run_at ? `last ran ${when(c.last_run_at)}` : "never run"}
                 </TD>
                 <TD>
                   {c?.last_run_status ? (

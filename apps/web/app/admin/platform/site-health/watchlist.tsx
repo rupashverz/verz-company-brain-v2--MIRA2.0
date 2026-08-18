@@ -11,7 +11,7 @@ import { TableWrap, Table, THead, TBody, TR, TH, TD } from "@/components/ui/tabl
 import { EmptyState } from "@/components/ui/section";
 import { useToast } from "@/components/ui/toast";
 import { useConfirm } from "@/components/ui/confirm";
-import { when } from "@/lib/ui";
+import { when, whenDate } from "@/lib/ui";
 
 export interface WatchedSite {
   domain: string;
@@ -198,7 +198,7 @@ export function Watchlist({ sites }: { sites: WatchedSite[] }) {
               "Certificate",
               result.cert_valid_to ? (result.cert_days_remaining as number) >= 0 : null,
               result.cert_valid_to
-                ? `to ${result.cert_valid_to} (${result.cert_days_remaining}d, ${result.cert_issuer ?? "unknown issuer"})`
+                ? `to ${whenDate(result.cert_valid_to as string)} (${result.cert_days_remaining}d, ${result.cert_issuer ?? "unknown issuer"})`
                 : "no certificate read"
             )}
             {layer(

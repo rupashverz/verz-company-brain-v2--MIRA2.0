@@ -8,6 +8,7 @@ import { Badge } from "@/components/ui/badge";
 import { Panel, Callout } from "@/components/ui/panel";
 import { useToast } from "@/components/ui/toast";
 import { fillTemplate } from "@/lib/templates";
+import { whenDate } from "@/lib/ui";
 
 export interface TemplateRow {
   key: string;
@@ -47,7 +48,7 @@ export function TemplatesEditor({ templates }: { templates: TemplateRow[] }) {
       t.variables.map((v) => [
         v,
         v === "date"
-          ? new Date().toISOString().slice(0, 10)
+          ? whenDate(new Date().toISOString())
           : v === "cost"
             ? "$4.79"
             : v === "who"
@@ -140,7 +141,7 @@ export function TemplatesEditor({ templates }: { templates: TemplateRow[] }) {
               </span>
               {t.updated_by_name && (
                 <span className="ml-auto text-[11px] text-muted-foreground">
-                  last edited by {t.updated_by_name} on {t.updated_at.slice(0, 10)}
+                  last edited by {t.updated_by_name} on {whenDate(t.updated_at)}
                 </span>
               )}
             </div>

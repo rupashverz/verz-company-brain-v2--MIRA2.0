@@ -3,6 +3,7 @@ import { supabaseService } from "@/lib/supabase";
 import { PageHeader, EmptyState } from "@/components/ui/section";
 import { Badge } from "@/components/ui/badge";
 import { TableWrap, Table, TBody, TR, TD } from "@/components/ui/table";
+import { when } from "@/lib/ui";
 import { requireAdmin } from "@/lib/admin/guard";
 
 export const dynamic = "force-dynamic";
@@ -156,7 +157,7 @@ export default async function RecordHistoryPage({
                 return (
                   <TR key={e.id}>
                     <TD className="whitespace-nowrap text-xs text-muted-foreground tabular">
-                      {e.created_at.slice(0, 16).replace("T", " ")}
+                      {when(e.created_at)}
                     </TD>
                     <TD className="whitespace-nowrap">
                       {actorName[e.actor_id ?? ""] ?? e.actor_id ?? "—"}

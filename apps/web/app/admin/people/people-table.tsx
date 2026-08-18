@@ -4,7 +4,7 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { AlertTriangle, X, Plus } from "lucide-react";
-import { cn } from "@/lib/ui";
+import { cn, when, whenDate } from "@/lib/ui";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Panel } from "@/components/ui/panel";
@@ -931,7 +931,7 @@ function Usage({ employee: e }: { employee: Employee }) {
   return (
     <>
       <span className="tabular">{e.question_count}</span>
-      <div className="text-[11px] text-muted-foreground/70">{e.last_seen_at?.slice(0, 10) ?? ""}</div>
+      <div className="text-[11px] text-muted-foreground/70">{e.last_seen_at ? whenDate(e.last_seen_at) : ""}</div>
     </>
   );
 }
@@ -952,11 +952,11 @@ function History({ employee: e }: { employee: Employee }) {
         className="text-brand hover:underline"
         title="Everything that has ever happened to this record"
       >
-        {e.created_at?.slice(0, 10) ?? "history"}
+        {e.created_at ? whenDate(e.created_at) : "history"}
       </Link>
       {e.updated_at && e.updated_at.slice(0, 10) !== e.created_at?.slice(0, 10) && (
-        <div title={`Record last changed ${e.updated_at.slice(0, 16).replace("T", " ")}`}>
-          changed {e.updated_at.slice(0, 10)}
+        <div title={`Record last changed ${when(e.updated_at)}`}>
+          changed {whenDate(e.updated_at)}
         </div>
       )}
     </>

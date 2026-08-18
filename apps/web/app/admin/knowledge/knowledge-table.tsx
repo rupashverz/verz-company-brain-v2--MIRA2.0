@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import { useToast } from "@/components/ui/toast";
 import { useConfirm } from "@/components/ui/confirm";
 import { AlertTriangle, Plus, Search, RotateCcw } from "lucide-react";
-import { cn } from "@/lib/ui";
+import { cn, whenDate } from "@/lib/ui";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Panel } from "@/components/ui/panel";
@@ -220,7 +220,7 @@ export function KnowledgeTable({
                 <div className="mt-1 flex flex-wrap items-center gap-1.5 text-[11px] text-muted-foreground">
                   <Badge dot={false}>{d.doc_type}</Badge>
                   <span>{d.source ?? "manual"}</span>
-                  <span>· updated {d.updated_at.slice(0, 10)}</span>
+                  <span>· updated {whenDate(d.updated_at)}</span>
                   {(d.tags ?? []).length > 0 && <span>· {(d.tags ?? []).join(", ")}</span>}
                 </div>
               </div>
@@ -348,7 +348,7 @@ export function KnowledgeTable({
               <div className="min-w-0 flex-1">
                 <div className="text-[13px] font-medium">{d.title}</div>
                 <div className="text-[11px] text-muted-foreground">
-                  {d.doc_type} · {d.source ?? "manual"} · deleted {d.deleted_at.slice(0, 10)}
+                  {d.doc_type} · {d.source ?? "manual"} · deleted {whenDate(d.deleted_at)}
                 </div>
               </div>
               <Button
@@ -375,7 +375,7 @@ export function KnowledgeTable({
         {recentQuestions.slice(0, 12).map((q, i) => (
           <li key={i} className="flex flex-wrap items-baseline gap-2">
             <span>{q.question}</span>
-            <span className="text-[11px] text-muted-foreground/70">{q.created_at.slice(0, 10)}</span>
+            <span className="text-[11px] text-muted-foreground/70">{whenDate(q.created_at)}</span>
           </li>
         ))}
         {!recentQuestions.length && <li className="text-muted-foreground">Nothing asked yet.</li>}
