@@ -57,7 +57,7 @@ export default async function BackupsPage() {
         bodyClassName="p-3"
         title="Export"
         count={EXPORTABLE.length}
-        description="CSV or JSON, straight down. Every export is recorded in the audit log, because this is the one place whose whole purpose is moving client data out of the system. An export that cannot be recorded is refused rather than served."
+        description="CSV or JSON, straight down. Every export is recorded in the audit log and announced in Lark, six per hour per person, and one that cannot be recorded is refused rather than served."
       >
       <div className="grid gap-x-6 gap-y-1.5 sm:grid-cols-2 lg:grid-cols-3">
         {EXPORTABLE.map((t) => (
@@ -76,6 +76,33 @@ export default async function BackupsPage() {
         ))}
       </div>
 
+      </Panel>
+
+      <Panel className="mt-4" bodyClassName="p-3" title="What protects this">
+      <ul className="flex max-w-3xl flex-col gap-1.5 text-[13px] leading-relaxed text-muted-foreground">
+        <li>
+          <strong className="text-foreground">Recorded, and refused if it cannot be.</strong> An
+          unrecorded export of client data is not something that endpoint will do.
+        </li>
+        <li>
+          <strong className="text-foreground">Announced in Lark</strong> the moment it happens, with
+          who took what and how many rows — so it does not depend on somebody thinking to look.
+        </li>
+        <li>
+          <strong className="text-foreground">Six an hour per person</strong>, counted from the
+          append-only audit log itself, so the thing doing the limiting cannot be quietly reset.
+        </li>
+        <li>
+          <strong className="text-foreground">And, once you enrol in two-factor, a code from the
+          last fifteen minutes.</strong> The three above are detection: they tell you afterwards.
+          That one is the control — a borrowed session can do everything else in this console and
+          still not take the client list. It applies only to people who have enrolled, so nobody is
+          locked out by it.{" "}
+          <Link href="/admin/security" className="text-brand hover:underline">
+            Security
+          </Link>
+        </li>
+      </ul>
       </Panel>
 
       <Panel className="mt-4" bodyClassName="p-3" title="Import">

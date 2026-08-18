@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { supabaseService } from "@/lib/supabase";
 import { requireAdminApi, actorId } from "@/lib/admin/guard";
+import { requireRecentMfa } from "@/lib/admin/step-up";
 import { writeAuditLog } from "@/lib/audit";
 import { sendMessage } from "@/lib/integrations/lark";
 import { renderTemplate } from "@/lib/templates";
@@ -63,6 +64,20 @@ export async function GET(req: NextRequest) {
   const guard = await requireAdminApi(req);
   if ("response" in guard) return guard.response;
   const { session } = guard;
+
+  // ---- Step up ------------------------------------------------------------
+  //
+  // The throttle and the alert below are DETECTION: they tell you afterwards,
+  // and they slow a runaway down. This is the control. A borrowed session or a
+  // stolen cookie can do everything else in this console and cannot take the
+  // client list without the authenticator in somebody's pocket.
+  //
+  // A no-op for anybody who has not enrolled, exactly like the middleware
+  // check, so it cannot lock out the administrator who would have to undo it.
+  const stepUp = await requireRecentMfa(15);
+  if (!stepUp.ok) {
+    return NextResponse.json({ error: stepUp.message }, { status: 401 });
+  }
 
   // ---- Throttle -----------------------------------------------------------
   //
@@ -136,7 +151,7 @@ export async function GET(req: NextRequest) {
     // in the payload instead — the audit page renders `after`, so it reads as
     // "export, 2,949 rows, csv" either way.
     action: "update",
-    after: { operation: "export", rows: rows.length, format },
+    after: { operation: "export", rows: rows.length, format, step_up: stepUp.reason },
   });
 
   // NO RECORD, NO EXPORT. This is the one endpoint whose whole job is moving
