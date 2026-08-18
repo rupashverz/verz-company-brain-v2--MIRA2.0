@@ -1,0 +1,56 @@
+name: Daily digest
+
+# The Overview's "needs attention" list, delivered rather than waited for.
+# Roadmap §2.10.6.1.
+#
+# 00:30 UTC is 08:30 Singapore — before the working day rather than during it,
+# and after the 01:00 SGT backup and the nightly syncs have finished, so the
+# digest reports on a night that is over rather than one in progress. Every
+# scheduled job in this repo is written in UTC with the Singapore time in a
+# comment, because GitHub cron has no timezone and a job that silently runs at
+# 09:00 local is a job nobody notices is wrong.
+#
+# IT SENDS NOTHING WHEN THERE IS NOTHING. A daily "all clear" trains the reader
+# to archive it unread, and then the one that matters is archived unread too.
+# Silence means fine. That is why this workflow succeeding tells you nothing
+# about whether a message arrived, and why `--force` exists for testing.
+
+on:
+  schedule:
+    - cron: "30 0 * * *"
+  workflow_dispatch:
+    inputs:
+      force:
+        description: "Send even when nothing needs attention"
+        type: boolean
+        default: false
+
+jobs:
+  digest:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          # 22, not 20 — @supabase/supabase-js needs a native WebSocket. Same
+          # pin and same reason as scheduled-sync.yml.
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: apps/web/package-lock.json
+
+      - name: Install dependencies
+        working-directory: apps/web
+        run: npm ci
+
+      - name: Send the digest
+        working-directory: apps/web
+        env:
+          NEXT_PUBLIC_SUPABASE_URL: ${{ secrets.NEXT_PUBLIC_SUPABASE_URL }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+          LARK_APP_ID: ${{ secrets.LARK_APP_ID }}
+          LARK_APP_SECRET: ${{ secrets.LARK_APP_SECRET }}
+          LARK_NOTIFY_OPEN_ID: ${{ secrets.LARK_NOTIFY_OPEN_ID }}
+        run: node scripts/send-digest.mjs ${{ inputs.force && '--force' || '' }}

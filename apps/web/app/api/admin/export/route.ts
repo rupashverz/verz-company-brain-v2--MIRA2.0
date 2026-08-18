@@ -162,7 +162,32 @@ export async function GET(req: NextRequest) {
   // a record and a control. A Lark outage must not stop a legitimate export,
   // and it must not be silent either — hence caught and logged rather than
   // thrown or ignored.
-  const alertTarget = process.env.LARK_ALERT_OPEN_ID;
+  // Env var first, then the super admin's own Lark id from the directory.
+  //
+  // R22 asked Rupash to set LARK_ALERT_OPEN_ID, which was a task created by
+  // this code rather than by the problem: the id is already on his employee
+  // record, put there by the Lark sync, and the console has been showing it on
+  // the People screen all along. An alert that silently does nothing until
+  // somebody sets a variable is an alert that does nothing.
+  //
+  // Only when there is exactly ONE super admin. With two, "the admin" is
+  // ambiguous and picking the first row would send security alerts to whoever
+  // sorts first, so it stays silent and says so rather than guessing.
+  let alertTarget = process.env.LARK_ALERT_OPEN_ID ?? null;
+  if (!alertTarget) {
+    const { data: admins } = await supabaseService()
+      .from("employees")
+      .select("lark_open_id")
+      .eq("is_super_admin", true)
+      .not("lark_open_id", "is", null);
+    if ((admins ?? []).length === 1) {
+      alertTarget = admins![0].lark_open_id as string;
+    } else {
+      console.error(
+        `[export] no LARK_ALERT_OPEN_ID and ${(admins ?? []).length} super admins with a Lark id; not guessing who to alert`
+      );
+    }
+  }
   if (alertTarget) {
     try {
       // Rendered from the template rather than a string literal here, so the

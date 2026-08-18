@@ -1,4 +1,9 @@
 import { supabaseService } from "./supabase";
+// One implementation, shared with scripts/send-digest.mjs which raw Node runs
+// inside a GitHub Action. See that file for why it is .mjs.
+import { fillTemplate } from "./fill-template.mjs";
+
+export { fillTemplate };
 
 /**
  * Rendering an outbound message. Roadmap §2.12.5, migration 0063.
@@ -29,18 +34,6 @@ export interface RenderedMessage {
   enabled: boolean;
 }
 
-export function fillTemplate(body: string, values: Record<string, string | number>) {
-  const missing: string[] = [];
-  const filled = body.replace(/\{\{\s*([a-z0-9_]+)\s*\}\}/gi, (whole, name: string) => {
-    const key = name.toLowerCase();
-    if (!(key in values)) {
-      missing.push(key);
-      return whole;
-    }
-    return String(values[key]);
-  });
-  return { filled, missing: [...new Set(missing)] };
-}
 
 /**
  * Load and fill one template.

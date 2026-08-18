@@ -24,7 +24,8 @@
     "prompts": "node scripts/check-prompt-versions.mjs",
     "eval:mention-gate": "node evals/lark-mention-gate.mjs",
     "eval:admin-auth": "node evals/admin-authorization.mjs",
-    "benchmark:models": "node scripts/benchmark-models.mjs"
+    "benchmark:models": "node scripts/benchmark-models.mjs",
+    "digest": "node scripts/send-digest.mjs"
   },
   "dependencies": {
     "@radix-ui/react-dialog": "^1.1.23",
