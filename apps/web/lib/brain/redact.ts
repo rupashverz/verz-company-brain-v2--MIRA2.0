@@ -30,7 +30,7 @@
  */
 
 /** Columns that carry a commercial figure. */
-const MONEY_FIELDS = [
+export const MONEY_FIELDS = [
   "contract_value",
   "maintenance_value",
   "renewal_rate_amount",
@@ -51,12 +51,71 @@ const MONEY_FIELDS = [
  */
 const NEVER_REDACTED = ["man_hours", "used_man_hours", "bal_man_hours", "credit_type"];
 
-function stripRow<T extends Record<string, unknown>>(row: T): T {
-  const out = { ...row };
-  for (const f of MONEY_FIELDS) {
-    if (f in out && !NEVER_REDACTED.includes(f)) delete (out as Record<string, unknown>)[f];
+function isPlainObject(v: unknown): v is Record<string, unknown> {
+  if (typeof v !== "object" || v === null) return false;
+  const proto = Object.getPrototypeOf(v);
+  return proto === Object.prototype || proto === null;
+}
+
+/**
+ * Strip every money field from anywhere in the structure.
+ *
+ * IT USED TO NAME THE KEYS IT CLEANED, AND THAT IS THE BUG THIS EXISTS TO
+ * CLOSE. The first version rewrote `out.maintenance_plans` and
+ * `out.service_lines` and stopped there, which read as complete because those
+ * are the two tables that hold prices. But `client_360` also returns `domains`,
+ * `hosting`, `ssl` and `cdn` — `byType()` filters of the SAME service-line row
+ * objects — and `stripRow` returned a shallow COPY, so rewriting
+ * `service_lines` left the originals sitting in those four arrays with `price`
+ * intact. Someone without the Money capability got line prices back through
+ * `hosting`, underneath a note telling them commercial values had been removed.
+ *
+ * A key list has to be kept in step with a response shape that grows; a walk
+ * does not. Anything added to client_360 later — another `byType` bucket, a
+ * nested summary, a joined row — is covered because it exists, not because
+ * somebody remembered to add it here.
+ *
+ * That is not hypothetical: `service_lines_removed_from_lark` (migration 0067)
+ * arrived while this was being written and needed a branch of its own under the
+ * old shape. A line deleted in Lark is still a service_lines row and still
+ * carries a price — a historical charge is exactly as commercially sensitive as
+ * a current one — and the walk covers it without being told.
+ *
+ * Returns copies; the input is never mutated, since callers (the admin console,
+ * the reasoner) may hold the unredacted object for their own use.
+ *
+ * `seen` MAPS EACH ORIGINAL TO ITS CLEANED COPY rather than merely recording
+ * that it has been visited. A visited-set is the reflex, and it recreates this
+ * exact bug: the second sighting of a shared row returns the ORIGINAL, price
+ * intact — which is what `service_lines` and `hosting` are, the same object
+ * twice. Written that way first, and the eval caught it. The map also closes
+ * the cycle case, since the copy is registered before its own fields are
+ * walked.
+ */
+function stripDeep<T>(value: T, seen: Map<object, unknown> = new Map()): T {
+  if (Array.isArray(value)) {
+    const hit = seen.get(value);
+    if (hit) return hit as T;
+    const out: unknown[] = [];
+    seen.set(value, out);
+    for (const v of value) out.push(stripDeep(v, seen));
+    return out as unknown as T;
   }
-  return out;
+  if (isPlainObject(value)) {
+    const hit = seen.get(value);
+    if (hit) return hit as T;
+    const out: Record<string, unknown> = {};
+    seen.set(value, out);
+    for (const [k, v] of Object.entries(value)) {
+      if ((MONEY_FIELDS as readonly string[]).includes(k) && !NEVER_REDACTED.includes(k)) continue;
+      out[k] = stripDeep(v, seen);
+    }
+    return out as unknown as T;
+  }
+  // Strings, numbers, nulls, dates — and anything else with a prototype of its
+  // own, which is left by reference rather than being flattened into a plain
+  // object it is not.
+  return value;
 }
 
 export interface RedactionResult<T> {
@@ -79,25 +138,8 @@ export function redactMoney<T extends Record<string, unknown>>(
 ): RedactionResult<T> {
   if (canSeeMoney) return { data: client360, note: null };
 
-  const out: Record<string, unknown> = { ...client360 };
-
-  if (Array.isArray(out.maintenance_plans)) {
-    out.maintenance_plans = (out.maintenance_plans as Record<string, unknown>[]).map(stripRow);
-  }
-  if (Array.isArray(out.service_lines)) {
-    out.service_lines = (out.service_lines as Record<string, unknown>[]).map(stripRow);
-  }
-  // Lines deleted in Lark (0067) are still service_lines rows and still carry
-  // a price. A historical charge is exactly as commercially sensitive as a
-  // current one.
-  if (Array.isArray(out.service_lines_removed_from_lark)) {
-    out.service_lines_removed_from_lark = (
-      out.service_lines_removed_from_lark as Record<string, unknown>[]
-    ).map(stripRow);
-  }
-
   return {
-    data: out as T,
+    data: stripDeep(client360),
     // Written for the model to repeat, not for a log. Somebody who cannot see
     // a contract value should be told that plainly and pointed somewhere,
     // rather than left believing none is recorded.

@@ -19,6 +19,7 @@
     "sync:users": "node scripts/sync-lark-users.mjs",
     "eval:feedback": "node evals/feedback-detector.mjs",
     "eval:search": "node evals/search-combinations.mjs",
+    "eval:money": "node evals/money-redaction.mjs",
     "trace": "node scripts/trace-report.mjs",
     "merge:clients": "node scripts/merge-duplicate-clients.mjs",
     "prompts": "node scripts/check-prompt-versions.mjs",
