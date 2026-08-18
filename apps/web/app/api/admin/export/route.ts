@@ -57,7 +57,19 @@ function toCsv(rows: Record<string, unknown>[]): string {
   return [cols.join(","), ...rows.map((r) => cols.map((c) => cell(r[c])).join(","))].join("\n");
 }
 
-export async function GET(req: NextRequest) {
+/**
+ * The export itself. Both entry points come through here, so the step-up
+ * challenge, the throttle, the audit row and the alert are written once and
+ * cannot drift apart — an exported-rows endpoint with two copies of "is this
+ * allowed" is how one of them ends up missing the control.
+ */
+async function runExport(
+  req: NextRequest,
+  table: string,
+  format: "csv" | "json",
+  /** null = the whole table. Otherwise exactly these rows, in this order. */
+  ids: string[] | null
+) {
   // One gate for every admin route, carrying the capability check AND the
   // cross-site check the console never had (§2.10.1.3, §2.10.1.6). Written once
   // so a route added later cannot ship a subtly different version of either.
@@ -113,8 +125,6 @@ export async function GET(req: NextRequest) {
     );
   }
 
-  const table = req.nextUrl.searchParams.get("table") ?? "";
-  const format = req.nextUrl.searchParams.get("format") === "json" ? "json" : "csv";
   const columns = EXPORTABLE[table];
   if (!columns) {
     return NextResponse.json(
@@ -128,15 +138,40 @@ export async function GET(req: NextRequest) {
   // Paginated, because a plain .select() stops at 1000 rows with no warning and
   // an export that silently drops everything past the first thousand is worse
   // than no export — it looks complete.
-  for (let from = 0; ; from += 1000) {
-    const { data, error } = await supabase.from(table).select(columns).range(from, from + 999);
-    if (error) return NextResponse.json({ error: error.message }, { status: 400 });
-    rows.push(...((data ?? []) as unknown as Record<string, unknown>[]));
-    if (!data || data.length < 1000) break;
-    // A hard ceiling so one request cannot try to serialise the whole database
-    // into memory. 50,000 rows covers every table here except tickets, which
-    // is noted on the screen.
-    if (rows.length >= 50_000) break;
+  if (ids) {
+    // THE SCREEN DECIDES WHAT IS IN THE FILE, not a second copy of its filter.
+    //
+    // "Export what I am looking at" is the obvious feature and the obvious
+    // implementation is wrong: teach this route to apply the same search and
+    // filters the list screen applies, and you now have two implementations of
+    // "which rows match", which drift. This repo has paid for that shape four
+    // times — most recently the day before this was written, when the Clients
+    // screen and the ⌘K palette briefly disagreed about how to find a client.
+    //
+    // So the page sends the ids it already resolved. The file cannot disagree
+    // with the screen, because the screen is where the matching happened.
+    //
+    // Chunked, because a PostgREST `in` list has a URL length limit long
+    // before it has a row limit.
+    for (let i = 0; i < ids.length; i += 500) {
+      const { data, error } = await supabase
+        .from(table)
+        .select(columns)
+        .in("id", ids.slice(i, i + 500));
+      if (error) return NextResponse.json({ error: error.message }, { status: 400 });
+      rows.push(...((data ?? []) as unknown as Record<string, unknown>[]));
+    }
+  } else {
+    for (let from = 0; ; from += 1000) {
+      const { data, error } = await supabase.from(table).select(columns).range(from, from + 999);
+      if (error) return NextResponse.json({ error: error.message }, { status: 400 });
+      rows.push(...((data ?? []) as unknown as Record<string, unknown>[]));
+      if (!data || data.length < 1000) break;
+      // A hard ceiling so one request cannot try to serialise the whole
+      // database into memory. 50,000 rows covers every table here except
+      // tickets, which is noted on the screen.
+      if (rows.length >= 50_000) break;
+    }
   }
 
   const recorded = await writeAuditLog({
@@ -151,7 +186,16 @@ export async function GET(req: NextRequest) {
     // in the payload instead — the audit page renders `after`, so it reads as
     // "export, 2,949 rows, csv" either way.
     action: "update",
-    after: { operation: "export", rows: rows.length, format, step_up: stepUp.reason },
+    after: {
+      operation: "export",
+      rows: rows.length,
+      format,
+      // Whole table or a filtered view — the difference matters when reading
+      // the log later. "2,949 rows" and "12 rows somebody had searched for"
+      // are very different events wearing the same word.
+      scope: ids ? "selection" : "whole table",
+      step_up: stepUp.reason,
+    },
   });
 
   // NO RECORD, NO EXPORT. This is the one endpoint whose whole job is moving
@@ -231,9 +275,61 @@ export async function GET(req: NextRequest) {
   return new NextResponse(body, {
     headers: {
       "Content-Type": format === "json" ? "application/json" : "text/csv; charset=utf-8",
-      "Content-Disposition": `attachment; filename="verz-${table}-${stamp}.${format}"`,
+      "Content-Disposition": `attachment; filename="verz-${table}${ids ? "-selection" : ""}-${stamp}.${format}"`,
       // Never let a proxy or the browser keep a copy of a client list.
       "Cache-Control": "no-store, private",
     },
   });
+}
+
+/** GET /api/admin/export?table=clients&format=csv — the whole table. */
+export async function GET(req: NextRequest) {
+  const table = req.nextUrl.searchParams.get("table") ?? "";
+  const format = req.nextUrl.searchParams.get("format") === "json" ? "json" : "csv";
+  return runExport(req, table, format, null);
+}
+
+/**
+ * POST /api/admin/export — exactly the rows a screen is showing.
+ *
+ * A POST rather than a long query string: a filtered client list can be
+ * thousands of ids, and a URL that long is rejected by proxies before it
+ * reaches us. It also keeps the id list out of access logs, which is the
+ * right place for it not to be.
+ *
+ * CAPPED AT 5,000 IDS. Beyond that a "filtered view" is not a view, it is the
+ * table, and the whole-table export already exists and is paginated for it.
+ * The cap refuses loudly rather than truncating — a file that silently stops
+ * at 5,000 rows looks complete, which is the failure this endpoint's own
+ * pagination comment exists to prevent.
+ */
+export async function POST(req: NextRequest) {
+  let body: { table?: string; format?: string; ids?: unknown };
+  try {
+    body = await req.json();
+  } catch {
+    return NextResponse.json({ error: "Body must be JSON" }, { status: 400 });
+  }
+
+  const table = (body.table ?? "").trim();
+  const format = body.format === "json" ? "json" : "csv";
+  const ids = Array.isArray(body.ids) ? body.ids.filter((v): v is string => typeof v === "string") : null;
+
+  if (!ids || ids.length === 0) {
+    return NextResponse.json(
+      { error: "No rows selected. Use GET for the whole table." },
+      { status: 400 }
+    );
+  }
+  if (ids.length > 5_000) {
+    return NextResponse.json(
+      {
+        error:
+          `That is ${ids.length.toLocaleString()} rows, and this endpoint exports a filtered view rather than a table. Narrow the search, or use the whole-table export on Platform → Backups & export, which is paginated for it.`,
+      },
+      { status: 413 }
+    );
+  }
+
+  return runExport(req, table, format, ids);
 }

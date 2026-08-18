@@ -3,6 +3,7 @@ import { ArrowRight } from "lucide-react";
 import { supabaseService } from "@/lib/supabase";
 import { requireAdmin } from "@/lib/admin/guard";
 import { matchClientIds } from "@/lib/admin/search";
+import { ExportView } from "@/components/admin/export-view";
 import { readListState, ListSearch, Pager } from "@/lib/admin/list-controls";
 import { PageHeader } from "@/components/ui/section";
 import { Panel } from "@/components/ui/panel";
@@ -61,7 +62,7 @@ export default async function ClientsPage({
     // short-circuited explicitly.
     if (matchedIds.length === 0) {
       return (
-        <ClientsShell state={state} total={0} rows={[]} />
+        <ClientsShell state={state} total={0} rows={[]} exportIds={[]} />
       );
     }
     query = query.in("id", matchedIds.slice(0, 1000));
@@ -72,7 +73,17 @@ export default async function ClientsPage({
     state.page * state.perPage - 1
   );
 
-  return <ClientsShell state={state} total={count ?? 0} rows={rows ?? []} />;
+  // The ids the SEARCH matched, passed straight through. The export sends
+  // these rather than re-running the filter server-side, so the file cannot
+  // disagree with the list — see components/admin/export-view.tsx.
+  return (
+    <ClientsShell
+      state={state}
+      total={count ?? 0}
+      rows={rows ?? []}
+      exportIds={matchedIds}
+    />
+  );
 }
 
 type Row = {
@@ -87,10 +98,18 @@ function ClientsShell({
   state,
   total,
   rows,
+  exportIds,
 }: {
   state: ReturnType<typeof readListState>;
   total: number;
   rows: Row[];
+  /**
+   * Every client the current search matched — not the visible page. Null when
+   * nothing is being searched for, which is when "export what I am looking at"
+   * means the whole table and the paginated whole-table export on Platform is
+   * the right tool.
+   */
+  exportIds: string[] | null;
 }) {
   return (
     <>
@@ -102,7 +121,12 @@ function ClientsShell({
       <Panel
         title="Clients"
         count={total.toLocaleString()}
-        description="Search matches the normalised name and the domain, so CareCorner, Care Corner and carecorner.org.sg all find the same company."
+        description="Search matches the normalised name, the website domain and contacts' mail domain, so CareCorner, carecorner.org.sg and snm.org.sg all find the right company."
+        actions={
+          exportIds && exportIds.length > 0 ? (
+            <ExportView table="clients" ids={exportIds} />
+          ) : null
+        }
         toolbar={
           <ListSearch
             basePath="/admin/clients"

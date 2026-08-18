@@ -9,6 +9,7 @@ import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Panel } from "@/components/ui/panel";
 import { useToast } from "@/components/ui/toast";
+import { ExportView } from "@/components/admin/export-view";
 import { useConfirm } from "@/components/ui/confirm";
 import {
   TableWrap,
@@ -388,6 +389,12 @@ export function PeopleTable({
         title="Directory"
         count={`${matching.length} of ${employees.length}`}
         description="Resolved is what the person actually gets: their role, plus any per-person grants, minus any denies. Deny always wins."
+        actions={
+          // `matching`, not `visible`: exporting the page you happen to be on
+          // is a spreadsheet of 25 arbitrary people, and the count on the
+          // button is what makes the difference obvious before pressing it.
+          <ExportView table="employees" ids={matching.map((e) => e.id)} />
+        }
         toolbar={toolbar}
       >
         <TableWrap flush>

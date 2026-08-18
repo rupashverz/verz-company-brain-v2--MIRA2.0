@@ -1259,6 +1259,45 @@ prevent, described as if it had been prevented. The Clients screen calls
 `matchClientIds()` now, which is also why this fix reached both screens in one
 edit.
 
+### 2.12.14 Per-list export — ✅ 2026-08-18
+
+Export existed as a whole-table dump on Platform. Exporting the twelve clients
+you have just searched for meant exporting 3,543 and filtering in Excel.
+
+**THE SCREEN SENDS THE IDS. THE ENDPOINT DOES NOT RE-RUN THE FILTER.** The
+obvious implementation teaches the export route to apply the same search and
+filters the list applies, and that creates a second implementation of "which
+rows match". They drift, and when they do the file quietly disagrees with the
+screen — the worst version of this bug, because a spreadsheet looks
+authoritative. It is the same failure as §2.12.13 the day before, where the
+Clients screen and the palette briefly disagreed about how to find a client.
+
+So `POST /api/admin/export` takes an id list and the page supplies the ids it
+already resolved. The file cannot disagree with the list, because the list is
+where the matching happened.
+
+Everything the whole-table export already enforced applies unchanged, because
+both entry points now run through one function: the recent-two-factor
+challenge, the six-per-hour throttle counted from the append-only audit log,
+the audit row without which the file is not served, and the Lark alert. The
+audit row records `scope: "selection"` against `"whole table"` — "2,949 rows"
+and "12 rows somebody had searched for" are very different events and were
+about to be written down with the same word.
+
+**Capped at 5,000 ids, refusing loudly rather than truncating.** Beyond that a
+"filtered view" is the table, and the paginated whole-table export exists for
+it. A file that silently stops at 5,000 rows looks complete, which is the
+failure the route's own pagination comment was written to prevent.
+
+The count is in the button — "Export 47", not "Export" — so an accidental
+whole-list export is visible before it happens rather than after. On People it
+exports `matching`, not the visible page: a spreadsheet of 25 arbitrary people
+is the shape of thing that gets built by accident.
+
+Live on Clients and People. The remaining lists (Knowledge, Questions,
+Refusals, Audit) take the same component and one prop; they are not done yet
+and are not claimed to be.
+
 ### 2.12.9 What to build, in order — ⬜
 
 Ordered by what breaks or stays invisible without it, not by how it looks.
