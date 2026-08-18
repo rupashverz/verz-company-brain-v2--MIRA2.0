@@ -28,6 +28,7 @@ import {
 } from "lucide-react";
 import { cn } from "@/lib/ui";
 import { ToastProvider } from "@/components/ui/toast";
+import { CommandPalette } from "@/components/admin/command-palette";
 import { ConfirmProvider } from "@/components/ui/confirm";
 
 /**
@@ -192,7 +193,8 @@ export function AppShell({
           {open ? <X className="size-5" /> : <Menu className="size-5" />}
         </button>
         <span className="font-display text-sm font-semibold">Company Brain</span>
-        <span className="ml-auto">
+        <span className="ml-auto flex items-center gap-2">
+          <CommandPalette />
           <ThemeToggle />
         </span>
       </header>
@@ -241,6 +243,13 @@ export function AppShell({
             >
               <X className="size-4" />
             </button>
+          </div>
+
+          {/* Directly under the mark, above the nav, because the palette is
+              faster than the nav for anything you can already name — and a
+              shortcut nobody can see is a shortcut nobody uses. */}
+          <div className="hidden px-3 pt-3 lg:block">
+            <CommandPalette />
           </div>
 
           <div className="flex-1 overflow-y-auto p-3">

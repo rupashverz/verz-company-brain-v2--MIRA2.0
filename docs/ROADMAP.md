@@ -1172,6 +1172,52 @@ record is wrong" as a downvote, and worse than collecting no ratings at all.
 Unverified before promising: whether the Lark message event carries the thread
 parent id. That is the one thing the fix rests on.
 
+### 2.12.12 The command palette — ✅ 2026-08-18
+
+⌘K (Ctrl+K, and `/`) opens a search over clients, people, knowledge documents
+and every screen. Rupash asked for the optional list to be built; this was the
+one on it with real daily value.
+
+**THE SEARCH IS EXTRACTED, NOT COPIED.** `lib/admin/search.ts` holds one
+implementation and both the Clients screen and the palette call it. A palette
+that searched slightly differently would be this repo's most expensive
+recurring failure in a new costume — the CLI suite and the console Test button
+scoring one prompt differently, `readFixtureDates()` fixed inline in one place,
+`search_clients` de-spacing one direction only — and the symptom, "I typed the
+name and it found nothing", is indistinguishable from the client not existing.
+
+Verified against production, all four spellings that 0057 exists for:
+`CareCorner`, `Care Corner`, `carecorner`, `Care-Corner` each return the one
+client (filed under the contact name "Gabriel Yue", which is why it was hard to
+find in the first place).
+
+**WHAT IT DELIBERATELY DOES NOT DO, said plainly rather than left as a
+surprise.** The reasoner's `search_clients` is a THIRD implementation and a
+richer one: it also matches contact names, contact email addresses, a
+colleague's address at the same mail domain, and project names. Measured: the
+console finds nothing for `snm.org.sg` because that is an email domain and not
+a website, while MIRA finds Sree Narayana Mission by it. Folding them together
+means first extracting that logic out of `executeBrainTool`'s switch, and doing
+it carelessly would risk the reasoner's behaviour to tidy up a search box. The
+palette says on screen that clients match on name or domain.
+
+Three things the implementation gets right that a first version would not:
+
+- **Destinations are searched too**, locally and instantly. Half of what
+  anybody wants from a console is a SCREEN, and a palette that only finds rows
+  makes you learn the nav anyway.
+- **The last request wins.** Typing "carecorner" fires ten searches that return
+  out of order; without a sequence check the results for "care" land after the
+  results for "carecorner" and sit there looking authoritative.
+- **A failed search says so.** An empty dropdown after a 500 is
+  indistinguishable from a client who is genuinely not there — the same
+  equivalence that has cost this project four bugs.
+
+The endpoint is guarded by `requireAdminApi` and returns names only: no
+contract values, no contact details. A search box is exactly the shape of
+endpoint that gets built without a guard because it "only reads", and this one
+reads the two things the access-control layer exists to protect.
+
 ### 2.12.9 What to build, in order — ⬜
 
 Ordered by what breaks or stays invisible without it, not by how it looks.
