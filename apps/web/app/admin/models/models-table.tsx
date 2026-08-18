@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
+import { useToast } from "@/components/ui/toast";
 import { AlertTriangle, Plus } from "lucide-react";
 import { cn } from "@/lib/ui";
 import { Button } from "@/components/ui/button";
@@ -65,6 +66,7 @@ export function ModelsTable({
   totals: { cost: number; calls: number; unpriced: number };
 }) {
   const router = useRouter();
+  const toast = useToast();
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [adding, setAdding] = useState(false);
@@ -76,7 +78,7 @@ export function ModelsTable({
     outCost: "",
   });
 
-  async function send(body: Record<string, unknown>, tag: string) {
+  async function send(body: Record<string, unknown>, tag: string, done?: string) {
     setBusy(tag);
     setError(null);
     try {
@@ -88,8 +90,11 @@ export function ModelsTable({
       const json = await res.json();
       if (!res.ok) throw new Error(json.error ?? `HTTP ${res.status}`);
       router.refresh();
+      if (done) toast.success(done);
     } catch (e) {
-      setError(e instanceof Error ? e.message : String(e));
+      const message = e instanceof Error ? e.message : String(e);
+      setError(message);
+      toast.error(message);
     } finally {
       setBusy(null);
     }
@@ -178,7 +183,13 @@ export function ModelsTable({
                     size="sm"
                     variant="outline"
                     disabled={busy === p.key}
-                    onClick={() => send({ action: "toggle_provider", providerKey: p.key }, p.key)}
+                    onClick={() =>
+                      send(
+                        { action: "toggle_provider", providerKey: p.key },
+                        p.key,
+                        `${p.name} ${p.status === "active" ? "disabled" : "enabled"}`
+                      )
+                    }
                   >
                     {busy === p.key ? "…" : p.status === "active" ? "Disable" : "Enable"}
                   </Button>
@@ -241,7 +252,13 @@ export function ModelsTable({
                       disabled={busy === m.key}
                       aria-label={`Tier for ${m.name ?? m.key}`}
                       onChange={(e) =>
-                        send({ action: "set_tier", modelKey: m.key, tier: e.target.value || null }, m.key)
+                        send(
+                          { action: "set_tier", modelKey: m.key, tier: e.target.value || null },
+                          m.key,
+                          e.target.value
+                            ? `${m.name ?? m.key} now serves the ${e.target.value} tier`
+                            : `${m.name ?? m.key} is no longer routed`
+                        )
                       }
                     >
                       <option value="">— not routed —</option>
@@ -367,7 +384,13 @@ export function ModelsTable({
                           const v = e.target.value.trim();
                           const current = m[f] != null ? String(m[f]) : "";
                           if (v !== current)
-                            send({ action: "set_price", modelKey: m.key, field: f, value: v || null }, m.key);
+                            send(
+                              { action: "set_price", modelKey: m.key, field: f, value: v || null },
+                              m.key,
+                              v
+                                ? `${m.name ?? m.key} price set to ${v}/Mtok`
+                                : `${m.name ?? m.key} price cleared`
+                            );
                         }}
                         className="w-20"
                       />
@@ -393,7 +416,13 @@ export function ModelsTable({
                       size="sm"
                       variant="outline"
                       disabled={busy === m.key}
-                      onClick={() => send({ action: "toggle_model", modelKey: m.key }, m.key)}
+                      onClick={() =>
+                        send(
+                          { action: "toggle_model", modelKey: m.key },
+                          m.key,
+                          `${m.name ?? m.key} ${m.status === "active" ? "disabled" : "enabled"}`
+                        )
+                      }
                     >
                       {busy === m.key ? "…" : m.status === "active" ? "Disable" : "Enable"}
                     </Button>

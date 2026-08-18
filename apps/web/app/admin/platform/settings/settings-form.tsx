@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
+import { useToast } from "@/components/ui/toast";
 import { AlertTriangle, ShieldAlert, RotateCcw } from "lucide-react";
 import { cn } from "@/lib/ui";
 import { Button } from "@/components/ui/button";
@@ -39,6 +40,7 @@ export interface SettingRow {
  */
 export function SettingsForm({ settings }: { settings: SettingRow[] }) {
   const router = useRouter();
+  const toast = useToast();
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [draft, setDraft] = useState<Record<string, string>>(
@@ -67,8 +69,15 @@ export function SettingsForm({ settings }: { settings: SettingRow[] }) {
       const json = await res.json();
       if (!res.ok) throw new Error(json.error ?? `HTTP ${res.status}`);
       router.refresh();
+      toast.success(
+        next.trim() === ""
+          ? `${row.label} handed back to the environment. In force within 30 seconds.`
+          : `${row.label} set to "${next.trim()}". In force within 30 seconds.`
+      );
     } catch (e) {
-      setError(e instanceof Error ? e.message : String(e));
+      const message = e instanceof Error ? e.message : String(e);
+      setError(message);
+      toast.error(message);
     } finally {
       setBusy(null);
     }

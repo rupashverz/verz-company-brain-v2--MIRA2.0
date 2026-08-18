@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
+import { useToast } from "@/components/ui/toast";
 import { AlertTriangle, Plus, Search } from "lucide-react";
 import { cn } from "@/lib/ui";
 import { Button } from "@/components/ui/button";
@@ -54,6 +55,7 @@ export function KnowledgeTable({
   recentQuestions: { question: string; created_at: string }[];
 }) {
   const router = useRouter();
+  const toast = useToast();
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [editing, setEditing] = useState<string | null>(null);
@@ -62,7 +64,7 @@ export function KnowledgeTable({
   const [hits, setHits] = useState<Hit[] | null>(null);
   const [expanded, setExpanded] = useState<string | null>(null);
 
-  async function send(body: Record<string, unknown>, tag: string) {
+  async function send(body: Record<string, unknown>, tag: string, done?: string) {
     setBusy(tag);
     setError(null);
     try {
@@ -74,9 +76,12 @@ export function KnowledgeTable({
       const json = await res.json();
       if (!res.ok) throw new Error(json.error ?? `HTTP ${res.status}`);
       router.refresh();
+      if (done) toast.success(done);
       return json;
     } catch (e) {
-      setError(e instanceof Error ? e.message : String(e));
+      const message = e instanceof Error ? e.message : String(e);
+      setError(message);
+      toast.error(message);
       return null;
     } finally {
       setBusy(null);
@@ -132,7 +137,8 @@ export function KnowledgeTable({
                 tags: draft.tags,
                 sourceUrl: draft.sourceUrl,
               },
-              "save"
+              "save",
+              editing === "new" ? `"${draft.title}" added` : `"${draft.title}" saved`
             );
             if (ok) setEditing(null);
           }}
@@ -226,7 +232,7 @@ export function KnowledgeTable({
                   className="text-danger hover:bg-danger-muted"
                   onClick={() => {
                     if (confirm(`Delete "${d.title}"? MIRA will stop being able to answer from it.`)) {
-                      send({ action: "delete", id: d.id }, d.id);
+                      send({ action: "delete", id: d.id }, d.id, `"${d.title}" deleted`);
                     }
                   }}
                 >

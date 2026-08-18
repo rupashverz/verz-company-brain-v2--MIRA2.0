@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
+import { useToast } from "@/components/ui/toast";
 import { Check, Minus, AlertTriangle, Plus } from "lucide-react";
 import { cn } from "@/lib/ui";
 import { Button } from "@/components/ui/button";
@@ -41,6 +42,7 @@ export function RolesTable({
   peopleByRole: Record<string, number>;
 }) {
   const router = useRouter();
+  const toast = useToast();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [creating, setCreating] = useState(false);
@@ -48,7 +50,7 @@ export function RolesTable({
 
   const has = new Set(roleCapabilities.map((r) => `${r.role_key}|${r.capability_key}`));
 
-  async function send(body: unknown) {
+  async function send(body: unknown, done?: string) {
     setBusy(true);
     setError(null);
     try {
@@ -60,8 +62,11 @@ export function RolesTable({
       const json = await res.json();
       if (!res.ok) throw new Error(json.error ?? `HTTP ${res.status}`);
       router.refresh();
+      if (done) toast.success(done);
     } catch (e) {
-      setError(e instanceof Error ? e.message : String(e));
+      const message = e instanceof Error ? e.message : String(e);
+      setError(message);
+      toast.error(message);
     } finally {
       setBusy(false);
     }
@@ -108,7 +113,12 @@ export function RolesTable({
                         <button
                           type="button"
                           disabled={busy}
-                          onClick={() => send({ action: "set_default", roleKey: role.key })}
+                          onClick={() =>
+                            send(
+                              { action: "set_default", roleKey: role.key },
+                              `New joiners now get ${role.name}`
+                            )
+                          }
                           title="Make this what a new joiner gets"
                           className="text-[11px] text-muted-foreground hover:text-brand hover:underline"
                         >
@@ -135,7 +145,10 @@ export function RolesTable({
                         onClick={() => {
                           const next = prompt(`Rename "${role.name}" to:`, role.name);
                           if (next && next.trim() && next.trim() !== role.name) {
-                            send({ action: "rename_role", roleKey: role.key, name: next.trim() });
+                            send(
+                              { action: "rename_role", roleKey: role.key, name: next.trim() },
+                              `Renamed to ${next.trim()}`
+                            );
                           }
                         }}
                         title="Changes the display name only. The underlying key stays, because employees and assistants reference it."
@@ -159,7 +172,7 @@ export function RolesTable({
                             return;
                           }
                           if (confirm(`Delete the role "${role.name}"?`)) {
-                            send({ action: "delete_role", roleKey: role.key });
+                            send({ action: "delete_role", roleKey: role.key }, `${role.name} deleted`);
                           }
                         }}
                         className="text-danger/80 hover:text-danger hover:underline"
@@ -180,7 +193,12 @@ export function RolesTable({
                         disabled={busy || locked}
                         aria-pressed={on}
                         onClick={() =>
-                          send({ action: "toggle_capability", roleKey: role.key, capabilityKey: c.key })
+                          send(
+                            { action: "toggle_capability", roleKey: role.key, capabilityKey: c.key },
+                            on
+                              ? `${c.label} removed from ${role.name}`
+                              : `${c.label} given to ${role.name}`
+                          )
                         }
                         title={
                           locked
@@ -218,7 +236,7 @@ export function RolesTable({
         <form
           onSubmit={(e) => {
             e.preventDefault();
-            if (newName.trim()) send({ action: "create_role", name: newName.trim() });
+            if (newName.trim()) send({ action: "create_role", name: newName.trim() }, `${newName.trim()} created`);
             setNewName("");
             setCreating(false);
           }}
