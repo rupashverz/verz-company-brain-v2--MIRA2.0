@@ -80,7 +80,9 @@ for the record, struck through.
 | ~~R15~~ | ~~19 client domains resolve to `127.0.0.1`~~ — **CLOSED 2026-08-17, Rupash: "ignore it".** Kept visible in the live-site sweep so it surfaces inside an answer about one of those clients (per the R10 ruling), but no action is being chased. Original note: **19 client domains resolve to `127.0.0.1`** — their DNS points at localhost, so those sites are dead for everyone and no host can fix it. Owndays Singapore, Hai Sia Seafood, Mirana Cake House, Panevo, NTUC Administration, two Yeo & Associates sites among them | whoever manages those domains | nothing technical — but they are live client sites that do not work |
 | ~~R27~~ | ~~Apply migration 0062~~ — **DONE 2026-08-18**, and verified rather than assumed: the column exists, and a document deleted mid-test disappeared from `search_knowledge()` and came back on restore, which is the property that actually matters. Original note: **Apply migration 0062** with `npx supabase db push --linked`. It makes deleting a knowledge document reversible, and — the part that matters — redefines `search_knowledge()` so MIRA and Dify stop seeing deleted documents. **Until it is applied the console will error on the Knowledge screen**, because it selects a `deleted_at` column that does not exist yet | one command | §2.12.3 |
 | R28 | **Apply migration 0063** — `git pull --ff-only` then `npx supabase db push --linked`. It adds `message_templates` and seeds the two messages this system actually sends. **The Messages screen shows a clear callout rather than erroring until it is applied**, and the export alert falls back to sending nothing and logging it, so nothing else breaks in the meantime | one command | §2.12.5 |
-| R29 | **Apply migration 0064** — `git pull --ff-only` then `npx supabase db push --linked`. It lets a thumbs-down be marked handled with a note. **The Answer quality screen will error until it runs**, because it now selects columns that do not exist yet. Unlike 0062 the migration IS in the commit; this is only the applying | one command | §2.10.4.7 |
+| ~~R29~~ | ~~Apply migration 0064~~ — **DONE 2026-08-18**, checked rather than taken on trust: `migration list` shows 0060–0064 local == remote, the three triage columns exist, and the screen’s own two queries run against production without error. **What the check also found: zero rated conversations, of any kind, across all 432** — 379 machine, 49 Lark, 4 web. That is the triage half of the screen having nothing to triage, and it is indistinguishable from a broken write path from this side. See R30. Original note: `git pull --ff-only` then `npx supabase db push --linked`. It lets a thumbs-down be marked handled with a note. **The Answer quality screen will error until it runs**, because it now selects columns that do not exist yet. Unlike 0062 the migration IS in the commit; this is only the applying | one command | §2.10.4.7 |
+| R30 | **Ask MIRA something in Lark, then reply “wrong” to it.** One minute, and it settles a question I cannot settle from the database: 53 real human questions have produced **zero** ratings, positive or negative. Low usage of a feedback button and a feedback path that silently never writes look identical from here. If a row appears on Answer quality, the loop is live; if not, it has been broken since 0051 shipped and every quality report is measuring nothing | one message | §2.12.4 |
+| R31 | **The primary button fails WCAG AA, and fixing it means darkening the Verz orange.** Measured, not estimated: white on `#F27835` is **2.79:1** against a 4.5:1 floor for 13px text. Charcoal on the same orange is 4.17 — better, still short. The hue only clears AA at about 40% lightness (`#C0540C`, 4.65:1). Dark mode already passes, because it flips to dark text on a lighter orange. So the choice is: darken the button orange in light mode and accept it is no longer exactly the brand swatch, keep the swatch and accept the console fails AA, or make buttons larger/bolder so the 3:1 large-text threshold applies. **This is a brand decision, not an engineering one**, which is why it is here rather than done | a decision | §2.10.5 |
 | ~~R20~~ | ~~Turn on two-factor for yourself~~ — **DONE 2026-08-18.** Enrolled, and the session invalidation that followed confirmed it took. Export now needs a code from the last 15 minutes, which is the first real control on it rather than more detection. **R21 is now live rather than hypothetical**: losing that authenticator means removing the factor from the Supabase dashboard, so that route should be written down somewhere outside this console. Original note: **Turn on two-factor for yourself**, at Platform → Security. One click and an authenticator app. Sign-in today is a magic link, which is possession of an inbox and nothing more, so anyone who can read that mailbox is an administrator of a system holding thousands of client contacts and every contract value on file. **Enforcement follows enrolment**, so nobody else is affected until they enrol too | `/admin/security` | §2.12.1 — and it is the prerequisite for real step-up auth before export |
 | R21 | **Decide whether two-factor becomes mandatory for admins**, and what the recovery route is when somebody loses their authenticator. Today the only way back is removing the factor from the Supabase dashboard. That answer needs to exist BEFORE it is compulsory, not after somebody is locked out | a decision | §2.12.1 |
 | ~~R22~~ | ~~Set `LARK_ALERT_OPEN_ID`~~ — **CLOSED IN CODE 2026-08-18, no longer yours.** The id was already on your employee record, put there by the Lark sync, and the console had been showing it on the People screen all along; asking for it as an env var was a task this code invented rather than one the problem required. The export alert now falls back to the sole super admin's Lark id, and stays silent with a log line when there are two, because picking the first row would send security alerts to whoever sorts first. Original note: **Set `LARK_ALERT_OPEN_ID`** to your Lark open_id if you want the export alert to actually arrive. Without it, bulk exports are still rate limited (six an hour) and still audited — they are just not announced. Your open_id is already on your employee record | Vercel env | §2.12.1 — detection rather than a block |
@@ -1100,6 +1102,37 @@ decision with a cost attached rather than a build task.
 Already itemised as §2.11.4: dialogs, toasts with undo, typed confirmation with
 blast radius, loading and error boundaries, breadcrumbs, global search, saved
 views, keyboard shortcuts, column visibility, density toggle.
+
+### 2.12.10 The private design system — ✅ 2026-08-18
+
+The config editor was the last screen still drawing its own chrome: 43 inline
+`style` objects and hand-rolled `btn()`/`h2`/`area` helpers.
+
+**IT WAS INVISIBLE TO THE CHECK THAT WAS SUPPOSED TO CATCH IT.** CLAUDE.md
+prescribes `grep -r #[0-9a-fA-F]3 app/admin` staying at zero, and it was
+at zero — every value in that file was already a CSS variable. **Using the
+token is not the same as using the component.** The buttons were the right
+orange and three different heights, the tables had no header row, the panels
+had no surface, and none of it had a focus treatment. The grep tests the
+palette; nothing was testing the components. `grep -c style={{` is the
+check that would have found it, and the only three left in `app/admin` are a
+computed progress-bar width, which is legitimately dynamic.
+
+Measured in a browser against fake props on a throwaway local route, because
+the real page needs a session: 5 panels at 896px, rows 48–52px (the 44–56px
+target), buttons uniformly 32px, zero horizontal overflow at 375 wide, and
+13.1:1 / 6.2:1 / 5.0:1 in dark mode.
+
+**The measurement caught a regression I had just introduced.** A prompt
+version's "live" marker was plain bold text; I made it a brand-toned Badge,
+which is 2.36:1 in light mode — below the floor and WORSE than what it
+replaced. Neutral badge, brand dot: 11.48:1. The same reasoning that makes
+every badge carry a word beside its dot is what makes this worth catching, and
+it is only catchable by measuring rather than looking.
+
+That measurement is also where **R31** came from: the brand orange itself
+fails AA with white text at 2.79:1, everywhere in the console, and the fix is
+a brand decision rather than an engineering one.
 
 ### 2.12.9 What to build, in order — ⬜
 
