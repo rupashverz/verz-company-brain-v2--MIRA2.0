@@ -570,7 +570,12 @@ function PersonIdentity({
   return (
     <div className="min-w-0">
       <div className="flex min-w-0 flex-wrap items-center gap-1.5">
-        <span className="truncate font-medium">{e.full_name}</span>
+        <Link
+          href={`/admin/people/${e.id}`}
+          className="truncate font-medium text-brand hover:underline"
+        >
+          {e.full_name}
+        </Link>
         {e.is_super_admin && (
           <Badge tone="success" dot={false}>
             super admin
