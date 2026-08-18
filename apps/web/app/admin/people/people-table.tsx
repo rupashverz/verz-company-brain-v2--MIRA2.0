@@ -10,6 +10,7 @@ import { Badge } from "@/components/ui/badge";
 import { Panel } from "@/components/ui/panel";
 import { useToast } from "@/components/ui/toast";
 import { ExportView } from "@/components/admin/export-view";
+import { ColumnPicker, useColumnVisibility, type ColumnDef } from "@/components/admin/column-visibility";
 import { useConfirm } from "@/components/ui/confirm";
 import {
   TableWrap,
@@ -285,6 +286,23 @@ export function PeopleTable({
 
   // Rendered inside the panel header rather than floating above it, so the
   // controls visibly belong to the table they filter.
+  // ---- Column visibility (2.12.19) --------------------------------------
+  //
+  // People is the one list in this console with genuine column pressure —
+  // seven, including "Resolved capabilities", which the design system already
+  // fights to keep on one line. Every other list here was measured and found
+  // not to need this (§2.12.19): 3-4 columns is not enough to make a picker
+  // worth pressing.
+  const PEOPLE_COLUMNS: ColumnDef[] = [
+    { key: "person", label: "Person", locked: true },
+    { key: "role", label: "Role" },
+    { key: "status", label: "Status" },
+    { key: "capabilities", label: "Resolved capabilities" },
+    { key: "used", label: "Used" },
+    { key: "added", label: "Added" },
+  ];
+  const cols = useColumnVisibility("people", PEOPLE_COLUMNS);
+
   const toolbar = (
     <Toolbar>
         <Input
@@ -342,6 +360,15 @@ export function PeopleTable({
             clear
           </Button>
         )}
+        <span className="ml-auto">
+          <ColumnPicker
+            columns={PEOPLE_COLUMNS}
+            isVisible={cols.isVisible}
+            toggle={cols.toggle}
+            reset={cols.reset}
+            hiddenCount={cols.hiddenCount}
+          />
+        </span>
     </Toolbar>
   );
 
@@ -410,17 +437,25 @@ export function PeopleTable({
                 />
               </TH>
               <SortTH label="Person" field="name" active={sortField === "name"} direction={sortDir} onSort={onSort} />
-              <SortTH label="Role" field="role" active={sortField === "role"} direction={sortDir} onSort={onSort} />
-              <SortTH label="Status" field="status" active={sortField === "status"} direction={sortDir} onSort={onSort} />
-              <TH>Resolved capabilities</TH>
-              <SortTH label="Used" field="used" active={sortField === "used"} direction={sortDir} onSort={onSort} />
-              <SortTH label="Added" field="created" active={sortField === "created"} direction={sortDir} onSort={onSort} />
+              {cols.isVisible("role") && (
+                <SortTH label="Role" field="role" active={sortField === "role"} direction={sortDir} onSort={onSort} />
+              )}
+              {cols.isVisible("status") && (
+                <SortTH label="Status" field="status" active={sortField === "status"} direction={sortDir} onSort={onSort} />
+              )}
+              {cols.isVisible("capabilities") && <TH>Resolved capabilities</TH>}
+              {cols.isVisible("used") && (
+                <SortTH label="Used" field="used" active={sortField === "used"} direction={sortDir} onSort={onSort} />
+              )}
+              {cols.isVisible("added") && (
+                <SortTH label="Added" field="created" active={sortField === "created"} direction={sortDir} onSort={onSort} />
+              )}
             </tr>
           </THead>
           <TBody>
             {!visible.length && (
               <tr>
-                <TD colSpan={7} className="py-8 text-center text-muted-foreground">
+                <TD colSpan={2 + PEOPLE_COLUMNS.length - cols.hiddenCount} className="py-8 text-center text-muted-foreground">
                   Nobody matches that.
                 </TD>
               </tr>
@@ -444,28 +479,38 @@ export function PeopleTable({
                     {...act(e)}
                   />
                 </TD>
-                <TD>
-                  <RoleControl employee={e} roles={roles} {...act(e)} />
-                </TD>
-                <TD className="whitespace-nowrap">
-                  <ActiveControl employee={e} {...act(e)} />
-                </TD>
-                <TD>
-                  <CapabilityToggles
-                    compact
-                    employee={e}
-                    capabilities={capabilities}
-                    resolved={resolved[e.id] ?? []}
-                    adjustmentFor={adjustmentFor}
-                    {...act(e)}
-                  />
-                </TD>
-                <TD className="whitespace-nowrap text-muted-foreground">
-                  <Usage employee={e} />
-                </TD>
-                <TD className="whitespace-nowrap text-xs text-muted-foreground">
-                  <History employee={e} />
-                </TD>
+                {cols.isVisible("role") && (
+                  <TD>
+                    <RoleControl employee={e} roles={roles} {...act(e)} />
+                  </TD>
+                )}
+                {cols.isVisible("status") && (
+                  <TD className="whitespace-nowrap">
+                    <ActiveControl employee={e} {...act(e)} />
+                  </TD>
+                )}
+                {cols.isVisible("capabilities") && (
+                  <TD>
+                    <CapabilityToggles
+                      compact
+                      employee={e}
+                      capabilities={capabilities}
+                      resolved={resolved[e.id] ?? []}
+                      adjustmentFor={adjustmentFor}
+                      {...act(e)}
+                    />
+                  </TD>
+                )}
+                {cols.isVisible("used") && (
+                  <TD className="whitespace-nowrap text-muted-foreground">
+                    <Usage employee={e} />
+                  </TD>
+                )}
+                {cols.isVisible("added") && (
+                  <TD className="whitespace-nowrap text-xs text-muted-foreground">
+                    <History employee={e} />
+                  </TD>
+                )}
               </TR>
             ))}
           </TBody>

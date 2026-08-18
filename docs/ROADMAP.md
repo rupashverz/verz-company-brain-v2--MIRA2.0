@@ -1117,6 +1117,40 @@ Already itemised as §2.11.4: dialogs, toasts with undo, typed confirmation with
 blast radius, loading and error boundaries, breadcrumbs, global search, saved
 views, keyboard shortcuts, column visibility, density toggle.
 
+### 2.12.19 Column visibility — ✅ 2026-08-19
+
+Measured before building, the same discipline as search/filters and bulk
+actions: People is the one list with real column pressure. Seven columns,
+including "Resolved capabilities" — the column CLAUDE.md already records a
+fight to keep on one line (44-56px rows). Every other list was checked and
+found not to need a picker:
+
+| Screen | Real columns |
+|---|---|
+| Clients | 3 sortable + Added |
+| Websites | 3 |
+| Audit | 4 |
+| Refusals | 3 |
+| Questions | a handful, already dense by design |
+| Models | 2 rows total — the same "ceremony" call CLAUDE.md already made on search |
+
+**PERSISTS THE HIDDEN SET, NOT THE VISIBLE ONE.** A column added to the table
+later should default to showing, the same way a new setting defaults to its
+safe value rather than silently inheriting an old visible-list. Storing what
+is hidden means "nothing chosen" and "everything chosen" read identically: an
+empty set. Verified offline: hiding a column that the table later drops is
+dropped silently from storage on the next read, rather than sitting as dead
+state nobody can ever see or clear.
+
+**LOCALSTORAGE, NOT A DATABASE ROW**, and that is the dividing line from
+saved views (§2.12.20) rather than an oversight: this is a per-person,
+per-browser display preference with no meaning to audit and nothing another
+admin needs to see. A saved view names a filtered slice of real data and is
+exactly the kind of thing worth a row; a hidden-columns set is not.
+
+Built on `@radix-ui/react-dropdown-menu`, already a dependency, rather than
+adding one. Verified: build clean, no ESLint warnings, 72/72 guard checks.
+
 ### 2.12.9 What to build, in order — 🔨 *statuses corrected 2026-08-18*
 
 Ordered by what breaks or stays invisible without it, not by how it looks.
