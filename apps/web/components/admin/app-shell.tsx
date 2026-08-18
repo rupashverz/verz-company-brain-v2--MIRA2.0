@@ -6,6 +6,7 @@ import { usePathname } from "next/navigation";
 import {
   LayoutDashboard,
   Building2,
+  Globe,
   Bot,
   Users,
   ShieldCheck,
@@ -70,6 +71,16 @@ const OVERVIEW: NavItem = { href: "/admin", label: "Overview", icon: LayoutDashb
  * the information architecture saying otherwise.
  */
 const CLIENTS: NavItem = { href: "/admin/clients", label: "Clients", icon: Building2, deep: true };
+
+/**
+ * Websites sits beside Clients for the same reason Clients sits beside
+ * Overview: it is a subject, not a setting. All three source systems attach
+ * their records to a DOMAIN — Laravel hangs maintenance off project_url, Lark
+ * hangs hosting and SSL off the domain line, Freshdesk tickets are about a
+ * domain — so "what is the story of this site" is a first-class question, not a
+ * filter on the client list. Roadmap §14.
+ */
+const WEBSITES: NavItem = { href: "/admin/websites", label: "Websites", icon: Globe, deep: true };
 
 const GROUPS: { heading: string; items: NavItem[] }[] = [
   {
@@ -255,6 +266,7 @@ export function AppShell({
           <div className="flex-1 overflow-y-auto p-3">
             {link(OVERVIEW)}
             {link(CLIENTS)}
+            {link(WEBSITES)}
             {GROUPS.map((group) => (
               <div key={group.heading} className="mt-5">
                 <div className="px-2.5 pb-1 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground/70">
