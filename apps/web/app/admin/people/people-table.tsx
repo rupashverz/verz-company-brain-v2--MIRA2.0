@@ -8,6 +8,7 @@ import { cn } from "@/lib/ui";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Panel } from "@/components/ui/panel";
+import { useToast } from "@/components/ui/toast";
 import {
   TableWrap,
   Table,
@@ -61,6 +62,16 @@ type Adjustment = {
   channel_key: string | null;
 };
 type EmailRow = { employee_id: string; email: string; is_primary: boolean; source: string };
+/**
+ * What a row control is handed: the change, a sentence describing it, and
+ * optionally the change that reverses it. The sentence and the reverse live at
+ * the CALL SITE because only it knows what "this" was.
+ */
+type PersonSend = (
+  body: Record<string, unknown>,
+  done?: string,
+  undo?: { body: Record<string, unknown>; done: string }
+) => void;
 type Role = { key: string; name: string };
 type Capability = { key: string; label: string };
 
@@ -96,6 +107,7 @@ export function PeopleTable({
   resolved: Record<string, string[]>;
 }) {
   const router = useRouter();
+  const toast = useToast();
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [query, setQuery] = useState("");
@@ -202,12 +214,32 @@ export function PeopleTable({
     // both places means the button never offers something the API will refuse.
     const ids = selectedVisible.filter((id) => !employees.find((e) => e.id === id)?.is_super_admin);
     if (!ids.length) return;
-    await send({ action: "set_role_bulk", employeeIds: ids, roleKey: bulkRole }, "bulk");
+    const roleName = roles.find((r) => r.key === bulkRole)?.name ?? "no role";
+    await send(
+      { action: "set_role_bulk", employeeIds: ids, roleKey: bulkRole },
+      "bulk",
+      `${ids.length} ${ids.length === 1 ? "person" : "people"} moved to ${roleName}.`
+    );
     setSelected(new Set());
     setBulkRole("");
   }
 
-  async function send(body: unknown, key: string) {
+  /**
+   * One POST, and the sentence describing what it did.
+   *
+   * `done` is written by the CALLER because only the caller knows what
+   * changed: "Poonam moved to Maintenance" is useful and "Saved" is barely
+   * better than the silence this replaces. `undo` is the body that puts it
+   * back, offered on the toast rather than confirmed in a dialog beforehand —
+   * a dialog taxes everybody to catch the rare mistake, undo charges only the
+   * person who made it.
+   */
+  async function send(
+    body: unknown,
+    key: string,
+    done?: string,
+    undo?: { body: Record<string, unknown>; done: string }
+  ) {
     setBusy(key);
     setError(null);
     try {
@@ -219,8 +251,20 @@ export function PeopleTable({
       const json = await res.json();
       if (!res.ok) throw new Error(json.error ?? `HTTP ${res.status}`);
       router.refresh();
+      if (done) {
+        toast.success(
+          done,
+          undo ? { label: "Undo", onClick: () => send(undo.body, key, undo.done) } : undefined
+        );
+      }
     } catch (e) {
-      setError(e instanceof Error ? e.message : String(e));
+      // The server's own sentence, not a generic one. These routes say things
+      // like "That's their only address — removing it would lock them out of
+      // MIRA-Web", and swallowing that behind "Something went wrong" would be
+      // throwing away the most useful part of the response.
+      const message = e instanceof Error ? e.message : String(e);
+      setError(message);
+      toast.error(message);
     } finally {
       setBusy(null);
     }
@@ -228,7 +272,13 @@ export function PeopleTable({
 
   const act = (employee: Employee) => ({
     busy: busy === employee.id,
-    send: (body: Record<string, unknown>) => send({ ...body, employeeId: employee.id }, employee.id),
+    send: ((body, done, undo) =>
+      send(
+        { ...body, employeeId: employee.id },
+        employee.id,
+        done,
+        undo ? { body: { ...undo.body, employeeId: employee.id }, done: undo.done } : undefined
+      )) as PersonSend,
   });
 
   // Rendered inside the panel header rather than floating above it, so the
@@ -473,7 +523,11 @@ export function PeopleTable({
 
       <Pager page={safePage} pages={pages} total={sorted.length} perPage={PER_PAGE} onPage={setPage} />
 
-      <AddPerson roles={roles} busy={busy === "new"} onAdd={(p) => send({ action: "add_person", ...p }, "new")} />
+      <AddPerson
+        roles={roles}
+        busy={busy === "new"}
+        onAdd={(p) => send({ action: "add_person", ...p }, "new", `${p.fullName} added.`)}
+      />
 
       <p className="mt-5 max-w-3xl text-xs leading-relaxed text-muted-foreground">
         Click a capability to override it for one person. An orange outline means an override is in
@@ -506,7 +560,7 @@ function PersonIdentity({
   employee: Employee;
   emails: EmailRow[];
   busy: boolean;
-  send: (body: Record<string, unknown>) => void;
+  send: PersonSend;
 }) {
   const [open, setOpen] = useState(false);
   const primary = emails.find((m) => m.is_primary) ?? emails[0];
@@ -580,7 +634,7 @@ function RoleControl({
   employee: Employee;
   roles: Role[];
   busy: boolean;
-  send: (body: Record<string, unknown>) => void;
+  send: PersonSend;
 }) {
   if (e.is_super_admin) {
     return (
@@ -597,7 +651,18 @@ function RoleControl({
       value={e.role_key ?? ""}
       disabled={busy}
       aria-label={`Role for ${e.full_name}`}
-      onChange={(ev) => send({ action: "set_role", roleKey: ev.target.value })}
+      onChange={(ev) => {
+        const nextKey = ev.target.value;
+        const name = (k: string | null) => roles.find((r) => r.key === k)?.name ?? "no role";
+        send(
+          { action: "set_role", roleKey: nextKey },
+          `${e.full_name} moved to ${name(nextKey)}`,
+          {
+            body: { action: "set_role", roleKey: e.role_key ?? "" },
+            done: `${e.full_name} moved back to ${name(e.role_key)}`,
+          }
+        );
+      }}
     >
       <option value="">— none —</option>
       {roles.map((r) => (
@@ -628,7 +693,7 @@ function ActiveControl({
 }: {
   employee: Employee;
   busy: boolean;
-  send: (body: Record<string, unknown>) => void;
+  send: PersonSend;
 }) {
   return (
     <div>
@@ -642,7 +707,16 @@ function ActiveControl({
               )
             : "";
           if (e.active && note === null) return; // cancelled
-          send({ action: "set_active", active: !e.active, note });
+          send(
+            { action: "set_active", active: !e.active, note },
+            e.active
+              ? `${e.full_name} deactivated. MIRA will say they are not on the staff list.`
+              : `${e.full_name} activated.`,
+            {
+              body: { action: "set_active", active: e.active, note: "" },
+              done: `${e.full_name} ${e.active ? "reactivated" : "deactivated"} again.`,
+            }
+          );
         }}
         title={
           e.is_super_admin
@@ -670,7 +744,12 @@ function ActiveControl({
           set by hand ·{" "}
           <button
             type="button"
-            onClick={() => send({ action: "unlock_active" })}
+            onClick={() =>
+              send(
+                { action: "unlock_active" },
+                `${e.full_name} handed back to the nightly Lark sync.`
+              )
+            }
             className="text-brand hover:underline"
             title="Hand this person back to the nightly Lark sync."
           >
@@ -712,7 +791,7 @@ function CapabilityToggles({
   resolved: string[];
   adjustmentFor: (employeeId: string, capabilityKey: string) => Adjustment | undefined;
   busy: boolean;
-  send: (body: Record<string, unknown>) => void;
+  send: PersonSend;
   compact?: boolean;
 }) {
   if (compact) {

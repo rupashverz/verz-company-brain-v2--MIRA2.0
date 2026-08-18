@@ -1030,16 +1030,39 @@ There is **no `settings` table**, so this starts with a migration.
 
 | Capability | Here |
 |---|---|
-| **Email templates** with variables, preview, test send | ⬜ none here, **and Laravel already has one** — `maintenance_email_templates` is a real rule engine (type × expiry stage → subject, body, recipients, cadence) with a send log in `maientance_email_trigger` |
+| **Email templates** with variables, preview, test send | ⬜ none, and **ours to build** (decided 2026-08-18). Laravel has its own — `maintenance_email_templates` is a real rule engine (type × expiry stage → subject, body, recipients, cadence) with a send log in `maientance_email_trigger` |
 | Notification rules and channels | 🟡 Lark only, hardcoded per caller |
 | Digest / scheduled reports | ⬜ the Overview's attention list still waits to be visited |
 | In-app announcements | ⬜ none |
 
-**A decision is owed before this is built.** Verz's renewal emails are sent by
-Laravel today. A template editor here either edits Laravel's templates through
-its database, which breaks the read-only rule this whole programme rests on, or
-it owns a NEW set of templates for things the Brain sends, which today is
-nothing. Worth deciding rather than building the wrong one.
+**DECIDED 2026-08-18. The Brain owns its own.** Rupash: *"Don't touch email
+templates of laravel as I may not use them.. you need to use your own
+templates, messages, error and success messages etc."*
+
+So: nothing in this system reads or writes `maintenance_email_templates`, and
+the read-only rule holds without an exception. Laravel keeps sending what it
+sends today; if those are retired later, that is Verz's decision to take in
+Laravel, not something this console reaches over and changes.
+
+**What "our own" splits into, because the two halves belong in different
+places and putting them together is the trap:**
+
+| | Where it lives | Why |
+|---|---|---|
+| **Console feedback** — success and error messages, confirmations, empty states | **In code**, one shared vocabulary | UI copy in a database cannot be reviewed in a diff, cannot be tested, and changes behaviour with no deploy trail. This is the half that is missing today: every action reports failure as one red line and success as *nothing at all* |
+| **Outbound content** — anything a PERSON receives: emails, Lark messages, digests | **In the database**, versioned, with preview | It is edited by whoever owns the wording rather than whoever can deploy, and it changes far more often than code does |
+
+**One thing to carry across from the existing design.** MIRA's refusals are
+hardcoded strings today and that is a security property, written into CLAUDE.md:
+*"Every refusal is a hardcoded string — no model produces them."* Moving them
+into a template table is fine; letting a MODEL fill one in is not. Templates are
+filled from named values the code supplies, never from generated text.
+
+**And one dependency stated rather than assumed: nothing in this repo can send
+an email.** There is no provider, no domain verification, no API key — which is
+why every alert today goes to Lark. Templates and preview can be built now;
+*sending* needs an account, a verified sender domain and a key, and that is a
+decision with a cost attached rather than a build task.
 
 ### 2.12.6 Automation and integrations
 
@@ -1088,7 +1111,7 @@ Ordered by what breaks or stays invisible without it, not by how it looks.
 7. ⬜ **Run a job, test a connection, acknowledge a finding** (2.12.6, 2.10.4).
 8. ⬜ **Soft delete and restore** (2.12.3).
 9. ⬜ **Retention, a tested restore, PDPA export and erase** (2.12.7).
-10. ⬜ **Email templates**, once the decision in 2.12.5 is taken.
+10. ⬜ **Message templates** (2.12.5, decided). Outbound content in the database with preview; sending waits on an email provider being chosen and paid for.
 
 ---
 
