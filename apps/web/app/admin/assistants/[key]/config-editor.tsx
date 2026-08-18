@@ -2,6 +2,11 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
+import { History, FlaskConical, Undo2, Lock, LockOpen } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { Badge } from "@/components/ui/badge";
+import { Panel, Callout } from "@/components/ui/panel";
+import { TableWrap, Table, THead, TBody, TR, TH, TD } from "@/components/ui/table";
 
 interface Tool {
   tool_name: string;
@@ -50,6 +55,14 @@ const EVAL_QUESTION_IDS = [1, 2, 3, 4, 5, 6, 7, 8, 9];
  * tool does not error, the answers just quietly get worse. So each control
  * says what the current state IS rather than only offering to change it, and
  * the prompt keeps a version trail.
+ *
+ * THIS WAS THE LAST SCREEN STILL DRAWING ITS OWN CHROME. It carried 43 inline
+ * `style` objects and hand-rolled `btn()`/`h2`/`area` helpers — a private
+ * design system, invisible to any grep for hex colours because every value was
+ * already a CSS variable. **Using the token is not the same as using the
+ * COMPONENT**: the buttons were the right orange and the wrong height, the
+ * tables had no header row, and none of it had a focus ring. Built from
+ * `Panel`, `Button`, `Badge` and the `Table` set now, like every other screen.
  */
 export function ConfigEditor({
   assistantKey,
@@ -153,28 +166,6 @@ export function ConfigEditor({
     }
   }
 
-  const h2: React.CSSProperties = { fontSize: 16, marginTop: 40, marginBottom: 6 };
-  const sub: React.CSSProperties = { color: "hsl(var(--muted-foreground))", fontSize: 13, marginTop: 0, maxWidth: 720, lineHeight: 1.6 };
-  const area: React.CSSProperties = {
-    width: "100%",
-    maxWidth: 900,
-    fontFamily: "ui-monospace, SFMono-Regular, Menlo, monospace",
-    fontSize: 12,
-    lineHeight: 1.6,
-    padding: 12,
-    border: "1px solid hsl(var(--input))",
-    borderRadius: 6,
-    marginTop: 10,
-  };
-  const btn = (primary: boolean): React.CSSProperties => ({
-    fontSize: 13,
-    padding: "6px 16px",
-    borderRadius: 4,
-    border: primary ? "none" : "1px solid hsl(var(--input))",
-    background: primary ? "hsl(var(--brand))" : "hsl(var(--card))",
-    color: primary ? "hsl(var(--brand-foreground))" : "hsl(var(--foreground))",
-    cursor: "pointer",
-  });
   /**
    * A version's test result in one cell.
    *
@@ -185,15 +176,23 @@ export function ConfigEditor({
    */
   const verdict = (v: PromptVersion) => {
     if (v.eval_status === "passed")
-      return <span style={{ color: "hsl(var(--success))" }}>passed {v.eval_score}/{v.eval_total}</span>;
+      return (
+        <Badge tone="success">
+          passed {v.eval_score}/{v.eval_total}
+        </Badge>
+      );
     if (v.eval_status === "failed")
-      return <span style={{ color: "hsl(var(--danger))" }}>failed {v.eval_score}/{v.eval_total}</span>;
-    return <span style={{ color: "hsl(var(--muted-foreground))" }}>untested</span>;
+      return (
+        <Badge tone="danger">
+          failed {v.eval_score}/{v.eval_total}
+        </Badge>
+      );
+    return <Badge tone="neutral">untested</Badge>;
   };
 
-  const badge = (source: string) => (
-    <span
-      style={{ fontSize: 11, color: source === "database" ? "hsl(var(--success))" : "hsl(var(--muted-foreground))", marginLeft: 8, fontWeight: 400 }}
+  const sourceBadge = (source: string) => (
+    <Badge
+      tone={source === "database" ? "success" : "neutral"}
       title={
         source === "database"
           ? "Overridden here. Revert to built-in to go back to the version in the code."
@@ -201,342 +200,389 @@ export function ConfigEditor({
       }
     >
       {source === "database" ? "edited here" : "built-in"}
-    </span>
+    </Badge>
   );
 
+  // The prompt and the introduction are the same control twice, so they share
+  // one class rather than two style objects that can drift — and they had:
+  // only one of them ever had a visible focus treatment.
+  const editorClass =
+    "w-full rounded-md border border-input bg-card p-3 font-mono text-xs leading-relaxed " +
+    "outline-none focus-visible:ring-2 focus-visible:ring-brand/40";
+
   return (
-    <>
-      {error && (
-        <div style={{ color: "hsl(var(--danger))", fontSize: 13, margin: "12px 0", maxWidth: 900 }}>{error}</div>
-      )}
+    // `mt-10` matches the SectionHeader rhythm the rest of this page uses, and
+    // `max-w-4xl` keeps the ~900px measure the old inline styles had: a prompt
+    // textarea stretched across a 1600px shell is unreadable.
+    <div className="mt-10 flex max-w-4xl flex-col gap-4">
+      {error && <Callout tone="danger">{error}</Callout>}
 
       {/* ---- System prompt ---- */}
-      <h2 style={h2}>
-        System prompt{badge(promptSource)}
-      </h2>
-      <p style={sub}>
-        How {assistantName} thinks and what rules it follows — the service-credit distinction, the Lark
-        formatting rules, when to say it does not know. This changes every answer, and a weakened prompt
-        does not fail loudly; it just answers worse. Every save is kept below.
-      </p>
-      <textarea
-        value={prompt}
-        rows={16}
-        onChange={(e) => setPrompt(e.target.value)}
-        spellCheck={false}
-        style={area}
-      />
-      <div style={{ display: "flex", gap: 8, alignItems: "center", marginTop: 8 }}>
-        <button
-          disabled={!promptDirty || busy !== null}
-          onClick={() => send({ action: "save_prompt", systemPrompt: prompt }, "prompt")}
-          style={{ ...btn(true), opacity: promptDirty ? 1 : 0.4 }}
-        >
-          {busy === "prompt" ? "Saving…" : "Save prompt"}
-        </button>
-        {promptDirty && (
-          <button onClick={() => setPrompt(systemPrompt)} style={btn(false)}>
-            Discard
-          </button>
-        )}
-        {promptSource === "database" && !promptDirty && (
-          <button
-            disabled={busy !== null}
-            onClick={() => send({ action: "save_prompt", systemPrompt: null }, "prompt")}
-            title="Clear the override and go back to the version in the code, which is known to work."
-            style={btn(false)}
+      <Panel
+        title="System prompt"
+        description={`How ${assistantName} thinks and what rules it follows — the service-credit distinction, the Lark formatting rules, when to say it does not know. This changes every answer, and a weakened prompt does not fail loudly; it just answers worse. Every save is kept.`}
+        actions={
+          <>
+            {sourceBadge(promptSource)}
+            {versions.length > 0 && (
+              <Button size="sm" variant="ghost" onClick={() => setShowHistory(!showHistory)}>
+                <History className="size-3.5" />
+                {showHistory ? "Hide history" : `History (${versions.length})`}
+              </Button>
+            )}
+          </>
+        }
+        bodyClassName="p-3"
+      >
+        <textarea
+          value={prompt}
+          rows={16}
+          onChange={(e) => setPrompt(e.target.value)}
+          spellCheck={false}
+          aria-label="System prompt"
+          className={editorClass}
+        />
+        <div className="mt-2 flex flex-wrap items-center gap-2">
+          <Button
+            size="sm"
+            disabled={!promptDirty || busy !== null}
+            onClick={() => send({ action: "save_prompt", systemPrompt: prompt }, "prompt")}
           >
-            Revert to built-in
-          </button>
-        )}
-        {versions.length > 0 && (
-          <button onClick={() => setShowHistory(!showHistory)} style={{ ...btn(false), border: "none" }}>
-            {showHistory ? "Hide" : `History (${versions.length})`}
-          </button>
-        )}
-      </div>
+            {busy === "prompt" ? "Saving…" : "Save prompt"}
+          </Button>
+          {promptDirty && (
+            <Button size="sm" variant="outline" onClick={() => setPrompt(systemPrompt)}>
+              Discard
+            </Button>
+          )}
+          {promptSource === "database" && !promptDirty && (
+            <Button
+              size="sm"
+              variant="outline"
+              disabled={busy !== null}
+              onClick={() => send({ action: "save_prompt", systemPrompt: null }, "prompt")}
+              title="Clear the override and go back to the version in the code, which is known to work."
+            >
+              <Undo2 className="size-3.5" /> Revert to built-in
+            </Button>
+          )}
+          {promptDirty && (
+            <span className="text-xs text-muted-foreground">
+              Unsaved. A test runs against a saved version.
+            </span>
+          )}
+        </div>
+      </Panel>
 
-      {showHistory && (
-        <table style={{ borderCollapse: "collapse", marginTop: 14, fontSize: 12, maxWidth: 900 }}>
-          <tbody>
-            {versions.map((v) => (
-              <tr key={v.id}>
-                <td style={{ padding: "6px 12px 6px 0", borderTop: "1px solid hsl(var(--border))", color: "hsl(var(--muted-foreground))", whiteSpace: "nowrap" }}>
-                  {v.changed_at.slice(0, 16).replace("T", " ")}
-                  {v.is_live && <strong style={{ color: "hsl(var(--foreground))", marginLeft: 6 }}>live</strong>}
-                </td>
-                <td style={{ padding: "6px 12px", borderTop: "1px solid hsl(var(--border))", color: "hsl(var(--muted-foreground))" }}>
-                  {v.changed_by_name ?? "—"}
-                </td>
-                <td style={{ padding: "6px 12px", borderTop: "1px solid hsl(var(--border))", color: "hsl(var(--muted-foreground))" }}>
-                  {v.system_prompt ? `${v.system_prompt.length} chars` : "reverted to built-in"}
-                </td>
-                <td style={{ padding: "6px 12px", borderTop: "1px solid hsl(var(--border))", whiteSpace: "nowrap" }}>
-                  {verdict(v)}
-                </td>
-                <td style={{ padding: "6px 0", borderTop: "1px solid hsl(var(--border))", whiteSpace: "nowrap" }}>
-                  {!v.is_live && (
-                    <button
-                      disabled={busy !== null}
-                      onClick={() => send({ action: "revert_prompt", versionId: v.id }, "prompt")}
-                      title="Put this version's text back live. Its test result comes with it — the text is identical, so the verdict still applies."
-                      style={{ border: "none", background: "none", color: "hsl(var(--brand))", cursor: "pointer", fontSize: 12 }}
-                    >
-                      make live
-                    </button>
-                  )}
-                  <button
-                    disabled={busy !== null}
-                    onClick={() => runEval(v.id)}
-                    style={{ border: "none", background: "none", color: "hsl(var(--brand))", cursor: "pointer", fontSize: 12 }}
-                  >
-                    test
-                  </button>
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
+      {showHistory && versions.length > 0 && (
+        <Panel title="Prompt history" count={versions.length}>
+          <TableWrap flush>
+            <Table>
+              <THead>
+                <tr>
+                  <TH>When</TH>
+                  <TH>Who</TH>
+                  <TH>Size</TH>
+                  <TH>Test</TH>
+                  <TH className="text-right">Actions</TH>
+                </tr>
+              </THead>
+              <TBody>
+                {versions.map((v) => (
+                  <TR key={v.id}>
+                    <TD className="whitespace-nowrap text-xs text-muted-foreground tabular">
+                      {v.changed_at.slice(0, 16).replace("T", " ")}
+                      {v.is_live && (
+                        // Neutral, not brand. Measured in light mode: the brand
+                        // badge is the Verz orange on its own muted tint, which
+                        // comes out at 2.36:1 — below the 4.5:1 floor and worse
+                        // than the plain bold text this replaced. The dot still
+                        // carries the colour; the word carries the contrast.
+                        <Badge tone="neutral" className="ml-2 font-semibold text-foreground">
+                          live
+                        </Badge>
+                      )}
+                    </TD>
+                    <TD className="text-muted-foreground">{v.changed_by_name ?? "—"}</TD>
+                    <TD className="whitespace-nowrap text-xs text-muted-foreground tabular">
+                      {v.system_prompt ? `${v.system_prompt.length} chars` : "reverted to built-in"}
+                    </TD>
+                    <TD className="whitespace-nowrap">{verdict(v)}</TD>
+                    <TD className="whitespace-nowrap text-right">
+                      {!v.is_live && (
+                        <Button
+                          size="sm"
+                          variant="ghost"
+                          disabled={busy !== null}
+                          onClick={() => send({ action: "revert_prompt", versionId: v.id }, "prompt")}
+                          title="Put this version's text back live. Its test result comes with it — the text is identical, so the verdict still applies."
+                        >
+                          make live
+                        </Button>
+                      )}
+                      <Button
+                        size="sm"
+                        variant="ghost"
+                        disabled={busy !== null}
+                        onClick={() => runEval(v.id)}
+                      >
+                        <FlaskConical className="size-3.5" /> test
+                      </Button>
+                    </TD>
+                  </TR>
+                ))}
+              </TBody>
+            </Table>
+          </TableWrap>
+        </Panel>
       )}
 
       {/* ---- The prompt test ---- */}
-      <h2 style={{ ...h2, marginTop: 28 }}>Prompt test</h2>
-      <p style={sub}>
-        The nine v1 questions from the programme plan, run against a saved version of this prompt
-        before it is judged by 126 people. It is the only detector there is for a prompt regression:
-        nothing throws when a prompt gets worse, the answers just quietly stop being useful. Takes
-        about six minutes and costs a few cents.
-      </p>
-
-      {liveVersion ? (
-        <div
-          style={{
-            maxWidth: 900,
-            marginTop: 10,
-            padding: "10px 14px",
-            borderRadius: 6,
-            fontSize: 13,
-            background:
-              liveVersion.eval_status === "passed" ? "hsl(var(--success-muted))" : liveVersion.eval_status === "failed" ? "hsl(var(--danger-muted))" : "hsl(var(--warning-muted))",
-            border: `1px solid ${
+      <Panel
+        title="Prompt test"
+        description="The nine v1 questions from the programme plan, run against a saved version of this prompt before it is judged by 126 people. It is the only detector there is for a prompt regression: nothing throws when a prompt gets worse, the answers just quietly stop being useful. Takes about six minutes and costs a few cents."
+        actions={
+          <Button
+            size="sm"
+            disabled={busy !== null || !liveVersion || promptDirty}
+            onClick={() => liveVersion && runEval(liveVersion.id)}
+            title={
+              promptDirty
+                ? "Save the prompt first — a test runs against a saved version, not against unsaved text."
+                : "Run the nine v1 questions against the live prompt."
+            }
+          >
+            <FlaskConical className="size-3.5" />
+            {busy === "eval"
+              ? `Testing… question ${evalProgress} of ${EVAL_QUESTION_IDS.length}`
+              : "Test the live prompt"}
+          </Button>
+        }
+        bodyClassName="p-3"
+      >
+        {liveVersion ? (
+          <Callout
+            tone={
               liveVersion.eval_status === "passed"
-                ? "hsl(var(--success) / 0.3)"
+                ? "success"
                 : liveVersion.eval_status === "failed"
-                  ? "hsl(var(--danger) / 0.3)"
-                  : "hsl(var(--warning) / 0.4)"
-            }`,
-          }}
-        >
-          <strong>The live prompt </strong>
-          {liveVersion.eval_status === "passed" && (
-            <>
-              passed {liveVersion.eval_score}/{liveVersion.eval_total} on{" "}
-              {liveVersion.eval_ran_at?.slice(0, 16).replace("T", " ")}.
-            </>
-          )}
-          {liveVersion.eval_status === "failed" && (
-            <>
-              FAILED {liveVersion.eval_score}/{liveVersion.eval_total} on{" "}
-              {liveVersion.eval_ran_at?.slice(0, 16).replace("T", " ")}. It is answering questions right now.
-            </>
-          )}
-          {liveVersion.eval_status === "untested" && (
-            <>has never been tested. It is answering questions right now.</>
-          )}
-          {lastGood && liveVersion.eval_status !== "passed" && (
-            <>
-              {" "}
-              <button
-                disabled={busy !== null}
-                onClick={() => send({ action: "revert_prompt", versionId: lastGood.id }, "prompt")}
-                style={{ ...btn(false), marginLeft: 8, fontSize: 12, padding: "3px 10px" }}
-              >
-                Put back the version that passed ({lastGood.changed_at.slice(0, 10)})
-              </button>
-            </>
-          )}
-        </div>
-      ) : (
-        <p style={{ ...sub, marginTop: 10 }}>
-          No saved version yet — the built-in prompt from the code is in force. Save an edit to create
-          a version that can be tested.
-        </p>
-      )}
-
-      <div style={{ display: "flex", gap: 8, alignItems: "center", marginTop: 10 }}>
-        <button
-          disabled={busy !== null || !liveVersion || promptDirty}
-          onClick={() => liveVersion && runEval(liveVersion.id)}
-          title={
-            promptDirty
-              ? "Save the prompt first — a test runs against a saved version, not against unsaved text."
-              : "Run the nine v1 questions against the live prompt."
-          }
-          style={{ ...btn(true), opacity: busy !== null || !liveVersion || promptDirty ? 0.4 : 1 }}
-        >
-          {busy === "eval"
-            ? `Testing… question ${evalProgress} of ${EVAL_QUESTION_IDS.length}`
-            : "Test the live prompt"}
-        </button>
-        {evalResults.length > 0 && busy !== "eval" && (
-          <span style={{ fontSize: 13, color: "hsl(var(--foreground))" }}>
-            {evalResults.filter((r) => r.passed).length}/{evalResults.length} passed
-          </span>
+                  ? "danger"
+                  : "warning"
+            }
+          >
+            <span>
+              <strong>The live prompt </strong>
+              {liveVersion.eval_status === "passed" && (
+                <>
+                  passed {liveVersion.eval_score}/{liveVersion.eval_total} on{" "}
+                  {liveVersion.eval_ran_at?.slice(0, 16).replace("T", " ")}.
+                </>
+              )}
+              {liveVersion.eval_status === "failed" && (
+                <>
+                  FAILED {liveVersion.eval_score}/{liveVersion.eval_total} on{" "}
+                  {liveVersion.eval_ran_at?.slice(0, 16).replace("T", " ")}. It is answering questions
+                  right now.
+                </>
+              )}
+              {liveVersion.eval_status === "untested" && (
+                <>has never been tested. It is answering questions right now.</>
+              )}
+              {lastGood && liveVersion.eval_status !== "passed" && (
+                <Button
+                  size="sm"
+                  variant="outline"
+                  className="ml-2"
+                  disabled={busy !== null}
+                  onClick={() => send({ action: "revert_prompt", versionId: lastGood.id }, "prompt")}
+                >
+                  <Undo2 className="size-3.5" /> Put back the version that passed (
+                  {lastGood.changed_at.slice(0, 10)})
+                </Button>
+              )}
+            </span>
+          </Callout>
+        ) : (
+          <p className="text-[13px] leading-relaxed text-muted-foreground">
+            No saved version yet — the built-in prompt from the code is in force. Save an edit to
+            create a version that can be tested.
+          </p>
         )}
-      </div>
+
+        {/* The running tally while a run is in flight. Six minutes with no
+            number moving is how somebody concludes the button did nothing and
+            presses it again. */}
+        {evalResults.length > 0 && (
+          <p className="mt-2 text-[13px]">
+            <strong className="tabular">
+              {evalResults.filter((r) => r.passed).length}/{evalResults.length}
+            </strong>{" "}
+            passed{busy === "eval" ? " so far" : ""}.
+          </p>
+        )}
+      </Panel>
 
       {evalResults.length > 0 && (
-        <table style={{ borderCollapse: "collapse", marginTop: 14, fontSize: 12, maxWidth: 900 }}>
-          <tbody>
-            {evalResults.map((r) => (
-              <tr key={r.id}>
-                <td style={{ padding: "6px 10px 6px 0", borderTop: "1px solid hsl(var(--border))", verticalAlign: "top" }}>
-                  <span style={{ color: r.passed ? "hsl(var(--success))" : "hsl(var(--danger))", fontWeight: 600 }}>
-                    {r.passed ? "PASS" : "FAIL"}
-                  </span>
-                </td>
-                <td style={{ padding: "6px 10px", borderTop: "1px solid hsl(var(--border))", verticalAlign: "top" }}>
-                  <div style={{ color: "hsl(var(--foreground))" }}>{r.question}</div>
-                  {!r.passed && (
-                    <>
-                      {/* The expectation, then the answer. A failing check on a
-                          correct answer means the CHECK is wrong, and that has
-                          happened three times here — showing only "FAIL" makes
-                          the two indistinguishable. */}
-                      <div style={{ color: "hsl(var(--danger))", marginTop: 4 }}>expected: {r.why}</div>
-                      <div style={{ color: "hsl(var(--muted-foreground))", marginTop: 4 }}>
-                        {r.error ?? `${r.answer.slice(0, 300)}${r.answer.length > 300 ? "…" : ""}`}
-                      </div>
-                    </>
-                  )}
-                </td>
-                <td
-                  style={{ padding: "6px 0", borderTop: "1px solid hsl(var(--border))", color: "hsl(var(--muted-foreground))", whiteSpace: "nowrap", verticalAlign: "top" }}
-                >
-                  {(r.latencyMs / 1000).toFixed(1)}s
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
+        <Panel title="Test run" count={`${evalResults.length}/${EVAL_QUESTION_IDS.length}`}>
+          <TableWrap flush>
+            <Table>
+              <TBody>
+                {evalResults.map((r) => (
+                  <TR key={r.id}>
+                    <TD className="w-16 align-top">
+                      <Badge tone={r.passed ? "success" : "danger"}>
+                        {r.passed ? "PASS" : "FAIL"}
+                      </Badge>
+                    </TD>
+                    <TD className="align-top">
+                      <div>{r.question}</div>
+                      {!r.passed && (
+                        <>
+                          {/* The expectation, then the answer. A failing check on a
+                              correct answer means the CHECK is wrong, and that has
+                              happened three times here — showing only "FAIL" makes
+                              the two indistinguishable. */}
+                          <div className="mt-1 text-xs text-danger">expected: {r.why}</div>
+                          <div className="mt-1 text-xs leading-relaxed text-muted-foreground">
+                            {r.error ?? `${r.answer.slice(0, 300)}${r.answer.length > 300 ? "…" : ""}`}
+                          </div>
+                        </>
+                      )}
+                    </TD>
+                    <TD className="w-20 whitespace-nowrap text-right align-top text-xs text-muted-foreground tabular">
+                      {(r.latencyMs / 1000).toFixed(1)}s
+                    </TD>
+                  </TR>
+                ))}
+              </TBody>
+            </Table>
+          </TableWrap>
+        </Panel>
       )}
 
       {/* ---- Introduction ---- */}
-      <h2 style={h2}>
-        Introduction{badge(introductionSource)}
-      </h2>
-      <p style={sub}>
-        Returned word for word when somebody asks who {assistantName} is, rather than being paraphrased
-        by the model — which would give a different answer each time and eventually drop the caveats
-        about verifying important details.
-      </p>
-      <textarea
-        value={intro}
-        rows={8}
-        onChange={(e) => setIntro(e.target.value)}
-        spellCheck={false}
-        style={area}
-      />
-      <div style={{ display: "flex", gap: 8, marginTop: 8 }}>
-        <button
-          disabled={!introDirty || busy !== null}
-          onClick={() => send({ action: "save_introduction", introduction: intro }, "intro")}
-          style={{ ...btn(true), opacity: introDirty ? 1 : 0.4 }}
-        >
-          {busy === "intro" ? "Saving…" : "Save introduction"}
-        </button>
-        {introDirty && (
-          <button onClick={() => setIntro(introduction)} style={btn(false)}>
-            Discard
-          </button>
-        )}
-        {introductionSource === "database" && !introDirty && (
-          <button
-            disabled={busy !== null}
-            onClick={() => send({ action: "save_introduction", introduction: null }, "intro")}
-            style={btn(false)}
+      <Panel
+        title="Introduction"
+        description={`Returned word for word when somebody asks who ${assistantName} is, rather than being paraphrased by the model — which would give a different answer each time and eventually drop the caveats about verifying important details.`}
+        actions={sourceBadge(introductionSource)}
+        bodyClassName="p-3"
+      >
+        <textarea
+          value={intro}
+          rows={8}
+          onChange={(e) => setIntro(e.target.value)}
+          spellCheck={false}
+          aria-label="Introduction"
+          className={editorClass}
+        />
+        <div className="mt-2 flex flex-wrap items-center gap-2">
+          <Button
+            size="sm"
+            disabled={!introDirty || busy !== null}
+            onClick={() => send({ action: "save_introduction", introduction: intro }, "intro")}
           >
-            Revert to built-in
-          </button>
-        )}
-      </div>
+            {busy === "intro" ? "Saving…" : "Save introduction"}
+          </Button>
+          {introDirty && (
+            <Button size="sm" variant="outline" onClick={() => setIntro(introduction)}>
+              Discard
+            </Button>
+          )}
+          {introductionSource === "database" && !introDirty && (
+            <Button
+              size="sm"
+              variant="outline"
+              disabled={busy !== null}
+              onClick={() => send({ action: "save_introduction", introduction: null }, "intro")}
+            >
+              <Undo2 className="size-3.5" /> Revert to built-in
+            </Button>
+          )}
+        </div>
+      </Panel>
 
       {/* ---- Tools ---- */}
-      <h2 style={h2}>Tools</h2>
-      <p style={sub}>
-        Each tool is gated by a permission, and a permission belongs to a capability. That indirection is
-        what lets a new tool join an existing capability — every role that already holds it picks the tool
-        up, and the Roles matrix does not need revisiting. Turning one off here removes it for{" "}
-        <strong>everyone</strong>, whatever their role.
-      </p>
-      <table style={{ borderCollapse: "collapse", marginTop: 12 }}>
-        <tbody>
-          {tools.map((t) => (
-            <tr key={t.tool_name}>
-              <td
-                style={{
-                  padding: "8px 14px 8px 0",
-                  borderTop: "1px solid hsl(var(--border))",
-                  fontFamily: "ui-monospace, monospace",
-                  fontSize: 12,
-                }}
-              >
-                {t.tool_name}
-              </td>
-              <td style={{ padding: "8px 14px", borderTop: "1px solid hsl(var(--border))", color: "hsl(var(--muted-foreground))", fontSize: 12 }}>
-                {t.permission_key}
-              </td>
-              <td style={{ padding: "8px 0", borderTop: "1px solid hsl(var(--border))" }}>
-                <button
-                  disabled={busy === t.tool_name}
-                  onClick={() => send({ action: "toggle_tool", toolName: t.tool_name }, t.tool_name)}
-                  style={{
-                    fontSize: 12,
-                    padding: "3px 12px",
-                    borderRadius: 4,
-                    border: "1px solid hsl(var(--input))",
-                    background: t.enabled ? "hsl(var(--card))" : "hsl(var(--foreground))",
-                    color: t.enabled ? "hsl(var(--success))" : "hsl(var(--card))",
-                    cursor: "pointer",
-                    minWidth: 74,
-                  }}
-                >
-                  {busy === t.tool_name ? "…" : t.enabled ? "enabled" : "off"}
-                </button>
-              </td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
+      <Panel
+        title="Tools"
+        count={`${tools.filter((t) => t.enabled).length}/${tools.length} on`}
+        description="Each tool is gated by a permission, and a permission belongs to a capability. That indirection is what lets a new tool join an existing capability — every role that already holds it picks the tool up, and the Roles matrix does not need revisiting. Turning one off here removes it for everyone, whatever their role."
+      >
+        <TableWrap flush>
+          <Table>
+            <THead>
+              <tr>
+                <TH>Tool</TH>
+                <TH>Permission</TH>
+                <TH className="text-right">State</TH>
+              </tr>
+            </THead>
+            <TBody>
+              {tools.map((t) => (
+                <TR key={t.tool_name}>
+                  <TD className="font-mono text-xs">{t.tool_name}</TD>
+                  <TD className="text-xs text-muted-foreground">{t.permission_key}</TD>
+                  <TD className="w-28 text-right">
+                    {/* The state is the LABEL, not a colour — the row reads
+                        "enabled" or "off" for the same reason Badge carries a
+                        word beside its dot. */}
+                    <Button
+                      size="sm"
+                      variant={t.enabled ? "outline" : "secondary"}
+                      className="min-w-[86px]"
+                      disabled={busy === t.tool_name}
+                      onClick={() => send({ action: "toggle_tool", toolName: t.tool_name }, t.tool_name)}
+                      title={
+                        t.enabled
+                          ? `Turn ${t.tool_name} off for everyone, whatever their role.`
+                          : `Turn ${t.tool_name} back on for every role that holds ${t.permission_key}.`
+                      }
+                    >
+                      {busy === t.tool_name ? "…" : t.enabled ? "enabled" : "off"}
+                    </Button>
+                  </TD>
+                </TR>
+              ))}
+            </TBody>
+          </Table>
+        </TableWrap>
+      </Panel>
 
       {/* ---- DM policy ---- */}
-      <h2 style={h2}>Direct messages</h2>
-      <p style={sub}>
-        Who may talk to {assistantName} one-to-one in Lark. The reasoning is about witnesses rather than
-        trust: these answers quote contract values and client contact details, and asked in a group that
-        is visible to colleagues who would notice something being pulled that has no business being
-        pulled. A DM has no such property.
-      </p>
-      <div style={{ marginTop: 12, fontSize: 13 }}>
-        {dmPolicy.mode === "allowlist" ? (
-          <>
-            <strong style={{ color: "hsl(var(--success))" }}>Restricted</strong> — {dmPolicy.allowed.length} person
-            {dmPolicy.allowed.length === 1 ? "" : "s"} allowed. Everyone else is redirected to a group.
-          </>
-        ) : (
-          <>
-            <strong style={{ color: "hsl(var(--danger))" }}>Open</strong> — anyone in the tenant can DM{" "}
-            {assistantName} privately.
-          </>
-        )}
-        <div style={{ color: "hsl(var(--muted-foreground))", fontSize: 12, marginTop: 8, maxWidth: 720, lineHeight: 1.6 }}>
-          Set by <code>MIRA_DM_ALLOWED_OPEN_IDS</code> in Vercel, not from this screen — deliberately.
-          The list is Lark <code>open_id</code>s, which are scoped per app and cannot be typed from
-          memory: the id on file for Rupash from a different app matches nobody here, so a text box would
-          mostly be a way to lock yourself out of your own DMs. It moves here once the directory sync can
-          offer real people to pick from, which needs the contacts data range widened.
-        </div>
-      </div>
-    </>
+      <Panel
+        title="Direct messages"
+        description={`Who may talk to ${assistantName} one-to-one in Lark. The reasoning is about witnesses rather than trust: these answers quote contract values and client contact details, and asked in a group they are visible to colleagues who would notice something being pulled that has no business being pulled. A DM has no such property.`}
+        actions={
+          dmPolicy.mode === "allowlist" ? (
+            <Badge tone="success">
+              <Lock className="size-3" /> restricted
+            </Badge>
+          ) : (
+            <Badge tone="danger">
+              <LockOpen className="size-3" /> open
+            </Badge>
+          )
+        }
+        bodyClassName="p-3"
+      >
+        <p className="text-[13px] leading-relaxed">
+          {dmPolicy.mode === "allowlist" ? (
+            <>
+              {dmPolicy.allowed.length} person{dmPolicy.allowed.length === 1 ? "" : "s"} allowed.
+              Everyone else is redirected to a group.
+            </>
+          ) : (
+            <>Anyone in the tenant can DM {assistantName} privately.</>
+          )}
+        </p>
+        <p className="mt-2 max-w-[72ch] text-xs leading-relaxed text-muted-foreground">
+          Set by <code>MIRA_DM_ALLOWED_OPEN_IDS</code> in Vercel, not from this screen —
+          deliberately. The list is Lark <code>open_id</code>s, which are scoped per app and cannot be
+          typed from memory: the id on file for Rupash from a different app matches nobody here, so a
+          text box would mostly be a way to lock yourself out of your own DMs. It moves here once the
+          directory sync can offer real people to pick from, which needs the contacts data range
+          widened.
+        </p>
+      </Panel>
+    </div>
   );
 }

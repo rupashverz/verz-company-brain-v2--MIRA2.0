@@ -43,12 +43,27 @@ export default async function RecordHistoryPage({
 
   if (!table || !id) {
     return (
+      // The no-arguments branch is a real state somebody reaches by opening this
+      // page from the nav rather than from a record, and it was the one header on
+      // the console still hand-styled — 24px where every other page is xl/display.
       <>
-        <h1 style={{ fontSize: 24, marginBottom: 4 }}>Record history</h1>
-        <p className="text-sm text-muted-foreground">
-          Open this from a record — it needs <code>?table=…&amp;id=…</code>. The whole log is at{" "}
-          <Link href="/admin/platform/audit">Audit</Link>.
-        </p>
+        <PageHeader
+          title="Record history"
+          description="Open this from a record — it needs a table and an id."
+        />
+        <EmptyState
+          title="No record chosen"
+          description={
+            <>
+              This page shows one record’s history and needs <code>?table=…&amp;id=…</code>. Open it
+              from a person, a role or a model. The whole log is at{" "}
+              <Link href="/admin/platform/audit" className="text-brand hover:underline">
+                Audit
+              </Link>
+              .
+            </>
+          }
+        />
       </>
     );
   }
