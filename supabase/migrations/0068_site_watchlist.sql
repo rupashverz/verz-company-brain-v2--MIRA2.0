@@ -15,10 +15,13 @@
 -- not receiving email, and the old sweep had no way to notice that on any of
 -- the 2,179.
 --
--- THE OLD SWEEP IS NOT DELETED. `site_checks` keeps every row it wrote and the
--- screen keeps showing them, because "we stopped looking at 2,179 sites" should
--- be visible rather than achieved by quietly dropping the data. What changes is
--- what runs nightly.
+-- THE OLD SWEEP'S ROWS ARE CLEARED BY 0069, not by this migration. They
+-- survive this one so that the new columns exist before anything is deleted,
+-- and because the decision to drop them was Rupash's and came after this file
+-- was written: the first version argued for keeping them, on the grounds that
+-- "we stopped looking at 2,179 sites" should be visible rather than quietly
+-- dropped. He overruled it, which is his call — they were noise from a check
+-- that no longer runs.
 
 -- ---------------------------------------------------------------------------
 -- 1. The list
@@ -97,6 +100,26 @@ alter table public.site_checks add column if not exists check_error text;
 
 -- The headline verdict gains the new failure modes. Dropped and recreated
 -- because a check constraint cannot be extended in place.
+--
+-- THE FIRST VERSION OF THIS STATEMENT FAILED ON REAL DATA, and the mistake is
+-- worth keeping written down. It was built from the constraint as 0040 CREATED
+-- it, and 0040 is not where the constraint currently comes from: 0043 widened
+-- it to admit 'no_dns_but_active' when DNS checking was added. 35 rows carry
+-- that value, so the ALTER was rejected — correctly — by the database.
+--
+-- Read the CURRENT definition, not the original one. A schema is the sum of
+-- every migration, and reading only the create-table is the same class of
+-- error as reading a function's first version and assuming the fix never
+-- happened.
+--
+-- 'no_dns_but_active' STAYS ALLOWED rather than being renamed to 'no_ns'.
+-- check-live-vs-records.mjs still exists, still runs on demand for the broad
+-- sweep it is good at, and still writes that value — so removing it would
+-- break a script that works. They are also not quite synonyms:
+-- 'no_dns_but_active' means no A record while OUR RECORDS say the service is
+-- active, which is a claim about our data as much as about the domain; 'no_ns'
+-- means the name is not delegated at all, which is a fact about the domain
+-- alone.
 alter table public.site_checks drop constraint if exists site_checks_finding_check;
 alter table public.site_checks add constraint site_checks_finding_check
   check (finding in (
@@ -105,6 +128,8 @@ alter table public.site_checks add constraint site_checks_finding_check
     'down_but_active',
     'cert_expired',
     'cert_expiring',
+    -- From 0043, and still written by the old sweep script:
+    'no_dns_but_active',
     -- New in 0068:
     'no_ns',        -- the domain has no nameservers: it is not delegated at all
     'no_mx',        -- no mail exchanger: the client is not receiving email

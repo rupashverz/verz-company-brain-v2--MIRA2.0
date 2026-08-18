@@ -49,6 +49,12 @@ delete from public.site_checks where checked_scope is null;
 -- THE TEST MESSAGE IDENTIFIES ITSELF. Whoever opens the resulting email must
 -- be able to tell immediately that it is automated and not a lost customer.
 
+-- value_type is 'string', not 'text'. 0061 constrains it to
+-- ('string','boolean','enum','csv'), and 'text' would have been rejected the
+-- same way the finding constraint above was — a second instance of the same
+-- mistake in the same migration pair: writing against the column as imagined
+-- rather than as defined. Checked against 0061 before this shipped rather than
+-- after somebody ran it.
 insert into public.settings
   (key, value, value_type, allowed_values, category, label, description, is_security, sort_order)
 values
@@ -57,12 +63,12 @@ values
    'off: the nightly check confirms a form renders and stops there. on: it also submits a clearly-labelled test message to each form marked for submission, and reports whether the site accepted it. This posts real data to a real client site on every run, so each form must ALSO be marked individually — the switch alone does nothing.',
    false, 60),
 
-  ('SITE_CHECK_TEST_EMAIL', null, 'text', null, 'access',
+  ('SITE_CHECK_TEST_EMAIL', null, 'string', null, 'access',
    'Address used in test submissions',
    'The email address the health check puts in a test form submission. Use a real Verz address somebody watches: it is where the test messages arrive, and it is the only way to find out whether a form that ACCEPTS a submission actually delivers it. Empty means submission is skipped even when the switch above is on.',
    false, 70),
 
-  ('SITE_CHECK_TEST_MESSAGE', null, 'text', null, 'access',
+  ('SITE_CHECK_TEST_MESSAGE', null, 'string', null, 'access',
    'Body of a test submission',
    'What the test message says. Defaults to a line stating it is an automated check from Verz and asking the recipient to ignore it. Whoever opens it must be able to tell at a glance that it is not a lost enquiry.',
    false, 80)
