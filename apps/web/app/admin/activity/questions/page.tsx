@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { Panel } from "@/components/ui/panel";
 import { supabaseService } from "@/lib/supabase";
 import { requireAdmin } from "@/lib/admin/guard";
 import { readListState, ListSearch, Pager } from "@/lib/admin/list-controls";
@@ -82,15 +83,21 @@ export default async function QuestionsPage({
         }
       />
 
-      <ListSearch
-        basePath="/admin/activity/questions"
-        state={state}
-        placeholder="Search question, channel or model…"
-        total={total}
-        shown={conversations?.length ?? 0}
-      />
 
-      <TableWrap className="mt-4">
+      <Panel
+        title="Questions"
+        count={total}
+        toolbar={
+        <ListSearch
+          basePath="/admin/activity/questions"
+          state={state}
+          placeholder="Search question, channel or model…"
+          total={total}
+          shown={conversations?.length ?? 0}
+        />
+        }
+      >
+        <TableWrap flush>
         <Table>
           <THead>
             <tr>
@@ -132,7 +139,8 @@ export default async function QuestionsPage({
             ))}
           </TBody>
         </Table>
-      </TableWrap>
+        </TableWrap>
+      </Panel>
 
       <Pager basePath="/admin/activity/questions" state={state} total={total} />
     </>

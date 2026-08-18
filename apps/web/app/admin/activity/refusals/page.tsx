@@ -1,4 +1,5 @@
 import { supabaseService } from "@/lib/supabase";
+import { Panel } from "@/components/ui/panel";
 import { requireAdmin } from "@/lib/admin/guard";
 import { readListState, Pager } from "@/lib/admin/list-controls";
 import { PageHeader, EmptyState } from "@/components/ui/section";
@@ -49,7 +50,11 @@ export default async function RefusalsPage({
       {!refusals?.length ? (
         <EmptyState tone="success" title="Nothing has been refused" />
       ) : (
-        <TableWrap>
+      <Panel
+        title="Refusals"
+        count={total}
+      >
+        <TableWrap flush>
           <Table>
             <THead>
               <tr>
@@ -73,6 +78,7 @@ export default async function RefusalsPage({
             </TBody>
           </Table>
         </TableWrap>
+      </Panel>
       )}
 
       <Pager basePath="/admin/activity/refusals" state={state} total={total} />

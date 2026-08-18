@@ -1,4 +1,5 @@
 import { supabaseService } from "@/lib/supabase";
+import { Panel } from "@/components/ui/panel";
 import { requireAdmin } from "@/lib/admin/guard";
 import { readListState, ListSearch, Pager } from "@/lib/admin/list-controls";
 import { PageHeader, EmptyState } from "@/components/ui/section";
@@ -72,26 +73,34 @@ export default async function SiteHealthPage({
         description="From the live reconciliation sweep. This is client infrastructure rather than anything wrong with the Brain, which is why it does not sit in the Overview's attention list — but MIRA volunteers it when anyone asks about one of these clients."
       />
 
-      <ListSearch
-        basePath="/admin/platform/site-health"
-        state={state}
-        placeholder="Search a domain…"
-        total={total}
-        shown={findings?.length ?? 0}
-      />
 
-      {!findings?.length ? (
-        <EmptyState
-          tone="success"
-          title={state.q ? "No domain matches that" : "Nothing outstanding"}
-          description={
-            state.q
-              ? undefined
-              : "Either every site agrees with our records, or the sweep has not run. node scripts/check-live-vs-records.mjs is the sweep."
-          }
+      <Panel
+        title="Findings"
+        count={total}
+        toolbar={
+        <ListSearch
+          basePath="/admin/platform/site-health"
+          state={state}
+          placeholder="Search a domain…"
+          total={total}
+          shown={findings?.length ?? 0}
         />
-      ) : (
-        <TableWrap className="mt-4">
+        }
+      >
+        {!findings?.length ? (
+          <div className="p-3">
+            <EmptyState
+              tone="success"
+              title={state.q ? "No domain matches that" : "Nothing outstanding"}
+              description={
+                state.q
+                  ? "Clear the search to see the rest."
+                  : "Either every site agrees with our records, or the sweep has not run. node scripts/check-live-vs-records.mjs is the sweep."
+              }
+            />
+          </div>
+        ) : (
+        <TableWrap flush>
           <Table>
             <THead>
               <tr>
@@ -133,7 +142,8 @@ export default async function SiteHealthPage({
             </TBody>
           </Table>
         </TableWrap>
-      )}
+        )}
+      </Panel>
 
       <Pager basePath="/admin/platform/site-health" state={state} total={total} />
 
