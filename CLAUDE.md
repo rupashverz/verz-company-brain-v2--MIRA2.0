@@ -221,6 +221,36 @@ them, which is why they needed separating rather than hiding together.
 Roles now include **Project Manager** and **Digital Marketing**, both with
 Money. All editable at `/admin/roles`.
 
+**AND THEN IT LEAKED THROUGH FOUR KEYS IT DID NOT NAME (2026-08-18).**
+`redactMoney` rewrote `maintenance_plans` and `service_lines` and stopped, which
+reads as complete because those are the tables that hold a price. `client_360`
+also returns `domains`, `hosting`, `ssl` and `cdn` — `byType()` filters holding
+the **same row objects** — and `stripRow` returned a shallow COPY, so rewriting
+`service_lines` left those four arrays pointing at the originals. Someone without
+Money got line prices back through `hosting`, underneath a note saying commercial
+values had been removed. Reproduced on live data before fixing.
+
+- **A key list has to be kept in step with a response shape that grows; a walk
+  does not.** `stripDeep` now removes any MONEY_FIELD at any depth under any key,
+  so a future bucket is covered because it exists. 0067 proved the point while
+  the fix was being written: `service_lines_removed_from_lark` arrived and needed
+  a branch of its own under the old shape.
+- **The first version of the walk was still wrong, and the eval caught it.** A
+  `WeakSet` visited-guard returns the ORIGINAL on the second sighting of a shared
+  row — which is exactly what `service_lines` and `hosting` are. It memoises
+  original → cleaned copy in a `Map`. **A visited-set is for cycles; shared
+  references need a memo.**
+- **`npm run eval:money` asserts no money field survives ANYWHERE**, walking the
+  returned object rather than checking the same keys the code checks — a test
+  that enumerated the buckets would have passed against the bug. It runs the real
+  `client_360` against the live database, and asserts the UNREDACTED record
+  carries money in those buckets FIRST, because a client with no priced line
+  passes vacuously (CP8 again).
+
+**Where else this shape lives: anywhere one array is filtered into another and
+something later rewrites only the first.** Redaction is the case that matters
+because the failure is silent and looks like success.
+
 ## MODEL ORCHESTRATION — routing, failover, caching (2026-08-15)
 
 - **Routing.** A cheap-tier classifier picks simple/standard/hard. `simple` →

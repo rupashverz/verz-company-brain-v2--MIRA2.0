@@ -2255,3 +2255,43 @@ gate on §6.5 onward.
 - 12.4 ⬜ Define what is authoritative when two systems disagree
 - 12.5 ⬜ Define what a good answer looks like — without it, §6.13's quality
   tracking has no pass criteria
+
+---
+
+## 13. Money redaction leaked through the byType buckets — ✅ *fixed 2026-08-18, worktree `objective-nightingale-204f97`*
+
+**Scope claimed:** `apps/web/lib/brain/redact.ts` and `apps/web/evals/` only.
+Nothing else was touched, so this merges cleanly alongside §2.12.
+
+`redactMoney` stripped MONEY_FIELDS from `maintenance_plans`, `service_lines` and
+(after 0067) `service_lines_removed_from_lark`, but `client_360` also returns
+`domains`, `hosting`, `ssl` and `cdn` — `byType()` filters holding the SAME row
+objects. `stripRow` returned a shallow copy, so those four arrays kept the
+originals, price and all. A person without `client.money` got service-line prices
+back alongside a note telling them commercial values had been removed.
+
+- 13.1 ✅ Reproduced on live data first — Singapore Chess leaked
+  `$.hosting[0].price` and `$.hosting[1].price` before the fix, and the same eval
+  run against the pre-fix file fails on exactly those paths
+- 13.2 ✅ `stripDeep` walks the whole response: any MONEY_FIELD, any depth, any
+  key. A key list must be maintained as the shape grows; a walk need not be
+- 13.3 ✅ Memoises original → cleaned copy rather than using a visited-set. The
+  set version was written first and returned the ORIGINAL row on its second
+  sighting, which is precisely the aliasing being fixed. The eval caught it
+- 13.4 ✅ `npm run eval:money` — 12 cases, 5 structural and 7 against the live
+  database through the real `getClient360`, including 0067 deleted lines. Asserts
+  the unredacted record carries money in those buckets first, so it cannot pass
+  vacuously, and that rows are kept while fields are removed
+- 13.5 ✅ Service-credit hours still survive redaction — Rupash 2026-08-15
+
+**Open, small, and deliberately not done here:**
+
+- 13.6 ⬜ **Sweep for the same shape elsewhere.** The defect is not really about
+  money: it is one array filtered into another, with something later rewriting
+  only the first. `byType()` is the instance that was found. Worth a grep over
+  every response builder that both filters and post-processes — `client360.ts`,
+  the digest, and the export routes
+- 13.7 ⬜ **Nothing asserts redaction at the API boundary.** The eval calls
+  `redactMoney` directly, which is where the bug was, but a route that forgets to
+  call it at all would still pass. An end-to-end case needs a whitelisted asker
+  without `client.money`, which the eval suite has no way to impersonate today
