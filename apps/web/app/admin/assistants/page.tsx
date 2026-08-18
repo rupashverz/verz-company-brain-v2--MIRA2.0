@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { Panel } from "@/components/ui/panel";
 import { ArrowRight } from "lucide-react";
 import { supabaseService } from "@/lib/supabase";
 import { NewAssistant } from "./new-assistant";
@@ -51,7 +52,8 @@ export default async function AssistantsPage() {
         description="Each one is a set of rows, not a set of files. Adding TIRA needs no migration and no deploy, which is the point of keeping every per-assistant thing keyed by assistant rather than global."
       />
 
-      <TableWrap>
+      <Panel title="Assistants" count={(assistants ?? []).length}>
+        <TableWrap flush>
         <Table>
           <THead>
             <tr>
@@ -104,7 +106,8 @@ export default async function AssistantsPage() {
             ))}
           </TBody>
         </Table>
-      </TableWrap>
+        </TableWrap>
+      </Panel>
 
       <NewAssistant roles={roles ?? []} existingKeys={(assistants ?? []).map((a) => a.key)} />
 

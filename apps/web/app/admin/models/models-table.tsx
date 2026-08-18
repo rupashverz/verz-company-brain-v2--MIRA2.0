@@ -7,7 +7,7 @@ import { AlertTriangle, Plus } from "lucide-react";
 import { cn } from "@/lib/ui";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
-import { SectionHeader } from "@/components/ui/section";
+import { Panel } from "@/components/ui/panel";
 import { Stat, StatRow } from "@/components/ui/stat";
 import { TableWrap, Table, THead, TBody, TR, TH, TD, Input, Select } from "@/components/ui/table";
 
@@ -129,18 +129,12 @@ export function ModelsTable({
       </StatRow>
 
       {/* ---- Providers ---- */}
-      <SectionHeader
+      <Panel
         title="Providers"
-        description={
-          <>
-            The database stores the <strong className="text-foreground">name</strong> of the
-            environment variable holding each key, never the key. This screen can tell you whether one
-            is present; it cannot show you its value, and neither can anything that reads a database
-            backup.
-          </>
-        }
-      />
-      <TableWrap>
+        count={providers.length}
+        description="The database stores the NAME of the environment variable holding each key, never the key. This screen can tell you whether one is present; it cannot show you its value, and neither can anything that reads a database backup."
+      >
+        <TableWrap flush>
         <Table>
           <THead>
             <tr>
@@ -198,25 +192,17 @@ export function ModelsTable({
             ))}
           </TBody>
         </Table>
-      </TableWrap>
+        </TableWrap>
+      </Panel>
 
       {/* ---- Models ---- */}
-      <SectionHeader
+      <Panel
+        className="mt-4"
         title="Models"
-        description={
-          <>
-            A tier is how work is routed: <strong className="text-foreground">cheap</strong> for
-            classification and extraction, <strong className="text-foreground">medium</strong> for the
-            question loop, <strong className="text-foreground">strong</strong> for multi-step
-            investigation. Only one active model may hold a tier — the database enforces it, because
-            two would make which one answers depend on row order. A tier can hold several models, and{" "}
-            <em>order</em> is the failover chain: 1 is the first choice, and when it passes its quota
-            warning the next takes over between questions rather than mid-answer. A model with no
-            order is never auto-selected, which is what registering one to benchmark should look like.
-          </>
-        }
-      />
-      <TableWrap>
+        count={models.length}
+        description="A tier is how work is routed: cheap for classification, medium for the question loop, strong for multi-step investigation. Only one active model may hold a tier, enforced by the database. Order is the failover chain; a model with no order is never auto-selected, which is what registering one to benchmark should look like."
+      >
+        <TableWrap flush>
         <Table>
           <THead>
             <tr>
@@ -432,7 +418,8 @@ export function ModelsTable({
             })}
           </TBody>
         </Table>
-      </TableWrap>
+        </TableWrap>
+      </Panel>
 
       {adding ? (
         <form
@@ -502,22 +489,13 @@ export function ModelsTable({
       </p>
 
       {/* ---- Limits ---- */}
-      <SectionHeader
+      <Panel
+        className="mt-4"
         title="Limits"
-        description={
-          <>
-            Two different controls. The <strong className="text-foreground">rate limit</strong> is a
-            runaway-loop detector: nobody types sixty questions an hour, so tripping it means
-            something is retrying, and it refuses. The{" "}
-            <strong className="text-foreground">spend cap</strong> is a business decision — whether to
-            refuse everyone, or say something and carry on, depends on whether you would rather
-            over-spend or under-serve. It defaults to <em>alert</em> for that reason: a cap that
-            silently switches MIRA off mid-morning, with nobody having agreed to it, is worse than a
-            bill.
-          </>
-        }
-      />
-      <TableWrap className="max-w-4xl">
+        count={assistants.length}
+        description="The rate limit is a runaway-loop detector: nobody types sixty questions an hour, so tripping it means something is retrying. The spend cap is a business decision, and it defaults to alert because a cap that silently switches MIRA off mid-morning is worse than a bill."
+      >
+        <TableWrap flush>
         <Table>
           <THead>
             <tr>
@@ -593,7 +571,8 @@ export function ModelsTable({
             ))}
           </TBody>
         </Table>
-      </TableWrap>
+        </TableWrap>
+      </Panel>
       <p className="mt-2 max-w-3xl text-xs leading-relaxed text-muted-foreground">
         Super admins and machine callers are exempt from the rate limit — locking out the
         administrator is the one failure an access system must not have, and the eval suite fires

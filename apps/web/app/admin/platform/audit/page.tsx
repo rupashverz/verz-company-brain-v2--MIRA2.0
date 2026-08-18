@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { Panel } from "@/components/ui/panel";
 import { supabaseService } from "@/lib/supabase";
 import { AuditFilters } from "./audit-filters";
 import { requireAdmin } from "@/lib/admin/guard";
@@ -95,9 +96,15 @@ export default async function AuditPage({
         }
       />
 
-      <AuditFilters tables={tables} actors={actors} nameById={nameById} current={searchParams} />
-
-      <TableWrap className="mt-4">
+      <Panel
+        title="Entries"
+        count={total.toLocaleString()}
+        description="Append-only since migration 0060: these rows cannot be edited or removed, by the database rather than by convention."
+        toolbar={
+          <AuditFilters tables={tables} actors={actors} nameById={nameById} current={searchParams} />
+        }
+      >
+        <TableWrap flush>
         <Table>
           <THead>
             <tr>
@@ -151,7 +158,8 @@ export default async function AuditPage({
             ))}
           </TBody>
         </Table>
-      </TableWrap>
+        </TableWrap>
+      </Panel>
 
       <nav className="mt-3 flex items-center gap-3 text-xs" aria-label="Pagination">
         {page > 0 ? (

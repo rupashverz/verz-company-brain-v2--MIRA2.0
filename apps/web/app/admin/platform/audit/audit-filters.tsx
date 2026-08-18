@@ -43,7 +43,7 @@ export function AuditFilters({
   const active = current.table || current.actor || current.action;
 
   return (
-    <Toolbar className="mt-4">
+    <Toolbar>
       <Select
         value={current.table ?? ""}
         onChange={(e) => setParam("table", e.target.value)}

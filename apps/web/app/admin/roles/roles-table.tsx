@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { Panel } from "@/components/ui/panel";
 import { useRouter } from "next/navigation";
 import { useToast } from "@/components/ui/toast";
 import { Check, Minus, AlertTriangle, Plus } from "lucide-react";
@@ -84,7 +85,13 @@ export function RolesTable({
         </div>
       )}
 
-      <TableWrap className="mt-5">
+      <Panel
+        className="mt-5"
+        title="Roles"
+        count={roles.length}
+        description="A tick is granted, a dash is not. Super Admin is locked because it always holds everything, which is what keeps the console reachable."
+      >
+        <TableWrap flush>
         <Table>
           <THead>
             <tr>
@@ -230,7 +237,8 @@ export function RolesTable({
             ))}
           </TBody>
         </Table>
-      </TableWrap>
+        </TableWrap>
+      </Panel>
 
       {creating ? (
         <form

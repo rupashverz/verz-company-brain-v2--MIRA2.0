@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { Panel } from "@/components/ui/panel";
 import { ExternalLink, ArrowUpRight } from "lucide-react";
 import { supabaseService } from "@/lib/supabase";
 import { requireAdmin } from "@/lib/admin/guard";
@@ -53,10 +54,15 @@ export default async function PlatformPage() {
     <>
       <PageHeader
         title="Connections & syncs"
-        description="Every source the Brain reads, and how its last run went. degraded means the run finished but something did not reconcile, which is a different problem from a failure and worth being able to tell apart."
+        description="Every source the Brain reads, and how its last run went."
       />
 
-      <TableWrap>
+      <Panel
+        title="Sources"
+        count={(connections ?? []).length}
+        description="degraded means the run finished but something did not reconcile, which is a different problem from a failure."
+      >
+        <TableWrap flush>
         <Table>
           <THead>
             <tr>
@@ -87,7 +93,8 @@ export default async function PlatformPage() {
             ))}
           </TBody>
         </Table>
-      </TableWrap>
+        </TableWrap>
+      </Panel>
 
       <SectionHeader
         title="Run one now"
