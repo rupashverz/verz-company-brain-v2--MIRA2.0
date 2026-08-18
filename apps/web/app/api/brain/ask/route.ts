@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { settingOrEnv } from "@/lib/settings";
 import { supabaseService } from "@/lib/supabase";
 import { answerQuestion } from "@/lib/brain/reasoner";
 import { isIdentityQuestion } from "@/lib/brain/introduction";
@@ -136,7 +137,9 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: limits.message, reason: "rate_limited" }, { status: 429 });
   }
 
-  const reasoner = process.env.BRAIN_REASONER ?? "direct";
+  // Settings table first, environment second (0061). resolveIdentity has
+  // already refreshed the cache by this point in the request.
+  const reasoner = settingOrEnv("BRAIN_REASONER") || "direct";
   let answer: string;
   let modelUsed: string;
   // Undefined for the Dify branch and for the static introduction — neither

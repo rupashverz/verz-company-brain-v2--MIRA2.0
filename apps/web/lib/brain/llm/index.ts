@@ -1,4 +1,5 @@
 import { createMoonshotProvider } from "./moonshot";
+import { settingOrEnv } from "../../settings";
 import type { LlmProvider } from "./types";
 
 export * from "./types";
@@ -19,7 +20,8 @@ let cached: LlmProvider | null = null;
 export function getLlmProvider(): LlmProvider {
   if (cached) return cached;
 
-  const name = (process.env.BRAIN_LLM_PROVIDER ?? "moonshot").toLowerCase();
+  // Settings table first, environment second (0061).
+  const name = (settingOrEnv("BRAIN_LLM_PROVIDER") || "moonshot").toLowerCase();
 
   switch (name) {
     case "moonshot":

@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { settingOrEnv, refreshSettings } from "@/lib/settings";
 import { waitUntil } from "@vercel/functions";
 import { supabaseService } from "@/lib/supabase";
 import {
@@ -121,6 +122,11 @@ async function recordRejection(reason: string, detail?: string) {
 }
 
 export async function POST(req: NextRequest) {
+  // The DM allowlist below is read before anything calls resolveIdentity, so
+  // this handler warms the settings cache itself rather than relying on some
+  // later call to have done it (0061).
+  await refreshSettings();
+
   let body: LarkMessageEvent;
   try {
     body = (await req.json()) as LarkMessageEvent;
@@ -345,7 +351,8 @@ export async function POST(req: NextRequest) {
   // reply site re-deriving it.
   const inThread = message.chat_type === "group";
 
-  const dmAllowlist = (process.env.MIRA_DM_ALLOWED_OPEN_IDS ?? "")
+  // Settings table first, environment second (0061).
+  const dmAllowlist = settingOrEnv("MIRA_DM_ALLOWED_OPEN_IDS")
     .split(",")
     .map((id) => id.trim())
     .filter(Boolean);

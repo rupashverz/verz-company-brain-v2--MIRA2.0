@@ -950,6 +950,148 @@ edges.
 
 ---
 
+## 2.12 What "enterprise grade" actually means here — ⬜ *researched 2026-08-18*
+
+*"first check what enterprise grade backend has like settings, add/edit/delete,
+logs, security, 2FA, email templates, powerful other features... and then do
+it."*
+
+The reference model below is the standard capability set of an admin console,
+mapped against **what this system actually has**, checked in the schema and the
+source rather than remembered. Some rows are deliberately marked not for us: a
+checklist copied whole is how a small team builds an SSO page for eleven people
+who all sign in through one Lark tenant.
+
+Legend: ✅ have · 🟡 partial · ⬜ missing · ⛔ deliberately not for us
+
+### 2.12.1 Identity, access and security
+
+| Capability | Here |
+|---|---|
+| Users directory, add / edit / deactivate | ✅ People, 126 synced from Lark |
+| Role × permission matrix, editable | ✅ Roles, 9 roles × 7 capabilities |
+| Per-person grant / deny overrides | ✅ deny beats grant, one resolver |
+| Field-level redaction of commercial data | ✅ `lib/brain/redact.ts` (0046) |
+| Domain-restricted sign-in | ✅ `BRAIN_ALLOWED_EMAIL_DOMAINS` |
+| **Two-factor authentication** | ⬜ **none.** Sign-in is a Supabase magic link, which is possession of an inbox and nothing more. Supabase ships TOTP enrolment; it is not wired up |
+| **Session management** — list active sessions, revoke, idle timeout, absolute expiry | ⬜ none. A session lives as long as its cookie |
+| **Step-up auth** before destructive or bulk-export actions | ⬜ none |
+| **API keys / service accounts** with scope, rotation, last-used | 🟡 one shared `BRAIN_SERVICE_TOKEN`, never rotated, no usage record |
+| **IP allowlist** for the console | ⬜ none |
+| **Access review** — "confirm these nine people should still see money" | ⬜ none, and the natural home is the Roles screen |
+| Security headers, CSRF, append-only audit | ✅ §2.10.1 |
+| SSO / SAML / SCIM | ⛔ not for us. Lark is the directory and it already syncs |
+
+### 2.12.2 Settings and configuration
+
+| Capability | Here |
+|---|---|
+| Settings screen, grouped, audited, no deploy | ⬜ **none at all** |
+| Feature flags / kill switches | ⬜ none |
+| Maintenance mode | ⬜ none |
+| Branding | ⛔ internal tool |
+
+**Measured: 18 environment variables drive this application, and five are POLICY
+rather than secrets** — `BRAIN_ACCESS_MODE`, `BRAIN_ALLOWED_EMAIL_DOMAINS`,
+`MIRA_DM_ALLOWED_OPEN_IDS`, `BRAIN_REASONER`, `BRAIN_LLM_PROVIDER`. Changing who
+may use MIRA is a git push today, and nothing records that it happened. That is
+the largest single gap on this page, and it is what §2.5.6 has asked for since
+2026-08-16.
+
+There is **no `settings` table**, so this starts with a migration.
+
+### 2.12.3 Records: add, edit, delete, detail
+
+| Capability | Here |
+|---|---|
+| Create / edit / delete per entity | 🟡 People, Roles, Knowledge, Models, Assistants. **Clients, contacts, websites, service lines and tickets are read-only** |
+| Detail page per record | 🟡 only Assistants, plus the generic record history |
+| Soft delete, trash, restore | ⬜ Knowledge delete is a hard `DELETE` |
+| Validation with useful messages | 🟡 server-side, surfaced as one red line |
+| Bulk actions | 🟡 People only |
+| Inline vs drawer vs full-page editing | ⬜ everything is inline in a table row |
+| Optimistic concurrency — two admins, one record | ⬜ last write wins, silently |
+| Import | ⛔ deliberately absent, and the reason is on the screen |
+
+### 2.12.4 Logs and observability
+
+| Capability | Here |
+|---|---|
+| Audit trail with before / after, filterable | ✅ append-only since 0060 |
+| Per-record history | ✅ `/admin/platform/history` |
+| Application error log | ⬜ **none.** Errors reach `console.error` and Vercel's log drain, which nobody opens |
+| Job / sync run history with output | 🟡 last run only, no history table |
+| Webhook delivery log with replay | ⬜ Lark writes `lark_events`; Freshdesk's leave no trace |
+| Health endpoint / uptime | ⬜ none |
+| Usage analytics | ✅ Questions, Answer quality, cost |
+| Alerting when something breaks | 🟡 backup result to Lark; nothing else alerts |
+
+### 2.12.5 Communications
+
+| Capability | Here |
+|---|---|
+| **Email templates** with variables, preview, test send | ⬜ none here, **and Laravel already has one** — `maintenance_email_templates` is a real rule engine (type × expiry stage → subject, body, recipients, cadence) with a send log in `maientance_email_trigger` |
+| Notification rules and channels | 🟡 Lark only, hardcoded per caller |
+| Digest / scheduled reports | ⬜ the Overview's attention list still waits to be visited |
+| In-app announcements | ⬜ none |
+
+**A decision is owed before this is built.** Verz's renewal emails are sent by
+Laravel today. A template editor here either edits Laravel's templates through
+its database, which breaks the read-only rule this whole programme rests on, or
+it owns a NEW set of templates for things the Brain sends, which today is
+nothing. Worth deciding rather than building the wrong one.
+
+### 2.12.6 Automation and integrations
+
+| Capability | Here |
+|---|---|
+| Integrations list with credential status | ✅ Connections, Models & providers |
+| Test a connection | ⬜ none |
+| Run a job on demand | 🟡 links out to GitHub; all four workflows already accept a manual trigger |
+| Scheduled jobs with next run and history | 🟡 schedule column only |
+| Outbound webhooks | ⬜ none |
+| Approval queue for risky actions | ⬜ nothing needs it yet (§6.10) |
+
+### 2.12.7 Compliance and data lifecycle
+
+| Capability | Here |
+|---|---|
+| Backups, automatic and on demand | ✅ nightly to GitHub |
+| **Restore, tested** | ⬜ never exercised. An untested backup is a hope |
+| Retention policy | ⬜ §2.5.3.3, open since 2026-08-16 |
+| **Data-subject export / erase** (PDPA) | ⬜ none, and this database holds thousands of named contacts at client companies |
+| Legal hold | ⛔ not for us |
+
+### 2.12.8 The interaction layer
+
+Already itemised as §2.11.4: dialogs, toasts with undo, typed confirmation with
+blast radius, loading and error boundaries, breadcrumbs, global search, saved
+views, keyboard shortcuts, column visibility, density toggle.
+
+### 2.12.9 What to build, in order — ⬜
+
+Ordered by what breaks or stays invisible without it, not by how it looks.
+
+1. ⬜ **Settings screen and a `settings` table** (2.12.2). Five policy env vars
+   stop needing a deploy and start being audited. Carries the kill switch.
+2. ⬜ **Panels and toolbars on the remaining eleven screens** (2.11.2.1). One
+   afternoon, and it is what makes the console read as one product.
+3. ⬜ **Dialog, Toast, undo, typed confirmation** (2.11.4). Every later action
+   needs them, and they retire the last three `window.confirm` calls.
+4. ⬜ **Session policy, step-up auth, TOTP for admins** (2.12.1). In that order:
+   an idle timeout and a re-auth prompt before export are worth more than 2FA
+   alone, and all three are Supabase features rather than inventions.
+5. ⬜ **Client and person detail pages** (2.11.3). `client360.ts` already
+   assembles the client one for MIRA; only the screen is missing.
+6. ⬜ **Error log and health endpoint** (2.12.4), so a failure shows up in the
+   console rather than in a log drain nobody opens.
+7. ⬜ **Run a job, test a connection, acknowledge a finding** (2.12.6, 2.10.4).
+8. ⬜ **Soft delete and restore** (2.12.3).
+9. ⬜ **Retention, a tested restore, PDPA export and erase** (2.12.7).
+10. ⬜ **Email templates**, once the decision in 2.12.5 is taken.
+
+---
+
 ## 3. Infrastructure — ⛔ Monday
 
 ### 3.1 DigitalOcean droplet — ⬜

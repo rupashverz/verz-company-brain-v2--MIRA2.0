@@ -1,4 +1,5 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { refreshSettings, settingOrEnv } from "../settings";
 
 /**
  * Who is asking, and what they may do.
@@ -62,7 +63,9 @@ function accessMode(): "allow_all" | "whitelist" {
   //
   // That failure mode is the worst available one here: it reads as configured,
   // reports as configured, and enforces nothing.
-  return (process.env.BRAIN_ACCESS_MODE ?? "").trim().toLowerCase() === "whitelist"
+  // Settings table first, environment second (0061). `settingOrEnv` trims
+  // both, so the carriage-return trap above is handled on either path.
+  return settingOrEnv("BRAIN_ACCESS_MODE").toLowerCase() === "whitelist"
     ? "whitelist"
     : "allow_all";
 }
@@ -87,6 +90,12 @@ export async function resolveIdentity(
     isServiceCaller?: boolean;
   }
 ): Promise<BrainIdentity> {
+  // Load the policy settings before anything reads them (0061). Cached for 30
+  // seconds, so this is a database round trip at most twice a minute rather
+  // than once per question, and a failure keeps the previous values instead of
+  // falling back to the permissive default.
+  await refreshSettings();
+
   // Machine callers are exempt — but ONLY when there is genuinely no person
   // behind the request.
   //

@@ -15,6 +15,7 @@ import {
   Gauge,
   HeartPulse,
   Database,
+  SlidersHorizontal,
   MessagesSquare,
   ShieldX,
   Menu,
@@ -74,6 +75,7 @@ const GROUPS: { heading: string; items: NavItem[] }[] = [
       { href: "/admin/platform", label: "Connections & syncs", icon: Plug },
       { href: "/admin/platform/site-health", label: "Site health", icon: HeartPulse },
       { href: "/admin/platform/backups", label: "Backups & export", icon: Database },
+      { href: "/admin/platform/settings", label: "Settings", icon: SlidersHorizontal },
     ],
   },
   {
