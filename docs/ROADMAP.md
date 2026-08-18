@@ -2312,3 +2312,53 @@ rather than as a preference.**
   every other review file already ignored here. `markdown-merge-report.json` has
   no writer left in the tree — an orphan of an earlier iteration, ignored rather
   than deleted because it is not this session's to bin
+
+## 14. The domain is the spine — client 360 grouped by site, and a domain page — 🔨 *Rupash's brief 2026-08-18, session on `main`*
+
+**Claimed scope, so the `admin-console-v2` worktree does not collide with it:**
+`lib/brain/client360.ts`, `lib/brain/tools.ts`, `supabase/migrations/0070`,
+and **one new admin route, `app/admin/websites/**`**. I am not touching any
+existing `app/admin` screen. §2.10 owns those.
+
+**The brief.** Rupash: *"if anybody searched with company then will it show all
+the details like what domains they owned, what hosting they owned, maintenances
+they have and recent tickets... similarly, when search by domain, we can easily
+see"*. Searching by company already returns all of it — `client_360` assembles
+it and `search_clients` has 16 eval cases. Three things are genuinely missing.
+
+**Measured first, because it decided whether this was a display change or a
+backfill project.** All three sources attach their records to a DOMAIN: Laravel
+hangs maintenance off `project_url`, Lark hangs hosting/SSL off the domain line,
+Freshdesk tickets are about a domain. The foreign keys are already there:
+
+| | populated |
+|---|---|
+| `maintenance_plans.website_id` | 4,471/4,538 (99%) |
+| `tickets.website_id` | 20,847/30,110 (69%) |
+| `service_lines.website_id` | 3,917/6,215 (63%) |
+
+And within the 178 clients that hold more than one website — the only place the
+ambiguity bites — attribution is 100% for plans and tickets, 75% for lines (the
+remainder being company-header rows that correctly have no domain). **No
+backfill needed.**
+
+1. **`client_360` groups by website, not by record type.** It returns six flat
+   lists today and leaves the reader to join them mentally. Same query, same
+   data, shaped as site → its hosting, SSL, plan, tickets, plus a bucket for
+   what genuinely belongs to the company rather than a site.
+2. **A domain page.** The page a support agent actually needs, and the one that
+   answers *"is this ticket in scope"* — maintenance attaches to a domain,
+   credits attach to the plan, the ticket is about the domain, and nothing
+   joins those three on one screen today.
+3. **Per-domain status, derived not stored.** `clients.status` is client-level,
+   but a client can hold one live domain and one lapsed. Dates move daily, so
+   this is a view, the same reasoning as `v_service_expiry`.
+4. **Search returns domains as well as clients**, so a domain query lands on the
+   domain instead of one level above it.
+5. **`parent_account_id`.** ESR is four client rows; NUS, Kumon, Terumo and Verz
+   Design/Consulting are the same shape. Rupash has ruled twice that these stay
+   separate, so the answer is a group link, not a merge.
+
+Deliberately NOT in this scope: automatic company-name cleanup. 76 of 83
+domain-named clients have no better name available anywhere, and one of the
+few that do (`emily.ng`) has two candidates that are two different companies.
