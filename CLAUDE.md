@@ -55,6 +55,34 @@ If you are the session on `main`, leave `app/admin/**`, `app/api/admin/**`,
 `middleware.ts`, `app/auth/callback/route.ts` and `next.config.js` alone, or say
 so in §2.10 first.
 
+**THE MERGE BACK, DONE ONCE AND WORTH COPYING (2026-08-18).** The rule above
+says the merge is explicit and never says how. A worktree session finished the
+money-redaction fix while the shared checkout held two unpushed commits of its
+own, and neither tree touched the other:
+
+1. Commit on the branch, then `git fetch` and **rebase onto `origin/main`, never onto
+   the local `main` ref** — which in the shared checkout was two ahead and four
+   behind at the same time. `origin/main` is the only version both sessions agree
+   on.
+2. **The rebase is where the other session's work arrives, and that is the point
+   of the arrangement, not a nuisance.** Migration 0067 had added a third
+   money-bearing key to `client_360` and a hand-written branch for it in
+   `redactMoney`; the conflict is what surfaced it. Resolve, then re-run the evals
+   and `npm run verify` AGAINST THE REBASED CODE — a suite that passed before the
+   rebase says nothing about after it.
+3. **`git push origin HEAD:main`**, which updates the remote without checking
+   anything out in the shared working tree — the whole hazard. The other session
+   does its own `pull --rebase` when it is ready, and its commits keep their
+   content under new SHAs.
+
+**A worktree cannot be deleted by the session living in it.** `git worktree
+remove --force` deregisters it and deletes every file inside, then fails with
+`Permission denied` on the directory itself: the harness re-enters that path
+before every command and Windows will not delete a directory in use. The result
+is correct and looks like a failure. **Check `git worktree list`, not the
+filesystem**, to see whether it went; close the session, then `rmdir` the empty
+shell.
+
 ## THE ADMIN CONSOLE HAS A DESIGN SYSTEM NOW — use it (2026-08-17)
 
 Tailwind plus shadcn-style primitives in `apps/web/components/ui`, on the **real

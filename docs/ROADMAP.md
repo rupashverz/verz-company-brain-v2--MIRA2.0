@@ -2295,3 +2295,18 @@ back alongside a note telling them commercial values had been removed.
   `redactMoney` directly, which is where the bug was, but a route that forgets to
   call it at all would still pass. An end-to-end case needs a whitelisted asker
   without `client.money`, which the eval suite has no way to impersonate today
+
+**The design was tested by accident the same day, and held.** While this fix was
+being written, the concurrent session added `no_website_reason` /
+`no_website_note` to `client_360` (commit `c92ed22`), and 0067 had already added
+`service_lines_removed_from_lark`. Two new keys in one day, from two sessions.
+The old redactor needed telling about both; the walk needed telling about
+neither. `npm run eval:money` re-run against the merged code on live data: 12
+passed, 0 failed. **That is the argument for the walk stated as a measurement
+rather than as a preference.**
+
+- 13.8 ⬜ **`docs/MULTI_ASSISTANT_PLAN.md` is uncommitted in the shared checkout**
+  as of 2026-08-18 12:30 SGT, alongside two generated merge reports. Not mine to
+  commit — recorded because an uncommitted file in the shared tree is exactly
+  what the two-sessions rule says gets swept away, and it is the only thing in
+  that tree not yet safe
