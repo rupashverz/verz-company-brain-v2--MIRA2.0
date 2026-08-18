@@ -4,7 +4,7 @@ import { requireAdmin } from "@/lib/admin/guard";
 import { readListState, ListSearch, Pager } from "@/lib/admin/list-controls";
 import { PageHeader, EmptyState } from "@/components/ui/section";
 import { Badge } from "@/components/ui/badge";
-import { Acknowledge } from "./acknowledge";
+import { FindingsTable } from "./findings-table";
 import { TableWrap, Table, THead, TBody, TR, TH, TD } from "@/components/ui/table";
 import { when } from "@/lib/ui";
 
@@ -30,12 +30,6 @@ export const dynamic = "force-dynamic";
  *                             by forty simultaneous outages.
  *   the rest                  records that drifted.
  */
-const LABELS: Record<string, { text: string; tone: "danger" | "warning" }> = {
-  no_dns_but_active: { text: "domain does not resolve", tone: "danger" },
-  down_but_active: { text: "no response (may be blocking us)", tone: "warning" },
-  cert_expired: { text: "certificate expired", tone: "danger" },
-  live_but_expired: { text: "live, recorded expired", tone: "warning" },
-};
 
 export default async function SiteHealthPage({
   searchParams,
@@ -101,51 +95,7 @@ export default async function SiteHealthPage({
             />
           </div>
         ) : (
-        <TableWrap flush>
-          <Table>
-            <THead>
-              <tr>
-                {["Domain", "Finding", "Live", "Our record", "Since", ""].map((h) => (
-                  <TH key={h}>{h}</TH>
-                ))}
-              </tr>
-            </THead>
-            <TBody>
-              {findings.map((s) => {
-                const label = LABELS[s.finding] ?? { text: "certificate expiring", tone: "warning" as const };
-                return (
-                  <TR key={s.domain}>
-                    <TD className="font-medium">{s.domain}</TD>
-                    <TD className="whitespace-nowrap">
-                      <Badge tone={label.tone}>{label.text}</Badge>
-                    </TD>
-                    <TD className="text-xs text-muted-foreground">
-                      {s.reachable ? `HTTP ${s.http_status}` : "no response"}
-                      {s.cert_valid_to && (
-                        <div className="text-muted-foreground/70">
-                          cert to {s.cert_valid_to}
-                          {s.cert_days_remaining != null && ` (${s.cert_days_remaining}d)`}
-                        </div>
-                      )}
-                    </TD>
-                    <TD className="text-xs text-muted-foreground">
-                      {s.recorded_status ?? "—"}
-                      {s.recorded_expiry && (
-                        <div className="text-muted-foreground/70">to {s.recorded_expiry}</div>
-                      )}
-                    </TD>
-                    <TD className="whitespace-nowrap text-xs text-muted-foreground tabular">
-                      {s.first_seen_down ? when(s.first_seen_down) : "—"}
-                    </TD>
-                    <TD>
-                      <Acknowledge domain={s.domain} finding={label.text} />
-                    </TD>
-                  </TR>
-                );
-              })}
-            </TBody>
-          </Table>
-        </TableWrap>
+        <FindingsTable findings={(findings ?? []) as never} />
         )}
       </Panel>
 

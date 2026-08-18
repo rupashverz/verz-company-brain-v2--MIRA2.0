@@ -1298,6 +1298,52 @@ Live on Clients and People. The remaining lists (Knowledge, Questions,
 Refusals, Audit) take the same component and one prop; they are not done yet
 and are not claimed to be.
 
+### 2.12.15 Bulk actions — measured, then built in one place — ✅ 2026-08-18
+
+Rupash asked for bulk actions beyond People. Measuring where one would ever be
+used decided the whole shape of the work:
+
+| Screen | Rows that could be acted on |
+|---|---|
+| **Site health** | **520 unacknowledged findings**, 376 of them one kind |
+| Knowledge | 16 documents, 0 deleted |
+| Answer quality | 0 untriaged |
+
+So it is one screen, not six. Knowledge and triage do not get checkboxes for
+the same reason Models and Roles do not get pagination: ceremony over three
+rows is not a feature.
+
+**IT OVERRIDES A DECISION THAT WAS WRITTEN DOWN, and that is the interesting
+part.** `/api/admin/site-checks` said in its own header that there would be no
+bulk button, because one "would turn 517 individual judgements into one click
+nobody could later account for". That was right about the risk and wrong about
+the remedy. 520 findings acknowledged one at a time is not a safeguard — it is
+why the list stops being read, which is the exact failure acknowledging was
+built to end.
+
+**What made the old design safe was the AUDIT ROW, not the request count.** So
+the batch writes one row per domain, each naming its own finding, and adds the
+batch size — which the single-domain design could not express at all. A
+considered decision about one site and one of 376 taken in a stroke should not
+read identically a year later.
+
+Two things the batch requires that a single acknowledge does not: an explicit
+list (there is no "acknowledge everything" — the furthest reach is "select
+every row on this page"), and a REASON above ten, because one click over ten
+domains is where the why gets lost. Below ten it stays optional: demanding a
+sentence to accept two domains is how a control becomes something people route
+around.
+
+It reports what it could not do. Domains not on record come back NAMED, and a
+partial audit write is surfaced rather than swallowed — "12 of 14" is a useful
+answer and a quiet 12 is the shape of bug this repo keeps meeting.
+
+Verified against production by running the batch read and the batch update on
+two real rows and restoring them exactly (520 before, 520 after). The audit
+inserts were deliberately NOT simulated: faking rows in an append-only log that
+nothing actually wrote is worse than leaving that half unproven, so the HTTP
+path itself is confirmed by the first real use.
+
 ### 2.12.9 What to build, in order — ⬜
 
 Ordered by what breaks or stays invisible without it, not by how it looks.
