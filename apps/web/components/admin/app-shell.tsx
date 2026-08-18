@@ -5,6 +5,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
   LayoutDashboard,
+  Building2,
   Bot,
   Users,
   ShieldCheck,
@@ -59,6 +60,14 @@ interface NavItem {
 }
 
 const OVERVIEW: NavItem = { href: "/admin", label: "Overview", icon: LayoutDashboard };
+
+/**
+ * Clients sit beside Overview rather than inside a group, because they are not
+ * something you configure and not something that happened — they are the
+ * subject the whole system is about, and burying that under a heading would be
+ * the information architecture saying otherwise.
+ */
+const CLIENTS: NavItem = { href: "/admin/clients", label: "Clients", icon: Building2, deep: true };
 
 const GROUPS: { heading: string; items: NavItem[] }[] = [
   {
@@ -233,6 +242,7 @@ export function AppShell({
 
           <div className="flex-1 overflow-y-auto p-3">
             {link(OVERVIEW)}
+            {link(CLIENTS)}
             {GROUPS.map((group) => (
               <div key={group.heading} className="mt-5">
                 <div className="px-2.5 pb-1 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground/70">
