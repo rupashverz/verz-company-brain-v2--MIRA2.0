@@ -84,7 +84,7 @@ for the record, struck through.
 | R30 | **ANSWERED 2026-08-18, and the answer is a defect — see §2.12.11. Group feedback is impossible.** Rupash asked MIRA twice in a group (both answered) and replied a bare “wrong”. It produced **no row of any kind** — not a rating, not a rejection. The mention gate added 2026-08-17 returns before the event is claimed, so an un-mentioned group message leaves no trace. Before that gate, a bare “wrong” in an approved group was processed. **That is why 432 conversations carry zero ratings: not apathy, a gate doing its job with a side effect nobody looked for**, and 49 of the 53 real human questions are in groups. Remaining decision: whether to accept feedback tokens inside the thread MIRA already replies in — see the section for why that shape and not a looser one | a decision, then a small change | §2.12.11 |
 | ~~R31~~ | ~~The primary button fails WCAG AA~~ — **DECIDED AND DONE 2026-08-18. Rupash chose A**, darken the orange in light mode. Shipped as one token, `--brand` 58% → 38% (`B6500C`), dark mode untouched because it never failed. **The decision brief understated the problem in two ways, both found while implementing**: it said links keep the swatch, but `text-brand` on a white card is the same two colours reversed and failed identically at 2.79 — 44 uses against 10 buttons, so links were the larger half. And the tightest surface was neither: the active nav item is brand text on a pale brand tint, which is why the value is 38% and not the 40% that clears white alone. Measured in a browser after the change: button 5.07, link 5.07, active nav 4.54, all above the 4.5 floor. Original note: Measured, not estimated: white on `#F27835` is **2.79:1** against a 4.5:1 floor for 13px text. Charcoal on the same orange is 4.17 — better, still short. The hue only clears AA at about 40% lightness (`#C0540C`, 4.65:1). Dark mode already passes, because it flips to dark text on a lighter orange. So the choice is: darken the button orange in light mode and accept it is no longer exactly the brand swatch, keep the swatch and accept the console fails AA, or make buttons larger/bolder so the 3:1 large-text threshold applies. **This is a brand decision, not an engineering one**, which is why it is here rather than done | a decision | §2.10.5 |
 | ~~R32~~ | ~~Apply migration 0065~~ — **DONE 2026-08-18**, verified rather than assumed: the table is reachable, an INSERT succeeds, and both UPDATE and DELETE come back `permission denied` — so the append-only property is real rather than declared. A labelled `__verify__` row from that check is in the table and cannot be removed, which is the property working as intended. Original note: `git pull --ff-only` then `npx supabase db push --linked`. It keeps every sync run instead of only the latest. Right now `connections` has three columns that are overwritten twice a day, so the console can say how last night went and cannot say whether a sync has been failing all week. **Nothing breaks until you apply it**: the new connection detail page says plainly that history is not being recorded, and `recordRun()` reports the missing table and still updates the connection row. History starts accumulating from the first sync after it runs | one command | §2.12.4 |
-| R33 | **Apply migration 0068** — `git pull --ff-only` then `npx supabase db push --linked`. It creates the site watchlist and the per-layer check columns. **Nothing breaks before it runs**: the Site health screen says the table is missing rather than erroring, and the nightly job reports `degraded` with "the watchlist is unreadable" instead of a clean run over nothing. After it, add the sites worth watching in the box on that screen | one command | §2.12.16 |
+| ~~R33~~ | ~~Apply migration 0068~~ — **DONE 2026-08-18**, after two failures that were both mine and both the same mistake: writing against a column as imagined rather than as defined. The finding constraint was built from 0040's original list when 0043 had widened it, and 0069 used a `value_type` the settings table forbids. Verified applied rather than assumed: the watchlist table exists, the per-layer columns exist, the 2,179 old rows are gone, and the three form settings are present | done | §2.12.16 |
 | ~~R34~~ | ~~Decide whether a form check should SUBMIT the form~~ — **DECIDED 2026-08-18: yes, and built.** Rupash: *"I want to check if not just rendered but also check if the form submission working or not as well"*. Off by default and needs two switches to agree — the master setting plus a per-form flag — because a nightly job posting to every client contact form should not be one flag away. **Two things to know**: it proves the site ACCEPTED the submission, not that the email arrived, so `SITE_CHECK_TEST_EMAIL` must be a real Verz mailbox somebody watches; and a form behind reCAPTCHA cannot be submitted by anything automated, which is recorded as its own state rather than as a failure. Verz's own contact form is already one | done | §2.12.17 |
 | R36 | **Set the two form-submission settings, if you want submissions tested.** At Platform → Settings: turn `SITE_CHECK_SUBMIT_FORMS` on, and put a real Verz address in `SITE_CHECK_TEST_EMAIL` — that address is where the test messages land, and reading them is the ONLY way to learn whether a form that accepts a submission actually delivers it. Then mark the individual forms on the watchlist. All three are needed; any one missing means nothing is submitted | a decision and an address | §2.12.17 |
 | R35 | **Give me the site list, and the forms per site.** The watchlist is empty, so the nightly check currently does nothing — which is not the same as everything being healthy, and the run says so rather than reporting success. Add them at Platform → Site health, or send the list and I will load it | a list | §2.12.16 |
@@ -1445,27 +1445,103 @@ A generic form is matched on response wording and is marked `confident: false`,
 because that is a guess. A 2xx alone is not acceptance: plenty of forms
 re-render the page with an error and a 200.
 
-### 2.12.9 What to build, in order — ⬜
+### 2.12.18 Where the console stands — the 2026-08-18 ledger
+
+One place to read the day, because §2.12.10 to §2.12.17 each record a piece and
+none of them says what is finished and what is not. **This section is the
+answer to "what is left".**
+
+#### Shipped, verified, live
+
+| # | What | Verified by |
+|---|---|---|
+| 2.12.10 | Config editor on the design system — the last screen drawing its own chrome | Browser measurement: 5 panels at 896px, rows 48–52px, 0 overflow at 375 wide |
+| — | Brand orange darkened for WCAG AA (R31) | 2.79 → 5.07 button, 5.07 link, 4.54 active nav |
+| 2.12.11 | Group feedback: a bare "wrong" inside MIRA's thread is heard | Traced to the gate that swallowed it; fix ships fail-closed |
+| 2.12.12 | ⌘K palette over clients, people, documents and screens | All four CareCorner spellings return the one client |
+| 2.12.13 | Typing a domain finds the client (it did not) | 9 real shapes incl. `snm.org.sg` and a full email address |
+| 2.12.14 | Per-list export — the screen sends the rows | Guards inherited by construction; audit records scope |
+| 2.12.15 | Bulk acknowledge, one audit row per domain | Batch read/update run on two real rows and restored |
+| 2.12.16 | Site health is a watchlist, six layers deep | Seeded one site, ran the real nightly job, read the row, removed it |
+| 2.12.17 | Form submission tested, old 520 findings deleted | reCAPTCHA correctly detected and reported as its own state |
+| — | Two-factor can be made compulsory (0066) | Cannot be enabled from an account without a factor; eval allowlist proven |
+| — | Connection run history (0065) | Append-only proven: INSERT ok, UPDATE and DELETE both refused |
+
+Migrations 0065, 0066, 0068, 0069 are applied. 0067 belongs to the other
+session and never reached main.
+
+#### Still to build — the three left of the six
+
+1. ⬜ **Column visibility.** Choose which columns a list shows and keep the
+   choice. Wanted most on People, which carries fourteen columns because every
+   one of them matters to somebody and none of them matters to everybody.
+2. ⬜ **Saved views.** Name a filtered list — "suspended contractors",
+   "certificates expiring this month" — and return to it. Worth more now than
+   it was this morning: the palette and per-list export both make a named view
+   the natural starting point rather than a bookmark somebody re-types.
+3. ⬜ **Atomic audit.** Today a write and its audit row are two statements. A
+   crash between them loses the record while keeping the change — rare, real,
+   and the one remaining hole in an audit trail that is otherwise append-only
+   and enforced by the database. Needs a `SECURITY DEFINER` function per
+   action, and therefore a migration.
+
+#### Deliberately not built, so nobody rebuilds them by accident
+
+- **Search and filters on Assistants (1 row), Models (2), Templates (2),
+  Connections (5), Refusals (8), Roles (9).** Measured. Paginating a two-row
+  table is ceremony, and CLAUDE.md already recorded the decision.
+- **Breadcrumbs.** The nav is grouped and every detail page has a labelled way
+  back. A second navigational device for a two-level hierarchy is chrome.
+- **Knowledge version history.** All 16 documents come from the Lark wiki,
+  where the history already lives and is authoritative. A second copy would be
+  a worse one.
+- **A GitHub token for in-console job running** (R14). A long-lived credential
+  that can trigger any workflow, against saving two clicks.
+- **Email sending** (R26). Lark stays the only channel.
+
+#### Open, and waiting on Rupash
+
+R5 (no server — the Laravel sync last ran 2026-08-15), R12 (roles), R16 (client
+data in git), R21 (2FA mandatory, and the recovery route), R23 (session limits),
+R24 (PDPA), R25 (backup never restored), R30 (group feedback: one threaded
+"wrong" to confirm the fix), R35 (the site list), R36 (form-submission
+settings).
+
+### 2.12.9 What to build, in order — 🔨 *statuses corrected 2026-08-18*
 
 Ordered by what breaks or stays invisible without it, not by how it looks.
+**Every line here read ⬜ until 2026-08-18, when eight of the ten were already
+built** — a plan that has stopped tracking what happened is worse than no plan,
+because it is read as if it were true. Corrected against the code rather than
+from memory.
 
-1. ⬜ **Settings screen and a `settings` table** (2.12.2). Five policy env vars
-   stop needing a deploy and start being audited. Carries the kill switch.
-2. ⬜ **Panels and toolbars on the remaining eleven screens** (2.11.2.1). One
-   afternoon, and it is what makes the console read as one product.
-3. ⬜ **Dialog, Toast, undo, typed confirmation** (2.11.4). Every later action
-   needs them, and they retire the last three `window.confirm` calls.
-4. ⬜ **Session policy, step-up auth, TOTP for admins** (2.12.1). In that order:
-   an idle timeout and a re-auth prompt before export are worth more than 2FA
-   alone, and all three are Supabase features rather than inventions.
-5. ⬜ **Client and person detail pages** (2.11.3). `client360.ts` already
-   assembles the client one for MIRA; only the screen is missing.
-6. ⬜ **Error log and health endpoint** (2.12.4), so a failure shows up in the
-   console rather than in a log drain nobody opens.
-7. ⬜ **Run a job, test a connection, acknowledge a finding** (2.12.6, 2.10.4).
-8. ⬜ **Soft delete and restore** (2.12.3).
-9. ⬜ **Retention, a tested restore, PDPA export and erase** (2.12.7).
-10. ⬜ **Message templates** (2.12.5, decided). Outbound content in the database with preview; sending waits on an email provider being chosen and paid for.
+1. ✅ **Settings screen and a `settings` table** (2.12.2, 0061). Policy env vars
+   stop needing a deploy and start being audited. Now carries seven settings
+   including the two-factor switch (0066) and form submission (0069).
+2. ✅ **Panels and toolbars on the remaining screens** (2.11.2.1). Finished with
+   the config editor, which was the last screen drawing its own chrome
+   (§2.12.10).
+3. ✅ **Dialog, Toast, undo, typed confirmation** (2.11.4). Every action built
+   since has used them.
+4. ✅ **Session policy, step-up auth, TOTP for admins** (2.12.1). All three, plus
+   a switch to make two-factor compulsory when a second admin exists (0066).
+5. ✅ **Client and person detail pages** (2.11.3), and connection detail since
+   (§2.12.14 needed 0065 first, because a detail page over three overwritten
+   columns would have been the same three facts in a larger font).
+6. 🔨 **Error log and health endpoint** (2.12.4). `/api/health` exists and
+   connection run history landed with 0065. **What is still missing is an
+   application error log in the console** — a failure in a route still goes to
+   Vercel's log drain, which is exactly the "log nobody opens" this item names.
+7. 🔨 **Run a job, test a connection, acknowledge a finding** (2.12.6, 2.10.4).
+   Acknowledge is done and now works in bulk (§2.12.15). **Running a job links
+   out to GitHub** — R14, deliberately not closed with a token. **"Test a
+   connection" is not built**: there is no button that proves Laravel, Lark or
+   Freshdesk credentials still work without waiting for a nightly run to fail.
+8. ✅ **Soft delete and restore** (2.12.3, 0062).
+9. ⬜ **Retention, a tested restore, PDPA export and erase** (2.12.7). Untouched,
+   and the one with legal exposure — R24 and R25.
+10. ✅ **Message templates** (2.12.5, 0063). Sending settled: Lark stays the only
+    channel (R26, decided 2026-08-18).
 
 ---
 
