@@ -2362,3 +2362,83 @@ backfill needed.**
 Deliberately NOT in this scope: automatic company-name cleanup. 76 of 83
 domain-named clients have no better name available anywhere, and one of the
 few that do (`emily.ng`) has two candidates that are two different companies.
+
+---
+
+## 15. Platform architecture — Agent / Channel / Reasoner / Model separation — ⬜ *approved by Rupash 2026-08-19*
+
+**Full review:** [`docs/ARCHITECTURE_REVIEW.md`](ARCHITECTURE_REVIEW.md) — 21 agents, 81 findings, 40 high-severity, 10 adversarially verified, 146 configuration-ownership claims. Deliverables A through K. Nothing in this section repeats the review's reasoning; it exists so the 25 steps can be tracked and none missed.
+
+**Verdict, restated:** the architecture is fundamentally sound and needs *wiring*, not restructuring — with one exception: the Reasoner boundary does not exist and must be built before Dify stands up (blocks §3.3.3).
+
+**Claimed scope, so this does not collide with other concurrent work on this repo:** every file named in the 25 steps below. Not touching any `app/admin` screen beyond what a step names — §2.10 and §14 own their own claimed files.
+
+**Rollback baseline:** tag `v2.0.0` (code) and `v2.0.0-db` (database, on the `backups` branch) were taken immediately before this section's work began. See `docs/VERSIONS.md` for the exact restore procedure. Do not start Step 1 before that tag exists — check `git tag -l v2.0.0` if picking this up cold.
+
+**Order:** Phase 0, then 1, then 2, then 3, then 4, then 5. Phase 0 and the `access_refusals` half of Phase 1 have no dependency and can be done in any order by anyone. Phase 4 has a hard deadline, before §3.3.3, because retrofitting the Reasoner seam after Dify is answering real questions means changing a live path.
+
+**If only five days are available:** Phase 0, then Steps 9 through 13, then Step 20 alone. That closes every live defect, installs both CI assertions, and puts the Dify seam in place before it is needed.
+
+### Phase 0 — corrections that are wrong today, with one assistant (about 1.5 days)
+
+Each step below is independently shippable, in any order, on any day. None touches schema.
+
+- 15.0.1 ⬜ One feedback window, not two. `lib/brain/feedback.ts` exports `FEEDBACK_WINDOW_MINUTES`; the Lark webhook's own hardcoded window is replaced with the import
+- 15.0.2 ⬜ Count answered deliveries, not deliveries. Move `touch_assistant_chat` below the successful `lark_events` claim
+- 15.0.3 ⬜ `BRAIN_LLM_PROVIDER` honours its own thirty second promise. Cache keyed on the resolved name, not a boolean
+- 15.0.4 ⬜ Stop reporting a model that never answered. Seed `lastModel` as null, not a compile time constant. Do not delete `modelFor()` — the per-adapter floor is correct and stays
+- 15.0.5 ⬜ Three screens stop stating a rule the database deleted. The models-table copy, both duplicate-key handlers in `/api/admin/models`, and the stale roadmap line about tier uniqueness
+- 15.0.6 ⬜ Delete the `model_profile` render, page plus select, leaving the column until Phase 5 drops it in the same migration that replaces it
+- 15.0.7 ⬜ The DM policy screen reads what the app actually enforces, with provenance shown. Since migration 0061 it can show open while an allowlist is live, which is more dangerous than the reverse it was built to prevent
+- 15.0.8 ⬜ One set of refusal words, exported once, imported by the ask route, the web page and the Lark webhook. Still code, not console editable — 0063 stands
+
+### Phase 1 — the ledger, and the tool nobody can reach (about 2.5 days)
+
+Everything downstream is measured from here. Ship before anything that changes behaviour.
+
+- 15.1.1 ⬜ Register `website_360` in `assistant_tools` on `client.read`. Fully built, currently unreachable by anyone and unaddable from the console
+- 15.1.2 ⬜ CI assertion number one. Every name in `brainTools` must have an `assistant_tools` row for every active assistant, or `npm run verify` fails. Highest value per hour item in the whole plan
+- 15.1.3 ⬜ The ledger migration. `ai_conversations` gains `assistant_key`, `channel_key`, `tier`, `reasoner_key`, `provider_key`; `tool_calls` gains `assistant_key`, `employee_id`; drop `ai_conversations.confidence`, zero writers since migration 0003
+- 15.1.4 ⬜ Populate the ledger at both insert sites; persist tier and routing label instead of only logging them; retry the conversation insert once and surface a recorded-false flag on failure instead of a silent 200 that uncaps the spend cap
+- 15.1.5 ⬜ Two screens stop reporting wrong numbers. The per-agent page filters on channel key, today it silently drops every web_ui row, and scopes tool_calls to the assistant, today it renders the whole deployment's traces as MIRA's
+- 15.1.6 ⬜ `access_refusals` table, written at the three refusal returns in the ask route. The refusals screen currently claims to show every turned-away request and is blind to one of two live channels
+- 15.1.7 ⬜ Stamp eval runs with a source of eval so their cost reaches the spend cap without polluting adoption figures
+
+### Phase 2 — make the channel row load-bearing (about 3 days)
+
+- 15.2.1 ⬜ Resolve the channel from the `channels` table by assistant key and kind, kind supplied by the entry point rather than derived by a ternary. Refuse on an inactive channel or assistant status, with distinct reasons. Seed the api channel row per assistant, 379 of 439 live conversations are api with no row today
+- 15.2.2 ⬜ The three seeded `channels.config` keys get readers: dm policy, reply in thread, acknowledge receipt, with the env var kept as fallback for one release. Rule to adopt with it: a key enters config only in the change that adds its reader
+- 15.2.3 ⬜ Formatting becomes channel owned, renderer first. First the web chat's markdown renderer gains table and heading support, verified by rendering the page. Then the Lark-only formatting rule moves out of the shared prompt into per-channel config, appended at request time the same way the escalation block already is, with byte-identical output on both channels. Only then relax the web channel to permit tables
+
+### Phase 3 — addressability (about 3.5 days, do not start before Phase 2)
+
+- 15.3.1 ⬜ `answerQuestion` takes one options object instead of seven positional parameters
+- 15.3.2 ⬜ The agent becomes a parameter. Assistant key on the request, defaulting to mira, threaded through all sixteen hardcoded literals, nine in the ask route and seven in the Lark webhook. The system prompt becomes a built floor prompt from name and description, so a null config row cannot hand a second agent MIRA's identity. Identity-pattern matching and rate-limit messaging built from the resolved agent's name
+- 15.3.3 ⬜ `role_assistants` starts gating. A real SQL function call from identity resolution, the already-declared no-channel-access reason wired up, and the auto-grant on role creation deleted in favour of an explicit choice on the role form
+
+### Phase 4 — the Reasoner seam (about 3 days) — hard deadline: before §3.3.3
+
+- 15.4.1 ⬜ Extract the Reasoner interface from the one working implementation: a key, a set of guarantees covering tools, redaction, trace, usage and prompt versions, and a run method taking a spec, the question and context. `answerQuestion` becomes the direct reasoner near unchanged; the inline Dify branch becomes its own reasoner, which refuses loudly when it cannot honour the spec rather than silently answering under a different prompt
+- 15.4.2 ⬜ CI assertion number two. Every value in the reasoner allowed-values list must resolve to a registered reasoner, and vice versa. Both directions of drift
+- 15.4.3 ⬜ Reasoner choice becomes per-agent, nullable meaning platform default, with the global setting kept as the deployment-wide rollback lever. Separately, a per-request deadline on every provider call — today a question can issue up to eighteen unbounded requests under one hundred and twenty second platform kill, with zero abort-controller usage anywhere in the codebase
+
+### Phase 5 — provider separation, executed (about 2.5 days)
+
+- 15.5.1 ⬜ A uniqueness constraint on provider plus model id. Safe today, two rows, no collisions
+- 15.5.2 ⬜ Provider key starts choosing the adapter. This is the armed one: the registry already loads provider key on every request and the current adapter already discards it, so a row keyed to a different provider today gets sent to the wrong vendor's endpoint. Fix: the caller resolves the adapter from the model's own provider
+- 15.5.3 ⬜ Two model capabilities, each shipped with its reader in the same commit: whether a model supports tool calling, refuse a tools-required route to one that does not, and its reasoning style, which sizes the classifier's token cap, today a hardcoded number for one specific model's behaviour. Discipline: a capability column ships in the same commit as the code that refuses a request because of it — this is why vision, structured output and streaming are explicitly deferred, not added speculatively
+
+### Deferred, with the stated trigger — do not build ahead of these
+
+| Work | Trigger |
+|---|---|
+| A per-channel identity table, keyed by employee, channel kind and external id | a third channel kind, or a second Lark bot, since open ids are per-app |
+| Renaming the Lark event table to a channel-agnostic one, and the same for chat approval | same trigger as above |
+| A proper channel adapter extraction from the Lark webhook | a second channel kind is chosen with a business reason — designing it from one instance guarantees it fits Lark and nothing else |
+| Per-agent model binding, replacing model profile | two agents genuinely need different models |
+| Per-agent eval question sets | a second agent has a prompt somebody intends to edit |
+| Knowledge audience scoping | before the next SOP ingest, not after |
+
+### What NOT to build, carried forward from the review
+
+A reasoners table with a settings blob before Phase 4's interface exists; the channel kind list widened to add a new kind as a standalone change, the cheapest item on the list and the most likely to be mistaken for the whole job; a generic channel plugin framework before a second channel is chosen; a Lark credential vault before a second Lark bot exists; a fourth model tier or a configurable escalation map; a model policy type enum, since three of the four policy kinds already exist and work and the agent needs a binding to them, not a fifth mechanism.
