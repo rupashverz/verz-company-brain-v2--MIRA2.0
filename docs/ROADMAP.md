@@ -79,9 +79,9 @@ for the record, struck through.
 | ~~R13~~ | ~~Review the 21 merge groups~~ — **PARTLY DISSOLVED, AND I OVERSTATED IT.** Fixing the two split defects did remove the false evidence those groups were built on, and 8 unambiguous merges were applied. But "held back nothing" was not the clean result I read it as: the same fix had also **blinded the detector**, because it found candidates only via a service line straddling two clients and that fix removed every straddle. Corrected the same day — the script now asserts the shared domain directly, and 14 real duplicate-domain clients reappeared. See R17 | — | ✅ superseded by R17 |
 | ~~R15~~ | ~~19 client domains resolve to `127.0.0.1`~~ — **CLOSED 2026-08-17, Rupash: "ignore it".** Kept visible in the live-site sweep so it surfaces inside an answer about one of those clients (per the R10 ruling), but no action is being chased. Original note: **19 client domains resolve to `127.0.0.1`** — their DNS points at localhost, so those sites are dead for everyone and no host can fix it. Owndays Singapore, Hai Sia Seafood, Mirana Cake House, Panevo, NTUC Administration, two Yeo & Associates sites among them | whoever manages those domains | nothing technical — but they are live client sites that do not work |
 | ~~R27~~ | ~~Apply migration 0062~~ — **DONE 2026-08-18**, and verified rather than assumed: the column exists, and a document deleted mid-test disappeared from `search_knowledge()` and came back on restore, which is the property that actually matters. Original note: **Apply migration 0062** with `npx supabase db push --linked`. It makes deleting a knowledge document reversible, and — the part that matters — redefines `search_knowledge()` so MIRA and Dify stop seeing deleted documents. **Until it is applied the console will error on the Knowledge screen**, because it selects a `deleted_at` column that does not exist yet | one command | §2.12.3 |
-| R28 | **Apply migration 0063** — `git pull --ff-only` then `npx supabase db push --linked`. It adds `message_templates` and seeds the two messages this system actually sends. **The Messages screen shows a clear callout rather than erroring until it is applied**, and the export alert falls back to sending nothing and logging it, so nothing else breaks in the meantime | one command | §2.12.5 |
+| ~~R28~~ | ~~Apply migration 0063~~ — **DONE, and it had been done for some time — this row was simply never struck through.** Checked rather than assumed: `message_templates` holds both seeded rows (`daily_digest` and `export_alert`, both Lark, both enabled). Recorded here because an item that says OPEN when it is closed costs the same attention as a real one. Original note: `git pull --ff-only` then `npx supabase db push --linked`. It adds `message_templates` and seeds the two messages this system actually sends. **The Messages screen shows a clear callout rather than erroring until it is applied**, and the export alert falls back to sending nothing and logging it, so nothing else breaks in the meantime | one command | §2.12.5 |
 | ~~R29~~ | ~~Apply migration 0064~~ — **DONE 2026-08-18**, checked rather than taken on trust: `migration list` shows 0060–0064 local == remote, the three triage columns exist, and the screen’s own two queries run against production without error. **What the check also found: zero rated conversations, of any kind, across all 432** — 379 machine, 49 Lark, 4 web. That is the triage half of the screen having nothing to triage, and it is indistinguishable from a broken write path from this side. See R30. Original note: `git pull --ff-only` then `npx supabase db push --linked`. It lets a thumbs-down be marked handled with a note. **The Answer quality screen will error until it runs**, because it now selects columns that do not exist yet. Unlike 0062 the migration IS in the commit; this is only the applying | one command | §2.10.4.7 |
-| R30 | **Ask MIRA something in Lark, then reply “wrong” to it.** One minute, and it settles a question I cannot settle from the database: 53 real human questions have produced **zero** ratings, positive or negative. Low usage of a feedback button and a feedback path that silently never writes look identical from here. If a row appears on Answer quality, the loop is live; if not, it has been broken since 0051 shipped and every quality report is measuring nothing | one message | §2.12.4 |
+| R30 | **ANSWERED 2026-08-18, and the answer is a defect — see §2.12.11. Group feedback is impossible.** Rupash asked MIRA twice in a group (both answered) and replied a bare “wrong”. It produced **no row of any kind** — not a rating, not a rejection. The mention gate added 2026-08-17 returns before the event is claimed, so an un-mentioned group message leaves no trace. Before that gate, a bare “wrong” in an approved group was processed. **That is why 432 conversations carry zero ratings: not apathy, a gate doing its job with a side effect nobody looked for**, and 49 of the 53 real human questions are in groups. Remaining decision: whether to accept feedback tokens inside the thread MIRA already replies in — see the section for why that shape and not a looser one | a decision, then a small change | §2.12.11 |
 | ~~R31~~ | ~~The primary button fails WCAG AA~~ — **DECIDED AND DONE 2026-08-18. Rupash chose A**, darken the orange in light mode. Shipped as one token, `--brand` 58% → 38% (`B6500C`), dark mode untouched because it never failed. **The decision brief understated the problem in two ways, both found while implementing**: it said links keep the swatch, but `text-brand` on a white card is the same two colours reversed and failed identically at 2.79 — 44 uses against 10 buttons, so links were the larger half. And the tightest surface was neither: the active nav item is brand text on a pale brand tint, which is why the value is 38% and not the 40% that clears white alone. Measured in a browser after the change: button 5.07, link 5.07, active nav 4.54, all above the 4.5 floor. Original note: Measured, not estimated: white on `#F27835` is **2.79:1** against a 4.5:1 floor for 13px text. Charcoal on the same orange is 4.17 — better, still short. The hue only clears AA at about 40% lightness (`#C0540C`, 4.65:1). Dark mode already passes, because it flips to dark text on a lighter orange. So the choice is: darken the button orange in light mode and accept it is no longer exactly the brand swatch, keep the swatch and accept the console fails AA, or make buttons larger/bolder so the 3:1 large-text threshold applies. **This is a brand decision, not an engineering one**, which is why it is here rather than done | a decision | §2.10.5 |
 | ~~R32~~ | ~~Apply migration 0065~~ — **DONE 2026-08-18**, verified rather than assumed: the table is reachable, an INSERT succeeds, and both UPDATE and DELETE come back `permission denied` — so the append-only property is real rather than declared. A labelled `__verify__` row from that check is in the table and cannot be removed, which is the property working as intended. Original note: `git pull --ff-only` then `npx supabase db push --linked`. It keeps every sync run instead of only the latest. Right now `connections` has three columns that are overwritten twice a day, so the console can say how last night went and cannot say whether a sync has been failing all week. **Nothing breaks until you apply it**: the new connection detail page says plainly that history is not being recorded, and `recordRun()` reports the missing table and still updates the connection row. History starts accumulating from the first sync after it runs | one command | §2.12.4 |
 | ~~R20~~ | ~~Turn on two-factor for yourself~~ — **DONE 2026-08-18.** Enrolled, and the session invalidation that followed confirmed it took. Export now needs a code from the last 15 minutes, which is the first real control on it rather than more detection. **R21 is now live rather than hypothetical**: losing that authenticator means removing the factor from the Supabase dashboard, so that route should be written down somewhere outside this console. Original note: **Turn on two-factor for yourself**, at Platform → Security. One click and an authenticator app. Sign-in today is a magic link, which is possession of an inbox and nothing more, so anyone who can read that mailbox is an administrator of a system holding thousands of client contacts and every contract value on file. **Enforcement follows enrolment**, so nobody else is affected until they enrol too | `/admin/security` | §2.12.1 — and it is the prerequisite for real step-up auth before export |
@@ -1134,6 +1134,43 @@ it is only catchable by measuring rather than looking.
 That measurement is also where **R31** came from: the brand orange itself
 fails AA with white text at 2.79:1, everywhere in the console, and the fix is
 a brand decision rather than an engineering one.
+
+### 2.12.11 The mention gate killed group feedback — found 2026-08-18
+
+R30 was meant to be a one-minute sanity check: send MIRA a question, reply
+"wrong", see whether a rating lands. It did not, and tracing why produced the
+explanation for something that had looked like apathy.
+
+**432 conversations, zero ratings of any kind.** From the database that is
+indistinguishable from a broken write path, which is why the check existed.
+
+The messages were in a GROUP, and MIRA answered both — so she was @-mentioned.
+The bare "wrong" mentioned nobody. The mention gate (added 2026-08-17, after
+MIRA answered a message Maria had addressed to Poonam) returns at the
+"not mentioned in a group chat" branch, and **that branch sits before the event
+claim** — so the message leaves no `lark_events` row at all. Not answered, not
+rejected, no trace. Before the gate existed, every message in an approved group
+was processed and a bare "wrong" was detected.
+
+**49 of the 53 real human questions are in groups.** So the feedback loop has
+been dead where nearly all the traffic is, since the day the gate shipped.
+
+Neither the gate nor the detector is wrong on its own. The gate stops MIRA
+answering things addressed to other people; the detector only fires on a whole
+message from a closed set. What nobody checked is that the gate runs FIRST, and
+that feedback is the one message shape deliberately addressed to nobody — you
+do not @-mention a bot to tell it that it was wrong.
+
+**The proposed fix is narrow, and the shape matters.** MIRA already replies in a
+THREAD in groups (`inThread = chat_type === "group"`), so a message inside that
+thread is unambiguously about her answer. Accept a bare feedback token without a
+mention ONLY there. The looser version — accept any bare token in an approved
+group — would catch every "thanks" somebody types to a colleague thirty seconds
+after MIRA answers, which is the same class of error as reading "the hosting
+record is wrong" as a downvote, and worse than collecting no ratings at all.
+
+Unverified before promising: whether the Lark message event carries the thread
+parent id. That is the one thing the fix rests on.
 
 ### 2.12.9 What to build, in order — ⬜
 
