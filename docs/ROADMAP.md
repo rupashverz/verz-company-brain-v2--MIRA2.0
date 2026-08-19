@@ -88,7 +88,9 @@ for the record, struck through.
 | ~~R34~~ | ~~Decide whether a form check should SUBMIT the form~~ — **DECIDED 2026-08-18: yes, and built.** Rupash: *"I want to check if not just rendered but also check if the form submission working or not as well"*. Off by default and needs two switches to agree — the master setting plus a per-form flag — because a nightly job posting to every client contact form should not be one flag away. **Two things to know**: it proves the site ACCEPTED the submission, not that the email arrived, so `SITE_CHECK_TEST_EMAIL` must be a real Verz mailbox somebody watches; and a form behind reCAPTCHA cannot be submitted by anything automated, which is recorded as its own state rather than as a failure. Verz's own contact form is already one | done | §2.12.17 |
 | R36 | **Set the two form-submission settings, if you want submissions tested.** At Platform → Settings: turn `SITE_CHECK_SUBMIT_FORMS` on, and put a real Verz address in `SITE_CHECK_TEST_EMAIL` — that address is where the test messages land, and reading them is the ONLY way to learn whether a form that accepts a submission actually delivers it. Then mark the individual forms on the watchlist. All three are needed; any one missing means nothing is submitted | a decision and an address | §2.12.17 |
 | R37 | **Convert People's filters to URL-driven state**, the same pattern the other six list screens already use (`readListState`/`listHref`, done 2026-08-16). Today its search/role/status filters are plain React state, which is why saved views (§2.12.20) deliberately does not cover it — a saved view there would open the unfiltered list and look broken. Real, separate work; not a decision, an estimate is enough to schedule it | development time | §2.12.20 |
-| R38 | **Deploy the form-testing exemption, which is three steps and only you can do two of them.** (1) Generate a secret (`node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"`) and set `SITE_CHECK_FORM_SECRET` in `.env.local` **and** Vercel. (2) Copy `integrations/wordpress/verz-health-check.php` into each client site's `wp-content/mu-plugins/` and add the same value as `VERZ_HEALTH_SECRET` in that site's `wp-config.php`. (3) Tell me which form plugins the sites actually use — **CF7 and WPForms are covered with verified hooks; Gravity Forms and Elementor are NOT**, because neither publishes a CAPTCHA-skip filter and inventing one would fail silently. Full runbook in `docs/SITE_HEALTH_FORM_TESTING.md` | a secret, file access to the client sites, and the plugin mix | §2.12.22 |
+| R38 | **Install the monitoring plugin on each client site you want form-testing on.** Two files per site, and only you have the access: copy `integrations/wordpress/verz-health-check.php` (v2.1.0) into `wp-content/mu-plugins/`, then press **Generate key** on that site's row in the console and paste the line it gives you into that site's `wp-config.php`. Nothing goes into Vercel, GitHub or `.env.local` any more — keys are per site and live in the database (0081). **Press *Check this site's setup* afterwards**: it reports Ready, Partly ready, or Not ready with the real reason, rather than letting you assume. Runbook: `docs/site-health-runbook.html` | file access to each client site | §2.12.22, §2.12.26 |
+| R39 | **Stand up the VPS, then switch the forms that need a real browser.** Direct POST proves the handler and the mail send and runs today on GitHub Actions; it cannot see front-end failure — a form widget that stopped rendering, a submit button wired to a script that throws — because it never executes the page's JavaScript. The browser method is **built and tested and inert**: `npm i playwright && npx playwright install chromium` on a machine that can run Chromium, then set individual forms to *Real browser* in the console. No code change. Until then those forms report *"not attempted — needs Playwright"*, never a silent pass | a server | §2.12.26 |
+| R40 | **Prove the test email ARRIVED, not just that the site sent it.** A pass today means the site handed the message to its mail layer — between that and somebody reading it sit an SMTP relay, SPF/DKIM alignment, a spam folder and possibly an abandoned mailbox. Closing it means routing test messages to a monitoring mailbox the Brain reads over IMAP and matching the run reference each submission already carries. Naming the recipient on every pass narrows it in practice, which is why this is worth doing and not urgent | a mailbox, and IMAP access to it | §2.12.26 |
 | R35 | **Give me the site list, and the forms per site.** The watchlist is empty, so the nightly check currently does nothing — which is not the same as everything being healthy, and the run says so rather than reporting success. Add them at Platform → Site health, or send the list and I will load it | a list | §2.12.16 |
 | ~~R20~~ | ~~Turn on two-factor for yourself~~ — **DONE 2026-08-18.** Enrolled, and the session invalidation that followed confirmed it took. Export now needs a code from the last 15 minutes, which is the first real control on it rather than more detection. **R21 is now live rather than hypothetical**: losing that authenticator means removing the factor from the Supabase dashboard, so that route should be written down somewhere outside this console. Original note: **Turn on two-factor for yourself**, at Platform → Security. One click and an authenticator app. Sign-in today is a magic link, which is possession of an inbox and nothing more, so anyone who can read that mailbox is an administrator of a system holding thousands of client contacts and every contract value on file. **Enforcement follows enrolment**, so nobody else is affected until they enrol too | `/admin/security` | §2.12.1 — and it is the prerequisite for real step-up auth before export |
 | R21 | **Two-factor: the switch now EXISTS (0066), and the recommendation is not to use it yet.** Rupash asked how mandatory would be turned on and off, which it could not be — enforcement followed enrolment and nothing else. `BRAIN_MFA_REQUIRED` is now a setting (`off` / `admins`) on Platform → Settings, audited like every other change, enforced in `requireAdmin()` rather than middleware, and impossible to switch on from an account with no factor of its own. **What is still open is the decision, and the advice is: leave it off while there is one administrator** — it protects nothing today (he is already enrolled) and adds a way to be locked out. Turn it on the day a second person holds `admin`. **The real gap is recovery**: save the TOTP secret in a password manager, or enrol the same secret on a second device, so the Supabase dashboard is a backstop rather than the only door | a decision, plus two minutes | §2.12.1 |
@@ -1593,6 +1595,113 @@ one, in either direction.
 
 6 further assertions covering an SMTP site, an API sender that replaced
 `wp_mail`, and a genuine silent drop; build clean.
+
+### 2.12.26 Site health, finished and in use — ✅ 2026-08-19
+
+The day this stopped being a feature and became something running against
+real client sites. Rupash set it up on two, and everything below was found
+by him using it — which is the only way most of it could have been found.
+
+**TWO SUBMISSION METHODS, CHOSEN PER FORM.**
+
+| | What it proves | Runs where |
+|---|---|---|
+| **Direct POST** *(live)* | The handler accepts it and the site sends the mail | Anywhere — Vercel, GitHub Actions |
+| **Real browser** *(built, waiting)* | Also that the page's JavaScript works: the widget renders, the submit button fires | Needs Chromium — **the VPS** |
+
+Direct POST is what every form uses today and it is not a stopgap: it
+proves the two things that actually break most often, the handler and the
+mail step. What it cannot see is front-end failure — a form widget that
+stopped rendering after a theme update, a submit button wired to a script
+that throws — because it never executes the page's JavaScript. That is the
+whole reason the browser method exists, and it is **written, tested and
+inert** until there is a machine that can run Chromium. Playwright is an
+optional dynamic import declared external in `next.config.js`; a form
+marked `browser` today reports *"not attempted — needs Playwright"*, never
+a silent pass. Tracked as **R39**.
+
+**PER-SITE KEYS REPLACED THE SHARED SECRET (0081, 0082).** One value pasted
+into every client's `wp-config.php` meant the least careful client held the
+key to every other client's site — a worse problem than the IP concern that
+surfaced it. Keys are now per site, generated by one button, and stored
+where all three runtimes already look, which deleted the old "add it to
+Vercel, GitHub Actions and .env.local" dance rather than automating it.
+Their own table, excluded by name from the nightly backup, because that
+backup is committed to git and a secret in it is in history permanently.
+
+**A SUBDIRECTORY WORDPRESS IS ITS OWN SITE.** `hostOf()` reduced
+`wp.verzinc.com/live_beacons` to its host, and the watchlist is keyed on
+that — so several installs on one staging host collapsed onto ONE row and
+overwrote each other, the check tested the parent directory, and the
+plugin's REST endpoint was probed at the origin where a subdirectory
+install does not serve it. `siteKeyOf()` keeps the path; `hostOf()` keeps
+DNS, MX and TLS, which are facts about the host rather than the site.
+
+**`admin_audited_write` COULD NOT WRITE AN ARRAY (0083)**, which was never
+only site health: `site_checks.ns_records` is `text[]` and so is
+`knowledge_documents.tags`, so saving a knowledge document with tags had
+been failing since 0076 in a screen nobody had opened since. The function
+no longer renders values into SQL at all — `jsonb_populate_record` knows
+the real column types — which also moved values out of the statement text
+entirely.
+
+**HISTORY, PER SITE AND PER FORM (0084, 0085).** `site_checks` keeps one
+row per site, so it can only say what is true now: an intermittent fault
+and a permanent one look identical, and intermittent is the harder one to
+catch by hand. Per-form rows answer the question actually asked — *has THIS
+form been failing, and since when* — which a jsonb blob cannot be indexed
+or counted for. Each form is testable on its own from the detail page,
+because the whole-site button re-runs DNS, TLS and every OTHER form to
+answer a question about one, and each of those submissions lands in a real
+client's inbox.
+
+**FOUR FALSE ALARMS, ALL OF WHICH WOULD HAVE TAUGHT PEOPLE TO IGNORE THE
+LIST** — the failure mode that killed the 520-finding sweep:
+
+- **Every finding rendered as "certificate expiring".** The label map held
+  only the old sweep's four verdicts and the fallback invented a plausible
+  name, so a broken contact form was reported, confidently, as an SSL
+  problem. Unknown findings now show their own name: ugly beats wrong.
+- **Every subdomain reported "domain does not resolve".** NS records are
+  delegated at the zone apex, so the lookup returns nothing for a perfectly
+  healthy subdomain — and reaching that check at all means the A record
+  already resolved, which is impossible without working delegation. Missing
+  MX got the same treatment, gated behind `expectsMail()`.
+- **The plugin's rate limit starved the checker.** It counted every request
+  — status, result, page load, mail hooks — so a routine two-form check
+  cost six of twelve and the plugin stopped recognising its own monitor
+  MID-RUN, reporting healthy forms as failing. The budget now sits only on
+  spending a CAPTCHA exemption, which is the one thing a leaked secret
+  would abuse.
+- **Times were eight hours behind, everywhere.** `when()` sliced characters
+  out of the stored UTC string, so the nightly 03:30 SGT run displayed
+  under the previous day's date. Instants convert to Singapore; a plain
+  calendar date does not, because converting one moves it — the one-day
+  error rule S1 and migration 0025 already exist for.
+
+**AND FOUR SUBMISSION BUGS, found by running it against a real form.** CF7's
+REST endpoint refuses urlencoded outright, so every CF7 site failed before
+validation even ran. The first `<form>` on a page is usually the search box.
+A `<select>` takes one of its own options, not free text. And CF7 enforces
+its `acceptance` boxes in its own config rather than with an HTML
+`required` attribute, so consent was never ticked. Each of these read as
+"the client's form is broken".
+
+**The one that is worth remembering** is the fix that broke something else:
+making each test message unique by embedding the form's URL caused a real
+client form to answer *"Please enter your message in English only"* — a
+content rule that a link fails. Contact forms are the most filtered input
+on the internet, and a URL is precisely what those filters catch. The label
+and a short reference give uniqueness without tripping any of them.
+
+Verified end to end on live client sites: Contact Form 7 answering
+`mail_sent`, the recipient named, and all three observation layers
+confirming the send — through the reCAPTCHA, via the monitor exemption.
+
+**Still not proven, and stated rather than implied:** a pass means the site
+handed the message to its mail layer, not that it reached an inbox. Closing
+that needs a monitoring mailbox read over IMAP with the run reference
+matched per submission — **R40**.
 
 ### 2.12.9 What to build, in order — 🔨 *statuses corrected 2026-08-18*
 
