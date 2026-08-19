@@ -113,24 +113,31 @@ jobs:
             echo "changed=false" >> "$GITHUB_OUTPUT"
             echo "Nothing changed since the last backup."
           else
-            # `[skip ci]` STOPS VERCEL DEPLOYING THIS BRANCH (added 2026-08-19).
-            # Vercel builds every branch push, and this one holds no app at all —
-            # no package.json, no apps/web, nothing to build. Every backup was
-            # therefore producing a dead deployment: Blocked when the author was
-            # this bot (Hobby only builds the owner's commits) or Error after a
-            # 3-second build when it was not.
+            # EVERY COMMIT HERE PRODUCES A DEAD VERCEL DEPLOYMENT, and nothing in
+            # this file can stop it. Vercel builds every branch push; this branch
+            # holds no app at all — no package.json, no apps/web — so the build
+            # dies instantly. It shows as Blocked when this bot is the author
+            # (Hobby builds only the owner's commits) and Error after ~3s when a
+            # human authored it.
             #
-            # It is cosmetic until it isn't. A list of red rows nobody expects to
-            # be green is exactly where a genuine production failure hides, and
-            # this repo has already lost a full day to a deploy problem sitting
-            # in plain sight. Keep the deployment list meaningful.
+            # `[skip ci]` DOES NOT WORK HERE — tested 2026-08-19, not assumed.
+            # An empty commit whose message contained [skip ci] was pushed to
+            # this branch and Vercel deployed it anyway (dpl_89XGWdSf8ykQEg7BHbF,
+            # alias verz-company-brain-git-backups, Error in 3s). Vercel documents
+            # the flag, so the obvious conclusion is that it does not apply to
+            # this project's git integration. Do not re-add it believing it helps.
             #
-            # Done in the commit message rather than a Vercel setting on purpose:
-            # it is version-controlled, it travels with the workflow, and it
-            # cannot affect main. An ignored-build-step command applies to EVERY
-            # branch, so getting its exit codes backwards would stop production
-            # deploying — a worse failure than the noise it removes.
-            git commit -q -m "Backup $STAMP [skip ci]"
+            # THE FIX IS A PROJECT SETTING, NOT A REPO CHANGE: Vercel → Settings →
+            # Git → Ignored Build Step, set to
+            #   bash -c 'if [ "$VERCEL_GIT_COMMIT_REF" = "backups" ]; then exit 0; else exit 1; fi'
+            # (exit 0 skips the build, exit 1 proceeds — an unset ref falls to
+            # exit 1, so it fails toward deploying and cannot strand main).
+            #
+            # Why it is worth doing at all: a deployment list full of red rows
+            # nobody expects to be green is exactly where a genuine production
+            # failure hides, and this repo has already lost a full day to a
+            # deploy problem sitting in plain sight.
+            git commit -q -m "Backup $STAMP"
             git push -q origin backups
             echo "changed=true" >> "$GITHUB_OUTPUT"
           fi
