@@ -343,14 +343,17 @@ async function confirmMailOutcome(pageUrl, secret, runToken, responseHeaders) {
     const json = await res.json().catch(() => null);
     const r = json && json.result;
     if (!r) {
-      // The plugin is installed and answered, and has no record of this run —
-      // which means the site never called wp_mail() for the submission. That
-      // is a REAL finding, and the most valuable one this whole feature
-      // produces: the form accepted the request and quietly sent nothing.
+      // The plugin is installed and answered, and saw no send on ANY of its
+      // four watch points. That is the most valuable finding this feature
+      // produces — a form that accepted the request and quietly sent nothing —
+      // so the paths that were watched are named rather than left implied.
+      // A site sending by some fifth route would land here too, and naming
+      // them is what lets a human tell those two apart.
       return {
         source: "site plugin",
         accepted: false,
-        detail: "the site accepted the submission but never attempted to send an email",
+        detail:
+          "the site accepted the submission, but no email send was observed on any monitored path (wp_mail, PHPMailer/SMTP, the form plugin's own hooks, or a known email API)",
       };
     }
     if (r.mail_ok === false) {
@@ -361,13 +364,15 @@ async function confirmMailOutcome(pageUrl, secret, runToken, responseHeaders) {
       };
     }
     if (r.mail_attempted) {
-      // `mail_ok` only exists on WordPress 5.9+, so its ABSENCE is not a
-      // failure — attempted-and-not-reported-failed is the pass here.
+      // `mail_ok` only exists on WordPress 5.9+, and an email plugin that
+      // REPLACES the pluggable wp_mail() need not fire it at all — so its
+      // absence is not a failure. Observed-and-not-reported-failed is the pass.
+      const via = Array.isArray(r.observed_by) && r.observed_by.length ? r.observed_by.join(", ") : null;
       return {
-        source: "site plugin",
+        source: via ? `site plugin (${via})` : "site plugin",
         accepted: true,
         detail: r.to
-          ? `the site sent the enquiry to ${r.to}`
+          ? `the site sent the enquiry to ${r.to}${r.transport ? ` via ${r.transport}` : ""}`
           : "the site attempted to send the enquiry",
         recipient: r.to || null,
       };

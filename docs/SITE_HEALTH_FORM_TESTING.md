@@ -264,6 +264,47 @@ If neither contract is available (no plugin, no header), the check falls back
 to matching words in the page and **labels itself unconfident**, so a guess
 cannot harden into a fact.
 
+## Does this work on sites that send via SMTP?
+
+**Yes — and via an email API too.** The send is watched at four independent
+layers, because one is not enough and the reason is worth knowing.
+
+`wp_mail()` is a **pluggable** function: a plugin is allowed to redeclare it
+and skip WordPress's own implementation entirely. That splits real sites into
+two groups which behave very differently:
+
+| Setup | What happens to `wp_mail()` | Seen by |
+|---|---|---|
+| **SMTP plugin** (WP Mail SMTP in SMTP mode, Post SMTP, FluentSMTP, a hand-rolled `phpmailer_init`) | Left intact; PHPMailer is reconfigured underneath it | `wp_mail` filter **and** `phpmailer_init` |
+| **API sender** (SendGrid, Mailgun, Postmark, Brevo, Resend) | Often **replaced**, posting to an HTTP API with no PHPMailer at all | the outbound API call, and the form plugin's own hook |
+
+A replacement is under no obligation to fire core's `wp_mail_succeeded` /
+`wp_mail_failed`, so relying on those alone would report a perfectly healthy
+form on a SendGrid site as *"never attempted to send an email"* — a false
+alarm, which is the most expensive kind of wrong this system can produce.
+
+So four layers, and the result records which ones fired:
+
+1. **`wp_mail` filter** — core path, and well-behaved replacements that still
+   call it.
+2. **`phpmailer_init`** — every SMTP plugin, even one that replaced `wp_mail`
+   but still uses PHPMailer.
+3. **The form plugin's own action** — `wpcf7_mail_sent`,
+   `wpforms_process_complete`, `gform_after_submission`,
+   `ninja_forms_after_submission`, `elementor_pro/forms/new_record`.
+   Independent of transport entirely.
+4. **Outbound calls to known email APIs** — observed on their way past and
+   **never intercepted**; the message goes exactly where it was going.
+
+A pass names the layers that saw it (*"site plugin (wp_mail, phpmailer)"*) and
+the transport where known (*"sent the enquiry to info@client.com via
+api.sendgrid.com"*), so the evidence is inspectable rather than a bare tick.
+
+And when **nothing** is observed, the failure message names all four paths that
+were watched, rather than flatly asserting the site sent nothing. A site
+sending by some fifth route would land there too, and saying what was checked
+is what lets a human tell a genuine silent drop from an unusual mail setup.
+
 ## Safety, and what happens if the secret leaks
 
 Four independent gates, each failing closed:

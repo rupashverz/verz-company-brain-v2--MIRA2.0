@@ -152,6 +152,29 @@ add_filter(
 			'challenges.cloudflare.com/turnstile/v0/siteverify',
 		);
 
+		// LAYER 4 — an API-based sender (SendGrid, Mailgun, Postmark, Brevo,
+		// Resend, SparkPost, Mandrill) posts the message over HTTP rather than
+		// SMTP, so it never touches PHPMailer. Observed here, on its way past.
+		// Only NOTED, never intercepted: this returns $preempt untouched so the
+		// email still goes exactly where it was going.
+		$mail_apis = array(
+			'api.sendgrid.com',
+			'api.mailgun.net',
+			'api.eu.mailgun.net',
+			'api.postmarkapp.com',
+			'api.brevo.com',
+			'api.sendinblue.com',
+			'api.resend.com',
+			'api.sparkpost.com',
+			'mandrillapp.com',
+		);
+		foreach ( $mail_apis as $host ) {
+			if ( false !== stripos( (string) $url, $host ) ) {
+				verz_health_observe( 'email_api', array( 'transport' => $host ) );
+				return $preempt;
+			}
+		}
+
 		$matched = false;
 		foreach ( $verify_endpoints as $needle ) {
 			if ( false !== stripos( (string) $url, $needle ) ) {
@@ -235,19 +258,54 @@ function verz_health_record( array $patch ) {
 	set_transient( $key, array_merge( $existing, $patch ), 15 * MINUTE_IN_SECONDS );
 }
 
+/**
+ * Note that a send was observed, and by WHICH layer.
+ *
+ * WHY MORE THAN ONE LAYER. wp_mail() is a PLUGGABLE function: an email plugin
+ * may redeclare it entirely rather than let core run. SMTP plugins that
+ * reconfigure PHPMailer (WP Mail SMTP in SMTP mode, Post SMTP, FluentSMTP,
+ * a hand-rolled phpmailer_init) leave core's wp_mail intact and are seen
+ * perfectly. API-based senders (SendGrid, Mailgun, Postmark, Brevo) often
+ * REPLACE wp_mail and post to an HTTP API instead, and a replacement is under
+ * no obligation to fire core's wp_mail_succeeded / wp_mail_failed.
+ *
+ * A single observation point would therefore report a perfectly healthy form
+ * as "never attempted to send an email" on those sites — a FALSE ALARM, which
+ * is the most expensive kind of wrong here. So the send is watched at four
+ * independent layers and the result records which ones fired.
+ */
+function verz_health_observe( $layer, array $patch = array() ) {
+	$token = verz_health_run_token();
+	if ( ! $token || ! verz_health_is_monitor() ) {
+		return;
+	}
+	$key      = 'verz_health_run_' . $token;
+	$existing = get_transient( $key );
+	if ( ! is_array( $existing ) ) {
+		$existing = array();
+	}
+	$seen = isset( $existing['observed_by'] ) && is_array( $existing['observed_by'] ) ? $existing['observed_by'] : array();
+	if ( ! in_array( $layer, $seen, true ) ) {
+		$seen[] = $layer;
+	}
+	$patch['observed_by']    = $seen;
+	$patch['mail_attempted'] = true;
+	set_transient( $key, array_merge( $existing, $patch ), 15 * MINUTE_IN_SECONDS );
+}
+
 add_filter(
 	'wp_mail',
 	function ( $atts ) {
 		if ( verz_health_is_monitor() ) {
 			$to = isset( $atts['to'] ) ? $atts['to'] : '';
-			verz_health_record(
+			verz_health_observe(
+				'wp_mail',
 				array(
-					'mail_attempted' => true,
 					// Named so a pass can say WHERE the enquiry was sent — the
 					// most common silent failure is a form quietly delivering
 					// to an address nobody reads any more.
-					'to'             => is_array( $to ) ? implode( ', ', $to ) : (string) $to,
-					'subject'        => isset( $atts['subject'] ) ? (string) $atts['subject'] : '',
+					'to'      => is_array( $to ) ? implode( ', ', $to ) : (string) $to,
+					'subject' => isset( $atts['subject'] ) ? (string) $atts['subject'] : '',
 				)
 			);
 		}
@@ -275,6 +333,60 @@ add_action(
 	}
 );
 
+/**
+ * LAYER 2 — PHPMailer itself.
+ *
+ * Fires whenever WordPress configures a PHPMailer instance, which is exactly
+ * what every SMTP plugin does: they leave wp_mail() alone and reconfigure the
+ * mailer underneath it. So an SMTP site is seen here even if something has
+ * replaced wp_mail and skipped the filter above.
+ */
+add_action(
+	'phpmailer_init',
+	function ( $phpmailer ) {
+		if ( ! verz_health_is_monitor() ) {
+			return;
+		}
+		$to = '';
+		if ( is_object( $phpmailer ) && method_exists( $phpmailer, 'getToAddresses' ) ) {
+			$addresses = $phpmailer->getToAddresses();
+			if ( is_array( $addresses ) ) {
+				$to = implode( ', ', array_map( function ( $a ) { return isset( $a[0] ) ? $a[0] : ''; }, $addresses ) );
+			}
+		}
+		verz_health_observe( 'phpmailer', $to ? array( 'to' => $to ) : array() );
+	},
+	9999
+);
+
+/**
+ * LAYER 3 — the form plugins' own "this was processed" actions.
+ *
+ * Independent of HOW the mail is transported, so this holds even for a plugin
+ * posting to an email API with no PHPMailer involved at all. Each of these is
+ * a documented public action; if one is ever renamed the layer simply stops
+ * reporting rather than breaking anything, and the others still cover it.
+ */
+add_action( 'wpcf7_mail_sent', function () {
+	verz_health_observe( 'contact_form_7' );
+} );
+
+add_action( 'wpforms_process_complete', function () {
+	verz_health_observe( 'wpforms' );
+}, 10, 4 );
+
+add_action( 'gform_after_submission', function () {
+	verz_health_observe( 'gravity_forms' );
+}, 10, 2 );
+
+add_action( 'ninja_forms_after_submission', function () {
+	verz_health_observe( 'ninja_forms' );
+} );
+
+add_action( 'elementor_pro/forms/new_record', function () {
+	verz_health_observe( 'elementor' );
+}, 10, 2 );
+
 // ---------------------------------------------------------------------------
 // Secret-gated endpoints. A wrong secret gets a 404 — the same answer a URL
 // that does not exist gets — so this reveals nothing to an unauthenticated
@@ -300,6 +412,10 @@ add_action(
 						// no longer a per-plugin question. Reported so the
 						// console can stop warning about Gravity/Elementor.
 						'universal' => true,
+						// Named so the console can say WHAT was watched when a
+						// send is not observed, rather than asserting a failure
+						// it cannot fully justify.
+						'observes'  => array( 'wp_mail', 'phpmailer', 'form_plugin_actions', 'email_api' ),
 						'ip_locked' => defined( 'VERZ_HEALTH_ALLOWED_IPS' ) && (bool) VERZ_HEALTH_ALLOWED_IPS,
 						'forms'     => array(
 							'contact_form_7' => defined( 'WPCF7_VERSION' ),

@@ -1548,6 +1548,52 @@ failures and the no-secret path; build and 76/76 guard checks clean. Sites
 running the older v1 plugin are detected and told to update rather than
 inheriting v2's assurances.
 
+### 2.12.25 SMTP, and the false alarm it would have caused — ✅ 2026-08-19
+
+Rupash, on the mail-outcome check: *"Some websites using SMTP so it will also
+work right?"* Worth checking rather than answering from memory, and checking
+found a real defect.
+
+**`wp_mail()` IS A PLUGGABLE FUNCTION**, which splits real sites into two
+groups that behave very differently. An **SMTP plugin** (WP Mail SMTP in SMTP
+mode, Post SMTP, FluentSMTP, a hand-rolled `phpmailer_init`) leaves
+`wp_mail()` intact and reconfigures PHPMailer underneath it — seen perfectly by
+the original hook. An **API sender** (SendGrid, Mailgun, Postmark, Brevo)
+frequently **replaces** `wp_mail()` outright and posts to an HTTP API with no
+PHPMailer involved, and a replacement is under no obligation to fire core's
+`wp_mail_succeeded` / `wp_mail_failed`.
+
+**So the single-layer version would have reported a perfectly healthy form on
+a SendGrid site as "never attempted to send an email".** A false alarm on a
+working form is the most expensive kind of wrong available here: it is the
+failure mode that trains people to stop reading the list, which is exactly
+what the 520-finding sweep did before the watchlist replaced it.
+
+Four independent observation layers now, and the result records which ones
+fired: the `wp_mail` filter; `phpmailer_init` (every SMTP plugin, even behind a
+replaced `wp_mail`); the form plugin's own action (`wpcf7_mail_sent`,
+`wpforms_process_complete`, `gform_after_submission`,
+`ninja_forms_after_submission`, `elementor_pro/forms/new_record` — all
+documented, all transport-independent); and outbound calls to known email APIs,
+**observed on the way past and never intercepted**, so the message still goes
+exactly where it was going.
+
+A pass now names its evidence — *"site plugin (wp_mail, phpmailer)"*, or
+*"sent the enquiry to info@client.com via api.sendgrid.com"* — rather than
+being a bare tick.
+
+**And the negative verdict was softened without being weakened.** "Never
+attempted to send an email" became "no email send was observed on any monitored
+path (wp_mail, PHPMailer/SMTP, the form plugin's own hooks, or a known email
+API)". The finding is just as actionable, and a site sending by some fifth
+route now reads as *"here is what was checked"* rather than an assertion the
+check cannot fully justify. Same discipline as `null` meaning NOT CHECKED
+everywhere else in this file: an unproven thing must never render as a proven
+one, in either direction.
+
+6 further assertions covering an SMTP site, an API sender that replaced
+`wp_mail`, and a genuine silent drop; build clean.
+
 ### 2.12.9 What to build, in order — 🔨 *statuses corrected 2026-08-18*
 
 Ordered by what breaks or stays invisible without it, not by how it looks.

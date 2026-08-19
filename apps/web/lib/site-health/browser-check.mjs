@@ -51,7 +51,11 @@ async function confirmViaPlugin(pageUrl, secret, runToken) {
     const json = await res.json().catch(() => null);
     const r = json && json.result;
     if (!r) {
-      return { accepted: false, detail: 'the site accepted the submission but never attempted to send an email' };
+      return {
+        accepted: false,
+        detail:
+          "the site accepted the submission, but no email send was observed on any monitored path (wp_mail, PHPMailer/SMTP, the form plugin's own hooks, or a known email API)",
+      };
     }
     if (r.mail_ok === false) {
       return { accepted: false, detail: `the site tried to send the email and failed: ${r.mail_error || 'no reason given'}` };
