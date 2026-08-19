@@ -72,8 +72,12 @@ if ( ! defined( 'ABSPATH' ) ) {
 
 const VERZ_HEALTH_HEADER       = 'HTTP_X_VERZ_HEALTH_CHECK';
 const VERZ_HEALTH_RUN_HEADER   = 'HTTP_X_VERZ_HEALTH_RUN';
-const VERZ_HEALTH_MAX_PER_HOUR = 12;
-const VERZ_HEALTH_VERSION      = '2.0.0';
+// Counts CAPTCHA EXEMPTIONS PER HOUR, not requests. See verz_health_rate_ok().
+// 12 was far too low once it was counting every request: one form check costs
+// a page load, a submission and a result read, so a three-form site exhausted
+// the budget mid-run and the checker reported healthy forms as failing.
+const VERZ_HEALTH_MAX_PER_HOUR = 60;
+const VERZ_HEALTH_VERSION      = '2.1.0';
 
 /**
  * Is THIS request Verz's monitor?
@@ -109,17 +113,41 @@ function verz_health_is_monitor() {
 		}
 	}
 
-	// What a leaked secret runs into: a dozen messages an hour, not an open
-	// relay into the client's inbox.
+	// NO RATE COUNTING HERE. This function answers "is this our monitor", and
+	// it is asked by every hook on every request — the status endpoint, the
+	// result lookup, the page load, wp_mail, phpmailer. Charging each of those
+	// against an hourly budget meant a routine check exhausted it and the
+	// plugin then stopped recognising its own monitor mid-run, which surfaced
+	// as "no email send was observed" against forms that were working
+	// perfectly. A false alarm on a healthy form is the most expensive kind of
+	// wrong this system can produce.
+	//
+	// The budget now sits on the thing actually worth limiting — see
+	// verz_health_rate_ok().
+	$decided = true;
+	return $decided;
+}
+
+/**
+ * May we spend one CAPTCHA exemption?
+ *
+ * THIS is what a leaked secret would abuse: submitting forms past the human
+ * check. Reading a status endpoint or a result row is not abuse and no longer
+ * costs anything, so ordinary monitoring cannot starve itself.
+ *
+ * Refusing here declines the exemption and nothing else — the request still
+ * runs, the CAPTCHA is simply verified normally, and the submission fails the
+ * way any bot's would. That is the correct behaviour for "over budget": the
+ * door closes, it does not jam open or pretend to be missing.
+ */
+function verz_health_rate_ok() {
 	$bucket = 'verz_health_rl_' . gmdate( 'YmdH' );
 	$used   = (int) get_transient( $bucket );
 	if ( $used >= VERZ_HEALTH_MAX_PER_HOUR ) {
-		return $decided;
+		return false;
 	}
 	set_transient( $bucket, $used + 1, 2 * HOUR_IN_SECONDS );
-
-	$decided = true;
-	return $decided;
+	return true;
 }
 
 /**
@@ -183,6 +211,12 @@ add_filter(
 			}
 		}
 		if ( ! $matched ) {
+			return $preempt;
+		}
+
+		// The budget is spent HERE, at the only point that matters, and only
+		// once a real verification call has been matched.
+		if ( ! verz_health_rate_ok() ) {
 			return $preempt;
 		}
 
@@ -417,6 +451,8 @@ add_action(
 						// it cannot fully justify.
 						'observes'  => array( 'wp_mail', 'phpmailer', 'form_plugin_actions', 'email_api' ),
 						'ip_locked' => defined( 'VERZ_HEALTH_ALLOWED_IPS' ) && (bool) VERZ_HEALTH_ALLOWED_IPS,
+						'exemptions_per_hour' => VERZ_HEALTH_MAX_PER_HOUR,
+						'exemptions_used'     => (int) get_transient( 'verz_health_rl_' . gmdate( 'YmdH' ) ),
 						'forms'     => array(
 							'contact_form_7' => defined( 'WPCF7_VERSION' ),
 							'wpforms'        => defined( 'WPFORMS_VERSION' ),

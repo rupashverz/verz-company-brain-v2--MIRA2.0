@@ -110,7 +110,15 @@ function testFileBuffer(kind) {
  */
 export async function submitFormInBrowser(url, opts) {
   const email = opts && opts.email;
-  const message = (opts && opts.message) || 'Automated health check from Verz. Please ignore this message.';
+  // Same reasoning as the POST path: two forms on one site must not
+  // produce byte-identical messages, or a mail client threads them and two
+  // successful sends look like one.
+  const message =
+    ((opts && opts.message) || 'Automated health check from Verz. Please ignore this message.') +
+    `
+
+Form: ${url}
+Check ref: browser · ${new Date().toISOString().slice(0,16).replace('T',' ')} UTC`;
   const personName = (opts && opts.name) || 'Verz Health Check';
   const secret = (opts && opts.secret) || null;
   const wpRoot = (opts && opts.wpRoot) || null;

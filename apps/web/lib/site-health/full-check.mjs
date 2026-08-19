@@ -530,7 +530,6 @@ async function confirmMailOutcome(pageUrl, secret, runToken, responseHeaders, wp
  */
 export async function submitForm(url, opts) {
   const email = opts && opts.email;
-  const message = (opts && opts.message) || 'Automated health check from Verz. Please ignore this message.';
   const name = (opts && opts.name) || 'Verz Health Check';
   const secret = (opts && opts.secret) || null;
   // The WordPress install root for this site, so REST calls land under a
@@ -549,6 +548,20 @@ export async function submitForm(url, opts) {
   // and the checker can read exactly that back rather than the last thing that
   // happened to touch the mailer.
   const runToken = secret ? randomUUID().replace(/-/g, '') : null;
+
+  // EVERY TEST MESSAGE IDENTIFIES ITS OWN FORM, and that is not decoration.
+  // Two forms on one site produced byte-identical messages seconds apart —
+  // same name, same address, same words — so a mail client threaded them, or
+  // suppressed the duplicate outright, and two successful sends looked like
+  // one. Which in turn read as "only one form is being tested" when both were.
+  //
+  // The reference is also what makes an arrived message traceable back to the
+  // check that sent it, and to the run row that recorded the outcome.
+  const ref = (runToken || randomUUID().replace(/-/g, '')).slice(0, 8);
+  const stamp = new Date().toISOString().slice(0, 16).replace('T', ' ') + ' UTC';
+  const message =
+    ((opts && opts.message) || 'Automated health check from Verz. Please ignore this message.') +
+    `\n\nForm: ${url}\nCheck ref: ${ref} · ${stamp}`;
   if (secret) {
     headers['x-verz-health-check'] = secret;
     headers['x-verz-health-run'] = runToken;
@@ -618,14 +631,24 @@ export async function submitForm(url, opts) {
       // Even here the site's own account of what it sent is better evidence
       // than CF7's status word, because it names the recipient.
       const confirmed = await confirmMailOutcome(pageUrl, secret, runToken, res.headers, wpRoot);
+      // CF7'S OWN REASON IS THE ACTIONABLE ONE AND MUST SURVIVE. When the site
+      // plugin reports no send AND CF7 has said why — a rejected field, a
+      // spam verdict, an unticked consent box — reporting only "no email send
+      // was observed" describes the symptom and hides the cause. That cost two
+      // wrong diagnoses before it was noticed, so both are now carried and
+      // CF7's wording leads.
+      const cf7Reason = json && json.message ? `${json.message}${(json.invalid_fields || []).length ? ' (' + json.invalid_fields.map((f) => f.field).join(', ') + ')' : ''}` : null;
+      const detail =
+        confirmed && !confirmed.accepted && status && status !== 'mail_sent' && cf7Reason
+          ? `the form refused it — ${status}: ${cf7Reason}`
+          : confirmed
+            ? confirmed.detail
+            : cf7Reason || 'HTTP ' + res.status;
       return {
         attempted: true,
         accepted: confirmed ? confirmed.accepted : status === 'mail_sent',
         status,
-        // The plugin says WHY in plain words, and that is worth keeping: it
-        // separates "your mail server refused it" from "the consent box was
-        // not ticked".
-        detail: confirmed ? confirmed.detail : (json && json.message) || ('HTTP ' + res.status),
+        detail,
         recipient: confirmed && confirmed.recipient ? confirmed.recipient : null,
         endpoint: 'contact-form-7',
         confident: true,
