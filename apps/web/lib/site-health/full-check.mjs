@@ -94,6 +94,40 @@ export function urlOf(siteKey) {
   return "https://" + String(siteKey).replace(/^https?:\/\//i, "");
 }
 
+/**
+ * Would anyone expect this site to receive email at its own domain?
+ *
+ * A missing MX on a client's real domain means their enquiries are bouncing —
+ * worth waking somebody for. A missing MX on `wp.verzinc.com/live_beacons` is
+ * simply what a staging host looks like, and reporting it nightly is how a
+ * findings list becomes noise nobody opens.
+ *
+ * DELIBERATELY A SHORT LIST RATHER THAN A PUBLIC SUFFIX LIST. Getting this
+ * exactly right needs the PSL and a dependency to keep it current; getting it
+ * usefully right needs to know that `carecorner.org.sg` is an apex and
+ * `wp.verzinc.com` is not. The multi-part suffixes below cover the endings
+ * Verz's clients actually use. An unrecognised shape is treated as an apex —
+ * failing toward reporting, because a missed real outage costs more than one
+ * checkable false alarm.
+ */
+const MULTI_PART_SUFFIXES = [
+  "com.sg", "org.sg", "net.sg", "edu.sg", "gov.sg", "per.sg",
+  "com.au", "net.au", "org.au",
+  "co.uk", "org.uk", "me.uk",
+  "com.my", "com.hk", "com.cn", "co.jp", "co.id", "co.th", "com.ph", "com.tw",
+];
+
+export function expectsMail(siteKey) {
+  // A subdirectory install is never itself a mail domain.
+  if (!siteKey || String(siteKey).includes("/")) return false;
+  const host = hostOf(siteKey);
+  if (!host) return false;
+  const labels = host.split(".");
+  const suffix2 = labels.slice(-2).join(".");
+  const expected = MULTI_PART_SUFFIXES.includes(suffix2) ? 3 : 2;
+  return labels.length <= expected;
+}
+
 /** Strip a URL down to a hostname, the same shape canonical_domain() produces. */
 export function hostOf(raw) {
   if (!raw) return null;
@@ -849,10 +883,23 @@ export async function fullCheck(domain, { forms = [], submit = null } = {}) {
   // ONE verdict for the list, chosen most-serious-first, with the detail in
   // the columns above. A domain that does not resolve is not "certificate
   // expiring" even if it is also that.
-  if (!result.ns_ok) result.finding = "no_ns";
-  else if (!result.reachable) result.finding = "down_but_active";
+  //
+  // NS IS NOT RE-TESTED HERE, AND THAT IS THE FIX FOR A FALSE ALARM ON EVERY
+  // SUBDOMAIN. NS records are delegated at the zone apex, so `verzinc.com`
+  // has them and `wp.verzinc.com` does not — the lookup returns nothing for
+  // a perfectly healthy subdomain. Reaching this line at all means the A
+  // record resolved (the no-NS-and-no-A case returned long ago), and a
+  // domain cannot resolve without working delegation. So a failed NS lookup
+  // here says something about our query, never about the site. It stays
+  // recorded in `ns_ok` for anyone reading the detail; it is no longer a
+  // verdict.
+  if (!result.reachable) result.finding = "down_but_active";
   else if (result.cert_days_remaining != null && result.cert_days_remaining < 0) result.finding = "cert_expired";
-  else if (result.mx_ok === false) result.finding = "no_mx";
+  // MX ONLY COUNTS WHERE MAIL IS EXPECTED. A hosting subdomain and a
+  // subdirectory install are not mail domains, and flagging them produces the
+  // nightly false alarm that teaches people to stop reading the list — the
+  // exact failure the 520-finding sweep died of.
+  else if (result.mx_ok === false && expectsMail(siteKey)) result.finding = "no_mx";
   else if (result.forms_ok === false) result.finding = "form_broken";
   else if (result.cert_days_remaining != null && result.cert_days_remaining <= 21) result.finding = "cert_expiring";
   else result.finding = "ok";

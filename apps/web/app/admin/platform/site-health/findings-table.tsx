@@ -11,10 +11,29 @@ import { useConfirm } from "@/components/ui/confirm";
 import { when, whenDate } from "@/lib/ui";
 import { Acknowledge } from "./acknowledge";
 
+/**
+ * EVERY FINDING THE CHECKER CAN PRODUCE, and it must stay that way.
+ *
+ * This map held only the four verdicts of the OLD whole-database sweep, while
+ * the watchlist checker emits `no_ns`, `no_mx`, `form_broken` and
+ * `cert_expiring` as well. The fallback then rendered every unrecognised
+ * finding as "certificate expiring" — so a site with a broken contact form or
+ * missing mail records was reported, in confident wording, as an SSL problem.
+ * A list that names the wrong fault is worse than one that says nothing,
+ * because somebody acts on it.
+ *
+ * If you add a finding to full-check.mjs, add it here.
+ */
 export const LABELS: Record<string, { text: string; tone: "danger" | "warning" }> = {
-  no_dns_but_active: { text: "domain does not resolve", tone: "danger" },
+  // Current checker
+  no_ns: { text: "domain does not resolve", tone: "danger" },
   down_but_active: { text: "no response (may be blocking us)", tone: "warning" },
   cert_expired: { text: "certificate expired", tone: "danger" },
+  cert_expiring: { text: "certificate expiring", tone: "warning" },
+  no_mx: { text: "no mail records", tone: "danger" },
+  form_broken: { text: "contact form failing", tone: "danger" },
+  // Kept so rows from the old sweep still read correctly
+  no_dns_but_active: { text: "domain does not resolve", tone: "danger" },
   live_but_expired: { text: "live, recorded expired", tone: "warning" },
 };
 
@@ -171,7 +190,12 @@ export function FindingsTable({ findings }: { findings: Finding[] }) {
           </THead>
           <TBody>
             {findings.map((s) => {
-              const label = LABELS[s.finding] ?? { text: "certificate expiring", tone: "warning" as const };
+              // An unknown finding shows ITS OWN NAME rather than borrowing a
+              // plausible one. Ugly beats wrong: "form_broken" reads as
+              // something nobody has labelled yet, where "certificate
+              // expiring" reads as a fact and sends somebody to the wrong
+              // place entirely.
+              const label = LABELS[s.finding] ?? { text: s.finding, tone: "warning" as const };
               const isSelected = selected.has(s.domain);
               return (
                 <TR key={s.domain} selected={isSelected}>
