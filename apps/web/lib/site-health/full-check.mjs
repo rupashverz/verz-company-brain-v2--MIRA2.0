@@ -526,7 +526,7 @@ async function confirmMailOutcome(pageUrl, secret, runToken, responseHeaders, wp
  * reCAPTCHA on it" every night, forever.
  *
  * @param {string} url
- * @param {{ email?: string, message?: string, name?: string, secret?: string | null }} opts
+ * @param {{ email?: string, message?: string, name?: string, secret?: string | null, wpRoot?: string | null, formLabel?: string | null }} opts
  */
 export async function submitForm(url, opts) {
   const email = opts && opts.email;
@@ -555,13 +555,19 @@ export async function submitForm(url, opts) {
   // suppressed the duplicate outright, and two successful sends looked like
   // one. Which in turn read as "only one form is being tested" when both were.
   //
-  // The reference is also what makes an arrived message traceable back to the
-  // check that sent it, and to the run row that recorded the outcome.
+  // NO URL IN THE BODY, and that is the second lesson. The first version put
+  // the form's address in the message and a real client form rejected it:
+  // "Please enter your message in English only" — a content rule that a link
+  // fails. Contact forms are the most filtered input on the internet, and
+  // anything resembling a link is what those filters exist to catch. The
+  // label and a short reference make a message unique without tripping any of
+  // them, and the reference is still what ties an arrived email back to the
+  // run row that recorded it.
   const ref = (runToken || randomUUID().replace(/-/g, '')).slice(0, 8);
-  const stamp = new Date().toISOString().slice(0, 16).replace('T', ' ') + ' UTC';
+  const label = opts && opts.formLabel ? ` (${opts.formLabel})` : '';
   const message =
     ((opts && opts.message) || 'Automated health check from Verz. Please ignore this message.') +
-    `\n\nForm: ${url}\nCheck ref: ${ref} · ${stamp}`;
+    `\n\nCheck ref: ${ref}${label}`;
   if (secret) {
     headers['x-verz-health-check'] = secret;
     headers['x-verz-health-run'] = runToken;
@@ -875,6 +881,9 @@ export async function fullCheck(domain, { forms = [], submit = null } = {}) {
           // The install root for THIS site, so a subdirectory WordPress is
           // asked about the submission at its own wp-json, not the origin's.
           wpRoot: urlOf(siteKey),
+          // Named so two forms on one site produce distinguishable messages
+          // without a URL in the body.
+          formLabel: (typeof f === "object" && f && f.label) || null,
         };
         entry.method = method;
         if (method === "browser") {

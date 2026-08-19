@@ -24,7 +24,7 @@ import { readFileSync } from "node:fs";
 import { createClient } from "@supabase/supabase-js";
 import { fullCheck } from "../lib/site-health/full-check.mjs";
 import { recordRun } from "./record-run.mjs";
-import { recordRunHistory } from "../lib/site-health/record-run.mjs";
+import { recordRunHistory, recordFormRuns } from "../lib/site-health/record-run.mjs";
 
 const args = process.argv.slice(2);
 const ONLY = args.includes("--domain") ? args[args.indexOf("--domain") + 1] : null;
@@ -220,6 +220,7 @@ async function main() {
   let historyWritten = 0;
   for (const r of results) {
     if (await recordRunHistory(supabase, r, "watchlist")) historyWritten++;
+    await recordFormRuns(supabase, r, "watchlist");
   }
   if (historyWritten < results.length) {
     console.error(`  (${results.length - historyWritten} history rows could not be written)`);

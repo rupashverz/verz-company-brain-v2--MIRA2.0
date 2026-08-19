@@ -7,6 +7,7 @@ import { Badge } from "@/components/ui/badge";
 import { TableWrap, Table, THead, TBody, TR, TH, TD } from "@/components/ui/table";
 import { when, whenDate } from "@/lib/ui";
 import { LABELS } from "../findings-table";
+import { FormsPanel, type FormRun, type ConfiguredForm } from "../forms-panel";
 
 export const dynamic = "force-dynamic";
 
@@ -45,7 +46,7 @@ export default async function SiteDetailPage({
 
   const supabase = supabaseService();
 
-  const [{ data: watched }, { data: latest }, { data: runs, count }] = await Promise.all([
+  const [{ data: watched }, { data: latest }, { data: runs, count }, { data: formRuns }] = await Promise.all([
     supabase.from("site_watchlist").select("domain, label, active, forms, created_at, clients(name)").eq("domain", site).maybeSingle(),
     supabase.from("site_checks").select("*").eq("domain", site).maybeSingle(),
     supabase
@@ -54,7 +55,24 @@ export default async function SiteDetailPage({
       .eq("domain", site)
       .order("checked_at", { ascending: false })
       .limit(100),
+    // Per-form history (0085), grouped below. Capped generously: this is a
+    // handful of forms across a few weeks, not a table scan.
+    supabase
+      .from("form_check_runs")
+      .select("*")
+      .eq("domain", site)
+      .order("checked_at", { ascending: false })
+      .limit(300),
   ]);
+
+  // Grouped by form URL, which is what identifies a form to a person — and
+  // survives the list being reordered or a form being re-pasted, which an
+  // array index or a generated id would not.
+  const runsByForm: Record<string, FormRun[]> = {};
+  for (const r of (formRuns ?? []) as FormRun[]) {
+    (runsByForm[r.form_url] ||= []).push(r);
+  }
+  const configuredForms = (Array.isArray(watched?.forms) ? watched.forms : []) as ConfiguredForm[];
 
   const client = watched?.clients as { name?: string } | { name?: string }[] | null;
   const clientName = Array.isArray(client) ? client[0]?.name ?? null : client?.name ?? null;
@@ -133,6 +151,10 @@ export default async function SiteDetailPage({
           </div>
         </Panel>
       )}
+
+      {/* Forms first: they are what somebody came here to retest. The
+          whole-site history below is context for them. */}
+      <FormsPanel domain={site} forms={configuredForms} runsByForm={runsByForm} />
 
       <Panel
         title="Check history"

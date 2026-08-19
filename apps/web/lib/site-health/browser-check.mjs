@@ -110,15 +110,12 @@ function testFileBuffer(kind) {
  */
 export async function submitFormInBrowser(url, opts) {
   const email = opts && opts.email;
-  // Same reasoning as the POST path: two forms on one site must not
-  // produce byte-identical messages, or a mail client threads them and two
-  // successful sends look like one.
+  // Same reasoning as the POST path, including NO URL in the body: a link is
+  // exactly what a contact form's content filters exist to reject, and one
+  // real client form refused a message for containing one.
   const message =
     ((opts && opts.message) || 'Automated health check from Verz. Please ignore this message.') +
-    `
-
-Form: ${url}
-Check ref: browser · ${new Date().toISOString().slice(0,16).replace('T',' ')} UTC`;
+    `\n\nCheck ref: browser-${Math.random().toString(36).slice(2, 8)}`;
   const personName = (opts && opts.name) || 'Verz Health Check';
   const secret = (opts && opts.secret) || null;
   const wpRoot = (opts && opts.wpRoot) || null;

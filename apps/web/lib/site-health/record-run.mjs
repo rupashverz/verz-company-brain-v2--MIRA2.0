@@ -67,6 +67,55 @@ export async function recordRunHistory(supabase, result, scope) {
   }
 }
 
+/**
+ * One row per FORM, from a check result. Never throws, same as above.
+ *
+ * Flattened out of `form_results` rather than left in the blob, because "has
+ * this form been failing, and since when" is the question people actually ask
+ * and a jsonb array cannot be indexed or counted for it.
+ *
+ * @param {object} supabase
+ * @param {object} result a fullCheck() result
+ * @param {string} scope 'watchlist' | 'manual' | 'form'
+ */
+export async function recordFormRuns(supabase, result, scope) {
+  const forms = Array.isArray(result.form_results) ? result.form_results : [];
+  if (!forms.length) return 0;
+
+  const rows = forms.map((f) => ({
+    domain: result.domain,
+    form_url: f.url,
+    form_label: f.label ?? null,
+    checked_at: result.checked_at,
+    checked_scope: scope,
+    loaded: f.loaded ?? null,
+    has_form: f.hasForm ?? null,
+    error: f.error ?? null,
+    // NULL, not false, when nothing was submitted: "not attempted" and
+    // "refused" are different answers and must not render the same.
+    submit_attempted: f.submission ? Boolean(f.submission.attempted) : null,
+    submit_accepted: f.submission && f.submission.attempted ? Boolean(f.submission.accepted) : null,
+    submit_detail: f.submission ? f.submission.detail ?? f.submission.reason ?? null : null,
+    confident: f.submission ? f.submission.confident ?? null : null,
+    recipient: f.submission ? f.submission.recipient ?? null : null,
+    via: f.submission ? f.submission.via ?? f.submission.blockedBy ?? null : null,
+    confirmed_by: f.submission ? f.submission.confirmedBy ?? null : null,
+    method: f.method ?? null,
+  }));
+
+  try {
+    const { error } = await supabase.from("form_check_runs").insert(rows);
+    if (error) {
+      console.error(`[site-health] form history not written for ${result.domain}: ${error.message}`);
+      return 0;
+    }
+    return rows.length;
+  } catch (err) {
+    console.error(`[site-health] form history not written for ${result.domain}: ${err?.message ?? err}`);
+    return 0;
+  }
+}
+
 /** The latest-result row, shaped for site_checks. */
 export function latestRow(result, scope, extra = {}) {
   return {
