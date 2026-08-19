@@ -81,7 +81,22 @@ export default async function AdminOverview() {
     // `.length`, which is correct at today's 564 and silently becomes "2000"
     // later — the same family as the 1000-row `.select()` cap that has cost
     // this project real data twice (§2.10.3.2).
-    supabase.from("site_checks").select("*", { count: "exact", head: true }).neq("verdict", "up"),
+    //
+    // `verdict` WAS THAT ORIGINAL QUERY'S COLUMN, AND IT IS DEAD. It was only
+    // ever written by the old 2,179-domain sweep (check-live-vs-records.mjs),
+    // whose rows migration 0069 deleted when site health moved to the
+    // watchlist (2026-08-18). The new checker (check-watchlist.mjs) never
+    // sets `verdict` at all, so this read `0` regardless of real findings —
+    // confirmed live: it stayed 0 even with a genuine unacknowledged finding
+    // on record. Real per-site results live in `finding` ('ok' or a reason
+    // like `no_mx`/`cert_expired`/`form_broken`), which both the nightly
+    // watchlist run and a manual check-now write.
+    supabase
+      .from("site_checks")
+      .select("*", { count: "exact", head: true })
+      .not("finding", "is", null)
+      .neq("finding", "ok")
+      .is("acknowledged_at", null),
     // `status`, not `active` — the first version of this asked for a column
     // that does not exist, and PostgREST answered with nothing rather than an
     // error. The card would have reported zero unpriced models forever while

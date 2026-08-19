@@ -52,7 +52,15 @@ const [
     .gte("created_at", since7),
   supabase.from("connections").select("name, schedule, last_run_at, last_run_status"),
   supabase.from("models").select("key, status, input_cost_per_mtok"),
-  supabase.from("site_checks").select("*", { count: "exact", head: true }).neq("verdict", "up"),
+  // `verdict` is dead — only the old, deleted full-sweep ever wrote it. Real
+  // findings from the current watchlist checker live in `finding`. Kept in
+  // step with the identical query in app/admin/page.tsx (see its comment).
+  supabase
+    .from("site_checks")
+    .select("*", { count: "exact", head: true })
+    .not("finding", "is", null)
+    .neq("finding", "ok")
+    .is("acknowledged_at", null),
   supabase.from("assistant_chats").select("chat_id", { count: "exact", head: true }).neq("status", "approved"),
   supabase.from("knowledge_documents").select("id, updated_at").is("deleted_at", null),
 ]);
