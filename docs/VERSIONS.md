@@ -6,6 +6,93 @@ which files.
 
 ---
 
+## Version 3.0 — taken 2026-08-19, before the next architecture work
+
+The baseline after site health became a working system running against real
+client sites, and before the next round of architecture changes begins.
+
+| | |
+|---|---|
+| **Code tag** | `v3.0.0`, on `main` |
+| **Code commit** | `ee644fa142a3cfe3619ffc188e62b2d5d151b221` |
+| **Schema baseline** | migration `0085_form_check_runs.sql` — the last one applied at the time of the tag |
+| **Database tag** | `v3.0.0-db`, on the `backups` branch |
+| **Database commit** | `dee43e20ecd254a246f38b36c614c2ff29e21379` |
+| **Database snapshot** | 56,033 rows across 51 tables, taken 2026-08-19T09:45:14Z |
+| **Snapshot location** | the `v3.0.0/` folder inside that commit — a dedicated copy, separate from `current/`, which the nightly backup overwrites every day |
+
+The manifest (`v3.0.0/manifest.json`) records `git_tag: "v3.0.0"` and
+`git_commit: "ee644fa…"`, read from the code repo at backup time rather than
+typed in, so the two cannot silently drift apart. Verified after taking it:
+they match.
+
+### What v3.0 contains that v2.0 did not
+
+- **Atomic write+audit for every admin mutation** (0076–0079), and the
+  `audit_logs.entity_id` fix — that column was `uuid` and had been fed
+  non-uuid keys since the project began, so nine tables had recorded *nothing*
+  while appearing to have an audit trail.
+- **RLS on seven tables that were publicly readable** (0080), including
+  `assistant_prompt_versions` and `tool_calls`.
+- **Site health rebuilt into a working system**: CAPTCHA-exempt form
+  submission on sites Verz controls, per-site monitoring keys (0081–0082),
+  subdirectory installs treated as their own sites, and per-site and per-form
+  history (0084–0085).
+- **Console**: column visibility, saved views, DD-MM-YYYY dates and Singapore
+  times throughout.
+
+### ⚠️ One thing this snapshot deliberately does NOT contain
+
+`site_monitor_keys` is **excluded by design** (see `NEVER_BACKED_UP` in
+`apps/web/scripts/backup-database.mjs`). It holds the per-site keys that let
+the health monitor past a client site's CAPTCHA, and this branch is committed
+to git — a secret written here would be in history permanently, on every
+clone, and could not be removed by deleting the row later.
+
+They are **regenerable**, which is what makes the exclusion safe rather than a
+gap. After restoring data from this snapshot:
+
+1. Open **Platform → Site health**, and for each watched site press
+   **Generate key**.
+2. Paste the line it gives you into that site's `wp-config.php`, replacing the
+   old `VERZ_HEALTH_SECRET`.
+3. Press **Check this site's setup** — it reports Ready, Partly ready, or Not
+   ready with the real reason.
+
+Until that is done, protected forms report as *protected and skipped*, which
+is not counted as a failure. Nothing else breaks.
+
+### Rolling back to Version 3.0
+
+**Code only** — the usual case, when new code misbehaves and the data is fine:
+
+```bash
+git checkout main
+git revert --no-commit <bad-sha>..HEAD    # keeps history; safer than reset
+git commit -m "Revert to v3.0.0 behaviour"
+git push origin main
+```
+
+Confirm the deploy actually happened, which is not the same as the push
+succeeding:
+
+```bash
+gh api repos/rupashverz/verz-company-brain/commits/$(git rev-parse HEAD)/status --jq .state
+```
+
+**Code and database together** — the heavier case. Read the two sections below
+("Which kind of rollback do you actually need?") before running anything; a
+data restore is not reversible and the schema must be moved back first if any
+migration after `0085` has been applied.
+
+```bash
+git fetch origin backups
+git worktree add ../restore-v3 v3.0.0-db   # the snapshot, read-only
+ls ../restore-v3/v3.0.0/                   # 51 ndjson files + manifest.json
+```
+
+---
+
 ## Version 2.0 — taken 2026-08-18, before the architecture work
 
 The baseline before roadmap [§15](ROADMAP.md#15-platform-architecture--agent--channel--reasoner--model-separation--approved-by-rupash-2026-08-19)
