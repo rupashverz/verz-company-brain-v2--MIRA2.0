@@ -45,15 +45,12 @@ what the other session overwrites. Append a new numbered section rather than
 threading changes through someone else's; two sessions editing the same
 paragraph is the one conflict this arrangement still allows.
 
-Currently claimed:
-
-| Scope | Section | Branch |
-|---|---|---|
-| Admin console v2: security, IA, control surface, Tailwind/shadcn UI | §2.10 | `admin-console-v2` (worktree) |
-
-If you are the session on `main`, leave `app/admin/**`, `app/api/admin/**`,
-`middleware.ts`, `app/auth/callback/route.ts` and `next.config.js` alone, or say
-so in §2.10 first.
+**Currently claimed: nothing.** The admin-console-v2 worktree finished and was
+merged; its branch and worktree were deleted 2026-08-19, so `main` is the only
+line of work and no directory is off limits. **A stale claim is worse than no
+claim** — this table sat here after the branch was gone, telling a future
+session to avoid every admin file and to look for a worktree that no longer
+existed. Add a row when you take a scope, and delete it when you merge.
 
 **THE MERGE BACK, DONE ONCE AND WORTH COPYING (2026-08-18).** The rule above
 says the merge is explicit and never says how. A worktree session finished the
