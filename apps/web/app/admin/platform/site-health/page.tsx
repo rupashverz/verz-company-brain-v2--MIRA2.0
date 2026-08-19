@@ -75,6 +75,18 @@ export default async function SiteHealthPage({
     .order("domain");
   const watchlistMissing = Boolean(watchlistResult.error);
 
+  // Read once here so the forms editor can say what will actually happen on
+  // save, rather than a generic reminder that these two settings exist.
+  const { data: submitSettings } = await supabase
+    .from("settings")
+    .select("key, value")
+    .in("key", ["SITE_CHECK_SUBMIT_FORMS", "SITE_CHECK_TEST_EMAIL"]);
+  const settingMap = new Map((submitSettings ?? []).map((s) => [s.key as string, (s.value ?? "").trim()]));
+  const submitTesting = {
+    on: settingMap.get("SITE_CHECK_SUBMIT_FORMS") === "on",
+    email: settingMap.get("SITE_CHECK_TEST_EMAIL") || null,
+  };
+
   // The latest check for each watched site, so the list can say what happened
   // rather than only what is being watched.
   const watchedDomains = (watchlistResult.data ?? []).map((w) => w.domain as string);
@@ -111,7 +123,7 @@ export default async function SiteHealthPage({
         description="The sites we watch, checked properly: nameservers, A record, mail, certificate and forms. This is client infrastructure rather than anything wrong with the Brain, which is why it does not sit in the Overview's attention list — but MIRA volunteers it when anyone asks about one of these clients."
       />
 
-      {watchlistMissing ? <WatchlistPending /> : <Watchlist sites={watched} />}
+      {watchlistMissing ? <WatchlistPending /> : <Watchlist sites={watched} submitTesting={submitTesting} />}
 
 
       <Panel

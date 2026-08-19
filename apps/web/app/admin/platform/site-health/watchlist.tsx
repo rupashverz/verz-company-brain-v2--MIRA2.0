@@ -2,7 +2,8 @@
 
 import * as React from "react";
 import { useRouter } from "next/navigation";
-import { Plus, Play, Trash2, Globe } from "lucide-react";
+import * as DialogPrimitive from "@radix-ui/react-dialog";
+import { Plus, Play, Trash2, Globe, Pencil, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Panel, Callout } from "@/components/ui/panel";
@@ -17,7 +18,7 @@ export interface WatchedSite {
   domain: string;
   label: string | null;
   active: boolean;
-  forms: Array<{ url: string; label: string | null }> | null;
+  forms: Array<{ url: string; label: string | null; submit?: boolean }> | null;
   created_at: string;
   client_name: string | null;
   last_finding: string | null;
@@ -25,6 +26,12 @@ export interface WatchedSite {
   mx_ok: boolean | null;
   ns_ok: boolean | null;
   forms_ok: boolean | null;
+}
+
+interface FormDraftRow {
+  url: string;
+  label: string;
+  submit: boolean;
 }
 
 /**
@@ -45,13 +52,60 @@ export interface WatchedSite {
  * down" is the answer that matters and it is exactly the one a single verdict
  * cannot express.
  */
-export function Watchlist({ sites }: { sites: WatchedSite[] }) {
+export function Watchlist({
+  sites,
+  submitTesting,
+}: {
+  sites: WatchedSite[];
+  /** Whether SITE_CHECK_SUBMIT_FORMS is on and a test email is set — read once
+   * on the server so the editor can say the truth instead of a generic
+   * reminder. `email` is shown, never used client-side. */
+  submitTesting: { on: boolean; email: string | null };
+}) {
   const router = useRouter();
   const toast = useToast();
   const confirmAction = useConfirm();
   const [url, setUrl] = React.useState("");
   const [busy, setBusy] = React.useState<string | null>(null);
   const [result, setResult] = React.useState<Record<string, unknown> | null>(null);
+  const [editingDomain, setEditingDomain] = React.useState<string | null>(null);
+  const [draft, setDraft] = React.useState<FormDraftRow[]>([]);
+  const [saving, setSaving] = React.useState(false);
+
+  function openFormsEditor(site: WatchedSite) {
+    setDraft(
+      (site.forms ?? []).map((f) => ({ url: f.url, label: f.label ?? "", submit: f.submit === true }))
+    );
+    setEditingDomain(site.domain);
+  }
+
+  async function saveForms() {
+    if (!editingDomain) return;
+    setSaving(true);
+    try {
+      const forms = draft
+        .map((f) => ({ url: f.url.trim(), label: f.label.trim() || null, submit: f.submit }))
+        .filter((f) => f.url.length > 0);
+      const res = await fetch("/api/admin/site-watchlist", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action: "add", domain: editingDomain, forms }),
+      });
+      const json = await res.json();
+      if (!res.ok) throw new Error(json.error ?? `HTTP ${res.status}`);
+      toast.success(
+        forms.length
+          ? `${forms.length} form${forms.length === 1 ? "" : "s"} saved for ${editingDomain}.`
+          : `Forms cleared for ${editingDomain} — nothing will be checked there.`
+      );
+      setEditingDomain(null);
+      router.refresh();
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : String(e));
+    } finally {
+      setSaving(false);
+    }
+  }
 
   async function checkNow(target: string) {
     if (!target.trim()) return;
@@ -281,7 +335,19 @@ export function Watchlist({ sites }: { sites: WatchedSite[] }) {
                       </Badge>
                     </TD>
                     <TD className="text-xs text-muted-foreground">
-                      {s.forms?.length ? `${s.forms.length} watched` : "default"}
+                      <button
+                        type="button"
+                        onClick={() => openFormsEditor(s)}
+                        className="inline-flex items-center gap-1 rounded hover:text-foreground hover:underline"
+                        title="Add or edit the forms checked on this site"
+                      >
+                        <Pencil className="size-3" />
+                        {/* No default: an unconfigured site has NOTHING checked,
+                            not "the site's own contact page" — full-check.mjs
+                            has no such fallback despite an older comment
+                            elsewhere implying one. */}
+                        {s.forms?.length ? `${s.forms.length} form${s.forms.length === 1 ? "" : "s"}` : "not configured"}
+                      </button>
                       {s.forms_ok === false && <span className="ml-1 text-danger">failing</span>}
                     </TD>
                     <TD className="whitespace-nowrap text-xs text-muted-foreground tabular">
@@ -313,6 +379,113 @@ export function Watchlist({ sites }: { sites: WatchedSite[] }) {
           </TableWrap>
         )}
       </Panel>
+
+      <DialogPrimitive.Root open={editingDomain !== null} onOpenChange={(open) => !open && setEditingDomain(null)}>
+        <DialogPrimitive.Portal>
+          <DialogPrimitive.Overlay className="fixed inset-0 z-[70] bg-foreground/30 backdrop-blur-[1px]" />
+          <DialogPrimitive.Content className="fixed left-1/2 top-1/2 z-[71] w-[min(34rem,calc(100vw-2rem))] -translate-x-1/2 -translate-y-1/2 rounded-lg border bg-card p-4 shadow-xl animate-fade-in">
+            <DialogPrimitive.Title className="font-display text-sm font-semibold">
+              Forms checked on {editingDomain}
+            </DialogPrimitive.Title>
+            <DialogPrimitive.Description className="mt-1.5 text-[13px] leading-relaxed text-muted-foreground">
+              Each address needs its own contact/enquiry page — the checker only reads the first{" "}
+              <code>&lt;form&gt;</code> on whatever URL you give it. Leave the list empty and nothing
+              is checked here; that is a real answer for a site with no form, not a gap.
+            </DialogPrimitive.Description>
+
+            <div className="mt-3 flex flex-col gap-2">
+              {draft.map((row, i) => (
+                <div key={i} className="flex flex-col gap-1.5 rounded-md border p-2">
+                  <div className="flex items-center gap-1.5">
+                    <Input
+                      value={row.url}
+                      onChange={(e) =>
+                        setDraft((d) => d.map((r, j) => (j === i ? { ...r, url: e.target.value } : r)))
+                      }
+                      placeholder="https://example.com/contact"
+                      aria-label="Form page URL"
+                      className="min-w-0 flex-1"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => setDraft((d) => d.filter((_, j) => j !== i))}
+                      className="shrink-0 rounded p-1 text-muted-foreground hover:text-danger"
+                      aria-label="Remove this form"
+                    >
+                      <X className="size-3.5" />
+                    </button>
+                  </div>
+                  <div className="flex items-center gap-3">
+                    <Input
+                      value={row.label}
+                      onChange={(e) =>
+                        setDraft((d) => d.map((r, j) => (j === i ? { ...r, label: e.target.value } : r)))
+                      }
+                      placeholder="Label (optional) — e.g. Contact"
+                      aria-label="Form label"
+                      className="min-w-0 flex-1 text-xs"
+                    />
+                    <label className="flex shrink-0 items-center gap-1.5 text-xs text-muted-foreground">
+                      <input
+                        type="checkbox"
+                        checked={row.submit}
+                        onChange={(e) =>
+                          setDraft((d) => d.map((r, j) => (j === i ? { ...r, submit: e.target.checked } : r)))
+                        }
+                        className="accent-brand"
+                      />
+                      Test submission
+                    </label>
+                  </div>
+                </div>
+              ))}
+
+              <Button
+                size="sm"
+                variant="outline"
+                className="self-start"
+                onClick={() => setDraft((d) => [...d, { url: "", label: "", submit: false }])}
+              >
+                <Plus className="size-3.5" /> Add a form
+              </Button>
+            </div>
+
+            {/* The truth, not a generic reminder — read once on the server so
+                this can say what will actually happen rather than what might. */}
+            <p className="mt-3 text-xs leading-relaxed text-muted-foreground">
+              {submitTesting.on && submitTesting.email ? (
+                <>
+                  Submission testing is <strong className="text-foreground">on</strong>: any form
+                  checked here <strong className="text-foreground">and marked &ldquo;Test submission&rdquo;</strong>{" "}
+                  gets a real message posted to it on every check, landing wherever that site&rsquo;s own
+                  form normally delivers — not to us. Test messages say &ldquo;automated health check,
+                  please ignore&rdquo; and use {submitTesting.email}.
+                </>
+              ) : (
+                <>
+                  Submission testing is <strong className="text-foreground">off</strong> — checking
+                  &ldquo;Test submission&rdquo; here records the intent, but nothing will actually be
+                  posted until both <code>SITE_CHECK_SUBMIT_FORMS</code> is turned on and a test email is
+                  set at{" "}
+                  <a href="/admin/platform/settings" className="text-brand hover:underline">
+                    Platform → Settings
+                  </a>
+                  . Rendering is still checked either way.
+                </>
+              )}
+            </p>
+
+            <div className="mt-4 flex justify-end gap-2">
+              <Button size="sm" variant="ghost" onClick={() => setEditingDomain(null)}>
+                Cancel
+              </Button>
+              <Button size="sm" disabled={saving} onClick={saveForms}>
+                {saving ? "Saving…" : "Save"}
+              </Button>
+            </div>
+          </DialogPrimitive.Content>
+        </DialogPrimitive.Portal>
+      </DialogPrimitive.Root>
     </>
   );
 }

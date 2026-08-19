@@ -85,13 +85,20 @@ export async function POST(req: NextRequest) {
   // [] is "check no forms", which is a real answer for a site that has none.
   // Helpfully turning [] into the default would override a decision somebody
   // made on purpose.
-  let forms: Array<{ url: string; label: string | null }> | null = null;
+  //
+  // `submit` IS PRESERVED, not just `url`/`label`. It used to be dropped here
+  // silently — full-check.mjs requires `f.submit === true` on the form's own
+  // entry before it will ever POST to it (on top of the two site-wide
+  // settings), and this was the only write path into `site_watchlist.forms`,
+  // so no form could ever be marked for submission testing through the API,
+  // even by a caller who explicitly asked for it.
+  let forms: Array<{ url: string; label: string | null; submit: boolean }> | null = null;
   if (Array.isArray(body.forms)) {
     forms = body.forms
       .map((f) => {
-        if (typeof f === "string") return { url: f.trim(), label: null };
-        const o = f as { url?: string; label?: string };
-        return { url: (o?.url ?? "").trim(), label: o?.label?.trim() || null };
+        if (typeof f === "string") return { url: f.trim(), label: null, submit: false };
+        const o = f as { url?: string; label?: string; submit?: boolean };
+        return { url: (o?.url ?? "").trim(), label: o?.label?.trim() || null, submit: o?.submit === true };
       })
       .filter((f) => f.url.length > 0);
   }
