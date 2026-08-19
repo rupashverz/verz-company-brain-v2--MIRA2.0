@@ -495,6 +495,22 @@ status.** A green deploy with a red CI means the code works with credentials and
 would not build without them. Those are different claims, and this repo has
 chosen to care about the second.
 
+**WRITING `[skip ci]` IN A COMMIT MESSAGE SKIPS CI, EVEN WHEN YOU ARE ONLY
+TALKING ABOUT IT (2026-08-19).** Three commits that *discussed* the token in
+their message body — one whose subject line was literally "`[skip ci]` does not
+stop Vercel here" — silently produced no CI run at all. GitHub Actions matches
+the token anywhere in the message, subject or body, and a skipped run is not a
+failed run: `gh run list` simply has nothing for that SHA, which looks
+identical to not having looked yet.
+
+- **Name it as "the skip-ci token" in prose.** Never write the bracketed form
+  in a commit message unless you actually intend to skip.
+- **`gh run list --commit` needs the FULL sha.** A short sha returns an empty
+  list, which reads as "no CI run" for a commit that ran fine — this was
+  briefly mistaken for a second bug while diagnosing the first.
+- The fix for an already-skipped commit is a fresh commit with a clean
+  message; there is no run to re-run, and `ci.yml` has no `workflow_dispatch`.
+
 ## THE BACKUP JOB'S IDENTITY CLOBBERED THE REPO'S, AND FROZE PRODUCTION (2026-08-19)
 
 **Fifteen commits merged, CI green on every one, and NONE of them deployed.**
