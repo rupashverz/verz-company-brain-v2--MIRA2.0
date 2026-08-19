@@ -1,0 +1,314 @@
+<title>Form Health Runbook</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Poppins:wght@500;600;700&family=Inter:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap">
+
+<style>
+  :root {
+    --ground:#FAF8F6; --surface:#FFFFFF; --surface-sunk:#F3EFEC;
+    --ink:#3A3838; --ink-soft:#6B6462; --ink-faint:#948C89;
+    --rule:#E4DDD8; --rule-strong:#CFC5BF;
+    --brand:#F27835; --brand-deep:#C85A1E; --brand-wash:#FDEFE6;
+    --teal:#13A99B; --teal-deep:#0B7A70; --teal-wash:#E2F5F2;
+    --shadow:0 1px 2px rgba(58,56,56,.05), 0 8px 24px -12px rgba(58,56,56,.16);
+    --measure:68ch;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      --ground:#201E1E; --surface:#2A2726; --surface-sunk:#333030;
+      --ink:#EFE9E6; --ink-soft:#B5ACA8; --ink-faint:#8A817D;
+      --rule:#3D3937; --rule-strong:#524C49;
+      --brand:#FF9358; --brand-deep:#FFB489; --brand-wash:#3A2A20;
+      --teal:#3FC9BB; --teal-deep:#6FDDD1; --teal-wash:#17322F;
+      --shadow:0 1px 2px rgba(0,0,0,.3), 0 8px 24px -12px rgba(0,0,0,.5);
+    }
+  }
+  :root[data-theme="dark"] {
+    --ground:#201E1E; --surface:#2A2726; --surface-sunk:#333030;
+    --ink:#EFE9E6; --ink-soft:#B5ACA8; --ink-faint:#8A817D;
+    --rule:#3D3937; --rule-strong:#524C49;
+    --brand:#FF9358; --brand-deep:#FFB489; --brand-wash:#3A2A20;
+    --teal:#3FC9BB; --teal-deep:#6FDDD1; --teal-wash:#17322F;
+    --shadow:0 1px 2px rgba(0,0,0,.3), 0 8px 24px -12px rgba(0,0,0,.5);
+  }
+  *,*::before,*::after{box-sizing:border-box;}
+  body{background:var(--ground);color:var(--ink);font-family:Inter,system-ui,-apple-system,"Segoe UI",sans-serif;
+    font-size:15.5px;line-height:1.62;margin:0;
+    padding:clamp(1.5rem,1rem + 3vw,4rem) clamp(1rem,.5rem + 3vw,2rem) 5rem;-webkit-font-smoothing:antialiased;}
+  .wrap{max-width:61rem;margin:0 auto;display:flex;flex-direction:column;gap:3.25rem;}
+  h1,h2,h3{font-family:Poppins,system-ui,sans-serif;text-wrap:balance;margin:0;}
+  h1{font-size:clamp(1.9rem,1.4rem + 2.2vw,2.8rem);font-weight:700;letter-spacing:-.022em;line-height:1.12;}
+  h2{font-size:clamp(1.2rem,1.05rem + .6vw,1.45rem);font-weight:600;letter-spacing:-.012em;}
+  h3{font-size:1.02rem;font-weight:600;}
+  p{margin:0;max-width:var(--measure);}
+  a{color:var(--brand-deep);text-underline-offset:2px;}
+  a:focus-visible{outline:2px solid var(--brand);outline-offset:3px;border-radius:3px;}
+  code,pre{font-family:"IBM Plex Mono",ui-monospace,Menlo,Consolas,monospace;}
+  code{font-size:.855em;background:var(--surface-sunk);padding:.12em .38em;border-radius:4px;}
+  pre{margin:0;background:var(--surface-sunk);border:1px solid var(--rule);border-radius:9px;
+    padding:.85rem 1rem;overflow-x:auto;font-size:.845rem;line-height:1.68;}
+  pre code{background:none;padding:0;font-size:inherit;}
+  .eyebrow{font-family:Poppins,sans-serif;font-size:.705rem;font-weight:600;letter-spacing:.13em;
+    text-transform:uppercase;color:var(--ink-faint);}
+  header{display:flex;flex-direction:column;gap:.85rem;}
+  header p{font-size:1.06rem;color:var(--ink-soft);}
+  .stamp{display:inline-flex;align-items:center;gap:.5rem;align-self:flex-start;font-size:.78rem;
+    color:var(--ink-soft);border:1px solid var(--rule);background:var(--surface);border-radius:999px;padding:.3rem .75rem;}
+  .stamp b{color:var(--ink);font-weight:600;}
+  .board{display:grid;grid-template-columns:repeat(auto-fit,minmax(13rem,1fr));gap:.8rem;}
+  .tile{background:var(--surface);border:1px solid var(--rule);border-radius:11px;padding:.9rem 1rem;
+    display:flex;flex-direction:column;gap:.28rem;border-top:3px solid var(--brand);}
+  .tile[data-ok="yes"]{border-top-color:var(--teal);}
+  .tile .k{font-size:.74rem;letter-spacing:.06em;text-transform:uppercase;color:var(--ink-faint);font-weight:600;}
+  .tile .v{font-family:Poppins,sans-serif;font-size:1.18rem;font-weight:600;font-variant-numeric:tabular-nums;color:var(--brand-deep);}
+  .tile[data-ok="yes"] .v{color:var(--teal-deep);}
+  .tile .n{font-size:.79rem;color:var(--ink-soft);}
+  section{display:flex;flex-direction:column;gap:1.1rem;}
+  .sec-head{display:flex;flex-direction:column;gap:.3rem;border-bottom:1px solid var(--rule);padding-bottom:.7rem;}
+  .steps{display:flex;flex-direction:column;gap:.85rem;}
+  .step{background:var(--surface);border:1px solid var(--rule);border-radius:12px;padding:1.05rem 1.15rem;
+    display:grid;gap:.7rem .85rem;grid-template-columns:1.85rem 1fr;box-shadow:var(--shadow);}
+  .step > .num{grid-row:1 / -1;font-family:Poppins,sans-serif;font-weight:700;font-size:.82rem;
+    width:1.85rem;height:1.85rem;border-radius:50%;display:grid;place-items:center;
+    background:var(--brand-wash);color:var(--brand-deep);border:1px solid var(--brand);font-variant-numeric:tabular-nums;}
+  .step[data-done="yes"] > .num{background:var(--teal-wash);color:var(--teal-deep);border-color:var(--teal);}
+  .step .body{display:flex;flex-direction:column;gap:.6rem;min-width:0;}
+  .step .title-row{display:flex;flex-wrap:wrap;align-items:center;gap:.55rem;}
+  .chip{font-size:.69rem;font-weight:600;letter-spacing:.06em;text-transform:uppercase;padding:.2rem .55rem;
+    border-radius:5px;white-space:nowrap;display:inline-block;}
+  .chip.you{background:var(--brand-wash);color:var(--brand-deep);border:1px solid var(--brand);}
+  .chip.done{background:var(--teal-wash);color:var(--teal-deep);border:1px solid var(--teal);}
+  .chip.each{background:var(--surface-sunk);color:var(--ink-soft);border:1px solid var(--rule-strong);}
+  .where{font-size:.78rem;color:var(--ink-faint);}
+  .remote{background:var(--surface-sunk);border:1px dashed var(--rule-strong);border-radius:9px;
+    padding:.85rem .95rem;display:flex;flex-direction:column;gap:.55rem;}
+  .remote .eyebrow{color:var(--ink-soft);}
+  .remote p{font-size:.88rem;}
+  .note{border-left:3px solid var(--brand);background:var(--brand-wash);padding:.7rem .9rem;
+    border-radius:0 8px 8px 0;font-size:.88rem;max-width:var(--measure);}
+  .note.calm{border-left-color:var(--teal);background:var(--teal-wash);}
+  ul,ol{margin:0;padding-left:1.15rem;display:flex;flex-direction:column;gap:.32rem;max-width:var(--measure);}
+  li::marker{color:var(--ink-faint);}
+  .tw{overflow-x:auto;border:1px solid var(--rule);border-radius:11px;background:var(--surface);}
+  table{border-collapse:collapse;width:100%;font-size:.875rem;min-width:34rem;}
+  th,td{text-align:left;padding:.62rem .85rem;border-bottom:1px solid var(--rule);vertical-align:top;}
+  thead th{font-family:Poppins,sans-serif;font-size:.715rem;letter-spacing:.09em;text-transform:uppercase;
+    color:var(--ink-faint);font-weight:600;background:var(--surface-sunk);}
+  tbody tr:last-child td{border-bottom:0;}
+  td.who{white-space:nowrap;}
+  .flow{display:flex;flex-direction:column;gap:.5rem;}
+  .flow-row{display:grid;grid-template-columns:6.5rem 1fr;gap:.9rem;align-items:baseline;padding:.6rem .9rem;
+    border-radius:9px;background:var(--surface);border:1px solid var(--rule);}
+  .flow-row .when{font-family:"IBM Plex Mono",monospace;font-size:.78rem;color:var(--teal-deep);font-variant-numeric:tabular-nums;}
+  .flow-row .what{font-size:.89rem;}
+  footer{border-top:1px solid var(--rule);padding-top:1.1rem;font-size:.83rem;color:var(--ink-faint);}
+  @media (max-width:34rem){
+    .step{grid-template-columns:1fr;} .step > .num{grid-row:auto;}
+    .flow-row{grid-template-columns:1fr;gap:.2rem;}
+  }
+</style>
+
+<div class="wrap">
+
+  <header>
+    <span class="eyebrow">Verz Company Brain &middot; Site health</span>
+    <h1>Setting up live form checking</h1>
+    <p>Having every client contact form tested nightly &mdash; including the ones behind reCAPTCHA &mdash; and being told when one silently stops delivering.</p>
+    <span class="stamp">State verified live &middot; <b>19 Aug 2026</b></span>
+  </header>
+
+  <section>
+    <div class="sec-head">
+      <h2>Where it stands right now</h2>
+      <p>Read from the live database, not from what ought to be true.</p>
+    </div>
+    <div class="board">
+      <div class="tile" data-ok="yes">
+        <span class="k">Form submission</span><span class="v">On</span>
+        <span class="n">You switched this on</span>
+      </div>
+      <div class="tile" data-ok="yes">
+        <span class="k">Test address</span><span class="v">Set</span>
+        <span class="n">rupash@verzdesign.com</span>
+      </div>
+      <div class="tile">
+        <span class="k">Sites watched</span><span class="v">0</span>
+        <span class="n">Nothing is being checked yet</span>
+      </div>
+      <div class="tile">
+        <span class="k">Monitoring keys</span><span class="v">0</span>
+        <span class="n">Generated per site, in the console</span>
+      </div>
+    </div>
+    <div class="note">
+      <strong>The nightly job runs at 03:30 SGT on GitHub Actions</strong>, not the VPS. It reports <em>degraded</em> today for one reason: the watchlist is empty, so it has nothing to check. An empty list is not the same as everything being healthy, and it refuses to claim success for doing nothing.
+    </div>
+  </section>
+
+  <section>
+    <div class="sec-head">
+      <h2>One-time setup &mdash; already done</h2>
+      <p>Both global settings are in place. Nothing further is needed here.</p>
+    </div>
+    <div class="steps">
+      <div class="step" data-done="yes">
+        <span class="num">&#10003;</span>
+        <div class="body">
+          <div class="title-row">
+            <h3>Submission testing switched on</h3>
+            <span class="chip done">Done</span>
+            <span class="where">Platform &rarr; Settings</span>
+          </div>
+          <p><code>SITE_CHECK_SUBMIT_FORMS</code> is <b>on</b> and <code>SITE_CHECK_TEST_EMAIL</code> is <b>rupash@verzdesign.com</b> &mdash; the address test messages appear to come from.</p>
+          <p><strong>There is no global key to generate any more</strong>, and nothing to add to Vercel, GitHub or <code>.env.local</code>. Keys are per site now, made with one button, and the console and the nightly run both read them from the database.</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section>
+    <div class="sec-head">
+      <h2>For each site &mdash; five steps</h2>
+      <p>Repeat per client site. Two files touched on the client's server; everything else is the console.</p>
+    </div>
+
+    <div class="steps">
+
+      <div class="step">
+        <span class="num">1</span>
+        <div class="body">
+          <div class="title-row">
+            <h3>Add the site</h3>
+            <span class="chip you">You</span>
+            <span class="where">Platform &rarr; Site health</span>
+          </div>
+          <p>Type the address and press <b>Watch nightly</b>. The platform is identified automatically, with the evidence it used.</p>
+          <div class="note calm">
+            <strong>Subdirectory installs are supported.</strong> Paste <code>wp.verzinc.com/live_beacons</code> and the path is kept. Several installs on one host stay separate sites &mdash; they used to collapse into one row and overwrite each other.
+          </div>
+        </div>
+      </div>
+
+      <div class="step">
+        <span class="num">2</span>
+        <div class="body">
+          <div class="title-row">
+            <h3>Generate that site's key</h3>
+            <span class="chip you">You</span>
+            <span class="where">its row &rarr; Add forms &rarr; Generate key</span>
+          </div>
+          <p>One click. It is shown <strong>once</strong>, as a ready-to-paste line. Not retrievable afterwards &mdash; losing it just means generating another.</p>
+          <p>One key per site, so a key read off one client's server cannot open any other client's forms.</p>
+        </div>
+      </div>
+
+      <div class="step">
+        <span class="num">3</span>
+        <div class="body">
+          <div class="title-row">
+            <h3>Install the plugin on the client site</h3>
+            <span class="chip each">Per site</span>
+            <span class="where">FTP / SFTP / file manager</span>
+          </div>
+          <div class="remote">
+            <span class="eyebrow">On the client's WordPress site</span>
+            <p><b>Copy this file:</b><br><code>verz-company-brain\integrations\wordpress\verz-health-check.php</code></p>
+            <p><b>To:</b> <code>wp-content/mu-plugins/</code> &mdash; create the folder if it does not exist. No activation step; it loads automatically and cannot be switched off from the Plugins screen by accident.</p>
+            <p><b>Then paste the key</b> from step 2 into <code>wp-config.php</code>, above the &ldquo;stop editing&rdquo; line:</p>
+            <pre><code>define( 'VERZ_HEALTH_SECRET', 'the-key-from-step-2' );</code></pre>
+          </div>
+          <div class="note">
+            <strong>Both are required.</strong> The key without the file does nothing &mdash; it is a key to a lock that does not exist yet.
+          </div>
+          <p><b>Not WordPress?</b> Shopify, Wix and Squarespace allow no server-side code, so those forms stay render-checked only and the console says so. Laravel or hand-built PHP that Verz owns needs a short middleware plus one response header &mdash; snippets in <code>docs/SITE_HEALTH_FORM_TESTING.md</code>.</p>
+        </div>
+      </div>
+
+      <div class="step">
+        <span class="num">4</span>
+        <div class="body">
+          <div class="title-row">
+            <h3>Point at the forms</h3>
+            <span class="chip you">You</span>
+            <span class="where">its row &rarr; Add forms</span>
+          </div>
+          <ol>
+            <li><b>Add a form</b> and paste the full contact page URL. One row per form worth watching.</li>
+            <li>Tick <b>Test submission</b> on the ones that should actually be sent, not merely loaded.</li>
+            <li>Leave the method on <b>Direct POST</b>. <b>Real browser</b> needs the VPS.</li>
+          </ol>
+          <div class="note">
+            <strong>Without this, no form is tested at all.</strong> The site is still watched for DNS, TLS, mail records and uptime &mdash; but nothing is submitted until a form URL is added here.
+          </div>
+        </div>
+      </div>
+
+      <div class="step">
+        <span class="num">5</span>
+        <div class="body">
+          <div class="title-row">
+            <h3>Prove it works</h3>
+            <span class="chip you">You</span>
+            <span class="where">Check this site&rsquo;s setup</span>
+          </div>
+          <p>Answers one of three ways: <b>Ready</b>; <b>Partly ready</b> with what is missing; or <b>Not ready</b> with the actual reason. It will not show green over a form that nothing can test.</p>
+        </div>
+      </div>
+
+    </div>
+  </section>
+
+  <section>
+    <div class="sec-head">
+      <h2>What happens after that</h2>
+      <p>No further action. This loop runs on its own.</p>
+    </div>
+    <div class="flow">
+      <div class="flow-row"><span class="when">03:30 SGT</span><span class="what">Every watched site is checked: nameservers, A record, MX, HTTP reachability, TLS certificate, then forms.</span></div>
+      <div class="flow-row"><span class="when">per form</span><span class="what">The page is loaded and checked for a form. If marked, a test message goes through the real form &mdash; past the CAPTCHA, via the exemption.</span></div>
+      <div class="flow-row"><span class="when">per form</span><span class="what">The site is asked what it actually did: mail sent and to which address, mail failed with the reason, or no send observed at all.</span></div>
+      <div class="flow-row"><span class="when">result</span><span class="what">Findings land on <b>Site health</b> and stay listed until acknowledged.</span></div>
+      <div class="flow-row"><span class="when">morning</span><span class="what">The digest reaches you in Lark if anything needs attention, and stays silent if nothing does.</span></div>
+    </div>
+    <div class="note">
+      <strong>The failure this exists to catch:</strong> a form that returns a perfect &ldquo;thank you&rdquo; page and silently sends nothing. Invisible to a spot-check, and invisible to the old check too. It now reads as a failure, with the reason stated.
+    </div>
+  </section>
+
+  <section>
+    <div class="sec-head"><h2>Who owes what</h2></div>
+    <div class="tw">
+      <table>
+        <thead><tr><th>Item</th><th class="who">Owner</th><th>State</th></tr></thead>
+        <tbody>
+          <tr><td>Detection, exemption, submission, mail-outcome checking, console UI</td><td class="who"><span class="chip done">Done</span></td><td>Built, tested, live</td></tr>
+          <tr><td>Every WordPress form plugin covered by one hook</td><td class="who"><span class="chip done">Done</span></td><td>CF7, WPForms, Gravity, Elementor, Ninja and later ones</td></tr>
+          <tr><td>Per-site keys, one click, no Vercel/GitHub/env steps</td><td class="who"><span class="chip done">Done</span></td><td>Replaced the shared secret</td></tr>
+          <tr><td>Subdirectory installs kept separate</td><td class="who"><span class="chip done">Done</span></td><td>Was silently collapsing them</td></tr>
+          <tr><td>Submission on, test address set</td><td class="who"><span class="chip done">Done</span></td><td>You did this</td></tr>
+          <tr><td>Add sites, generate keys, install plugin, add forms</td><td class="who"><span class="chip you">You</span></td><td>Steps 1&ndash;5, per site</td></tr>
+          <tr><td>Real-browser method</td><td class="who"><span class="chip each">Waiting</span></td><td>Built; needs the VPS</td></tr>
+          <tr><td>Proof the email <em>arrived</em>, not just that it was sent</td><td class="who"><span class="chip each">Not built</span></td><td>Needs a monitoring mailbox over IMAP</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <section>
+    <div class="sec-head">
+      <h2>What this deliberately does not do</h2>
+      <p>So a green tick is never read as more than it is.</p>
+    </div>
+    <ul>
+      <li><b>It does not defeat a CAPTCHA.</b> Nothing solves or evades one. The site owner grants its own monitor an exemption with a key only Verz holds; the CAPTCHA keeps working normally for everyone else, and its own health is the one thing no machine can test.</li>
+      <li><b>It does not prove delivery.</b> A pass means the site handed the message to its mail layer. Between that and someone reading it sit an SMTP relay, SPF/DKIM, a spam folder and possibly an abandoned mailbox. Naming the recipient on every pass narrows this a lot in practice.</li>
+      <li><b>Direct POST does not run the page's JavaScript.</b> A widget that stopped rendering, or a submit button wired to a broken script, is caught only by the real-browser method.</li>
+      <li><b>Shopify, Wix and Squarespace cannot be exempted.</b> No server-side code is possible. Protected forms there are render-checked only, said per site rather than failing quietly.</li>
+    </ul>
+  </section>
+
+  <footer>
+    Source: <code>docs/site-health-runbook.html</code> &middot; Technical detail: <code>docs/SITE_HEALTH_FORM_TESTING.md</code> &middot; Plugin: <code>integrations/wordpress/verz-health-check.php</code> &middot; Roadmap &sect;2.12.22&ndash;2.12.25
+  </footer>
+
+</div>
