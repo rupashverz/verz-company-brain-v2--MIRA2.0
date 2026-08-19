@@ -40,10 +40,12 @@ const SETTLE_MS = 2_500;
  * you" off a rendered page is a guess that a theme printing an unconditional
  * confirmation block defeats entirely.
  */
-async function confirmViaPlugin(pageUrl, secret, runToken) {
+async function confirmViaPlugin(pageUrl, secret, runToken, wpRoot) {
   if (!secret || !runToken) return null;
   try {
-    const origin = new URL(pageUrl).origin;
+    // The install root, not the origin: a subdirectory WordPress serves
+    // wp-json under its own directory.
+    const origin = wpRoot || new URL(pageUrl).origin;
     const res = await fetch(`${origin}/wp-json/verz-health/v1/result?run=${encodeURIComponent(runToken)}`, {
       headers: { 'user-agent': UA, 'x-verz-health-check': secret },
     });
@@ -111,6 +113,7 @@ export async function submitFormInBrowser(url, opts) {
   const message = (opts && opts.message) || 'Automated health check from Verz. Please ignore this message.';
   const personName = (opts && opts.name) || 'Verz Health Check';
   const secret = (opts && opts.secret) || null;
+  const wpRoot = (opts && opts.wpRoot) || null;
   if (!email) return { attempted: false, reason: 'no test address configured' };
 
   let chromium;
@@ -212,7 +215,7 @@ export async function submitFormInBrowser(url, opts) {
     const navigated = page.url() !== before;
 
     // The site's own account first, the page's wording only as a fallback.
-    const confirmed = await confirmViaPlugin(url, secret, runToken);
+    const confirmed = await confirmViaPlugin(url, secret, runToken, wpRoot);
     if (confirmed) {
       return {
         attempted: true,

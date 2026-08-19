@@ -310,9 +310,15 @@ export async function detectCms(url) {
  * @returns {Promise<{ok: boolean, stage: string, detail?: string, warning?: string | null, plugin?: string | null, ipLocked?: boolean, testKeys?: boolean, activePlugins?: string[]}>}
  */
 export async function verifyExemption(url, secret) {
+  // THE PLUGIN LIVES UNDER THE WORDPRESS INSTALL, NOT AT THE ORIGIN. A site at
+  // `wp.verzinc.com/live_beacons` serves its REST API at
+  // `.../live_beacons/wp-json/…`; probing the origin would 404 and be reported
+  // as "plugin not installed" on a site where it is installed perfectly.
   const origin = (() => {
     try {
-      return new URL(/^https?:\/\//i.test(url) ? url : `https://${url}`).origin;
+      const u = new URL(/^https?:\/\//i.test(url) ? url : `https://${url}`);
+      const base = u.pathname.replace(/\/+$/, "");
+      return u.origin + base;
     } catch {
       return null;
     }

@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { supabaseService } from "@/lib/supabase";
 import { requireAdminApi, actorId } from "@/lib/admin/guard";
-import { fullCheck, hostOf } from "@/lib/site-health/full-check.mjs";
+import { fullCheck, siteKeyOf, hostOf } from "@/lib/site-health/full-check.mjs";
 
 export const dynamic = "force-dynamic";
 // DNS, three HTTP attempts, a TLS handshake and any forms. Comfortably inside
@@ -43,7 +43,7 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: "Body must be JSON" }, { status: 400 });
   }
 
-  const domain = hostOf(body.url ?? "");
+  const domain = siteKeyOf(body.url ?? "");
   if (!domain || !domain.includes(".")) {
     return NextResponse.json(
       { error: "That does not look like a website address. Try example.com, or paste the full URL." },
@@ -117,7 +117,7 @@ export async function POST(req: NextRequest) {
   const { data: line } = await supabase
     .from("service_lines")
     .select("status, expires_at")
-    .eq("domain_linked", domain)
+    .eq("domain_linked", hostOf(domain))
     .order("expires_at", { ascending: false })
     .limit(1)
     .maybeSingle();

@@ -317,7 +317,7 @@ export function Watchlist({
             onKeyDown={(e) => {
               if (e.key === "Enter") void checkNow(url);
             }}
-            placeholder="example.com, or paste the full URL"
+            placeholder="example.com, or example.com/subfolder for a WordPress in a subdirectory"
             aria-label="Website address to check"
             className="w-full max-w-sm"
           />
@@ -453,6 +453,13 @@ export function Watchlist({
                 <strong>Nothing is being watched, so the nightly check does nothing. </strong>
                 That is not the same as everything being healthy — add the sites worth knowing about
                 using the box above. The old sweep over all 2,179 domains no longer runs.
+                {/* Named here because the forms editor lives in a table cell
+                    that does not exist until the first site is added — so
+                    "where do I put the form URLs" has no visible answer on an
+                    empty screen. */}
+                <br />
+                Once a site is on the list, its row has an <strong>Add forms</strong> button — that is
+                where contact page URLs go, and nothing is submitted until one is added there.
               </span>
             </Callout>
           </div>
@@ -486,11 +493,16 @@ export function Watchlist({
                         {s.mx_ok === true ? "ok" : s.mx_ok === false ? "no MX" : "—"}
                       </Badge>
                     </TD>
-                    <TD className="text-xs text-muted-foreground">
-                      <button
-                        type="button"
+                    <TD className="text-xs">
+                      {/* A REAL BUTTON, not a link-coloured word in a cell. This
+                          is the primary action on the screen — a watched site
+                          with no forms configured submits nothing — and it was
+                          previously a pencil icon next to grey text, which read
+                          as a label rather than a control. */}
+                      <Button
+                        size="sm"
+                        variant={s.forms?.length ? "ghost" : "outline"}
                         onClick={() => openFormsEditor(s)}
-                        className="inline-flex items-center gap-1 rounded hover:text-foreground hover:underline"
                         title="Add or edit the forms checked on this site"
                       >
                         <Pencil className="size-3" />
@@ -498,8 +510,10 @@ export function Watchlist({
                             not "the site's own contact page" — full-check.mjs
                             has no such fallback despite an older comment
                             elsewhere implying one. */}
-                        {s.forms?.length ? `${s.forms.length} form${s.forms.length === 1 ? "" : "s"}` : "not configured"}
-                      </button>
+                        {s.forms?.length
+                          ? `${s.forms.length} form${s.forms.length === 1 ? "" : "s"}`
+                          : "Add forms"}
+                      </Button>
                       {s.forms_ok === false && <span className="ml-1 text-danger">failing</span>}
                     </TD>
                     <TD className="whitespace-nowrap text-xs text-muted-foreground tabular">

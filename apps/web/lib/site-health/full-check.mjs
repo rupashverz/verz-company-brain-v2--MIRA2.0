@@ -50,6 +50,50 @@ import { randomUUID } from "node:crypto";
 const TIMEOUT_MS = 8000;
 const UA = "VerzCompanyBrain-HealthCheck/1.0 (+admin console)";
 
+/**
+ * The identity of a watched SITE, which is not always a bare domain.
+ *
+ * A WordPress install frequently lives in a subdirectory —
+ * `wp.verzinc.com/live_beacons` — and a host like that usually carries several
+ * of them. `hostOf()` reduces every one of those to `wp.verzinc.com`, which is
+ * correct for DNS and wrong for everything else: the watchlist is keyed on
+ * this value, so two installs on one host would have collapsed into a single
+ * row overwriting each other, the HTTP check would have tested the parent
+ * directory instead of the site, and the plugin's REST endpoint would have
+ * been looked for at the origin where it does not exist.
+ *
+ * So a site key keeps the path and `hostOf()` keeps its old job. Both are
+ * needed and they answer different questions:
+ *
+ *   hostOf('wp.verzinc.com/live_beacons')     -> 'wp.verzinc.com'      (DNS, MX, TLS)
+ *   siteKeyOf('wp.verzinc.com/live_beacons/') -> 'wp.verzinc.com/live_beacons'
+ *
+ * Normalised so the same site typed three ways is one row: scheme dropped,
+ * `www.` dropped, host lowercased, query and fragment discarded, trailing
+ * slash removed. Path CASE IS PRESERVED — a URL path is case-sensitive on
+ * most servers, and lowercasing it would produce a 404 on exactly the kind of
+ * mixed-case directory people actually create.
+ */
+export function siteKeyOf(raw) {
+  if (!raw) return null;
+  let s = String(raw).trim();
+  s = s.replace(/^https?:\/\//i, "").replace(/^www\./i, "");
+  s = s.replace(/[?#].*$/s, "");
+  s = s.replace(/\/+$/, "");
+  if (!s) return null;
+  const slash = s.indexOf("/");
+  if (slash === -1) return s.toLowerCase();
+  const host = s.slice(0, slash).toLowerCase();
+  const path = s.slice(slash);
+  if (!host) return null;
+  return path === "/" ? host : host + path;
+}
+
+/** The address to actually fetch for a site key. */
+export function urlOf(siteKey) {
+  return "https://" + String(siteKey).replace(/^https?:\/\//i, "");
+}
+
 /** Strip a URL down to a hostname, the same shape canonical_domain() produces. */
 export function hostOf(raw) {
   if (!raw) return null;
@@ -316,7 +360,7 @@ function fillFields(fields, opts) {
  * Silence is not failure and is not success: it returns null, and the caller
  * falls back to the wording guess it would have made anyway.
  */
-async function confirmMailOutcome(pageUrl, secret, runToken, responseHeaders) {
+async function confirmMailOutcome(pageUrl, secret, runToken, responseHeaders, wpRoot) {
   // 1. The header contract — any platform, no storage, no second request.
   const header = responseHeaders && responseHeaders.get && responseHeaders.get("x-verz-health-result");
   if (header) {
@@ -332,7 +376,12 @@ async function confirmMailOutcome(pageUrl, secret, runToken, responseHeaders) {
 
   // 2. The WordPress plugin's own record of the run.
   try {
-    const origin = new URL(pageUrl).origin;
+    // THE INSTALL ROOT, NOT THE PAGE'S ORIGIN. A site at
+    // `wp.verzinc.com/live_beacons` serves wp-json under that directory, and
+    // the root cannot be inferred from a form's URL — `/live_beacons/contact/`
+    // gives no way to tell which segment is the install. So the caller passes
+    // it down from the watchlist entry, which is the one place that knows.
+    const origin = wpRoot || new URL(pageUrl).origin;
     const res = await withTimeout(
       fetch(`${origin}/wp-json/verz-health/v1/result?run=${encodeURIComponent(runToken)}`, {
         headers: { "user-agent": UA, "x-verz-health-check": secret },
@@ -399,6 +448,9 @@ export async function submitForm(url, opts) {
   const message = (opts && opts.message) || 'Automated health check from Verz. Please ignore this message.';
   const name = (opts && opts.name) || 'Verz Health Check';
   const secret = (opts && opts.secret) || null;
+  // The WordPress install root for this site, so REST calls land under a
+  // subdirectory install rather than at the origin.
+  const wpRoot = (opts && opts.wpRoot) || null;
   if (!email) return { attempted: false, reason: 'no test address configured' };
 
   // THE ONE HEADER THE WHOLE EXEMPTION RESTS ON. The site-side mu-plugin
@@ -461,7 +513,7 @@ export async function submitForm(url, opts) {
 
   try {
     if (cf7 && cf7.value) {
-      const endpoint = new URL(pageUrl).origin + '/wp-json/contact-form-7/v1/contact-forms/' + cf7.value + '/feedback';
+      const endpoint = (wpRoot || new URL(pageUrl).origin) + '/wp-json/contact-form-7/v1/contact-forms/' + cf7.value + '/feedback';
       const res = await withTimeout(
         fetch(endpoint, {
           method: 'POST',
@@ -474,7 +526,7 @@ export async function submitForm(url, opts) {
       const status = json && json.status ? json.status : null;
       // Even here the site's own account of what it sent is better evidence
       // than CF7's status word, because it names the recipient.
-      const confirmed = await confirmMailOutcome(pageUrl, secret, runToken, res.headers);
+      const confirmed = await confirmMailOutcome(pageUrl, secret, runToken, res.headers, wpRoot);
       return {
         attempted: true,
         accepted: confirmed ? confirmed.accepted : status === 'mail_sent',
@@ -511,7 +563,7 @@ export async function submitForm(url, opts) {
     // other form plugin — WPForms, Gravity, Elementor, Ninja — and every
     // hand-written PHP or Laravel form up to the confident verdict that used
     // to be Contact Form 7's alone.
-    const confirmed = await confirmMailOutcome(pageUrl, secret, runToken, res.headers);
+    const confirmed = await confirmMailOutcome(pageUrl, secret, runToken, res.headers, wpRoot);
     if (confirmed) {
       return {
         attempted: true,
@@ -569,13 +621,21 @@ export async function submitForm(url, opts) {
  */
 export async function fullCheck(domain, { forms = [], submit = null } = {}) {
   const host = hostOf(domain);
+  // The site key keeps any subdirectory; the host does not. DNS, MX and TLS
+  // are facts about the HOST, so they use `host`. Reachability and forms are
+  // facts about the SITE, so they use this.
+  const siteKey = siteKeyOf(domain);
+  const hasPath = Boolean(siteKey && siteKey.includes("/"));
 
   // ONE SHAPE FROM EVERY PATH. The invalid-domain exit used to return a
   // four-field object, so a caller reading `result.reachable` on it got
   // undefined — which reads as "not checked" when the truth is "not a site".
   // Built once and returned early instead.
   const result = {
-    domain: host ?? String(domain ?? ""),
+    // The SITE key, so a subdirectory install is stored and displayed as
+    // itself rather than as its parent host — which is also what stops two
+    // installs on one host overwriting each other's row.
+    domain: siteKey ?? host ?? String(domain ?? ""),
     checked_at: new Date().toISOString(),
     ns_ok: null,
     ns_records: null,
@@ -649,9 +709,12 @@ export async function fullCheck(domain, { forms = [], submit = null } = {}) {
 
   // ---- The site itself ---------------------------------------------------
   if (result.a_ok) {
-    let probe = await httpProbe(`https://${host}`);
-    if (!probe.ok) probe = await httpProbe(`http://${host}`);
-    if (!probe.ok) probe = await httpProbe(`https://www.${host}`);
+    // A subdirectory install is fetched AT ITS PATH. The www. fallback is
+    // skipped for those: `www.host/path` is a guess on top of a guess, and a
+    // site specific enough to name a directory has already told us its address.
+    let probe = await httpProbe(urlOf(siteKey));
+    if (!probe.ok) probe = await httpProbe(`http://${siteKey}`);
+    if (!probe.ok && !hasPath) probe = await httpProbe(`https://www.${host}`);
     result.reachable = probe.ok && probe.status !== null;
     result.http_status = probe.status;
     if (!result.reachable) result.check_error = probe.error ?? null;
@@ -691,7 +754,14 @@ export async function fullCheck(domain, { forms = [], submit = null } = {}) {
       // starts requiring infrastructure that does not exist yet.
       const method = (typeof f === "object" && f && f.method === "browser") ? "browser" : "post";
       if (wantsSubmit && submit && submit.email && r.loaded) {
-        const args = { email: submit.email, message: submit.message, secret: submit.secret || null };
+        const args = {
+          email: submit.email,
+          message: submit.message,
+          secret: submit.secret || null,
+          // The install root for THIS site, so a subdirectory WordPress is
+          // asked about the submission at its own wp-json, not the origin's.
+          wpRoot: urlOf(siteKey),
+        };
         entry.method = method;
         if (method === "browser") {
           // Imported here rather than at the top so Playwright's module graph

@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { supabaseService } from "@/lib/supabase";
 import { requireAdminApi, actorId } from "@/lib/admin/guard";
-import { hostOf } from "@/lib/site-health/full-check.mjs";
+import { siteKeyOf, hostOf } from "@/lib/site-health/full-check.mjs";
 
 export const dynamic = "force-dynamic";
 
@@ -13,11 +13,17 @@ export const dynamic = "force-dynamic";
  * and produced 520 findings nobody could work through; this checks the sites
  * that matter, properly.
  *
- * THE DOMAIN IS CANONICALISED ON THE WAY IN, through the same helper the
- * checker uses. Somebody pasting `https://www.example.com/contact` means
- * `example.com`, and storing the URL as typed would produce a second row for
- * the same site the next time it was pasted differently — the exact duplication
- * `canonical_domain()` exists to prevent on `websites`.
+ * THE ADDRESS IS CANONICALISED ON THE WAY IN, through the same helper the
+ * checker uses, so the same site typed three ways is one row rather than three
+ * — the duplication `canonical_domain()` exists to prevent on `websites`.
+ *
+ * IT KEEPS THE PATH, and that is not a detail. A WordPress install often lives
+ * in a subdirectory (`wp.verzinc.com/live_beacons`), and a host like that
+ * usually carries several. Reducing each to its bare host — which this route
+ * used to do — made them the SAME PRIMARY KEY: adding the second silently
+ * overwrote the first, the check tested the parent directory instead of the
+ * site, and the plugin's REST endpoint was looked for at the origin, where a
+ * subdirectory install does not serve it.
  *
  * ADDING AND REMOVING ARE BOTH AUDITED. "Why did nobody notice that site was
  * down for a week" has one plausible answer — somebody took it off the list —
@@ -43,7 +49,7 @@ export async function POST(req: NextRequest) {
   }
 
   const action = (body.action ?? "add").trim();
-  const domain = hostOf(body.domain ?? "");
+  const domain = siteKeyOf(body.domain ?? "");
   if (!domain) {
     return NextResponse.json(
       { error: "That does not look like a domain. Paste the site address, e.g. example.com" },
@@ -115,10 +121,15 @@ export async function POST(req: NextRequest) {
 
   // The client this domain belongs to, if we hold one. Looked up rather than
   // asked for: the person adding a site knows the address, not our uuid.
+  //
+  // Matched on the HOST, not the site key: `websites.domain` is a bare
+  // canonical domain, so a subdirectory install would match nothing and lose
+  // its client link. Every install under one host belongs to whoever owns that
+  // host, which is the right answer here even when it is imprecise.
   const { data: site } = await supabase
     .from("websites")
     .select("client_id")
-    .eq("domain", domain)
+    .eq("domain", hostOf(domain))
     .not("client_id", "is", null)
     .limit(1)
     .maybeSingle();
