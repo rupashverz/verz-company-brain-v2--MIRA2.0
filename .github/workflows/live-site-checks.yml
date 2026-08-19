@@ -80,6 +80,14 @@ jobs:
         env:
           NEXT_PUBLIC_SUPABASE_URL: ${{ secrets.NEXT_PUBLIC_SUPABASE_URL }}
           SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+          # WITHOUT THIS, THE NIGHTLY RUN CANNOT SUBMIT A PROTECTED FORM.
+          # The console reads it from Vercel's environment, so a manual
+          # "Check now" would succeed while every scheduled run silently
+          # skipped the same form as "protected" — the two disagreeing
+          # about the same site, which is the shape of bug this repo keeps
+          # paying for. Unset here is harmless and honest: forms are still
+          # render-checked and reported as not submitted, never as broken.
+          SITE_CHECK_FORM_SECRET: ${{ secrets.SITE_CHECK_FORM_SECRET }}
         # The WATCHLIST, not every domain (0068). Rupash's instruction on
         # 2026-08-18: check the sites he names, and check them properly — DNS,
         # NS, A, MX, TLS and forms — rather than asking 2,179 domains two
