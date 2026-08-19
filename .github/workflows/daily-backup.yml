@@ -127,11 +127,15 @@ jobs:
             # the flag, so the obvious conclusion is that it does not apply to
             # this project's git integration. Do not re-add it believing it helps.
             #
-            # THE FIX IS A PROJECT SETTING, NOT A REPO CHANGE: Vercel → Settings →
-            # Git → Ignored Build Step, set to
-            #   bash -c 'if [ "$VERCEL_GIT_COMMIT_REF" = "backups" ]; then exit 0; else exit 1; fi'
-            # (exit 0 skips the build, exit 1 proceeds — an unset ref falls to
-            # exit 1, so it fails toward deploying and cannot strand main).
+            # WHAT DOES WORK: `git.deploymentEnabled` in `apps/web/vercel.json`
+            # (apps/web because that is the Vercel Root Directory), present on
+            # BOTH main and the backups branch since the docs do not say which
+            # branch's config Vercel reads. Verified twice on 2026-08-19 by
+            # pushing empty commits here and confirming no deployment appeared,
+            # while main kept deploying.
+            #
+            # It is branch-scoped — {"backups": false}, not a blanket false — so
+            # it cannot stop main deploying under either answer to that question.
             #
             # Why it is worth doing at all: a deployment list full of red rows
             # nobody expects to be green is exactly where a genuine production
