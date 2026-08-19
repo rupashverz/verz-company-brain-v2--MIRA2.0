@@ -25,6 +25,31 @@
 const nextConfig = {
   reactStrictMode: true,
 
+  /**
+   * PLAYWRIGHT IS OPTIONAL AND MUST STAY THAT WAY.
+   *
+   * `lib/site-health/browser-check.mjs` submits a client's contact form in a
+   * real browser, which catches the front-end breakage a plain POST cannot
+   * see. It cannot run on Vercel's serverless functions, so it is imported
+   * dynamically inside a try/catch and reports "not attempted" when absent.
+   *
+   * Webpack resolves a literal `import("playwright")` at BUILD time regardless
+   * of the try/catch, so the build failed outright on a package that is
+   * deliberately not installed — the optionality was real at runtime and
+   * fictional at build time. Marking it external leaves the import to be
+   * resolved when the line actually runs: it throws on Vercel and is caught,
+   * and it resolves on the VPS once `npm i playwright` has been run there.
+   *
+   * If this list ever grows, the rule is the same: only packages that are
+   * genuinely absent by design belong here.
+   */
+  webpack: (config, { isServer }) => {
+    if (isServer) {
+      config.externals = [...(config.externals || []), "playwright"];
+    }
+    return config;
+  },
+
   async headers() {
     return [
       {

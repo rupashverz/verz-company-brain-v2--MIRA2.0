@@ -18,7 +18,7 @@ export interface WatchedSite {
   domain: string;
   label: string | null;
   active: boolean;
-  forms: Array<{ url: string; label: string | null; submit?: boolean }> | null;
+  forms: Array<{ url: string; label: string | null; submit?: boolean; method?: string }> | null;
   created_at: string;
   client_name: string | null;
   last_finding: string | null;
@@ -32,6 +32,7 @@ interface FormDraftRow {
   url: string;
   label: string;
   submit: boolean;
+  method: "post" | "browser";
 }
 
 /**
@@ -57,10 +58,12 @@ export function Watchlist({
   submitTesting,
 }: {
   sites: WatchedSite[];
-  /** Whether SITE_CHECK_SUBMIT_FORMS is on and a test email is set — read once
-   * on the server so the editor can say the truth instead of a generic
-   * reminder. `email` is shown, never used client-side. */
-  submitTesting: { on: boolean; email: string | null };
+  /** Whether SITE_CHECK_SUBMIT_FORMS is on, a test email is set, and a
+   * monitoring key exists — read once on the server so the editor can say the
+   * truth instead of a generic reminder. `hasSecret` is a BOOLEAN, never the
+   * secret itself: this is a client component and its props ship to the
+   * browser. */
+  submitTesting: { on: boolean; email: string | null; hasSecret: boolean };
 }) {
   const router = useRouter();
   const toast = useToast();
@@ -74,7 +77,12 @@ export function Watchlist({
 
   function openFormsEditor(site: WatchedSite) {
     setDraft(
-      (site.forms ?? []).map((f) => ({ url: f.url, label: f.label ?? "", submit: f.submit === true }))
+      (site.forms ?? []).map((f) => ({
+        url: f.url,
+        label: f.label ?? "",
+        submit: f.submit === true,
+        method: f.method === "browser" ? "browser" : "post",
+      }))
     );
     setEditingDomain(site.domain);
   }
@@ -84,7 +92,7 @@ export function Watchlist({
     setSaving(true);
     try {
       const forms = draft
-        .map((f) => ({ url: f.url.trim(), label: f.label.trim() || null, submit: f.submit }))
+        .map((f) => ({ url: f.url.trim(), label: f.label.trim() || null, submit: f.submit, method: f.method }))
         .filter((f) => f.url.length > 0);
       const res = await fetch("/api/admin/site-watchlist", {
         method: "POST",
@@ -437,6 +445,37 @@ export function Watchlist({
                       Test submission
                     </label>
                   </div>
+
+                  {/* Only shown once submission is on — the method is
+                      meaningless for a render-only check, and an always-visible
+                      control implies a choice that is not being made. */}
+                  {row.submit && (
+                    <div className="flex flex-wrap items-center gap-2 border-t pt-1.5 text-xs">
+                      <span className="text-muted-foreground">How:</span>
+                      {(
+                        [
+                          ["post", "Direct POST", "Fast, runs now. Tests the handler and the mail send."],
+                          ["browser", "Real browser", "Also catches broken page JS. Needs the VPS."],
+                        ] as const
+                      ).map(([value, label, hint]) => (
+                        <label key={value} className="flex items-center gap-1" title={hint}>
+                          <input
+                            type="radio"
+                            name={`method-${i}`}
+                            checked={row.method === value}
+                            onChange={() =>
+                              setDraft((d) => d.map((r, j) => (j === i ? { ...r, method: value } : r)))
+                            }
+                            className="accent-brand"
+                          />
+                          {label}
+                        </label>
+                      ))}
+                      {row.method === "browser" && (
+                        <span className="text-warning-foreground">runs only where Chromium is installed</span>
+                      )}
+                    </div>
+                  )}
                 </div>
               ))}
 
@@ -444,7 +483,7 @@ export function Watchlist({
                 size="sm"
                 variant="outline"
                 className="self-start"
-                onClick={() => setDraft((d) => [...d, { url: "", label: "", submit: false }])}
+                onClick={() => setDraft((d) => [...d, { url: "", label: "", submit: false, method: "post" }])}
               >
                 <Plus className="size-3.5" /> Add a form
               </Button>
@@ -471,6 +510,29 @@ export function Watchlist({
                     Platform → Settings
                   </a>
                   . Rendering is still checked either way.
+                </>
+              )}
+            </p>
+
+            {/* CAPTCHA is the thing that decides whether any of this works on a
+                real client site, so it is stated here rather than left to be
+                discovered from a nightly "not submitted" result. */}
+            <p className="mt-2 text-xs leading-relaxed text-muted-foreground">
+              {submitTesting.hasSecret ? (
+                <>
+                  A monitoring key <strong className="text-foreground">is configured</strong>, so a form
+                  behind reCAPTCHA, hCaptcha or Turnstile can still be submitted —{" "}
+                  <em>on sites where the Verz mu-plugin is installed</em>, which recognises that key and
+                  skips only the human-check. Sites without it will report the CAPTCHA and skip the
+                  submission, which is not a failure.
+                </>
+              ) : (
+                <>
+                  No monitoring key is set (<code>SITE_CHECK_FORM_SECRET</code>), so any form behind a
+                  CAPTCHA will be reported as protected and skipped rather than submitted. That is not
+                  counted as a failure. Installing the Verz mu-plugin on the client site and setting the
+                  key is what lets these be tested — see{" "}
+                  <code>integrations/wordpress/verz-health-check.php</code>.
                 </>
               )}
             </p>

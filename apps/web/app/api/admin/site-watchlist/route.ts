@@ -92,13 +92,23 @@ export async function POST(req: NextRequest) {
   // settings), and this was the only write path into `site_watchlist.forms`,
   // so no form could ever be marked for submission testing through the API,
   // even by a caller who explicitly asked for it.
-  let forms: Array<{ url: string; label: string | null; submit: boolean }> | null = null;
+  // `method` picks HOW a marked form is submitted: 'post' straight to the
+  // handler (runs anywhere) or 'browser' through real Chromium (catches
+  // front-end breakage, needs the VPS). Anything unrecognised falls back to
+  // 'post' rather than being stored verbatim — an unknown value would read as
+  // configured while doing nothing.
+  let forms: Array<{ url: string; label: string | null; submit: boolean; method: "post" | "browser" }> | null = null;
   if (Array.isArray(body.forms)) {
     forms = body.forms
       .map((f) => {
-        if (typeof f === "string") return { url: f.trim(), label: null, submit: false };
-        const o = f as { url?: string; label?: string; submit?: boolean };
-        return { url: (o?.url ?? "").trim(), label: o?.label?.trim() || null, submit: o?.submit === true };
+        if (typeof f === "string") return { url: f.trim(), label: null, submit: false, method: "post" as const };
+        const o = f as { url?: string; label?: string; submit?: boolean; method?: string };
+        return {
+          url: (o?.url ?? "").trim(),
+          label: o?.label?.trim() || null,
+          submit: o?.submit === true,
+          method: o?.method === "browser" ? ("browser" as const) : ("post" as const),
+        };
       })
       .filter((f) => f.url.length > 0);
   }

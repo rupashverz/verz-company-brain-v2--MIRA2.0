@@ -94,6 +94,13 @@ async function main() {
   const setting = new Map((settingRows ?? []).map((r) => [r.key, (r.value ?? "").trim()]));
   const submitOn = setting.get("SITE_CHECK_SUBMIT_FORMS") === "on";
   const testEmail = setting.get("SITE_CHECK_TEST_EMAIL") || "";
+  // THE SECRET IS AN ENV VAR, NOT A SETTING, and that is deliberate rather
+  // than inconsistent: 0061's own header states the settings table never holds
+  // secrets, and it is readable by anyone who can open the Settings screen.
+  // This value is what lets a caller past a client site's CAPTCHA, so it
+  // belongs where BRAIN_SERVICE_TOKEN and the webhook secrets already live.
+  const formSecret = (process.env.SITE_CHECK_FORM_SECRET || "").trim() || null;
+
   const submitConfig =
     submitOn && testEmail
       ? {
@@ -101,6 +108,7 @@ async function main() {
           message:
             setting.get("SITE_CHECK_TEST_MESSAGE") ||
             "Automated health check from Verz Design. Please ignore this message - no reply is needed.",
+          secret: formSecret,
         }
       : null;
 

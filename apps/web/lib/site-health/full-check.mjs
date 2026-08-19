@@ -183,10 +183,14 @@ function parseForm(html, pageUrl) {
     if (!nameVal) continue;
     const typeM = tag.match(/\btype\s*=\s*["']([^"']+)["']/i);
     const valM = tag.match(/\bvalue\s*=\s*["']([^"']*)["']/i);
+    const acceptM = tag.match(/\baccept\s*=\s*["']([^"']*)["']/i);
     fields.push({
       name: nameVal,
       type: (typeM ? typeM[1] : 'text').toLowerCase(),
       value: valM ? valM[1] : '',
+      // Decides which test file to attach — a form asking for a CV should get
+      // the PDF, not a 1x1 PNG it will reject on extension.
+      accept: acceptM ? acceptM[1] : '',
       required: /\brequired\b/i.test(tag),
     });
   }
@@ -209,15 +213,60 @@ function captchaIn(html) {
 }
 
 /**
+ * A 1x1 PNG and a minimal one-page PDF, built in memory.
+ *
+ * GENERATED RATHER THAN COMMITTED as binary fixtures: a form with a required
+ * file input used to be unsubmittable, so the whole check was skipped for
+ * every quote/application form that asks for a document — which tends to be
+ * the highest-value form on the site. Two bytes-worth of file is enough to
+ * satisfy "a file was attached"; nothing here needs it to be a real document.
+ */
+function testFile(kind) {
+  if (kind === 'pdf') {
+    const pdf =
+      '%PDF-1.4\n' +
+      '1 0 obj<</Type/Catalog/Pages 2 0 R>>endobj\n' +
+      '2 0 obj<</Type/Pages/Kids[3 0 R]/Count 1>>endobj\n' +
+      '3 0 obj<</Type/Page/Parent 2 0 R/MediaBox[0 0 200 200]>>endobj\n' +
+      'trailer<</Root 1 0 R>>\n%%EOF\n';
+    return { blob: new Blob([pdf], { type: 'application/pdf' }), name: 'verz-health-check.pdf' };
+  }
+  const png = Buffer.from(
+    'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==',
+    'base64'
+  );
+  return { blob: new Blob([png], { type: 'image/png' }), name: 'verz-health-check.png' };
+}
+
+/** Which of the two test files a given file input is most likely to accept. */
+function fileKindFor(field) {
+  const hint = ((field.accept || '') + ' ' + field.name).toLowerCase();
+  if (/pdf|document|cv|resume|proposal|brief/.test(hint)) return 'pdf';
+  return 'png';
+}
+
+/**
  * Fill a form with obviously-marked test values.
  *
  * Guessed from the field NAME and TYPE, because these forms have no schema
  * and never will. A field it cannot place gets the test message, which is
  * safe: the wording makes it unmistakable as an automated check rather than
  * a real enquiry.
+ *
+ * Returns URLSearchParams normally and FormData when the form has a file
+ * input, because a multipart body is the only way to carry one — and sending
+ * multipart unconditionally would change the request shape for every form
+ * that does not need it.
  */
 function fillFields(fields, opts) {
-  const body = new URLSearchParams();
+  const fileFields = fields.filter((f) => f.type === 'file');
+  const body = fileFields.length ? new FormData() : new URLSearchParams();
+
+  for (const f of fileFields) {
+    const { blob, name } = testFile(fileKindFor(f));
+    body.append(f.name, blob, name);
+  }
+
   for (const f of fields) {
     if (['submit', 'button', 'image', 'file', 'reset'].includes(f.type)) continue;
     const n = f.name.toLowerCase();
@@ -251,18 +300,28 @@ function fillFields(fields, opts) {
  * reCAPTCHA on it" every night, forever.
  *
  * @param {string} url
- * @param {{ email?: string, message?: string, name?: string }} opts
+ * @param {{ email?: string, message?: string, name?: string, secret?: string | null }} opts
  */
 export async function submitForm(url, opts) {
   const email = opts && opts.email;
   const message = (opts && opts.message) || 'Automated health check from Verz. Please ignore this message.';
   const name = (opts && opts.name) || 'Verz Health Check';
+  const secret = (opts && opts.secret) || null;
   if (!email) return { attempted: false, reason: 'no test address configured' };
+
+  // THE ONE HEADER THE WHOLE EXEMPTION RESTS ON. The site-side mu-plugin
+  // (integrations/wordpress/verz-health-check.php) compares it against its own
+  // copy in constant time and, only on a match, skips its CAPTCHA check for
+  // this one request. Sent on the page load too, not just the submission,
+  // because a visible v2 widget has to be swapped at RENDER time to be
+  // passable at submit time.
+  const headers = { 'user-agent': UA };
+  if (secret) headers['x-verz-health-check'] = secret;
 
   let html;
   let pageUrl = url;
   try {
-    const res = await withTimeout(fetch(url, { headers: { 'user-agent': UA } }));
+    const res = await withTimeout(fetch(url, { headers }));
     pageUrl = res.url || url;
     html = await withTimeout(res.text());
   } catch (err) {
@@ -270,7 +329,12 @@ export async function submitForm(url, opts) {
   }
 
   const captcha = captchaIn(html);
-  if (captcha) {
+  // A CAPTCHA WITH NO SECRET IS STILL A WALL, and reporting that as a failure
+  // would be a false alarm every night. A CAPTCHA WITH a secret is a door we
+  // have been given a key to: the attempt proceeds, and whether the site
+  // actually honoured the exemption shows up in the result rather than being
+  // assumed — a site missing the plugin simply refuses, and says so.
+  if (captcha && !secret) {
     return {
       attempted: false,
       blockedBy: captcha,
@@ -288,6 +352,13 @@ export async function submitForm(url, opts) {
   // without the plugin.
   const cf7 = form.fields.find((f) => f.name === '_wpcf7');
   const body = fillFields(form.fields, { email, message, name });
+  // fetch sets its own multipart boundary, so the content-type must be left
+  // alone for FormData — setting it by hand produces a boundary-less header
+  // and the server reads an empty body.
+  const isMultipart = typeof FormData !== 'undefined' && body instanceof FormData;
+  const postHeaders = isMultipart
+    ? { ...headers }
+    : { ...headers, 'content-type': 'application/x-www-form-urlencoded' };
 
   try {
     if (cf7 && cf7.value) {
@@ -295,7 +366,7 @@ export async function submitForm(url, opts) {
       const res = await withTimeout(
         fetch(endpoint, {
           method: 'POST',
-          headers: { 'user-agent': UA, 'content-type': 'application/x-www-form-urlencoded' },
+          headers: postHeaders,
           body,
         }),
         15000
@@ -312,13 +383,14 @@ export async function submitForm(url, opts) {
         detail: (json && json.message) || ('HTTP ' + res.status),
         endpoint: 'contact-form-7',
         confident: true,
+        via: captcha ? 'monitor exemption' : 'no captcha',
       };
     }
 
     const res = await withTimeout(
       fetch(form.action, {
         method: form.method === 'get' ? 'GET' : 'POST',
-        headers: { 'user-agent': UA, 'content-type': 'application/x-www-form-urlencoded' },
+        headers: postHeaders,
         body: form.method === 'get' ? undefined : body,
         redirect: 'follow',
       }),
@@ -346,6 +418,7 @@ export async function submitForm(url, opts) {
       // Only a CF7 mail_sent is a confident yes. A generic form matched on
       // wording is a guess, and saying so stops a guess hardening into fact.
       confident: false,
+      via: captcha ? 'monitor exemption' : 'no captcha',
     };
   } catch (err) {
     return { attempted: true, accepted: false, detail: 'submission failed: ' + (err && err.message ? err.message : err) };
@@ -367,7 +440,7 @@ export async function submitForm(url, opts) {
  * empty default and refuses every real caller.
  *
  * @param {string} domain
- * @param {{ forms?: Array<string | { url?: string, label?: string | null, submit?: boolean }>, submit?: { email?: string, message?: string } | null }} [options]
+ * @param {{ forms?: Array<string | { url?: string, label?: string | null, submit?: boolean, method?: string }>, submit?: { email?: string, message?: string, secret?: string | null } | null }} [options]
  */
 export async function fullCheck(domain, { forms = [], submit = null } = {}) {
   const host = hostOf(domain);
@@ -485,8 +558,24 @@ export async function fullCheck(domain, { forms = [], submit = null } = {}) {
       // switch that starts posting to every client's contact form is not a
       // thing this should be able to do by accident.
       const wantsSubmit = typeof f === "object" && f && f.submit === true;
+      // TWO WAYS TO SUBMIT, CHOSEN PER FORM. 'post' goes straight to the
+      // handler — cheap, runs on Vercel, proves the handler and the mail step.
+      // 'browser' drives the real page in Chromium and additionally catches
+      // the front-end failures a POST cannot see, at the cost of needing a
+      // machine that can run one. Default stays 'post' so nothing silently
+      // starts requiring infrastructure that does not exist yet.
+      const method = (typeof f === "object" && f && f.method === "browser") ? "browser" : "post";
       if (wantsSubmit && submit && submit.email && r.loaded) {
-        entry.submission = await submitForm(url, { email: submit.email, message: submit.message });
+        const args = { email: submit.email, message: submit.message, secret: submit.secret || null };
+        entry.method = method;
+        if (method === "browser") {
+          // Imported here rather than at the top so Playwright's module graph
+          // never enters the serverless bundle for the POST-only path.
+          const { submitFormInBrowser } = await import("./browser-check.mjs");
+          entry.submission = await submitFormInBrowser(url, args);
+        } else {
+          entry.submission = await submitForm(url, args);
+        }
       }
       checked.push(entry);
     }

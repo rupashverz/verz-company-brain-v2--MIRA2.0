@@ -85,6 +85,10 @@ export default async function SiteHealthPage({
   const submitTesting = {
     on: settingMap.get("SITE_CHECK_SUBMIT_FORMS") === "on",
     email: settingMap.get("SITE_CHECK_TEST_EMAIL") || null,
+    // A boolean, never the value. This is read on the server and handed to a
+    // CLIENT component, so anything here ends up in the browser bundle — and
+    // this particular value is what opens a client site's CAPTCHA.
+    hasSecret: Boolean((process.env.SITE_CHECK_FORM_SECRET || "").trim()),
   };
 
   // The latest check for each watched site, so the list can say what happened

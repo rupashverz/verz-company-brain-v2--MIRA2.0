@@ -1,0 +1,194 @@
+/**
+ * Submitting a form the way a customer actually does — in a real browser.
+ *
+ * WHY THIS EXISTS ALONGSIDE THE PLAIN POST. `submitForm()` in full-check.mjs
+ * posts straight to the form's endpoint. That is cheap, runs anywhere, and
+ * proves the handler and the mail step work — but it never executes the page's
+ * JavaScript, so it cannot see the failures that live there: a form widget
+ * that stops rendering after a theme update, a submit button wired to a
+ * handler that throws, a CAPTCHA script blocked by a security plugin. Those
+ * break the form for every real visitor while the endpoint stays perfectly
+ * healthy, and a POST-only check calls that site fine.
+ *
+ * This drives the real page instead: real navigation, real JavaScript, real
+ * field entry, real click. What it costs is a browser, which is why it is
+ * OPTIONAL and per-form rather than the default — see the graceful exit below.
+ *
+ * PLAYWRIGHT IS AN OPTIONAL, DYNAMIC IMPORT ON PURPOSE. It cannot run on
+ * Vercel's serverless functions, which is where this app is deployed today, so
+ * making it a hard dependency would break the build for a feature that could
+ * not run anyway. Instead the import is attempted at call time and its absence
+ * is reported as "not attempted, here is why" — the same three-state shape the
+ * rest of the checker uses, never a silent pass. Once the VPS exists:
+ *
+ *     npm i -D playwright && npx playwright install chromium
+ *
+ * and every form marked `method: "browser"` starts being checked for real,
+ * with no code change here.
+ */
+
+const UA = 'VerzCompanyBrain-HealthCheck/1.0 (+admin console)';
+const NAV_TIMEOUT = 20_000;
+const SETTLE_MS = 2_500;
+
+/** Same two throwaway files the POST path attaches, built the same way. */
+function testFileBuffer(kind) {
+  if (kind === 'pdf') {
+    return {
+      name: 'verz-health-check.pdf',
+      mimeType: 'application/pdf',
+      buffer: Buffer.from(
+        '%PDF-1.4\n' +
+          '1 0 obj<</Type/Catalog/Pages 2 0 R>>endobj\n' +
+          '2 0 obj<</Type/Pages/Kids[3 0 R]/Count 1>>endobj\n' +
+          '3 0 obj<</Type/Page/Parent 2 0 R/MediaBox[0 0 200 200]>>endobj\n' +
+          'trailer<</Root 1 0 R>>\n%%EOF\n',
+        'utf8'
+      ),
+    };
+  }
+  return {
+    name: 'verz-health-check.png',
+    mimeType: 'image/png',
+    buffer: Buffer.from(
+      'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==',
+      'base64'
+    ),
+  };
+}
+
+/**
+ * Fill and submit the first form on a page, in a real browser.
+ *
+ * @param {string} url
+ * @param {{ email?: string, message?: string, name?: string, secret?: string | null }} opts
+ * @returns {Promise<object>} the same result shape submitForm() returns
+ */
+export async function submitFormInBrowser(url, opts) {
+  const email = opts && opts.email;
+  const message = (opts && opts.message) || 'Automated health check from Verz. Please ignore this message.';
+  const personName = (opts && opts.name) || 'Verz Health Check';
+  const secret = (opts && opts.secret) || null;
+  if (!email) return { attempted: false, reason: 'no test address configured' };
+
+  let chromium;
+  try {
+    ({ chromium } = await import('playwright'));
+  } catch {
+    // NOT a failure of the site. Said in those words because "not attempted"
+    // and "broken" must never render the same on the health screen.
+    return {
+      attempted: false,
+      reason: 'browser checks need Playwright, which is not installed here - run these on the VPS',
+      needsBrowser: true,
+    };
+  }
+
+  let browser;
+  try {
+    browser = await chromium.launch({ args: ['--no-sandbox'] });
+    const context = await browser.newContext({
+      userAgent: UA,
+      // The same header the POST path sends, on every request the page makes,
+      // so the site-side plugin recognises the page load AND the submission.
+      extraHTTPHeaders: secret ? { 'x-verz-health-check': secret } : {},
+    });
+    const page = await context.newPage();
+
+    const response = await page.goto(url, { waitUntil: 'domcontentloaded', timeout: NAV_TIMEOUT });
+    if (!response || response.status() >= 400) {
+      return {
+        attempted: false,
+        reason: 'the page did not load: HTTP ' + (response ? response.status() : 'no response'),
+      };
+    }
+    // Forms injected by JavaScript need a moment; a fixed settle beats
+    // guessing at a selector that differs per plugin.
+    await page.waitForTimeout(SETTLE_MS);
+
+    const form = page.locator('form').first();
+    if ((await form.count()) === 0) {
+      return { attempted: false, reason: 'no form element on the rendered page' };
+    }
+
+    // ---- Fill, by the same name/type guesses the POST path uses -----------
+    const inputs = await form.locator('input, textarea, select').all();
+    let filled = 0;
+    for (const el of inputs) {
+      const type = ((await el.getAttribute('type')) || 'text').toLowerCase();
+      const name = ((await el.getAttribute('name')) || '').toLowerCase();
+      if (!name || ['submit', 'button', 'image', 'reset', 'hidden'].includes(type)) continue;
+      if (!(await el.isVisible().catch(() => false)) && type !== 'file') continue;
+
+      try {
+        if (type === 'file') {
+          const hint = ((await el.getAttribute('accept')) || '') + ' ' + name;
+          await el.setInputFiles(testFileBuffer(/pdf|document|cv|resume/i.test(hint) ? 'pdf' : 'png'));
+        } else if (type === 'checkbox' || type === 'radio') {
+          const required = (await el.getAttribute('required')) !== null;
+          if (required || /consent|agree|privacy|terms|policy/.test(name)) await el.check({ force: true });
+        } else if (type === 'email' || /e-?mail/.test(name)) {
+          await el.fill(email);
+        } else if (type === 'tel' || /phone|mobile|contact-?number/.test(name)) {
+          await el.fill('+6580000000');
+        } else if (/company|organisation|organization/.test(name)) {
+          await el.fill('Verz Design (automated check)');
+        } else if (/name/.test(name)) {
+          await el.fill(personName);
+        } else if (/subject|title/.test(name)) {
+          await el.fill('Automated health check - please ignore');
+        } else {
+          const tag = await el.evaluate((n) => n.tagName.toLowerCase());
+          if (tag === 'select') {
+            // Skip the placeholder option, which is usually index 0.
+            const count = await el.locator('option').count();
+            if (count > 1) await el.selectOption({ index: 1 });
+          } else {
+            await el.fill(message);
+          }
+        }
+        filled++;
+      } catch {
+        // One awkward field must not abandon the whole check — the submit
+        // below will report a genuine validation failure anyway.
+      }
+    }
+
+    // ---- Submit ------------------------------------------------------------
+    const before = page.url();
+    const submit = form.locator('input[type=submit], button[type=submit], button:not([type])').first();
+    if ((await submit.count()) === 0) {
+      return { attempted: false, reason: 'no submit control found on the form' };
+    }
+    await submit.click({ timeout: 10_000 }).catch(() => {});
+    await page.waitForTimeout(6_000);
+
+    const text = ((await page.locator('body').innerText().catch(() => '')) || '').slice(0, 5000);
+    const navigated = page.url() !== before;
+    const looksAccepted = /thank you|thanks|success|received|we will|submitted|message sent/i.test(text);
+    const looksRejected = /error|required|invalid|failed|try again|spam|please fill/i.test(text);
+    const accepted = looksAccepted && !looksRejected;
+
+    return {
+      attempted: true,
+      accepted,
+      fieldsFilled: filled,
+      detail: accepted
+        ? 'the page showed a success message after submitting'
+        : looksRejected
+          ? 'the page showed an error after submitting'
+          : navigated
+            ? 'the page navigated but said nothing recognisable - treat as unproven'
+            : 'nothing recognisable happened after clicking submit - treat as unproven',
+      endpoint: 'browser',
+      // Wording matched, not a status word from a plugin. Same honesty rule as
+      // the POST path: a guess is labelled a guess.
+      confident: false,
+      via: secret ? 'monitor exemption' : 'no exemption configured',
+    };
+  } catch (err) {
+    return { attempted: true, accepted: false, detail: 'browser check failed: ' + (err && err.message ? err.message : err) };
+  } finally {
+    if (browser) await browser.close().catch(() => {});
+  }
+}

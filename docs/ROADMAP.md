@@ -88,6 +88,7 @@ for the record, struck through.
 | ~~R34~~ | ~~Decide whether a form check should SUBMIT the form~~ — **DECIDED 2026-08-18: yes, and built.** Rupash: *"I want to check if not just rendered but also check if the form submission working or not as well"*. Off by default and needs two switches to agree — the master setting plus a per-form flag — because a nightly job posting to every client contact form should not be one flag away. **Two things to know**: it proves the site ACCEPTED the submission, not that the email arrived, so `SITE_CHECK_TEST_EMAIL` must be a real Verz mailbox somebody watches; and a form behind reCAPTCHA cannot be submitted by anything automated, which is recorded as its own state rather than as a failure. Verz's own contact form is already one | done | §2.12.17 |
 | R36 | **Set the two form-submission settings, if you want submissions tested.** At Platform → Settings: turn `SITE_CHECK_SUBMIT_FORMS` on, and put a real Verz address in `SITE_CHECK_TEST_EMAIL` — that address is where the test messages land, and reading them is the ONLY way to learn whether a form that accepts a submission actually delivers it. Then mark the individual forms on the watchlist. All three are needed; any one missing means nothing is submitted | a decision and an address | §2.12.17 |
 | R37 | **Convert People's filters to URL-driven state**, the same pattern the other six list screens already use (`readListState`/`listHref`, done 2026-08-16). Today its search/role/status filters are plain React state, which is why saved views (§2.12.20) deliberately does not cover it — a saved view there would open the unfiltered list and look broken. Real, separate work; not a decision, an estimate is enough to schedule it | development time | §2.12.20 |
+| R38 | **Deploy the form-testing exemption, which is three steps and only you can do two of them.** (1) Generate a secret (`node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"`) and set `SITE_CHECK_FORM_SECRET` in `.env.local` **and** Vercel. (2) Copy `integrations/wordpress/verz-health-check.php` into each client site's `wp-content/mu-plugins/` and add the same value as `VERZ_HEALTH_SECRET` in that site's `wp-config.php`. (3) Tell me which form plugins the sites actually use — **CF7 and WPForms are covered with verified hooks; Gravity Forms and Elementor are NOT**, because neither publishes a CAPTCHA-skip filter and inventing one would fail silently. Full runbook in `docs/SITE_HEALTH_FORM_TESTING.md` | a secret, file access to the client sites, and the plugin mix | §2.12.22 |
 | R35 | **Give me the site list, and the forms per site.** The watchlist is empty, so the nightly check currently does nothing — which is not the same as everything being healthy, and the run says so rather than reporting success. Add them at Platform → Site health, or send the list and I will load it | a list | §2.12.16 |
 | ~~R20~~ | ~~Turn on two-factor for yourself~~ — **DONE 2026-08-18.** Enrolled, and the session invalidation that followed confirmed it took. Export now needs a code from the last 15 minutes, which is the first real control on it rather than more detection. **R21 is now live rather than hypothetical**: losing that authenticator means removing the factor from the Supabase dashboard, so that route should be written down somewhere outside this console. Original note: **Turn on two-factor for yourself**, at Platform → Security. One click and an authenticator app. Sign-in today is a magic link, which is possession of an inbox and nothing more, so anyone who can read that mailbox is an administrator of a system holding thousands of client contacts and every contract value on file. **Enforcement follows enrolment**, so nobody else is affected until they enrol too | `/admin/security` | §2.12.1 — and it is the prerequisite for real step-up auth before export |
 | R21 | **Two-factor: the switch now EXISTS (0066), and the recommendation is not to use it yet.** Rupash asked how mandatory would be turned on and off, which it could not be — enforcement followed enrolment and nothing else. `BRAIN_MFA_REQUIRED` is now a setting (`off` / `admins`) on Platform → Settings, audited like every other change, enforced in `requireAdmin()` rather than middleware, and impossible to switch on from an account with no factor of its own. **What is still open is the decision, and the advice is: leave it off while there is one administrator** — it protects nothing today (he is already enrolled) and adds a way to be locked out. Turn it on the day a second person holds `admin`. **The real gap is recovery**: save the TOTP secret in a password manager, or enrol the same secret on a second device, so the Supabase dashboard is a backstop rather than the only door | a decision, plus two minutes | §2.12.1 |
@@ -1318,6 +1319,99 @@ uuid → text), 0078 (site-health allowlist entries,
 `admin_site_checks_batch_acknowledge`), 0079 (people allowlist entries,
 `admin_people_set_role_bulk`, `admin_people_set_adjustment`). All four
 applied directly to production and confirmed live.
+
+### 2.12.22 Testing a form that sits behind a CAPTCHA — ✅ 2026-08-19
+
+Rupash: *"Most of the forms are using recaptcha/hcaptcha/turnstile... you need
+to find a way to get the form submitted and check, else there is no point."*
+Correct: submission testing shipped 2026-08-18 and skipped every protected
+form, which is most of them, so it was verifying almost nothing.
+
+**WHAT WAS NOT DONE, AND WHY IT IS NOT A LIMITATION WORTH ROUTING AROUND.** No
+CAPTCHA is solved, evaded or brute-forced here. A solver service is a terms
+violation for Google, hCaptcha and Cloudflare alike, it is the exact tooling
+spam operations use, and it would make Verz's own monitoring look like an
+attack to the protection its clients depend on. A CAPTCHA exists to stop
+automated submissions; nothing automated can pass a real one. That is a
+property of the thing, not an obstacle to engineer past.
+
+**WHAT WAS DONE INSTEAD: the site owner grants its own monitor an exemption.**
+Verz builds and maintains these sites, so Verz can install a small mu-plugin
+(`integrations/wordpress/verz-health-check.php`) that recognises one
+pre-authorised caller by a shared secret and skips **only** the human-check for
+it. Every other layer still runs for real — required fields, consent boxes,
+spam filtering, the plugin's own processing, the mail send. What is verified is
+everything a real enquiry passes through except the CAPTCHA itself; what is not
+verified is the widget's own health, which by definition no machine can test.
+
+**BOTH SUBMISSION METHODS, CHOSEN PER FORM**, because they catch different
+failures and only one of them runs today:
+
+- **Direct POST** — straight to the handler. Runs on Vercel now. Proves the
+  handler and the mail step. Blind to front-end breakage.
+- **Real browser** — Chromium via Playwright: real navigation, real JS, real
+  click. Also catches a widget that stopped rendering or a submit button wired
+  to a script that throws. Needs the VPS.
+
+`method` is per-form rather than per-site, defaulting to `post`, so nothing
+silently starts depending on infrastructure that does not exist. **Playwright
+is an optional dynamic import** and its absence reports *"not attempted, here
+is why"* rather than passing — the three-state shape this checker already uses
+everywhere. It is also declared external in `next.config.js`: webpack resolves
+a literal `import("playwright")` at BUILD time regardless of the try/catch, so
+the build failed on a package deliberately not installed, and the optionality
+was real at runtime and fictional at build time until that was fixed.
+
+**A SECOND BUG SAT UNDERNEATH THE MISSING UI, and it made the whole feature
+unreachable.** `site-watchlist/route.ts` was the only write path into
+`site_watchlist.forms`, and its parser kept `{url, label}` and silently dropped
+`submit` — the exact per-form flag `full-check.mjs` requires before it will
+ever POST. So submission testing could not be switched on by anyone, through
+any route, including a caller who set it explicitly. Same family as the
+`entity_id` bug: a field discarded in transit, failing silently, looking
+configured.
+
+**File uploads now work**, which unblocked the highest-value forms on most
+sites — quote and application forms ask for a document, `file` inputs were
+skipped, and the check was abandoned for the whole form. Both paths attach a
+generated throwaway (a 1×1 PNG, or a minimal one-page PDF when `accept` or the
+field name suggests a document), built in memory rather than committed as
+binary fixtures.
+
+**FOUR GATES ON THE EXEMPTION, EACH FAILING CLOSED**, because a secret that
+opens a client's CAPTCHA is worth more than most things in this repo: no secret
+defined on the site means installing the file changes nothing; the header is
+compared with `hash_equals` (constant-time, so it cannot be recovered a
+character at a time by timing); an optional IP allowlist; and a **rate limit of
+12 monitored submissions per hour per site**, which is the one that bounds a
+leak — abuse caps at a handful of messages rather than an open relay into a
+client's inbox. The exemption skips the CAPTCHA and nothing else, so even a
+leaked secret does not turn the form into an unfiltered pipe.
+
+**THE HOOK NAMES WERE VERIFIED, NOT GUESSED**, because a wrong WordPress filter
+name fails silently and looks installed — precisely the shape that has cost
+this project four bugs in a day before. CF7's `wpcf7_spam` and WPForms'
+`wpforms_process_bypass_captcha` are confirmed against vendor documentation
+(WPForms publishes that filter for automated testing specifically). **Gravity
+Forms and Elementor Pro are NOT covered and are recorded as gaps** rather than
+assumed: neither publishes a CAPTCHA-skip filter, and fabricating one would
+have shipped a table saying "supported" over code that did nothing. Both can be
+added per-site through the `verz_health_skip_captcha` filter the plugin exposes.
+
+Verified against a local fixture server before shipping — 11 assertions: a
+CAPTCHA with no secret still refuses (unchanged), a CAPTCHA with the secret
+proceeds and is recorded as going *via the exemption*, the header actually
+reaches the site, a file input produces a real multipart body with genuine PDF
+magic bytes, hidden nonces survive, a required consent box is ticked, and the
+browser path degrades gracefully instead of crashing. Runbook:
+`docs/SITE_HEALTH_FORM_TESTING.md`. Deployment is **R38** — the secret and the
+per-site plugin install need Rupash.
+
+**Still not proven, and said out loud: delivery.** A pass means the handler
+ACCEPTED the message, not that it arrived in an inbox. A handler that accepts
+and silently fails to deliver still passes. Closing that needs a monitoring
+mailbox read over IMAP with a token matched per submission — genuinely worth
+doing, deliberately not smuggled into this change.
 
 ### 2.12.9 What to build, in order — 🔨 *statuses corrected 2026-08-18*
 
