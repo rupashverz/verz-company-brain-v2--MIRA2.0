@@ -205,11 +205,18 @@ export async function checkForm(url) {
 // Submitting
 // ---------------------------------------------------------------------------
 
-/** Pull the first <form> out of a page, with its fields. Regex, and honest about it. */
+/** Pull the RIGHT <form> out of a page, with its fields. Regex, and honest about it. */
 function parseForm(html, pageUrl) {
-  const m = html.match(/<form\b[^>]*>[\s\S]*?<\/form>/i);
-  if (!m) return null;
-  const block = m[0];
+  const blocks = [...html.matchAll(/<form\b[^>]*>[\s\S]*?<\/form>/gi)].map((x) => x[0]);
+  if (!blocks.length) return null;
+
+  // THE FIRST FORM ON A PAGE IS USUALLY THE SEARCH BOX. A real contact page
+  // carries three or four forms — search, a newsletter signup, the contact
+  // form — and taking the first one meant submitting a search. Prefer the one
+  // that is recognisably a contact form; fall back to the first only when
+  // nothing identifies itself.
+  const block =
+    blocks.find((b) => /_wpcf7|wpforms|gform_|elementor-form|nf-form/i.test(b)) ?? blocks[0];
 
   const attr = (name) => {
     const re = new RegExp('<form\\b[^>]*?\\b' + name + '\\s*=\\s*["\']([^"\']*)["\']', 'i');
@@ -222,7 +229,10 @@ function parseForm(html, pageUrl) {
   // HIDDEN FIELDS MATTER MOST: WordPress nonces and Contact Form 7's unit tag
   // live there, and a submission without them is rejected as spam — which
   // would look like a broken form rather than a wrong request.
-  for (const tag of html.match(/<(input|textarea|select)\b[^>]*>/gi) || []) {
+  // SCANNED WITHIN THE CHOSEN FORM, not across the whole page. This used to
+  // read every input on the document, so a search box's `s` and `post_type`
+  // were posted alongside the contact fields.
+  for (const tag of block.match(/<(input|textarea|select)\b[^>]*>/gi) || []) {
     const name = (tag.match(/\bname\s*=\s*["'][^"']+["']/i) || [null])[0];
     const nameVal = name ? name.replace(/^[^"']*["']|["']$/g, '') : null;
     if (!nameVal) continue;
@@ -240,13 +250,40 @@ function parseForm(html, pageUrl) {
     });
   }
 
+  // A <select> submits one of ITS OWN options. Sending free text produces
+  // "Undefined value was submitted through this field" — a real CF7 rejection
+  // that reads like a broken form. Options with no `value` attribute submit
+  // their label, which is how most WordPress dropdowns are built.
+  for (const sel of block.match(/<select\b[\s\S]*?<\/select>/gi) || []) {
+    const name = (sel.match(/\bname\s*=\s*["']([^"']+)["']/i) || [])[1];
+    if (!name) continue;
+    const options = [];
+    for (const opt of sel.matchAll(/<option\b([^>]*)>([\s\S]*?)<\/option>/gi)) {
+      const valAttr = (opt[1].match(/\bvalue\s*=\s*["']([^"']*)["']/i) || [])[1];
+      const label = opt[2].replace(/<[^>]*>/g, '').trim();
+      options.push(valAttr !== undefined ? valAttr : label);
+    }
+    const field = fields.find((f) => f.name === name);
+    if (field) {
+      field.type = 'select';
+      // Skip the placeholder — an empty value, or a first option that is
+      // plainly an instruction rather than a choice.
+      field.options = options.filter((o, i) => o !== '' && !(i === 0 && /please|select|choose|--/i.test(o)));
+    }
+  }
+
   let action = attr('action') || pageUrl;
   try {
     action = new URL(action, pageUrl).toString();
   } catch {
     action = pageUrl;
   }
-  return { action, method: (attr('method') || 'post').toLowerCase(), fields };
+  return {
+    action,
+    method: (attr('method') || 'post').toLowerCase(),
+    enctype: (attr('enctype') || '').toLowerCase(),
+    fields,
+  };
 }
 
 /** reCAPTCHA, hCaptcha, Turnstile — anything that exists to stop exactly this. */
@@ -305,7 +342,7 @@ function fileKindFor(field) {
  */
 function fillFields(fields, opts) {
   const fileFields = fields.filter((f) => f.type === 'file');
-  const body = fileFields.length ? new FormData() : new URLSearchParams();
+  const body = fileFields.length || (opts && opts.forceMultipart) ? new FormData() : new URLSearchParams();
 
   for (const f of fileFields) {
     const { blob, name } = testFile(fileKindFor(f));
@@ -320,14 +357,28 @@ function fillFields(fields, opts) {
     // live here and a submission missing them is rejected.
     if (f.type === 'hidden') { body.set(f.name, f.value); continue; }
 
+    // A dropdown takes one of its own options, never free text.
+    if (f.type === 'select') {
+      if (f.options && f.options.length) body.set(f.name, f.options[0]);
+      continue;
+    }
     if (f.type === 'checkbox' || f.type === 'radio') {
       // Consent boxes are usually required, and an unticked one is the most
-      // common reason a genuine submission is refused.
-      if (f.required || /consent|agree|privacy|terms|policy/.test(n)) body.set(f.name, f.value || '1');
+      // common reason a genuine submission is refused. `acceptance` is in the
+      // list because that is what Contact Form 7 names them — and CF7 enforces
+      // them in its own config rather than with an HTML `required` attribute,
+      // so the attribute check alone never ticked them.
+      if (f.required || /consent|agree|privacy|terms|policy|acceptance/.test(n)) body.set(f.name, f.value || '1');
       continue;
     }
     if (f.type === 'email' || /e-?mail/.test(n)) { body.set(f.name, opts.email); continue; }
-    if (f.type === 'tel' || /phone|mobile|contact-?number/.test(n)) { body.set(f.name, '+6580000000'); continue; }
+    // `number` is included deliberately: a field called `your-number` is a
+    // phone box on most of these forms, and filling it with a paragraph of
+    // message text is what makes an otherwise-healthy form reject us.
+    if (f.type === 'tel' || f.type === 'number' || /phone|mobile|contact-?number|number/.test(n)) {
+      body.set(f.name, '+6580000000');
+      continue;
+    }
     if (/company|organisation|organization/.test(n)) { body.set(f.name, 'Verz Design (automated check)'); continue; }
     if (/name/.test(n)) { body.set(f.name, opts.name); continue; }
     if (/subject|title/.test(n)) { body.set(f.name, 'Automated health check - please ignore'); continue; }
@@ -502,7 +553,13 @@ export async function submitForm(url, opts) {
   // than by the plugin's stylesheet, because a theme can ship the CSS
   // without the plugin.
   const cf7 = form.fields.find((f) => f.name === '_wpcf7');
-  const body = fillFields(form.fields, { email, message, name });
+  // CONTACT FORM 7'S REST ENDPOINT REFUSES urlencoded OUTRIGHT — "The request
+  // payload format is not supported" — because its own JavaScript posts a
+  // FormData. A form declaring multipart enctype needs the same. Sending
+  // urlencoded here meant every CF7 site failed before validation even ran,
+  // and the failure looked like a broken form rather than a wrong request.
+  const forceMultipart = Boolean(cf7 && cf7.value) || form.enctype === 'multipart/form-data';
+  const body = fillFields(form.fields, { email, message, name, forceMultipart });
   // fetch sets its own multipart boundary, so the content-type must be left
   // alone for FormData — setting it by hand produces a boundary-less header
   // and the server reads an empty body.
