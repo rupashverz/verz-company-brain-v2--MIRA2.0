@@ -498,6 +498,39 @@ status.** A green deploy with a red CI means the code works with credentials and
 would not build without them. Those are different claims, and this repo has
 chosen to care about the second.
 
+## THE BACKUP JOB'S IDENTITY CLOBBERED THE REPO'S, AND FROZE PRODUCTION (2026-08-19)
+
+**Fifteen commits merged, CI green on every one, and NONE of them deployed.**
+Production served a build from 01:02 while a full day's work continued against
+it. The Vercel commit status said `failure` the entire time; nobody read it,
+because CI was green — and CI is the check this repo trained itself to trust.
+
+`readyState: BLOCKED` from the Vercel API, and the cause is one line of git
+config: `user.email` in this repository was **`backup@users.noreply.github.com`**,
+the identity `.github/workflows/daily-backup.yml` sets for its own commits to
+the orphan `backups` branch. Correct there; catastrophic here. **Vercel's Hobby
+plan will only build a commit whose author is the team owner**, so every commit
+authored by the backup bot was refused before a build ever started —
+`Builds: . [0ms]`.
+
+**This file predicted it exactly and it still cost a day.** From the GitHub
+auto-deploy section: *"If a fresh clone/session ever resets local git config,
+redo this before assuming a future deploy failure is App-access-related again
+— check the commit author first."* Right, written down, and unread.
+
+- **`git log --format=%ae` IS THE FIRST DIAGNOSTIC for a deploy that never
+  ran.** A build that fails has logs; a build never allowed to start has none,
+  and that absence is the signal. Chasing build errors finds nothing.
+- **A green CI does not mean a deploy happened.** They answer different
+  questions: CI builds without credentials, Vercel builds and *ships*. Check
+  `gh api repos/.../commits/<sha>/status` after pushing — which this file
+  already instructs, and which quietly stops being done once CI goes green.
+- **The correct identity is `87367518+rupashverz@users.noreply.github.com`
+  with name `rupashverz`** — GitHub's own pre-verified noreply address for
+  that account.
+- **A worktree shares the repository config**, so fixing it in either place
+  fixes both, and breaking it in either breaks both.
+
 ## npm run build, NOT tsc --noEmit (2026-08-17)
 
 **A deploy failed because I typechecked instead of building.** `next build` also
