@@ -338,13 +338,31 @@ export async function verifyExemption(url, secret) {
       fetch(endpoint, { headers: { "user-agent": UA, "x-verz-health-check": secret } })
     );
     if (res.status === 404) {
-      // The plugin answers 404 to a wrong secret ON PURPOSE, so this one
-      // status covers two causes and must say so rather than pick one.
+      // TWO VERY DIFFERENT 404s, AND WORDPRESS TELLS THEM APART FOR US.
+      //
+      //   rest_no_route  WordPress itself: no such route is registered, so
+      //                  the plugin never loaded. The file is absent, empty,
+      //                  truncated, or not directly inside mu-plugins.
+      //   not_found      OUR plugin, refusing a caller it does not recognise
+      //                  — it is loaded and running, and the secret is wrong.
+      //
+      // Reporting both as "not installed, or wrong secret" sent people to
+      // check the wrong thing: an installed-but-empty file reads as a key
+      // mismatch, and a key mismatch reads as a missing file.
+      const body = await res.json().catch(() => null);
+      if (body && body.code === "rest_no_route") {
+        return {
+          ok: false,
+          stage: "plugin",
+          detail:
+            "WordPress says no such route exists, which means verz-health-check.php is not being loaded. The file must sit DIRECTLY in wp-content/mu-plugins/ (not a subfolder), and must not be empty — an interrupted upload leaves a 0-byte file that looks installed. Re-upload it, overwriting, then check again.",
+        };
+      }
       return {
         ok: false,
-        stage: "plugin",
+        stage: "secret",
         detail:
-          "The site answered 404. Either verz-health-check.php is not installed, or it is installed with a different VERZ_HEALTH_SECRET than this system holds. Both look identical from outside, deliberately.",
+          "The plugin is installed and running, and refused this system's key — so VERZ_HEALTH_SECRET in that site's wp-config.php does not match. Generate a new key here and paste it in again.",
       };
     }
     if (!res.ok) {
