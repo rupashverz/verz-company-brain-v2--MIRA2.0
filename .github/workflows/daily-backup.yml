@@ -113,7 +113,24 @@ jobs:
             echo "changed=false" >> "$GITHUB_OUTPUT"
             echo "Nothing changed since the last backup."
           else
-            git commit -q -m "Backup $STAMP"
+            # `[skip ci]` STOPS VERCEL DEPLOYING THIS BRANCH (added 2026-08-19).
+            # Vercel builds every branch push, and this one holds no app at all —
+            # no package.json, no apps/web, nothing to build. Every backup was
+            # therefore producing a dead deployment: Blocked when the author was
+            # this bot (Hobby only builds the owner's commits) or Error after a
+            # 3-second build when it was not.
+            #
+            # It is cosmetic until it isn't. A list of red rows nobody expects to
+            # be green is exactly where a genuine production failure hides, and
+            # this repo has already lost a full day to a deploy problem sitting
+            # in plain sight. Keep the deployment list meaningful.
+            #
+            # Done in the commit message rather than a Vercel setting on purpose:
+            # it is version-controlled, it travels with the workflow, and it
+            # cannot affect main. An ignored-build-step command applies to EVERY
+            # branch, so getting its exit codes backwards would stop production
+            # deploying — a worse failure than the noise it removes.
+            git commit -q -m "Backup $STAMP [skip ci]"
             git push -q origin backups
             echo "changed=true" >> "$GITHUB_OUTPUT"
           fi
