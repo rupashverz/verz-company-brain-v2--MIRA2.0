@@ -1,6 +1,8 @@
 import { NextRequest, NextResponse } from "next/server";
+import { supabaseService } from "@/lib/supabase";
 import { requireAdminApi } from "@/lib/admin/guard";
 import { detectCms, verifyExemption } from "@/lib/site-health/detect-cms.mjs";
+import { hostOf } from "@/lib/site-health/full-check.mjs";
 
 export const dynamic = "force-dynamic";
 // Two outbound requests to somebody else's server, each with its own timeout.
@@ -47,9 +49,19 @@ export async function POST(req: NextRequest) {
   // Shopify store would report "not installed" for something that could never
   // be installed — a false problem, which is worse than no answer. Asked only
   // where the answer means something.
+  // THE SITE'S OWN KEY (0081). Verifying against the wrong key would report
+  // "not installed" for a site that is installed perfectly — the plugin
+  // answers 404 to a key it does not recognise, and that is indistinguishable
+  // from absence by design.
+  const domain = hostOf(url);
+  const { data: keyRow } = domain
+    ? await supabaseService().from("site_monitor_keys").select("secret").eq("domain", domain).maybeSingle()
+    : { data: null };
+  const secret = keyRow?.secret || (process.env.SITE_CHECK_FORM_SECRET || "").trim() || null;
+
   const exemption =
     detection.cms === "wordpress"
-      ? await verifyExemption(url, (process.env.SITE_CHECK_FORM_SECRET || "").trim() || null)
+      ? await verifyExemption(url, secret)
       : {
           ok: false,
           stage: "not-applicable",

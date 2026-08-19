@@ -93,12 +93,32 @@ async function rest(pathAndQuery, extraHeaders = {}) {
  * Views are skipped: they are derived, they restore themselves from the
  * migrations, and dumping them doubles the size of the backup for nothing.
  */
+/**
+ * Tables deliberately NOT backed up.
+ *
+ * DISCOVERY IS THE RIGHT DEFAULT AND THIS IS THE ONE EXCEPTION TO IT. Every
+ * other table is included precisely because nobody has to remember to add it.
+ * That is correct for business data and wrong for a credential: this backup is
+ * committed to git, so a secret written into it is in history permanently, on
+ * every clone, and cannot be removed by deleting the row later.
+ *
+ * `site_monitor_keys` holds the per-site keys that let the health monitor past
+ * a client site's CAPTCHA. They are REGENERABLE — press the button again and
+ * paste the new value into that site's wp-config.php — which is what makes
+ * excluding them safe rather than a hole in the backup.
+ *
+ * Anything added here must be regenerable. A table that cannot be rebuilt does
+ * not belong on this list, whatever it contains.
+ */
+const NEVER_BACKED_UP = new Set(["site_monitor_keys"]);
+
 async function discoverTables() {
   const spec = await (await rest("")).json();
   const tables = Object.keys(spec.paths ?? {})
     .filter((p) => p !== "/" && !p.includes("{") && !p.startsWith("/rpc"))
     .map((p) => p.slice(1))
     .filter((name) => !name.startsWith("v_"))
+    .filter((name) => !NEVER_BACKED_UP.has(name))
     .sort();
 
   // Stable pagination needs a deterministic ORDER BY, and not every table has

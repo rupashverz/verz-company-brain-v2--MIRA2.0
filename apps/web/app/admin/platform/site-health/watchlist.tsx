@@ -3,7 +3,7 @@
 import * as React from "react";
 import { useRouter } from "next/navigation";
 import * as DialogPrimitive from "@radix-ui/react-dialog";
-import { Plus, Play, Trash2, Globe, Pencil, X, ShieldCheck } from "lucide-react";
+import { Plus, Play, Trash2, Globe, Pencil, X, ShieldCheck, KeyRound } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Panel, Callout } from "@/components/ui/panel";
@@ -80,12 +80,10 @@ export function Watchlist({
   submitTesting,
 }: {
   sites: WatchedSite[];
-  /** Whether SITE_CHECK_SUBMIT_FORMS is on, a test email is set, and a
-   * monitoring key exists — read once on the server so the editor can say the
-   * truth instead of a generic reminder. `hasSecret` is a BOOLEAN, never the
-   * secret itself: this is a client component and its props ship to the
-   * browser. */
-  submitTesting: { on: boolean; email: string | null; hasSecret: boolean };
+  /** Read once on the server so the editor can state the truth rather than a
+   * generic reminder. Booleans and DOMAINS only — never a secret: this is a
+   * client component and its props ship to the browser. */
+  submitTesting: { on: boolean; email: string | null; hasSecret: boolean; keyedDomains: string[] };
 }) {
   const router = useRouter();
   const toast = useToast();
@@ -98,6 +96,45 @@ export function Watchlist({
   const [saving, setSaving] = React.useState(false);
   const [inspection, setInspection] = React.useState<InspectResult | null>(null);
   const [inspecting, setInspecting] = React.useState(false);
+  const [newKey, setNewKey] = React.useState<{ snippet: string; rotated: boolean } | null>(null);
+  const [keying, setKeying] = React.useState(false);
+
+  /**
+   * Mint this site's own monitoring key.
+   *
+   * Shown once and never fetched again — an endpoint that hands back an
+   * existing key on request is a far larger target than one that only mints a
+   * new one. Losing it costs one rotation, which is the same single paste the
+   * first key needed.
+   */
+  async function generateKey(domain: string) {
+    const ok = await confirmAction({
+      title: `Generate a monitoring key for ${domain}?`,
+      body: "You will see it once, to paste into that site's wp-config.php. It is not retrievable afterwards — losing it just means generating another.",
+      confirmLabel: "Generate",
+      consequences: [
+        "If this site already has a key, the old one stops working the moment its wp-config is updated to the new value.",
+      ],
+    });
+    if (!ok) return;
+
+    setKeying(true);
+    setNewKey(null);
+    try {
+      const res = await fetch("/api/admin/site-monitor-key", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ domain }),
+      });
+      const json = await res.json();
+      if (!res.ok) throw new Error(json.error ?? `HTTP ${res.status}`);
+      setNewKey({ snippet: json.snippet, rotated: json.rotated });
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : String(e));
+    } finally {
+      setKeying(false);
+    }
+  }
 
   /**
    * Ask the site itself what it is and whether the exemption works there.
@@ -134,8 +171,10 @@ export function Watchlist({
       }))
     );
     // Cleared, not carried over: a result from the previous site rendered
-    // under this one's name would be worse than showing nothing.
+    // under this one's name would be worse than showing nothing — and a KEY
+    // shown under the wrong domain would be pasted into the wrong wp-config.
     setInspection(null);
+    setNewKey(null);
     setEditingDomain(site.domain);
   }
 
@@ -623,21 +662,20 @@ export function Watchlist({
                 real client site, so it is stated here rather than left to be
                 discovered from a nightly "not submitted" result. */}
             <p className="mt-2 text-xs leading-relaxed text-muted-foreground">
-              {submitTesting.hasSecret ? (
+              {editingDomain && submitTesting.keyedDomains.includes(editingDomain) ? (
                 <>
-                  A monitoring key <strong className="text-foreground">is configured</strong>, so a form
-                  behind reCAPTCHA, hCaptcha or Turnstile can still be submitted —{" "}
-                  <em>on sites where the Verz mu-plugin is installed</em>, which recognises that key and
-                  skips only the human-check. Sites without it will report the CAPTCHA and skip the
-                  submission, which is not a failure.
+                  This site <strong className="text-foreground">has its own monitoring key</strong>, so a
+                  form behind reCAPTCHA, hCaptcha or Turnstile can be submitted — provided the Verz
+                  mu-plugin is installed there with the matching value. Use{" "}
+                  <em>Check this site&rsquo;s setup</em> below to confirm it rather than assume it.
                 </>
               ) : (
                 <>
-                  No monitoring key is set (<code>SITE_CHECK_FORM_SECRET</code>), so any form behind a
-                  CAPTCHA will be reported as protected and skipped rather than submitted. That is not
-                  counted as a failure. Installing the Verz mu-plugin on the client site and setting the
-                  key is what lets these be tested — see{" "}
-                  <code>integrations/wordpress/verz-health-check.php</code>.
+                  This site has <strong className="text-foreground">no monitoring key yet</strong>, so any
+                  form behind a CAPTCHA is reported as protected and skipped rather than submitted —
+                  which is not counted as a failure. Press <em>Generate key</em> below, paste it into
+                  that site&rsquo;s <code>wp-config.php</code> alongside{" "}
+                  <code>verz-health-check.php</code>, and protected forms become testable.
                 </>
               )}
             </p>
@@ -655,10 +693,39 @@ export function Watchlist({
                   <ShieldCheck className="size-3.5" />
                   {inspecting ? "Checking the site…" : "Check this site's setup"}
                 </Button>
+                <Button
+                  size="sm"
+                  variant="ghost"
+                  disabled={keying || !editingDomain}
+                  onClick={() => editingDomain && generateKey(editingDomain)}
+                  title="Mint this site's own monitoring key"
+                >
+                  <KeyRound className="size-3.5" />
+                  {keying ? "Generating…" : "Generate key"}
+                </Button>
                 <span className="text-xs text-muted-foreground">
                   Identifies the platform and confirms the exemption really works.
                 </span>
               </div>
+
+              {newKey && (
+                <div className="mt-2 flex flex-col gap-1.5 rounded-md border border-warning/40 bg-warning-muted p-2">
+                  <p className="text-xs font-medium">
+                    {newKey.rotated ? "New key generated — the old one is now invalid." : "Key generated."}{" "}
+                    Paste this into <code>wp-config.php</code> on {editingDomain}, above the
+                    &ldquo;stop editing&rdquo; line. <strong>Shown once.</strong>
+                  </p>
+                  {/* Selectable and wrapping: this gets copied by hand into a
+                      file on another server, so it must never be truncated. */}
+                  <code className="block select-all break-all rounded bg-card p-2 text-[11px] leading-relaxed">
+                    {newKey.snippet}
+                  </code>
+                  <p className="text-xs text-muted-foreground">
+                    It goes nowhere else — not Vercel, not GitHub, not <code>.env.local</code>. The
+                    console and the nightly run both read it from the database.
+                  </p>
+                </div>
+              )}
 
               {inspection && (
                 <div className="mt-2 flex flex-col gap-1.5 text-xs">

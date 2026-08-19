@@ -94,12 +94,18 @@ async function main() {
   const setting = new Map((settingRows ?? []).map((r) => [r.key, (r.value ?? "").trim()]));
   const submitOn = setting.get("SITE_CHECK_SUBMIT_FORMS") === "on";
   const testEmail = setting.get("SITE_CHECK_TEST_EMAIL") || "";
-  // THE SECRET IS AN ENV VAR, NOT A SETTING, and that is deliberate rather
-  // than inconsistent: 0061's own header states the settings table never holds
-  // secrets, and it is readable by anyone who can open the Settings screen.
-  // This value is what lets a caller past a client site's CAPTCHA, so it
-  // belongs where BRAIN_SERVICE_TOKEN and the webhook secrets already live.
-  const formSecret = (process.env.SITE_CHECK_FORM_SECRET || "").trim() || null;
+  // ONE KEY PER SITE (0081), read from the database rather than the
+  // environment. The shared env var it replaces had to be added to Vercel, to
+  // the repository's Actions secrets and to .env.local — and, far worse, sat
+  // in plaintext in every client's wp-config.php while opening the exemption
+  // on every OTHER client site. A per-site key contains a leak to the one site
+  // it came from, and needs adding nowhere but that site.
+  //
+  // `SITE_CHECK_FORM_SECRET` is still honoured as a fallback so a site set up
+  // under the old arrangement keeps working until its key is generated.
+  const { data: keyRows } = await supabase.from("site_monitor_keys").select("domain, secret");
+  const keyByDomain = new Map((keyRows ?? []).map((r) => [r.domain, r.secret]));
+  const legacySecret = (process.env.SITE_CHECK_FORM_SECRET || "").trim() || null;
 
   const submitConfig =
     submitOn && testEmail
@@ -108,7 +114,8 @@ async function main() {
           message:
             setting.get("SITE_CHECK_TEST_MESSAGE") ||
             "Automated health check from Verz Design. Please ignore this message - no reply is needed.",
-          secret: formSecret,
+          // `secret` is filled in PER SITE below — it is the one field in this
+          // config that differs by domain.
         }
       : null;
 
@@ -132,7 +139,11 @@ async function main() {
         try {
           const r = await fullCheck(site.domain, {
             forms: Array.isArray(site.forms) ? site.forms : [],
-            submit: submitConfig,
+            // This site's own key, falling back to the legacy shared one so a
+            // site configured before 0081 keeps working until it is rotated.
+            submit: submitConfig
+              ? { ...submitConfig, secret: keyByDomain.get(site.domain) || legacySecret }
+              : null,
           });
           results.push(r);
           const flags = [

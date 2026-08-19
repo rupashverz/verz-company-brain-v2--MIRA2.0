@@ -87,10 +87,18 @@ export async function POST(req: NextRequest) {
             message:
               setting.get("SITE_CHECK_TEST_MESSAGE") ||
               "Automated health check from Verz Design. Please ignore this message - no reply is needed.",
-            // Env var, not a setting — see check-watchlist.mjs for why the one
-            // value that opens a client's CAPTCHA cannot live in a table the
-            // Settings screen renders in full.
-            secret: (process.env.SITE_CHECK_FORM_SECRET || "").trim() || null,
+            // THIS SITE'S OWN KEY (0081), read from the database so the manual
+            // check and the nightly run use the same value for the same site.
+            // The legacy shared env var is honoured as a fallback until every
+            // site has been rotated onto its own.
+            secret:
+              (await supabase
+                .from("site_monitor_keys")
+                .select("secret")
+                .eq("domain", domain)
+                .maybeSingle()).data?.secret ||
+              (process.env.SITE_CHECK_FORM_SECRET || "").trim() ||
+              null,
           }
         : null;
 

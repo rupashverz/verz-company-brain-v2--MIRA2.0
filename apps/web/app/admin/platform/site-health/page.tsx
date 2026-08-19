@@ -82,13 +82,20 @@ export default async function SiteHealthPage({
     .select("key, value")
     .in("key", ["SITE_CHECK_SUBMIT_FORMS", "SITE_CHECK_TEST_EMAIL"]);
   const settingMap = new Map((submitSettings ?? []).map((s) => [s.key as string, (s.value ?? "").trim()]));
+  // WHICH SITES HAVE THEIR OWN KEY (0081) — domains only, never the secrets.
+  // This is read on the server and handed to a CLIENT component, so anything
+  // included here ends up in the browser bundle; the values are exactly what
+  // open a client site's CAPTCHA and never leave the server.
+  const { data: keyRows } = await supabase.from("site_monitor_keys").select("domain");
+  const keyedDomains = (keyRows ?? []).map((r) => r.domain as string);
+
   const submitTesting = {
     on: settingMap.get("SITE_CHECK_SUBMIT_FORMS") === "on",
     email: settingMap.get("SITE_CHECK_TEST_EMAIL") || null,
-    // A boolean, never the value. This is read on the server and handed to a
-    // CLIENT component, so anything here ends up in the browser bundle — and
-    // this particular value is what opens a client site's CAPTCHA.
+    // The legacy shared secret, kept only so a site set up before per-site
+    // keys still reports accurately until it is rotated.
     hasSecret: Boolean((process.env.SITE_CHECK_FORM_SECRET || "").trim()),
+    keyedDomains,
   };
 
   // The latest check for each watched site, so the list can say what happened
