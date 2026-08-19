@@ -999,7 +999,11 @@ function History({ employee: e }: { employee: Employee }) {
       >
         {e.created_at ? whenDate(e.created_at) : "history"}
       </Link>
-      {e.updated_at && e.updated_at.slice(0, 10) !== e.created_at?.slice(0, 10) && (
+      {/* Compared as SINGAPORE days, not by slicing the UTC string. A record
+          created at 23:00 and edited at 00:30 SGT is two different days here
+          and one in UTC, so the slice hid the "changed" line on exactly the
+          evening edits most worth seeing. */}
+      {e.updated_at && whenDate(e.updated_at) !== whenDate(e.created_at) && (
         <div title={`Record last changed ${when(e.updated_at)}`}>
           changed {whenDate(e.updated_at)}
         </div>
