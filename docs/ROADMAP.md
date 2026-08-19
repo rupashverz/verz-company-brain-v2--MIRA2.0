@@ -1413,6 +1413,60 @@ and silently fails to deliver still passes. Closing that needs a monitoring
 mailbox read over IMAP with a token matched per submission — genuinely worth
 doing, deliberately not smuggled into this change.
 
+### 2.12.23 The platform is detected, and "all set" is measured — ✅ 2026-08-19
+
+Two asks from Rupash, and the second is the one that matters more:
+*"system should auto-identify the CMS Type... and then setup the right logic
+to test the form"*, and *"system says all set, it should do the test and
+ensure it is really set and if anything wrong then should say so."*
+
+**THE SECOND IS A LESSON THIS REPO HAS ALREADY PAID FOR TWICE.** The Lark
+mention gate shipped refusing everything and read as a working fix. Nine
+tables logged nothing for weeks while an audit page rendered beside them. A
+screen that reports its own configuration is not evidence; it is a restatement
+of intent. So `POST /api/admin/site-inspect` asks the client site directly,
+with the real secret, and reports what is actually true.
+
+**Detection is evidence-based and three-state.** `confirmed` needs a marker
+only that platform emits (a wp-json link tag, a Shopify CDN host, a generator
+meta); `likely` is a shared signal; `unknown` is a real answer for a
+hand-built site and is not dressed up as "custom". Every verdict carries the
+strings that produced it, rendered in the console, so a wrong answer can be
+argued with instead of trusted.
+
+**Verified against seven real sites, not asserted from memory** — and it paid
+for itself immediately: **beautylanguage.com, a live client, is Magento**, not
+WordPress. No exemption can ever be installed there, so its forms are
+render-only, and that is now stated rather than discovered from a nightly
+"not submitted". Both Verz-built sites checked (verzdesign.com,
+carecorner.org.sg) are WordPress + Contact Form 7 + reCAPTCHA, which is
+exactly the covered path.
+
+**The platform decides the strategy, and the strategy is allowed to say no.**
+WordPress gets the mu-plugin. Laravel gets equivalent middleware (Verz owns
+that code) and the snippet now exists in the runbook rather than being
+promised by a comment. Shopify, Wix and Squarespace get an explicit *no
+exemption is possible* — no server-side code, so a protected form there can
+only ever be render-checked. Guessing hopefully would have been worse than
+refusing.
+
+**Verification returns three outcomes, and the middle one is the point.**
+Ready; **partly ready** (plugin installed and recognised, but the site runs
+Gravity or Elementor, which have no verified CAPTCHA hook, so protected forms
+there are still skipped); or not ready with the real cause. A boolean would
+collapse the middle case into a green tick over a form nothing can test — the
+precise false-green this whole endpoint exists to prevent.
+
+**A 404 is reported as ambiguous on purpose.** The plugin answers 404 to a
+wrong secret deliberately, so "not installed" and "installed with a different
+VERZ_HEALTH_SECRET" are indistinguishable from outside. The check says both
+rather than picking one it cannot know.
+
+Not audited, the same call the search endpoint makes: it mutates nothing and
+moves no client data. 8 assertions against live sites covering every failure
+mode, plus 76/76 guard checks (the new route added two and passes them because
+it uses `requireAdminApi`).
+
 ### 2.12.9 What to build, in order — 🔨 *statuses corrected 2026-08-18*
 
 Ordered by what breaks or stays invisible without it, not by how it looks.

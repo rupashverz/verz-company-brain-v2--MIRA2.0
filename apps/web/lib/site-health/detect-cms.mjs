@@ -1,0 +1,379 @@
+/**
+ * What is this site built on, and therefore how should its form be tested?
+ *
+ * WHY THIS EXISTS. The form checker already special-cased Contact Form 7,
+ * because CF7 does not accept a plain POST to the page and answers its own
+ * REST endpoint with a status WORD rather than HTML to be guessed at. That was
+ * the first platform-specific branch and it will not be the last: a Shopify
+ * contact form, a Laravel app and a WordPress site fail differently, need
+ * different requests, and offer different ways for Verz to authorise its own
+ * monitor. Guessing per-site by hand does not scale past a dozen sites.
+ *
+ * EVIDENCE, NEVER A BARE VERDICT. Every answer carries the strings that
+ * produced it, and confidence is three states rather than a boolean:
+ *
+ *   confirmed  a marker only that platform emits (a wp-json link header, a
+ *              Shopify CDN host, a generator meta tag)
+ *   likely     a weaker signal that several platforms share (a cookie name, a
+ *              path convention)
+ *   unknown    nothing recognisable, which is a real and common answer for a
+ *              hand-built site and must not be dressed up as "custom"
+ *
+ * The reason for the split is this repo's most expensive recurring failure: a
+ * confident wrong answer costs more than an honest "I do not know", because
+ * nobody re-checks the first one. `detected from` is rendered in the console
+ * so a human can disagree with it.
+ *
+ * NOTHING HERE IS A SECURITY BOUNDARY. It reads a public page the way any
+ * browser does, to decide which testing strategy to offer. A site that hides
+ * its platform simply reports unknown and falls back to the generic path.
+ */
+
+const TIMEOUT_MS = 10_000;
+const UA = "VerzCompanyBrain-HealthCheck/1.0 (+admin console)";
+
+function withTimeout(promise, ms = TIMEOUT_MS) {
+  return Promise.race([
+    promise,
+    new Promise((_, reject) => setTimeout(() => reject(new Error("timed out")), ms)),
+  ]);
+}
+
+/**
+ * Platform fingerprints, ordered most-specific first.
+ *
+ * `strong` markers are ones only that platform emits. `weak` markers are
+ * suggestive but shared — a `laravel_session` cookie is strong, but
+ * `X-Powered-By: PHP` says nothing on its own.
+ */
+const FINGERPRINTS = [
+  {
+    cms: "shopify",
+    label: "Shopify",
+    strong: [
+      [/cdn\.shopify\.com/i, "cdn.shopify.com asset host"],
+      [/Shopify\.theme|window\.Shopify/i, "Shopify JavaScript global"],
+      [/\/cdn\/shop\//i, "Shopify /cdn/shop/ asset path"],
+    ],
+    weak: [[/x-shopid/i, "x-shopid response header"]],
+  },
+  {
+    cms: "wordpress",
+    label: "WordPress",
+    strong: [
+      [/\/wp-content\//i, "/wp-content/ asset path"],
+      [/\/wp-includes\//i, "/wp-includes/ asset path"],
+      [/<link[^>]+rel=["']https:\/\/api\.w\.org\/["']/i, "wp-json API link tag"],
+      [/name=["']generator["'][^>]+WordPress/i, "generator meta tag"],
+    ],
+    weak: [[/wp-json/i, "wp-json reference"]],
+  },
+  {
+    cms: "wix",
+    label: "Wix",
+    strong: [
+      [/static\.parastorage\.com|wix\.com\/website/i, "Wix asset host"],
+      [/X-Wix-Request-Id/i, "X-Wix-Request-Id header"],
+    ],
+    weak: [],
+  },
+  {
+    cms: "squarespace",
+    label: "Squarespace",
+    strong: [[/static1\.squarespace\.com|squarespace\.com\/universal/i, "Squarespace asset host"]],
+    weak: [[/Squarespace/i, "Squarespace reference"]],
+  },
+  {
+    cms: "webflow",
+    label: "Webflow",
+    strong: [[/name=["']generator["'][^>]+Webflow/i, "generator meta tag"]],
+    weak: [[/webflow\.js|w-webflow/i, "Webflow asset naming"]],
+  },
+  {
+    cms: "drupal",
+    label: "Drupal",
+    strong: [
+      [/name=["']generator["'][^>]+Drupal/i, "generator meta tag"],
+      [/\/sites\/default\/files\//i, "Drupal file path"],
+    ],
+    weak: [[/drupal-settings-json|Drupal\.settings/i, "Drupal settings blob"]],
+  },
+  {
+    cms: "joomla",
+    label: "Joomla",
+    strong: [[/name=["']generator["'][^>]+Joomla/i, "generator meta tag"]],
+    weak: [[/\/media\/jui\/|option=com_/i, "Joomla path convention"]],
+  },
+  {
+    cms: "magento",
+    label: "Magento",
+    strong: [[/\/static\/version\d+\/frontend\/|Magento_/i, "Magento static path"]],
+    weak: [[/mage\/|magento/i, "Magento reference"]],
+  },
+  {
+    cms: "laravel",
+    label: "Laravel",
+    // Laravel renders whatever the developer wrote, so there is no HTML
+    // marker to find. The session and CSRF cookies are the only reliable
+    // tell, and they only appear once the app starts a session — which is why
+    // this can legitimately come back "unknown" on a Laravel site.
+    strong: [
+      [/laravel_session/i, "laravel_session cookie"],
+      [/XSRF-TOKEN/i, "XSRF-TOKEN cookie"],
+    ],
+    weak: [[/csrf-token/i, "csrf-token meta tag"]],
+  },
+];
+
+/** WordPress form plugins, which decide how a submission has to be shaped. */
+const FORM_PLUGINS = [
+  [/wpcf7|contact-form-7/i, "contact_form_7", "Contact Form 7"],
+  [/wpforms/i, "wpforms", "WPForms"],
+  [/gform_wrapper|gravity_form|gforms/i, "gravity_forms", "Gravity Forms"],
+  [/elementor-form/i, "elementor", "Elementor Pro Forms"],
+  [/ninja-forms|nf-form/i, "ninja_forms", "Ninja Forms"],
+  [/hs-form|hsforms/i, "hubspot", "HubSpot Forms"],
+];
+
+/** reCAPTCHA, hCaptcha, Turnstile — kept in step with full-check.mjs. */
+function captchaIn(html) {
+  if (/g-recaptcha|grecaptcha|recaptcha/i.test(html)) return "reCAPTCHA";
+  if (/h-captcha|hcaptcha/i.test(html)) return "hCaptcha";
+  if (/cf-turnstile|turnstile/i.test(html)) return "Turnstile";
+  return null;
+}
+
+/**
+ * How should a form on this platform be submitted, and can Verz authorise its
+ * own monitor past the CAPTCHA?
+ *
+ * This is the part that turns a detected platform into a decision, and it is
+ * deliberately conservative: a platform Verz cannot install code on gets
+ * "no exemption available", not a hopeful guess.
+ */
+function strategyFor(cms, formPlugins) {
+  if (cms === "wordpress") {
+    const covered = formPlugins.filter((p) => p.key === "contact_form_7" || p.key === "wpforms");
+    const uncovered = formPlugins.filter((p) => p.key !== "contact_form_7" && p.key !== "wpforms");
+    return {
+      exemption: "wordpress-mu-plugin",
+      canExempt: true,
+      note: covered.length
+        ? `Install verz-health-check.php; ${covered.map((p) => p.label).join(" and ")} ${covered.length === 1 ? "is" : "are"} covered by a verified hook.`
+        : uncovered.length
+          ? `Install verz-health-check.php, but ${uncovered.map((p) => p.label).join(" and ")} ${uncovered.length === 1 ? "has" : "have"} no verified CAPTCHA hook — that form needs the verz_health_skip_captcha filter adding by hand.`
+          : "Install verz-health-check.php. No known form plugin was detected, so the form may be hand-built or loaded by JavaScript.",
+    };
+  }
+  if (cms === "laravel") {
+    return {
+      exemption: "laravel-middleware",
+      canExempt: true,
+      note: "Verz controls this codebase, so the same secret-header exemption can be added as middleware — see docs/SITE_HEALTH_FORM_TESTING.md.",
+    };
+  }
+  if (cms === "shopify") {
+    return {
+      exemption: null,
+      canExempt: false,
+      note: "Shopify does not allow server-side code, so no exemption can be installed. A form with no CAPTCHA can still be submitted directly; one with a CAPTCHA can only be render-checked.",
+    };
+  }
+  if (cms === "unknown") {
+    return {
+      exemption: null,
+      canExempt: false,
+      note: "Platform not recognised. The generic POST path still applies; if this is a site Verz builds, an exemption can be added by hand.",
+    };
+  }
+  return {
+    exemption: null,
+    canExempt: false,
+    note: `No exemption is available for ${cms} without code access. A form with no CAPTCHA can still be submitted directly.`,
+  };
+}
+
+/**
+ * @typedef {object} CmsDetection
+ * @property {boolean} ok
+ * @property {number | null} [status]
+ * @property {string} [url]
+ * @property {string} cms
+ * @property {string} label
+ * @property {string} confidence
+ * @property {string[]} evidence
+ * @property {Array<{key: string, label: string}>} formPlugins
+ * @property {string | null} captcha
+ * @property {{exemption: string | null, canExempt: boolean, note: string}} strategy
+ * @property {string} [error]
+ */
+
+/**
+ * Identify the platform behind a URL.
+ *
+ * The return type is spelled out as a @typedef rather than left as `object`,
+ * for the same reason `fullCheck` carries its JSDoc: this file is plain .mjs
+ * so raw Node can load it for the nightly script, and TypeScript reads a bare
+ * `object` as having no properties at all — which fails every real caller in
+ * the Next build while the script itself runs fine.
+ *
+ * @param {string} url a page URL, or a bare domain
+ * @returns {Promise<CmsDetection>}
+ */
+export async function detectCms(url) {
+  const target = /^https?:\/\//i.test(url) ? url : `https://${url}`;
+
+  let html = "";
+  let headerBlob = "";
+  let status = null;
+  let finalUrl = target;
+  try {
+    const res = await withTimeout(fetch(target, { headers: { "user-agent": UA }, redirect: "follow" }));
+    status = res.status;
+    finalUrl = res.url || target;
+    // Headers and cookies carry the only Laravel and Shopify tells, so they
+    // are searched alongside the body rather than after it.
+    headerBlob = [...res.headers.entries()].map(([k, v]) => `${k}: ${v}`).join("\n");
+    html = await withTimeout(res.text());
+  } catch (err) {
+    return {
+      ok: false,
+      cms: "unknown",
+      label: "Unreachable",
+      confidence: "unknown",
+      evidence: [],
+      formPlugins: [],
+      captcha: null,
+      strategy: strategyFor("unknown", []),
+      error: `could not load the page: ${err && err.message ? err.message : err}`,
+    };
+  }
+
+  const haystack = `${headerBlob}\n${html}`;
+
+  let best = null;
+  for (const fp of FINGERPRINTS) {
+    const strong = fp.strong.filter(([re]) => re.test(haystack)).map(([, why]) => why);
+    const weak = fp.weak.filter(([re]) => re.test(haystack)).map(([, why]) => why);
+    if (!strong.length && !weak.length) continue;
+    const candidate = {
+      cms: fp.cms,
+      label: fp.label,
+      confidence: strong.length ? "confirmed" : "likely",
+      evidence: strong.length ? strong : weak,
+    };
+    // First match wins at equal strength, and FINGERPRINTS is ordered
+    // most-specific first: a Shopify store also serves pages that mention
+    // "wp-content" if a blog was migrated badly, and Shopify's own markers
+    // are the more reliable of the two.
+    if (!best || (best.confidence !== "confirmed" && candidate.confidence === "confirmed")) {
+      best = candidate;
+    }
+  }
+
+  const detected = best ?? { cms: "unknown", label: "Not recognised", confidence: "unknown", evidence: [] };
+
+  const formPlugins = FORM_PLUGINS.filter(([re]) => re.test(html)).map(([, key, label]) => ({ key, label }));
+
+  return {
+    ok: true,
+    status,
+    url: finalUrl,
+    cms: detected.cms,
+    label: detected.label,
+    confidence: detected.confidence,
+    evidence: detected.evidence,
+    formPlugins,
+    captcha: captchaIn(html),
+    strategy: strategyFor(detected.cms, formPlugins),
+  };
+}
+
+/**
+ * Is the monitoring exemption actually installed and working on this site?
+ *
+ * THIS IS THE POINT OF THE WHOLE FILE. "All set" printed from configuration is
+ * a claim; this is the check. It asks the site's own plugin, with the real
+ * secret, and reports which of the four things that must be true actually are:
+ * the plugin is present, it recognises this secret, it is on a platform we can
+ * exempt, and the site's form plugin is one the exemption covers.
+ *
+ * Same lesson as the Lark mention gate, which shipped refusing everything and
+ * looked like a working fix: test the case it is supposed to LET THROUGH,
+ * against production, before believing it.
+ *
+ * @param {string} url
+ * @param {string | null} secret
+ * @returns {Promise<{ok: boolean, stage: string, detail?: string, warning?: string | null, plugin?: string | null, ipLocked?: boolean, testKeys?: boolean, activePlugins?: string[]}>}
+ */
+export async function verifyExemption(url, secret) {
+  const origin = (() => {
+    try {
+      return new URL(/^https?:\/\//i.test(url) ? url : `https://${url}`).origin;
+    } catch {
+      return null;
+    }
+  })();
+  if (!origin) return { ok: false, stage: "url", detail: "that is not a URL this can probe" };
+  if (!secret) {
+    return {
+      ok: false,
+      stage: "secret",
+      detail: "No SITE_CHECK_FORM_SECRET is set on this system, so nothing can be verified and no protected form can be submitted.",
+    };
+  }
+
+  const endpoint = `${origin}/wp-json/verz-health/v1/status`;
+  try {
+    const res = await withTimeout(
+      fetch(endpoint, { headers: { "user-agent": UA, "x-verz-health-check": secret } })
+    );
+    if (res.status === 404) {
+      // The plugin answers 404 to a wrong secret ON PURPOSE, so this one
+      // status covers two causes and must say so rather than pick one.
+      return {
+        ok: false,
+        stage: "plugin",
+        detail:
+          "The site answered 404. Either verz-health-check.php is not installed, or it is installed with a different VERZ_HEALTH_SECRET than this system holds. Both look identical from outside, deliberately.",
+      };
+    }
+    if (!res.ok) {
+      return { ok: false, stage: "plugin", detail: `The site answered HTTP ${res.status} rather than the status endpoint.` };
+    }
+    const json = await res.json().catch(() => null);
+    if (!json || json.ok !== true) {
+      return { ok: false, stage: "plugin", detail: "The endpoint responded but not in the expected shape." };
+    }
+
+    const active = Object.entries(json.forms || {})
+      .filter(([, on]) => on)
+      .map(([k]) => k);
+    const coveredNames = active.filter((k) => k === "contact_form_7" || k === "wpforms");
+    const uncoveredNames = active.filter((k) => k !== "contact_form_7" && k !== "wpforms");
+
+    return {
+      ok: true,
+      stage: "ready",
+      plugin: json.plugin ?? null,
+      ipLocked: Boolean(json.ip_locked),
+      testKeys: Boolean(json.test_keys),
+      activePlugins: active,
+      // Installed and recognised is NOT the same as "every form here can be
+      // tested". A site running only Gravity Forms passes the handshake and
+      // still has no CAPTCHA hook, and saying "all set" there would be the
+      // exact false green this whole endpoint exists to prevent.
+      warning: coveredNames.length
+        ? null
+        : uncoveredNames.length
+          ? `The exemption is installed and recognised, but this site runs ${uncoveredNames.join(", ")}, which has no verified CAPTCHA hook. A protected form there will still be skipped until the verz_health_skip_captcha filter is added.`
+          : "The exemption is installed and recognised, but no known form plugin was detected on this site.",
+    };
+  } catch (err) {
+    return {
+      ok: false,
+      stage: "network",
+      detail: `Could not reach ${endpoint}: ${err && err.message ? err.message : err}`,
+    };
+  }
+}

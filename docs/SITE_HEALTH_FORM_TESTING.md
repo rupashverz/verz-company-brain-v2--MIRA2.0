@@ -113,6 +113,84 @@ Nothing is submitted unless **all three** agree: the master setting is on, a
 test address is set, and that specific form is marked. One switch was never
 going to be allowed to start posting to every client's contact form.
 
+## The platform is detected, not assumed
+
+Typing a URL and pressing **Identify platform** (or adding a site, which runs
+it automatically) fetches the page and reports what it is built on, with the
+evidence that produced the answer:
+
+| Detected | How | Exemption available |
+|---|---|---|
+| WordPress | `/wp-content/`, `/wp-includes/`, wp-json link tag, generator meta | Yes — the mu-plugin |
+| Laravel | `laravel_session` / `XSRF-TOKEN` cookies | Yes — middleware, below |
+| Shopify | `cdn.shopify.com`, `Shopify.theme`, `/cdn/shop/` | **No** — no server-side code allowed |
+| Wix, Squarespace, Webflow | asset hosts, generator meta | **No** — same reason |
+| Drupal, Joomla, Magento | generator meta, path conventions | Only with code access |
+| Not recognised | — | Only with code access |
+
+Confidence is three states, never a boolean. `confirmed` means a marker only
+that platform emits. `likely` means a shared signal worth a human glance.
+`unknown` is a real answer for a hand-built site and is not dressed up as
+"custom". The evidence strings are shown in the console so a wrong answer can
+be argued with rather than taken on trust.
+
+Verified against seven real sites before shipping, including two live Verz
+clients — which immediately turned up one worth knowing: **beautylanguage.com
+is Magento**, so no exemption can be installed there and its forms can only
+ever be render-checked.
+
+## Prove the setup, do not trust it
+
+**Check this site's setup** (in the forms editor) asks the client site
+directly, with the real secret, and reports one of three outcomes:
+
+- **Ready** — plugin installed, secret recognised, and this site's form plugin
+  is one the exemption covers.
+- **Partly ready** — plugin installed and recognised, but the site runs a form
+  plugin with no verified CAPTCHA hook (Gravity, Elementor). Protected forms
+  there are still skipped. This is the state a boolean would lose, and it is
+  the common one.
+- **Not ready** — with the actual reason: no secret on this system, or the site
+  answered 404.
+
+A 404 deliberately covers two causes — plugin missing, or a different
+`VERZ_HEALTH_SECRET` on that site — because the plugin answers 404 to a wrong
+secret on purpose, and the check says both rather than guessing one.
+
+## Laravel sites
+
+Verz controls these codebases, so the same exemption is a few lines of
+middleware. Register it before the CAPTCHA check that guards the form:
+
+```php
+// app/Http/Middleware/VerzHealthCheck.php
+public function handle($request, Closure $next)
+{
+    $secret = config('services.verz_health.secret'); // from .env
+    $sent   = (string) $request->header('X-Verz-Health-Check', '');
+
+    if ($secret && $sent && hash_equals($secret, $sent)) {
+        // Same contract as the WordPress plugin: skip ONLY the human-check.
+        // Validation, throttling and the mail send all still run.
+        $request->attributes->set('verz_health_monitor', true);
+    }
+
+    return $next($request);
+}
+```
+
+Then, wherever the CAPTCHA is verified:
+
+```php
+if (! $request->attributes->get('verz_health_monitor')) {
+    // existing reCAPTCHA / Turnstile verification, unchanged
+}
+```
+
+Apply the same four gates the WordPress plugin uses: fail closed with no
+secret, `hash_equals` rather than `===`, an optional IP allowlist, and a rate
+limit so a leaked secret cannot become a relay.
+
 ## Which form plugins are covered
 
 | Plugin | Exemption | Status |

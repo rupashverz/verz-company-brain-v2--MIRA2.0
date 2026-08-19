@@ -3,7 +3,7 @@
 import * as React from "react";
 import { useRouter } from "next/navigation";
 import * as DialogPrimitive from "@radix-ui/react-dialog";
-import { Plus, Play, Trash2, Globe, Pencil, X } from "lucide-react";
+import { Plus, Play, Trash2, Globe, Pencil, X, ShieldCheck } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Panel, Callout } from "@/components/ui/panel";
@@ -33,6 +33,28 @@ interface FormDraftRow {
   label: string;
   submit: boolean;
   method: "post" | "browser";
+}
+
+interface InspectResult {
+  detection: {
+    ok: boolean;
+    label: string;
+    cms: string;
+    confidence: string;
+    evidence: string[];
+    formPlugins: Array<{ key: string; label: string }>;
+    captcha: string | null;
+    strategy: { canExempt: boolean; note: string };
+    error?: string;
+  };
+  exemption: {
+    ok: boolean;
+    stage: string;
+    detail?: string;
+    warning?: string | null;
+    plugin?: string | null;
+    ipLocked?: boolean;
+  };
 }
 
 /**
@@ -74,6 +96,33 @@ export function Watchlist({
   const [editingDomain, setEditingDomain] = React.useState<string | null>(null);
   const [draft, setDraft] = React.useState<FormDraftRow[]>([]);
   const [saving, setSaving] = React.useState(false);
+  const [inspection, setInspection] = React.useState<InspectResult | null>(null);
+  const [inspecting, setInspecting] = React.useState(false);
+
+  /**
+   * Ask the site itself what it is and whether the exemption works there.
+   * Deliberately never called automatically on dialog open: it is two outbound
+   * requests to a client's server, and a screen that quietly probes every site
+   * it renders is a screen nobody can reason about.
+   */
+  async function inspectSite(domain: string) {
+    setInspecting(true);
+    setInspection(null);
+    try {
+      const res = await fetch("/api/admin/site-inspect", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ url: domain }),
+      });
+      const json = await res.json();
+      if (!res.ok) throw new Error(json.error ?? `HTTP ${res.status}`);
+      setInspection(json);
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : String(e));
+    } finally {
+      setInspecting(false);
+    }
+  }
 
   function openFormsEditor(site: WatchedSite) {
     setDraft(
@@ -84,6 +133,9 @@ export function Watchlist({
         method: f.method === "browser" ? "browser" : "post",
       }))
     );
+    // Cleared, not carried over: a result from the previous site rendered
+    // under this one's name would be worse than showing nothing.
+    setInspection(null);
     setEditingDomain(site.domain);
   }
 
@@ -152,6 +204,13 @@ export function Watchlist({
       });
       const json = await res.json();
       if (!res.ok) throw new Error(json.error ?? `HTTP ${res.status}`);
+
+      // Identify the platform on the way in, so the person adding a site is
+      // told what it runs and what that means for form testing at the moment
+      // they are thinking about it — rather than discovering weeks later, from
+      // a nightly "not submitted", that this one was never testable.
+      void inspectSite(json.domain);
+
       setUrl("");
       router.refresh();
       toast.success(
@@ -237,7 +296,53 @@ export function Watchlist({
             <Plus className="size-3.5" />
             {busy === "add" ? "Adding…" : "Watch nightly"}
           </Button>
+          <Button
+            size="sm"
+            variant="ghost"
+            disabled={inspecting || !url.trim()}
+            onClick={() => inspectSite(url)}
+            title="Identify the platform and check whether forms here can be submitted"
+          >
+            <ShieldCheck className="size-3.5" />
+            {inspecting ? "Identifying…" : "Identify platform"}
+          </Button>
         </div>
+
+        {/* Shown here as well as in the forms editor, because this is where a
+            site is first typed in and where "can this even be tested" is
+            cheapest to answer. */}
+        {inspection && !editingDomain && (
+          <div className="mt-3 flex flex-col gap-1.5 rounded-lg border bg-muted/30 p-3 text-xs">
+            <div className="flex flex-wrap items-center gap-2">
+              <Badge tone={inspection.detection.confidence === "confirmed" ? "success" : "neutral"}>
+                {inspection.detection.label}
+              </Badge>
+              <span className="text-muted-foreground">
+                {inspection.detection.confidence === "confirmed"
+                  ? "confirmed"
+                  : inspection.detection.confidence === "likely"
+                    ? "likely — worth a human glance"
+                    : "not recognised"}
+              </span>
+              {inspection.detection.captcha && <Badge tone="warning">{inspection.detection.captcha}</Badge>}
+              {inspection.detection.formPlugins.map((p) => (
+                <Badge key={p.key} tone="neutral">
+                  {p.label}
+                </Badge>
+              ))}
+            </div>
+            {inspection.detection.evidence?.length > 0 && (
+              <p className="text-muted-foreground">
+                Detected from: {inspection.detection.evidence.join(", ")}
+              </p>
+            )}
+            <p className={inspection.exemption.ok ? "text-success-foreground" : "text-muted-foreground"}>
+              {inspection.exemption.ok
+                ? inspection.exemption.warning ?? "The monitoring exemption is installed and working here."
+                : inspection.exemption.detail ?? inspection.detection.strategy.note}
+            </p>
+          </div>
+        )}
 
         {result && (
           <div className="mt-3 flex flex-col gap-1.5 rounded-lg border bg-muted/30 p-3">
@@ -536,6 +641,85 @@ export function Watchlist({
                 </>
               )}
             </p>
+
+            {/* PROVE IT, DO NOT CLAIM IT. Everything above this line describes
+                what is configured; this asks the site itself. */}
+            <div className="mt-3 rounded-md border bg-muted/30 p-2">
+              <div className="flex flex-wrap items-center gap-2">
+                <Button
+                  size="sm"
+                  variant="outline"
+                  disabled={inspecting || !editingDomain}
+                  onClick={() => editingDomain && inspectSite(editingDomain)}
+                >
+                  <ShieldCheck className="size-3.5" />
+                  {inspecting ? "Checking the site…" : "Check this site's setup"}
+                </Button>
+                <span className="text-xs text-muted-foreground">
+                  Identifies the platform and confirms the exemption really works.
+                </span>
+              </div>
+
+              {inspection && (
+                <div className="mt-2 flex flex-col gap-1.5 text-xs">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <Badge tone={inspection.detection.confidence === "confirmed" ? "success" : "neutral"}>
+                      {inspection.detection.label}
+                    </Badge>
+                    <span className="text-muted-foreground">
+                      {inspection.detection.confidence === "confirmed"
+                        ? "confirmed"
+                        : inspection.detection.confidence === "likely"
+                          ? "likely — worth a human glance"
+                          : "not recognised"}
+                    </span>
+                    {inspection.detection.captcha && (
+                      <Badge tone="warning">{inspection.detection.captcha}</Badge>
+                    )}
+                    {inspection.detection.formPlugins.map((p) => (
+                      <Badge key={p.key} tone="neutral">
+                        {p.label}
+                      </Badge>
+                    ))}
+                  </div>
+
+                  {inspection.detection.evidence?.length > 0 && (
+                    // The evidence is shown so a wrong answer can be argued
+                    // with, rather than taken on trust.
+                    <p className="text-muted-foreground">
+                      Detected from: {inspection.detection.evidence.join(", ")}
+                    </p>
+                  )}
+
+                  {/* Three outcomes, never two: ready, ready-but-incomplete,
+                      and not ready. The middle one is the one a boolean would
+                      lose, and it is the common case. */}
+                  {inspection.exemption.ok ? (
+                    inspection.exemption.warning ? (
+                      <p className="text-warning-foreground">
+                        <strong>Partly ready.</strong> {inspection.exemption.warning}
+                      </p>
+                    ) : (
+                      <p className="text-success-foreground">
+                        <strong>Ready.</strong> The plugin is installed, recognises this system&rsquo;s
+                        key, and covers this site&rsquo;s form plugin
+                        {inspection.exemption.ipLocked ? ", with an IP allowlist in place" : ""}. A
+                        protected form here can be submitted.
+                      </p>
+                    )
+                  ) : (
+                    <p className="text-danger">
+                      <strong>Not ready.</strong>{" "}
+                      {inspection.exemption.detail ?? "The exemption could not be confirmed."}
+                    </p>
+                  )}
+
+                  {!inspection.detection.strategy.canExempt && (
+                    <p className="text-muted-foreground">{inspection.detection.strategy.note}</p>
+                  )}
+                </div>
+              )}
+            </div>
 
             <div className="mt-4 flex justify-end gap-2">
               <Button size="sm" variant="ghost" onClick={() => setEditingDomain(null)}>
