@@ -45,6 +45,7 @@
 
 import { connect as tlsConnect } from "node:tls";
 import { resolve4, resolveNs, resolveMx } from "node:dns/promises";
+import { randomUUID } from "node:crypto";
 
 const TIMEOUT_MS = 8000;
 const UA = "VerzCompanyBrain-HealthCheck/1.0 (+admin console)";
@@ -292,6 +293,92 @@ function fillFields(fields, opts) {
 }
 
 /**
+ * Ask the site what it actually DID with the submission.
+ *
+ * THIS IS WHAT MAKES A VERDICT CONFIDENT FOR EVERY PLATFORM, not just for
+ * Contact Form 7. Reading "thank you" out of returned HTML is a guess, and it
+ * is wrong in both directions: a theme that prints a thank-you block
+ * unconditionally passes a dead form, and a site that answers with a bare
+ * redirect fails a working one. The only fact worth having is whether the site
+ * tried to send the mail, and that is a question the site can answer about
+ * itself.
+ *
+ * Two contracts, tried in order, because the site-side is not always ours to
+ * change in the same way:
+ *
+ *   1. A RESPONSE HEADER, `x-verz-health-result: accepted|failed`. Three lines
+ *      for a hand-written PHP or Laravel form, and it needs no storage.
+ *   2. A RUN TOKEN read back from the WordPress plugin, which records what
+ *      wp_mail() was asked to do. Used because a full-page POST has usually
+ *      begun output before mail is sent, so the header cannot be added
+ *      reliably there.
+ *
+ * Silence is not failure and is not success: it returns null, and the caller
+ * falls back to the wording guess it would have made anyway.
+ */
+async function confirmMailOutcome(pageUrl, secret, runToken, responseHeaders) {
+  // 1. The header contract — any platform, no storage, no second request.
+  const header = responseHeaders && responseHeaders.get && responseHeaders.get("x-verz-health-result");
+  if (header) {
+    const ok = /^accepted|sent|ok$/i.test(header.trim());
+    return {
+      source: "response header",
+      accepted: ok,
+      detail: `the site reported "${header.trim()}"`,
+    };
+  }
+
+  if (!secret || !runToken) return null;
+
+  // 2. The WordPress plugin's own record of the run.
+  try {
+    const origin = new URL(pageUrl).origin;
+    const res = await withTimeout(
+      fetch(`${origin}/wp-json/verz-health/v1/result?run=${encodeURIComponent(runToken)}`, {
+        headers: { "user-agent": UA, "x-verz-health-check": secret },
+      }),
+      10000
+    );
+    if (!res.ok) return null;
+    const json = await res.json().catch(() => null);
+    const r = json && json.result;
+    if (!r) {
+      // The plugin is installed and answered, and has no record of this run —
+      // which means the site never called wp_mail() for the submission. That
+      // is a REAL finding, and the most valuable one this whole feature
+      // produces: the form accepted the request and quietly sent nothing.
+      return {
+        source: "site plugin",
+        accepted: false,
+        detail: "the site accepted the submission but never attempted to send an email",
+      };
+    }
+    if (r.mail_ok === false) {
+      return {
+        source: "site plugin",
+        accepted: false,
+        detail: `the site tried to send the email and failed: ${r.mail_error || "no reason given"}`,
+      };
+    }
+    if (r.mail_attempted) {
+      // `mail_ok` only exists on WordPress 5.9+, so its ABSENCE is not a
+      // failure — attempted-and-not-reported-failed is the pass here.
+      return {
+        source: "site plugin",
+        accepted: true,
+        detail: r.to
+          ? `the site sent the enquiry to ${r.to}`
+          : "the site attempted to send the enquiry",
+        recipient: r.to || null,
+      };
+    }
+    return null;
+  } catch {
+    return null;
+  }
+}
+
+/**
  * Post a test message and report whether the site accepted it.
  *
  * Returns a STATE, never a bare boolean: accepted, rejected, blocked by a
@@ -316,7 +403,14 @@ export async function submitForm(url, opts) {
   // because a visible v2 widget has to be swapped at RENDER time to be
   // passable at submit time.
   const headers = { 'user-agent': UA };
-  if (secret) headers['x-verz-health-check'] = secret;
+  // A per-submission id, so the site can record what it did with THIS request
+  // and the checker can read exactly that back rather than the last thing that
+  // happened to touch the mailer.
+  const runToken = secret ? randomUUID().replace(/-/g, '') : null;
+  if (secret) {
+    headers['x-verz-health-check'] = secret;
+    headers['x-verz-health-run'] = runToken;
+  }
 
   let html;
   let pageUrl = url;
@@ -373,16 +467,21 @@ export async function submitForm(url, opts) {
       );
       const json = await res.json().catch(() => null);
       const status = json && json.status ? json.status : null;
+      // Even here the site's own account of what it sent is better evidence
+      // than CF7's status word, because it names the recipient.
+      const confirmed = await confirmMailOutcome(pageUrl, secret, runToken, res.headers);
       return {
         attempted: true,
-        accepted: status === 'mail_sent',
+        accepted: confirmed ? confirmed.accepted : status === 'mail_sent',
         status,
         // The plugin says WHY in plain words, and that is worth keeping: it
         // separates "your mail server refused it" from "the consent box was
         // not ticked".
-        detail: (json && json.message) || ('HTTP ' + res.status),
+        detail: confirmed ? confirmed.detail : (json && json.message) || ('HTTP ' + res.status),
+        recipient: confirmed && confirmed.recipient ? confirmed.recipient : null,
         endpoint: 'contact-form-7',
         confident: true,
+        confirmedBy: confirmed ? confirmed.source : null,
         via: captcha ? 'monitor exemption' : 'no captcha',
       };
     }
@@ -402,6 +501,26 @@ export async function submitForm(url, opts) {
     // when neither appears rather than guessed into a pass.
     const looksAccepted = /thank you|thanks|success|received|we will|submitted/i.test(text);
     const looksRejected = /error|required|invalid|failed|try again|spam/i.test(text);
+
+    // THE SITE'S OWN ACCOUNT BEATS READING ITS HTML. This is what lifts every
+    // other form plugin — WPForms, Gravity, Elementor, Ninja — and every
+    // hand-written PHP or Laravel form up to the confident verdict that used
+    // to be Contact Form 7's alone.
+    const confirmed = await confirmMailOutcome(pageUrl, secret, runToken, res.headers);
+    if (confirmed) {
+      return {
+        attempted: true,
+        accepted: confirmed.accepted,
+        status: res.status,
+        detail: confirmed.detail,
+        recipient: confirmed.recipient ?? null,
+        endpoint: 'form action',
+        confident: true,
+        confirmedBy: confirmed.source,
+        via: captcha ? 'monitor exemption' : 'no captcha',
+      };
+    }
+
     const accepted = res.ok && looksAccepted && !looksRejected;
     return {
       attempted: true,
@@ -415,8 +534,9 @@ export async function submitForm(url, opts) {
             ? 'the site accepted the request but said nothing recognisable - treat as unproven'
             : 'HTTP ' + res.status,
       endpoint: 'form action',
-      // Only a CF7 mail_sent is a confident yes. A generic form matched on
-      // wording is a guess, and saying so stops a guess hardening into fact.
+      // Falling back to matching words in a page. A guess, labelled a guess,
+      // so it cannot harden into a fact — install the plugin or set the
+      // response header to turn this into a real answer.
       confident: false,
       via: captcha ? 'monitor exemption' : 'no captcha',
     };

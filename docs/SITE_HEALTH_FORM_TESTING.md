@@ -157,10 +157,40 @@ A 404 deliberately covers two causes — plugin missing, or a different
 `VERZ_HEALTH_SECRET` on that site — because the plugin answers 404 to a wrong
 secret on purpose, and the check says both rather than guessing one.
 
-## Laravel sites
+## Which forms are covered
 
-Verz controls these codebases, so the same exemption is a few lines of
-middleware. Register it before the CAPTCHA check that guards the form:
+**All of them, on WordPress.** v1 of the plugin hooked Contact Form 7 and
+WPForms individually, which left Gravity Forms, Elementor, Ninja Forms and
+anything written next uncovered — and neither Gravity nor Elementor publishes a
+CAPTCHA-skip filter to hook even if we wanted one.
+
+v2 exempts one layer lower. Every CAPTCHA integration, in every plugin, must do
+the same single thing to work at all: POST the token to its vendor's
+`siteverify` endpoint and read `success` back. The widget alone protects
+nothing — that is the vendors' own guidance. WordPress routes every outbound
+request through `pre_http_request`, a core filter whose documented purpose is
+short-circuiting exactly this. So the plugin answers the verification call the
+way the vendor would have, **for monitor requests only**:
+
+| Form plugin | Covered |
+|---|---|
+| Contact Form 7 | Yes (plus a second, plugin-specific filter) |
+| WPForms | Yes (plus a second, plugin-specific filter) |
+| Gravity Forms | Yes |
+| Elementor Pro Forms | Yes |
+| Ninja Forms, Fluent Forms, Formidable | Yes |
+| Anything released next | Yes, without a change here |
+
+One hook, every plugin. The two per-plugin filters are kept underneath as a
+second layer, since they are verified and cost nothing — if a plugin ever
+verifies a token without an HTTP call, those still hold.
+
+## Custom PHP, Laravel, and anything hand-built
+
+Two small additions to the app, and it gets the same treatment as WordPress.
+
+**1. Recognise the monitor and skip only the human-check.** Middleware, or a
+few lines at the top of the form handler:
 
 ```php
 // app/Http/Middleware/VerzHealthCheck.php
@@ -170,8 +200,8 @@ public function handle($request, Closure $next)
     $sent   = (string) $request->header('X-Verz-Health-Check', '');
 
     if ($secret && $sent && hash_equals($secret, $sent)) {
-        // Same contract as the WordPress plugin: skip ONLY the human-check.
-        // Validation, throttling and the mail send all still run.
+        // Skip ONLY the human-check. Validation, throttling, spam rules and
+        // the mail send all still run.
         $request->attributes->set('verz_health_monitor', true);
     }
 
@@ -187,30 +217,52 @@ if (! $request->attributes->get('verz_health_monitor')) {
 }
 ```
 
+**2. Report what actually happened**, with one response header. This is what
+turns a guess into a fact:
+
+```php
+return response($html)->header(
+    'X-Verz-Health-Result',
+    $mailWasSent ? 'accepted' : 'failed'
+);
+```
+
 Apply the same four gates the WordPress plugin uses: fail closed with no
 secret, `hash_equals` rather than `===`, an optional IP allowlist, and a rate
 limit so a leaked secret cannot become a relay.
 
-## Which form plugins are covered
+## Why the verdict is now a fact rather than a guess
 
-| Plugin | Exemption | Status |
-|---|---|---|
-| Contact Form 7 | `wpcf7_spam` filter | Verified against CF7's documented behaviour |
-| WPForms | `wpforms_process_bypass_captcha` | WPForms documents this filter for automated testing |
-| Gravity Forms | — | **Not covered.** No documented CAPTCHA-skip filter; needs per-site work |
-| Elementor Pro | — | **Not covered.** Same reason |
+The old check read the returned page and looked for "thank you". That is wrong
+in **both** directions: a theme that prints a confirmation block
+unconditionally passes a dead form, and a site that answers with a bare
+redirect fails a working one.
 
-Gravity and Elementor are listed as gaps rather than quietly assumed to work.
-Both can be added per-site without editing the plugin, by hooking the filter it
-exposes for exactly this:
+Now the site is asked what it actually did. On WordPress the plugin watches
+`wp_mail()` — the function every form plugin and almost every hand-written PHP
+form ends up calling — and records the outcome against a per-submission run
+token that the checker reads back. On any other platform the
+`X-Verz-Health-Result` header does the same job.
 
-```php
-add_filter( 'verz_health_skip_captcha', 'verz_health_is_monitor' );
-```
+That produces three genuinely different answers where there used to be one
+guess:
 
-The plugin's own `/wp-json/verz-health/v1/status` endpoint (secret-gated; a
-wrong secret gets a 404) reports which of these four are active on that site,
-so "the plugin is missing" and "the form is broken" stop looking the same.
+| What the site did | Reported as |
+|---|---|
+| Sent the mail | **Accepted**, naming the recipient — *"the site sent the enquiry to enquiries@client.com"* |
+| Tried and failed | **Failed**, with the real reason — *"SMTP connect() failed"* |
+| Accepted the request and never called the mailer at all | **Failed** — *"the site accepted the submission but never attempted to send an email"* |
+
+The third row is the failure worth building all of this for: a form that
+returns a perfect thank-you page and silently drops every enquiry. It is
+verified in the test suite against a fixture that returns exactly that.
+
+Naming the recipient catches a quieter one — a form still working perfectly,
+delivering to an address nobody has read in two years.
+
+If neither contract is available (no plugin, no header), the check falls back
+to matching words in the page and **labels itself unconfident**, so a guess
+cannot harden into a fact.
 
 ## Safety, and what happens if the secret leaks
 
@@ -235,18 +287,29 @@ If the secret does leak: change `SITE_CHECK_FORM_SECRET` and the
 report as protected and are skipped — which is a degraded check, not an open
 door.
 
-## What "acceptance" means, precisely
+## What a pass means, precisely
 
-A pass proves the site's handler **accepted** the submission — Contact Form 7
-answering `mail_sent`, or a success message on the page. It does **not** prove
-the email arrived in anyone's inbox: that needs reading the destination
-mailbox, and this system has no mail access at all.
+With the plugin or the header contract in place, a pass proves the site
+**handed the message to its mail layer** — `wp_mail()` was called and did not
+report an error, or the app said `accepted`. That is a genuinely stronger claim
+than the old one, which only meant "the handler returned something that looked
+cheerful", and it is the claim that catches a silently-dropping form.
 
-So a handler that accepts and then silently fails to deliver still passes here.
-That is a real remaining gap, smaller than the one it replaces, and it is
-stated rather than implied by a green tick. Closing it means routing test
-messages to a monitoring mailbox the Brain reads over IMAP and matching a token
-per submission — worth doing, and deliberately not smuggled into this change.
+It still does **not** prove the email landed in a human inbox. Between
+`wp_mail()` succeeding and somebody reading it sit an SMTP relay, SPF/DKIM
+alignment, a spam folder and a mailbox that may be full or abandoned. Proving
+that end needs reading the destination mailbox, and this system has no mail
+access at all.
+
+So the remaining gap is narrow and specific: a site that accepts, calls the
+mailer successfully, and still fails to deliver. Closing it means routing test
+messages to a monitoring mailbox the Brain reads over IMAP and matching the
+run token per submission — worth doing, and deliberately not smuggled into
+this change.
+
+Naming the recipient on every pass narrows it further in practice, because the
+most common version of this failure is not a broken relay — it is a form
+faithfully delivering to an address nobody has opened in two years.
 
 ## File uploads
 

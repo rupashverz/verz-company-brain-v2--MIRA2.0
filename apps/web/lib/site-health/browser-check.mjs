@@ -27,9 +27,47 @@
  * with no code change here.
  */
 
+import { randomUUID } from 'node:crypto';
+
 const UA = 'VerzCompanyBrain-HealthCheck/1.0 (+admin console)';
 const NAV_TIMEOUT = 20_000;
 const SETTLE_MS = 2_500;
+
+/**
+ * Ask the site's own plugin what it did with this submission.
+ *
+ * Same contract the POST path uses, and for the same reason: reading "thank
+ * you" off a rendered page is a guess that a theme printing an unconditional
+ * confirmation block defeats entirely.
+ */
+async function confirmViaPlugin(pageUrl, secret, runToken) {
+  if (!secret || !runToken) return null;
+  try {
+    const origin = new URL(pageUrl).origin;
+    const res = await fetch(`${origin}/wp-json/verz-health/v1/result?run=${encodeURIComponent(runToken)}`, {
+      headers: { 'user-agent': UA, 'x-verz-health-check': secret },
+    });
+    if (!res.ok) return null;
+    const json = await res.json().catch(() => null);
+    const r = json && json.result;
+    if (!r) {
+      return { accepted: false, detail: 'the site accepted the submission but never attempted to send an email' };
+    }
+    if (r.mail_ok === false) {
+      return { accepted: false, detail: `the site tried to send the email and failed: ${r.mail_error || 'no reason given'}` };
+    }
+    if (r.mail_attempted) {
+      return {
+        accepted: true,
+        detail: r.to ? `the site sent the enquiry to ${r.to}` : 'the site attempted to send the enquiry',
+        recipient: r.to || null,
+      };
+    }
+    return null;
+  } catch {
+    return null;
+  }
+}
 
 /** Same two throwaway files the POST path attaches, built the same way. */
 function testFileBuffer(kind) {
@@ -87,11 +125,14 @@ export async function submitFormInBrowser(url, opts) {
   let browser;
   try {
     browser = await chromium.launch({ args: ['--no-sandbox'] });
+    const runToken = secret ? randomUUID().replace(/-/g, '') : null;
     const context = await browser.newContext({
       userAgent: UA,
-      // The same header the POST path sends, on every request the page makes,
+      // The same headers the POST path sends, on every request the page makes,
       // so the site-side plugin recognises the page load AND the submission.
-      extraHTTPHeaders: secret ? { 'x-verz-health-check': secret } : {},
+      extraHTTPHeaders: secret
+        ? { 'x-verz-health-check': secret, 'x-verz-health-run': runToken }
+        : {},
     });
     const page = await context.newPage();
 
@@ -165,6 +206,23 @@ export async function submitFormInBrowser(url, opts) {
 
     const text = ((await page.locator('body').innerText().catch(() => '')) || '').slice(0, 5000);
     const navigated = page.url() !== before;
+
+    // The site's own account first, the page's wording only as a fallback.
+    const confirmed = await confirmViaPlugin(url, secret, runToken);
+    if (confirmed) {
+      return {
+        attempted: true,
+        accepted: confirmed.accepted,
+        fieldsFilled: filled,
+        detail: confirmed.detail,
+        recipient: confirmed.recipient ?? null,
+        endpoint: 'browser',
+        confident: true,
+        confirmedBy: 'site plugin',
+        via: secret ? 'monitor exemption' : 'no exemption configured',
+      };
+    }
+
     const looksAccepted = /thank you|thanks|success|received|we will|submitted|message sent/i.test(text);
     const looksRejected = /error|required|invalid|failed|try again|spam|please fill/i.test(text);
     const accepted = looksAccepted && !looksRejected;

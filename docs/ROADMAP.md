@@ -1467,6 +1467,87 @@ moves no client data. 8 assertions against live sites covering every failure
 mode, plus 76/76 guard checks (the new route added two and passes them because
 it uses `requireAdminApi`).
 
+### 2.12.24 Every form plugin, and a verdict that is a fact — ✅ 2026-08-19
+
+Rupash: *"currently covering only contactform 7. can you cover other wordpress
+forms as well and also the custom forms build using PHP or Laravel"*. Two
+separate gaps, and the second one turned out to be the more valuable fix.
+
+**GAP ONE: THE EXEMPTION COVERED TWO PLUGINS OUT OF SEVEN.** v1 hooked
+`wpcf7_spam` and `wpforms_process_bypass_captcha`, which are real and verified
+— and which left Gravity Forms, Elementor, Ninja Forms and everything written
+next uncovered. Worse, neither Gravity nor Elementor publishes a CAPTCHA-skip
+filter, so the per-plugin approach had no path to completeness. Chasing one
+hook per plugin was the wrong shape.
+
+**v2 EXEMPTS ONE LAYER LOWER, AND COVERS EVERYTHING AT ONCE.** Every CAPTCHA
+integration in every plugin must do the same single thing to work at all: POST
+the token to its vendor's `siteverify` endpoint and read `success` back — the
+widget alone protects nothing, which is the vendors' own guidance rather than
+an assumption. WordPress routes every outbound request through
+`pre_http_request`, a documented core filter whose stated purpose is
+short-circuiting exactly that. So the plugin answers the verification call the
+way the vendor would have, for monitor requests only. One hook: CF7, WPForms,
+Gravity, Elementor, Ninja, Fluent, Formidable, and anything released next
+without a change here. The two per-plugin filters stay underneath as a second
+layer, because they are verified and cost nothing.
+
+This is the same "one implementation, not N" call as `canonical_domain()` and
+`readFixtureDates()` — and the same lesson about where to put it: below the
+thing that varies, not once per variant.
+
+**GAP TWO, WHICH NOBODY ASKED ABOUT AND MATTERS MOST: the verdict was a guess
+for everything except CF7.** Every other form was judged by searching the
+returned HTML for "thank you". That is wrong in BOTH directions — a theme that
+prints a confirmation block unconditionally passes a dead form, and a site that
+answers with a bare redirect fails a working one.
+
+**The site is now asked what it actually did.** The plugin watches `wp_mail()`
+— the function every form plugin and almost every hand-written PHP form ends
+up calling — and records the outcome against a per-submission run token the
+checker reads back. `wp_mail_succeeded` (core, 5.9+) and `wp_mail_failed`
+supply the result; its absence on older WordPress is treated as unknown rather
+than failure. Recorded in a transient rather than a response header because a
+full-page POST has usually begun output before mail is sent, so a header cannot
+be added reliably there.
+
+Three genuinely different answers replace one guess:
+
+| What the site did | Reported as |
+|---|---|
+| Sent the mail | **Accepted**, naming the recipient |
+| Tried and failed | **Failed**, with the real SMTP reason |
+| Accepted the request and never called the mailer | **Failed** — *"never attempted to send an email"* |
+
+**The third row is the failure this whole feature exists for**: a form
+returning a perfect thank-you page while silently dropping every enquiry. It is
+verified against a fixture that returns exactly that — a cheerful HTML page
+over three different underlying truths — so the test proves the HTML is being
+ignored in favour of the fact.
+
+Naming the recipient catches a quieter failure the check was never designed to
+find: a form working perfectly, delivering to an address nobody has read in two
+years.
+
+**CUSTOM PHP AND LARAVEL GET THE SAME TREATMENT VIA TWO SMALL ADDITIONS**, both
+now written out in the runbook rather than gestured at: middleware that
+recognises the secret header and skips only the human-check, and one
+`X-Verz-Health-Result` response header that reports the outcome. The checker
+tries that header first on every platform, so a hand-built PHP app gets the
+same confident verdict a WordPress site does. Detection was updated to match:
+"not recognised" now offers the header contract rather than shrugging, because
+an unrecognised platform is precisely the case where Verz most likely owns the
+code.
+
+When neither contract is available the check still falls back to matching words
+in the page and **labels itself unconfident**, so a guess cannot harden into a
+fact.
+
+9 assertions against a fixture covering non-CF7 forms, silent drops, SMTP
+failures and the no-secret path; build and 76/76 guard checks clean. Sites
+running the older v1 plugin are detected and told to update rather than
+inheriting v2's assurances.
+
 ### 2.12.9 What to build, in order — 🔨 *statuses corrected 2026-08-18*
 
 Ordered by what breaks or stays invisible without it, not by how it looks.

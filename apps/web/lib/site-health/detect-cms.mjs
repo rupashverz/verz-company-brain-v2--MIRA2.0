@@ -153,23 +153,24 @@ function captchaIn(html) {
  */
 function strategyFor(cms, formPlugins) {
   if (cms === "wordpress") {
-    const covered = formPlugins.filter((p) => p.key === "contact_form_7" || p.key === "wpforms");
-    const uncovered = formPlugins.filter((p) => p.key !== "contact_form_7" && p.key !== "wpforms");
+    // v2 intercepts the CAPTCHA VERIFICATION CALL rather than hooking each
+    // plugin, so which form plugin is running no longer decides whether the
+    // exemption works. The detected plugin is still named, because it is
+    // useful context, not a caveat.
+    const named = formPlugins.map((p) => p.label).join(" and ");
     return {
       exemption: "wordpress-mu-plugin",
       canExempt: true,
-      note: covered.length
-        ? `Install verz-health-check.php; ${covered.map((p) => p.label).join(" and ")} ${covered.length === 1 ? "is" : "are"} covered by a verified hook.`
-        : uncovered.length
-          ? `Install verz-health-check.php, but ${uncovered.map((p) => p.label).join(" and ")} ${uncovered.length === 1 ? "has" : "have"} no verified CAPTCHA hook — that form needs the verz_health_skip_captcha filter adding by hand.`
-          : "Install verz-health-check.php. No known form plugin was detected, so the form may be hand-built or loaded by JavaScript.",
+      note: named
+        ? `Install verz-health-check.php (v2). It exempts every form plugin at once, including ${named}.`
+        : "Install verz-health-check.php (v2). It exempts every form plugin at once. No known form plugin was detected here, so the form may be hand-built or loaded by JavaScript.",
     };
   }
   if (cms === "laravel") {
     return {
       exemption: "laravel-middleware",
       canExempt: true,
-      note: "Verz controls this codebase, so the same secret-header exemption can be added as middleware — see docs/SITE_HEALTH_FORM_TESTING.md.",
+      note: "Verz controls this codebase, so the same secret-header exemption can be added as middleware, plus one response header to report the outcome — see docs/SITE_HEALTH_FORM_TESTING.md.",
     };
   }
   if (cms === "shopify") {
@@ -181,15 +182,17 @@ function strategyFor(cms, formPlugins) {
   }
   if (cms === "unknown") {
     return {
-      exemption: null,
-      canExempt: false,
-      note: "Platform not recognised. The generic POST path still applies; if this is a site Verz builds, an exemption can be added by hand.",
+      exemption: "custom-header",
+      // Not recognised is not the same as not exemptable: a hand-built PHP app
+      // is the case where Verz most likely DOES own the code.
+      canExempt: true,
+      note: "Platform not recognised — often a hand-built PHP app. If Verz owns this codebase, the exemption is a secret-header check plus one `x-verz-health-result` response header; see docs/SITE_HEALTH_FORM_TESTING.md. Otherwise the generic POST path still applies.",
     };
   }
   return {
-    exemption: null,
-    canExempt: false,
-    note: `No exemption is available for ${cms} without code access. A form with no CAPTCHA can still be submitted directly.`,
+    exemption: "custom-header",
+    canExempt: true,
+    note: `No drop-in exemption exists for ${cms}, but if Verz has code access the same secret-header check and \`x-verz-health-result\` response header work on any platform. Without it, a form with no CAPTCHA can still be submitted directly and a protected one can only be render-checked.`,
   };
 }
 
@@ -349,25 +352,30 @@ export async function verifyExemption(url, secret) {
     const active = Object.entries(json.forms || {})
       .filter(([, on]) => on)
       .map(([k]) => k);
-    const coveredNames = active.filter((k) => k === "contact_form_7" || k === "wpforms");
+
+    // v2 exempts at the CAPTCHA-verification layer rather than per plugin, so
+    // coverage stopped being a per-plugin question. An OLDER v1 plugin still
+    // reports no `universal` flag, and for those the per-plugin warning is
+    // still the truth — an out-of-date install must not inherit v2's
+    // assurances.
+    const universal = json.universal === true;
     const uncoveredNames = active.filter((k) => k !== "contact_form_7" && k !== "wpforms");
 
     return {
       ok: true,
       stage: "ready",
       plugin: json.plugin ?? null,
+      universal,
       ipLocked: Boolean(json.ip_locked),
-      testKeys: Boolean(json.test_keys),
       activePlugins: active,
-      // Installed and recognised is NOT the same as "every form here can be
-      // tested". A site running only Gravity Forms passes the handshake and
-      // still has no CAPTCHA hook, and saying "all set" there would be the
-      // exact false green this whole endpoint exists to prevent.
-      warning: coveredNames.length
+      // Installed and recognised is NOT automatically "every form here can be
+      // tested" — saying "all set" over a form nothing can submit is the exact
+      // false green this endpoint exists to prevent.
+      warning: universal
         ? null
         : uncoveredNames.length
-          ? `The exemption is installed and recognised, but this site runs ${uncoveredNames.join(", ")}, which has no verified CAPTCHA hook. A protected form there will still be skipped until the verz_health_skip_captcha filter is added.`
-          : "The exemption is installed and recognised, but no known form plugin was detected on this site.",
+          ? `An OLDER version of the plugin (v${json.plugin ?? "1"}) is installed, and this site runs ${uncoveredNames.join(", ")}, which that version does not cover. Update to v2, which exempts every form plugin at once.`
+          : `An older version of the plugin (v${json.plugin ?? "1"}) is installed. It works for Contact Form 7 and WPForms only; v2 covers every form plugin.`,
     };
   } catch (err) {
     return {
