@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { supabaseService } from "@/lib/supabase";
 import { requireAdminApi, actorId } from "@/lib/admin/guard";
 import { fullCheck, siteKeyOf, hostOf } from "@/lib/site-health/full-check.mjs";
+import { recordRunHistory } from "@/lib/site-health/record-run.mjs";
 
 export const dynamic = "force-dynamic";
 // DNS, three HTTP attempts, a TLS handshake and any forms. Comfortably inside
@@ -192,6 +193,10 @@ export async function POST(req: NextRequest) {
     console.error("[site-check-now] could not store the result", writeError);
     return NextResponse.json({ ok: true, stored: false, storeError: writeError.message, result });
   }
+
+  // The history row (0084), through the same helper the nightly run uses so
+  // the two cannot drift. Allowed to fail without failing the check.
+  await recordRunHistory(supabase, result, "manual");
 
   return NextResponse.json({ ok: true, stored: true, result });
 }

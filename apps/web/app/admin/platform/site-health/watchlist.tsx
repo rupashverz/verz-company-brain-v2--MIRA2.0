@@ -477,7 +477,15 @@ export function Watchlist({
                 {sites.map((s) => (
                   <TR key={s.domain}>
                     <TD className="font-medium">
-                      {s.domain}
+                      {/* The site name is the way into its history — the
+                          convention every other list in this console uses. */}
+                      <a
+                        href={`/admin/platform/site-health/detail?site=${encodeURIComponent(s.domain)}`}
+                        className="hover:text-brand hover:underline"
+                        title="Every check ever run against this site"
+                      >
+                        {s.domain}
+                      </a>
                       {s.label && <span className="ml-2 text-xs text-muted-foreground">{s.label}</span>}
                     </TD>
                     <TD className="text-xs text-muted-foreground">{s.client_name ?? "—"}</TD>

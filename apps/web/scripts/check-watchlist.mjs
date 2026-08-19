@@ -24,6 +24,7 @@ import { readFileSync } from "node:fs";
 import { createClient } from "@supabase/supabase-js";
 import { fullCheck } from "../lib/site-health/full-check.mjs";
 import { recordRun } from "./record-run.mjs";
+import { recordRunHistory } from "../lib/site-health/record-run.mjs";
 
 const args = process.argv.slice(2);
 const ONLY = args.includes("--domain") ? args[args.indexOf("--domain") + 1] : null;
@@ -210,6 +211,18 @@ async function main() {
     console.error("Could not store results:", writeError.message);
     await recordRun("live_checks", { status: "failed", summary: `results not stored: ${writeError.message}` });
     process.exit(1);
+  }
+
+  // The history row for each site (0084), alongside the latest-result row
+  // above. Written after, and allowed to fail without failing the run: a gap
+  // in a chart is not the same severity as a site dropping off the findings
+  // list, and the two must not share a fate.
+  let historyWritten = 0;
+  for (const r of results) {
+    if (await recordRunHistory(supabase, r, "watchlist")) historyWritten++;
+  }
+  if (historyWritten < results.length) {
+    console.error(`  (${results.length - historyWritten} history rows could not be written)`);
   }
 
   const flagged = results.filter((r) => r.finding !== "ok");
