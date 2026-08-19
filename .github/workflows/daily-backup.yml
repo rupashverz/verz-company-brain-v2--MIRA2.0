@@ -95,9 +95,17 @@ jobs:
           # already holds every previous version — a dated folder per day would
           # store the same rows again under a new path and defeat delta
           # compression entirely, which is the whole reason this is uncompressed.
-          rm -rf /tmp/bk/current
-          mkdir -p /tmp/bk/current
-          cp -r "$LATEST"* /tmp/bk/current/
+          #
+          # NAMED `nightly/`, NOT `current/` (renamed 2026-08-19). This folder is
+          # only ever as fresh as the last 01:00 SGT run, so on any day where a
+          # version snapshot is taken by hand it is the OLDER of the two — v3.0.0
+          # was 16 hours newer than the folder calling itself "current", which
+          # read as "the newest data here" and is not what it means. `nightly`
+          # says when it was written, which is the only thing that distinguishes
+          # it from the version folders beside it.
+          rm -rf /tmp/bk/nightly
+          mkdir -p /tmp/bk/nightly
+          cp -r "$LATEST"* /tmp/bk/nightly/
 
           cd /tmp/bk
           git add -A
@@ -109,7 +117,7 @@ jobs:
             git push -q origin backups
             echo "changed=true" >> "$GITHUB_OUTPUT"
           fi
-          echo "size=$(du -sh /tmp/bk/current | cut -f1)" >> "$GITHUB_OUTPUT"
+          echo "size=$(du -sh /tmp/bk/nightly | cut -f1)" >> "$GITHUB_OUTPUT"
 
       - name: Say it worked
         if: success()

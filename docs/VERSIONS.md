@@ -19,7 +19,7 @@ client sites, and before the next round of architecture changes begins.
 | **Database tag** | `v3.0.0-db`, on the `backups` branch |
 | **Database commit** | `dee43e20ecd254a246f38b36c614c2ff29e21379` |
 | **Database snapshot** | 56,033 rows across 51 tables, taken 2026-08-19T09:45:14Z |
-| **Snapshot location** | the `v3.0.0/` folder inside that commit — a dedicated copy, separate from `current/`, which the nightly backup overwrites every day |
+| **Snapshot location** | the `v3.0.0/` folder inside that commit — a dedicated copy, separate from `nightly/`, which the 01:00 SGT backup overwrites every day |
 
 The manifest (`v3.0.0/manifest.json`) records `git_tag: "v3.0.0"` and
 `git_commit: "ee644fa…"`, read from the code repo at backup time rather than
@@ -107,7 +107,7 @@ The baseline before roadmap [§15](ROADMAP.md#15-platform-architecture--agent--c
 | **Database tag** | `v2.0.0-db`, on the `backups` branch |
 | **Database commit** | `b715072f72bfe75106bbdd05857227b29a72bd75` |
 | **Database snapshot** | 55,674 rows across 46 tables, taken 2026-08-18T17:02:32Z |
-| **Snapshot location** | the `v2.0.0/` folder inside that commit — a dedicated copy, separate from `current/`, which the nightly backup overwrites every day and would otherwise carry this data away |
+| **Snapshot location** | the `v2.0.0/` folder inside that commit — a dedicated copy, separate from `nightly/`, which the 01:00 SGT backup overwrites every day and would otherwise carry this data away |
 
 Both tags point at content that agrees with each other: the database manifest
 (`v2.0.0/manifest.json` in the database commit) records `git_tag: "v2.0.0"` and
@@ -191,7 +191,7 @@ this repo checks itself.
 - **Database**: run `node scripts/backup-database.mjs --out <path>` *after* the
   code tag exists, so the manifest's `git describe` picks it up automatically.
   Copy the result into a **dedicated, uniquely-named folder** (`vX.Y.0/`, not
-  just `current/`) inside a commit on the `backups` branch, then tag that
+  just `nightly/`) inside a commit on the `backups` branch, then tag that
   specific commit `vX.Y.0-db`.
 - Record both in the table at the top of this file. One entry per version,
   newest first.
