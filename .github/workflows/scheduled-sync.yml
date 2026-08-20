@@ -37,17 +37,13 @@
 name: Scheduled sync (Freshdesk)
 
 on:
-  # --- SCHEDULE DISABLED IN v2 ---------------------------------------
-  # This is the v2 fork. If the cron below runs it writes to whichever
-  # database the secrets point at, and the digest/notify jobs DM Rupash
-  # (LARK_NOTIFY_OPEN_ID, one open_id, verified as his) a second time
-  # alongside production. Re-enable only when v2 should act on its own.
-  # Run it by hand meanwhile: Actions -> this workflow -> Run workflow.
-  #schedule:
-  #  # 02:00 Singapore = 18:00 UTC the previous day. Chosen so a failure is
-  #  # visible at the start of the working day rather than overnight, and so
-  #  # the sync is finished before anyone looks at renewal data.
-  #  - cron: "0 18 * * *"
+  # Re-enabled 2026-08-20. All five of these run in v1; v2 was forked with them
+  # off only until it had its own database and its own Lark app, which it now does.
+  # OFFSET FROM v1 DELIBERATELY. Freshdesk rate-limits per ACCOUNT, not per
+  # integration, so two full syncs at once can throttle each other, and the run
+  # that fails could be v1's. A fork must not be able to degrade production.
+  schedule:
+    - cron: "0 19 * * *" # 03:00 Singapore. v1 runs 18:00 UTC; +1h
   workflow_dispatch:
     inputs:
       freshdesk_months:

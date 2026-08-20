@@ -35,17 +35,13 @@
 name: Live site checks
 
 on:
-  # --- SCHEDULE DISABLED IN v2 ---------------------------------------
-  # This is the v2 fork. If the cron below runs it writes to whichever
-  # database the secrets point at, and the digest/notify jobs DM Rupash
-  # (LARK_NOTIFY_OPEN_ID, one open_id, verified as his) a second time
-  # alongside production. Re-enable only when v2 should act on its own.
-  # Run it by hand meanwhile: Actions -> this workflow -> Run workflow.
-  #schedule:
-  #  # 03:30 Singapore = 19:30 UTC. After the Freshdesk sync at 02:00 SGT so the
-  #  # two never contend, and early enough that findings are waiting at the start
-  #  # of the working day.
-  #  - cron: "30 19 * * *"
+  # Re-enabled 2026-08-20. All five of these run in v1; v2 was forked with them
+  # off only until it had its own database and its own Lark app, which it now does.
+  # OFFSET FROM v1 DELIBERATELY. This makes real HTTP requests to real client
+  # websites. Two identical sweeps in the same minute doubles that load and
+  # looks like unusual traffic from Verz. v1 keeps 19:30 UTC; v2 takes 21:30.
+  schedule:
+    - cron: "30 21 * * *" # 05:30 Singapore. v1 runs 19:30 UTC; +2h
   workflow_dispatch:
     inputs:
       concurrency:

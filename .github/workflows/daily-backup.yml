@@ -31,14 +31,12 @@ name: Daily backup
 # anyway. Compressing before committing to git defeats the thing git is good at.
 
 on:
-  # --- SCHEDULE DISABLED IN v2 ---------------------------------------
-  # This is the v2 fork. If the cron below runs it writes to whichever
-  # database the secrets point at, and the digest/notify jobs DM Rupash
-  # (LARK_NOTIFY_OPEN_ID, one open_id, verified as his) a second time
-  # alongside production. Re-enable only when v2 should act on its own.
-  # Run it by hand meanwhile: Actions -> this workflow -> Run workflow.
-  #schedule:
-  #  - cron: "0 17 * * *" # 01:00 Singapore
+  # Re-enabled 2026-08-20. All five of these run in v1; v2 was forked with them
+  # off only until it had its own database and its own Lark app, which it now does.
+  # Writes v2's own backup branch and DMs Rupash. Same time as v1: the two
+  # backups are independent, and arriving together makes them easy to compare.
+  schedule:
+    - cron: "0 17 * * *" # 01:00 Singapore
   workflow_dispatch: # manual backup, which Rupash also asked for
 
 # Needs to push the backup branch.
