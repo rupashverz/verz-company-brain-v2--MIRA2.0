@@ -121,6 +121,19 @@ jobs:
       # rather than assumed to work here. The sync's own integrity checks
       # still run and still fail the job on a regression either way.
 
+      - name: Install lark-cli
+        # `npx lark-cli` (both here and inside sync-lark.mjs) resolves against
+        # whatever is already on PATH before it tries the npm registry — which
+        # is why it works with no install step on a laptop that ran this once
+        # before, and fails on a fresh runner with "could not determine
+        # executable to run". FOUND BY TRIGGERING A REAL RUN, not by reading
+        # the docs — the first version of this workflow shipped without this
+        # step and failed exactly this way. The real package is scoped
+        # (`@larksuite/cli`); its own `install` subcommand is what puts a bare
+        # `lark-cli` binary on PATH for every later step in this job,
+        # documented at docs/LARK_APP_SETUP.md.
+        run: npx --yes @larksuite/cli@latest install
+
       - name: Configure Lark bot credentials
         working-directory: apps/web
         # NON-INTERACTIVE on purpose — `lark-cli auth login` is Device Flow
@@ -137,11 +150,11 @@ jobs:
         # equivalent init prints the app id and a redacted "****" secret, so
         # this step is safe to leave un-redacted in workflow logs.
         run: |
-          echo "${{ secrets.LARK_APP_SECRET }}" | npx --yes lark-cli config init \
+          echo "${{ secrets.LARK_APP_SECRET }}" | lark-cli config init \
             --app-id "${{ secrets.LARK_APP_ID }}" \
             --app-secret-stdin \
             --brand lark
-          npx --yes lark-cli config show
+          lark-cli config show
 
       - name: Sync Lark
         working-directory: apps/web
