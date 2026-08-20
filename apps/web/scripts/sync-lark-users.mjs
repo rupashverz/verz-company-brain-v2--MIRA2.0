@@ -380,10 +380,32 @@ for (const u of larkUsers) {
   if (Object.keys(patch).length) toUpdate.push({ id: match.id, name: match.full_name, patch });
 }
 
-// Anyone in `employees` with an open_id that Lark no longer returns.
+// Anyone in `employees` that Lark no longer returns.
+//
+// MATCHED ON EMAIL AS WELL AS open_id, AND THAT IS NOT BELT-AND-BRACES.
+// `open_id` is scoped to the APP, not the tenant: the same person has a
+// different one under every Lark app. Pointing this repo at a second app
+// therefore changes all 126 ids at once, and the old version of this check —
+// `seen` built from the NEW ids, `existing` read before the update, both
+// compared on open_id alone — concluded that every single person had left the
+// company. It deactivated 125 of 126 in one run.
+//
+// MIN_USERS_TO_TRUST_DEACTIVATION did not save it, because 126 users came back
+// perfectly well. That guard is about a partial FETCH; this is an identity
+// namespace change, which looks identical on the open_id axis and completely
+// different on the email one. Email is stable across apps, so a person Lark
+// still lists is now recognised whichever id they arrive under.
 const seen = new Set(larkUsers.map((u) => u.open_id));
+const seenEmails = new Set(
+  larkUsers.flatMap((u) => [u.email, u.enterprise_email].filter(Boolean).map((s) => s.toLowerCase()))
+);
 const gone = existing.filter(
-  (e) => e.lark_open_id && !seen.has(e.lark_open_id) && e.active && !e.is_super_admin
+  (e) =>
+    e.lark_open_id &&
+    !seen.has(e.lark_open_id) &&
+    !(e.email && seenEmails.has(e.email.toLowerCase())) &&
+    e.active &&
+    !e.is_super_admin
 );
 
 const frozen = larkUsers.filter((u) => !isActiveInLark(u)).length;

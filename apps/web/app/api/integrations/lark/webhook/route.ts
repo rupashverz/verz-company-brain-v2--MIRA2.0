@@ -439,6 +439,32 @@ export async function POST(req: NextRequest) {
 
   if (message.chat_type === "p2p" && dmAllowlist.length > 0) {
     if (!senderId || !dmAllowlist.includes(senderId)) {
+      // CLAIM FIRST, THEN REPLY — the same insert-is-the-lock rule the answering
+      // path uses further down, which this branch used to skip.
+      //
+      // It replied and THEN recorded, so a redelivered event reached the reply
+      // before any row existed to collide with. Both deliveries answered; only
+      // the first insert survived. Observed on 2026-08-20 as two identical
+      // refusals to one DM, with a single `lark_events` row to show for it —
+      // which is also why it never looked like a duplication bug from the data.
+      //
+      // Recorded either way: who tried to ask privately is worth knowing.
+      const { error: refusalClaim } = await supabase.from("lark_events").insert({
+        event_id: eventId,
+        event_type: body.header?.event_type ?? null,
+        chat_id: chatId ?? null,
+        message_id: messageId ?? null,
+        sender_id: senderId,
+        question,
+        status: "rejected",
+        error: `direct message from ${senderId ?? "unknown sender"} — not on the DM allowlist`,
+      });
+      if (refusalClaim?.code === "23505") {
+        return NextResponse.json({ ok: true, duplicate: true });
+      }
+      if (refusalClaim) {
+        console.error("[lark/webhook] could not record DM refusal", refusalClaim);
+      }
       // Say why. Silence would read as the bot being broken, which is exactly
       // the failure mode that cost this project a day.
       if (messageId) {
@@ -449,17 +475,6 @@ export async function POST(req: NextRequest) {
           inThread
         ).catch((err) => console.error("[lark/webhook] could not send DM refusal", err));
       }
-      // Recorded, not dropped: who tried to ask privately is worth knowing.
-      await supabase.from("lark_events").insert({
-        event_id: eventId,
-        event_type: body.header?.event_type ?? null,
-        chat_id: chatId ?? null,
-        message_id: messageId ?? null,
-        sender_id: senderId,
-        question,
-        status: "rejected",
-        error: `direct message from ${senderId ?? "unknown sender"} — not on the DM allowlist`,
-      });
       return NextResponse.json({ ok: true, refused: "dm_not_allowed" });
     }
   }
@@ -486,14 +501,11 @@ export async function POST(req: NextRequest) {
     // Fail closed on a lookup error too. If the access check itself is broken,
     // the safe reading is "no", not "carry on".
     if (chatError || chat?.status !== "approved") {
-      if (messageId) {
-        await replyToMessage(
-          messageId,
-          "I'm not set up to work in this group yet. Ask Rupash to approve it, then I'll answer here.",
-          inThread
-        ).catch((err) => console.error("[lark/webhook] could not send group refusal", err));
-      }
-      await supabase.from("lark_events").insert({
+      // Claim before replying, same as the DM branch above and the answering
+      // path below. This one is worse if it doubles: an unapproved group is
+      // usually a group full of people, and a redelivered message would tell
+      // all of them twice that the bot is not set up.
+      const { error: refusalClaim } = await supabase.from("lark_events").insert({
         event_id: eventId,
         event_type: body.header?.event_type ?? null,
         chat_id: chatId,
@@ -505,6 +517,19 @@ export async function POST(req: NextRequest) {
           ? `group check failed: ${chatError.message}`.slice(0, 500)
           : `group ${chatId} is not approved for mira`,
       });
+      if (refusalClaim?.code === "23505") {
+        return NextResponse.json({ ok: true, duplicate: true });
+      }
+      if (refusalClaim) {
+        console.error("[lark/webhook] could not record group refusal", refusalClaim);
+      }
+      if (messageId) {
+        await replyToMessage(
+          messageId,
+          "I'm not set up to work in this group yet. Ask Rupash to approve it, then I'll answer here.",
+          inThread
+        ).catch((err) => console.error("[lark/webhook] could not send group refusal", err));
+      }
       return NextResponse.json({ ok: true, refused: "chat_not_approved" });
     }
 
