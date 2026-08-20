@@ -22,10 +22,10 @@ name: Sync employee directory
 
 on:
   # --- SCHEDULE DISABLED IN v2 ---------------------------------------
-  # This is the v2 fork. If the cron below runs it will write to a
-  # database and, for the digest/notify jobs, message real staff in
-  # Lark a second time alongside production. Re-enable ONLY once v2
-  # points at its own Supabase project and its own MIRA app.
+  # This is the v2 fork. If the cron below runs it writes to whichever
+  # database the secrets point at, and the digest/notify jobs DM Rupash
+  # (LARK_NOTIFY_OPEN_ID, one open_id, verified as his) a second time
+  # alongside production. Re-enable only when v2 should act on its own.
   # Run it by hand meanwhile: Actions -> this workflow -> Run workflow.
   #schedule:
   #  - cron: "30 17 * * *" # 01:30 Singapore
