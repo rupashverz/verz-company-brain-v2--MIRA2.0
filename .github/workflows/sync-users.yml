@@ -21,14 +21,14 @@
 name: Sync employee directory
 
 on:
-  # --- SCHEDULE DISABLED IN v2 ---------------------------------------
-  # This is the v2 fork. If the cron below runs it writes to whichever
-  # database the secrets point at, and the digest/notify jobs DM Rupash
-  # (LARK_NOTIFY_OPEN_ID, one open_id, verified as his) a second time
-  # alongside production. Re-enable only when v2 should act on its own.
-  # Run it by hand meanwhile: Actions -> this workflow -> Run workflow.
-  #schedule:
-  #  - cron: "30 17 * * *" # 01:30 Singapore
+  # RE-ENABLED for v2 on 2026-08-20. The blanket disable was about crons that
+  # write to production or DM Rupash a second time; this one does neither. It
+  # only reads the Lark directory as MIRA 2.0 and writes v2 own Supabase, and
+  # it is the correctness half of access control: with contact.user.* events
+  # unsubscribed on MIRA 2.0 AND this cron off, somebody who left the company
+  # kept v2 access indefinitely.
+  schedule:
+    - cron: "30 17 * * *" # 01:30 Singapore
   workflow_dispatch:
 
 concurrency:
