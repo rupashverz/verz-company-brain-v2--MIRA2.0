@@ -159,9 +159,26 @@ export async function submitFormInBrowser(url, opts) {
     // guessing at a selector that differs per plugin.
     await page.waitForTimeout(SETTLE_MS);
 
-    const form = page.locator('form').first();
-    if ((await form.count()) === 0) {
+    // THE FIRST FORM IS USUALLY THE SEARCH BOX — the same trap the POST path
+    // already fixed, and this second implementation never got the fix. Two
+    // copies of "which form is the contact form" is the duplication this repo
+    // keeps paying for, so the marker list here is deliberately identical to
+    // parseForm()'s in full-check.mjs. Change one, change the other.
+    const all = page.locator('form');
+    const total = await all.count();
+    if (total === 0) {
       return { attempted: false, reason: 'no form element on the rendered page' };
+    }
+    let form = all.first();
+    for (let i = 0; i < total; i++) {
+      const outer = await all
+        .nth(i)
+        .evaluate((el) => el.outerHTML)
+        .catch(() => '');
+      if (/_wpcf7|wpforms|gform_|elementor-form|nf-form/i.test(outer)) {
+        form = all.nth(i);
+        break;
+      }
     }
 
     // ---- Fill, by the same name/type guesses the POST path uses -----------
