@@ -369,17 +369,22 @@ writes, and every entry needs an audience scope.** §15's deferred list already
 says knowledge audience scoping belongs *before* the next ingest, not after.
 This is that ingest.
 
-### 9.35 Four stores, not one index
+### 9.35 Five stores, not one index
 
 Knowledge, experience, policy and memory are different things and must not be
 retrieved interchangeably:
 
 | Store | Trust | Example |
 |---|---|---|
-| **Knowledge** | authoritative | "the renewal policy is X" |
-| **Experience** | learned, probabilistic | "in 17 cases, PM contact worked better" |
+| **Fact** | authoritative, sourced | "domain expires 12 Oct 2026" |
+| **Belief** | agent inference | "this client may be unhappy" |
 | **Policy** | binding | "no refunds above $500 without approval" |
+| **Experience** | learned, probabilistic | "in 17 cases, PM contact worked better" |
 | **Memory** | contextual | "this client prefers email" |
+
+**Belief must never be stored or retrieved as fact** (§15.1). And
+**policy outranks learned strategy, always** — a learning system that can
+rewrite its own constraints has none.
 
 An experience must never be quoted as a policy. Keeping them in one vector
 index guarantees that eventually happens.
@@ -501,7 +506,7 @@ refuses a request because of it.
 
 ---
 
-## 14. Review of the ChatGPT architecture proposal (2026-08-20)
+## 14. Review of the first ChatGPT proposal — tooling (2026-08-20)
 
 A second opinion worth taking seriously — it is the most complete of the three
 external proposals, and six of its ideas are adopted below. It also contains
@@ -595,3 +600,99 @@ Three points arrived at independently and are now confirmed from two
 directions: **LiteLLM** as the model gateway, **Langfuse** for observability,
 and **MIRA as the Maintenance department's interface rather than the whole
 Company Brain** — which is exactly the agent-versus-channel distinction in §4.
+
+---
+
+## 15. Review of the second ChatGPT proposal — governance and truth (2026-08-20)
+
+The strongest of the external proposals on one axis this ADR under-specified:
+**what the system is allowed to believe, and what wins when sources disagree.**
+Seven ideas adopted, three rejected, three already covered.
+
+### 15.1 Adopted — and the first is important
+
+**A Truth Hierarchy.** The best single idea across all three proposals, and it
+sharpens §14.1's cross-source verification from "say they disagree" into
+something operable. Declare precedence once:
+
+```
+1  primary system of record   Laravel for contracts · Lark Base for renewals
+2  our synced database        Supabase, with synced_at
+3  approved document          an SOP in knowledge_documents
+4  agent-generated knowledge   a synthesised ticket entry
+5  learned experience          "in 17 cases, PM contact worked better"
+6  model inference             anything the model concluded unaided
+```
+
+Then Lark saying 21 credits against Laravel's 23 has a defined answer: Laravel
+wins *for contract facts*, and the disagreement is still surfaced. Where two
+sources of the **same** rank disagree, that is a genuine conflict and goes to a
+human. Without a declared order, "verify across sources" degenerates into the
+model picking whichever it saw last.
+
+**Provenance and confidence on facts that matter.** Value, source, retrieved-at,
+authority, last-verified. Partly present already — `synced_at`, `verified_at`,
+`source_deleted_at` — but not carried into answers. This is what lets a reader
+distinguish *"hosting expires 30 Sep, from the Lark Base, synced 40 minutes
+ago"* from *"the client may be unhappy"*, which is an inference.
+
+**Five stores, not four.** §9.35 separated knowledge, experience, policy and
+memory. The proposal adds the one that was missing and matters most:
+
+| Store | Kind | Example |
+|---|---|---|
+| **Fact** | authoritative, sourced | domain expires 12 Oct 2026 |
+| **Belief** | *agent inference* | this client may be unhappy |
+| **Policy** | binding | no refunds above $500 without approval |
+| **Experience** | learned, probabilistic | unresolved tickets correlate with non-renewal |
+| **Memory** | contextual | this client prefers email |
+
+**Belief must never be stored or retrieved as fact.** That is the difference
+between a system that is wrong occasionally and one that compounds its own
+inferences into a private version of reality.
+
+**Simulation before action.** Any ACT-tier operation must be answerable as
+*"what would happen if"* before it is answerable as *"do it"* — how many
+records affected, what value, which need approval, which look risky. Pairs
+exactly with the risk tiers in §14.1 and must exist **before** any tool can
+write, not after.
+
+**A human teaching interface.** Better than the thumbs-down that nobody
+presses. When an answer is wrong, the human says what should have happened and
+picks where it belongs: memory · department knowledge · company policy · new
+skill · test case. Given **0 of 472 conversations were ever rated**, an
+interface that *fixes the thing* is far likelier to be used than one that only
+records displeasure — the human gets something back for the effort.
+
+**Policy outranks learning — an invariant, not a preference.**
+`policy > learned strategy`, always. A learning system that can rewrite its own
+constraints has no constraints. This is the single rule that makes §9 safe to
+build.
+
+**Outcome learning.** Did the client actually renew? Did the proposal convert?
+Real outcomes beat both ratings and model self-assessment, and they are the
+only signal that measures whether the answer was *useful* rather than
+*plausible*.
+
+### 15.2 Rejected
+
+| Proposed | Why not |
+|---|---|
+| **Everything on one VPS** — LangGraph, agents, learning, n8n, LiteLLM, Redis, MCP, Langfuse, RAGFlow | it moves the *question lane* off serverless, where autoscaling and 2–3s responses live, onto one box that is a single point of failure. §3 puts only the **task and learning lanes** on a worker. The proposal is right that a persistent runtime is needed and wrong about which lane needs it |
+| **An "Agent OS" layer** | the substance is `assistants`, `assistant_tools`, `role_assistants` and `models`, which exist. Naming the collection an operating system adds a diagram box, not a capability |
+| **A separate World Model** | the Postgres schema **is** the world model — clients → websites → service_lines → tickets → maintenance_plans — and `client_360` already composes it. A second representation would be a second thing to keep true |
+
+### 15.3 Already covered, worth noting the agreement
+
+**Black-box recorder** is §10's sampled replayable traces. **Agent Evaluation
+Lab** is the golden corpus plus shadow runner. **Digital passport** is the
+agent-registry columns. **Agent Council** is the task lane. Four independent
+routes to the same conclusions is a reasonable signal they are right.
+
+### 15.4 Deferred, with triggers
+
+| Work | Trigger |
+|---|---|
+| A/B testing agent strategies | two strategies exist for the same task and outcomes are being measured |
+| Goal-driven agents — "keep missed renewals under 1%" | the outcome data in 15.1 exists to measure a goal against |
+| Structured agent-to-agent message contracts | the task lane has more than two agents handing off |

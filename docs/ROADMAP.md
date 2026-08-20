@@ -2959,7 +2959,20 @@ few that do (`emily.ng`) has two candidates that are two different companies.
 
 ---
 
-## 15. Platform architecture — Agent / Channel / Reasoner / Model separation — ⬜ *approved by Rupash 2026-08-19*
+## 15. Platform architecture — Agent / Channel / Reasoner / Model separation — ⬜ *approved 2026-08-19 · **ABSORBED INTO §16 PHASE 0**, not superseded*
+
+> **Read §16 first.** Every item below is still live and still needed — these
+> are real defects and the wiring the rest depends on. §16 Phase 0 tracks them
+> as one list so there is a single plan rather than two. Two items in
+> particular are prerequisites the newer work assumes: **15.4.1** (the Reasoner
+> interface — 16.A.3 cannot land without it) and **15.1.3** (the ledger, which
+> Phase F needs for per-agent attribution). **15.5.2** is armed: provider key is
+> loaded on every request and discarded, so a row keyed to a different vendor
+> is sent to the wrong endpoint today.
+>
+> What §16 *does* supersede: §3.3.3's assumption that Dify is the reasoner (it
+> is the task-lane orchestrator only), and §15 Phase 3's position in the order,
+> which becomes a prerequisite for departments rather than build-ahead.
 
 **Full review:** [`docs/ARCHITECTURE_REVIEW.md`](ARCHITECTURE_REVIEW.md) — 21 agents, 81 findings, 40 high-severity, 10 adversarially verified, 146 configuration-ownership claims. Deliverables A through K. Nothing in this section repeats the review's reasoning; it exists so the 25 steps can be tracked and none missed.
 
@@ -3049,6 +3062,19 @@ A reasoners table with a settings blob before Phase 4's interface exists; the ch
 
 **Measured baseline, 2026-08-20, so progress is checkable:** median 28.3s · p90 49.1s · 93% model time · 12,857 input tokens/call at 48% cached · 472 questions, 141 distinct (3.3× repeat) · 0 of 472 ever rated · zero streaming anywhere in the provider layer.
 
+### Phase 0 — §15's live defects and wiring (absorbed, ~4 days)
+
+Not new work — §15's 25 steps, tracked here so there is one plan. Ship these
+alongside Phase A; most touch nothing Phase A touches.
+
+- 16.0.1 ⬜ §15 Phase 0 in full — eight corrections that are wrong today: one feedback window, answered-vs-attempted delivery counting, the provider cache honouring its own promise, no model reported that never answered, three screens stating a deleted rule, the DM policy screen showing what is actually enforced, and one exported set of refusal words
+- 16.0.2 ⬜ §15 Phase 1 — the ledger migration, both CI assertions, `website_360` made reachable, `access_refusals`, and the two screens that report the wrong numbers. **The ledger is a prerequisite for Phase F**: without `assistant_key` and `channel_key` on conversations there is no per-agent attribution
+- 16.0.3 ⬜ **15.4.1 — the Reasoner interface.** A key, guarantees covering tools, redaction, trace, usage and prompt versions, and a run method. **16.A.3 cannot land without this**; it is the seam the AI SDK plugs into
+- 16.0.4 ⬜ **15.5.2 — provider key chooses the adapter.** Armed today: the registry loads provider key on every request and the adapter discards it, so a row keyed to a different vendor goes to the wrong endpoint
+- 16.0.5 ⬜ §15 Phase 2 — channel resolved from the table by key and kind, the three seeded `channels.config` keys given readers, formatting made channel-owned
+
+
+
 ### Phase A — speed (the risk that matters)
 
 - 16.A.1 ⬜ **Golden corpus, before anything else changes.** Promote the 141 distinct real questions in `ai_conversations` into a graded set with expected answers. Nothing below is provable without it, and it is the gate for every future component swap
@@ -3065,6 +3091,9 @@ A reasoners table with a settings blob before Phase 4's interface exists; the ch
 
 - 16.B.1 ⬜ Injection guard at the gateway, **before the cache**, so a poisoned question can never be cached. MIRA reads ticket subjects and Lark notes — untrusted text — then hands them to a model holding tools over client contracts
 - 16.B.2 ⬜ PII scan on knowledge ingestion
+- 16.B.4 ⬜ **Truth hierarchy, declared once.** Primary system of record → our synced database → approved document → agent-generated knowledge → learned experience → model inference. Lark saying 21 credits against Laravel's 23 then has a defined answer instead of the model picking whichever it saw last; two sources of equal rank disagreeing is a genuine conflict and goes to a human
+- 16.B.5 ⬜ Provenance and confidence carried into answers: value, source, retrieved-at, authority. Partly present as `synced_at` / `verified_at`, but never surfaced. It is what separates "expires 30 Sep, from the Lark Base, synced 40 minutes ago" from an inference
+- 16.B.6 ⬜ **Simulation before action.** Any ACT-tier operation must answer *"what would happen if"* before it can answer *"do it"* — records affected, value, which need approval, which look risky. Must exist **before** any tool can write
 - 16.B.3 ⬜ Action risk tiers made architectural, not conventional. READ → RECOMMEND → ACT → HIGH-RISK, approval required from ACT upward. `docs/PERMISSIONS.md` states this; nothing enforces it. Must land **before** any tool can write
 
 ### Phase C — the safety net
@@ -3086,7 +3115,10 @@ A reasoners table with a settings blob before Phase 4's interface exists; the ch
 - 16.E.1 ⬜ **Signal capture starts immediately — do not wait for the rest of this phase.** Re-ask within N minutes, dead-end search, refusal, abandonment, manual override. One table and a few writes. 0 of 472 conversations have ever been rated, so explicit feedback cannot be the mechanism; 14 re-asks and 8 dead ends already sit in the data unused
 - 16.E.2 ⬜ `learning_candidates` — signal, cluster, proposed change, surface, eval result, decision, decider. Learning that cannot be audited cannot be trusted with this data
 - 16.E.3 ⬜ Clustering and candidate generation over captured signal — cheap model, offline, never in the request path
-- 16.E.4 ⬜ Four stores, kept apart: knowledge (authoritative) · experience (learned) · policy (binding) · memory (contextual). An experience must never be quoted as a policy
+- 16.E.4 ⬜ **Five stores, kept apart:** fact (authoritative, sourced) · **belief (agent inference)** · policy (binding) · experience (learned) · memory (contextual). A belief must never be stored or retrieved as a fact — that is the difference between being wrong occasionally and compounding inferences into a private version of reality
+- 16.E.8 ⬜ **Policy outranks learned strategy — an invariant, not a preference.** A learning system that can rewrite its own constraints has none. This is the rule that makes the rest of Phase E safe to build
+- 16.E.9 ⬜ **Human teaching interface.** When an answer is wrong, the human says what should have happened and picks where it belongs: memory · department knowledge · company policy · new skill · test case. Given 0 of 472 conversations were ever rated, an interface that *fixes the thing* will be used where a thumbs-down is not
+- 16.E.10 ⬜ Outcome learning — did the client actually renew, did the proposal convert. The only signal that measures whether an answer was **useful** rather than merely plausible
 - 16.E.5 ⬜ Fast and slow loops. Fast is per-task and immediate; slow runs over hundreds of executions. The split is what stops one odd interaction changing behaviour
 - 16.E.6 ⬜ Ticket knowledge synthesis. 30,107 resolved tickets against 16 knowledge documents. **Two constraints:** tickets carry no body text by design, so synthesis fetches from Freshdesk per selected ticket rather than bulk-storing 30,000 bodies; and **synthesis must redact before it writes** — an entry from a money-bearing ticket would otherwise carry contract values into a document anyone can read, bypassing field-level redaction entirely
 - 16.E.7 ⬜ Knowledge audience scoping. §15's deferred list says before the next ingest, not after. 16.E.6 *is* that ingest
@@ -3112,6 +3144,9 @@ A reasoners table with a settings blob before Phase 4's interface exists; the ch
 | Agent capability matrix | three or more agents can plausibly handle the same task |
 | Event bus | more than one consumer needs the same event |
 | Local / self-hosted models | a client contract forbids external processing — see ADR §12 |
+| A/B testing agent strategies | two strategies exist for one task and outcomes are being measured |
+| Goal-driven agents | outcome data exists to measure a goal against |
+| Structured agent-to-agent contracts | the task lane has more than two agents handing off |
 
 ### Not built, and why
 
