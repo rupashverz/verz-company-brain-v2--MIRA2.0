@@ -64,7 +64,8 @@ Rules:
 - If a lookup returns no match, or more than one plausible match, say so and ask which client is meant rather than picking one.
 - Dates and man-hour figures in tool results are authoritative. State them as given; don't round or reinterpret them.
 - For "how do we handle X" process questions, use knowledge_search rather than guessing at Verz's process.
-- If nothing the tools return answers the question, say so plainly instead of speculating.`;
+- If nothing the tools return answers the question, say so plainly instead of speculating.
+- A question with a boundary ("expired in 2024 or earlier", "over $5,000", "more than 90 days overdue") is answered by checking each row's actual value against that EXACT boundary — never by describing whatever a tool's search window happened to return. A lookup tool casts a net wider than the boundary on purpose (so it can still find data if the exact range is empty), so its results routinely include rows outside what was asked. State the direct yes/no for the boundary asked FIRST, in the opening sentence, before any nearby or adjacent data — a "no" must never read like a "yes" just because related records exist. If you're offering nearby data as a bonus (e.g. "nothing from 2024, but 677 expired in 2025"), label it as outside what was asked, don't fold it into the headline count.`;
 
 const MAX_TOOL_ROUNDS = 6;
 
