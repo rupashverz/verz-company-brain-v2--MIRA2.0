@@ -30,7 +30,8 @@
     "digest": "node scripts/send-digest.mjs",
     "verify": "npm run typecheck && npm run lint && npm run build",
     "check:watchlist": "node scripts/check-watchlist.mjs",
-    "roadmap:build": "node scripts/build-roadmap-page.mjs"
+    "roadmap:build": "node scripts/build-roadmap-page.mjs",
+    "assistant:rename": "node scripts/set-assistant-name.mjs"
   },
   "dependencies": {
     "@radix-ui/react-dialog": "^1.1.23",

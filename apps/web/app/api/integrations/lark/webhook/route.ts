@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { ASSISTANT_NAME } from "@/lib/assistant-name";
 import { settingOrEnv, refreshSettings } from "@/lib/settings";
 import { waitUntil } from "@vercel/functions";
 import { supabaseService } from "@/lib/supabase";
@@ -619,7 +620,7 @@ export async function POST(req: NextRequest) {
       // that would trade a cosmetic problem for a real one.
       if (messageId) {
         try {
-          await replyToMessage(messageId, "🔎 MIRA is on it...", inThread);
+          await replyToMessage(messageId, `🔎 ${ASSISTANT_NAME} is on it...`, inThread);
         } catch (ackErr) {
           console.error("[lark/webhook] could not acknowledge receipt", ackErr);
         }
@@ -665,7 +666,7 @@ export async function POST(req: NextRequest) {
         // too, and the row still records why.
         try {
           const sorry =
-            "Sorry — MIRA couldn't answer that just now. The error has been logged; " +
+            `Sorry — ${ASSISTANT_NAME} couldn't answer that just now. The error has been logged; ` +
             "please try again, or ask a colleague to check the Brain's logs.";
           if (messageId) await replyToMessage(messageId, sorry, inThread);
           else if (chatId) await sendMessage(chatId, sorry);
@@ -729,7 +730,7 @@ async function handleBotAddedToChat(chatId: string, operatorOpenId: string | nul
         .eq("chat_id", chatId);
       await sendMessage(
         chatId,
-        "Hello — I'm **MIRA**. @-mention me with a client name and I'll pull up their maintenance, " +
+        `Hello — I'm **${ASSISTANT_NAME}**. @-mention me with a client name and I'll pull up their maintenance, ` +
           "renewals and recent tickets."
       ).catch((err) => console.error("[lark/webhook] could not greet", err));
       return;
@@ -761,7 +762,7 @@ async function handleBotAddedToChat(chatId: string, operatorOpenId: string | nul
     if (authorised) {
       await sendMessage(
         chatId,
-        "Hello — I'm **MIRA**. @-mention me with a client name and I'll pull up their maintenance, " +
+        `Hello — I'm **${ASSISTANT_NAME}**. @-mention me with a client name and I'll pull up their maintenance, ` +
           "renewals and recent tickets."
       ).catch((err) => console.error("[lark/webhook] could not greet", err));
       return;

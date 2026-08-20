@@ -1,3 +1,4 @@
+import { ASSISTANT_NAME, ASSISTANT_EXPANSION } from "@/lib/assistant-name";
 /**
  * MIRA's self-introduction — Rupash's copy, returned VERBATIM.
  *
@@ -18,7 +19,7 @@
  * matcher deliberately does not catch (someone asking mid-sentence). Those get
  * a sensible model-written answer rather than nothing.
  */
-export const MIRA_INTRODUCTION = `I'm MIRA, the Maintenance Intelligence & Records Assistant at Verz Design. I'm here to help you quickly find, understand, and retrieve maintenance-related information.
+export const MIRA_INTRODUCTION = `I'm ${ASSISTANT_NAME}, the ${ASSISTANT_EXPANSION} at Verz Design. I'm here to help you quickly find, understand, and retrieve maintenance-related information.
 
 You can simply ask me a question in normal language, and I'll search the available records to provide the most relevant information.
 

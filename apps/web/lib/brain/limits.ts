@@ -1,4 +1,5 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { ASSISTANT_NAME, ASSISTANT_EXPANSION } from "@/lib/assistant-name";
 
 /**
  * Guards against a runaway loop, and against a surprise invoice.
@@ -99,7 +100,7 @@ export async function checkLimits(
         return {
           allowed: false,
           message:
-            `MIRA has reached today's spending limit of $${cap.toFixed(2)}. ` +
+            `${ASSISTANT_NAME} has reached today's spending limit of $${cap.toFixed(2)}. ` +
             `It will start answering again after midnight, or Rupash can raise the limit in the admin console.`,
           warning: detail,
         };

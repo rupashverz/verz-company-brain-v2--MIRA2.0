@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { ASSISTANT_NAME } from "@/lib/assistant-name";
 import { supabaseService } from "@/lib/supabase";
 import { requireAdminApi } from "@/lib/admin/guard";
 
@@ -356,7 +357,7 @@ export async function POST(req: NextRequest) {
       // MIRA-Web with no way back except SQL.
       if ((rows ?? []).length <= 1) {
         return NextResponse.json(
-          { error: "That's their only address — removing it would lock them out of MIRA-Web." },
+          { error: `That's their only address — removing it would lock them out of ${ASSISTANT_NAME}-Web.` },
           { status: 400 }
         );
       }
