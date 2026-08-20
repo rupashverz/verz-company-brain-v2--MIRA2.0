@@ -105,9 +105,16 @@ for the record, struck through.
 | ~~R18~~ | ~~MIRA returned one contact email where Lark shows two~~ — **FIXED 2026-08-16, Rupash found it.** Not one record: the sync kept only the first email in the cell AND only the first row of each Lark family, so **1,050 contacts were missing across 682 clients**. Different people, not aliases of one. Contacts 4,124 -> 5,174; searching the second address used to return nothing. Fixing it also exposed 138 service lines the sync was pulling back onto bundle-split parents, now fixed in the sync rather than in a repair script | — | ✅ |
 | ~~R19~~ | ~~MIRA reacted to a group message she was not asked~~ — **FIXED 2026-08-17, Rupash found it.** There was no @-mention check at all: every text message in an approved group was treated as a question, reacted to, sent to the model and billed. Maria writing to Poonam became "the question". Now gated on MIRA's own account id (not her name), placed before the group-approval check so an unapproved group does not get a refusal reply to every message, and failing closed. Guarded by `npm run eval:mention-gate` — the first version refused *everything including MIRA*, which both "correctly ignored" cases passed happily | — | ✅ |
 
-**Five open, and only two of them need thinking.** R5 is a droplet and R14 is a
-token — neither blocks anything I am doing. The two that need Rupash's judgement
-are **R8** and **R12**; R16 is a yes/no.
+**Sixteen open** — R5, R8, R12, R16, R21, R23, R24, R25, R30, R35, R36, R37,
+R38, R39, R40, R41. **Recount this line when adding a row; it said "five open"
+for three days after R35–R41 were added**, which is the same failure as a
+struck-through item still reading OPEN (see R28): a stale summary costs the
+same attention as a real one, and this one pointed the wrong way — it made a
+growing list look settled.
+
+Of the sixteen, seven are decisions and nothing else (**R8**, R12, R16, R21,
+R23, R24, R30), seven need something obtained or set (R5, R25, R35, R36, R38,
+R39, R40), and two are development time rather than thinking (R37, R41).
 
 *Closed on 2026-08-17:* **R17** applied (4 clients merged, 15/15 checks passing)
 and **R15** closed on his instruction — *"ignore it"*. Dead domains still surface

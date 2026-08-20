@@ -1,0 +1,676 @@
+<title>Company Brain Roadmap</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Poppins:wght@500;600;700&family=Inter:wght@400;500;600&display=swap">
+
+<style>
+  /* ── Verz house palette. Orange is B6500C, not the F27835 swatch: white on
+       the swatch measures 2.79:1 against a 4.5 floor, which is why the console
+       darkened it (roadmap R31). The swatch survives as a dark-mode accent,
+       where it sits on dark ground and passes. ───────────────────────────── */
+  :root {
+    --brand:        #B6500C;
+    --brand-soft:   #FBEDE4;
+    --brand-line:   #E8C9B2;
+    --teal:         #0F8478;
+    --teal-soft:    #E4F4F1;
+    --amber:        #9A6206;
+    --amber-soft:   #FBF0DC;
+    --stop:         #A32E2E;
+    --stop-soft:    #F8E6E4;
+
+    --ink:          #2E2C2B;
+    --ink-2:        #57534F;
+    --ink-3:        #7C7570;
+    --ground:       #FAF8F6;
+    --card:         #FFFFFF;
+    --line:         #E7E1DB;
+    --line-soft:    #F0EBE6;
+    --shadow:       0 1px 2px rgba(46,44,43,.05), 0 8px 24px -16px rgba(46,44,43,.18);
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      --brand:      #F79457;
+      --brand-soft: #3A2417;
+      --brand-line: #6B4227;
+      --teal:       #4FC9BB;
+      --teal-soft:  #123430;
+      --amber:      #E0A94A;
+      --amber-soft: #33270F;
+      --stop:       #EE8A80;
+      --stop-soft:  #3A1F1D;
+
+      --ink:        #EDE8E4;
+      --ink-2:      #B7AFA9;
+      --ink-3:      #8C837D;
+      --ground:     #1A1918;
+      --card:       #232120;
+      --line:       #383433;
+      --line-soft:  #2C2A29;
+      --shadow:     0 1px 2px rgba(0,0,0,.4), 0 8px 24px -16px rgba(0,0,0,.7);
+    }
+  }
+  :root[data-theme="dark"] {
+    --brand:      #F79457;
+    --brand-soft: #3A2417;
+    --brand-line: #6B4227;
+    --teal:       #4FC9BB;
+    --teal-soft:  #123430;
+    --amber:      #E0A94A;
+    --amber-soft: #33270F;
+    --stop:       #EE8A80;
+    --stop-soft:  #3A1F1D;
+
+    --ink:        #EDE8E4;
+    --ink-2:      #B7AFA9;
+    --ink-3:      #8C837D;
+    --ground:     #1A1918;
+    --card:       #232120;
+    --line:       #383433;
+    --line-soft:  #2C2A29;
+    --shadow:     0 1px 2px rgba(0,0,0,.4), 0 8px 24px -16px rgba(0,0,0,.7);
+  }
+
+  * { box-sizing: border-box; }
+
+  body {
+    margin: 0;
+    background: var(--ground);
+    color: var(--ink);
+    font-family: Inter, ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+    font-size: 15px;
+    line-height: 1.6;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  .wrap { max-width: 1080px; margin: 0 auto; padding: 40px 22px 96px; }
+
+  h1, h2, h3 {
+    font-family: Poppins, ui-sans-serif, system-ui, sans-serif;
+    text-wrap: balance;
+    margin: 0;
+  }
+  h1 { font-size: clamp(28px, 4.4vw, 40px); font-weight: 700; letter-spacing: -.02em; line-height: 1.15; }
+  h2 { font-size: 21px; font-weight: 600; letter-spacing: -.01em; }
+  h3 { font-size: 16px; font-weight: 600; }
+  p  { margin: 0; }
+
+  .eyebrow {
+    font-size: 11px; font-weight: 600; letter-spacing: .12em;
+    text-transform: uppercase; color: var(--brand);
+  }
+  .lede { color: var(--ink-2); max-width: 66ch; margin-top: 12px; font-size: 16px; }
+  .muted { color: var(--ink-3); }
+  .tabular { font-variant-numeric: tabular-nums; }
+
+  /* ── Header ─────────────────────────────────────────────────────────── */
+  header { border-bottom: 1px solid var(--line); padding-bottom: 28px; margin-bottom: 32px; }
+
+  .counts {
+    display: flex; flex-wrap: wrap; gap: 10px; margin-top: 24px;
+  }
+  .count {
+    flex: 1 1 150px; background: var(--card); border: 1px solid var(--line);
+    border-radius: 10px; padding: 14px 16px; box-shadow: var(--shadow);
+  }
+  .count b {
+    display: block; font-family: Poppins, sans-serif; font-size: 27px;
+    font-weight: 700; line-height: 1.1; font-variant-numeric: tabular-nums;
+  }
+  .count span { font-size: 12.5px; color: var(--ink-3); }
+  .count.is-you b { color: var(--brand); }
+  .count.is-done b { color: var(--teal); }
+
+  /* ── Section shell ──────────────────────────────────────────────────── */
+  section { margin-top: 52px; scroll-margin-top: 20px; }
+  .sec-head { display: flex; align-items: baseline; gap: 12px; flex-wrap: wrap; margin-bottom: 6px; }
+  .sec-note { color: var(--ink-2); max-width: 70ch; margin-bottom: 22px; font-size: 14.5px; }
+
+  /* ── Status pill ────────────────────────────────────────────────────── */
+  .pill {
+    display: inline-flex; align-items: center; gap: 6px; white-space: nowrap;
+    font-size: 11.5px; font-weight: 600; letter-spacing: .02em;
+    padding: 3px 9px; border-radius: 999px; border: 1px solid;
+  }
+  .pill::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
+  .p-done  { color: var(--teal);  background: var(--teal-soft);  border-color: color-mix(in srgb, var(--teal) 28%, transparent); }
+  .p-going { color: var(--brand); background: var(--brand-soft); border-color: var(--brand-line); }
+  .p-open  { color: var(--ink-3); background: var(--line-soft);  border-color: var(--line); }
+  .p-stop  { color: var(--stop);  background: var(--stop-soft);  border-color: color-mix(in srgb, var(--stop) 28%, transparent); }
+  .p-hold  { color: var(--amber); background: var(--amber-soft); border-color: color-mix(in srgb, var(--amber) 30%, transparent); }
+
+  /* ── Items waiting on Rupash ────────────────────────────────────────── */
+  .group-label {
+    font-size: 12px; font-weight: 600; letter-spacing: .08em; text-transform: uppercase;
+    color: var(--ink-3); margin: 30px 0 12px; padding-bottom: 7px;
+    border-bottom: 1px solid var(--line-soft);
+  }
+  .items { display: grid; gap: 10px; }
+  .item {
+    display: grid; grid-template-columns: 52px 1fr; gap: 0 16px;
+    background: var(--card); border: 1px solid var(--line);
+    border-left: 3px solid var(--line); border-radius: 10px;
+    padding: 15px 17px; box-shadow: var(--shadow);
+  }
+  .item.k-now  { border-left-color: var(--brand); }
+  .item.k-wait { border-left-color: var(--amber); }
+  .item.k-call { border-left-color: var(--teal); }
+  .item .rid {
+    font-family: Poppins, sans-serif; font-weight: 700; font-size: 14px;
+    color: var(--ink-3); font-variant-numeric: tabular-nums; padding-top: 1px;
+  }
+  .item.k-now .rid { color: var(--brand); }
+  .item .body h3 { margin-bottom: 5px; }
+  .item .body p { font-size: 14px; color: var(--ink-2); }
+  .item .meta {
+    margin-top: 9px; font-size: 12.5px; color: var(--ink-3);
+    display: flex; flex-wrap: wrap; gap: 6px 18px;
+  }
+  .item .meta b { color: var(--ink-2); font-weight: 600; }
+  .flag {
+    margin-top: 10px; font-size: 13px; padding: 9px 12px; border-radius: 7px;
+    background: var(--brand-soft); border: 1px solid var(--brand-line); color: var(--ink);
+  }
+
+  /* ── Tables ─────────────────────────────────────────────────────────── */
+  .tscroll { overflow-x: auto; border: 1px solid var(--line); border-radius: 10px; background: var(--card); box-shadow: var(--shadow); }
+  table { border-collapse: collapse; width: 100%; min-width: 620px; font-size: 14px; }
+  th {
+    text-align: left; font-size: 11px; font-weight: 600; letter-spacing: .09em;
+    text-transform: uppercase; color: var(--ink-3);
+    padding: 11px 16px; border-bottom: 1px solid var(--line); white-space: nowrap;
+  }
+  td { padding: 12px 16px; border-bottom: 1px solid var(--line-soft); vertical-align: top; color: var(--ink-2); }
+  tr:last-child td { border-bottom: none; }
+  td.num { font-family: Poppins, sans-serif; font-weight: 600; color: var(--ink); white-space: nowrap; font-variant-numeric: tabular-nums; }
+  td.what { color: var(--ink); }
+  td.what small { display: block; color: var(--ink-3); font-size: 13px; margin-top: 2px; }
+
+  /* ── Callout ────────────────────────────────────────────────────────── */
+  .note {
+    border: 1px solid var(--line); border-left: 3px solid var(--amber);
+    background: var(--card); border-radius: 10px; padding: 15px 18px;
+    box-shadow: var(--shadow);
+  }
+  .note h3 { margin-bottom: 5px; }
+  .note p { font-size: 14px; color: var(--ink-2); }
+
+  code {
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    font-size: .89em; background: var(--line-soft); border: 1px solid var(--line);
+    padding: 1px 5px; border-radius: 4px; color: var(--ink);
+  }
+
+  footer {
+    margin-top: 64px; padding-top: 22px; border-top: 1px solid var(--line);
+    font-size: 13px; color: var(--ink-3); max-width: 72ch;
+  }
+
+  @media (max-width: 620px) {
+    .item { grid-template-columns: 1fr; gap: 4px; }
+    .wrap { padding: 28px 16px 72px; }
+  }
+</style>
+
+<div class="wrap">
+
+  <header>
+    <p class="eyebrow">Verz AI Transformation</p>
+    <h1>Company Brain Roadmap</h1>
+    <p class="lede">
+      The whole programme in one view: what is built, what is running, and the sixteen
+      things that need you. Drawn from <code>docs/ROADMAP.md</code> as at 19 August 2026.
+    </p>
+    <div class="counts">
+      <div class="count is-you"><b>16</b><span>waiting on you</span></div>
+      <div class="count is-done"><b>25</b><span>closed and struck through</span></div>
+      <div class="count"><b>15</b><span>programme sections</span></div>
+      <div class="count"><b>3,031</b><span>lines in the source file</span></div>
+    </div>
+  </header>
+
+  <!-- ══ WAITING ON YOU ═══════════════════════════════════════════════ -->
+  <section id="you">
+    <div class="sec-head">
+      <h2>Waiting on you</h2>
+      <span class="pill p-going">16 open</span>
+    </div>
+    <p class="sec-note">
+      Grouped by what each actually needs, because that is what decides whether you can
+      clear it in two minutes or not at all. Nothing on the build side is blocked by any
+      of them except where stated.
+    </p>
+
+    <p class="group-label">Needs a decision from you, nothing else</p>
+    <div class="items">
+
+      <div class="item k-now">
+        <div class="rid">R8</div>
+        <div class="body">
+          <h3>Define what MIRA is allowed to do</h3>
+          <p>
+            Escalation rules, what the AI may act on by itself, what counts as authoritative,
+            and what a good answer looks like. Five short questions, all in
+            <code>MIRA_OPERATING_RULES.md</code>.
+          </p>
+          <div class="meta"><span><b>Needs</b> a document</span><span><b>Unblocks</b> §6.5 onward, everything autonomous</span></div>
+          <div class="flag">
+            The single most important item here. Everything autonomous is gated on it,
+            and it is easier to answer now than a week ago because there are real traces,
+            ratings and dead ends to look at instead of an abstraction.
+          </div>
+        </div>
+      </div>
+
+      <div class="item k-call">
+        <div class="rid">R12</div>
+        <div class="body">
+          <h3>What roles should exist, and what should each see?</h3>
+          <p>
+            The nine roles and seven capabilities were derived from the source systems, not
+            from how Verz is actually organised. The escalation routing has since named who
+            really does what, which is a better starting point.
+          </p>
+          <div class="meta"><span><b>Where</b> /admin/roles</span><span><b>Unblocks</b> a sensible default for new joiners</span></div>
+        </div>
+      </div>
+
+      <div class="item k-call">
+        <div class="rid">R16</div>
+        <div class="body">
+          <h3>Real client data now sits in git</h3>
+          <p>
+            The nightly backup writes names, emails, phone numbers and contract values to a
+            private branch of a private repo. Anyone with read access to that repo can read
+            every client record. The alternative is a separate repo with its own access list.
+          </p>
+          <div class="meta"><span><b>Needs</b> a yes or no</span><span><b>Blocks</b> nothing either way</span></div>
+        </div>
+      </div>
+
+      <div class="item k-call">
+        <div class="rid">R21</div>
+        <div class="body">
+          <h3>Mandatory two-factor: leave it off for now</h3>
+          <p>
+            The switch exists and is audited. The advice is to leave it off while there is one
+            administrator, because you are already enrolled so it protects nothing and adds a
+            way to be locked out. Turn it on the day a second person holds admin.
+          </p>
+          <div class="meta"><span><b>Real gap</b> recovery</span></div>
+          <div class="flag">
+            Save your TOTP secret in a password manager, or enrol it on a second device.
+            Right now the Supabase dashboard is the only door back in.
+          </div>
+        </div>
+      </div>
+
+      <div class="item k-call">
+        <div class="rid">R23</div>
+        <div class="body">
+          <h3>Are the session limits right?</h3>
+          <p>
+            Four hours idle, seven days absolute. Both are guesses at what suits one person
+            working through the day, and both are overridable. Tell me if being signed out at
+            four hours is annoying rather than reassuring.
+          </p>
+          <div class="meta"><span><b>Needs</b> a judgement</span></div>
+        </div>
+      </div>
+
+      <div class="item k-call">
+        <div class="rid">R24</div>
+        <div class="body">
+          <h3>PDPA: no way to export or erase one person's data</h3>
+          <p>
+            The database holds thousands of named contacts at client companies. Nothing in the
+            console can answer "send me everything you hold on me" or "delete it". That is a
+            legal exposure rather than a feature gap.
+          </p>
+          <div class="meta"><span><b>Needs</b> a business call</span></div>
+        </div>
+      </div>
+
+      <div class="item k-call">
+        <div class="rid">R30</div>
+        <div class="body">
+          <h3>Group feedback is impossible, and that is a defect</h3>
+          <p>
+            The mention gate returns before a group message is claimed, so a bare "wrong" in a
+            group leaves no trace at all. That is why 432 conversations carry zero ratings, and
+            49 of the 53 real human questions are in groups. The decision is whether to accept
+            feedback inside the thread MIRA already replied in.
+          </p>
+          <div class="meta"><span><b>Needs</b> a decision, then a small change</span></div>
+        </div>
+      </div>
+
+    </div>
+
+    <p class="group-label">Needs a thing you have to obtain or set</p>
+    <div class="items">
+
+      <div class="item k-now">
+        <div class="rid">R5</div>
+        <div class="body">
+          <h3>Create the DigitalOcean droplet</h3>
+          <p>
+            And whitelist its IP on Laravel's MySQL. Laravel's host filters by IP, so a stable
+            one is the only way the sync ever runs unattended.
+          </p>
+          <div class="meta"><span><b>Where</b> DigitalOcean</span><span><b>Unblocks</b> nightly Laravel and Lark sync, Dify, n8n</span></div>
+        </div>
+      </div>
+
+      <div class="item k-now">
+        <div class="rid">R35</div>
+        <div class="body">
+          <h3>Give me the site list, and the forms per site</h3>
+          <p>
+            The nightly site check runs against whatever is on the watchlist. An empty watchlist
+            is not the same as everything being healthy, and the run says so rather than
+            reporting success.
+          </p>
+          <div class="meta"><span><b>Where</b> Platform → Site health</span><span><b>Or</b> send me the list and I will load it</span></div>
+        </div>
+      </div>
+
+      <div class="item k-now">
+        <div class="rid">R36</div>
+        <div class="body">
+          <h3>Set the two form-submission settings</h3>
+          <p>
+            Turn on <code>SITE_CHECK_SUBMIT_FORMS</code> and put a real Verz address in
+            <code>SITE_CHECK_TEST_EMAIL</code>, then mark the individual forms on the watchlist.
+            All three are needed; any one missing means nothing is submitted.
+          </p>
+          <div class="meta"><span><b>Where</b> Platform → Settings</span></div>
+        </div>
+      </div>
+
+      <div class="item k-now">
+        <div class="rid">R38</div>
+        <div class="body">
+          <h3>Install the monitoring plugin on each client site</h3>
+          <p>
+            Copy <code>verz-health-check.php</code> (v2.1.0) into that site's
+            <code>wp-content/mu-plugins/</code>, press <b>Generate key</b> on its row in the
+            console, and paste the line into that site's <code>wp-config.php</code>. Then press
+            <b>Check this site's setup</b>, which reports Ready, Partly ready or Not ready with
+            the real reason rather than letting you assume.
+          </p>
+          <div class="meta"><span><b>Needs</b> file access to each site</span><span><b>Runbook</b> docs/site-health-runbook.html</span></div>
+        </div>
+      </div>
+
+      <div class="item k-wait">
+        <div class="rid">R39</div>
+        <div class="body">
+          <h3>Stand up the VPS, then switch forms to the real browser</h3>
+          <p>
+            Direct POST proves the handler and the mail send, and runs today. It cannot see
+            front-end failure, because it never executes the page's JavaScript. The browser
+            method is built, tested and inert until a machine can run Chromium. No code change,
+            just <code>npm i playwright</code> and a per-form switch.
+          </p>
+          <div class="meta"><span><b>Needs</b> a server</span><span><b>Until then</b> those forms report "not attempted", never a silent pass</span></div>
+        </div>
+      </div>
+
+      <div class="item k-wait">
+        <div class="rid">R40</div>
+        <div class="body">
+          <h3>Prove the test email arrived, not just that the site sent it</h3>
+          <p>
+            A pass today means the site handed the message to its mail layer. Between that and
+            somebody reading it sit an SMTP relay, SPF and DKIM alignment, a spam folder and
+            possibly an abandoned mailbox.
+          </p>
+          <div class="meta"><span><b>Needs</b> a monitoring mailbox and IMAP access</span></div>
+        </div>
+      </div>
+
+      <div class="item k-wait">
+        <div class="rid">R25</div>
+        <div class="body">
+          <h3>The nightly backup has never been restored</h3>
+          <p>
+            It runs, it reports success, and nobody has proven the files can rebuild the
+            database. An untested backup is a hope. Restoring into a scratch Supabase project
+            would settle it in an afternoon.
+          </p>
+          <div class="meta"><span><b>Needs</b> a scratch project</span></div>
+        </div>
+      </div>
+
+    </div>
+
+    <p class="group-label">Needs development time, not a decision</p>
+    <div class="items">
+
+      <div class="item k-wait">
+        <div class="rid">R37</div>
+        <div class="body">
+          <h3>Convert People's filters to URL-driven state</h3>
+          <p>
+            The other six list screens already work this way. People's filters are plain React
+            state, which is why saved views deliberately skips it: a saved view there would
+            open the unfiltered list and look broken.
+          </p>
+          <div class="meta"><span><b>Needs</b> scheduling, not thinking</span></div>
+        </div>
+      </div>
+
+      <div class="item k-wait">
+        <div class="rid">R41</div>
+        <div class="body">
+          <h3>Forms that only exist after a click</h3>
+          <p>
+            A popup already in the page HTML and merely hidden by CSS is tested correctly today,
+            because the direct method reads raw HTML and never applies CSS. A popup whose form is
+            built by JavaScript on click has no form in the page at all, and is reported as
+            "no form element found to submit": honest, but a gap.
+          </p>
+          <div class="meta"><span><b>Blocked behind</b> R39</span></div>
+          <div class="flag">
+            Not written yet, on purpose. Writing it before a VPS exists means shipping code
+            nobody can run or test. Note also that the browser method would currently be
+            <i>worse</i> on the CSS-hidden case, because it skips fields it cannot see.
+          </div>
+        </div>
+      </div>
+
+    </div>
+  </section>
+
+  <!-- ══ SECTIONS ═════════════════════════════════════════════════════ -->
+  <section id="sections">
+    <div class="sec-head"><h2>The programme, section by section</h2></div>
+    <p class="sec-note">
+      Every top-level section in the roadmap and where it stands. Section numbers are the
+      file's own, so anything here can be found by searching <code>docs/ROADMAP.md</code>.
+    </p>
+
+    <div class="tscroll">
+      <table>
+        <thead>
+          <tr><th>§</th><th>Section</th><th>State</th><th>Where it stands</th></tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td class="num">1</td>
+            <td class="what">Access &amp; identity<small>Became a phase when the Lark bot turned out to be reachable by anyone in the tenant</small></td>
+            <td><span class="pill p-done">done</span></td>
+            <td>Whitelist live for 126 staff, three gates all failing closed</td>
+          </tr>
+          <tr>
+            <td class="num">2</td>
+            <td class="what">Admin Console<small>Not in the original plan. Your ask: somewhere to manage this without commands</small></td>
+            <td><span class="pill p-done">done</span></td>
+            <td>Built, then rebuilt on a real design system</td>
+          </tr>
+          <tr>
+            <td class="num">2.9</td>
+            <td class="what">Model benchmarking</td>
+            <td><span class="pill p-done">mostly built</span></td>
+            <td>Same-day build, 17 Aug. Same scenarios per model, pass rate beside latency</td>
+          </tr>
+          <tr>
+            <td class="num">2.10</td>
+            <td class="what">Admin console v2</td>
+            <td><span class="pill p-going">in progress</span></td>
+            <td>Security, IA, control surface, Tailwind and shadcn UI</td>
+          </tr>
+          <tr>
+            <td class="num">2.11</td>
+            <td class="what">Enterprise-grade sweep</td>
+            <td><span class="pill p-done">done</span></td>
+            <td>Your brief for 18 Aug, delivered that day</td>
+          </tr>
+          <tr>
+            <td class="num">2.12</td>
+            <td class="what">What "enterprise grade" actually means here<small>The largest section. Holds the site-health work, audit, RLS, backups</small></td>
+            <td><span class="pill p-going">in progress</span></td>
+            <td>Researched and largely built 18 Aug; §2.12.18 is the ledger</td>
+          </tr>
+          <tr>
+            <td class="num">3</td>
+            <td class="what">Infrastructure</td>
+            <td><span class="pill p-stop">blocked</span></td>
+            <td>Waiting on R5. Nothing can run unattended without a stable IP</td>
+          </tr>
+          <tr>
+            <td class="num">4</td>
+            <td class="what">Data quality</td>
+            <td><span class="pill p-done">done</span></td>
+            <td>Bar two items needing information nobody holds</td>
+          </tr>
+          <tr>
+            <td class="num">5</td>
+            <td class="what">Knowledge</td>
+            <td><span class="pill p-done">ongoing</span></td>
+            <td>16 real documents, 127 KB of Verz SOPs, ingested and ranking</td>
+          </tr>
+          <tr>
+            <td class="num">6</td>
+            <td class="what">MIRA's capability ladder<small>Receive → understand → investigate → act → verify → respond → document → learn</small></td>
+            <td><span class="pill p-going">partly</span></td>
+            <td>The lower rungs work. Everything above needs R8</td>
+          </tr>
+          <tr>
+            <td class="num">7</td>
+            <td class="what">Freshdesk AI assistant</td>
+            <td><span class="pill p-open">not started</span></td>
+            <td>3 to 4 weeks, after §6.5 classification</td>
+          </tr>
+          <tr>
+            <td class="num">8</td>
+            <td class="what">Commercial / Xero</td>
+            <td><span class="pill p-open">not started</span></td>
+            <td>Read-only balance data, no urgency</td>
+          </tr>
+          <tr>
+            <td class="num">9</td>
+            <td class="what">The other Brains<small>Web, Sales, Digital Marketing</small></td>
+            <td><span class="pill p-open">not started</span></td>
+            <td>Deliberately held until Maintenance is proven</td>
+          </tr>
+          <tr>
+            <td class="num">10</td>
+            <td class="what">Cost staging</td>
+            <td><span class="pill p-going">stage B</span></td>
+            <td>Development stage is $0 plus AI usage. Stage B is roughly $75 to $300/mo</td>
+          </tr>
+          <tr>
+            <td class="num">11</td>
+            <td class="what">Adoption</td>
+            <td><span class="pill p-going">measurable</span></td>
+            <td>The half that is not code. 37 real questions a week from two people</td>
+          </tr>
+          <tr>
+            <td class="num">12</td>
+            <td class="what">The role only Verz can fill</td>
+            <td><span class="pill p-hold">needs you</span></td>
+            <td>As important as the engineering, and the gate on §6.5 onward</td>
+          </tr>
+          <tr>
+            <td class="num">13</td>
+            <td class="what">Money redaction leaked through the byType buckets</td>
+            <td><span class="pill p-done">fixed</span></td>
+            <td>Fixed 18 Aug. Someone without Money could read line prices through hosting</td>
+          </tr>
+          <tr>
+            <td class="num">14</td>
+            <td class="what">The domain is the spine</td>
+            <td><span class="pill p-going">in progress</span></td>
+            <td>Client 360 grouped by site, and a domain page. Your brief, 18 Aug</td>
+          </tr>
+          <tr>
+            <td class="num">15</td>
+            <td class="what">Platform architecture<small>Agent / Channel / Reasoner / Model separation</small></td>
+            <td><span class="pill p-open">approved</span></td>
+            <td>Approved 19 Aug. 81 findings turned into 25 trackable steps</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <!-- ══ NEXT ═════════════════════════════════════════════════════════ -->
+  <section id="next">
+    <div class="sec-head"><h2>What I pick up next</h2></div>
+    <p class="sec-note">
+      Highest value first, and each one carries the measurement it depends on so none of
+      them starts by re-deriving yesterday's numbers.
+    </p>
+    <div class="tscroll">
+      <table>
+        <thead><tr><th>#</th><th>Task</th><th>Why this order</th></tr></thead>
+        <tbody>
+          <tr>
+            <td class="num">83</td>
+            <td class="what">Rules-based fast path</td>
+            <td>The only route to sub-2-second answers. Two earlier round-trip removals both failed to move latency because the expensive call is always the last one, and neither touched it</td>
+          </tr>
+          <tr>
+            <td class="num">88</td>
+            <td class="what">One refusal per person per hour</td>
+            <td>Small and already approved. Rate-limit the refusal, not the check</td>
+          </tr>
+          <tr>
+            <td class="num">85</td>
+            <td class="what">Reasoning-effort cap</td>
+            <td>Research first. If Moonshot has no such parameter, close it with that finding</td>
+          </tr>
+          <tr>
+            <td class="num">—</td>
+            <td class="what">84, 86, 87, 79, 80</td>
+            <td>See each task in the file</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <!-- ══ CAVEAT ═══════════════════════════════════════════════════════ -->
+  <section id="caveat">
+    <div class="sec-head"><h2>One thing to know about the source file</h2></div>
+    <div class="note">
+      <h3>A summary line in the roadmap is stale</h3>
+      <p>
+        Under the blocking table it reads <i>"Five open, and only two of them need
+        thinking."</i> That was true when written. R35 through R41 have been added since,
+        so the real figure is sixteen. The counts on this page are recounted from the
+        table itself rather than taken from that sentence.
+      </p>
+    </div>
+  </section>
+
+  <footer>
+    Generated from <code>docs/ROADMAP.md</code> at commit on 19 August 2026. The file is the
+    source of truth and carries the full reasoning behind every line here, including the
+    twenty-five closed items kept struck through for the record. This page is a view of it,
+    not a replacement, and it does not update itself.
+  </footer>
+
+</div>
