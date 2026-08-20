@@ -3036,3 +3036,85 @@ Everything downstream is measured from here. Ship before anything that changes b
 ### What NOT to build, carried forward from the review
 
 A reasoners table with a settings blob before Phase 4's interface exists; the channel kind list widened to add a new kind as a standalone change, the cheapest item on the list and the most likely to be mistaken for the whole job; a generic channel plugin framework before a second channel is chosen; a Lark credential vault before a second Lark bot exists; a fourth model tier or a configurable escalation map; a model policy type enum, since three of the four policy kinds already exist and work and the agent needs a binding to them, not a fifth mechanism.
+
+---
+
+## 16. The Company Brain platform — speed, learning, and the seams — ⬜ *ADR approved by Rupash 2026-08-20*
+
+**Full reasoning:** [`docs/ARCHITECTURE_DECISION.md`](ARCHITECTURE_DECISION.md) — the design point (4 departments, 12+ agents, ~2,500 questions/day), the two-lane model, the reasoner decision, the replacement-cost table, the learning loop, and the review of three external proposals. Nothing here repeats that reasoning; this exists so the work is trackable.
+
+**What changed against §15.** §15 remains correct as *wiring* work and its Phase 0/1 defects still need fixing. What this section supersedes: §3.3.3's assumption that Dify is the reasoner (it is the task-lane orchestrator only), and §15 Phase 3's position in the order (it becomes a prerequisite for departments, not build-ahead). §15 Phase 4's Reasoner seam survives unchanged and is the hinge everything else hangs on.
+
+**Ordered by risk, not by architecture diagram.** 28.3s median is what stops people using it; an unused system's architecture does not matter. Security second, because the injection path is the only untested hole. The corpus third, because it is simultaneously the accuracy fix and the gate that makes every later swap boring.
+
+**Measured baseline, 2026-08-20, so progress is checkable:** median 28.3s · p90 49.1s · 93% model time · 12,857 input tokens/call at 48% cached · 472 questions, 141 distinct (3.3× repeat) · 0 of 472 ever rated · zero streaming anywhere in the provider layer.
+
+### Phase A — speed (the risk that matters)
+
+- 16.A.1 ⬜ **Golden corpus, before anything else changes.** Promote the 141 distinct real questions in `ai_conversations` into a graded set with expected answers. Nothing below is provable without it, and it is the gate for every future component swap
+- 16.A.2 ⬜ Sampled replayable traces. `tool_calls` stores `resultSummary`, never payloads — correct for volume, but it means no past question can be re-run against a candidate. Capture full payloads on ~5% and on every rated conversation
+- 16.A.3 ⬜ **Swap the loop to the AI SDK and add streaming in the same change.** Gated on 16.A.1. Replaces `MAX_TOOL_ROUNDS`, the manual `WALL_CLOCK_BUDGET_MS` check and `lib/brain/llm/`; keeps `SYSTEM_PROMPT`, the nine tools, redaction and capability filtering. *Verify Moonshot's `reasoning_content` / `reasoning_tokens` survive the abstraction, or cost accounting loses reasoning visibility*
+- 16.A.4 ⬜ Streaming through the channels. Web via SSE; Lark by patching a card rather than the current text acknowledgement
+- 16.A.5 ⬜ Answer cache keyed on normalised question **plus the asker's capability set**, so a redacted answer can never be served to someone with different rights. 3.3× repeat rate measured
+- 16.A.6 ⬜ Fast-path router, extending the pattern that already answers the introduction in 1,069ms without a model call
+- 16.A.7 ⬜ Pre-emptive first lookup — fire `search_clients` in parallel with classification when the question names a client, removing one full round (~13s) from the majority
+- 16.A.8 ⬜ Restructure the prompt so the stable part is one cacheable prefix. 12,857 tokens at 48% cached is paid in time-to-first-token on every call
+- **Target:** first token 2–3s · repeats sub-second · novel questions complete in 10–15s
+
+### Phase B — security (the only untested hole)
+
+- 16.B.1 ⬜ Injection guard at the gateway, **before the cache**, so a poisoned question can never be cached. MIRA reads ticket subjects and Lark notes — untrusted text — then hands them to a model holding tools over client contracts
+- 16.B.2 ⬜ PII scan on knowledge ingestion
+- 16.B.3 ⬜ Action risk tiers made architectural, not conventional. READ → RECOMMEND → ACT → HIGH-RISK, approval required from ACT upward. `docs/PERMISSIONS.md` states this; nothing enforces it. Must land **before** any tool can write
+
+### Phase C — the safety net
+
+- 16.C.1 ⬜ Shadow runner: execute a candidate reasoner or model against replayed history and diff the answers. This is what turns "we can replace any component" from an intention into a procedure
+- 16.C.2 ⬜ Conformance suite for the Reasoner interface — tools honoured, redaction applied, trace emitted, prompt version respected, deadline observed. Any implementation that passes is safe to drop in
+- 16.C.3 ⬜ Cross-source verification. Laravel and Lark can genuinely disagree on a service-credit count; the answer is to **say so**, never to pick one silently
+
+### Phase D — the seams
+
+- 16.D.1 ⬜ LiteLLM behind the model layer: routing, failover, response cache, per-department budgets, virtual keys. Makes the model a config line and keeps a local endpoint one provider away
+- 16.D.2 ⬜ **Expose the Brain API's nine tools as an MCP server.** Any orchestrator — Dify, LangGraph, an IDE — then consumes them under the same redaction with no per-consumer integration. Replaces the bespoke token/OpenAPI design with a standard
+- 16.D.3 ⬜ Langfuse as viewer, with `tool_calls` remaining system of record. Traces, prompt versions, datasets, cost
+- 16.D.4 ⬜ Per-channel identity table, keyed by employee, channel kind and external id. **The trigger already fired** — open_ids are per-app and MIRA 2.0 proved it
+- 16.D.5 ⬜ Async queue plus an always-on worker. Removes Vercel's 120s ceiling for long work, and is the only way the Laravel sync can run unattended, because that MySQL host whitelists source IPs
+
+### Phase E — learning
+
+- 16.E.1 ⬜ **Signal capture starts immediately — do not wait for the rest of this phase.** Re-ask within N minutes, dead-end search, refusal, abandonment, manual override. One table and a few writes. 0 of 472 conversations have ever been rated, so explicit feedback cannot be the mechanism; 14 re-asks and 8 dead ends already sit in the data unused
+- 16.E.2 ⬜ `learning_candidates` — signal, cluster, proposed change, surface, eval result, decision, decider. Learning that cannot be audited cannot be trusted with this data
+- 16.E.3 ⬜ Clustering and candidate generation over captured signal — cheap model, offline, never in the request path
+- 16.E.4 ⬜ Four stores, kept apart: knowledge (authoritative) · experience (learned) · policy (binding) · memory (contextual). An experience must never be quoted as a policy
+- 16.E.5 ⬜ Fast and slow loops. Fast is per-task and immediate; slow runs over hundreds of executions. The split is what stops one odd interaction changing behaviour
+- 16.E.6 ⬜ Ticket knowledge synthesis. 30,107 resolved tickets against 16 knowledge documents. **Two constraints:** tickets carry no body text by design, so synthesis fetches from Freshdesk per selected ticket rather than bulk-storing 30,000 bodies; and **synthesis must redact before it writes** — an entry from a money-bearing ticket would otherwise carry contract values into a document anyone can read, bypassing field-level redaction entirely
+- 16.E.7 ⬜ Knowledge audience scoping. §15's deferred list says before the next ingest, not after. 16.E.6 *is* that ingest
+
+### Phase F — departments
+
+- 16.F.1 ⬜ Router-bound channels. `channels.assistant_key` is `NOT NULL`, so a channel that routes rather than binds cannot be expressed. Nullable column, or a `supervisor` row in `assistants`
+- 16.F.2 ⬜ Agent as a parameter — §15 Phase 3, promoted from build-ahead to prerequisite. Sixteen hardcoded `"mira"` literals, nine in the ask route and seven in the Lark webhook
+- 16.F.3 ⬜ Agent registry columns: `department`, `can_write`, `requires_approval`, `confidence_threshold`. The tables exist; these do not
+- 16.F.4 ⬜ Deterministic supervisor: channel binding → rules → cheap classifier, in that order. **Never a full model call just to pick a department** — that is 11–16s spent before any data is touched
+- 16.F.5 ⬜ Second department, as proof that a third is configuration rather than a project
+
+### Phase G — on trigger only, never ahead
+
+| Work | Trigger |
+|---|---|
+| Dify for the task lane | a department has a genuinely multi-step workflow to build |
+| LangBot channel gateway | channel #3 is commissioned |
+| Docling document parsing | real documents arrive — proposals, contracts, transcripts |
+| pgvector hybrid retrieval | corpus exceeds ~5 MB, or lexical search starts missing |
+| Qdrant | pgvector stops performing |
+| Skill registry | the slow loop produces a repeated pattern worth naming |
+| Agent capability matrix | three or more agents can plausibly handle the same task |
+| Event bus | more than one consumer needs the same event |
+| Local / self-hosted models | a client contract forbids external processing — see ADR §12 |
+
+### Not built, and why
+
+A reasoners table before the interface exists. A generic channel plugin framework before the second channel kind is chosen. A fourth model tier. Vision, structured-output or streaming capability columns before a caller refuses a request because of them. Per-agent model binding before two agents genuinely need different models. Keycloak while Supabase Auth serves 126 people. A Python rewrite of a working TypeScript API. Kubernetes.
+
+**Discipline, carried forward:** a capability column ships in the same commit as the code that refuses a request because of it.
