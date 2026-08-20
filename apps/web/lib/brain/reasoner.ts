@@ -65,6 +65,52 @@ Rules:
 
 const MAX_TOOL_ROUNDS = 6;
 
+/**
+ * A self-imposed deadline, well inside Vercel's 120s maxDuration on both
+ * /api/brain/ask and the Lark webhook that calls it.
+ *
+ * THE INCIDENT THIS EXISTS FOR — 2026-08-20, confirmed in Vercel's own logs,
+ * not inferred. Janice asked a domain/hosting expiry question in the
+ * Maintenance Team group. MIRA replied "MIRA is on it..." and then nothing,
+ * ever. Two separate attempts (05:11 and 06:03 UTC) did this; a third,
+ * differently-worded attempt at 06:04 succeeded, taking 68 seconds. The
+ * production log for the second failure:
+ *
+ *   [brain/ask] tier=strong (hard)
+ *   [llm/registry] strong tier is fully busy or spent — using kimi-k3
+ *     (medium) instead. This is a DOWNGRADE...
+ *   Vercel Runtime Timeout Error: Task timed out after 120 seconds
+ *   (repeated twice more)
+ *
+ * A PLATFORM TIMEOUT IS NOT AN ERROR THIS CODE CAN CATCH. Vercel kills the
+ * whole function — no exception is thrown, nothing here runs, no row gets
+ * written to ai_conversations or lark_events, and no reply reaches Lark.
+ * "MIRA is on it..." was the last thing anyone ever saw. That is what a
+ * hard timeout looks like from the outside: not an error, silence — and
+ * silence is indistinguishable from "broken" to whoever is waiting.
+ *
+ * THE FIX IS NOT TO MAKE THE MODEL FASTER. It is to stop trying before the
+ * platform stops us, so SOMETHING honest goes back instead of nothing. This
+ * checks BETWEEN tool rounds, not mid-call — the confirmed failure was
+ * several rounds compounding (each round re-attempting the exhausted strong
+ * tier, falling back, and paying full generation time on a slow provider),
+ * not one single call running long. Guarding the common failure shape
+ * matters more than guarding every shape; an AbortController on the model
+ * call itself would catch a single slow round too, but needs threading
+ * through the LlmProvider interface and is deliberately left for later.
+ *
+ * 85s, not 100s or 110s. The reasoner's own clock starts only after the
+ * webhook has already spent time on the ack round-trip, the mention-gate
+ * and group-approval checks, and /api/brain/ask's own setup — identity
+ * resolution, the rate-limit check, and routeQuestion()'s OWN real model
+ * call for classification, which is subject to the exact same provider
+ * slowness this guard exists for. 85s leaves roughly 35s of headroom inside
+ * the shared 120s ceiling for all of that plus the final reply to Lark.
+ * The one successful attempt on record finished in 68s end-to-end, well
+ * under this budget, so a normal question is never affected.
+ */
+const WALL_CLOCK_BUDGET_MS = 85_000;
+
 export interface ReasonResult {
   answer: string;
   model: string;
@@ -140,12 +186,28 @@ export async function answerQuestion(
   let lastModel = provider.modelFor(tier);
   const totalUsage: LlmUsage = { inputTokens: 0, outputTokens: 0 };
   const trace: ToolTrace[] = [];
+  const loopStartedAt = Date.now();
 
   // Wrapped so a failure mid-loop still surrenders the path it had taken.
   // A model call that dies on round four, after three tool calls, is the most
   // diagnostic thing this system produces and used to leave nothing behind.
   try {
     for (let round = 0; round < MAX_TOOL_ROUNDS; round++) {
+      // See WALL_CLOCK_BUDGET_MS. Checked between rounds, not on round 0 — the
+      // first call is always worth attempting; it was several rounds
+      // compounding that blew the 2026-08-20 incident past 120s. An honest
+      // "still working, try again" beats the platform killing us mid-thought
+      // with nothing sent back at all.
+      if (round > 0 && Date.now() - loopStartedAt > WALL_CLOCK_BUDGET_MS) {
+        return {
+          answer:
+            "This is taking longer than usual to answer — likely a slow moment for the AI model. " +
+            "Please try again in a minute, or narrow the question to one client.",
+          model: lastModel,
+          usage: totalUsage,
+          trace,
+        };
+      }
       const response = await provider.chat({ messages, tools, tier });
       lastModel = response.model;
       totalUsage.inputTokens += response.usage.inputTokens;

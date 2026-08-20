@@ -1,4 +1,4 @@
-# Scheduled data sync — Freshdesk, daily.
+# Scheduled data sync — Freshdesk and Lark, daily.
 #
 # WHY GITHUB ACTIONS RATHER THAN n8n
 #
@@ -13,10 +13,24 @@
 # takes an hour, not a replacement for n8n. When n8n arrives, move the same
 # commands there and delete this file.
 #
-# WHAT THIS COVERS, AND WHAT IT CANNOT
+# LARK WAS ADDED 2026-08-20, AND IT SHOULD HAVE BEEN ADDED SOONER — worth
+# saying plainly rather than quietly fixing. Bot-identity Lark sync
+# (`--as bot` in sync-lark.mjs) was built and VERIFIED working days earlier —
+# see that file's `larkIdentityArgs()` comment: both blocking scopes
+# (`base:record:read`, MIRA added as a Base collaborator) were confirmed
+# resolved by the error codes changing, not by anyone's say-so. But nobody
+# added the corresponding step here, and this file's own header still said
+# Lark "cannot run unattended" — true when it was written, false by the time
+# anyone next read it. The gap surfaced for real on 2026-08-20: Janice deleted
+# roughly 580 Lark records over two days, nothing re-synced them, and MIRA
+# confidently reported dozens of them as still-expiring because, as far as the
+# database knew, they still existed. A capability that exists and isn't wired
+# in is the same failure this project keeps finding elsewhere — a schema or a
+# script that CAN do something is not the same as it actually happening.
 #
-# Freshdesk only. The other two genuinely cannot run here, and the reasons
-# are worth stating rather than discovering later:
+# WHAT THIS COVERS, AND WHAT IT STILL CANNOT
+#
+# Freshdesk and Lark. Laravel genuinely cannot run here:
 #
 #   LARAVEL — the MySQL server only accepts whitelisted IPs. A first run from
 #   Actions was refused outright: "Host '64.236.134.56' is not allowed to
@@ -26,15 +40,10 @@
 #   IP — which is the same VPS that Dify and n8n need. Until then Laravel
 #   stays manual.
 #
-#   LARK — sync-lark.mjs shells out to `lark-cli` under Rupash's own OAuth,
-#   because the bot identity still lacks base:* scopes. That token lives in
-#   his keychain, not in a secret, so it cannot run unattended. Granting the
-#   app the base:record:read scope unblocks it; see docs/MIRA_SETUP.md.
-#
-# A green run therefore means "Freshdesk is fresh", not "everything is
-# fresh". Overstating that would be worse than the gap itself.
+# A green run therefore means "Freshdesk and Lark are fresh", not
+# "everything is fresh". Overstating that would be worse than the gap itself.
 
-name: Scheduled sync (Freshdesk)
+name: Scheduled sync (Freshdesk + Lark)
 
 on:
   schedule:
@@ -86,12 +95,19 @@ jobs:
         # The sync scripts read .env.local directly rather than process.env,
         # because they are also run by hand. Writing the file keeps one code
         # path instead of adding an Actions-only branch.
+        #
+        # LARK_CLI_PROFILE is set explicitly rather than left to whatever
+        # `config init` below picks as default — sync-lark.mjs's
+        # larkIdentityArgs() only adds `--profile` when this is present, and
+        # an explicit value here can never silently pick up some OTHER
+        # profile if this runner's environment ever has more than one.
         run: |
           cat > .env.local <<EOF
           NEXT_PUBLIC_SUPABASE_URL=${{ secrets.NEXT_PUBLIC_SUPABASE_URL }}
           SUPABASE_SERVICE_ROLE_KEY=${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
           FRESHDESK_DOMAIN=${{ secrets.FRESHDESK_DOMAIN }}
           FRESHDESK_API_KEY=${{ secrets.FRESHDESK_API_KEY }}
+          LARK_CLI_PROFILE=${{ secrets.LARK_APP_ID }}
           EOF
 
       - name: Sync Freshdesk
@@ -99,9 +115,43 @@ jobs:
         run: node scripts/sync-freshdesk.mjs --months-back=${{ inputs.freshdesk_months || '3' }}
 
       # No reconciler step: reconcile-laravel.mjs needs the same MySQL
-      # connection that is blocked here, and reconcile-lark.mjs needs
-      # lark-cli's user token. The sync's own 15 integrity checks still run
-      # and still fail the job on a regression.
+      # connection that is blocked here. reconcile-lark.mjs is a separate
+      # question — it currently assumes a USER-identity lark-cli session for
+      # its own reads, unverified against `--as bot`; left for its own pass
+      # rather than assumed to work here. The sync's own integrity checks
+      # still run and still fail the job on a regression either way.
+
+      - name: Configure Lark bot credentials
+        working-directory: apps/web
+        # NON-INTERACTIVE on purpose — `lark-cli auth login` is Device Flow
+        # OAuth for USER identity and blocks on a browser, which is exactly
+        # what cannot happen on a runner. Bot credentials are not a session at
+        # all, just app-id + app-secret, and `config init` accepts them
+        # directly. `--app-secret-stdin` keeps the secret out of the process
+        # list and this log — it is piped in, never passed as an argument.
+        # `--force-init` is not needed: that guard only fires inside an
+        # existing Agent workspace (OPENCLAW_HOME/HERMES_HOME), which a bare
+        # GitHub runner never sets.
+        #
+        # Verified locally before wiring this in: `config show` after an
+        # equivalent init prints the app id and a redacted "****" secret, so
+        # this step is safe to leave un-redacted in workflow logs.
+        run: |
+          echo "${{ secrets.LARK_APP_SECRET }}" | npx --yes lark-cli config init \
+            --app-id "${{ secrets.LARK_APP_ID }}" \
+            --app-secret-stdin \
+            --brand lark
+          npx --yes lark-cli config show
+
+      - name: Sync Lark
+        working-directory: apps/web
+        # No flags: larkIdentityArgs() in sync-lark.mjs always passes
+        # `--as bot` — there is no user-identity code path left to
+        # accidentally take. If the config step above did not produce a valid
+        # bot session, this fails loudly rather than silently falling back to
+        # a browser-OAuth prompt that would hang the runner until the job's
+        # own timeout killed it.
+        run: node scripts/sync-lark.mjs
 
       - name: Report review queues
         if: always()
@@ -110,7 +160,7 @@ jobs:
         # than guessed at. Surfacing the counts here means they get noticed
         # instead of sitting in a git-ignored file nobody opens.
         run: |
-          for f in sync-freshdesk-review.json; do
+          for f in sync-freshdesk-review.json sync-lark-review.json; do
             if [ -f "$f" ]; then
               echo "$f: $(node -e "console.log(JSON.parse(require('fs').readFileSync('$f','utf8')).length)") rows need review"
             fi
@@ -119,4 +169,8 @@ jobs:
       - name: Remove credentials
         if: always()
         working-directory: apps/web
+        # Removes .env.local. lark-cli's own config lives under the runner's
+        # HOME directory, not here — but the runner and its whole filesystem
+        # are destroyed at the end of the job regardless, so there is nothing
+        # further to clean up there.
         run: rm -f .env.local
