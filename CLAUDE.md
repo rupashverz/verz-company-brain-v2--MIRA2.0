@@ -21,8 +21,33 @@ rewritten, because the reasoning in it is what makes it worth keeping.
 | GitHub | rupashverz/verz-company-brain | **rupashverz/verz-company-brain-v2** |
 | Lark app | MIRA, `cli_aaf5e328dc389ee6` | **none yet — see below** |
 
-- **`git remote upstream` is v1 and its push URL is deliberately disabled.**
-  Pull fixes across; you cannot push back.
+- **NOTHING IN THIS TREE MAY WRITE TO v1. Fixes travel v1 → v2 only.**
+  Rupash, 2026-08-20: *"this session is for v2 only so should never go and push
+  anything to v1."* What actually enforces that, and what does not:
+
+  | Enforced | How |
+  |---|---|
+  | `git push upstream` | its push URL is set to an invalid string, so it fails on DNS |
+  | a push to v1 by ANY route | `.git/hooks/pre-push` matches the URL, not the remote name, so re-pointing a remote does not get around it. Tested both ways: v1 URL refused, v2 URL allowed |
+  | writing v1's FILES | `confine-to-cwd.ps1` blocks Read/Edit/Write outside the shell's live cwd, so while cwd is inside v2, v1 is untouchable |
+
+  **Not enforced, and worth knowing rather than assuming:**
+  - `cd` to the parent directory WIDENS the confinement hook and makes v1
+    writable again. Stay inside v2.
+  - The pre-push hook lives in THIS clone's `.git/hooks`. It does not protect
+    v1's own checkout, so never run `git -C ../verz-company-brain …`.
+  - A node script can read or write anything the process can reach; the
+    confinement hook governs tool calls, not child processes. So **every script
+    that writes to a database must assert its target first**, the way the ones
+    in `.tmp-clone/` do:
+
+    ```js
+    if (ref !== "jevlmkmfchxuwpuehmgy") { console.error("REFUSING: not v2"); process.exit(2); }
+    ```
+
+    Read-only comparison against v1 is fine and often necessary. Writing is not.
+  - Vercel: this tree's `.vercel` points at v2, but `--cwd ../verz-company-brain`
+    would target v1's project. Never pass it.
 - **All five cron schedules are commented out**, `workflow_dispatch` only.
   Re-enable nothing without checking what the secrets point at.
 - **MIRA still belongs to v1.** v2 holds v1's `LARK_APP_ID`/`LARK_APP_SECRET`,
