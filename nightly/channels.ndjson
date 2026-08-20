@@ -1,0 +1,2 @@
+{"key":"mira-lark","assistant_key":"mira","kind":"lark","name":"MIRA","status":"active","config":{"dm_policy":"super_admin_only","reply_in_thread":true,"acknowledge_receipt":true},"created_at":"2026-08-15T09:01:53.416269+00:00","updated_at":"2026-08-15T09:01:53.416269+00:00"}
+{"key":"mira-web","assistant_key":"mira","kind":"web","name":"MIRA-Web","status":"active","config":{},"created_at":"2026-08-15T09:01:53.416269+00:00","updated_at":"2026-08-15T09:01:53.416269+00:00"}

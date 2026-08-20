@@ -1,0 +1,7 @@
+{"id":1,"title":"Wordpress","confidence":"corroborated","evidence":"WordPress-named maintenance types map here on 710/718 rows (98.9%)"}
+{"id":2,"title":"Magento","confidence":"inferred","evidence":"Display order only — no Magento maintenance type exists to correlate against"}
+{"id":3,"title":"Shopify","confidence":"corroborated","evidence":"Shopify-named maintenance types map here on 170/171 rows (99.4%)"}
+{"id":4,"title":"Custom","confidence":"inferred","evidence":"Display order only"}
+{"id":5,"title":"Enterprise","confidence":"inferred","evidence":"Display order only — 2 rows in total"}
+{"id":6,"title":"Mobile","confidence":"inferred","evidence":"Display order only — 1 row in total"}
+{"id":7,"title":"Others","confidence":"inferred","evidence":"Display order only"}

@@ -1,0 +1,12 @@
+{"key":"admin.assistants.manage","capability_key":"admin","description":"Manage assistants, channels, prompts and tools"}
+{"key":"admin.people.manage","capability_key":"admin","description":"Manage employees, roles and adjustments"}
+{"key":"admin.platform.manage","capability_key":"admin","description":"Connections, syncs, backups and settings"}
+{"key":"client.contacts.read","capability_key":"client.records","description":"Read client contact names, emails and phone numbers"}
+{"key":"client.financials.read","capability_key":"client.money","description":"Contract values, prices, service credits, man-hours"}
+{"key":"client.read","capability_key":"client.records","description":"Read a client record: websites, projects, maintenance"}
+{"key":"client.search","capability_key":"client.records","description":"Search for a client by name, domain or email"}
+{"key":"knowledge.read","capability_key":"knowledge","description":"Internal SOPs and troubleshooting guides"}
+{"key":"portfolio.read","capability_key":"portfolio","description":"Portfolio counts across the book of business"}
+{"key":"renewals.live_check","capability_key":"renewals","description":"Check a site as it is now — reachability, the live SSL certificate, DNS — and flag where that disagrees with our records."}
+{"key":"renewals.read","capability_key":"renewals","description":"Cross-client domain/hosting/SSL and contract expiries"}
+{"key":"tickets.read","capability_key":"tickets","description":"Freshdesk ticket history"}

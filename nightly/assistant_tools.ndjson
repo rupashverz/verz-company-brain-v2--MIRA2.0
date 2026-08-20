@@ -1,0 +1,8 @@
+{"assistant_key":"mira","tool_name":"client_360","permission_key":"client.read","enabled":true}
+{"assistant_key":"mira","tool_name":"expiring_maintenance","permission_key":"renewals.read","enabled":true}
+{"assistant_key":"mira","tool_name":"expiring_services","permission_key":"renewals.read","enabled":true}
+{"assistant_key":"mira","tool_name":"find_client","permission_key":"client.read","enabled":true}
+{"assistant_key":"mira","tool_name":"knowledge_search","permission_key":"knowledge.read","enabled":true}
+{"assistant_key":"mira","tool_name":"live_site_check","permission_key":"renewals.live_check","enabled":true}
+{"assistant_key":"mira","tool_name":"portfolio_summary","permission_key":"portfolio.read","enabled":true}
+{"assistant_key":"mira","tool_name":"search_clients","permission_key":"client.search","enabled":true}

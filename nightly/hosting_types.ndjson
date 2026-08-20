@@ -1,0 +1,13 @@
+{"id":1,"title":"Client's Own Hosting","provider":null,"is_verz_hosting":false}
+{"id":2,"title":"Business 20 (GCE)","provider":"GCE","is_verz_hosting":true}
+{"id":3,"title":"ISV20 (Vodien)","provider":"Vodien","is_verz_hosting":true}
+{"id":4,"title":"Business 40 (GCE)","provider":"GCE","is_verz_hosting":true}
+{"id":5,"title":"Business 40 Plus (GCE)","provider":"GCE","is_verz_hosting":true}
+{"id":6,"title":"ISV40 (Vodien)","provider":"Vodien","is_verz_hosting":true}
+{"id":7,"title":"Not Available","provider":null,"is_verz_hosting":false}
+{"id":8,"title":"BizValue (Vodien)","provider":"Vodien","is_verz_hosting":true}
+{"id":10,"title":"Business 80 (GCE)","provider":"GCE","is_verz_hosting":true}
+{"id":11,"title":"Business 120 (GCE)","provider":"GCE","is_verz_hosting":true}
+{"id":12,"title":"Others - VPS Etc.","provider":null,"is_verz_hosting":true}
+{"id":13,"title":"No Hosting Records","provider":null,"is_verz_hosting":false}
+{"id":15,"title":"Shopify Hosting","provider":"Shopify","is_verz_hosting":true}
