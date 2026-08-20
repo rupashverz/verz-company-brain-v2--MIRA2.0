@@ -37,7 +37,15 @@ function loadEnvLocal() {
 
 const env = loadEnvLocal();
 const baseArg = process.argv.find((a) => a.startsWith("--base-url="));
-const BASE = baseArg ? baseArg.split("=")[1] : "https://verz-company-brain.vercel.app";
+// BRAIN_URL before the literal default. Every other script here already takes
+// an env override; this one took only the CLI flag, so in a fork of this repo
+// `npm run eval:search` ran its sixteen live queries against the ORIGINAL
+// deployment and reported them as the fork's own result. A suite that silently
+// measures a different system is worse than one that fails to run.
+const BASE =
+  (baseArg ? baseArg.split("=")[1] : null) ||
+  env.BRAIN_URL ||
+  "https://verz-company-brain.vercel.app";
 const TOKEN = env.BRAIN_SERVICE_TOKEN;
 
 /**
