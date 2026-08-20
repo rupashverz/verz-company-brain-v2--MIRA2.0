@@ -140,13 +140,51 @@ router-bound channel cannot be expressed. Needs either a nullable column or a
 | Rejected | Why |
 |---|---|
 | Onyx / Dust | document search with file-inherited permissions; cannot express field-level redaction |
-| Dify as the brain | workspace-level permissions only. Acceptable *only* as a shell calling the secured API |
+| Dify as the brain | see §5.1 — good product, wrong layer |
 | CrewAI / AutoGen | second language and runtime; weaker durability than LangGraph |
 | Self-hosted GPU + vLLM | break-even ≈1,200 questions/day *before* the engineer to run it; a 70B on one GPU is slower and weaker than the current API model. Revisit only if data residency becomes a hard requirement |
 | Neo4j | the relational graph already exists in Postgres: clients → websites → service_lines → tickets |
 | Qdrant / Milvus | pgvector covers the design point. Named escape hatch, not a starting position |
 | Airbyte | no Lark connector; the syncs already run on GitHub Actions with 19 integrity checks |
 | Kubernetes | an ops burden with no operator |
+
+### 5.1 Dify specifically — a good product at the wrong layer
+
+Dify is genuinely strong and the rejection above is narrower than it reads. It
+is rejected **as the brain**, not as a tool.
+
+**What it is genuinely better at than anything here:** a visual canvas
+non-developers can iterate on; a packaged RAG pipeline with chunking and
+reranking; model providers managed by UI toggle; a plugin marketplace that
+already includes Lark Base and Lark Trigger; and speed from zero to a working
+prototype.
+
+**Why it cannot be the brain, in one line:** its permissions are
+workspace-level — owner, admin, editor, normal. It cannot express *"this person
+sees `hours_remaining` but not `contract_value` on the same record"*, which is
+the property that makes these answers safe to act on. Anything that puts Dify
+in charge of data access loses field-level redaction.
+
+**Two secondary costs**, both real but smaller: flow logic living in a canvas
+moves the orchestrator's replacement cost from *weeks* to *months*, and it
+becomes a second home for prompts and model config, which already live in
+Postgres behind an eval gate Dify does not have.
+
+**Where it does earn a place.** As a **department workflow surface calling the
+secured API** — exactly the pattern already in `DIFY_SETUP.md`, where Dify
+queries the Brain's own retrieval endpoint rather than holding a copy of the
+data. The Brain enforces identity and redaction; Dify orchestrates the steps.
+
+**The decision criterion is one question:** *will people other than Rupash
+build and iterate flows?*
+
+- **Yes** → run Dify for department workflows. The five extra containers buy
+  real leverage, and the API boundary keeps the security model intact.
+- **No** → skip it. A canvas nobody but the developer opens is five containers
+  of overhead and a second source of truth, and LangGraph in code is stronger.
+
+This decision can be deferred until a department actually asks. Nothing else in
+this document changes either way.
 
 ### The rule that keeps all of it replaceable
 
@@ -166,16 +204,27 @@ cache with a one-command rebuild. Never let the index be the only copy.
 "Future-proof" is not picking tools that never age. It is knowing what each
 costs to replace *before* you need to pay it.
 
-| Component | Cost to replace | Requires |
-|---|---|---|
-| Model | hours | provider interface (exists) + golden corpus gate |
-| Model gateway | hours | LiteLLM is OpenAI-compatible both directions |
-| Reasoner | days | the seam + conformance suite |
-| Observability | days | `tool_calls` stays system of record |
-| Channel | days | per-channel identity table |
-| Orchestrator | weeks | production flows stay code, not canvas |
-| Vector index | hours | rebuildable from source |
-| Database | months | the one accepted lock-in |
+| Layer | Using | Replace with | Cost | What makes it that cost |
+|---|---|---|---|---|
+| **Gateway** — identity, capability, redaction | **owned code** | nothing | n/a | this is the moat; it is never delegated |
+| Model | Kimi K2.6 / K3 | Claude · GPT · DeepSeek · Llama | **hours** | provider interface exists; golden corpus gates the swap |
+| Model gateway | LiteLLM | OpenRouter · Portkey · direct | **hours** | OpenAI-compatible in both directions |
+| Guardrail | LLM Guard | NeMo · Rebuff · Lakera | **hours** | stateless filter at one call site |
+| Answer cache | LiteLLM cache | GPTCache · Postgres | **hours** | derived data; cold cache is the only cost |
+| Vector index | pgvector + HNSW | Qdrant · Weaviate · Milvus | **hours** | *only if* rebuildable from source in one command |
+| Document parsing | Docling | Unstructured · LlamaParse · Marker | **hours** | re-parse and re-index; source files unchanged |
+| Prompt store | Postgres (owned) | — | **hours** | already yours; Langfuse only views it |
+| Reasoner | direct loop | LangGraph · Dify · custom | **days** | needs the seam + conformance suite first |
+| Observability | Langfuse | Phoenix · Helicone · LangSmith | **days** | `tool_calls` stays system of record; vendor is a viewer |
+| Channel adapter | custom Lark + LangBot | Botpress · custom | **days** | per-channel identity table absorbs the open_id churn |
+| Supervisor / router | deterministic + cheap classifier | LangGraph supervisor | **days** | routing rules are data, not code |
+| Eval harness | golden corpus (owned) | Promptfoo · DeepEval · Ragas | **days** | corpus is yours; only the runner changes |
+| Async queue | Postgres table + worker | pgmq · BullMQ · Temporal · SQS | **days** | jobs are rows; the consumer is small |
+| Sync / ingestion | custom scripts + GH Actions | n8n · Temporal · Airbyte | **days** | 19 integrity checks are the contract, not the runner |
+| App hosting | Vercel | Fly · Railway · Render · Docker | **days** | standard Next.js; no Vercel-only primitives except `waitUntil` |
+| **Orchestrator** | LangGraph | CrewAI · AutoGen · Dify | **weeks** | only stays *weeks* if flows are code you own; a visual canvas makes this *months* |
+| Auth | Supabase Auth | Clerk · Auth0 · Keycloak | **weeks** | sessions and identities must be migrated live |
+| **Database** | Supabase Postgres | any Postgres · RDS · Neon | **months** | the one genuine lock-in — accept it deliberately |
 
 ---
 
