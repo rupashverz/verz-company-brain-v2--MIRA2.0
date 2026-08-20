@@ -669,10 +669,53 @@ records displeasure — the human gets something back for the effort.
 constraints has no constraints. This is the single rule that makes §9 safe to
 build.
 
+**Citations on factual claims.** From the proposal's AI-constitution list, and
+the concrete form of the provenance point above: every factual claim names the
+record it came from. The data already exists — `tool_calls` records
+`result_rows` per call. A wrong answer with citations is debuggable in
+minutes; a wrong answer without them is a mystery, and the second kind is what
+destroys trust in a system people are meant to act on.
+
+**Uncertainty escalation, which is closer than it looks.** `escalation_routes`
+holds **7 rows** naming who handles what — Maria, Poonam and Akashdeep for
+maintenance, Jen for plan renewals, Janice for domain, hosting and SSL, Elly
+for risk. `ai_conversations.confidence` exists and is **0 of 472 populated**.
+Both halves are built; nothing connects them. Below a threshold the answer
+should route to the named person rather than be asserted confidently.
+
+*Note the existing design intent, which stands:* CLAUDE.md already separates
+topic from reason — *"Elly is the route for RISK, not for uncertainty; an
+answer MIRA is merely unsure about goes to the agents like any other
+question."* Conflating them would send her everything, which is the same as
+sending her nothing.
+
+**Agent versioning as the unit of rollback.** `assistant_prompt_versions`
+versions the prompt. A *learned* change may also touch tools, routing or
+thresholds — so the rollback unit has to be the agent's whole configuration,
+not just its prompt. Without this, a bad promotion from §9 cannot be cleanly
+reverted.
+
 **Outcome learning.** Did the client actually renew? Did the proposal convert?
 Real outcomes beat both ratings and model self-assessment, and they are the
 only signal that measures whether the answer was *useful* rather than
 *plausible*.
+
+### 15.1b One conflict between the two plans, worth resolving deliberately
+
+**§15.1.3 of the roadmap drops `ai_conversations.confidence`** — correct
+hygiene, since it has zero writers and no definition, and an unwritten column
+that screens might trust is the same family of defect as §15's "screens stating
+a rule the database deleted".
+
+But §16 now wants confidence for two things: the agent registry's
+`confidence_threshold`, and uncertainty escalation above.
+
+**Resolution: the drop still happens, and §16 owns defining what confidence
+*means* before anything re-adds it.** A confidence number with no definition is
+worse than no column at all — it invites false precision, and a reader will
+believe it. Define it first (what produces it, on what scale, validated
+against what), then add it back with its reader in the same commit, per the
+discipline in §13.
 
 ### 15.2 Rejected
 
