@@ -26,6 +26,23 @@ const nextConfig = {
   reactStrictMode: true,
 
   /**
+   * `/admin/roadmap` reads content/roadmap.html at request time. A runtime
+   * readFileSync is invisible to Next's dependency tracer, so without this the
+   * file is simply absent from the serverless bundle and the route throws
+   * ENOENT in production while working perfectly in dev — the worst shape of
+   * bug this repo keeps finding, where local success proves nothing.
+   *
+   * It is NOT in public/ on purpose: middleware.ts matches only `/`,
+   * `/admin/:path*` and the two API prefixes, so a static file would be served
+   * to anyone who guessed the URL. See the route's own header.
+   */
+  experimental: {
+    outputFileTracingIncludes: {
+      "/admin/roadmap": ["./content/**"],
+    },
+  },
+
+  /**
    * PLAYWRIGHT IS OPTIONAL AND MUST STAY THAT WAY.
    *
    * `lib/site-health/browser-check.mjs` submits a client's contact form in a

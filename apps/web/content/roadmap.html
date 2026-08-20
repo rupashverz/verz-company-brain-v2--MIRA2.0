@@ -12,7 +12,6 @@
   --brand-soft: #FBEDE4;
   --brand-line: #E8C9B2;
   --teal: #0F8478;
-  --amber: #9A6206;
   --stop: #A32E2E;
 
   --ink: #2E2C2B;
@@ -30,7 +29,6 @@
     --brand-soft: #3A2417;
     --brand-line: #6B4227;
     --teal: #4FC9BB;
-    --amber: #E0A94A;
     --stop: #EE8A80;
 
     --ink: #EDE8E4;
@@ -48,7 +46,6 @@
   --brand-soft: #3A2417;
   --brand-line: #6B4227;
   --teal: #4FC9BB;
-  --amber: #E0A94A;
   --stop: #EE8A80;
 
   --ink: #EDE8E4;
@@ -110,8 +107,6 @@ body {
   color: var(--ink); padding: 7px 10px; margin-top: 6px;
 }
 .toc a.t3 { font-size: 12.5px; padding: 4px 10px 4px 20px; }
-/* The status mark travels into the contents list, so the shape of the
-   programme is readable without opening a single section. */
 .toc a.s-done::after  { content: "done";     color: var(--teal); }
 .toc a.s-going::after { content: "building"; color: var(--brand); }
 .toc a.s-open::after  { content: "planned";  color: var(--ink-3); }
@@ -193,11 +188,18 @@ h1 {
 
 /* Tables are the roadmap's main structure and several are wide. Each scrolls
    inside its own box so the page body never moves sideways. */
-.md table {
-  border-collapse: collapse; width: 100%; min-width: 560px; font-size: 14px;
+.md .tscroll {
+  overflow-x: auto;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  box-shadow: var(--shadow);
+  margin: 0 0 20px;
   background: var(--card);
 }
-.md table { display: table; }
+.md table {
+  border-collapse: collapse; width: 100%; min-width: 560px; font-size: 14px;
+  border: none;
+}
 .md thead th {
   text-align: left; font-size: 11px; font-weight: 600; letter-spacing: .09em;
   text-transform: uppercase; color: var(--ink-3);
@@ -225,135 +227,123 @@ footer {
   .md { max-width: none; }
 }
 
-/* Added after the first build: marked emits a bare <table>, and a wide one
-   scrolled the whole page instead of itself. */
-.md .tscroll {
-  overflow-x: auto;
-  border: 1px solid var(--line);
-  border-radius: 10px;
-  box-shadow: var(--shadow);
-  margin: 0 0 20px;
-  background: var(--card);
-}
-.md .tscroll table { border: none; }
-
 </style>
 
 <div class="shell">
   <nav class="toc" aria-label="Contents">
     <p class="toc-title">Contents</p>
     <div class="toc-links">
-<a class="t2" href="#start-here-picked-up-2026-08-18">START HERE — picked up 2026-08-18</a>
-<a class="t2" href="#0-what-blocks-what">0. What blocks what</a>
-<a class="t3" href="#everything-waiting-on-rupash-in-one-list">Everything waiting on Rupash, in one list</a>
-<a class="t3" href="#what-each-blocked-item-holds-up">What each blocked item holds up</a>
-<a class="t2" href="#1-access-identity">1. Access &amp; identity</a>
-<a class="t3 s-done" href="#1-1-schema-foundation">1.1 Schema foundation —</a>
-<a class="t3 s-done" href="#1-2-the-resolver">1.2 The resolver —</a>
-<a class="t3 s-done" href="#1-3-lark-direct-messages">1.3 Lark direct messages —</a>
-<a class="t3 s-done" href="#1-4-lark-group-chats">1.4 Lark group chats —</a>
-<a class="t3 s-done" href="#1-5-directory-sync-done-2026-08-15-126-people-all-with-email">1.5 Directory sync — DONE 2026-08-15. 126 people, all with emails.</a>
-<a class="t3 s-done" href="#1-6-whitelist-mode-live-2026-08-15">1.6 Whitelist mode — LIVE 2026-08-15</a>
-<a class="t3 s-open" href="#1-7-later">1.7 Later —</a>
-<a class="t2" href="#2-admin-console">2. Admin Console</a>
-<a class="t3 s-done" href="#2-1-shell">2.1 Shell —</a>
-<a class="t3 s-done" href="#2-2-people-core-at-scale">2.2 People — core, at scale</a>
-<a class="t3 s-done" href="#2-3-roles">2.3 Roles —</a>
-<a class="t3 s-going" href="#2-4-assistants">2.4 Assistants —</a>
-<a class="t3 s-going" href="#2-5-platform-read-half-done">2.5 Platform — read half done</a>
-<a class="t3 s-done" href="#2-8-console-usability-and-control-rupash-39-s-list-all-seven">2.8 Console usability and control — Rupash's list, all seven, 2026-08-16</a>
-<a class="t3 s-done" href="#2-6-models-providers-plan-5-live-at-admin-models">2.6 Models &amp; providers — Plan §5 — live at /admin/models</a>
-<a class="t3 s-done" href="#2-7-knowledge-plan-3-live-at-admin-knowledge">2.7 Knowledge — Plan §3 — live at /admin/knowledge</a>
-<a class="t2 s-done" href="#2-9-model-benchmarking-mostly-built-same-day-2026-08-17">2.9 Model benchmarking — mostly built same day, 2026-08-17</a>
-<a class="t2 s-going" href="#2-10-admin-console-v2-raised-by-rupash-2026-08-17">2.10 Admin console v2 — raised by Rupash 2026-08-17</a>
-<a class="t3 s-going" href="#2-10-1-security-2026-08-18-npm-run-eval-admin-auth-70-70-and">2.10.1 Security — 2026-08-18: npm run eval:admin-auth 70/70, and it now covers the mandatory-2FA exemption as an allowlist of one</a>
-<a class="t3 s-done" href="#2-10-2-information-architecture-done-2026-08-17">2.10.2 Information architecture — done 2026-08-17</a>
-<a class="t3 s-done" href="#2-10-3-the-capped-reads-which-fail-silently-both-closed-2026">2.10.3 The capped reads, which fail silently — both closed 2026-08-17</a>
-<a class="t3 s-going" href="#2-10-4-it-reports-it-does-not-control-three-of-seven-2026-08">2.10.4 It reports, it does not control — three of seven, 2026-08-18</a>
-<a class="t3 s-done" href="#2-10-5-the-ui-itself-finished-2026-08-18-with-the-config-edi">2.10.5 The UI itself — finished 2026-08-18 with the config editor, the last screen drawing its own chrome (§2.12.10)</a>
-<a class="t3 s-done" href="#2-10-6-push-do-not-wait-2026-08-18">2.10.6 Push, do not wait — 2026-08-18</a>
-<a class="t3 s-done" href="#2-10-7-composition-not-just-tokens-2026-08-17-and-it-took-tw">2.10.7 Composition, not just tokens — 2026-08-17, and it took two goes</a>
-<a class="t2 s-done" href="#2-11-enterprise-grade-sweep-rupash-39-s-brief-for-2026-08-18">2.11 Enterprise-grade sweep — Rupash's brief for 2026-08-18, delivered that day</a>
-<a class="t3" href="#2-11-1-where-every-page-actually-stands-audited-2026-08-17">2.11.1 Where every page actually stands — audited 2026-08-17</a>
-<a class="t3 s-done" href="#2-11-2-per-page-what-to-add-2026-08-18">2.11.2 Per-page, what to add — 2026-08-18</a>
-<a class="t3 s-going" href="#2-11-3-detail-pages-four-of-five-2026-08-18">2.11.3 Detail pages — four of five, 2026-08-18</a>
-<a class="t3 s-done" href="#2-11-4-the-interaction-layer-every-one-of-those-needs-2026-0">2.11.4 The interaction layer every one of those needs — 2026-08-17</a>
-<a class="t3 s-done" href="#2-11-5-order-all-five-done-superseded-by-2-12-18-which-is-th">2.11.5 Order — all five done; superseded by §2.12.18, which is the live list</a>
-<a class="t2 s-going" href="#2-12-what-enterprise-grade-actually-means-here-researched-an">2.12 What "enterprise grade" actually means here — researched and largely built 2026-08-18; §2.12.18 is the ledger</a>
-<a class="t3 s-going" href="#2-12-1-identity-access-and-security-sessions-export-controls">2.12.1 Identity, access and security — sessions, export controls and TOTP done 2026-08-18</a>
-<a class="t3" href="#2-12-2-settings-and-configuration">2.12.2 Settings and configuration</a>
-<a class="t3" href="#2-12-3-records-add-edit-delete-detail">2.12.3 Records: add, edit, delete, detail</a>
-<a class="t3" href="#2-12-4-logs-and-observability">2.12.4 Logs and observability</a>
-<a class="t3" href="#2-12-5-communications">2.12.5 Communications</a>
-<a class="t3" href="#2-12-6-automation-and-integrations">2.12.6 Automation and integrations</a>
-<a class="t3" href="#2-12-7-compliance-and-data-lifecycle">2.12.7 Compliance and data lifecycle</a>
-<a class="t3" href="#2-12-8-the-interaction-layer">2.12.8 The interaction layer</a>
-<a class="t3 s-done" href="#2-12-19-column-visibility-2026-08-19">2.12.19 Column visibility — 2026-08-19</a>
-<a class="t3 s-done" href="#2-12-20-saved-views-2026-08-19">2.12.20 Saved views — 2026-08-19</a>
-<a class="t3 s-done" href="#2-12-21-atomic-write-audit-and-a-bug-it-found-that-had-nothi">2.12.21 Atomic write+audit, and a bug it found that had nothing to do with atomicity — 2026-08-19</a>
-<a class="t3 s-done" href="#2-12-22-testing-a-form-that-sits-behind-a-captcha-2026-08-19">2.12.22 Testing a form that sits behind a CAPTCHA — 2026-08-19</a>
-<a class="t3 s-done" href="#2-12-23-the-platform-is-detected-and-all-set-is-measured-202">2.12.23 The platform is detected, and "all set" is measured — 2026-08-19</a>
-<a class="t3 s-done" href="#2-12-24-every-form-plugin-and-a-verdict-that-is-a-fact-2026-">2.12.24 Every form plugin, and a verdict that is a fact — 2026-08-19</a>
-<a class="t3 s-done" href="#2-12-25-smtp-and-the-false-alarm-it-would-have-caused-2026-0">2.12.25 SMTP, and the false alarm it would have caused — 2026-08-19</a>
-<a class="t3 s-done" href="#2-12-26-site-health-finished-and-in-use-2026-08-19">2.12.26 Site health, finished and in use — 2026-08-19</a>
-<a class="t3 s-going" href="#2-12-9-what-to-build-in-order-statuses-corrected-2026-08-18">2.12.9 What to build, in order — statuses corrected 2026-08-18</a>
-<a class="t3 s-done" href="#2-12-10-the-private-design-system-2026-08-18">2.12.10 The private design system — 2026-08-18</a>
-<a class="t3" href="#2-12-11-the-mention-gate-killed-group-feedback-found-2026-08">2.12.11 The mention gate killed group feedback — found 2026-08-18</a>
-<a class="t3 s-done" href="#2-12-12-the-command-palette-2026-08-18">2.12.12 The command palette — 2026-08-18</a>
-<a class="t3" href="#2-12-13-typing-a-domain-found-nothing-2026-08-18">2.12.13 Typing a domain found nothing — 2026-08-18</a>
-<a class="t3 s-done" href="#2-12-14-per-list-export-2026-08-18">2.12.14 Per-list export — 2026-08-18</a>
-<a class="t3 s-done" href="#2-12-15-bulk-actions-measured-then-built-in-one-place-2026-0">2.12.15 Bulk actions — measured, then built in one place — 2026-08-18</a>
-<a class="t3 s-done" href="#2-12-16-site-health-becomes-a-watchlist-2026-08-18">2.12.16 Site health becomes a watchlist — 2026-08-18</a>
-<a class="t3" href="#2-12-17-form-submission-is-tested-and-the-520-are-gone-2026-">2.12.17 Form submission is tested, and the 520 are gone — 2026-08-18</a>
-<a class="t3" href="#2-12-18-where-the-console-stands-the-2026-08-18-ledger">2.12.18 Where the console stands — the 2026-08-18 ledger</a>
-<a class="t2 s-stop" href="#3-infrastructure-monday">3. Infrastructure — Monday</a>
-<a class="t3" href="#3-0-infrastructure-decisions-discussed-2026-08-17-evening">3.0 Infrastructure decisions — discussed 2026-08-17 evening</a>
-<a class="t3 s-open" href="#3-1-digitalocean-droplet">3.1 DigitalOcean droplet —</a>
-<a class="t3 s-going" href="#3-2-scheduled-syncs">3.2 Scheduled syncs —</a>
-<a class="t3 s-stop" href="#3-3-dify-on-3-1-plan-3">3.3 Dify — on 3.1 Plan §3</a>
-<a class="t3 s-stop" href="#3-4-n8n-on-3-1">3.4 n8n — on 3.1</a>
-<a class="t3 s-open" href="#3-5-production-hardening-plan-9-stage-c">3.5 Production hardening — Plan §9 Stage C</a>
-<a class="t2 s-done" href="#4-data-quality-done-bar-two-items-needing-information-nobody">4. Data quality — done, bar two items needing information nobody holds</a>
-<a class="t2" href="#5-knowledge-plan-phase-3-ongoing">5. Knowledge — Plan Phase 3, "ongoing"</a>
-<a class="t2" href="#6-mira-39-s-capability-ladder-plan-phases-2-6-7-8-9-10">6. MIRA's capability ladder — Plan Phases 2, 6, 7, 8, 9, 10</a>
-<a class="t3 s-done" href="#6-1-client-intelligence-plan-2-layer-1">6.1 Client intelligence — Plan §2 layer 1</a>
-<a class="t3 s-done" href="#6-2-infrastructure-intelligence-mostly-plan-2-layer-2">6.2 Infrastructure intelligence — mostly Plan §2 layer 2</a>
-<a class="t3 s-going" href="#6-3-ticket-intelligence-plan-2-layer-3">6.3 Ticket intelligence — Plan §2 layer 3</a>
-<a class="t3 s-stop" href="#6-4-knowledge-on-5">6.4 Knowledge — on §5</a>
-<a class="t3 s-open" href="#6-5-ticket-classification-plan-phase-5-cheap-tier">6.5 Ticket classification — Plan Phase 5, cheap tier</a>
-<a class="t3 s-open" href="#6-6-investigation-agent-plan-phase-7-4-8-weeks">6.6 Investigation agent — Plan Phase 7, 4–8 weeks</a>
-<a class="t3 s-open" href="#6-7-drafting-plan-phase-5">6.7 Drafting — Plan Phase 5</a>
-<a class="t3 s-open" href="#6-8-escalation-handoff-plan-phase-6">6.8 Escalation &amp; handoff — Plan Phase 6</a>
-<a class="t3 s-open" href="#6-9-three-support-tiers-plan-phase-6">6.9 Three support tiers — Plan Phase 6</a>
-<a class="t3 s-open" href="#6-10-ai-actions-plan-phase-8-docs-permissions-md">6.10 AI actions — Plan Phase 8, docs/PERMISSIONS.md</a>
-<a class="t3 s-open" href="#6-11-proactive-maintenance-plan-phase-9">6.11 Proactive maintenance — Plan Phase 9</a>
-<a class="t3 s-open" href="#6-12-autonomous-resolution-plan-phase-10-long-term">6.12 Autonomous resolution — Plan Phase 10, long-term</a>
-<a class="t3 s-going" href="#6-13-learning-plan-phase-10-learn">6.13 Learning — Plan Phase 10, "learn"</a>
-<a class="t3 s-done" href="#6-14-cost-and-model-orchestration-2026-08-15">6.14 Cost and model orchestration — 2026-08-15</a>
-<a class="t3" href="#6-13-learning-continued">6.13 Learning — continued</a>
-<a class="t3 s-done" href="#6-15-the-harness-2026-08-16">6.15 The harness — 2026-08-16</a>
-<a class="t3 s-going" href="#6-16-answer-latency-raised-by-rupash-2026-08-17">6.16 Answer latency — raised by Rupash 2026-08-17</a>
-<a class="t2 s-open" href="#7-freshdesk-ai-assistant-plan-phase-5-3-4-weeks">7. Freshdesk AI assistant — Plan Phase 5, 3–4 weeks</a>
-<a class="t2 s-open" href="#8-commercial-xero-plan-1">8. Commercial / Xero — Plan §1</a>
-<a class="t2 s-open" href="#9-the-other-brains-plan-1">9. The other Brains — Plan §1</a>
-<a class="t3 s-open" href="#9-1-web-brain">9.1 Web Brain —</a>
-<a class="t3 s-open" href="#9-2-sales-brain">9.2 Sales Brain —</a>
-<a class="t3 s-open" href="#9-3-digital-marketing-brain">9.3 Digital Marketing Brain —</a>
-<a class="t3 s-going" href="#9-4-shared-foundations">9.4 Shared foundations —</a>
-<a class="t2" href="#10-cost-staging-plan-9">10. Cost staging — Plan §9</a>
-<a class="t2" href="#11-adoption-plan-10-39-s-third-role">11. Adoption — plan §10's third role</a>
-<a class="t2" href="#12-the-role-only-verz-can-fill-plan-10">12. The role only Verz can fill — Plan §10</a>
-<a class="t2 s-done" href="#13-money-redaction-leaked-through-the-bytype-buckets-fixed-2">13. Money redaction leaked through the byType buckets — fixed 2026-08-18, worktree objective-nightingale-204f97</a>
-<a class="t2 s-going" href="#14-the-domain-is-the-spine-client-360-grouped-by-site-and-a-">14. The domain is the spine — client 360 grouped by site, and a domain page — Rupash's brief 2026-08-18, session on main</a>
-<a class="t2 s-open" href="#15-platform-architecture-agent-channel-reasoner-model-separa">15. Platform architecture — Agent / Channel / Reasoner / Model separation — approved by Rupash 2026-08-19</a>
-<a class="t3" href="#phase-0-corrections-that-are-wrong-today-with-one-assistant-">Phase 0 — corrections that are wrong today, with one assistant (about 1.5 days)</a>
-<a class="t3" href="#phase-1-the-ledger-and-the-tool-nobody-can-reach-about-2-5-d">Phase 1 — the ledger, and the tool nobody can reach (about 2.5 days)</a>
-<a class="t3" href="#phase-2-make-the-channel-row-load-bearing-about-3-days">Phase 2 — make the channel row load-bearing (about 3 days)</a>
-<a class="t3" href="#phase-3-addressability-about-3-5-days-do-not-start-before-ph">Phase 3 — addressability (about 3.5 days, do not start before Phase 2)</a>
-<a class="t3" href="#phase-4-the-reasoner-seam-about-3-days-hard-deadline-before-">Phase 4 — the Reasoner seam (about 3 days) — hard deadline: before §3.3.3</a>
-<a class="t3" href="#phase-5-provider-separation-executed-about-2-5-days">Phase 5 — provider separation, executed (about 2.5 days)</a>
-<a class="t3" href="#deferred-with-the-stated-trigger-do-not-build-ahead-of-these">Deferred, with the stated trigger — do not build ahead of these</a>
-<a class="t3" href="#what-not-to-build-carried-forward-from-the-review">What NOT to build, carried forward from the review</a>
+      <a class="t2" href="#start-here-picked-up-2026-08-18">START HERE — picked up 2026-08-18</a>
+      <a class="t2" href="#0-what-blocks-what">0. What blocks what</a>
+      <a class="t3" href="#everything-waiting-on-rupash-in-one-list">Everything waiting on Rupash, in one list</a>
+      <a class="t3" href="#what-each-blocked-item-holds-up">What each blocked item holds up</a>
+      <a class="t2" href="#1-access-identity">1. Access &amp; identity</a>
+      <a class="t3 s-done" href="#1-1-schema-foundation">1.1 Schema foundation —</a>
+      <a class="t3 s-done" href="#1-2-the-resolver">1.2 The resolver —</a>
+      <a class="t3 s-done" href="#1-3-lark-direct-messages">1.3 Lark direct messages —</a>
+      <a class="t3 s-done" href="#1-4-lark-group-chats">1.4 Lark group chats —</a>
+      <a class="t3 s-done" href="#1-5-directory-sync-done-2026-08-15-126-people-all-with-email">1.5 Directory sync — DONE 2026-08-15. 126 people, all with emails.</a>
+      <a class="t3 s-done" href="#1-6-whitelist-mode-live-2026-08-15">1.6 Whitelist mode — LIVE 2026-08-15</a>
+      <a class="t3 s-open" href="#1-7-later">1.7 Later —</a>
+      <a class="t2" href="#2-admin-console">2. Admin Console</a>
+      <a class="t3 s-done" href="#2-1-shell">2.1 Shell —</a>
+      <a class="t3 s-done" href="#2-2-people-core-at-scale">2.2 People — core, at scale</a>
+      <a class="t3 s-done" href="#2-3-roles">2.3 Roles —</a>
+      <a class="t3 s-going" href="#2-4-assistants">2.4 Assistants —</a>
+      <a class="t3 s-going" href="#2-5-platform-read-half-done">2.5 Platform — read half done</a>
+      <a class="t3 s-done" href="#2-8-console-usability-and-control-rupash-39-s-list-all-seven">2.8 Console usability and control — Rupash's list, all seven, 2026-08-16</a>
+      <a class="t3 s-done" href="#2-6-models-providers-plan-5-live-at-admin-models">2.6 Models &amp; providers — Plan §5 — live at /admin/models</a>
+      <a class="t3 s-done" href="#2-7-knowledge-plan-3-live-at-admin-knowledge">2.7 Knowledge — Plan §3 — live at /admin/knowledge</a>
+      <a class="t2 s-done" href="#2-9-model-benchmarking-mostly-built-same-day-2026-08-17">2.9 Model benchmarking — mostly built same day, 2026-08-17</a>
+      <a class="t2 s-going" href="#2-10-admin-console-v2-raised-by-rupash-2026-08-17">2.10 Admin console v2 — raised by Rupash 2026-08-17</a>
+      <a class="t3 s-going" href="#2-10-1-security-2026-08-18-npm-run-eval-admin-auth-70-70-and">2.10.1 Security — 2026-08-18: npm run eval:admin-auth 70/70, and it now covers the mandatory-2FA exemption as an allowlist of one</a>
+      <a class="t3 s-done" href="#2-10-2-information-architecture-done-2026-08-17">2.10.2 Information architecture — done 2026-08-17</a>
+      <a class="t3 s-done" href="#2-10-3-the-capped-reads-which-fail-silently-both-closed-2026">2.10.3 The capped reads, which fail silently — both closed 2026-08-17</a>
+      <a class="t3 s-going" href="#2-10-4-it-reports-it-does-not-control-three-of-seven-2026-08">2.10.4 It reports, it does not control — three of seven, 2026-08-18</a>
+      <a class="t3 s-done" href="#2-10-5-the-ui-itself-finished-2026-08-18-with-the-config-edi">2.10.5 The UI itself — finished 2026-08-18 with the config editor, the last screen drawing its own chrome (§2.12.10)</a>
+      <a class="t3 s-done" href="#2-10-6-push-do-not-wait-2026-08-18">2.10.6 Push, do not wait — 2026-08-18</a>
+      <a class="t3 s-done" href="#2-10-7-composition-not-just-tokens-2026-08-17-and-it-took-tw">2.10.7 Composition, not just tokens — 2026-08-17, and it took two goes</a>
+      <a class="t2 s-done" href="#2-11-enterprise-grade-sweep-rupash-39-s-brief-for-2026-08-18">2.11 Enterprise-grade sweep — Rupash's brief for 2026-08-18, delivered that day</a>
+      <a class="t3" href="#2-11-1-where-every-page-actually-stands-audited-2026-08-17">2.11.1 Where every page actually stands — audited 2026-08-17</a>
+      <a class="t3 s-done" href="#2-11-2-per-page-what-to-add-2026-08-18">2.11.2 Per-page, what to add — 2026-08-18</a>
+      <a class="t3 s-going" href="#2-11-3-detail-pages-four-of-five-2026-08-18">2.11.3 Detail pages — four of five, 2026-08-18</a>
+      <a class="t3 s-done" href="#2-11-4-the-interaction-layer-every-one-of-those-needs-2026-0">2.11.4 The interaction layer every one of those needs — 2026-08-17</a>
+      <a class="t3 s-done" href="#2-11-5-order-all-five-done-superseded-by-2-12-18-which-is-th">2.11.5 Order — all five done; superseded by §2.12.18, which is the live list</a>
+      <a class="t2 s-going" href="#2-12-what-enterprise-grade-actually-means-here-researched-an">2.12 What "enterprise grade" actually means here — researched and largely built 2026-08-18; §2.12.18 is the ledger</a>
+      <a class="t3 s-going" href="#2-12-1-identity-access-and-security-sessions-export-controls">2.12.1 Identity, access and security — sessions, export controls and TOTP done 2026-08-18</a>
+      <a class="t3" href="#2-12-2-settings-and-configuration">2.12.2 Settings and configuration</a>
+      <a class="t3" href="#2-12-3-records-add-edit-delete-detail">2.12.3 Records: add, edit, delete, detail</a>
+      <a class="t3" href="#2-12-4-logs-and-observability">2.12.4 Logs and observability</a>
+      <a class="t3" href="#2-12-5-communications">2.12.5 Communications</a>
+      <a class="t3" href="#2-12-6-automation-and-integrations">2.12.6 Automation and integrations</a>
+      <a class="t3" href="#2-12-7-compliance-and-data-lifecycle">2.12.7 Compliance and data lifecycle</a>
+      <a class="t3" href="#2-12-8-the-interaction-layer">2.12.8 The interaction layer</a>
+      <a class="t3 s-done" href="#2-12-19-column-visibility-2026-08-19">2.12.19 Column visibility — 2026-08-19</a>
+      <a class="t3 s-done" href="#2-12-20-saved-views-2026-08-19">2.12.20 Saved views — 2026-08-19</a>
+      <a class="t3 s-done" href="#2-12-21-atomic-write-audit-and-a-bug-it-found-that-had-nothi">2.12.21 Atomic write+audit, and a bug it found that had nothing to do with atomicity — 2026-08-19</a>
+      <a class="t3 s-done" href="#2-12-22-testing-a-form-that-sits-behind-a-captcha-2026-08-19">2.12.22 Testing a form that sits behind a CAPTCHA — 2026-08-19</a>
+      <a class="t3 s-done" href="#2-12-23-the-platform-is-detected-and-all-set-is-measured-202">2.12.23 The platform is detected, and "all set" is measured — 2026-08-19</a>
+      <a class="t3 s-done" href="#2-12-24-every-form-plugin-and-a-verdict-that-is-a-fact-2026-">2.12.24 Every form plugin, and a verdict that is a fact — 2026-08-19</a>
+      <a class="t3 s-done" href="#2-12-25-smtp-and-the-false-alarm-it-would-have-caused-2026-0">2.12.25 SMTP, and the false alarm it would have caused — 2026-08-19</a>
+      <a class="t3 s-done" href="#2-12-26-site-health-finished-and-in-use-2026-08-19">2.12.26 Site health, finished and in use — 2026-08-19</a>
+      <a class="t3 s-going" href="#2-12-9-what-to-build-in-order-statuses-corrected-2026-08-18">2.12.9 What to build, in order — statuses corrected 2026-08-18</a>
+      <a class="t3 s-done" href="#2-12-10-the-private-design-system-2026-08-18">2.12.10 The private design system — 2026-08-18</a>
+      <a class="t3" href="#2-12-11-the-mention-gate-killed-group-feedback-found-2026-08">2.12.11 The mention gate killed group feedback — found 2026-08-18</a>
+      <a class="t3 s-done" href="#2-12-12-the-command-palette-2026-08-18">2.12.12 The command palette — 2026-08-18</a>
+      <a class="t3" href="#2-12-13-typing-a-domain-found-nothing-2026-08-18">2.12.13 Typing a domain found nothing — 2026-08-18</a>
+      <a class="t3 s-done" href="#2-12-14-per-list-export-2026-08-18">2.12.14 Per-list export — 2026-08-18</a>
+      <a class="t3 s-done" href="#2-12-15-bulk-actions-measured-then-built-in-one-place-2026-0">2.12.15 Bulk actions — measured, then built in one place — 2026-08-18</a>
+      <a class="t3 s-done" href="#2-12-16-site-health-becomes-a-watchlist-2026-08-18">2.12.16 Site health becomes a watchlist — 2026-08-18</a>
+      <a class="t3" href="#2-12-17-form-submission-is-tested-and-the-520-are-gone-2026-">2.12.17 Form submission is tested, and the 520 are gone — 2026-08-18</a>
+      <a class="t3" href="#2-12-18-where-the-console-stands-the-2026-08-18-ledger">2.12.18 Where the console stands — the 2026-08-18 ledger</a>
+      <a class="t2 s-stop" href="#3-infrastructure-monday">3. Infrastructure — Monday</a>
+      <a class="t3" href="#3-0-infrastructure-decisions-discussed-2026-08-17-evening">3.0 Infrastructure decisions — discussed 2026-08-17 evening</a>
+      <a class="t3 s-open" href="#3-1-digitalocean-droplet">3.1 DigitalOcean droplet —</a>
+      <a class="t3 s-going" href="#3-2-scheduled-syncs">3.2 Scheduled syncs —</a>
+      <a class="t3 s-stop" href="#3-3-dify-on-3-1-plan-3">3.3 Dify — on 3.1 Plan §3</a>
+      <a class="t3 s-stop" href="#3-4-n8n-on-3-1">3.4 n8n — on 3.1</a>
+      <a class="t3 s-open" href="#3-5-production-hardening-plan-9-stage-c">3.5 Production hardening — Plan §9 Stage C</a>
+      <a class="t2 s-done" href="#4-data-quality-done-bar-two-items-needing-information-nobody">4. Data quality — done, bar two items needing information nobody holds</a>
+      <a class="t2" href="#5-knowledge-plan-phase-3-ongoing">5. Knowledge — Plan Phase 3, "ongoing"</a>
+      <a class="t2" href="#6-mira-39-s-capability-ladder-plan-phases-2-6-7-8-9-10">6. MIRA's capability ladder — Plan Phases 2, 6, 7, 8, 9, 10</a>
+      <a class="t3 s-done" href="#6-1-client-intelligence-plan-2-layer-1">6.1 Client intelligence — Plan §2 layer 1</a>
+      <a class="t3 s-done" href="#6-2-infrastructure-intelligence-mostly-plan-2-layer-2">6.2 Infrastructure intelligence — mostly Plan §2 layer 2</a>
+      <a class="t3 s-going" href="#6-3-ticket-intelligence-plan-2-layer-3">6.3 Ticket intelligence — Plan §2 layer 3</a>
+      <a class="t3 s-stop" href="#6-4-knowledge-on-5">6.4 Knowledge — on §5</a>
+      <a class="t3 s-open" href="#6-5-ticket-classification-plan-phase-5-cheap-tier">6.5 Ticket classification — Plan Phase 5, cheap tier</a>
+      <a class="t3 s-open" href="#6-6-investigation-agent-plan-phase-7-4-8-weeks">6.6 Investigation agent — Plan Phase 7, 4–8 weeks</a>
+      <a class="t3 s-open" href="#6-7-drafting-plan-phase-5">6.7 Drafting — Plan Phase 5</a>
+      <a class="t3 s-open" href="#6-8-escalation-handoff-plan-phase-6">6.8 Escalation &amp; handoff — Plan Phase 6</a>
+      <a class="t3 s-open" href="#6-9-three-support-tiers-plan-phase-6">6.9 Three support tiers — Plan Phase 6</a>
+      <a class="t3 s-open" href="#6-10-ai-actions-plan-phase-8-docs-permissions-md">6.10 AI actions — Plan Phase 8, docs/PERMISSIONS.md</a>
+      <a class="t3 s-open" href="#6-11-proactive-maintenance-plan-phase-9">6.11 Proactive maintenance — Plan Phase 9</a>
+      <a class="t3 s-open" href="#6-12-autonomous-resolution-plan-phase-10-long-term">6.12 Autonomous resolution — Plan Phase 10, long-term</a>
+      <a class="t3 s-going" href="#6-13-learning-plan-phase-10-learn">6.13 Learning — Plan Phase 10, "learn"</a>
+      <a class="t3 s-done" href="#6-14-cost-and-model-orchestration-2026-08-15">6.14 Cost and model orchestration — 2026-08-15</a>
+      <a class="t3" href="#6-13-learning-continued">6.13 Learning — continued</a>
+      <a class="t3 s-done" href="#6-15-the-harness-2026-08-16">6.15 The harness — 2026-08-16</a>
+      <a class="t3 s-going" href="#6-16-answer-latency-raised-by-rupash-2026-08-17">6.16 Answer latency — raised by Rupash 2026-08-17</a>
+      <a class="t2 s-open" href="#7-freshdesk-ai-assistant-plan-phase-5-3-4-weeks">7. Freshdesk AI assistant — Plan Phase 5, 3–4 weeks</a>
+      <a class="t2 s-open" href="#8-commercial-xero-plan-1">8. Commercial / Xero — Plan §1</a>
+      <a class="t2 s-open" href="#9-the-other-brains-plan-1">9. The other Brains — Plan §1</a>
+      <a class="t3 s-open" href="#9-1-web-brain">9.1 Web Brain —</a>
+      <a class="t3 s-open" href="#9-2-sales-brain">9.2 Sales Brain —</a>
+      <a class="t3 s-open" href="#9-3-digital-marketing-brain">9.3 Digital Marketing Brain —</a>
+      <a class="t3 s-going" href="#9-4-shared-foundations">9.4 Shared foundations —</a>
+      <a class="t2" href="#10-cost-staging-plan-9">10. Cost staging — Plan §9</a>
+      <a class="t2" href="#11-adoption-plan-10-39-s-third-role">11. Adoption — plan §10's third role</a>
+      <a class="t2" href="#12-the-role-only-verz-can-fill-plan-10">12. The role only Verz can fill — Plan §10</a>
+      <a class="t2 s-done" href="#13-money-redaction-leaked-through-the-bytype-buckets-fixed-2">13. Money redaction leaked through the byType buckets — fixed 2026-08-18, worktree objective-nightingale-204f97</a>
+      <a class="t2 s-going" href="#14-the-domain-is-the-spine-client-360-grouped-by-site-and-a-">14. The domain is the spine — client 360 grouped by site, and a domain page — Rupash's brief 2026-08-18, session on main</a>
+      <a class="t2 s-open" href="#15-platform-architecture-agent-channel-reasoner-model-separa">15. Platform architecture — Agent / Channel / Reasoner / Model separation — approved by Rupash 2026-08-19</a>
+      <a class="t3" href="#phase-0-corrections-that-are-wrong-today-with-one-assistant-">Phase 0 — corrections that are wrong today, with one assistant (about 1.5 days)</a>
+      <a class="t3" href="#phase-1-the-ledger-and-the-tool-nobody-can-reach-about-2-5-d">Phase 1 — the ledger, and the tool nobody can reach (about 2.5 days)</a>
+      <a class="t3" href="#phase-2-make-the-channel-row-load-bearing-about-3-days">Phase 2 — make the channel row load-bearing (about 3 days)</a>
+      <a class="t3" href="#phase-3-addressability-about-3-5-days-do-not-start-before-ph">Phase 3 — addressability (about 3.5 days, do not start before Phase 2)</a>
+      <a class="t3" href="#phase-4-the-reasoner-seam-about-3-days-hard-deadline-before-">Phase 4 — the Reasoner seam (about 3 days) — hard deadline: before §3.3.3</a>
+      <a class="t3" href="#phase-5-provider-separation-executed-about-2-5-days">Phase 5 — provider separation, executed (about 2.5 days)</a>
+      <a class="t3" href="#deferred-with-the-stated-trigger-do-not-build-ahead-of-these">Deferred, with the stated trigger — do not build ahead of these</a>
+      <a class="t3" href="#what-not-to-build-carried-forward-from-the-review">What NOT to build, carried forward from the review</a>
     </div>
   </nav>
 
@@ -370,7 +360,7 @@ footer {
         <div class="count"><b>21</b><span>sections</span></div>
         <div class="count"><b>111</b><span>headings</span></div>
         <div class="count is-you"><b>16</b><span>waiting on you</span></div>
-        <div class="count"><b>3,031</b><span>lines in the source</span></div>
+        <div class="count"><b>3,039</b><span>lines in the source</span></div>
       </div>
     </header>
 
@@ -3984,8 +3974,8 @@ few that do (<code>emily.ng</code>) has two candidates that are two different co
     </article>
 
     <footer>
-      Rendered from <code>docs/ROADMAP.md</code> on 19 August 2026. The file remains the
-      source of truth; this page does not update itself.
+      Generated from <code>docs/ROADMAP.md</code> by <code>npm run roadmap:build</code>.
+      The markdown file is the source of truth; regenerate this page after editing it.
     </footer>
   </main>
 </div>
