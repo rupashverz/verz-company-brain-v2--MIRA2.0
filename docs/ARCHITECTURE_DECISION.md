@@ -194,7 +194,7 @@ the SDK surfaces both, or reasoning-token visibility is lost.
 | Onyx / Dust | file-inherited permissions; cannot express field-level redaction |
 | Dify as the *reasoner* | a service, not a library — kills the fast path, cache and streaming |
 | CrewAI / AutoGen / Python frameworks | second language and runtime for one developer |
-| Self-hosted GPU + vLLM | **conditional, see §11** — justified only by a contractual residency requirement |
+| Self-hosted GPU + vLLM | **conditional, see §12** — justified only by a contractual residency requirement |
 | Neo4j | the relational graph already exists in Postgres |
 | Qdrant / Milvus | pgvector covers the design point; named escape hatch |
 | Airbyte | no Lark connector; syncs already run with 19 integrity checks |
@@ -257,7 +257,153 @@ Two lanes removes most of what the single-stack design carried.
 
 ---
 
-## 9. Build order
+## 9. The learning loop
+
+**The loop already exists. A human is the entire middle of it.**
+
+Every improvement this system has had followed the same four steps:
+
+| Signal | Diagnosis | Fix | Regression guard |
+|---|---|---|---|
+| MIRA gave up on "Sree Narayana Mission" | trace showed five failed searches; the client was there under a contact's name | `search_clients` gained de-spaced domain and email-domain matching | eval cases |
+| "CareCorner" found nothing, "Care Corner" worked | de-spacing ran one direction only | `searchable_name()` generated columns + pg_trgm | 4 eval cases |
+| Answered "Yes" when the truth was "No" | model described a wide search window instead of the boundary asked | new rule in `SYSTEM_PROMPT` | corpus case |
+
+**observe → diagnose → fix → prevent regression.** That is learning. What is
+missing is not the loop, it is that Rupash is steps two and three.
+
+So: **automate observation, clustering and candidate generation. Keep promotion
+gated.** A system that rewrites its own knowledge unsupervised — when that
+knowledge concerns client contracts and money — will drift, and nobody will be
+able to say why it believes what it believes.
+
+### 9.1 Explicit feedback is dead here. Design for implicit.
+
+Measured, and it decides the whole design:
+
+```
+conversations             472
+  explicitly rated          0    (0%)  — nobody has ever pressed a button
+  re-asked within 10 min   14          — same person, different wording
+  searches returning zero   8
+```
+
+A learning loop waiting on thumbs-up/down would learn **nothing**. Ratings stay
+as a bonus signal; they are not the mechanism.
+
+**The signals to actually capture, none of which need anyone to press
+anything:**
+
+- **Re-ask** — the same person asks again, differently, within a few minutes.
+  The strongest available signal that the first answer failed, and 14 already
+  sit in the data unused.
+- **Dead end** — a search tool returned zero rows. Already surfaced on the
+  quality screen.
+- **Refusal** — someone was turned away. `access_refusals` (§15.1.6) makes this
+  visible on both channels.
+- **Abandonment** — a question in a thread that produced no follow-up action.
+- **Manual override** — a human went and did the thing by hand afterwards.
+
+### 9.2 Four surfaces, one machinery
+
+Learning is not one thing. Four different things improve, with different risk:
+
+| Surface | What improves | Fed by | Candidate produced |
+|---|---|---|---|
+| **Knowledge** | what it *knows* | resolved tickets, human corrections, answers that worked | a knowledge entry: symptom · root cause · resolution |
+| **Retrieval** | what it can *find* | dead ends, re-asks | an alias, a match strategy, a synonym |
+| **Behaviour** | how it *answers* | re-asks, corrections, thumbs-down | a prompt rule |
+| **Routing** | what it *costs* | latency, tier outcomes, cost per shape | a fast-path rule or tier binding |
+
+All four run the same pipeline:
+
+```
+OBSERVE          implicit signals, continuously
+   ▼
+CLUSTER          group failures that share a cause (cheap model, offline)
+   ▼
+PROPOSE          a candidate change, typed by surface
+   ▼
+GATE             run the golden corpus. Does it fix the case
+                 WITHOUT regressing anything else?
+   ▼
+PROMOTE          human approves; the change ships with its eval case attached
+```
+
+**The gate is the golden corpus.** That is the important structural point: the
+learning loop and the corpus are not two projects, they are one. Without the
+corpus, "the agent learns" means "the agent changes and nobody can tell whether
+it got worse."
+
+### 9.3 The ticket case, concretely
+
+Rupash's example — *a ticket we solved once should be solved automatically next
+time* — is the **Knowledge** surface, and the scaffolding is already half-built
+and unused:
+
+```
+tickets              30,195   of which 30,107 resolved
+ai_summary                2   the synthesis column, effectively empty
+ticket_similarities       0   table built for exactly this, never populated
+knowledge_documents      16   the entire corpus
+```
+
+**One prerequisite that is easy to miss:** tickets carry no body or resolution
+text — only `subject`, `category` and `ai_summary`. That was deliberate
+(summaries, never payloads, the same rule as the traces). So synthesis cannot
+read resolutions from the database; it **fetches the conversation from
+Freshdesk for the few tickets selected**, which is better than bulk-storing
+30,000 bodies.
+
+Everything downstream already exists: `search_knowledge()` with tsvector
+ranking and a GIN index, and `knowledge_search` as a tool the agent already
+calls.
+
+**The redaction trap, specific to this system.** A synthesised entry from a
+money-bearing ticket could carry contract values into a document anyone can
+read — bypassing field-level redaction entirely, because knowledge is retrieved
+as text rather than as a redactable record. **Synthesis must redact before it
+writes, and every entry needs an audience scope.** §15's deferred list already
+says knowledge audience scoping belongs *before* the next ingest, not after.
+This is that ingest.
+
+### 9.4 Make it auditable
+
+One table, `learning_candidates`: the signal that produced it, the cluster it
+belongs to, the proposed change and its surface, the eval result, the decision
+and who made it.
+
+This is not bookkeeping. When the system answers a question about a client's
+contract, someone will eventually ask *why does it think that* — and the answer
+has to be traceable to a specific candidate, a specific approval, and a
+specific eval run. **Learning that cannot be audited cannot be trusted with
+this data.**
+
+### 9.5 What not to do
+
+- **Fine-tuning.** It bakes learning into weights, which locks the system to a
+  model and contradicts every replacement cost in §7. Retrieval and prompt
+  rules achieve the same outcome and survive a model swap.
+- **Auto-promotion.** No candidate ships without passing the corpus and a
+  human. The cost of a wrong prompt rule is every future answer.
+- **Growing the system prompt without bound.** It is already 12,857 tokens per
+  call, paid on every request. Learnings belong in *retrievable* knowledge, so
+  only the relevant one loads — not in a prompt that carries all of them
+  forever.
+- **Letting the agent write knowledge unsupervised.** See the redaction trap
+  above.
+
+### 9.6 Where it sits in the order
+
+The learning loop needs the golden corpus to gate on and replayable traces to
+cluster from, so it follows Phase C rather than preceding it. But **signal
+capture is cheap and should start immediately** — re-asks, dead ends and
+refusals cost one table and a few writes, and every week they are not captured
+is a week of evidence lost.
+
+---
+
+## 10. Build order
 
 **A — Speed.** Golden corpus first (so the change is provable), then swap the
 loop to the AI SDK **and add streaming in the same change**. Answer cache,
@@ -279,13 +425,18 @@ Per-channel identity table. Async queue + always-on worker.
 knowledge audience scoping; second department as the proof that a third is
 configuration.
 
-**F — On trigger only.** Dify when a department has a real multi-step workflow.
+**F — Learning.** Signal capture starts in Phase A (cheap: one table, a few
+writes). Clustering, candidate generation and the `learning_candidates` gate
+follow the golden corpus. Ticket synthesis last, because it needs knowledge
+audience scoping first.
+
+**G — On trigger only.** Dify when a department has a real multi-step workflow.
 LangBot at channel #3. Docling when documents arrive. Qdrant if pgvector stops
 performing.
 
 ---
 
-## 10. Scale, and what binds first
+## 11. Scale, and what binds first
 
 | Scale | First constraint | Answer |
 |---|---|---|
@@ -300,7 +451,7 @@ GitHub runners get a fresh one every run.
 
 ---
 
-## 11. Open decisions
+## 12. Open decisions
 
 1. **Data residency.** Does any client contract forbid external processing?
    Whatever reaches a model is *already redacted for the asker*, so the
@@ -320,7 +471,7 @@ GitHub runners get a fresh one every run.
 
 ---
 
-## 12. Deliberately not built
+## 13. Deliberately not built
 
 A reasoners table before the interface exists. A generic channel plugin
 framework before a second channel kind is chosen. A fourth model tier. Vision,
