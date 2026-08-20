@@ -67,7 +67,7 @@ for the record, struck through.
 | ~~R2~~ | ~~Set Moonshot's prices~~ — **DONE.** K3 $3.00/$15.00 sourced; K2.6 is a marked placeholder pending real figures | — | ✅ §2.6 |
 | ~~R3~~ | ~~Review the 113 people on Staff~~ — **DONE 2026-08-16.** Rupash: *"Seems okay"*. Staff stays the default | — | ✅ |
 | ~~R4~~ | ~~Decide on the 5 people from Dotsquares / Expericia~~ — **DONE 2026-08-16.** Rupash: *"yes, keep them suspended"*. No change needed; the sync already lands them there | — | ✅ |
-| R5 | Create the DigitalOcean droplet, whitelist its IP on Laravel's MySQL | DigitalOcean | §3.2 Laravel + Lark nightly sync · §3.3 Dify · §3.4 n8n |
+| R5 | Create the DigitalOcean droplet, whitelist its IP on Laravel's MySQL | DigitalOcean | **Purpose narrowed 2026-08-20.** The Lark sync now runs on GitHub Actions and is proven, and n8n is retired (§3.4). Two jobs remain and both are real: the **Laravel sync**, which cannot run on a runner because that MySQL host whitelists source IPs, and the **async worker** for §16.D.5, which removes Vercel's 120s ceiling for long tasks |
 | ~~R6~~ | ~~Four data decisions~~ — **APPLIED 2026-08-16.** The 292-client bundle split is done: **606 new client records, 902 companies unbundled**, all 15 integrity checks passing and renewal history preserved 1:1. The 4 subdomain families were split too, per *"you can mark them seperate for now"*. Nothing deleted. The merges are **DONE** — but not the 15 originally approved. Fixing the two defects the split introduced (contacts copied to every company, service lines left behind) removed the false links those approvals were reasoning about: the merge script then found **8 unambiguous merges**, every victim a person-name or URL-string record with zero data. Applied, 15/15 checks passing. It also reported nothing left to review, which I took at face value and should not have — that same fix had blinded the detector. See R13 and R17 | — | ✅ |
 | ~~R7~~ | ~~Write the SOPs~~ — **DONE 2026-08-16.** They already existed, in a Lark Wiki nobody had connected. **15 real Verz documents (127 KB) ingested and ranking correctly**: 14 SOPs from the Support Team Knowledge Base plus the Domain & Hosting price table, which is a Lark *sheet* and needed its own reader. Re-runnable with `node scripts/sync-lark-wiki.mjs` | — | ✅ |
 | R8 | Define escalation rules, what the AI may do, what is authoritative, and what a good answer looks like | a document | **§6.5 onward — everything autonomous.** Gates more than R5 does |
@@ -2148,7 +2148,13 @@ settings).
 
 ---
 
-## 3. Infrastructure — ⛔ Monday
+## 3. Infrastructure — ⬜ *scope narrowed 2026-08-20*
+
+> **Most of what this section was waiting for has been delivered elsewhere.**
+> The Lark sync runs on GitHub Actions (§3.2.4), n8n is retired (§3.4), and
+> Dify is deferred to a trigger (§3.3). The droplet still has two real jobs and
+> only two: the **Laravel sync**, because that MySQL host whitelists source IPs
+> and a runner gets a fresh one every run, and the **async worker** for §16.D.5.
 
 ### 3.0 Infrastructure decisions — discussed 2026-08-17 evening
 
@@ -2165,7 +2171,7 @@ Recorded so they are not re-argued. Nothing here is built yet.
   support. Rupash was looking at a Bluehost 4 vCPU / 8 GB with "Extra IPs: 0" —
   the spec is right, but **confirm a dedicated static IPv4 is included**, because
   without one the box cannot do the only job it is for.
-- 3.0.3 ⬜ **Dify: build `POST /api/brain/tool` FIRST — it commits to nothing.**
+- 3.0.3 ⬜ **SUPERSEDED BY §16.D.2 — same intent, better mechanism.** The reasoning below is right and stands; the implementation is now an **MCP server** over the nine tools rather than a bespoke endpoint, so any orchestrator consumes them under the same redaction. Original note: build `POST /api/brain/tool` FIRST — it commits to nothing.
   Per-person permissions and money redaction live in our tool layer; Dify would
   call our retrieval endpoint with ONE shared token and cannot know who is
   asking. The fix is the pattern already used by the Lark webhook: the caller
@@ -2216,30 +2222,42 @@ Recorded so they are not re-argued. Nothing here is built yet.
 - 3.2.1 ✅ Freshdesk nightly (GitHub Actions)
 - 3.2.2 ✅ Lark user directory nightly (GitHub Actions)
 - 3.2.3 ⛔ Laravel 02:15 SGT — cron written, commented out, needs the IP
-- 3.2.4 ⛔ Lark renewals 02:45 SGT — same
+- ~~3.2.4~~ ✅ **DONE 2026-08-20 — and it was never actually blocked on the IP.** `sync-lark.mjs` shells out to `lark-cli --as bot`, which needs credentials rather than a whitelisted address. It now runs nightly inside `scheduled-sync.yml`, verified end to end in CI with 19/19 integrity checks. Only the **Laravel** sync genuinely needs the droplet
 - 3.2.5 ⬜ Alert when a sync fails, rather than waiting for someone to look
 
-### 3.3 Dify — ⛔ on 3.1 *Plan §3*
+### 3.3 Dify — ⬜ *decided 2026-08-20, see §16 and `docs/ARCHITECTURE_DECISION.md`*
+
+> **Dify is the task-lane orchestrator, not the reasoner.** The reasoner is the
+> AI SDK, in-process (§16.A.3), because a fast path, a cache check and
+> streaming cannot be added to a loop that runs in someone else's process.
+> Dify is now **trigger-gated in §16 Phase G**: stand it up when a department
+> has a genuinely multi-step workflow, not before.
 - 3.3.1 ✅ `/api/knowledge/retrieval` live and verified in production
 - 3.3.2 ✅ Ranking is real (0022–0024) — a flat 1.0 would make `score_threshold`
   silently inert
-- 3.3.3 ⛔ Stand it up
+- 3.3.3 ⬜ Stand it up — **deferred to §16 Phase G**, on the trigger above
 - 3.3.4 ⛔ Point its knowledge at our endpoint, **`score_threshold` = 0** (its
   default of 0.5 discards half the correct hits)
 - 3.3.5 ⛔ Diff the agent template before trusting it
-- 3.3.6 ⬜ Decide whether Dify replaces the direct reasoner or sits beside it
+- ~~3.3.6~~ ✅ **DECIDED 2026-08-20: neither.** Dify does not replace the reasoner and does not sit beside it — it sits *above* it, orchestrating multi-agent tasks, while the reasoner is a library in our own process. See ADR §5
 
-### 3.4 n8n — ⛔ on 3.1
+### 3.4 n8n — ❌ *RETIRED 2026-08-20*
+
+> **GitHub Actions won, and it is proven.** All five scheduled jobs run there
+> and were executed end to end on 2026-08-20: backup, digest, live-site checks,
+> Freshdesk+Lark sync, and the employee directory. n8n would be a server to run
+> for cron that already works. The three rewritten workflows stay in
+> `automation/n8n/` as reference, not as a plan.
 - 3.4.1 ✅ Three workflows rewritten against the real schema and tested
-- 3.4.2 ⛔ Stand it up
-- 3.4.3 ⛔ Import and schedule
-- 3.4.4 ⛔ Morning expiry digest into Lark — the first §6.11 deliverable
+- ~~3.4.2~~ ❌ Stand it up — **retired**, GitHub Actions covers it
+- ~~3.4.3~~ ❌ Import and schedule — **retired**
+- ~~3.4.4~~ ✅ **DONE** — the morning digest ships from `daily-digest.yml`, verified running 2026-08-20
 
 ### 3.5 Production hardening — ⬜ *Plan §9 Stage C*
-- 3.5.1 ⬜ Vercel Pro (10s function cap will bite)
+- 3.5.1 ⬜ Vercel Pro — **the cap is 120s, not 10s** (measured 2026-08-20 from a real `Vercel Runtime Timeout Error`). It still bites: §16.D.5's async worker exists because multi-agent tasks will exceed it
 - 3.5.2 ⬜ Supabase Pro, the day real staff depend on it
 - 3.5.3 ⬜ Uptime monitoring on the Brain itself
-- 3.5.4 ⬜ Restore drill — an untested backup is a hope
+- 3.5.4 ⬜ Restore drill — an untested backup is a hope. Still open, and still never executed; also ADR §12.3
 
 ---
 
@@ -2302,7 +2320,10 @@ undo than to decide.
 - 5.5 ⬜ Client communication guidelines — needed before §6.7 drafting
 - 5.6 ⬜ Troubleshooting guides — the raw material for §6.6 investigation
 - 5.7 ⬜ Embeddings + pgvector. Search is lexical today; pin the model and store
-  its name on the chunk, because changing it later means re-embedding everything
+  its name on the chunk, because changing it later means re-embedding everything.
+  **Trigger, added 2026-08-20:** corpus above ~5 MB or lexical search visibly
+  missing. It is 127 kB today. And the ADR's rule applies — the index is a
+  derived cache with a one-command rebuild, never the only copy
 
 ---
 
@@ -2772,6 +2793,12 @@ outside its own silo is explicitly not the goal.
 **Do not design anything that blocks these.** Sharing `clients`, `websites`,
 `contacts` and the access model is what makes them cheap later.
 
+> **How they get built is now §16 Phase F.** This section stays as the
+> *content* each department needs — what a Web Brain must know, what a Sales
+> Brain must know. §16 Phase F is the *mechanism*: router-bound channels, the
+> agent as a parameter, registry columns, and a second department as proof that
+> a third is configuration rather than a project.
+
 ### 9.1 Web Brain — ⬜
 - 9.1.1 ⬜ Projects and their stages
 - 9.1.2 ⬜ Developers, designers, PMs — who built what
@@ -2976,7 +3003,7 @@ few that do (`emily.ng`) has two candidates that are two different companies.
 
 **Full review:** [`docs/ARCHITECTURE_REVIEW.md`](ARCHITECTURE_REVIEW.md) — 21 agents, 81 findings, 40 high-severity, 10 adversarially verified, 146 configuration-ownership claims. Deliverables A through K. Nothing in this section repeats the review's reasoning; it exists so the 25 steps can be tracked and none missed.
 
-**Verdict, restated:** the architecture is fundamentally sound and needs *wiring*, not restructuring — with one exception: the Reasoner boundary does not exist and must be built before Dify stands up (blocks §3.3.3).
+**Verdict, restated:** the architecture is fundamentally sound and needs *wiring*, not restructuring — with one exception: the Reasoner boundary does not exist and must be built. **Updated 2026-08-20:** it is now needed sooner and for a different reason. Not to let Dify stand up — Dify is deferred — but because **16.A.3 plugs the AI SDK into that seam**, and streaming is the highest-value work available. Tracked as 16.0.3.
 
 **Claimed scope, so this does not collide with other concurrent work on this repo:** every file named in the 25 steps below. Not touching any `app/admin` screen beyond what a step names — §2.10 and §14 own their own claimed files.
 
