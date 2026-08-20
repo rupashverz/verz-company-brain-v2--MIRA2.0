@@ -130,7 +130,7 @@ router-bound channel cannot be expressed. Needs either a nullable column or a
 | Model gateway | **LiteLLM** (MIT) | one OpenAI-compatible API over 100+ providers; caching, failover, per-key budgets. Replaces hand-rolled routing and makes the model a config line |
 | Observability, prompts, evals | **Langfuse** (MIT core) | traces, prompt versions, datasets, cost. At 75k questions/month this cannot be eyeballed |
 | Guardrails | **LLM Guard** or **NeMo Guardrails** | prompt injection + PII, at the gateway, before the cache |
-| Orchestration | **LangGraph** (MIT) | durable checkpointed state, supervisor pattern, human-in-the-loop. At 12+ agents a hand-rolled loop will not survive |
+| Orchestration | **Dify** (self-hosted) | visual multi-agent building — the speed requirement for 12+ agents, under the §5.2 constraint. **LangGraph** (MIT) is the named fallback if the canvas stops scaling |
 | Channel gateway | **LangBot** | normalises Slack/WhatsApp/Telegram webhooks. Sits *below* the gateway; Lark keeps its custom adapter |
 | Document parsing | **Docling** or **Unstructured** | thousands of proposals and contracts need layout-aware parsing; bad chunking hurts accuracy more than vector-store choice |
 | Vectors | **pgvector + HNSW** | already installed. Handles millions of vectors. Hybrid with the existing tsvector/pg_trgm |
@@ -140,15 +140,15 @@ router-bound channel cannot be expressed. Needs either a nullable column or a
 | Rejected | Why |
 |---|---|
 | Onyx / Dust | document search with file-inherited permissions; cannot express field-level redaction |
-| Dify as the brain | see §5.1 — good product, wrong layer |
+| ~~Dify as the brain~~ | **REVERSED — see §5.2.** Adopted as orchestrator under the no-unredacted-data constraint |
 | CrewAI / AutoGen | second language and runtime; weaker durability than LangGraph |
-| Self-hosted GPU + vLLM | break-even ≈1,200 questions/day *before* the engineer to run it; a 70B on one GPU is slower and weaker than the current API model. Revisit only if data residency becomes a hard requirement |
+| Self-hosted GPU + vLLM | **CONDITIONAL — see §9.1.** Not justified by cost or speed. Justified only if a client contract forbids external processing |
 | Neo4j | the relational graph already exists in Postgres: clients → websites → service_lines → tickets |
 | Qdrant / Milvus | pgvector covers the design point. Named escape hatch, not a starting position |
 | Airbyte | no Lark connector; the syncs already run on GitHub Actions with 19 integrity checks |
 | Kubernetes | an ops burden with no operator |
 
-### 5.1 Dify specifically — a good product at the wrong layer
+### 5.1 Dify — the case against, before it was overruled
 
 Dify is genuinely strong and the rejection above is narrower than it reads. It
 is rejected **as the brain**, not as a tool.
@@ -175,16 +175,63 @@ secured API** — exactly the pattern already in `DIFY_SETUP.md`, where Dify
 queries the Brain's own retrieval endpoint rather than holding a copy of the
 data. The Brain enforces identity and redaction; Dify orchestrates the steps.
 
-**The decision criterion is one question:** *will people other than Rupash
-build and iterate flows?*
+### 5.2 DECIDED — Dify IS the orchestrator, under one hard constraint
 
-- **Yes** → run Dify for department workflows. The five extra containers buy
-  real leverage, and the API boundary keeps the security model intact.
-- **No** → skip it. A canvas nobody but the developer opens is five containers
-  of overhead and a second source of truth, and LangGraph in code is stronger.
+**Rupash, 2026-08-20:** *"I think we can use Dify as a brain as well so that it
+is easy and faster to create multi-agent in future."*
 
-This decision can be deferred until a department actually asks. Nothing else in
-this document changes either way.
+Accepted. Speed of building the twelve-plus agents across four departments is a
+real business requirement, and a canvas beats writing graph code for it. Two of
+my three objections turn out to be solvable and the third was overstated.
+
+**The constraint, and it is not negotiable: Dify never receives unredacted
+data.** That is achievable without weakening anything, because Dify's job is to
+decide *what to call*, not to hold the data.
+
+```
+CHANNEL ─► GATEWAY (owned)
+             ├─ authenticate the person
+             ├─ resolve capabilities
+             └─ mint a SHORT-LIVED, CONVERSATION-SCOPED token
+                        │
+                        ▼
+                     DIFY  ── orchestrates agents and steps
+                        │      (never queries Postgres directly)
+                        │ every tool call carries that token
+                        ▼
+                  BRAIN API (owned)
+                     validates token → resolves identity →
+                     runs the tool → REDACTS → returns
+```
+
+Dify calls custom tools defined by an OpenAPI schema, so every tool it can
+reach is one of ours, and every response is already redacted *for the person
+who asked*. Dify holds no credentials to the database and has nothing
+unredacted to leak. Field-level redaction stays exactly where it is.
+
+**What makes this work:** the identity must travel with every tool call. A
+scoped token minted per conversation and validated server-side is the whole
+mechanism. Without it Dify would be calling `client_360` with no idea who is
+asking, and redaction would be impossible — so this is the part to get right
+first and test adversarially.
+
+**Correcting my own claim.** I put a canvas orchestrator at *months* to
+replace. That was overstated: **Dify workflows export as YAML DSL**, so flows
+can be versioned in git, diffed and code-reviewed like anything else. That is
+Dify-specific YAML rather than portable code, so it is not free — but it is
+**weeks, not months**, and only if the DSL is genuinely committed rather than
+living solely in the canvas. *Rule: a flow is not shipped until its DSL is in
+git.*
+
+**Residual costs, accepted with eyes open:** five extra containers to run and
+patch; Dify's conversation store becomes a second copy of (redacted) answers,
+so it needs the same retention policy as `ai_conversations`; and prompts now
+live in two places unless the Dify apps read theirs from the Brain API, which
+is the preferred arrangement.
+
+**What does not move into Dify:** identity, capabilities, redaction, the tool
+implementations, the golden corpus, and `tool_calls` as system of record. Those
+stay owned. Dify orchestrates; it does not govern.
 
 ### The rule that keeps all of it replaceable
 
@@ -222,7 +269,7 @@ costs to replace *before* you need to pay it.
 | Async queue | Postgres table + worker | pgmq · BullMQ · Temporal · SQS | **days** | jobs are rows; the consumer is small |
 | Sync / ingestion | custom scripts + GH Actions | n8n · Temporal · Airbyte | **days** | 19 integrity checks are the contract, not the runner |
 | App hosting | Vercel | Fly · Railway · Render · Docker | **days** | standard Next.js; no Vercel-only primitives except `waitUntil` |
-| **Orchestrator** | LangGraph | CrewAI · AutoGen · Dify | **weeks** | only stays *weeks* if flows are code you own; a visual canvas makes this *months* |
+| **Orchestrator** | **Dify** | LangGraph · CrewAI · AutoGen | **weeks** | only if the YAML DSL is committed to git; a flow living only in the canvas is months |
 | Auth | Supabase Auth | Clerk · Auth0 · Keycloak | **weeks** | sessions and identities must be migrated live |
 | **Database** | Supabase Postgres | any Postgres · RDS · Neon | **months** | the one genuine lock-in — accept it deliberately |
 
@@ -291,6 +338,81 @@ Discipline: **a capability column ships in the same commit as the code that
 refuses a request because of it.**
 
 ---
+
+## 9.1 Local / open-source models — keeping data off a vendor's servers
+
+**The question:** can Verz run open models so client data never reaches
+Moonshot or any external API?
+
+Yes, and there are three ways with very different costs. The important thing
+first: **whatever reaches a model is already redacted for the asker**, because
+redaction happens in the Brain API before the tool result is returned. So the
+exposure is narrower than "all our client data" — it is client names, domains,
+dates, ticket text, and contract values *for people who hold the Money
+capability*. Worth scoping the requirement before pricing it.
+
+Also worth checking rather than assuming: **whether any client contract has a
+data-processing or jurisdiction clause** that the current arrangement breaches.
+Moonshot is a Chinese company; `api.moonshot.ai` is its international endpoint.
+That is a contractual question, not a technical one, and it decides which of
+the three options below is actually required.
+
+### Option A — private or regional API deployment (cheapest that solves most of it)
+
+AWS Bedrock, Azure AI Foundry, Google Vertex, or a dedicated Together/Fireworks
+endpoint. Data stays in a chosen region under a commercial agreement, is not
+used for training, and no GPU is operated.
+
+- **Cost:** comparable to today's per-token pricing, sometimes a premium
+- **Quality:** unchanged or better — Claude, GPT and Llama are all available
+- **Effort:** a LiteLLM config change
+- **Solves:** jurisdiction, training-data concerns, contractual assurance
+- **Does not solve:** "no data leaves infrastructure we control"
+
+### Option B — hybrid, routed by sensitivity (recommended if A is insufficient)
+
+Local model for anything money-bearing or PII-heavy; hosted API for everything
+else. The system already knows which is which — the redaction layer is built
+around exactly that distinction, so the routing rule is `did this response
+carry money fields` rather than a new classification problem.
+
+- **Hardware:** one 48GB card (L40S / A6000) running a 32B–70B at 4-bit
+- **Cost:** ~$700–1,100/month cloud, or ~$8–12k capex
+- **Quality:** strong where it matters, best-in-class everywhere else
+- **Effort:** vLLM endpoint + a routing rule in LiteLLM
+
+### Option C — fully local (only if contractually required)
+
+Every question answered on hardware Verz controls.
+
+- **Hardware:** 1× H100 80GB, or 2× L40S 48GB, for a 70B-class model at 4–8 bit
+- **Cost:** ~$1,500–2,500/month cloud, or ~$30–35k capex plus power and cooling
+- **Quality:** below Kimi K3 for multi-step tool calling — this system runs 8
+  tools with boundary-sensitive logic, and small models fail exactly there
+- **Do not** attempt this on 24GB. A 70B needs ~140GB at FP16 and ~40GB at
+  4-bit. An 8B model fits 24GB and is not good enough for this workload
+- **Also required:** context. Prompts measure **12,857 tokens** today and will
+  grow; anything configured at 4k or 8k truncates every request
+
+### Candidate open models, in preference order for this workload
+
+Qwen 3 72B · Llama 3.3 70B · gpt-oss 120B · Mistral Large. Selection criteria
+that matter here, in order: **reliable tool calling**, **≥32k usable context**,
+instruction following, then raw reasoning. A model that reasons beautifully but
+calls tools unreliably is useless to this system.
+
+### Why the architecture already keeps this door open
+
+**LiteLLM makes all three interchangeable.** A local vLLM endpoint is just
+another OpenAI-compatible provider. Adopting LiteLLM now costs nothing extra
+and converts this from a re-architecture into a config change — and the golden
+corpus in Phase C is what proves a local model is good enough before it serves
+anyone.
+
+**Recommendation:** answer the contract question first. If it is about
+jurisdiction and training, take **Option A** this month. If it is genuinely
+"nothing leaves our infrastructure", build toward **Option B** — full local
+buys little over hybrid and costs roughly double.
 
 ## 10. Open decisions
 
