@@ -3,6 +3,40 @@
 This file is auto-loaded by Claude Code. Read it before making changes —
 it captures decisions already made so you don't re-litigate them.
 
+## YOU ARE IN v2.0. EVERY ID BELOW THIS BLOCK IS v1's. (2026-08-20)
+
+This checkout is **verz-company-brain-v2**, a fork taken from v1 commit
+`4981e9f` on 2026-08-20 so that major changes could be made without touching
+the live Company Brain. **Both are live.** The rest of this file was written
+for v1 and still names v1's project ref, deployment URL, repository and Lark
+app in a dozen places — accurate history, wrong target. Nothing below has been
+rewritten, because the reasoning in it is what makes it worth keeping.
+
+**When this file names infrastructure, substitute:**
+
+| | v1 (what the text below says) | v2 (what you are working on) |
+|---|---|---|
+| Supabase | `ykrlztftkfzpgulyulgk` | **`jevlmkmfchxuwpuehmgy`** |
+| Vercel | verz-company-brain.vercel.app | **verz-company-brain-v2.vercel.app** |
+| GitHub | rupashverz/verz-company-brain | **rupashverz/verz-company-brain-v2** |
+| Lark app | MIRA, `cli_aaf5e328dc389ee6` | **none yet — see below** |
+
+- **`git remote upstream` is v1 and its push URL is deliberately disabled.**
+  Pull fixes across; you cannot push back.
+- **All five cron schedules are commented out**, `workflow_dispatch` only.
+  Re-enable nothing without checking what the secrets point at.
+- **MIRA still belongs to v1.** v2 holds v1's `LARK_APP_ID`/`LARK_APP_SECRET`,
+  so code run from here can post as the REAL MIRA. `npm run lark:doctor`
+  passes in this checkout and is validating v1's app, not a v2 one. Until a
+  second Lark app exists, treat every Lark write path here as pointed at
+  production.
+- **Scripts under `evals/` and `scripts/` default to v1's URL.** `BRAIN_URL`,
+  `BRAIN_BASE_URL` and `BRAIN_API_BASE_URL` are set in `.env.local` to keep
+  them on v2; unset them and the suites measure production while passing.
+- **Verified working in v2** by running them, not by comparing config: all
+  four syncs (Laravel, Lark Base, Freshdesk, staff directory), live-site
+  checks, the backup workflow, the reasoner, auth, and `eval:search` 23/23.
+
 ## TWO SESSIONS, ONE WORKING TREE — read this before your first edit (2026-08-17)
 
 Rupash runs more than one Claude Code session against this repo, and on
