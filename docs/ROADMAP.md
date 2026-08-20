@@ -3095,6 +3095,7 @@ alongside Phase A; most touch nothing Phase A touches.
 - 16.B.5 ⬜ Provenance and confidence carried into answers: value, source, retrieved-at, authority. Partly present as `synced_at` / `verified_at`, but never surfaced. It is what separates "expires 30 Sep, from the Lark Base, synced 40 minutes ago" from an inference
 - 16.B.6 ⬜ **Simulation before action.** Any ACT-tier operation must answer *"what would happen if"* before it can answer *"do it"* — records affected, value, which need approval, which look risky. Must exist **before** any tool can write
 - 16.B.7 ⬜ **Citations on factual claims.** Every factual claim names the record behind it. `tool_calls` already records `result_rows` per call, so the data exists. A wrong answer with citations is debuggable in minutes; without them it is a mystery
+- 16.B.8 ⬜ **Policy as enforceable data, not prose.** No `policies` table exists, so 16.B.3 has nowhere to store its rules and 16.E.8 has no policy to outrank learning with. Rules live in three prose homes today — CLAUDE.md, PERMISSIONS.md, SYSTEM_PROMPT — and an “AI constitution” document would be a fourth. The version that works is a table the gateway reads and refuses against, shipped with its reader in the same commit
 - 16.B.3 ⬜ Action risk tiers made architectural, not conventional. READ → RECOMMEND → ACT → HIGH-RISK, approval required from ACT upward. `docs/PERMISSIONS.md` states this; nothing enforces it. Must land **before** any tool can write
 
 ### Phase C — the safety net

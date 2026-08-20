@@ -695,6 +695,20 @@ thresholds — so the rollback unit has to be the agent's whole configuration,
 not just its prompt. Without this, a bad promotion from §9 cannot be cleanly
 reverted.
 
+**Policy as data — the half of the “AI constitution” worth having.** The
+proposal’s ten rules are sound, and five already hold: never invent company
+information, prefer authoritative systems, never expose restricted
+information, never modify source systems, record every material action.
+
+What is missing is not the wording but the enforcement. Rules live in three
+prose homes today — CLAUDE.md, PERMISSIONS.md and SYSTEM_PROMPT — and a
+constitution document would be a fourth, which is the opposite of one source
+of truth. **No `policies` table exists.** Without one, risk tiers cannot be
+enforced and “policy outranks learning” has nothing to point at.
+
+So policy becomes a table the gateway reads and refuses against, shipped with
+its reader in the same commit, per §13. A rule nothing enforces is a comment.
+
 **Outcome learning.** Did the client actually renew? Did the proposal convert?
 Real outcomes beat both ratings and model self-assessment, and they are the
 only signal that measures whether the answer was *useful* rather than
