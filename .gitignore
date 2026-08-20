@@ -55,3 +55,4 @@ apps/web/.session-cookie.txt
 # edits cannot collide with work happening in this checkout. See CLAUDE.md
 # "Two sessions, one working tree". Never committed from either side.
 /.worktrees/
+.tmp-clone/
