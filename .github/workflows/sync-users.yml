@@ -21,8 +21,14 @@
 name: Sync employee directory
 
 on:
-  schedule:
-    - cron: "30 17 * * *" # 01:30 Singapore
+  # --- SCHEDULE DISABLED IN v2 ---------------------------------------
+  # This is the v2 fork. If the cron below runs it will write to a
+  # database and, for the digest/notify jobs, message real staff in
+  # Lark a second time alongside production. Re-enable ONLY once v2
+  # points at its own Supabase project and its own MIRA app.
+  # Run it by hand meanwhile: Actions -> this workflow -> Run workflow.
+  #schedule:
+  #  - cron: "30 17 * * *" # 01:30 Singapore
   workflow_dispatch:
 
 concurrency:
