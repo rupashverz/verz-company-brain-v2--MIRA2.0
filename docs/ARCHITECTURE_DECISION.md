@@ -177,6 +177,7 @@ the SDK surfaces both, or reasoning-token visibility is lost.
 | Guardrail | **LLM Guard** / NeMo | injection + PII at the gateway, before the cache |
 | Channel gateway | **LangBot** | normalises Slack/WhatsApp/Telegram. Lark keeps its custom adapter |
 | Document parsing | **Docling** | layout-aware parsing when real documents arrive |
+| Tool protocol | **MCP** | expose the Brain API's nine tools as an MCP server — any orchestrator consumes them under the same redaction, with no per-consumer integration (§14.1) |
 | Vectors | **pgvector + HNSW** | already installed; hybrid with the existing tsvector/pg_trgm |
 | Task orchestration | **Dify**, task lane only | visual multi-agent building. **Defer until a department has a real workflow** |
 
@@ -225,6 +226,7 @@ one-command rebuild.
 | Vector index | pgvector | Qdrant · Weaviate · Milvus | **hours** | *only if* rebuildable from source |
 | Document parsing | Docling | Unstructured · LlamaParse | **hours** | re-parse; source files unchanged |
 | Prompt store | Postgres (owned) | — | **hours** | already yours; vendors only read it |
+| Tool protocol | MCP | bespoke OpenAPI · direct calls | **days** | a standard surface over tools that already exist |
 | **Reasoner** | **AI SDK** | LangGraph.js · Mastra · own loop | **days** | in-process library behind our own interface |
 | Observability | Langfuse | Phoenix · Helicone · LangSmith | **days** | `tool_calls` stays system of record |
 | Channel adapter | Lark custom + LangBot | Botpress · custom | **days** | per-channel identity table absorbs open_id churn |
@@ -367,6 +369,21 @@ writes, and every entry needs an audience scope.** §15's deferred list already
 says knowledge audience scoping belongs *before* the next ingest, not after.
 This is that ingest.
 
+### 9.35 Four stores, not one index
+
+Knowledge, experience, policy and memory are different things and must not be
+retrieved interchangeably:
+
+| Store | Trust | Example |
+|---|---|---|
+| **Knowledge** | authoritative | "the renewal policy is X" |
+| **Experience** | learned, probabilistic | "in 17 cases, PM contact worked better" |
+| **Policy** | binding | "no refunds above $500 without approval" |
+| **Memory** | contextual | "this client prefers email" |
+
+An experience must never be quoted as a policy. Keeping them in one vector
+index guarantees that eventually happens.
+
 ### 9.4 Make it auditable
 
 One table, `learning_candidates`: the signal that produced it, the cluster it
@@ -481,3 +498,100 @@ need different models.
 
 **Discipline:** a capability column ships in the same commit as the code that
 refuses a request because of it.
+
+---
+
+## 14. Review of the ChatGPT architecture proposal (2026-08-20)
+
+A second opinion worth taking seriously — it is the most complete of the three
+external proposals, and six of its ideas are adopted below. It also contains
+one structural recommendation that the measurements in §2 contradict.
+
+### 14.1 Adopted
+
+**MCP as the tool protocol.** The strongest idea in the proposal. The Brain API
+already exposes nine tools with redaction; exposing them as an **MCP server**
+rather than a bespoke OpenAPI surface means *any* orchestrator — Dify,
+LangGraph, Claude, an IDE — consumes the same tools under the same redaction,
+with no per-consumer integration. It also collapses the task-lane token design
+into a standard rather than something invented here. **This directly improves
+§7's replacement costs**: the orchestrator becomes swappable without rewriting
+tool plumbing.
+
+**Agent registry fields.** `assistants`, `assistant_tools` and
+`role_assistants` are already the registry; what is missing are the columns
+that matter once there are twelve agents: `department`, `can_write`,
+`requires_approval`, `confidence_threshold`. Add them when the second agent
+lands, per the capability-column discipline in §13.
+
+**Action risk tiers.** READ → RECOMMEND → ACT → HIGH-RISK, with approval
+required from ACT upward. `docs/PERMISSIONS.md` already states low/medium/high
+with human approval on medium and above, but it is a convention rather than an
+enforced boundary. It becomes architectural the moment an agent can write to
+anything. Today every tool is read-only, which is why this has not bitten.
+
+**Cross-source verification, and it is specific here.** The proposal's example
+is real for this system: Laravel says 23 service credits, Lark says 21. Two
+source systems that can genuinely disagree. The right behaviour is **to say
+they disagree**, not to pick one — the existing integrity checks already treat
+a silent reconciliation as the dangerous case. This becomes a verifier step in
+the task lane and a rule in the question lane.
+
+**Separate stores, not one vector database.** A genuine refinement to §9:
+*knowledge* (authoritative: "the renewal policy is X"), *experience* (learned:
+"in 17 cases, PM contact worked better"), *policy* (binding: "no refunds above
+$500 without approval"), and *memory* (contextual: "this client prefers
+email"). These carry different trust levels and must not be retrieved
+interchangeably — an experience must never be quoted as a policy.
+
+**Fast and slow learning loops.** Also a refinement to §9. The fast loop is
+per-task and immediate; the slow loop runs over hundreds of executions and
+looks for patterns. The distinction prevents the system changing behaviour
+because of one odd interaction — which is exactly how a learning system makes
+itself worse.
+
+### 14.2 Rejected, with reasons
+
+| Proposed | Why not |
+|---|---|
+| **Python / FastAPI for the Brain API** | this codebase is TypeScript on Next.js and works. A rewrite buys nothing and costs everything |
+| **Keycloak** | Supabase Auth already does magic links and domain restriction for 126 people. Another service and another database for no gain until SSO/SAML is a requirement |
+| **Qdrant from the start** | pgvector is installed and the corpus is 127 kB. Named escape hatch in §6, not a starting position |
+| **A2A agent protocol** | immature, and MCP already covers tool access. Nothing to gain today |
+| **Rebuild as a Docker monorepo on one VPS** | trades managed autoscaling, backups and pooling for a single point of failure — and contradicts "deploy faster" |
+| **The 24-technology stack** | even the narrowed list is eleven services for one developer. §6 adopts seven, each with a trigger |
+
+### 14.3 The structural disagreement
+
+The proposal routes every request **Company Brain → Department Brain →
+Agent**, each level with its own reasoner. That is three model calls before
+any data is touched.
+
+Measured in §2: **11–16 seconds per model call.** A simple lookup would spend
+45 seconds deciding who should answer it, before answering.
+
+**So the hierarchy is organisational, not a call chain.** Company Brain →
+Department → Agent describes *who owns what* — which knowledge, which tools,
+which budget, which traces. It does not describe the path a question takes. A
+question resolves to its agent **deterministically** (channel binding, then
+rules), and only falls through to a cheap classifier when genuinely ambiguous.
+
+Cross-department work — the proposal's best example, *"which clients should we
+proactively contact this week"* — is a **task**, not a question. It belongs in
+the task lane, where multiple agents and minutes are exactly right. That is
+what §3 is for.
+
+### 14.4 Deferred, with triggers
+
+| Work | Trigger |
+|---|---|
+| Skill registry — composable skills discovered from repeated patterns | the slow learning loop actually produces a repeated pattern worth naming |
+| Agent capability matrix — adaptive agent selection by measured success | three or more agents can plausibly handle the same task |
+| Event bus | the async queue in §10 covers event-driven work; a bus is the generalisation, and only earns its place when more than one consumer needs the same event |
+
+### 14.5 Where it agrees, which is worth stating
+
+Three points arrived at independently and are now confirmed from two
+directions: **LiteLLM** as the model gateway, **Langfuse** for observability,
+and **MIRA as the Maintenance department's interface rather than the whole
+Company Brain** — which is exactly the agent-versus-channel distinction in §4.
