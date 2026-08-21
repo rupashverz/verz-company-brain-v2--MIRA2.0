@@ -1,4 +1,5 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { hoursTracking, hoursCaveat } from "@/lib/brain/hours-tracking";
 
 /**
  * The "client 360" read — everything hanging off one client in one call.
@@ -355,6 +356,17 @@ export async function getClient360(supabase: SupabaseClient, id: string) {
               hours_contracted: p.man_hours,
               hours_used: p.used_man_hours,
               hours_remaining: p.bal_man_hours,
+              // 16.0.8.3. The balance travels with a qualifier, because for 2,243
+              // of 3,220 plans nothing was ever logged and the "remaining"
+              // figure is just the untouched allowance. 1,973 of those have
+              // ENDED — a finished contract has no hours remaining, whatever
+              // the column says. Same instinct as credit_type: a number about
+              // hours means different things depending on what sits beside it.
+              ...(() => {
+                const t = hoursTracking({ used_man_hours: p.used_man_hours, start_date: p.start_date, end_date: p.end_date });
+                const c = hoursCaveat(t);
+                return c ? { hours_tracking: t, hours_caveat: c } : { hours_tracking: t };
+              })(),
               // "paid" = service credits the client bought; "free" = credits
               // included in the maintenance package.
               credit_type: p.credit_type,

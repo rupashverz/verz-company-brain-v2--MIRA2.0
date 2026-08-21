@@ -1,4 +1,5 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { hoursTracking, hoursCaveat } from "@/lib/brain/hours-tracking";
 
 /**
  * Everything Verz knows about ONE website.
@@ -146,6 +147,14 @@ export async function getWebsite360(supabase: SupabaseClient, websiteId: string)
     hours_used: currentPlan?.used_man_hours ?? null,
     hours_remaining: currentPlan?.bal_man_hours ?? null,
     credit_type: currentPlan?.credit_type ?? null,
+    // 16.0.8.3 — see client360. Only when there is a plan to qualify.
+    ...(currentPlan
+      ? (() => {
+          const t = hoursTracking({ used_man_hours: currentPlan.used_man_hours, start_date: currentPlan.start_date, end_date: currentPlan.end_date });
+          const c = hoursCaveat(t);
+          return c ? { hours_tracking: t, hours_caveat: c } : { hours_tracking: t };
+        })()
+      : {}),
   };
 
   const { data: siteCheck } = siteDomain

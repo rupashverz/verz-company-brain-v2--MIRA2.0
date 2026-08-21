@@ -3408,13 +3408,13 @@ decomposed when the one before it completes.**
 
 #### 16.0.8 — diagnose the 70% zero-hours gap · ~1d · *investigation, not code*
 
-- 16.0.8.1 ⬜ **Ask Laravel directly**, not our copy
-  - 16.0.8.1.1 ⬜ Take 20 of the 2,243 plans with `used_man_hours = 0`, spread across types and years
-  - 16.0.8.1.2 ⬜ Read `maintenances` for those ids over the read-only MySQL user. Does Laravel hold consumption for them?
+- 16.0.8.1 ⛔ **BLOCKED ON R5, not on effort.** `ER_HOST_NOT_PRIVILEGED — Host 66.96.207.235 is not allowed to connect`. That MySQL host whitelists source IPs, which is exactly what the droplet exists for. The probe is written and picks a 20-plan sample spread across 2016–2026 plus a **control group of 5 plans that DO have hours here** — if the control also reads zero in Laravel, the query is wrong rather than the data, and no conclusion may be drawn. It runs the day there is an IP
+  - ~~16.0.8.1.1~~ ✅ Sample built — 20 plans spread across ten years by start date, not the first 20, because a contiguous slice is likely one import batch behaving one way
+  - 16.0.8.1.2 ⛔ Needs the droplet. See R5
 - 16.0.8.2 ⬜ **Branch on the answer**
   - 16.0.8.2.1 ⬜ *If Laravel has the hours:* find where `sync-laravel.mjs` drops them, fix, re-run, reconcile
   - 16.0.8.2.2 ⬜ *If Laravel does not:* this is a business finding, not a bug. Write it plainly — the hours are not being logged
-- 16.0.8.3 ⬜ **Either way, the answer must stop implying certainty.** A balance read off a column nothing decrements is not a balance, and MIRA currently reports it as one
+- ~~16.0.8.3~~ ✅ **DONE, and it did not need Laravel.** `lib/brain/hours-tracking.ts`, wired into `client_360` and `website_360`. **2,243 of 3,220 hours figures now carry a qualifier** — and the decisive number is that **1,973 plans ENDED with nothing logged**. A finished contract has no hours "remaining" whatever the column says, and "you have 10 hours left" on a contract that ended in 2023 is the kind of wrong somebody acts on. Five states: `tracked` 977 · `ended_unlogged` 1,973 · `none_logged` 150 · `unknown` 70 · `too_early` 50. **The cause is still unknown and this deliberately does not guess at it** — it reports only what our own data can settle: whether anything was ever logged
 - 16.0.8.4 ⬜ Record which of the two it was in §2's paid-vs-free section, where the next person will look
 
 ---
