@@ -348,7 +348,7 @@ Information architecture is his: anything that differs per assistant lives under
 Route is `/admin/assistants/[key]`, parameterised so TIRA is a row, not a
 copied page.
 
-- 2.4.1 **Identity & behaviour** — ✅
+- 2.4.1 **Identity & behaviour** — 🔨 *most of it; 2.4.1.1 and 2.4.1.5 still open*
   - 2.4.1.1 ⬜ Edit name, description, status
   - 2.4.1.2 ✅ Edit the system prompt. The TypeScript constant is the **floor**:
     NULL means "use the built-in", so reverting is clearing a field
@@ -362,7 +362,7 @@ copied page.
     page, with per-question results and a one-click way back to the last version
     that passed. See §6.15.2 — this is the only detector there is for a prompt
     regression
-- 2.4.2 **Tools** — ✅
+- 2.4.2 **Tools** — 🔨 *most of it; 2.4.2.3 and 2.4.2.4 still open*
   - 2.4.2.1 ✅ Listed with permission and enabled state
   - 2.4.2.2 ✅ Toggle on/off, audited
   - 2.4.2.3 ⬜ Re-map a tool to a different permission
@@ -374,7 +374,7 @@ copied page.
     the list is Lark `open_id`s, per-app and un-typeable from memory, so a text
     box is mostly a way to lock yourself out. Becomes a picker after §1.5
   - 2.4.3.4 ⬜ Add a channel (API, Freshdesk, email)
-- 2.4.4 **Group chats** — ✅
+- 2.4.4 **Group chats** — 🔨 *most of it; 2.4.4.3 still open*
   - 2.4.4.1 ✅ List with status, who added it, message count, last used
   - 2.4.4.2 ✅ Approve / block / forget, audited
   - 2.4.4.3 ⬜ Show group members — "who can see these answers" is the question
@@ -409,7 +409,7 @@ Everything here was already being *written* and read by nothing.
   - 2.5.1.2 ⬜ Credential status / test-connection
   - 2.5.1.3 ⬜ Re-run from the UI (needs §3.1)
 - 2.5.2 **Backups** — ⬜ list, trigger, download; `npm run backup` is CLI-only
-- 2.5.3 **Audit log** — ✅ `/admin/platform/audit`
+- 2.5.3 **Audit log** — 🔨 `/admin/platform/audit` *2.5.3.3 still open*
   - 2.5.3.1 ✅ Last 20 writes on Platform, the full log on its own page
   - 2.5.3.2 ✅ Filter by table, person and action, paginated, **server-side via
     searchParams** — client-side filtering works at a few hundred rows and
@@ -3396,9 +3396,9 @@ decomposed when the one before it completes.**
   - ~~16.0.7.1.1~~ ✅ **9,426 from that vendor, across 78 clients** — not 4,493 under one. The original figure was the biggest cluster, found by looking at the heaviest client. A spotlight, not a sweep
   - ~~16.0.7.1.2~~ ✅ Confirmed. And the vendor list would not have been enough anyway: **site-lockout notices arrive from 20 different senders, most of them the client own domain**
   - ~~16.0.7.1.3~~ ✅ **The step that paid for itself.** Eleven automated shapes, not one: monitor up/down, site lockout, security digest, WP updates digest, package update, scan report, two OTP kinds, comment moderation, listing notification. **12,229 of 30,240 tickets — 40.4%, not 14.9%.** My first detector ranked SENDERS by repetitiveness and would have missed the largest: the vendor sends 68 different shapes, scoring 39%
-- ~~16.0.7.2~~ ✅ **DONE — migration 0088.**
+- ~~16.0.7.2~~ ✅ **DONE — migration 0088 and all three readers.**
   - ~~16.0.7.2.1~~ ✅ `source_class` **and** `source_class_rule` — the answer and why. A classification with no reason is un-auditable, and the rule name makes a bad rule one query from its blast radius
-  - 16.0.7.2.2 ⬜ The reader: ticket analytics and the per-client counts exclude `machine`
+  - ~~16.0.7.2.2~~ ✅ **DONE — all three read paths, and it repaired a latent cap bug.** `client_360` recent-tickets, `client_360` ticket index, `website_360` tickets. The index carried the comment *"the busiest client here has well under 1000"*, which had stopped being true without anyone noticing: one client held 4,506 tickets, so `limit(1000)` was **silently truncating** and every per-site count for that client was wrong. Human-only takes it to 13
   - ~~16.0.7.2.3~~ ✅ Both wired to **one** `lib/tickets/classify.ts`, imported by raw Node and by TypeScript — the `eval-suite.ts` arrangement. Two copies would let a synced ticket and a pushed one disagree
 - ~~16.0.7.3~~ ✅ **16,636 rows written, and idempotent — a second run reports 0.** Heaviest clients: Nan Nan 4,506 → 13 · Garibaldi 926 → 4 · Grace Wong 541 → 13 · Melody Lim 501 → 6 · VERZ DESIGN 686 → 686, genuinely human
 - 16.0.7.4 ⬜ Exclude `machine` from 16.E.6's corpus **at the query, not by remembering**

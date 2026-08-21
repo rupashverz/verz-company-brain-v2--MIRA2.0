@@ -70,6 +70,9 @@ export async function getWebsite360(supabase: SupabaseClient, websiteId: string)
       .from("tickets")
       .select("id, freshdesk_ticket_id, subject, status, priority, requester_email, created_at, resolved_at")
       .eq("website_id", websiteId)
+      // 16.0.7.2.2. Human only — see client360. A site with a flapping monitor
+      // would otherwise show 20 alerts and none of its actual support history.
+      .eq("source_class", "human")
       .order("created_at", { ascending: false })
       .limit(20),
     website.client_id

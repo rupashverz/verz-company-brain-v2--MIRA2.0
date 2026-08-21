@@ -103,10 +103,11 @@ const done = mark("✅");
 const open = mark("⬜");
 const gated = mark("⏸");
 const retired = mark("❌");
+const going = mark("🔨");   /* in progress: not done, but certainly tracked */
 /* Retired is excluded so that cancelling a task cannot raise the percentage,
    and gated is excluded so a system complete for every fired trigger does not
    read as unfinished. */
-const tracked = done + open;
+const tracked = done + open + going;
 const pct = tracked ? Math.round((done / tracked) * 100) : 0;
 
 /* Per section, so the bar can be read as "where", not only "how much". */
@@ -118,7 +119,7 @@ const perSection = [];
     if (h) { cur = { title: h[1].replace(/[—–-]\s*[✅⬜⏸❌⛔].*$/, "").trim(), done: 0, open: 0 }; perSection.push(cur); continue; }
     if (!cur || !/^\s*[-*] /.test(line)) continue;
     if (line.includes("✅")) cur.done++;
-    else if (line.includes("⬜")) cur.open++;
+    else if (line.includes("⬜") || line.includes("🔨")) cur.open++;
   }
 }
 
@@ -152,7 +153,7 @@ ${tocHtml}
       <div class="progress">
         <div class="progress-head">
           <span class="progress-pct">${pct}%</span>
-          <span class="progress-say"><b>${done}</b> done of <b>${tracked}</b> tracked tasks &middot; <b>${open}</b> to go</span>
+          <span class="progress-say"><b>${done}</b> done of <b>${tracked}</b> tracked tasks &middot; <b>${open + going}</b> to go (${going} in progress)</span>
         </div>
         <div class="bar"><i style="width:${pct}%"></i></div>
         <p class="progress-note">

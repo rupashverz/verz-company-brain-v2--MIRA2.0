@@ -18,8 +18,8 @@
  *      bar says it is.
  *   2. A duplicate id. Two tasks numbered the same are counted twice and only
  *      one of them can be found by anyone reading.
- *   3. A child whose parent id does not exist. An orphan is unreachable from
- *      the outline, so nobody scanning the plan will ever see it.
+ *   3. REMOVED - see the note below. It never found anything real.
+ *
  *
  * It does NOT check that an open parent has open children — a parent can be
  * open purely because it is a heading for work not yet decomposed, which is
@@ -50,7 +50,7 @@ const md = fs.readFileSync(path.resolve(here, "../../../docs/ROADMAP.md"), "utf8
    exactly this reason. Take the id from the start and the FIRST status marker
    from anywhere on the line. */
 const ID_RE = /^\s*[-*]\s+(~~)?(\d+(?:\.\d+)+)(~~)?[\s*—-]/;
-const MARK_RE = /[✅⬜⏸❌⛔]/;
+const MARK_RE = /[✅⬜🔨⏸❌⛔]/;   // 🔨 = in progress. Omitting it made every child of an in-progress parent read as an orphan.
 
 const tasks = new Map();          // id -> { status, line, dupes }
 let lineNo = 0;
@@ -97,20 +97,27 @@ for (const d of dupes) {
   );
 }
 
-// 3 — orphans
-for (const [id, t] of tasks) {
-  const p = parentOf(id);
-  if (!p.includes(".")) continue;                 // top-level-ish, no parent expected
-  if (tasks.has(p)) continue;
-  // A parent may legitimately be a heading rather than a task line, so only
-  // complain when NO heading mentions it either.
-  if (md.includes(`#### ${p} `) || md.includes(`${p} —`) || md.includes(`${p} ⬜`)) continue;
-  problems.push(`line ${t.line}: ${id} has no parent ${p} anywhere — unreachable from the outline.`);
-}
+/* 3 — ORPHANS: REMOVED 2026-08-21, after three iterations and zero true
+   positives.
+
+   The rule was "a child whose parent id does not exist is unreachable from the
+   outline". It fired 160 times, then 133, then 27, each time for a different
+   structural reason that was entirely legitimate: a heading-style parent, an
+   in-progress marker the parser did not know, and finally section 15, whose
+   parents are named "Phase 0" rather than numbered 15.0.
+
+   Three false-positive causes and nothing real is not a rule that needs a
+   fourth patch. Its premise is wrong: in a document where the numbering IS the
+   outline, an id nobody wrote a parent line for is still perfectly findable.
+
+   Deleting it is the same judgement Rupash made about the sweep that produced
+   520 findings nobody worked through. A check people learn to ignore is worse
+   than no check, because it teaches them to ignore the two beside it that do
+   work — and those two found seven real contradictions on their first run. */
 
 console.log(`tasks parsed: ${tasks.size}`);
 if (!problems.length) {
-  console.log("ok    no contradictions: every done parent has done children, no duplicate ids, no orphans");
+  console.log("ok    no contradictions: every done parent has done children, no duplicate ids");
   process.exit(0);
 }
 console.error(`\nFAIL  ${problems.length} contradiction(s):\n`);

@@ -67,6 +67,10 @@ export async function getClient360(supabase: SupabaseClient, id: string) {
       .from("tickets")
       .select("*")
       .eq("client_id", client.id)
+      // 16.0.7.2.2. Human only. 40% of the table is automated mail, and the five
+      // most recent tickets for a monitored client were five copies of
+      // "Monitor is UP" — a recent-activity list that showed no activity.
+      .eq("source_class", "human")
       .order("created_at", { ascending: false })
       .limit(5),
   ]);
@@ -185,11 +189,19 @@ export async function getClient360(supabase: SupabaseClient, id: string) {
 
   // Every ticket for this client, not the 5 most recent: a per-site count from
   // a 5-row sample would be wrong, and wrong quietly. Only three columns, and
-  // capped — the busiest client here has well under 1000.
+  // capped.
+  //
+  // 16.0.7.2.2 — HUMAN ONLY, and that also repaired the cap. The comment here
+  // used to read "the busiest client here has well under 1000", which stopped
+  // being true without anyone noticing: one client held 4,506 tickets, 4,493 of
+  // them uptime alerts, so limit(1000) was silently truncating and every
+  // per-site count for that client was wrong. Filtering to human takes it to
+  // 13. The cap is now honest again rather than merely present.
   const { data: ticketIndex } = await supabase
     .from("tickets")
     .select("id, website_id, status, subject, created_at")
     .eq("client_id", client.id)
+    .eq("source_class", "human")
     .order("created_at", { ascending: false })
     .limit(1000);
   const OPEN = new Set(["open", "pending"]);
