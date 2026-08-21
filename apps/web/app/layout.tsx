@@ -33,6 +33,17 @@ export const metadata: Metadata = {
   title: "MIRA-Web — Verz Company Brain",
   description:
     "MIRA-Web: the web agent for the Verz Company Brain. MIRA answers in Lark; MIRA-Web answers here.",
+  // NO `icons` ENTRY HERE, DELIBERATELY. `app/favicon.ico` already makes Next
+  // emit `<link rel="icon" href="/favicon.ico" sizes="16x16">` on every page it
+  // renders, and adding a versioned entry here emitted a SECOND link beside it.
+  // Two icon links for one resource is worse than one un-versioned link: the
+  // browser picks by size, so the exact 16x16 match — the un-versioned one —
+  // tends to win anyway, and now there are two requests and an ambiguity.
+  //
+  // The pages that were genuinely missing an icon are `/admin/roadmap` and
+  // `/admin/architecture`, which are route handlers returning a string and so
+  // get nothing from Next at all. `lib/document-shell.ts` gives those an
+  // explicit versioned link. This page was always correct.
 };
 
 /**

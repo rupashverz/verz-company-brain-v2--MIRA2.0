@@ -1,6 +1,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { getAdminSession } from "@/lib/admin/guard";
+import { wrapFragment } from "@/lib/document-shell";
 
 export const dynamic = "force-dynamic";
 
@@ -52,7 +53,10 @@ export async function GET() {
     );
   }
 
-  return new Response(html, {
+  // Served RAW until 2026-08-21, which meant no favicon and, worse, no
+  // viewport meta — so a phone rendered 3,300 lines at desktop width and
+  // scaled the whole thing down.
+  return new Response(wrapFragment(html), {
     headers: {
       "content-type": "text/html; charset=utf-8",
       // Never cached at any hop: it is generated from a file that changes most

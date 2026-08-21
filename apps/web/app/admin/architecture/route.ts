@@ -1,6 +1,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { getAdminSession } from "@/lib/admin/guard";
+import { wrapFragment } from "@/lib/document-shell";
 
 export const dynamic = "force-dynamic";
 
@@ -58,19 +59,12 @@ export async function GET() {
     );
   }
 
-  // The file is a fragment: it opens at <title> and has no <html>/<body>, so
-  // that the SAME bytes can be published as an artifact, where that skeleton
-  // is supplied at publish time. Browsers imply the missing elements, but the
-  // charset and colour-scheme hints do not survive being implied, and without
-  // the second one the browser paints a white canvas behind a dark page.
-  const doc = html.startsWith("<!doctype")
-    ? html
-    : `<!doctype html><html lang="en"><head><meta charset="utf-8">` +
-      `<meta name="viewport" content="width=device-width, initial-scale=1">` +
-      `<meta name="color-scheme" content="light dark">` +
-      `</head><body>${html}</body></html>`;
-
-  return new Response(doc, {
+  // The file is a fragment — it opens at <title> with no <html>/<body> — so
+  // that the SAME bytes can be published as an artifact, where the skeleton is
+  // supplied at publish time. `wrapFragment` supplies it here, including the
+  // favicon link a route handler does not get for free. That file explains why
+  // each of the three metas is load-bearing.
+  return new Response(wrapFragment(html), {
     headers: {
       "content-type": "text/html; charset=utf-8",
       "cache-control": "no-store, max-age=0",

@@ -222,6 +222,81 @@ Tracked as **16.B.9** (ownership at ingest), **16.B.10** (scoped retrieval),
 
 ---
 
+### 4.2 The permission model — five checks, none optional (added 2026-08-21)
+
+Rupash: *"the Company Brain should be designed around Role-Based and
+Permission-Based Agent Access, rather than simply Department-Based Access...
+Every agent call, data retrieval, and inter-agent communication should be
+validated against the user's permissions before the action is executed."*
+
+**A department may hold many specialised agents** — Maintenance alone would
+have records, tickets, renewals, hosting, domains, SSL and troubleshooting —
+and *being in a department does not mean you may call every agent in it*. Two
+people on the same team can have completely different agent access. An employee
+may ask the HR FAQ agent about leave policy and be refused by the HR salary
+agent, and that refusal is correct.
+
+**Measured against the code, not assumed.** The answering path reads exactly
+one of the three access tables that already exist:
+
+| Level | Mechanism | State |
+|---|---|---|
+| **1. User → Department** | *nothing* | **does not exist** |
+| **2. User → Agent** | `role_assistants` | **table exists, gates nothing** — admin console only |
+| **3. Agent → Data** | `assistant_tools` ✅ · `assistant_sources` ❌ | tools enforced; sources decorative |
+| **4. Agent → Agent** | *nothing* | **does not exist** |
+| **5. User → Sensitive** | capabilities + `stripDeep` | **enforced** |
+
+`role_assistants` and `assistant_sources` are both editable in the console and
+both render as though they mean something. **That is `client.money` again** —
+a switch in the matrix, described as gating commercial data, gating nothing for
+two days. It is latent while there is one agent and a hole the moment there are
+two.
+
+**The flow, and every arrow is a refusal point:**
+
+```
+  user → permission check → authorised department → authorised agent
+       → permitted data → task → result
+
+  multi-department:
+  user → permission check ─┬→ Dept A agent, its own scope ─┐
+                           └→ Dept B agent, its own scope ─┴→ combine → user
+```
+
+**Four design rules, three of which come from mistakes already made here:**
+
+1. **The intersection pattern already works — use it everywhere.**
+   `allowedToolNames` computes *the agent's tools ∩ the asker's capabilities*,
+   so a tool the agent has and the person does not is simply absent rather than
+   refused loudly. Every level should be that same shape, not four different
+   mechanisms.
+2. **Agent → agent is evaluated with the USER's rights, never the calling
+   agent's.** `resolveIdentity()` once exempted any caller holding a service
+   token, so the Lark webhook asking *on behalf of a person* skipped the
+   whitelist entirely — and flipping the whitelist flag would have changed
+   nothing while looking like it had. **A service token attests where a request
+   came from, not that it is on nobody's behalf.** Agent A calling Agent B is
+   the same shape.
+3. **The combiner runs with the user's rights, not the union of the agents'.**
+   Otherwise fan-out is a privilege-escalation machine: two individually
+   permitted results assembled into something neither agent could have
+   returned.
+4. **A refused sub-agent is said out loud, never silently dropped.** A
+   half-answer that reads as complete is the same defect as a total computed
+   over only the populated rows — and worse here, because the missing half is a
+   permission decision the person needs to know about.
+
+**And every check runs before the model, not after.** The precedent is already
+in `/api/brain/ask`, where the rate limit is checked *"BEFORE the reasoner,
+because the whole point is not to spend the money."* A permission check after
+the tokens are spent is an audit trail, not a gate.
+
+Tracked as **16.B.11** (levels 1–2), **16.B.12** (level 3 finished),
+**16.B.13** (level 4) and **16.F.8** (fan-out without merged rights).
+
+---
+
 **Four things this drawing is for, and each one has been asked about twice:**
 
 1. **A channel is a door, not an agent.** The Lark app is a way to *reach*

@@ -350,7 +350,7 @@ footer {
       <a class="t3" href="#what-you-have-to-supply">What you have to supply</a>
       <a class="t3" href="#phase-0-15-39-s-live-defects-wiring-and-the-idle-capability-">Phase 0 — §15's live defects, wiring, and the idle capability (~7 days)</a>
       <a class="t3" href="#phase-a-speed-the-risk-that-matters">Phase A — speed (the risk that matters)</a>
-      <a class="t3" href="#phase-b-security-the-only-untested-hole">Phase B — security (the only untested hole)</a>
+      <a class="t3" href="#phase-b-security-now-the-largest-phase-deliberately">Phase B — security (now the largest phase, deliberately)</a>
       <a class="t3" href="#phase-c-the-safety-net">Phase C — the safety net</a>
       <a class="t3" href="#phase-d-the-seams">Phase D — the seams</a>
       <a class="t3" href="#phase-e-learning-three-items-now-nine-gated-2026-08-21">Phase E — learning (three items now, nine gated 2026-08-21)</a>
@@ -373,7 +373,7 @@ footer {
         <div class="count"><b>22</b><span>sections</span></div>
         <div class="count"><b>124</b><span>headings</span></div>
         <div class="count is-you"><b>21</b><span>waiting on you</span></div>
-        <div class="count"><b>3,361</b><span>lines in the source</span></div>
+        <div class="count"><b>3,377</b><span>lines in the source</span></div>
       </div>
     </header>
 
@@ -4238,37 +4238,37 @@ Phase E items gated, two deferred to Phase G, one merged.</p>
 </tr>
 <tr>
 <td>B — security</td>
-<td><strong>8</strong></td>
-<td><strong>11–14</strong></td>
-<td>~34</td>
+<td><strong>11</strong></td>
+<td><strong>17–21</strong></td>
+<td>~40</td>
 <td>Was 8 items. 16.B.6 gated, 16.B.7 merged into 16.B.5. The guard, the PII scan, truth hierarchy, provenance, policy and risk tiers remain</td>
 </tr>
 <tr>
 <td>C — safety net</td>
 <td>3</td>
 <td>4–6</td>
-<td>~39</td>
+<td>~45</td>
 <td>Shadow runner ~2d; the other two ride on 16.A.1&#39;s corpus</td>
 </tr>
 <tr>
 <td>D — the seams</td>
 <td><strong>4</strong></td>
 <td><strong>7–9</strong></td>
-<td>~47</td>
+<td>~53</td>
 <td>Was 5. 16.D.2 gated. 16.D.5 still carries VPS provisioning, ~3d of the total</td>
 </tr>
 <tr>
 <td>E — learning</td>
 <td><strong>7</strong></td>
 <td><strong>12–15</strong></td>
-<td>~61</td>
+<td>~66</td>
 <td><strong>Grew 2026-08-21</strong> on Rupash&#39;s apprenticeship requirement. Was 3 items at ~5 days. 16.E.9 and 16.E.10 un-paused because they learn from <em>work</em>, not from ratings; 16.E.13 (episodes) and 16.E.14 (mistakes) added. Nine still gated</td>
 </tr>
 <tr>
 <td>F — departments</td>
-<td><strong>7</strong></td>
-<td><strong>12–15</strong></td>
-<td>~74</td>
+<td><strong>8</strong></td>
+<td><strong>15–18</strong></td>
+<td>~84</td>
 <td>16.F.5, the second department, is ~4d and is the proof that everything before it worked</td>
 </tr>
 <tr>
@@ -4279,7 +4279,7 @@ Phase E items gated, two deferred to Phase G, one merged.</p>
 <td>Not scheduled. Now carries the eleven gated items too</td>
 </tr>
 </tbody></table></div>
-<p><strong>Phases 0 through F: 67 to 82 working days</strong>, midpoint ~74.</p>
+<p><strong>Phases 0 through F: 76 to 92 working days</strong>, midpoint ~84.</p>
 <p><strong>The number moved twice on 2026-08-21 and both moves were honest:</strong></p>
 <div class="tscroll"><table>
 <thead>
@@ -4308,6 +4308,11 @@ Phase E items gated, two deferred to Phase G, one merged.</p>
 <td><strong>After the department-boundary question</strong></td>
 <td><strong>67–82</strong></td>
 <td>four more. Nothing scoped a department&#39;s own Lark base, wiki or documents — no column on <code>knowledge_documents</code>, no scope parameter on <code>search_knowledge()</code>, no department logic in <code>access.ts</code>, and <code>BASE_TOKEN</code> a hardcoded string — so a second department would have mixed them with no way back</td>
+</tr>
+<tr>
+<td><strong>After the five-level permission spec</strong></td>
+<td><strong>76–92</strong></td>
+<td>agent-level access. <code>role_assistants</code> and <code>assistant_sources</code> both exist, are both editable in the console, and neither is read by the answering path — plus user→department and agent→agent, which have no mechanism at all</td>
 </tr>
 </tbody></table></div>
 <p>The second move is not the first one being undone. The gated nine still cluster
@@ -4438,7 +4443,18 @@ alongside Phase A; most touch nothing Phase A touches.</p>
 <li>16.A.8 ⬜ Restructure the prompt so the stable part is one cacheable prefix. 12,857 tokens at 48% cached is paid in time-to-first-token on every call</li>
 <li><strong>Target:</strong> first token 2–3s · repeats sub-second · novel questions complete in 10–15s</li>
 </ul>
-<h3 id="phase-b-security-the-only-untested-hole">Phase B — security (the only untested hole)</h3>
+<h3 id="phase-b-security-now-the-largest-phase-deliberately">Phase B — security (<strong>now the largest phase, deliberately</strong>)</h3>
+<blockquote>
+<p><strong>It doubled on 2026-08-21</strong> and both causes were measurement, not scope
+creep. The department boundary (16.B.9, 16.B.10) had <strong>no mechanism at all</strong> —
+no column, no query parameter, no source registry. Then the five-level
+permission spec found that <code>role_assistants</code> and <code>assistant_sources</code> <strong>exist,
+are editable in the console, render as though they gate something, and are
+read by nothing on the answering path</strong>.</p>
+<p>That is the <code>client.money</code> shape twice over: latent while there is one agent,
+a hole the moment there are two — and Phase F builds the second. <strong>This phase
+now has to land before Phase F, not merely before production.</strong></p>
+</blockquote>
 <ul>
 <li>16.B.1 ⬜ Injection guard at the gateway, <strong>before the cache</strong>, so a poisoned question can never be cached. MIRA reads ticket subjects and Lark notes — untrusted text — then hands them to a model holding tools over client contracts</li>
 <li>16.B.2 ⬜ PII scan on knowledge ingestion</li>
@@ -4449,6 +4465,9 @@ alongside Phase A; most touch nothing Phase A touches.</p>
 <li>16.B.8 ⬜ <strong>Policy as enforceable data, not prose.</strong> No <code>policies</code> table exists, so 16.B.3 has nowhere to store its rules and 16.E.8 has no policy to outrank learning with. Rules live in three prose homes today — CLAUDE.md, PERMISSIONS.md, SYSTEM_PROMPT — and an “AI constitution” document would be a fourth. The version that works is a table the gateway reads and refuses against, shipped with its reader in the same commit</li>
 <li>16.B.9 ⬜ <strong>Department ownership, set at INGEST rather than tagged afterwards.</strong> Every ingested row carries the department that owns it, written by the <strong>sync that brought it in</strong> — a Lark base is registered against a department and everything from it inherits that. <strong>Tagging after the fact does not work here</strong>: it is the same shape as the 2,421 service lines whose &quot;Domain Linked&quot; never matched, where the classification had to be re-derived from a description because nothing recorded it at the time. <strong>Two classes, and the schema currently has one:</strong> <em>shared</em> (clients, websites, contacts, tickets, service_lines — what makes a second department cheap) and <em>department-private</em> (Sales&#39; pipeline, Marketing&#39;s campaigns, Web&#39;s specs). <strong>Un-scoped means PRIVATE, never shared</strong> — an allowlist like <code>isExternalDomain</code>, because the failure that matters is a leak, not an inconvenience</li>
 <li>16.B.10 ⬜ <strong>Scoped retrieval — the scope goes on the QUERY, not only on the agent.</strong> <code>search_knowledge(search_query, match_count)</code> takes no scope at all today, so every agent and every asker can retrieve every document. It gains the caller&#39;s department set, and <code>knowledge_search</code> passes it. <strong>Ships with its reader in the same commit</strong>, per §13 — otherwise 16.F.3&#39;s <code>department</code> column is decorative in exactly the way <code>client.money</code> was for two days: present in the matrix, described as gating something, gating nothing. <strong>Row-level scoping is a DIFFERENT mechanism from <code>stripDeep</code></strong>, which is field-level by capability. Both are needed and neither substitutes for the other</li>
+<li>16.B.11 ⬜ <strong>Levels 1 and 2 — user → department, user → agent. <code>role_assistants</code> EXISTS AND GATES NOTHING.</strong> Measured: the answering path reads <code>assistant_tools</code> and nothing else; <code>role_assistants</code> appears only in admin console pages. It is editable, it renders as though it means something, and no request consults it. <strong>This is <code>client.money</code> again</strong> — latent while there is one agent, a hole the moment there are two. Wiring it is the smallest high-value fix in this phase. Level 1 is new: a <code>department.*</code> capability class, because <em>being in a department is not the same as being allowed to ask it anything</em></li>
+<li>16.B.12 ⬜ <strong>Level 3 — agent → data, finished. <code>assistant_sources</code> exists and is read by one admin page.</strong> <code>allowedToolNames</code> already has the right shape: <strong>the agent&#39;s tools ∩ the asker&#39;s capabilities</strong>, so a tool the agent has and the person does not is simply absent. That intersection generalises to sources and to 16.B.9&#39;s department scope, and should be the one pattern used at every level rather than four different mechanisms</li>
+<li>16.B.13 ⬜ <strong>Level 4 — agent → agent, and it must be evaluated with the USER&#39;s rights, never the calling agent&#39;s.</strong> No agent-to-agent path exists yet, which makes this the moment to get it right. <strong>This exact mistake is already in the repo&#39;s history:</strong> <code>resolveIdentity()</code> exempted any caller holding a service token, so the Lark webhook — trusted infrastructure — asking <em>on behalf of a person</em> skipped the whitelist entirely, and flipping the flag would have changed nothing while looking like it had. A service token attests <strong>where a request came from, not that it is on nobody&#39;s behalf</strong>. Agent A calling Agent B is the same shape: A is trusted infrastructure asking for a person, and that person is who the check is about. An explicit allowed-edge list, checked per call, logged</li>
 <li>16.B.3 ⬜ Action risk tiers made architectural, not conventional. READ → RECOMMEND → ACT → HIGH-RISK, approval required from ACT upward. <code>docs/PERMISSIONS.md</code> states this; nothing enforces it. Must land <strong>before</strong> any tool can write</li>
 </ul>
 <h3 id="phase-c-the-safety-net">Phase C — the safety net</h3>
@@ -4559,6 +4578,7 @@ distinct clusters</strong>, or <strong>1,000 questions</strong> accumulate.</p>
 <li>16.F.4 ⬜ Deterministic supervisor: channel binding → rules → cheap classifier, in that order. <strong>Never a full model call just to pick a department</strong> — that is 11–16s spent before any data is touched</li>
 <li>16.F.6 ⬜ <strong>Source registry — retire the hardcoded <code>BASE_TOKEN</code>.</strong> <code>sync-lark.mjs</code> holds <code>BASE_TOKEN</code> and <code>TABLE_ID</code> as string constants, so a second department&#39;s Lark base means a second hardcoded script and a third means a third. A table instead: which base or wiki space, which table, <strong>which department owns it</strong>, which sync reads it, when it last ran. This is what makes 16.B.9&#39;s ownership automatic rather than remembered, and it is the difference between a department being configuration and being a project</li>
 <li>16.F.7 ⬜ <strong>Cross-department access as a capability, granted and logged.</strong> <em>&quot;Which maintenance clients has Sales quoted?&quot;</em> is a real question, not an edge case, and it spans two departments. Default is <strong>shared + own</strong>; anything wider is an explicit grant through the existing resolver (role capabilities ∪ grants − denies, deny wins) and lands in <code>audit_logs</code>. <strong>Without this the boundary is either useless or absolute</strong>, and both are wrong</li>
+<li>16.F.8 ⬜ <strong>Multi-department requests fan out; rights never merge.</strong> Rupash&#39;s rule: a question needing Maintenance and Web calls <strong>each agent separately, each inside its own scope</strong>, and the results are combined. Two things this must get right, and both are failure modes this repo already knows. <strong>(a) The combiner runs with the USER&#39;s rights, not the union of the agents&#39;</strong> — otherwise fan-out is a privilege-escalation machine, where two individually-permitted results are assembled into something neither agent could have returned. <strong>(b) A refused sub-agent is SAID, never silently dropped.</strong> If the asker may call Maintenance but not Web, the answer states that; a half-answer that reads as complete is the same defect as a total computed over only the populated rows (16.A.9), and it is worse here because the missing half is a permission decision the person needs to know about</li>
 <li>16.F.5 ⬜ Second department, as proof that a third is configuration rather than a project</li>
 </ul>
 <h3 id="phase-g-on-trigger-only-never-ahead">Phase G — on trigger only, never ahead</h3>
