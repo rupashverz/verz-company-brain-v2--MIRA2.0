@@ -3379,14 +3379,14 @@ decomposed when the one before it completes.**
   - ~~16.0.6.1.2~~ ✅ **And contract value turned out to be the WRONG primary rank.** 758 sites had one, and **709 of those values were ZERO** — ranked above the bottom tier on the strength of a number that says nothing (fixed in 0091; 49 are genuine). Recent failure is the better signal and is now tier 1
   - ~~16.0.6.1.3~~ ✅ `rank_reason` names it on every row: `failed_recently` 41 · `failed_before` 10 · `contract_value` 49 · `has_live_services` 1,301. A list ordered by an invisible rule is one nobody trusts
   - ~~16.0.6.1.4~~ ✅ Better than planned. This said *flag anything the sweep has seen fail*; 0089 gave the monitor own history, so the top of the list is **sabahtradetourism.com.sg with 34 down-alerts in 90 days**, not a flag
-- 16.0.6.2 ⬜ **Put it where he decides**
-  - 16.0.6.2.1 ⬜ Platform → Site health gains a *Suggested* list beside the watchlist
-  - 16.0.6.2.2 ⬜ One click writes one `site_watchlist` row. **No bulk-add button** — bulk is how 2,900 sites get enrolled by accident, which is the thing being corrected
-  - 16.0.6.2.3 ⬜ Already-watched domains are excluded from the suggestions, not shown greyed
-- 16.0.6.3 ⬜ **Prove it**
-  - 16.0.6.3.1 ⬜ Run the query, report the count and the top 20 with their rank reason
-  - 16.0.6.3.2 ⬜ Add one from the list, confirm the next `live-site-checks` run picks it up and writes a `site_checks` row with `scope=watchlist`
-- 16.0.6.4 ⬜ Close R35's site-list half. **The forms half stays open** — only he knows which forms matter
+- ~~16.0.6.2~~ ✅ **DONE — `suggested.tsx` on Platform → Site health.**
+  - ~~16.0.6.2.1~~ ✅ A *Worth watching* panel below the watchlist. Top 15 of 1,401 — a suggestion list nobody finishes is one nobody starts. **Every row names WHY it is there**: a ranked list with invisible ordering is one a reader abandons the second time they disagree with it
+  - ~~16.0.6.2.2~~ ✅ One click, one row, through the existing `site-watchlist` API — no API change needed. **No bulk-add, and the reason is in the JSX** so nobody adds one later thinking it was an oversight: a bulk button is the ~2,900-domain auto-enrolment behind one click
+  - ~~16.0.6.2.3~~ ✅ Excluded at the view, not greyed in the UI. Verified against both watched domains individually, including `wp.verzinc.com/live_beacons` whose path would have defeated a naive compare
+- 16.0.6.3 🔨 **Prove it** — half provable without him
+  - ~~16.0.6.3.1~~ ✅ 1,401 candidates. Top of the list: **sabahtradetourism.com.sg, 34 down-alerts in 90 days**. The exact query `page.tsx` runs was exercised directly — 15 rows, no missing keys, every `rank_reason` one the component knows
+  - 16.0.6.3.2 ⬜ **Waits on Rupash, correctly.** Adding a site changes what is checked nightly, and the entire point of this design is that he decides. The first click proves the loop
+- ~~16.0.6.4~~ ✅ **R35's site-list half is closed** — he no longer composes a list of 3,583 domains, he picks from a ranked one. **The forms half stays open**: only he knows which forms matter
 
 ---
 

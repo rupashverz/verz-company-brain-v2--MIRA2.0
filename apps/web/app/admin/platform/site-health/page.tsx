@@ -1,4 +1,5 @@
 import { supabaseService } from "@/lib/supabase";
+import { Suggested, type Candidate } from "./suggested";
 import { Panel } from "@/components/ui/panel";
 import { requireAdmin } from "@/lib/admin/guard";
 import { readListState, ListSearch, Pager } from "@/lib/admin/list-controls";
@@ -75,6 +76,21 @@ export default async function SiteHealthPage({
     .order("domain");
   const watchlistMissing = Boolean(watchlistResult.error);
 
+  // 16.0.6. Sites worth ADDING, ranked, from v_watchlist_candidates. Top 15
+  // only: the list is 1,401 long and a suggestion list nobody finishes is a
+  // suggestion list nobody starts. The view already excludes anything watched.
+  const { data: candidateRows, count: candidateTotal } = await supabase
+    .from("v_watchlist_candidates")
+    .select(
+      "website_id, domain, client_name, service_lines, next_expiry, contract_value, down_alerts, down_alerts_90d, last_down_at, rank_reason, rank_tier",
+      { count: "exact" }
+    )
+    .order("rank_tier")
+    .order("down_alerts_90d", { ascending: false })
+    .order("contract_value", { ascending: false, nullsFirst: false })
+    .order("next_expiry", { ascending: true, nullsFirst: false })
+    .limit(15);
+
   // Read once here so the forms editor can say what will actually happen on
   // save, rather than a generic reminder that these two settings exist.
   const { data: submitSettings } = await supabase
@@ -135,6 +151,8 @@ export default async function SiteHealthPage({
       />
 
       {watchlistMissing ? <WatchlistPending /> : <Watchlist sites={watched} submitTesting={submitTesting} />}
+
+      <Suggested candidates={(candidateRows ?? []) as Candidate[]} totalCandidates={candidateTotal ?? 0} />
 
 
       <Panel
