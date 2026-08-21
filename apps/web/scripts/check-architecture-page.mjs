@@ -177,6 +177,42 @@ if (unmarked) {
 }
 console.log("\n  Every one carries its item or is framed as a choice.");
 
+// ── AND THE OTHER DIRECTION ─────────────────────────────────────────────────
+// Above guards one way: a tool named as running that is not. The opposite
+// drifts too, and more quietly. When 16.A.3 lands and the AI SDK IS the
+// reasoner, every 'soon' mark on it is wrong the other way — the page
+// understating what the system has. Nobody reports a page for being too modest.
+//
+// The signal already exists and is already gated: ROADMAP.md strikes a done id
+// as ~~16.A.3~~, and roadmap:check keeps that honest. No second source of truth.
+const ROADMAP_DONE = fs.readFileSync(path.resolve(here, "../../../docs/ROADMAP.md"), "utf8");
+const NL = String.fromCharCode(10);
+const numbered = NOT_YET_RUNNING.filter(([, i]) => /^[0-9]+\./.test(i));
+const contradictions = numbered.filter(([, item]) => {
+  /* Anchored to the START of a list item, which is how ROADMAP.md marks a
+     task done — the same shape as TASK_ID in build-roadmap-page.mjs. An
+     unanchored match reads a struck id QUOTED INSIDE A SENTENCE as a
+     completed task, which this check did on its own roadmap entry the
+     minute that entry was written. */
+  const struck = new RegExp("^[ ]*[-*][ ]+~~[ ]*" + item.replace(/\./g, "[.]") + "[ ]*~~", "m");
+  return struck.test(ROADMAP_DONE) && page.includes(item);
+});
+if (contradictions.length) {
+  console.error(
+    [
+      "",
+      "These are marked PENDING on the page, and their roadmap item is DONE:",
+      ...contradictions.map(([t, i]) => "  " + t.padEnd(14) + i + " is struck through in ROADMAP.md"),
+      "",
+      "Either the tool is adopted and the page should say so plainly, or the",
+      "roadmap item is marked done too early. Both are worth knowing.",
+    ].join(NL)
+  );
+  process.exit(1);
+}
+console.log("  " + numbered.length + " numbered items cross-checked against the roadmap; none marked done yet.");
+
+
 // This half exits non-zero and the coverage half above does not, deliberately.
 // Coverage is a judgement — the blueprint is a summary and is ALLOWED to be
 // shorter, so a hard gate there would be loosened until it never fired. Whether
