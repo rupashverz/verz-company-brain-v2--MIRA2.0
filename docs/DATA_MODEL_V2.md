@@ -11,9 +11,11 @@ the scar from that exact class of failure — `laravel_client_id` was named as
 "the join key back to Laravel" in two documents while being 0% populated and
 structurally impossible to fill, and two code paths came to depend on it.
 
-**Scale of the change:** 47 tables and 85 migrations today. The new
-architecture implies roughly **10 new tables and 8 altered ones**, across 16
-items spread over four phases.
+**Scale of the change, §15 and §16 together:** 47 tables and 85 migrations
+today. The work implies **11 new tables, ~17 altered, and 6 columns dropped** —
+across 27 items. §15 alone carries a new table, ten columns, two drops, a
+uniqueness constraint and a SQL function, none of which was in this document's
+first pass.
 
 ---
 
@@ -21,7 +23,7 @@ items spread over four phases.
 
 **It IS** one place where the *shared* concepts are decided — what a department
 is, what a scope is, how user, agent and channel relate, what an episode is —
-so that sixteen items implement **one** model.
+so that twenty-seven items across §15 and §16 implement **one** model.
 
 **It is NOT permission to build tables ahead of their readers.** §13's
 discipline stands unchanged: *a capability column ships in the same commit as
@@ -149,7 +151,70 @@ carried in the trace, not on a constraint.
 
 ---
 
-## 2. Everything the architecture implies
+## 2. What §15 implies — a new table, ten columns, two drops
+
+**This was missing from the first pass of this document, which covered §16
+only.** §15 is the 2026-08-19 platform review turned into steps, and most of
+its schema hides inside items whose titles are about behaviour.
+
+| Change | Item | Ships with |
+|---|---|---|
+| **NEW `access_refusals`** | 15.1.6 | the three refusal returns in the ask route |
+| `ai_conversations` **+5**: `assistant_key`, `channel_key`, `tier`, `reasoner_key`, `provider_key` | 15.1.3 | 15.1.4, which populates both insert sites |
+| `ai_conversations` **+1**: `source` — stamps eval runs | 15.1.7 | the spend cap that must count them and the adoption figures that must not |
+| `tool_calls` **+2**: `assistant_key`, `employee_id` | 15.1.3 | the per-agent screens in 15.1.5 |
+| `assistants` **+1**: `reasoner_key` nullable | 15.4.3 | null means platform default; the global setting stays as the rollback lever |
+| `models` **+2**: supports-tool-calling, reasoning style | 15.5.3 | **each with its own reader** — refuse a tools-required route to a model without them; size the classifier cap from the style rather than a hardcoded number for one model |
+| `models` **UNIQUE(provider, model_id)** | 15.5.1 | safe today: two rows, no collisions |
+| **DROP `ai_conversations.confidence`** | 15.1.3 | zero writers since migration 0003 |
+| **DROP `assistants.model_profile`** | 15.0.6 → Phase 5 | the render goes first; the column drops in the same migration that replaces it |
+| SQL function so `role_assistants` gates | 15.3.3 | identity resolution calls it. **The table exists and is read by nothing on the answering path** |
+| DATA: `assistant_tools` row for `website_360` on `client.read` | 15.1.1 | it is fully built and currently unreachable by anyone |
+
+**`ai_conversations.confidence` is dropped and §16 wants confidence back.**
+Resolved in the ADR: the drop still happens, and §16 owns **defining what
+confidence means** before anything re-adds it. A number with no definition
+invites false precision and a reader will believe it.
+
+---
+
+## 3. What to DELETE — measured, not guessed
+
+Every column in thirteen tables was checked for population, then for whether
+any code references it. **Four are the `laravel_client_id` shape exactly:
+nothing writes them, nothing reads them, and they have been there since the
+table was created.**
+
+| Column | Rows | Code references |
+|---|---|---|
+| `clients.company_registration` | 0 / 3,485 | **none** |
+| `websites.developer_id` | 0 / 3,607 | **none** |
+| `websites.designer_id` | 0 / 3,607 | **none** |
+| `ai_conversations.requested_by_client_contact_id` | 0 / 473 | **none** |
+
+Plus the two §15 already drops, making **six columns to remove**.
+
+**Empty but NOT deletable, and the distinction matters.** These are 0%
+populated and have real readers waiting on them — dropping them would delete a
+feature rather than tidy a schema:
+
+- `ai_conversations.rating / rated_by / rated_at / rating_note` — the feedback
+  path from migration 0051 works; **0 of 472 people have ever used it**. That
+  is the finding that reframed the whole learning loop, not a dead column.
+- `service_lines.registrar_expires_at / tls_expires_at / verified_at /
+  verification_error` — 16.0.6 fills all four next week.
+- `knowledge_documents.deleted_at / deleted_by` — soft delete, referenced in
+  7 files, simply never exercised.
+- `models.context_tokens / quota_*` — read by the admin console.
+
+**And one that is empty for a good reason.** `tool_calls.error` is 0 of 373 —
+and `trace.ts` *does* write it. So no tool has ever errored, which is worth
+knowing rather than flagging. The column stays: an erroring tool and an empty
+one look identical from the answer, and that is what it exists to separate.
+
+---
+
+## 4. Everything §16 implies
 
 | # | Table | New / alter | Item | Ships with |
 |---|---|---|---|---|
@@ -175,7 +240,7 @@ carried in the trace, not on a constraint.
 
 ---
 
-## 3. Migration numbering — the hazard this repo already hit
+## 5. Migration numbering — the hazard this repo already hit
 
 Latest is **0085**. This work adds roughly fifteen migrations, and CLAUDE.md
 records what happened last time two lines of work numbered at once:
@@ -195,7 +260,7 @@ migration whose whole job was to revoke a privilege.
 
 ---
 
-## 4. Order, and what actually blocks what
+## 6. Order, and what actually blocks what
 
 ```
 departments + role_departments   ─┬─► 16.B.11 user→department, user→agent
