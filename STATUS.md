@@ -3,7 +3,7 @@
 Last updated: 2026-08-17.
 
 Quick-read version. Technical detail is in [`CLAUDE.md`](CLAUDE.md), the
-milestone checklist in [`ROADMAP.md`](ROADMAP.md), and the rules the sync
+milestone checklist in [`docs/ROADMAP.md`](docs/ROADMAP.md) *(the root `ROADMAP.md` is superseded and its ticks are stale)*, and the rules the sync
 follows in [`apps/web/scripts/merge-rules.mjs`](apps/web/scripts/merge-rules.mjs).
 
 ---

@@ -1,5 +1,32 @@
 # Company Brain — full programme checklist
 
+> ## SUPERSEDED 2026-08-21 — read `docs/ROADMAP.md` instead
+>
+> **This file is a second roadmap, and the newer one is the one that is kept
+> honest.** `docs/ROADMAP.md` is 284 kB to this file's 20 kB, is regenerated
+> into `/admin/roadmap`, and is a **hard CI gate** — editing it without
+> regenerating the page fails the build. This file was last touched
+> **2026-08-15** and nothing checks it.
+>
+> **Its 43 green ticks are not trustworthy, and one is provably wrong.** The
+> "Knowledge schema + retrieval" row below is ticked and says
+> *"knowledge_documents/knowledge_chunks with pgvector"*. Measured against the
+> live database on 2026-08-21: **`knowledge_chunks` holds 0 rows** and the
+> `embedding vector(1536)` column added by migration 0002 is populated on
+> nothing. `knowledge_search` is live and is **lexical** — migration 0022's
+> tsvector + GIN. Vector retrieval is Phase G and has not started.
+>
+> **The other 42 ticks have not been audited.** That is a statement of what was
+> checked, not a suggestion that the rest are fine.
+>
+> Kept rather than deleted, the same way `docs/ARCHITECTURE.md` is kept: the
+> reasoning in it is worth reading even where the status is not. **Deleting it,
+> or auditing the remaining 42, is Rupash's call.**
+>
+> *Found while sweeping for the defect he caught on the blueprint — two tables
+> disagreeing about which tools are in use. Same shape: a document that reads as
+> current because nothing on it says otherwise.*
+
 The one place that answers "what's done, what's next" across the **whole**
 programme, mapped to the ten phases in
 [`docs/PROGRAMME_PLAN.md`](docs/PROGRAMME_PLAN.md) §6 — not just the
@@ -88,7 +115,7 @@ against real client data.
 
 | Item | Status | Notes |
 |---|---|---|
-| Knowledge schema + retrieval | ✅ | `knowledge_documents`/`knowledge_chunks` with pgvector; `knowledge_search` tool live |
+| Knowledge schema + retrieval | ⚠️ | **PARTLY.** `knowledge_documents` holds 16 docs and `knowledge_search` is live over migration 0022's **tsvector + GIN**, which works. `knowledge_chunks` was created by 0002 with an `embedding vector(1536)` column and holds **0 rows, 0 embeddings** — verified against the live database 2026-08-21. Vector retrieval is Phase G. *This row previously read ✅ and named pgvector as the working path* |
 | Real SOPs ingested | ⬜ | **One fixture document only** — which is why Q8 works against a test doc, not Verz's real process |
 | Google Drive ingestion | ⏸ | Rupash's call; he'll handle the content later |
 | Lark Docs ingestion | ⬜ | Untouched, not yet decided |
