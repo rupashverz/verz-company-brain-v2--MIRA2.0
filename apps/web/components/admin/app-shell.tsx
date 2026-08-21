@@ -26,6 +26,8 @@ import {
   Moon,
   Sun,
   ArrowLeft,
+  Network,
+  ListChecks,
 } from "lucide-react";
 import { cn } from "@/lib/ui";
 import { ToastProvider } from "@/components/ui/toast";
@@ -111,6 +113,16 @@ const GROUPS: { heading: string; items: NavItem[] }[] = [
       { href: "/admin/platform/quality", label: "Answer quality", icon: Gauge },
       { href: "/admin/activity/refusals", label: "Refusals", icon: ShieldX },
       { href: "/admin/platform/audit", label: "Audit log", icon: ClipboardList },
+    ],
+  },
+  {
+    // Two documents, not two screens. They were reachable only by typing the
+    // URL, which is the same as not existing — the roadmap route shipped on
+    // 2026-08-20 and was never linked from anywhere.
+    heading: "Programme",
+    items: [
+      { href: "/admin/architecture", label: "Architecture", icon: Network },
+      { href: "/admin/roadmap", label: "Roadmap", icon: ListChecks },
     ],
   },
 ];

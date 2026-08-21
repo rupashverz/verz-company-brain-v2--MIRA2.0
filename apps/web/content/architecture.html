@@ -1,0 +1,801 @@
+<title>Company Brain Blueprint</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Poppins:wght@500;600;700&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap">
+
+<style>
+  :root {
+    --bg:        #FAF9F8;
+    --surface:   #FFFFFF;
+    --surface-2: #F2F0EE;
+    --line:      #E2DEDB;
+    --ink:       #2A2827;
+    --muted:     #6E6865;
+    --teal:      #0F8A80;
+    --teal-soft: #E4F3F1;
+    --orange:    #D9631F;
+    --orange-soft:#FBEBE0;
+    --owned:     #0F8A80;
+    --shadow:    0 1px 2px rgba(42,40,39,.05), 0 8px 24px -12px rgba(42,40,39,.16);
+    --measure:   68ch;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      --bg:        #171615;
+      --surface:   #201E1D;
+      --surface-2: #292625;
+      --line:      #383433;
+      --ink:       #EDE9E6;
+      --muted:     #9C9591;
+      --teal:      #3FC3B6;
+      --teal-soft: #16302E;
+      --orange:    #F2894A;
+      --orange-soft:#332115;
+      --owned:     #3FC3B6;
+      --shadow:    0 1px 2px rgba(0,0,0,.3), 0 8px 24px -12px rgba(0,0,0,.6);
+    }
+  }
+  :root[data-theme="dark"] {
+    --bg:        #171615;
+    --surface:   #201E1D;
+    --surface-2: #292625;
+    --line:      #383433;
+    --ink:       #EDE9E6;
+    --muted:     #9C9591;
+    --teal:      #3FC3B6;
+    --teal-soft: #16302E;
+    --orange:    #F2894A;
+    --orange-soft:#332115;
+    --owned:     #3FC3B6;
+    --shadow:    0 1px 2px rgba(0,0,0,.3), 0 8px 24px -12px rgba(0,0,0,.6);
+  }
+
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--ink);
+    font-family: Inter, system-ui, -apple-system, "Segoe UI", sans-serif;
+    font-size: 16px;
+    line-height: 1.65;
+    -webkit-font-smoothing: antialiased;
+  }
+  .wrap { max-width: 1080px; margin: 0 auto; padding: 4rem 1.5rem 6rem; }
+  .col  { max-width: var(--measure); }
+
+  h1, h2, h3 { font-family: Poppins, Inter, sans-serif; text-wrap: balance; margin: 0; }
+  h1 { font-size: clamp(2rem, 4.5vw, 2.9rem); font-weight: 700; letter-spacing: -.02em; line-height: 1.12; }
+  h2 { font-size: 1.45rem; font-weight: 600; letter-spacing: -.01em; }
+  h3 { font-size: 1.03rem; font-weight: 600; }
+  p  { margin: 0; }
+
+  .eyebrow {
+    font-family: "JetBrains Mono", ui-monospace, monospace;
+    font-size: .72rem; letter-spacing: .13em; text-transform: uppercase;
+    color: var(--teal); font-weight: 500;
+  }
+  .lede { font-size: 1.13rem; color: var(--muted); margin-top: 1rem; }
+
+  header { border-bottom: 1px solid var(--line); padding-bottom: 2.5rem; }
+  .meta {
+    display: flex; flex-wrap: wrap; gap: .5rem 1.5rem; margin-top: 1.75rem;
+    font-family: "JetBrains Mono", monospace; font-size: .76rem; color: var(--muted);
+  }
+  .meta b { color: var(--ink); font-weight: 500; }
+
+  section { margin-top: 4rem; display: flex; flex-direction: column; gap: 1.25rem; }
+  .sec-head { display: flex; flex-direction: column; gap: .4rem; }
+
+  .stack { display: flex; flex-direction: column; gap: .4rem; margin-top: .5rem; }
+  .layer {
+    background: var(--surface); border: 1px solid var(--line); border-radius: 6px;
+    padding: .9rem 1.1rem; display: grid; grid-template-columns: 8.5rem 1fr;
+    gap: .35rem 1.25rem; align-items: baseline; box-shadow: var(--shadow);
+  }
+  .layer .name {
+    font-family: "JetBrains Mono", monospace; font-size: .74rem; letter-spacing: .1em;
+    text-transform: uppercase; color: var(--muted); font-weight: 500;
+  }
+  .layer .body { font-size: .93rem; }
+  .layer .body em { color: var(--muted); font-style: normal; }
+  .layer.owned { border-color: var(--owned); border-left-width: 4px; background: var(--teal-soft); }
+  .layer.owned .name { color: var(--owned); }
+  .tag {
+    display: inline-block; font-family: "JetBrains Mono", monospace; font-size: .68rem;
+    letter-spacing: .06em; padding: .12rem .45rem; border-radius: 3px;
+    background: var(--owned); color: var(--bg); font-weight: 500; margin-left: .5rem;
+    vertical-align: .1em;
+  }
+  .flowmark {
+    font-family: "JetBrains Mono", monospace; color: var(--muted);
+    font-size: .8rem; padding-left: 1.1rem;
+  }
+
+  .pipe { display: grid; gap: .4rem; margin-top: .3rem; }
+  .pipe-step {
+    display: grid; grid-template-columns: 7rem 1fr; gap: 1rem; align-items: baseline;
+    background: var(--surface); border: 1px solid var(--line); border-radius: 6px;
+    padding: .7rem 1rem; box-shadow: var(--shadow); font-size: .9rem;
+  }
+  .pipe-step b {
+    font-family: "JetBrains Mono", monospace; font-size: .72rem; letter-spacing: .1em;
+    text-transform: uppercase; color: var(--teal); font-weight: 500;
+  }
+  .pipe-step.gate { border-left: 4px solid var(--orange); }
+  .pipe-step.gate b { color: var(--orange); }
+  .signal {
+    font-family: "JetBrains Mono", monospace; font-size: .82rem; line-height: 1.9;
+    background: var(--surface-2); border: 1px solid var(--line); border-radius: 6px;
+    padding: .9rem 1.1rem; overflow-x: auto;
+  }
+  .signal b { color: var(--orange); }
+
+  .lanes { display: grid; gap: .7rem; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); }
+  .lane {
+    border: 1px solid var(--line); border-radius: 6px; padding: 1rem 1.15rem;
+    display: flex; flex-direction: column; gap: .5rem; box-shadow: var(--shadow);
+    background: var(--surface);
+  }
+  .lane-q { border-top: 3px solid var(--teal); }
+  .lane-t { border-top: 3px solid var(--orange); }
+  .lane h3 { font-size: 1.1rem; }
+  .lane p { font-size: .88rem; }
+  .lane em { color: var(--muted); font-style: italic; }
+  .lane-tag {
+    font-family: "JetBrains Mono", monospace; font-size: .67rem; letter-spacing: .1em;
+    text-transform: uppercase; font-weight: 500; align-self: flex-start;
+    padding: .12rem .45rem; border-radius: 3px;
+  }
+  .lane-q .lane-tag { background: var(--teal-soft); color: var(--teal); }
+  .lane-t .lane-tag { background: var(--orange-soft); color: var(--orange); }
+  .lane-target {
+    font-family: "JetBrains Mono", monospace; font-size: .78rem; color: var(--muted);
+    border-top: 1px dashed var(--line); padding-top: .5rem; margin-top: auto;
+  }
+
+  .callout {
+    border: 1px solid var(--line); border-left: 4px solid var(--orange);
+    background: var(--orange-soft); border-radius: 6px; padding: 1.15rem 1.35rem;
+    display: flex; flex-direction: column; gap: .6rem;
+  }
+  .callout .label {
+    font-family: "JetBrains Mono", monospace; font-size: .7rem; letter-spacing: .12em;
+    text-transform: uppercase; color: var(--orange); font-weight: 500;
+  }
+
+  .scroll { overflow-x: auto; border: 1px solid var(--line); border-radius: 6px; background: var(--surface); }
+  table { border-collapse: collapse; width: 100%; font-size: .89rem; min-width: 640px; }
+  th, td { text-align: left; padding: .7rem .9rem; border-bottom: 1px solid var(--line); vertical-align: top; }
+  thead th {
+    font-family: "JetBrains Mono", monospace; font-size: .68rem; letter-spacing: .1em;
+    text-transform: uppercase; color: var(--muted); font-weight: 500;
+    background: var(--surface-2); white-space: nowrap;
+  }
+  tbody tr:last-child td { border-bottom: none; }
+  td.num { font-variant-numeric: tabular-nums; }
+  .cost {
+    font-family: "JetBrains Mono", monospace; font-size: .78rem; font-weight: 500;
+    padding: .1rem .45rem; border-radius: 3px; white-space: nowrap;
+  }
+  .c-hours  { background: var(--teal-soft); color: var(--teal); }
+  .c-days   { background: var(--surface-2); color: var(--ink); }
+  .c-weeks  { background: var(--orange-soft); color: var(--orange); }
+  .c-months { background: var(--orange); color: var(--bg); }
+  .c-moat   { background: var(--owned); color: var(--bg); }
+  code {
+    font-family: "JetBrains Mono", monospace; font-size: .85em;
+    background: var(--surface-2); padding: .1rem .3rem; border-radius: 3px;
+  }
+
+  .risks { display: grid; gap: .9rem; grid-template-columns: repeat(auto-fit, minmax(310px, 1fr)); }
+  .risk {
+    background: var(--surface); border: 1px solid var(--line); border-radius: 6px;
+    padding: 1.1rem 1.2rem; display: flex; flex-direction: column; gap: .55rem;
+    box-shadow: var(--shadow);
+  }
+  .risk .sev {
+    font-family: "JetBrains Mono", monospace; font-size: .66rem; letter-spacing: .1em;
+    text-transform: uppercase; font-weight: 500; align-self: flex-start;
+    padding: .12rem .45rem; border-radius: 3px;
+  }
+  .sev-high { background: var(--orange); color: var(--bg); }
+  .sev-med  { background: var(--orange-soft); color: var(--orange); }
+  .sev-low  { background: var(--surface-2); color: var(--muted); }
+  .risk p { font-size: .89rem; }
+  .risk .fix { font-size: .87rem; color: var(--muted); border-top: 1px dashed var(--line); padding-top: .55rem; }
+  .risk .fix b { color: var(--teal); font-weight: 600; }
+
+  ol.steps { margin: 0; padding-left: 1.2rem; display: flex; flex-direction: column; gap: .6rem; }
+  ol.steps li { padding-left: .3rem; }
+  ol.steps b { font-weight: 600; }
+
+  footer {
+    margin-top: 4.5rem; padding-top: 1.75rem; border-top: 1px solid var(--line);
+    font-size: .84rem; color: var(--muted);
+  }
+</style>
+
+<div class="wrap">
+
+  <header>
+    <p class="eyebrow">Verz AI Transformation &middot; Architecture Decision Record</p>
+    <h1>Company Brain Blueprint</h1>
+    <p class="lede col">
+      What the system is built from, what each piece costs to replace, and what
+      will hurt if we get it wrong. Designed for four departments and twelve-plus
+      agents &mdash; not for today's numbers.
+    </p>
+    <div class="meta">
+      <span><b>Status</b> proposed</span>
+      <span><b>Date</b> 20 Aug 2026</span>
+      <span><b>Source</b> docs/ARCHITECTURE_DECISION.md</span>
+      <span><b>Tasks</b> ROADMAP &sect;16 &mdash; 47 items</span>
+    </div>
+  </header>
+
+  <section>
+    <div class="sec-head col">
+      <p class="eyebrow">01 &middot; The whole picture</p>
+      <h2>Where everything sits, and what touches what</h2>
+      <p>The rest of this page argues for particular decisions. This one just shows the system. Solid means built or committed; dashed means it exists in the plan behind a named trigger.</p>
+    </div>
+
+    <figure style="margin:0;display:flex;flex-direction:column;gap:.75rem">
+      <svg viewBox="0 0 1000 846" role="img" style="max-width:100%;height:auto;display:block"
+     aria-label="The Company Brain stack: channels enter one gateway, a router picks an agent and a lane, the question lane runs an in-process reasoner while the task lane runs Dify, both drive department agents whose tools read one shared Company Brain database, which is fed read-only from Laravel, Lark, Freshdesk and Lark Wiki.">
+  <defs>
+    <marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" fill="var(--muted)"/>
+    </marker>
+  </defs>
+
+  <text x="37" y="22" font-size="10" fill="var(--muted)" text-anchor="start" font-family="JetBrains Mono, monospace" letter-spacing="1.4">CHANNELS</text>
+  <rect x="37" y="32" width="220" height="54" rx="5" fill="var(--surface)" stroke="var(--line)" stroke-width="1"/><text x="147" y="54" font-size="12.5" fill="currentColor" text-anchor="middle" font-weight="600">Lark DM</text><text x="147" y="71" font-size="11" fill="var(--muted)" text-anchor="middle">MIRA &middot; allowlisted</text>
+  <rect x="272" y="32" width="220" height="54" rx="5" fill="var(--surface)" stroke="var(--line)" stroke-width="1"/><text x="382" y="54" font-size="12.5" fill="currentColor" text-anchor="middle" font-weight="600">Lark group</text><text x="382" y="71" font-size="11" fill="var(--muted)" text-anchor="middle">only when @-mentioned</text>
+  <rect x="507" y="32" width="220" height="54" rx="5" fill="var(--surface)" stroke="var(--line)" stroke-width="1"/><text x="617" y="54" font-size="12.5" fill="currentColor" text-anchor="middle" font-weight="600">Web console</text><text x="617" y="71" font-size="11" fill="var(--muted)" text-anchor="middle">/admin &middot; magic link</text>
+  <rect x="742" y="32" width="220" height="54" rx="5" fill="var(--surface)" stroke="var(--line)" stroke-width="1" stroke-dasharray="4 3"/><text x="852" y="54" font-size="12.5" fill="currentColor" text-anchor="middle" font-weight="600">Slack &middot; WhatsApp &middot; Telegram</text><text x="852" y="71" font-size="11" fill="var(--muted)" text-anchor="middle">LangBot &middot; on trigger</text>
+
+  <line x1="147" y1="88" x2="470" y2="114" stroke="var(--muted)" stroke-width="1.2" marker-end="url(#ar)"/><line x1="382" y1="88" x2="490" y2="114" stroke="var(--muted)" stroke-width="1.2" marker-end="url(#ar)"/><line x1="617" y1="88" x2="510" y2="114" stroke="var(--muted)" stroke-width="1.2" marker-end="url(#ar)"/><line x1="852" y1="88" x2="530" y2="114" stroke="var(--muted)" stroke-width="1.2" marker-end="url(#ar)"/>
+
+  <rect x="37" y="118" width="925" height="58" rx="5" fill="var(--teal-soft)" stroke="var(--owned)" stroke-width="2"/>
+  <text x="500" y="140" font-size="13" fill="var(--owned)" text-anchor="middle" font-weight="600">GATEWAY &mdash; ours, never delegated. This is the product.</text>
+  <text x="500" y="161" font-size="11.5" fill="var(--muted)" text-anchor="middle">who is asking &middot; what may they see &middot; rate limit + daily cap &middot; injection guard &middot; answer cache</text>
+
+  <line x1="500" y1="176" x2="500" y2="194" stroke="var(--muted)" stroke-width="1.2" marker-end="url(#ar)"/>
+
+  <rect x="200" y="198" width="600" height="48" rx="5" fill="var(--surface)" stroke="var(--line)" stroke-width="1"/>
+  <text x="500" y="218" font-size="12.5" fill="currentColor" text-anchor="middle" font-weight="600">ROUTER</text>
+  <text x="500" y="236" font-size="11" fill="var(--muted)" text-anchor="middle">channel binding &rarr; rules &rarr; cheap classifier. Never a full model call.</text>
+
+  <line x1="400" y1="246" x2="265" y2="276" stroke="var(--muted)" stroke-width="1.2" marker-end="url(#ar)"/><line x1="600" y1="246" x2="735" y2="276" stroke="var(--muted)" stroke-width="1.2" marker-end="url(#ar)"/>
+
+  <rect x="37" y="280" width="455" height="86" rx="5" fill="var(--surface)" stroke="var(--owned)" stroke-width="2"/>
+  <text x="265" y="302" font-size="12.5" fill="var(--owned)" text-anchor="middle" font-weight="600">QUESTION LANE &nbsp;~95%</text>
+  <text x="265" y="322" font-size="12" fill="currentColor" text-anchor="middle">Reasoner &mdash; Vercel AI SDK, a LIBRARY</text>
+  <text x="265" y="340" font-size="11" fill="var(--muted)" text-anchor="middle">in our own process &middot; streaming &middot; cache</text>
+  <text x="265" y="357" font-size="11" fill="var(--muted)" text-anchor="middle" font-family="JetBrains Mono, monospace">target 2&ndash;3s</text>
+
+  <rect x="507" y="280" width="455" height="86" rx="5" fill="var(--surface)" stroke="var(--line)" stroke-width="1" stroke-dasharray="4 3"/>
+  <text x="735" y="302" font-size="12.5" fill="currentColor" text-anchor="middle" font-weight="600">TASK LANE &nbsp;~5%</text>
+  <text x="735" y="322" font-size="12" fill="currentColor" text-anchor="middle">Dify &mdash; orchestrator, a SERVICE</text>
+  <text x="735" y="340" font-size="11" fill="var(--muted)" text-anchor="middle">multi-step, multi-agent &middot; async &middot; Phase G</text>
+  <text x="735" y="357" font-size="11" fill="var(--muted)" text-anchor="middle" font-family="JetBrains Mono, monospace">minutes are fine</text>
+
+  <line x1="265" y1="366" x2="400" y2="392" stroke="var(--muted)" stroke-width="1.2" marker-end="url(#ar)"/><line x1="735" y1="366" x2="600" y2="392" stroke="var(--muted)" stroke-width="1.2" marker-end="url(#ar)"/>
+
+  <text x="37" y="386" font-size="10" fill="var(--muted)" text-anchor="start" font-family="JetBrains Mono, monospace" letter-spacing="1.4">DEPARTMENT BRAINS</text>
+  <rect x="37" y="396" width="220" height="104" rx="5" fill="var(--teal-soft)" stroke="var(--owned)" stroke-width="2"/><text x="147" y="419" font-size="12.5" fill="var(--owned)" text-anchor="middle" font-weight="600">MAINTENANCE</text><text x="147" y="440" font-size="12" fill="currentColor" text-anchor="middle">MIRA</text><text x="147" y="458" font-size="10.5" fill="var(--muted)" text-anchor="middle" font-family="JetBrains Mono, monospace">LIVE</text><text x="147" y="480" font-size="10.5" fill="var(--muted)" text-anchor="middle">prompt &middot; tools &middot; caps</text><text x="147" y="493" font-size="10.5" fill="var(--muted)" text-anchor="middle">model tier &middot; threshold</text>
+  <rect x="272" y="396" width="220" height="104" rx="5" fill="var(--surface)" stroke="var(--line)" stroke-width="1" stroke-dasharray="4 3"/><text x="382" y="419" font-size="12.5" fill="currentColor" text-anchor="middle" font-weight="600">SALES</text><text x="382" y="440" font-size="12" fill="currentColor" text-anchor="middle">agent</text><text x="382" y="458" font-size="10.5" fill="var(--muted)" text-anchor="middle" font-family="JetBrains Mono, monospace">next</text><text x="382" y="480" font-size="10.5" fill="var(--muted)" text-anchor="middle">prompt &middot; tools &middot; caps</text><text x="382" y="493" font-size="10.5" fill="var(--muted)" text-anchor="middle">model tier &middot; threshold</text>
+  <rect x="507" y="396" width="220" height="104" rx="5" fill="var(--surface)" stroke="var(--line)" stroke-width="1" stroke-dasharray="4 3"/><text x="617" y="419" font-size="12.5" fill="currentColor" text-anchor="middle" font-weight="600">WEB</text><text x="617" y="440" font-size="12" fill="currentColor" text-anchor="middle">agent</text><text x="617" y="458" font-size="10.5" fill="var(--muted)" text-anchor="middle" font-family="JetBrains Mono, monospace">later</text><text x="617" y="480" font-size="10.5" fill="var(--muted)" text-anchor="middle">prompt &middot; tools &middot; caps</text><text x="617" y="493" font-size="10.5" fill="var(--muted)" text-anchor="middle">model tier &middot; threshold</text>
+  <rect x="742" y="396" width="220" height="104" rx="5" fill="var(--surface)" stroke="var(--line)" stroke-width="1" stroke-dasharray="4 3"/><text x="852" y="419" font-size="12.5" fill="currentColor" text-anchor="middle" font-weight="600">MARKETING</text><text x="852" y="440" font-size="12" fill="currentColor" text-anchor="middle">agent</text><text x="852" y="458" font-size="10.5" fill="var(--muted)" text-anchor="middle" font-family="JetBrains Mono, monospace">later</text><text x="852" y="480" font-size="10.5" fill="var(--muted)" text-anchor="middle">prompt &middot; tools &middot; caps</text><text x="852" y="493" font-size="10.5" fill="var(--muted)" text-anchor="middle">model tier &middot; threshold</text>
+
+  <line x1="500" y1="500" x2="500" y2="526" stroke="var(--muted)" stroke-width="1.2" marker-end="url(#ar)"/>
+
+  <rect x="37" y="530" width="925" height="50" rx="5" fill="var(--surface)" stroke="var(--line)" stroke-width="1"/>
+  <text x="500" y="550" font-size="12.5" fill="currentColor" text-anchor="middle" font-weight="600">TOOLS &mdash; nine today, exposed as an MCP server on trigger</text>
+  <text x="500" y="568" font-size="11" fill="var(--muted)" text-anchor="middle" font-family="JetBrains Mono, monospace">search_clients &middot; client_360 &middot; knowledge_search &middot; expiring_services &middot; &hellip;</text>
+
+  <line x1="500" y1="580" x2="500" y2="596" stroke="var(--muted)" stroke-width="1.2" marker-end="url(#ar)"/>
+
+  <rect x="37" y="600" width="925" height="40" rx="5" fill="var(--orange-soft)" stroke="var(--orange)" stroke-width="2"/>
+  <text x="500" y="625" font-size="12" fill="var(--orange)" text-anchor="middle" font-weight="600">REDACTION &mdash; stripDeep removes money fields at any depth, by capability. Nothing reaches an answer around it.</text>
+
+  <line x1="500" y1="640" x2="500" y2="658" stroke="var(--muted)" stroke-width="1.2" marker-end="url(#ar)"/>
+
+  <rect x="37" y="662" width="925" height="84" rx="5" fill="var(--teal-soft)" stroke="var(--owned)" stroke-width="2.5"/>
+  <text x="500" y="686" font-size="14" fill="var(--owned)" text-anchor="middle" font-weight="700">COMPANY BRAIN &mdash; Supabase Postgres, one shared foundation</text>
+  <text x="500" y="707" font-size="11.5" fill="currentColor" text-anchor="middle">clients &middot; websites &middot; contacts &middot; service_lines &middot; maintenance_plans &middot; tickets &middot; knowledge_documents</text>
+  <text x="500" y="727" font-size="11" fill="var(--muted)" text-anchor="middle">access model &middot; audit log &middot; policy &middot; episodes &middot; the accepted lock-in</text>
+
+  <line x1="500" y1="792" x2="500" y2="750" stroke="var(--muted)" stroke-width="1.4" marker-end="url(#ar)"/>
+  <text x="560" y="776" font-size="10.5" fill="var(--muted)" text-anchor="start">read-only, one direction &mdash; nothing is ever written back</text>
+
+  <rect x="38" y="796" width="178" height="32" rx="5" fill="var(--surface)" stroke="var(--line)" stroke-width="1"/><text x="127" y="816" font-size="11.5" fill="currentColor" text-anchor="middle">Laravel MySQL</text>
+  <rect x="224" y="796" width="178" height="32" rx="5" fill="var(--surface)" stroke="var(--line)" stroke-width="1"/><text x="313" y="816" font-size="11.5" fill="currentColor" text-anchor="middle">Lark Base</text>
+  <rect x="410" y="796" width="178" height="32" rx="5" fill="var(--surface)" stroke="var(--line)" stroke-width="1"/><text x="499" y="816" font-size="11.5" fill="currentColor" text-anchor="middle">Freshdesk</text>
+  <rect x="596" y="796" width="178" height="32" rx="5" fill="var(--surface)" stroke="var(--line)" stroke-width="1"/><text x="685" y="816" font-size="11.5" fill="currentColor" text-anchor="middle">Lark Wiki</text>
+  <rect x="782" y="796" width="178" height="32" rx="5" fill="var(--surface)" stroke="var(--line)" stroke-width="1" stroke-dasharray="4 3"/><text x="871" y="816" font-size="11.5" fill="currentColor" text-anchor="middle">Xero &middot; later</text>
+</svg>
+      <figcaption style="font-size:.85rem;color:var(--muted)">Every channel enters the same gateway, so access control is written once &mdash; <b>a channel is a door into an agent, never an agent itself</b>. The router picks <b>which agent</b> and <b>which lane</b>. The four department brains are four sets of knowledge, tools and rules over <b>one shared foundation</b>, and every tool result passes through redaction before it can reach an answer.</figcaption>
+    </figure>
+
+    <div class="callout col">
+      <span class="label">The four things this drawing is for</span>
+      <p><b>A channel is a door, not an agent.</b> The Lark app is a way to reach MIRA. The same MIRA answers in a group, in the console, and later in Slack. One agent, many doors &mdash; which is why adding WhatsApp is configuration and not a project.</p>
+      <p><b>Dify sits above the reasoner, not instead of it.</b> It orchestrates multi-step work in the task lane. The question lane keeps its own in-process reasoner, because a fast path, a cache check and streaming cannot be added to a loop running inside somebody else's service.</p>
+      <p><b>A Department Brain is not a second database.</b> It is a set of knowledge, tools, capabilities and rules over the <em>same</em> Company Brain. That is the entire reason a Sales Brain is weeks rather than a rebuild &mdash; clients, websites, contacts and the access model already exist and are shared.</p>
+      <p><b>The arrow from the sources points up, and only up.</b> Laravel, Lark and Freshdesk are read; nothing is ever written back to them.</p>
+    </div>
+
+    <div class="sec-head col" style="margin-top:1rem">
+      <h3>One question, end to end</h3>
+    </div>
+    <div class="pipe">
+      <div class="pipe-step"><b>1 &middot; Channel</b><span>Someone @-mentions MIRA in a Lark group. The webhook claims the event before replying, so a retry cannot answer twice.</span></div>
+      <div class="pipe-step"><b>2 &middot; Gateway</b><span>Who is asking, resolved from the per-app <code>open_id</code>. What may they see, from role capabilities plus grants minus denies. Under the rate limit and daily cap &mdash; <em>checked before the model, because the point is not to spend the money</em>.</span></div>
+      <div class="pipe-step"><b>3 &middot; Router</b><span>Binds the channel to MIRA, then classifies the question cheaply. Simple goes to the fast tier; standard stays on the strong model, because blending records about one client is where a weak model fails.</span></div>
+      <div class="pipe-step"><b>4 &middot; Reasoner</b><span>Runs the tool loop in our own process. 220 of 232 real conversations need only one or two rounds.</span></div>
+      <div class="pipe-step"><b>5 &middot; Tools</b><span>Reads the Company Brain. Median 1.3s across all tools &mdash; the database is 6.6% of the wait.</span></div>
+      <div class="pipe-step gate"><b>6 &middot; Redaction</b><span>Money fields stripped at any depth for anyone without the capability. This walks the result rather than naming keys, because a key list goes stale the moment the response shape grows.</span></div>
+      <div class="pipe-step"><b>7 &middot; Answer</b><span>Written back to the channel, and the whole path lands in <code>tool_calls</code> &mdash; which tool, what arguments, how many rows, how long.</span></div>
+    </div>
+
+    <div class="sec-head col" style="margin-top:1rem">
+      <h3>The technology at each layer</h3>
+      <p>Owned means we wrote it and it is not going anywhere. Everything else names what it would be replaced with.</p>
+    </div>
+    <div class="scroll">
+      <table>
+        <thead><tr><th>Layer</th><th>Today</th><th>Would be replaced by</th><th>State</th></tr></thead>
+        <tbody>
+          <tr><td>Channels</td><td>Lark app (custom) &middot; Next.js console</td><td>LangBot for Slack, WhatsApp, Telegram</td><td>2 live</td></tr>
+          <tr><td><b>Gateway</b></td><td><b>owned</b> &mdash; <code>access.ts</code>, <code>stripDeep</code></td><td>&mdash; never delegated</td><td>live</td></tr>
+          <tr><td>Guardrail</td><td>&mdash;</td><td>LLM Guard &middot; NeMo &middot; Lakera</td><td>16.B.1</td></tr>
+          <tr><td>Router</td><td>rules + cheap classifier</td><td>LangGraph supervisor</td><td>partial</td></tr>
+          <tr><td>Reasoner</td><td>hand-written loop</td><td><b>Vercel AI SDK</b>, then LangGraph.js &middot; Mastra</td><td>16.A.3</td></tr>
+          <tr><td>Orchestrator</td><td>&mdash;</td><td><b>Dify</b>, then LangGraph &middot; CrewAI &middot; AutoGen</td><td>Phase G</td></tr>
+          <tr><td>Model gateway</td><td>direct to provider</td><td><b>LiteLLM</b> &middot; OpenRouter &middot; Portkey</td><td>16.D.1</td></tr>
+          <tr><td>Models</td><td>Kimi K2.6 / K3</td><td>Claude &middot; GPT &middot; DeepSeek &middot; local Llama</td><td>live</td></tr>
+          <tr><td>Tool protocol</td><td>in-process, 9 tools</td><td><b>MCP</b> server over the same nine</td><td>Phase G</td></tr>
+          <tr><td>Observability</td><td><b>owned</b> &mdash; <code>tool_calls</code></td><td>Langfuse as a <em>viewer</em> only</td><td>16.D.3</td></tr>
+          <tr><td>Retrieval</td><td>Postgres lexical + GIN</td><td>pgvector + HNSW, then Qdrant</td><td>Phase G</td></tr>
+          <tr><td>Document parsing</td><td>&mdash;</td><td>Docling &middot; Unstructured &middot; Marker</td><td>Phase G</td></tr>
+          <tr><td>Queue</td><td>&mdash;</td><td>Postgres table + worker, then pgmq &middot; Temporal</td><td>16.D.5</td></tr>
+          <tr><td>Sync</td><td><b>owned</b> &mdash; scripts on GitHub Actions</td><td>Temporal &middot; Airbyte. n8n retired</td><td>live &middot; 19 checks</td></tr>
+          <tr><td>Verification</td><td><b>owned</b> &mdash; TLS + reachability</td><td>uptime vendors</td><td>built &middot; 4 of 3,583</td></tr>
+          <tr><td>Database</td><td>Supabase Postgres</td><td>any Postgres &mdash; the accepted lock-in</td><td>live</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <section>
+    <div class="sec-head col">
+      <p class="eyebrow">02 &middot; Design point</p>
+      <h2>Built for where this is going</h2>
+      <p>Today's figures appear only where they are evidence about <em>behaviour</em> &mdash; the latency split, the repeat rate, the prompt size &mdash; because those ratios hold as volume grows. They are not an argument for building less.</p>
+    </div>
+    <div class="scroll">
+      <table>
+        <thead><tr><th>Dimension</th><th>Today, measured</th><th>Design point</th></tr></thead>
+        <tbody>
+          <tr><td>Departments</td><td class="num">1 &mdash; Maintenance</td><td class="num">4 &mdash; + Sales, Web, Marketing</td></tr>
+          <tr><td>Agents</td><td class="num">1</td><td class="num">12+</td></tr>
+          <tr><td>Channels</td><td class="num">2 &mdash; Lark, web</td><td class="num">4+ &mdash; + Slack, WhatsApp, Telegram</td></tr>
+          <tr><td>Questions</td><td class="num">472 total &middot; ~67/day</td><td class="num">~2,500/day &middot; 75k/month</td></tr>
+          <tr><td>Structured data</td><td class="num">52 MB &middot; 30k tickets</td><td class="num">GB-scale &middot; hundreds of thousands of rows</td></tr>
+          <tr><td>Documents</td><td class="num">127 kB &middot; 16 docs</td><td class="num">thousands &mdash; proposals, contracts, transcripts</td></tr>
+          <tr><td>Spend</td><td class="num">$5.54 total</td><td class="num">$400&ndash;1,500/month</td></tr>
+        </tbody>
+      </table>
+    </div>
+
+    <div class="callout col">
+      <span class="label">The measurement that decided the shape &mdash; and it refuted the obvious fix</span>
+      <div class="signal">
+avg total        36.1s
+  tool time       2.4s   (6.6%)   the database is not the problem
+  model time     33.7s   (93%)
+per model call  11&ndash;16s            most questions make only 2&ndash;3 calls
+input per call  12,857 tokens, 48% cached
+repeat rate     472 questions, 141 distinct &mdash; 3.3x
+fast path       static:introduction answers in 1,069ms, no model call
+streaming       none anywhere in the provider layer
+      </div>
+      <p><b>Round count is already low &mdash; 220 of 232 conversations use one or two tool rounds.</b> So &ldquo;shorten the loop&rdquo; is the wrong fix, and it is the fix everyone reaches for first. Each individual call is slow, split between processing a 12,857-token prompt and generating around 500 tokens.</p>
+      <div class="signal">
+site verification        <b>4 of 3,583</b> websites      built, scheduled, 0.2% covered
+service lines priced   700 of 2,920  (24%)        renewal revenue 76% invisible
+contract values        261 of 4,544  (6%)         profitability unanswerable
+hours logged           977 of 3,220  (30%)        credit answers rest on absent data
+machine tickets      4,493 of 30,216 (14.9%)      uptime alerts filed as client tickets
+contactable clients    398 of 400    (99.5%)      NOT a problem
+      </div>
+      <p><b>Coverage of the inputs, added 21 Aug 2026 &mdash; and it binds before latency does.</b> A faster, safer, self-learning system built on 24% price coverage is a faster, safer, self-learning way to be confidently wrong. ROADMAP 16.0.6&ndash;16.0.8 and 16.A.9&ndash;16.A.10.</p>
+      <p>Three consequences follow directly, and each is a decision elsewhere on this page. Cutting rounds buys almost nothing, so the work goes into <b>per-call cost and streaming</b>. A 3.3x repeat rate means a <b>cache</b> is worth real time. And a fast path already answers one question shape in 1,069ms with no model call at all &mdash; proof the mechanism works, on a sample size of one shape.</p>
+    </div>
+  </section>
+
+  <section>
+    <div class="sec-head col">
+      <p class="eyebrow">03 &middot; The stack</p>
+      <h2>Two lanes, and one layer that is ours</h2>
+      <p>Not every request is the same kind of thing. A question wants an answer now; a task wants work done and can take minutes. Designing one path for both makes the fast thing pay for the slow thing&rsquo;s machinery &mdash; which is where nearly every risk in section 04 came from.</p>
+    </div>
+
+    <div class="stack">
+      <div class="layer">
+        <span class="name">Channels</span>
+        <span class="body">Lark <em>(custom adapter)</em> &middot; Slack &middot; WhatsApp &middot; Telegram <em>(LangBot)</em> &middot; Web &middot; API</span>
+      </div>
+      <div class="flowmark">&#9660;</div>
+      <div class="layer owned">
+        <span class="name">Gateway<span class="tag">OWNED</span></span>
+        <span class="body">identity &rarr; capability &rarr; injection guard &rarr; cache &rarr; fast path<br><em>The security model. Never delegated.</em></span>
+      </div>
+      <div class="flowmark">&#9660;</div>
+      <div class="layer owned">
+        <span class="name">Router<span class="tag">OWNED</span></span>
+        <span class="body">channel binding &rarr; rules &rarr; cheap classifier <em>(last resort)</em><br><em>Deterministic. Never a full model call just to pick a lane.</em></span>
+      </div>
+      <div class="flowmark">&#9660; &nbsp; splits into two lanes</div>
+      <div class="lanes">
+        <div class="lane lane-q">
+          <span class="lane-tag">Question lane &middot; ~95%</span>
+          <h3>The counter</h3>
+          <p><em>&ldquo;When does this client&rsquo;s hosting expire?&rdquo;</em></p>
+          <p><b>Reasoner: AI SDK loop, in-process</b><br>streaming &middot; tools filtered by capability &middot; abort-signal deadline</p>
+          <p class="lane-target">Target: first token in 2&ndash;3s</p>
+        </div>
+        <div class="lane lane-t">
+          <span class="lane-tag">Task lane &middot; ~5%</span>
+          <h3>The workshop</h3>
+          <p><em>&ldquo;Audit every Q4 renewal and draft outreach.&rdquo;</em></p>
+          <p><b>Dify (or LangGraph)</b><br>multi-agent handoff &middot; async, queued &middot; completion ping</p>
+          <p class="lane-target">Minutes are acceptable</p>
+        </div>
+      </div>
+      <div class="flowmark">&#9660; &nbsp; both lanes reach data the same way</div>
+      <div class="layer owned">
+        <span class="name">Brain API<span class="tag">OWNED</span></span>
+        <span class="body">token &rarr; identity &rarr; run tool &rarr; <b>REDACT</b> &rarr; return<br><em>The only path to data. Nine tools over Postgres, served as an <b>MCP server</b> so any orchestrator consumes them under the same redaction.</em></span>
+      </div>
+      <div class="flowmark">&#9660;</div>
+      <div class="layer">
+        <span class="name">Model</span>
+        <span class="body">LiteLLM &mdash; routing &middot; failover &middot; cache &middot; per-department budgets &middot; 100+ providers</span>
+      </div>
+      <div class="flowmark">&#9660;</div>
+      <div class="layer">
+        <span class="name">Data</span>
+        <span class="body">Postgres &mdash; structured business data + pgvector, scoped per department</span>
+      </div>
+      <div class="flowmark">&nbsp;</div>
+      <div class="layer">
+        <span class="name">Cross-cutting</span>
+        <span class="body">Langfuse <em>(traces)</em> &middot; golden corpus <em>(the gate)</em> &middot; audit log</span>
+      </div>
+    </div>
+
+    <div class="callout col">
+      <span class="label">The reasoner &mdash; library, not service</span>
+      <p><b>The reasoner is the loop:</b> decide which tool &rarr; call it &rarr; look at the result &rarr; decide again &rarr; answer. Today that is <code>reasoner.ts</code>, hand-written, six rounds maximum. <b>Decision: adopt the AI SDK</b> (Apache-2.0) as the library that runs it.</p>
+      <p>The distinction that decides it: a reasoner <em>as a service</em> &mdash; Dify&rsquo;s agent node &mdash; runs the loop in someone else&rsquo;s process, so a fast path, a cache check or streaming cannot be added to it. A reasoner <em>as a library</em> runs in ours. We keep every lever and stop hand-writing the mechanics. Streaming, the single biggest gap, is the SDK&rsquo;s core competency.</p>
+      <p>Despite the name it is <b>not a hosting dependency</b> &mdash; a plain npm package that runs anywhere JavaScript does. The only Vercel-specific code is <code>waitUntil</code>, at three call sites in one file.</p>
+    </div>
+  </section>
+
+  <section>
+    <div class="sec-head col">
+      <p class="eyebrow">04 &middot; Tools and exits</p>
+      <h2>Every component, and what it costs to leave it</h2>
+      <p>&ldquo;Future-proof&rdquo; is not picking tools that never age. It is knowing the replacement cost of each piece <em>before</em> you need to pay it. The useful thing here is the spread, not any single row.</p>
+    </div>
+    <div class="scroll">
+      <table>
+        <thead><tr><th>Layer</th><th>Using</th><th>Replace with</th><th>Cost</th><th>What makes it that cost</th></tr></thead>
+        <tbody>
+          <tr><td><b>Gateway</b> &mdash; identity, redaction</td><td><b>Owned code</b></td><td>&mdash;</td><td><span class="cost c-moat">the moat</span></td><td>Never delegated. This is the product.</td></tr>
+          <tr><td>Model</td><td>Kimi K2.6 / K3</td><td>Claude &middot; GPT &middot; DeepSeek &middot; Llama</td><td><span class="cost c-hours">hours</span></td><td>Provider interface exists; golden corpus gates the swap</td></tr>
+          <tr><td>Model gateway</td><td>LiteLLM</td><td>OpenRouter &middot; Portkey &middot; direct</td><td><span class="cost c-hours">hours</span></td><td>OpenAI-compatible in both directions</td></tr>
+          <tr><td>Guardrail</td><td>LLM Guard</td><td>NeMo &middot; Rebuff &middot; Lakera</td><td><span class="cost c-hours">hours</span></td><td>Stateless filter at one call site</td></tr>
+          <tr><td>Answer cache</td><td>LiteLLM cache</td><td>GPTCache &middot; Postgres</td><td><span class="cost c-hours">hours</span></td><td>Derived data; a cold cache is the only cost</td></tr>
+          <tr><td>Vector index</td><td>pgvector + HNSW</td><td>Qdrant &middot; Weaviate &middot; Milvus</td><td><span class="cost c-hours">hours</span></td><td><b>Only if</b> rebuildable from source in one command</td></tr>
+          <tr><td>Document parsing</td><td>Docling</td><td>Unstructured &middot; LlamaParse &middot; Marker</td><td><span class="cost c-hours">hours</span></td><td>Re-parse and re-index; source files unchanged</td></tr>
+          <tr><td>Prompt store</td><td>Postgres (owned)</td><td>&mdash;</td><td><span class="cost c-hours">hours</span></td><td>Already yours; Dify and Langfuse only read it</td></tr>
+          <tr><td>Tool protocol</td><td><b>MCP</b></td><td>bespoke OpenAPI &middot; direct calls</td><td><span class="cost c-days">days</span></td><td>A standard surface over tools that already exist</td></tr>
+          <tr><td><b>Reasoner</b></td><td><b>AI SDK</b></td><td>LangGraph.js &middot; Mastra &middot; own loop</td><td><span class="cost c-days">days</span></td><td>In-process library behind our own interface &mdash; not a hosting dependency</td></tr>
+          <tr><td>Observability</td><td>Langfuse</td><td>Phoenix &middot; Helicone &middot; LangSmith</td><td><span class="cost c-days">days</span></td><td><code>tool_calls</code> stays system of record; vendor is a viewer</td></tr>
+          <tr><td>Channel adapter</td><td>Custom Lark + LangBot</td><td>Botpress &middot; custom</td><td><span class="cost c-days">days</span></td><td>Per-channel identity table absorbs the open_id churn</td></tr>
+          <tr><td>Supervisor / router</td><td>Deterministic + cheap classifier</td><td>LangGraph supervisor</td><td><span class="cost c-days">days</span></td><td>Routing rules are data, not code</td></tr>
+          <tr><td>Eval harness</td><td>Golden corpus (owned)</td><td>Promptfoo &middot; DeepEval &middot; Ragas</td><td><span class="cost c-days">days</span></td><td>Corpus is yours; only the runner changes</td></tr>
+          <tr><td>Async queue</td><td>Postgres table + worker</td><td>pgmq &middot; BullMQ &middot; Temporal &middot; SQS</td><td><span class="cost c-days">days</span></td><td>Jobs are rows; the consumer is small</td></tr>
+          <tr><td>Sync / ingestion</td><td>Scripts + GitHub Actions</td><td>n8n &middot; Temporal &middot; Airbyte</td><td><span class="cost c-days">days</span></td><td>The 19 integrity checks are the contract, not the runner</td></tr>
+          <tr><td>App hosting</td><td>Vercel</td><td>Fly &middot; Railway &middot; Render &middot; Docker</td><td><span class="cost c-days">days</span></td><td>Standard Next.js; no Vercel-only primitives except <code>waitUntil</code></td></tr>
+          <tr><td><b>Task orchestrator</b></td><td><b>Dify</b> &mdash; task lane only</td><td>LangGraph &middot; CrewAI &middot; AutoGen</td><td><span class="cost c-weeks">weeks</span></td><td>Only if the YAML DSL is committed to git. Canvas-only is <b>months</b>. Deferred until a department has a real workflow.</td></tr>
+          <tr><td>Auth</td><td>Supabase Auth</td><td>Clerk &middot; Auth0 &middot; Keycloak</td><td><span class="cost c-weeks">weeks</span></td><td>Live sessions and identities must migrate</td></tr>
+          <tr><td><b>Database</b></td><td>Supabase Postgres</td><td>Any Postgres &middot; RDS &middot; Neon</td><td><span class="cost c-months">months</span></td><td>The one genuine lock-in &mdash; accepted deliberately</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p class="col"><b>The rule that keeps those numbers low:</b> vendors are executors, never systems of record. Prompts in Postgres. Flows in git. Traces in <code>tool_calls</code> with a copy shipped out. The moment data lives <em>only</em> inside a vendor, a build problem has been traded for a migration &mdash; and migrations are worse.</p>
+    <div class="callout col">
+      <span class="label">One layer this table did not have</span>
+      <p><b>Verification</b> &mdash; owned code, <b>built and idle at 4 of 3,583</b>, replaceable in <b>hours</b>. It is what makes rank 1 of the truth hierarchy reachable, and twenty layers were listed without it. <code>check-live-vs-records.mjs</code> already does the work; ROADMAP 16.0.6 derives the watchlist it has been waiting on.</p>
+    </div>
+
+    <div class="callout col">
+      <span class="label">Where each of these lands, and what it costs</span>
+      <p>This table says what a layer would cost to <em>replace</em>. It does not say when each arrives, and read as a build list it looks like twenty things to construct &mdash; <b>eight of them already exist</b>.</p>
+      <p><b>ROADMAP &sect;16 now maps all twenty</b> to the item that introduces or hardens them, with build effort per phase and the three things you have to supply. After the 21 Aug review and Rupash's learning requirement: <b>61&ndash;74 working days</b> for Phases 0 through F. It went 70&ndash;79 &rarr; 54&ndash;64 &rarr; 61&ndash;74 &mdash; the last move adds six learning items that capture <em>work</em>, while nine that cluster <em>ratings</em> stay gated.</p>
+    </div>
+  </section>
+
+  <section>
+    <div class="sec-head col">
+      <p class="eyebrow">05 &middot; Known costs</p>
+      <h2>What it costs &mdash; and what two lanes already removed</h2>
+      <p>Every decision has a downside. Splitting the lanes eliminated three of these outright and confined the rest to the lane where slow and expensive are already expected.</p>
+    </div>
+    <div class="risks">
+
+      <article class="risk">
+        <span class="sev sev-high">Task lane</span>
+        <h3>Multi-agent multiplies cost and latency</h3>
+        <p>A four-agent workflow is eight to twelve model calls, not one. At 11&ndash;16s and ~$0.02 each, one request becomes two minutes and $0.20.</p>
+        <p class="fix"><b>Contained:</b> task lane only, where minutes are expected. Hard max-hop cap, per-department LiteLLM budgets, cost measured <em>per workflow</em>.</p>
+      </article>
+
+      <article class="risk">
+        <span class="sev sev-high">Task lane</span>
+        <h3>Errors compound down a chain</h3>
+        <p>Each agent&rsquo;s output is the next one&rsquo;s input. Three steps at 90% accuracy is 73% end to end, and the failure is confident rather than loud.</p>
+        <p class="fix"><b>Contained:</b> a verifier step before any answer leaves, citations on every claim, and a golden corpus that tests <em>whole workflows</em>.</p>
+      </article>
+
+      <article class="risk">
+        <span class="sev sev-med">Task lane</span>
+        <h3>The token is a new attack surface</h3>
+        <p>Task-lane tool calls carry a scoped token so the Brain API can redact for the right person. Too broad, too long, or replayable and the guarantee is gone.</p>
+        <p class="fix"><b>Contained:</b> single-use, audience-bound, minutes-long TTL, and an adversarial suite that tries to reuse, widen and replay it.</p>
+      </article>
+
+      <article class="risk">
+        <span class="sev sev-low">Removed</span>
+        <h3>Dify as a hard dependency</h3>
+        <p>In a single-stack design, five containers you run sit in the path of every question.</p>
+        <p class="fix"><b>Removed by two lanes:</b> questions never touch Dify. If it is down you lose the workshop, not the counter.</p>
+      </article>
+
+      <article class="risk">
+        <span class="sev sev-low">Removed</span>
+        <h3>An extra hop on every tool call</h3>
+        <p>Gateway &rarr; orchestrator &rarr; API &rarr; Postgres, on the one metric that matters most.</p>
+        <p class="fix"><b>Removed by two lanes:</b> the question lane runs in-process. Cache and fast path sit above it, so common questions reach no orchestrator at all.</p>
+      </article>
+
+      <article class="risk">
+        <span class="sev sev-low">Removed</span>
+        <h3>Prompts drifting across two homes</h3>
+        <p>An orchestrator that carries its own prompts competes with the versioned ones in Postgres, which have an eval gate it does not.</p>
+        <p class="fix"><b>Removed:</b> prompts stay in Postgres. Dify and Langfuse read them; neither owns them.</p>
+      </article>
+
+      <article class="risk">
+        <span class="sev sev-med">Reduced</span>
+        <h3>Ops burden on one developer</h3>
+        <p>LiteLLM, Langfuse, LLM Guard, a worker &mdash; and Dify on top of that.</p>
+        <p class="fix"><b>Reduced:</b> Dify deferred until a department has a real workflow. Managed hosting where it exists. Every addition needs a named trigger.</p>
+      </article>
+
+      <article class="risk">
+        <span class="sev sev-med">Reduced</span>
+        <h3>Traces land in three places</h3>
+        <p>Dify&rsquo;s store, Langfuse, and <code>tool_calls</code>. Three copies, three retention questions.</p>
+        <p class="fix"><b>Reduced:</b> <code>tool_calls</code> stays authoritative, Langfuse aggregates, Dify&rsquo;s store inherits the same retention policy.</p>
+      </article>
+
+      <article class="risk">
+        <span class="sev sev-low">Task lane</span>
+        <h3>Flow-edit rights are workspace-wide</h3>
+        <p>Dify cannot scope who edits which department&rsquo;s flows. The API still redacts by asker, so blast radius is limited &mdash; but a bad edit reaches production.</p>
+        <p class="fix"><b>Contained:</b> editor access to admins only; the DSL in git makes every change reviewable and revertible.</p>
+      </article>
+
+    </div>
+  </section>
+
+
+  <section>
+    <div class="sec-head col">
+      <p class="eyebrow">06 &middot; Learning</p>
+      <h2>The loop already exists. A human is the middle of it.</h2>
+      <p>Every improvement this system has had followed the same four steps &mdash; and in each one, Rupash was steps two and three.</p>
+    </div>
+
+    <div class="scroll">
+      <table>
+        <thead><tr><th>Signal</th><th>Diagnosis</th><th>Fix</th><th>Regression guard</th></tr></thead>
+        <tbody>
+          <tr><td>Gave up on a client filed under a contact&rsquo;s name</td><td>five failed searches; the client was filed under a contact&rsquo;s name</td><td><code>search_clients</code> gained de-spaced domain and email-domain matching</td><td>eval cases</td></tr>
+          <tr><td>A name without a space found nothing; with a space it worked</td><td>de-spacing ran one direction only</td><td><code>searchable_name()</code> generated columns + pg_trgm</td><td>4 eval cases</td></tr>
+          <tr><td>Answered &ldquo;Yes&rdquo; when the truth was &ldquo;No&rdquo;</td><td>described a wide search window instead of the boundary asked</td><td>new rule in <code>SYSTEM_PROMPT</code></td><td>corpus case</td></tr>
+        </tbody>
+      </table>
+    </div>
+
+    <p class="col"><b>Automate observation, clustering and candidate generation. Keep promotion gated.</b> A system that rewrites its own knowledge unsupervised &mdash; when that knowledge concerns client contracts and money &mdash; will drift, and nobody will be able to say why it believes what it believes.</p>
+
+    <div class="callout col">
+      <span class="label">Explicit feedback is dead here &mdash; design for implicit</span>
+      <div class="signal">
+conversations             472
+  explicitly rated          <b>0</b>    (0%) &mdash; nobody has ever pressed a button
+  re-asked within 10 min   <b>14</b>          same person, different wording
+  searches returning zero   <b>8</b>
+      </div>
+      <p>A loop waiting on thumbs-up/down would learn <b>nothing</b>. The signals to capture instead need nobody to press anything: a <b>re-ask</b> within minutes (the strongest available evidence the first answer failed), a <b>dead end</b>, a <b>refusal</b>, an <b>abandoned</b> thread, or a human quietly doing the thing by hand afterwards.</p>
+    </div>
+
+    <div class="sec-head col" style="margin-top:1rem">
+      <h3>Four surfaces, one machinery</h3>
+    </div>
+    <div class="scroll">
+      <table>
+        <thead><tr><th>Surface</th><th>What improves</th><th>Fed by</th><th>Candidate produced</th></tr></thead>
+        <tbody>
+          <tr><td><b>Knowledge</b></td><td>what it <em>knows</em></td><td>resolved tickets, corrections, answers that worked</td><td>an entry: symptom &middot; root cause &middot; resolution</td></tr>
+          <tr><td><b>Retrieval</b></td><td>what it can <em>find</em></td><td>dead ends, re-asks</td><td>an alias, a match strategy, a synonym</td></tr>
+          <tr><td><b>Behaviour</b></td><td>how it <em>answers</em></td><td>re-asks, corrections, thumbs-down</td><td>a prompt rule</td></tr>
+          <tr><td><b>Routing</b></td><td>what it <em>costs</em></td><td>latency, tier outcomes, cost per shape</td><td>a fast-path rule or tier binding</td></tr>
+        </tbody>
+      </table>
+    </div>
+
+    <div class="pipe">
+      <div class="pipe-step"><b>Observe</b><span>implicit signals, continuously &mdash; no button to press</span></div>
+      <div class="pipe-step"><b>Cluster</b><span>group failures that share a cause &mdash; cheap model, offline</span></div>
+      <div class="pipe-step"><b>Propose</b><span>a candidate change, typed by surface</span></div>
+      <div class="pipe-step gate"><b>Gate</b><span>run the golden corpus. Does it fix the case <em>without regressing anything else</em>?</span></div>
+      <div class="pipe-step"><b>Promote</b><span>a human approves; the change ships with its eval case attached</span></div>
+    </div>
+
+    <p class="col"><b>The gate is the golden corpus</b> &mdash; which means the learning loop and the corpus are one investment, not two. Without it, &ldquo;the agent learns&rdquo; means &ldquo;the agent changes and nobody can tell whether it got worse.&rdquo;</p>
+
+    <div class="callout col">
+      <span class="label">The redaction trap, specific to this system</span>
+      <p>A knowledge entry synthesised from a money-bearing ticket could carry contract values into a document anyone can read &mdash; <b>bypassing field-level redaction entirely</b>, because knowledge is retrieved as text rather than as a redactable record. Synthesis must redact before it writes, and every entry needs an audience scope.</p>
+      <p>Two more things not to do: <b>no fine-tuning</b> (it bakes learning into weights, locking the system to a model and contradicting every replacement cost above), and <b>no unbounded prompt growth</b> &mdash; the prompt is already 12,857 tokens paid on every call, so learnings belong in retrievable knowledge where only the relevant one loads.</p>
+    </div>
+
+    <p class="col"><b>On the ticket case specifically:</b> 30,107 resolved tickets against 16 knowledge documents is the opportunity. One prerequisite is easy to miss &mdash; tickets carry no body or resolution text, only <code>subject</code> and <code>category</code>, so synthesis fetches the conversation from Freshdesk for the few tickets selected rather than bulk-storing 30,000 bodies. <code>ticket_similarities</code> already exists for the retrieval half, with zero rows.</p>
+  </section>
+
+
+  <section>
+    <div class="sec-head col">
+      <p class="eyebrow">07 &middot; Governance</p>
+      <h2>What the system is allowed to believe</h2>
+      <p>The layer the first two drafts under-specified: which source wins when they disagree, what counts as a fact, and what learning is never allowed to override.</p>
+    </div>
+
+    <div class="callout col">
+      <span class="label">Truth hierarchy &mdash; declared once, not decided per answer</span>
+      <div class="signal">
+1  primary system of record   Laravel     contracts, plans, hours
+                             LARK BASE   the RENEWAL &mdash; what we sell,
+                                         what the client said, price
+                             registrar   the technical date ONLY
+2  our synced database        Supabase, with synced_at
+3  approved document          an SOP in the knowledge base
+4  agent-generated knowledge  a synthesised ticket entry
+5  learned experience         "in 17 cases, this worked better"
+6  model inference            anything concluded unaided
+      </div>
+      <p><b>Corrected twice on 21 Aug, and the second reverses the first.</b> The morning version said <em>&ldquo;Lark Base for renewals&rdquo;</em>. I changed it to <em>registrar and certificate</em>, which was an overcorrection, and Rupash refused it: <em>&ldquo;I need you to rely on Lark Sheet for expiry date.&rdquo;</em> He is right, because <b>these are two different facts sharing one date field</b>.</p>
+      <div class="scroll">
+        <table>
+          <thead><tr><th></th><th>Knows</th><th>Cannot know</th></tr></thead>
+          <tbody>
+            <tr><td><b>Lark Base</b></td><td>what Verz sold, what the client replied, the price, the status, whether Verz manages this domain at all</td><td>whether the domain actually lapsed</td></tr>
+            <tr><td><b>Registrar / cert</b></td><td>the technical expiry date, today, as fact</td><td>anything commercial. It has never heard of Verz</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p>The Base is not a copy of the registrar. It is the <b>operational record of the renewal</b>, a different object that happens to carry a date. So both are rank 1 for different things, and <b>on the date itself they are equal rank</b> &mdash; which the next paragraph already governs: equal rank disagreeing goes to a human. My overcorrection turned a flag into a silent override, the one behaviour the rule exists to forbid.</p>
+      <p><b>So 16.0.6 raises a flag and never overwrites.</b> The Base stays what staff work from and what MIRA answers from; the nightly check adds one line on the 3,579 domains where nothing checks today.</p>
+      <p>Two source systems can genuinely disagree about the same number. With a declared order, the higher rank wins and the disagreement is still surfaced. Two sources of <b>equal</b> rank disagreeing is a real conflict and goes to a human. Without it, &ldquo;verify across sources&rdquo; degenerates into the model trusting whichever it saw last.</p>
+    </div>
+
+    <div class="scroll">
+      <table>
+        <thead><tr><th>Store</th><th>Trust</th><th>Example</th></tr></thead>
+        <tbody>
+          <tr><td><b>Fact</b></td><td>authoritative, sourced</td><td>domain expires 12 Oct 2026</td></tr>
+          <tr><td><b>Belief</b></td><td><em>agent inference</em></td><td>this client may be unhappy</td></tr>
+          <tr><td><b>Policy</b></td><td>binding</td><td>no refunds above $500 without approval</td></tr>
+          <tr><td><b>Experience</b></td><td>learned, probabilistic</td><td>unresolved tickets correlate with non-renewal</td></tr>
+          <tr><td><b>Memory</b></td><td>contextual</td><td>this client prefers email</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p class="col"><b>A belief must never be stored or retrieved as a fact.</b> That is the difference between a system that is wrong occasionally and one that compounds its own inferences into a private version of reality.</p>
+
+    <div class="pipe">
+      <div class="pipe-step"><b>Read</b><span>answer automatically</span></div>
+      <div class="pipe-step"><b>Recommend</b><span>agent proposes; a human decides</span></div>
+      <div class="pipe-step gate"><b>Act</b><span>approval required &mdash; and it must answer <em>&ldquo;what would happen if&rdquo;</em> before it can answer <em>&ldquo;do it&rdquo;</em></span></div>
+      <div class="pipe-step gate"><b>High risk</b><span>mandatory human approval, always</span></div>
+    </div>
+
+    <div class="callout col">
+      <span class="label">Policy is a table, not a document</span>
+      <p>Rules already live in three prose homes &mdash; the dev guide, the permissions doc, the system prompt &mdash; and an &ldquo;AI constitution&rdquo; document would make it four, which is the opposite of one source of truth. <b>No policies table exists today</b>, so risk tiers have nowhere to be enforced and &ldquo;policy outranks learning&rdquo; has nothing to point at.</p>
+      <p>Policy becomes a table the gateway reads and refuses against, shipped with its reader in the same commit. <b>A rule nothing enforces is a comment.</b> And the invariant on top of it: <b>learned strategy can never override policy</b> &mdash; a learning system that can rewrite its own constraints has none.</p>
+    </div>
+
+    <p class="col"><b>Two more, both half-built already.</b> <b>Citations</b> on factual claims &mdash; the tool trace already records how many rows each call returned, so the data exists; a wrong answer with citations is debuggable in minutes, without them it is a mystery. And <b>uncertainty escalation</b> &mdash; the escalation routes table holds 7 rows naming who handles what, while the confidence column is 0 of 472 populated. Both halves exist; nothing connects them.</p>
+  </section>
+
+  <section>
+    <div class="sec-head col">
+      <p class="eyebrow">08 &middot; Next</p>
+      <h2>What to improve, in order</h2>
+      <p>Ordered by risk rather than by the diagram. Speed comes first because 28 seconds is what stops people using it, and an unused system's architecture does not matter.</p>
+    </div>
+    <ol class="steps col">
+      <li><b>Golden corpus first</b>, from the 141 distinct real questions already carrying ratings. Nothing else is provable without it.</li>
+      <li><b>Swap the loop to the AI SDK and add streaming in the same change.</b> First token in 2&ndash;3s instead of 28s of silence. Rewriting the loop twice would be waste.</li>
+      <li><b>Injection guard at the gateway</b>, before the cache, so a poisoned question can never be cached.</li>
+      <li><b>Answer cache and fast-path router.</b> A 3.3&times; repeat rate means most questions never need a model at all.</li>
+      <li><b>Replayable traces on a sample.</b> <code>tool_calls</code> stores summaries, not payloads &mdash; correct for volume, but it means nothing can be replayed against a candidate today.</li>
+      <li><b>The token, tested adversarially</b>, before Dify touches production data.</li>
+      <li><b>Load test before departments land.</b> Concurrency has never been tested. Better to find the ceiling on a Tuesday than during a launch.</li>
+      <li><b>Expose the tools as MCP.</b> Any orchestrator &mdash; Dify, LangGraph, an IDE &mdash; then reaches them under the same redaction, with no per-consumer integration.</li>
+      <li><b>Signal capture starts now.</b> Re-asks, dead ends and refusals cost one table and a few writes. Every week they go uncaptured is a week of evidence lost.</li>
+      <li><b>A restore drill.</b> Backups run nightly and the procedure is documented, but it has never been executed. A backup never restored is a hypothesis.</li>
+    </ol>
+
+    <div class="scroll">
+      <table>
+        <thead><tr><th>Scale</th><th>What binds first</th><th>Answer</th></tr></thead>
+        <tbody>
+          <tr><td class="num">~670/day</td><td>Vercel&rsquo;s 120s ceiling for long jobs</td><td>async queue + always-on worker</td></tr>
+          <tr><td class="num">~2,500/day</td><td>model rate limits</td><td>fill the <code>strong</code> tier; second provider via LiteLLM</td></tr>
+          <tr><td class="num">~2,500/day</td><td>trace volume beyond human review</td><td>Langfuse sampling + alerting</td></tr>
+          <tr><td class="num">10k+/day</td><td>Supabase tier</td><td>upgrade; pooler already in use</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p class="col">The always-on worker earns its place twice: it is also the only way the Laravel sync can run unattended, because that MySQL host whitelists source IPs and GitHub runners get a fresh one every run.</p>
+
+    <div class="callout col">
+      <span class="label">Deliberately not built</span>
+      <p>A reasoners table before the interface exists. A generic channel plugin framework before a second channel kind is chosen. A fourth model tier. Vision, structured-output or streaming <em>capability columns</em> before a caller refuses a request because of them. Per-agent model binding before two agents genuinely need different models.</p>
+      <p><b>The discipline underneath all five:</b> a capability column ships in the same commit as the code that refuses a request because of it. Otherwise it is a column that describes an intention, and screens will believe it.</p>
+    </div>
+  </section>
+
+  <section>
+    <div class="sec-head col">
+      <p class="eyebrow">09 &middot; Open</p>
+      <h2>Three decisions still yours</h2>
+    </div>
+    <div class="scroll">
+      <table>
+        <thead><tr><th>Decision</th><th>Why it matters</th><th>What it changes</th></tr></thead>
+        <tbody>
+          <tr><td><b>Data residency</b></td><td>Does any client contract forbid external processing? Moonshot is a Chinese company; <code>api.moonshot.ai</code> is its international endpoint.</td><td>Decides between a regional API deployment, a hybrid local model for money-bearing responses, or fully local. Nothing else in this document moves.</td></tr>
+          <tr><td><b>The empty strong tier</b></td><td>Only <code>cheap</code> and <code>medium</code> rows exist in <code>models</code>. Every hard question silently downgrades and logs it as an incident.</td><td>A cost decision, not an engineering one. The same gap exists in both v1 and v2.</td></tr>
+          <tr><td><b>Who builds flows</b></td><td>If only one person ever opens the Dify canvas, five containers buy nothing that code would not.</td><td>Confirms or reverses the orchestrator choice. Deferrable until a department asks.</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <footer class="col">
+    Full reasoning and rejected options live in <code>docs/ARCHITECTURE_DECISION.md</code>; the trackable task list is <code>docs/ROADMAP.md</code> &sect;16, eight phases and 47 items, with &sect;15 absorbed as Phase 0.
+    Measurements taken 20 August 2026 against the live v2 database.
+  </footer>
+
+</div>

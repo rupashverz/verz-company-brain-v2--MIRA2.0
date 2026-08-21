@@ -31,7 +31,8 @@
     "verify": "npm run typecheck && npm run lint && npm run build",
     "check:watchlist": "node scripts/check-watchlist.mjs",
     "roadmap:build": "node scripts/build-roadmap-page.mjs",
-    "assistant:rename": "node scripts/set-assistant-name.mjs"
+    "assistant:rename": "node scripts/set-assistant-name.mjs",
+    "architecture:check": "node scripts/check-architecture-page.mjs"
   },
   "dependencies": {
     "@radix-ui/react-dialog": "^1.1.23",

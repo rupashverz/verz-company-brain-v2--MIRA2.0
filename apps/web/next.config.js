@@ -39,6 +39,7 @@ const nextConfig = {
   experimental: {
     outputFileTracingIncludes: {
       "/admin/roadmap": ["./content/**"],
+      "/admin/architecture": ["./content/**"],
     },
   },
 

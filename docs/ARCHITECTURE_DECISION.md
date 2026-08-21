@@ -583,6 +583,13 @@ is a week of evidence lost.
 
 ## 10. Build order
 
+> **Effort lives in `docs/ROADMAP.md` §16, not here**, because it changes as
+> items land and this document should not. As of 2026-08-21 it is **61-74
+> working days** for Phases 0 through F, having moved 70-79 -> 54-64 -> 61-74:
+> the independent review gated nine learning items, and Rupash's apprenticeship
+> requirement then added six that learn from work rather than from ratings.
+> Coherent stopping points at ~7 days, ~22 and ~31.
+
 **A — Speed.** Golden corpus first (so the change is provable), then swap the
 loop to the AI SDK **and add streaming in the same change**. Answer cache,
 fast-path router, pre-emptive first lookup, prompt restructured so the stable
