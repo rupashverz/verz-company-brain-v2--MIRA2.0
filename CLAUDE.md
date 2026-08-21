@@ -109,6 +109,55 @@ Three things about this arrangement that are easy to get wrong:
   as authoritative whether or not it still is. If the blueprint and the ADR
   disagree, the blueprint is the one that is wrong.
 
+**A TOOL NAMED ON THE BLUEPRINT IS READ AS A TOOL IN USE (2026-08-21).** The
+page carried TWO tables over the same layers: one headed **Using** and filled
+with the tool CHOSEN for each layer — LiteLLM, LLM Guard, the AI SDK, MCP,
+Docling, Dify — beside one correctly showing those same layers holding
+`direct to provider`, `—`, `hand-written loop`, `in-process`. **Seven rows
+contradicted on one page.** Rupash found it by reading them side by side.
+
+Two more copies nobody had compared said the same thing: the stack diagram in
+§04 drew nine things that do not exist as though they ran, and the **SVG at the
+top of the page** — the first thing anyone looks at — named LangBot, Langfuse
+and the AI SDK as current. The checker found that one; I had not looked at it.
+
+- **The fix was one table, not seven corrected cells.** Two places that can
+  disagree eventually do — the same reason there is one `readFixtureDates()`
+  for two callers and one filter inside `v_service_expiry`. The merged column
+  is `Today → next`, so the distinction that got lost is what the column is FOR.
+- **The ADR was fixed first**, because this file says it wins on any fact and
+  **12 of its 22 §7 rows** named a tool that is not running. Fixing only the
+  page leaves the authority wrong and the copy right.
+- **Mark, do not redraw.** Showing where each piece will sit is what those
+  pictures are for; what was missing was any way to tell the built half from
+  the intended half. `.soon` = dashed, carrying the roadmap item that builds it.
+- **A section declares its scope once.** Naming Dify in a risk table is not a
+  claim that Dify runs, so §06/§07/§09 carry `data-scope="target"` and say so
+  visibly — an explicit decision per section beats a judgement per word.
+
+**`npm run architecture:claims` now gates this in CI**, and it is the one half
+of `architecture:check` that does. The exclusion comment in `ci.yml` is still
+right about the other half: coverage compares a summary against a document it is
+ALLOWED to be shorter than, so a gate there would be loosened until it never
+fired. Whether a tool name carries the item that builds it is not a judgement.
+
+It guards **both directions**: a tool named as running that is not, and a tool
+adopted while the page still marks it pending. The second drifts more quietly —
+nobody reports a page for being too modest. The second assertion needed no new
+source of truth: ROADMAP.md already strikes a done id and `roadmap:check`
+already keeps that honest.
+
+**Two traps, both hit while building it.** The struck-id regex was unanchored
+at first, so it read `~~16.A.3~~` QUOTED INSIDE THE ROADMAP ENTRY DESCRIBING
+THIS CHECK as a completed task and failed on its own prose; it is now anchored
+to a list-item start, the same shape as `TASK_ID`. And `FACTS` in that script
+had a hole of the familiar kind — it flagged ONLY-IN-ADR and ONLY-ON-PAGE, so a
+figure in **neither** fell through both branches and printed `agree`. The
+retracted `4 of 3,583` was exactly that, reporting agreement about a number
+that no longer existed anywhere. **Absence on both sides is not agreement**, the
+same shape as the merge detector reading "0 candidates" as success after its own
+signal had been tidied away.
+
 **Effort figures live in the ROADMAP, never in the ADR** — they change as items
 land and the ADR should not. `architecture:check` caught that exact drift on
 its first run: the 61–74 day estimate was on the page and nowhere in the ADR.
