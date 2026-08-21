@@ -227,6 +227,39 @@ footer {
   .md { max-width: none; }
 }
 
+
+/* ---- progress, added 2026-08-21 ---- */
+.progress { margin-top: 22px; }
+.progress-head { display: flex; align-items: baseline; gap: 12px; flex-wrap: wrap; }
+.progress-pct {
+  font-family: Poppins, sans-serif; font-size: 40px; font-weight: 700;
+  line-height: 1; color: var(--brand); font-variant-numeric: tabular-nums;
+}
+.progress-say { font-size: 14px; color: var(--muted, #6B6663); }
+.progress-say b { color: var(--ink); font-weight: 600; }
+.bar {
+  margin-top: 10px; height: 12px; border-radius: 999px;
+  background: var(--line-soft); border: 1px solid var(--line); overflow: hidden;
+}
+.bar i { display: block; height: 100%; background: var(--brand); border-radius: 999px; }
+.progress-note { margin-top: 10px; font-size: 12.5px; line-height: 1.6; color: var(--muted, #6B6663); max-width: 70ch; }
+.progress-note b { color: var(--ink); font-weight: 600; }
+
+.bysec { margin-top: 18px; }
+.bysec summary {
+  cursor: pointer; font-size: 13px; font-weight: 600; color: var(--brand);
+  padding: 8px 0;
+}
+.bysec table { width: 100%; border-collapse: collapse; font-size: 13px; margin-top: 6px; }
+.bysec th, .bysec td { text-align: left; padding: 6px 8px; border-bottom: 1px solid var(--line-soft); }
+.bysec th { font-size: 11px; text-transform: uppercase; letter-spacing: .08em; color: var(--muted, #6B6663); }
+.bysec td.n, .bysec td.pcell { font-variant-numeric: tabular-nums; white-space: nowrap; }
+.minibar {
+  display: inline-block; width: 70px; height: 7px; border-radius: 999px;
+  background: var(--line-soft); overflow: hidden; vertical-align: middle; margin-right: 6px;
+}
+.minibar i { display: block; height: 100%; background: var(--teal); }
+
 </style>
 
 <div class="shell">
@@ -349,6 +382,7 @@ footer {
       <a class="t3" href="#where-each-architecture-layer-lands">Where each architecture layer lands</a>
       <a class="t3" href="#what-it-costs-to-build-if-you-say-go">What it costs to build, if you say go</a>
       <a class="t3" href="#what-you-have-to-supply">What you have to supply</a>
+      <a class="t3" href="#how-this-roadmap-is-amended-a-standing-rule">How this roadmap is amended — a standing rule</a>
       <a class="t3" href="#phase-0-step-by-step">Phase 0, step by step</a>
       <a class="t3" href="#phase-0-15-39-s-live-defects-wiring-and-the-idle-capability-">Phase 0 — §15's live defects, wiring, and the idle capability (~7 days)</a>
       <a class="t3" href="#phase-a-speed-the-risk-that-matters">Phase A — speed (the risk that matters)</a>
@@ -371,12 +405,40 @@ footer {
         Status marks are the file's own: <b>✅</b> done, <b>🔨</b> in progress,
         <b>⬜</b> not started, <b>⛔</b> blocked.
       </p>
+      <div class="progress">
+        <div class="progress-head">
+          <span class="progress-pct">39%</span>
+          <span class="progress-say"><b>197</b> done of <b>508</b> tracked tasks &middot; <b>311</b> to go</span>
+        </div>
+        <div class="bar"><i style="width:39%"></i></div>
+        <p class="progress-note">
+          <b>13</b> gated (designed, waiting on a named trigger) and
+          <b>5</b> retired are counted but not divided by &mdash; cancelling work
+          must not be able to raise this number, and work that is complete for every
+          trigger that has fired must not read as unfinished.
+          <br>
+          <b>The denominator grows.</b> Every amendment adds sub-tasks here, so this bar
+          can move backwards, and that is correct: a percentage against a fixed plan
+          would only measure how well the plan was guessed.
+        </p>
+      </div>
+
       <div class="counts">
         <div class="count"><b>22</b><span>sections</span></div>
-        <div class="count"><b>126</b><span>headings</span></div>
+        <div class="count"><b>127</b><span>headings</span></div>
         <div class="count is-you"><b>21</b><span>waiting on you</span></div>
-        <div class="count"><b>3,550</b><span>lines in the source</span></div>
+        <div class="count"><b>13</b><span>gated on a trigger</span></div>
       </div>
+
+      <details class="bysec">
+        <summary>Progress by section</summary>
+        <table>
+          <thead><tr><th>Section</th><th>Done</th><th>Open</th><th></th></tr></thead>
+          <tbody>
+          <tr><td>1. Access & identity</td><td class="n">36</td><td class="n">4</td><td class="pcell"><span class="minibar"><i style="width:90%"></i></span> 90%</td></tr><tr><td>2. Admin Console</td><td class="n">65</td><td class="n">32</td><td class="pcell"><span class="minibar"><i style="width:67%"></i></span> 67%</td></tr><tr><td>2.9 Model benchmarking</td><td class="n">4</td><td class="n">1</td><td class="pcell"><span class="minibar"><i style="width:80%"></i></span> 80%</td></tr><tr><td>2.10 Admin console v2 — 🔨 *raised by Rupash 2026-08-17*</td><td class="n">20</td><td class="n">8</td><td class="pcell"><span class="minibar"><i style="width:71%"></i></span> 71%</td></tr><tr><td>2.11 Enterprise-grade sweep</td><td class="n">11</td><td class="n">10</td><td class="pcell"><span class="minibar"><i style="width:52%"></i></span> 52%</td></tr><tr><td>3. Infrastructure</td><td class="n">8</td><td class="n">16</td><td class="pcell"><span class="minibar"><i style="width:33%"></i></span> 33%</td></tr><tr><td>4. Data quality</td><td class="n">6</td><td class="n">2</td><td class="pcell"><span class="minibar"><i style="width:75%"></i></span> 75%</td></tr><tr><td>5. Knowledge — *Plan Phase 3, "ongoing"*</td><td class="n">2</td><td class="n">4</td><td class="pcell"><span class="minibar"><i style="width:33%"></i></span> 33%</td></tr><tr><td>6. MIRA's capability ladder — *Plan Phases 2, 6, 7, 8, 9, 10*</td><td class="n">26</td><td class="n">57</td><td class="pcell"><span class="minibar"><i style="width:31%"></i></span> 31%</td></tr><tr><td>7. Freshdesk AI assistant</td><td class="n">1</td><td class="n">6</td><td class="pcell"><span class="minibar"><i style="width:14%"></i></span> 14%</td></tr><tr><td>8. Commercial / Xero</td><td class="n">0</td><td class="n">6</td><td class="pcell"><span class="minibar"><i style="width:0%"></i></span> 0%</td></tr><tr><td>9. The other Brains</td><td class="n">4</td><td class="n">17</td><td class="pcell"><span class="minibar"><i style="width:19%"></i></span> 19%</td></tr><tr><td>10. Cost staging — *Plan §9*</td><td class="n">1</td><td class="n">5</td><td class="pcell"><span class="minibar"><i style="width:17%"></i></span> 17%</td></tr><tr><td>11. Adoption — *plan §10's third role*</td><td class="n">1</td><td class="n">4</td><td class="pcell"><span class="minibar"><i style="width:20%"></i></span> 20%</td></tr><tr><td>12. The role only Verz can fill — *Plan §10*</td><td class="n">0</td><td class="n">5</td><td class="pcell"><span class="minibar"><i style="width:0%"></i></span> 0%</td></tr><tr><td>13. Money redaction leaked through the byType buckets</td><td class="n">6</td><td class="n">2</td><td class="pcell"><span class="minibar"><i style="width:75%"></i></span> 75%</td></tr><tr><td>15. Platform architecture — Agent / Channel / Reasoner / Model separation</td><td class="n">3</td><td class="n">24</td><td class="pcell"><span class="minibar"><i style="width:11%"></i></span> 11%</td></tr><tr><td>16. The Company Brain platform — speed, learning, and the seams</td><td class="n">3</td><td class="n">108</td><td class="pcell"><span class="minibar"><i style="width:3%"></i></span> 3%</td></tr>
+          </tbody>
+        </table>
+      </details>
     </header>
 
     <article class="md">
@@ -894,8 +956,12 @@ access control would have read as configured and enforced nothing</p>
 </ul>
 <h3 id="1-7-later">1.7 Later — ⬜</h3>
 <ul>
-<li>1.7.1 ⬜ Client-facing identity (<code>requested_by_client_contact_id</code> exists and is
-always null) — needed before anything is exposed outside Verz</li>
+<li>1.7.1 ⬜ Client-facing identity — needed before anything is exposed outside
+Verz. <strong>Amended 2026-08-21:</strong> this used to say <em>&quot;<code>requested_by_client_contact_id</code>
+exists and is always null&quot;</em>, and <strong>migration 0086 dropped that column</strong> —
+0 of 473 rows, referenced by no code. The drop stands, because an always-null
+column is not groundwork, it is a promise. This item re-adds it, shaped for
+what it actually needs, <strong>in the same commit as the code that reads it</strong></li>
 <li>1.7.2 ⬜ Per-client data restrictions, if account managers should only see
 their own book</li>
 <li>1.7.3 ✅ <strong>Rate limit and spend ceiling</strong> (0044, <code>lib/brain/limits.ts</code>) — from
@@ -4588,6 +4654,24 @@ Vercel Pro, Supabase. Today the whole system has cost <strong>$5.54 in total</st
 this is a projection at 37x current volume, not a bill.</p>
 <p><strong>One thing you do NOT need</strong>, contrary to how the stack reads: a Kubernetes
 cluster, a Python rewrite, or a second database. See &quot;Not built, and why&quot;.</p>
+<h3 id="how-this-roadmap-is-amended-a-standing-rule">How this roadmap is amended — a standing rule</h3>
+<p>Rupash, 2026-08-21: <em>&quot;in future if anything comes up where we need to amend then
+we should follow the same approach of adding the sub-tasks, sub-sub tasks here.&quot;</em></p>
+<p><strong>Every change lands as tasks, never as a paragraph.</strong> A prose amendment is
+invisible to the progress bar, so the percentage silently stops describing the
+work. Four rules:</p>
+<ol>
+<li><strong>New work becomes numbered boxes</strong> at the depth it will be executed at —
+<code>16.B.9</code>, then <code>16.B.9.1</code>, then <code>16.B.9.1.1</code> if the step has parts.</li>
+<li><strong>Nothing is deleted.</strong> Superseded items are struck through and given a
+forwarding address; retired ones get ❌ and a reason. Deleting a task would
+raise the percentage, which must never be the cheapest way to show progress.</li>
+<li><strong>A decision that changes an item edits the item</strong>, in place, saying what it
+used to say. §1.7.1 and §16.0.6 both carry that shape.</li>
+<li><strong>Regenerate the page.</strong> <code>npm run roadmap:build</code>, and <code>npm run roadmap:check</code>
+fails CI if the served page has drifted from the source.</li>
+</ol>
+<hr>
 <h3 id="phase-0-step-by-step">Phase 0, step by step</h3>
 <p><strong>Decomposed 2026-08-21.</strong> Every box below is a thing that either happened or
 did not — no &quot;improve&quot;, no &quot;review&quot;. Where a step&#39;s whole job is to prove

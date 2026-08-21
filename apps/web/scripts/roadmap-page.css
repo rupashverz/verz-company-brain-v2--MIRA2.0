@@ -221,3 +221,36 @@ footer {
   .doc { padding-top: 26px; }
   .md { max-width: none; }
 }
+
+
+/* ---- progress, added 2026-08-21 ---- */
+.progress { margin-top: 22px; }
+.progress-head { display: flex; align-items: baseline; gap: 12px; flex-wrap: wrap; }
+.progress-pct {
+  font-family: Poppins, sans-serif; font-size: 40px; font-weight: 700;
+  line-height: 1; color: var(--brand); font-variant-numeric: tabular-nums;
+}
+.progress-say { font-size: 14px; color: var(--muted, #6B6663); }
+.progress-say b { color: var(--ink); font-weight: 600; }
+.bar {
+  margin-top: 10px; height: 12px; border-radius: 999px;
+  background: var(--line-soft); border: 1px solid var(--line); overflow: hidden;
+}
+.bar i { display: block; height: 100%; background: var(--brand); border-radius: 999px; }
+.progress-note { margin-top: 10px; font-size: 12.5px; line-height: 1.6; color: var(--muted, #6B6663); max-width: 70ch; }
+.progress-note b { color: var(--ink); font-weight: 600; }
+
+.bysec { margin-top: 18px; }
+.bysec summary {
+  cursor: pointer; font-size: 13px; font-weight: 600; color: var(--brand);
+  padding: 8px 0;
+}
+.bysec table { width: 100%; border-collapse: collapse; font-size: 13px; margin-top: 6px; }
+.bysec th, .bysec td { text-align: left; padding: 6px 8px; border-bottom: 1px solid var(--line-soft); }
+.bysec th { font-size: 11px; text-transform: uppercase; letter-spacing: .08em; color: var(--muted, #6B6663); }
+.bysec td.n, .bysec td.pcell { font-variant-numeric: tabular-nums; white-space: nowrap; }
+.minibar {
+  display: inline-block; width: 70px; height: 7px; border-radius: 999px;
+  background: var(--line-soft); overflow: hidden; vertical-align: middle; margin-right: 6px;
+}
+.minibar i { display: block; height: 100%; background: var(--teal); }

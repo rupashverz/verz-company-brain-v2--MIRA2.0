@@ -181,7 +181,14 @@ invites false precision and a reader will believe it.
 ## 3. What to DELETE — measured, not guessed
 
 Every column in thirteen tables was checked for population, then for whether
-any code references it. **Four are the `laravel_client_id` shape exactly:
+any code references it. **A third condition was added on 2026-08-21, after
+migration 0086 broke a live roadmap item:** the column must also not be named
+by an open item in `docs/ROADMAP.md`. §1.7.1 cited
+`requested_by_client_contact_id` as the groundwork for client-facing identity;
+it was 0% populated and referenced by no code, passed both tests, and was
+dropped — leaving the item citing something that no longer existed. **A column
+can be dead in the code and alive in the plan.** The drop itself still stands:
+an always-null column is a promise, not groundwork. **Four are the `laravel_client_id` shape exactly:
 nothing writes them, nothing reads them, and they have been there since the
 table was created.**
 

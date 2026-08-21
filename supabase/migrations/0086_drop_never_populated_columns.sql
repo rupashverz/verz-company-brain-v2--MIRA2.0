@@ -6,9 +6,18 @@
 -- used it — that emptiness is a finding about adoption, not dead schema.
 -- `service_lines.verified_at` is 0 of 6,219 and 16.0.6 fills it next week.
 --
--- The test that separates them is TWO conditions, both required:
---   1. zero non-null values, re-checked immediately before this ran, and
---   2. zero references anywhere under apps/ — no writer AND no reader.
+-- The test that separates them is THREE conditions, all required. The third
+-- was added AFTER this migration ran, because this migration is what found it:
+--   1. zero non-null values, re-checked immediately before this ran,
+--   2. zero references anywhere under apps/ — no writer AND no reader, and
+--   3. not named by an open item in docs/ROADMAP.md.
+--
+-- Condition 3 exists because of the fifth column below. ROADMAP §1.7.1 cited
+-- requested_by_client_contact_id as the groundwork for client-facing identity.
+-- It passed conditions 1 and 2 and was dropped, leaving that item pointing at
+-- nothing. The drop still stands — an always-null column is a promise, not
+-- groundwork — and §1.7.1 now says so, and re-adds the column with its reader.
+-- A COLUMN CAN BE DEAD IN THE CODE AND ALIVE IN THE PLAN.
 --
 -- These five are the `laravel_client_id` shape exactly. That column was named
 -- "the join key back to Laravel" in two documents, was 0% populated, was

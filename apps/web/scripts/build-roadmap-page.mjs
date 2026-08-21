@@ -94,6 +94,34 @@ const tocHtml = toc
 const openItems = [...md.matchAll(/^\| (R\d+) \|/gm)].map((m) => m[1]);
 const sections = toc.filter((t) => t.tag === "h2").length;
 
+/* PROGRESS. Only lines that are actually tasks — a bullet carrying a status
+   marker. Prose that mentions ✅ is not a task, and the table rows in the
+   requirements list are counted separately as "waiting on you". */
+const taskLines = md.split(/\r?\n/).filter((l) => /^\s*[-*] /.test(l));
+const mark = (m) => taskLines.filter((l) => l.includes(m)).length;
+const done = mark("✅");
+const open = mark("⬜");
+const gated = mark("⏸");
+const retired = mark("❌");
+/* Retired is excluded so that cancelling a task cannot raise the percentage,
+   and gated is excluded so a system complete for every fired trigger does not
+   read as unfinished. */
+const tracked = done + open;
+const pct = tracked ? Math.round((done / tracked) * 100) : 0;
+
+/* Per section, so the bar can be read as "where", not only "how much". */
+const perSection = [];
+{
+  let cur = null;
+  for (const line of md.split(/\r?\n/)) {
+    const h = line.match(/^## (.+)$/);
+    if (h) { cur = { title: h[1].replace(/[—–-]\s*[✅⬜⏸❌⛔].*$/, "").trim(), done: 0, open: 0 }; perSection.push(cur); continue; }
+    if (!cur || !/^\s*[-*] /.test(line)) continue;
+    if (line.includes("✅")) cur.done++;
+    else if (line.includes("⬜")) cur.open++;
+  }
+}
+
 const css = fs.readFileSync(path.resolve(here, "./roadmap-page.css"), "utf8");
 
 const html = `<title>Company Brain Roadmap</title>
@@ -121,12 +149,45 @@ ${tocHtml}
         Status marks are the file's own: <b>✅</b> done, <b>🔨</b> in progress,
         <b>⬜</b> not started, <b>⛔</b> blocked.
       </p>
+      <div class="progress">
+        <div class="progress-head">
+          <span class="progress-pct">${pct}%</span>
+          <span class="progress-say"><b>${done}</b> done of <b>${tracked}</b> tracked tasks &middot; <b>${open}</b> to go</span>
+        </div>
+        <div class="bar"><i style="width:${pct}%"></i></div>
+        <p class="progress-note">
+          <b>${gated}</b> gated (designed, waiting on a named trigger) and
+          <b>${retired}</b> retired are counted but not divided by &mdash; cancelling work
+          must not be able to raise this number, and work that is complete for every
+          trigger that has fired must not read as unfinished.
+          <br>
+          <b>The denominator grows.</b> Every amendment adds sub-tasks here, so this bar
+          can move backwards, and that is correct: a percentage against a fixed plan
+          would only measure how well the plan was guessed.
+        </p>
+      </div>
+
       <div class="counts">
         <div class="count"><b>${sections}</b><span>sections</span></div>
         <div class="count"><b>${toc.length}</b><span>headings</span></div>
         <div class="count is-you"><b>${openItems.length}</b><span>waiting on you</span></div>
-        <div class="count"><b>${sourceLines.toLocaleString("en-SG")}</b><span>lines in the source</span></div>
+        <div class="count"><b>${gated}</b><span>gated on a trigger</span></div>
       </div>
+
+      <details class="bysec">
+        <summary>Progress by section</summary>
+        <table>
+          <thead><tr><th>Section</th><th>Done</th><th>Open</th><th></th></tr></thead>
+          <tbody>
+          ${perSection.filter((s) => s.done + s.open > 0).map((s) => {
+            const t = s.done + s.open;
+            const p = Math.round((s.done / t) * 100);
+            return `<tr><td>${s.title}</td><td class="n">${s.done}</td><td class="n">${s.open}</td>` +
+                   `<td class="pcell"><span class="minibar"><i style="width:${p}%"></i></span> ${p}%</td></tr>`;
+          }).join("")}
+          </tbody>
+        </table>
+      </details>
     </header>
 
     <article class="md">
@@ -142,8 +203,8 @@ ${withIds}
 `;
 
 const summary =
-  `roadmap page: ${(html.length / 1024).toFixed(0)} KB · ${sections} sections · ` +
-  `${toc.length} headings · ${openItems.length} open items · from ${sourceLines} lines`;
+  `roadmap page: ${pct}% done (${done}/${tracked}) · ${gated} gated · ${retired} retired · ` +
+  `${sections} sections · ${openItems.length} waiting on you · from ${sourceLines} lines`;
 
 /**
  * `--check` renders without writing and fails if the committed page differs.

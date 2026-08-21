@@ -268,8 +268,12 @@ searching for a setting never found it.
   access control would have read as configured and enforced nothing
 
 ### 1.7 Later — ⬜
-- 1.7.1 ⬜ Client-facing identity (`requested_by_client_contact_id` exists and is
-  always null) — needed before anything is exposed outside Verz
+- 1.7.1 ⬜ Client-facing identity — needed before anything is exposed outside
+  Verz. **Amended 2026-08-21:** this used to say *"`requested_by_client_contact_id`
+  exists and is always null"*, and **migration 0086 dropped that column** —
+  0 of 473 rows, referenced by no code. The drop stands, because an always-null
+  column is not groundwork, it is a promise. This item re-adds it, shaped for
+  what it actually needs, **in the same commit as the code that reads it**
 - 1.7.2 ⬜ Per-client data restrictions, if account managers should only see
   their own book
 - 1.7.3 ✅ **Rate limit and spend ceiling** (0044, `lib/brain/limits.ts`) — from
@@ -3262,6 +3266,27 @@ this is a projection at 37x current volume, not a bill.
 
 **One thing you do NOT need**, contrary to how the stack reads: a Kubernetes
 cluster, a Python rewrite, or a second database. See "Not built, and why".
+
+### How this roadmap is amended — a standing rule
+
+Rupash, 2026-08-21: *"in future if anything comes up where we need to amend then
+we should follow the same approach of adding the sub-tasks, sub-sub tasks here."*
+
+**Every change lands as tasks, never as a paragraph.** A prose amendment is
+invisible to the progress bar, so the percentage silently stops describing the
+work. Four rules:
+
+1. **New work becomes numbered boxes** at the depth it will be executed at —
+   `16.B.9`, then `16.B.9.1`, then `16.B.9.1.1` if the step has parts.
+2. **Nothing is deleted.** Superseded items are struck through and given a
+   forwarding address; retired ones get ❌ and a reason. Deleting a task would
+   raise the percentage, which must never be the cheapest way to show progress.
+3. **A decision that changes an item edits the item**, in place, saying what it
+   used to say. §1.7.1 and §16.0.6 both carry that shape.
+4. **Regenerate the page.** `npm run roadmap:build`, and `npm run roadmap:check`
+   fails CI if the served page has drifted from the source.
+
+---
 
 ### Phase 0, step by step
 
