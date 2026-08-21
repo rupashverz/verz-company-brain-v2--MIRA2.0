@@ -595,12 +595,13 @@ fast path       static:introduction answers in 1,069ms, no model call
 streaming       none anywhere in the provider layer
       </div>
       <p><b>Round count is already low &mdash; 220 of 232 conversations use one or two tool rounds.</b> So &ldquo;shorten the loop&rdquo; is the wrong fix, and it is the fix everyone reaches for first. Each individual call is slow, split between processing a 12,857-token prompt and generating around 500 tokens.</p>
-      <div class="signal">
+      <p class="scope-note" style="margin-bottom:.5rem"><b>Measured against the live database, 2026-08-21.</b> The syncs run nightly, so the totals move &mdash; tickets and websites both grew while this page was being corrected. <b>Read the ratios, not the last digit</b>; the ratio is what any of these rows is claiming.</p>
+<div class="signal">
 site watchlist             <b>2 of 3,583</b> websites    DELIBERATE — depth over breadth
 service lines priced   700 of 2,920  (24%)        renewal revenue 76% invisible
 contract values        261 of 4,544  (6%)         profitability unanswerable
 hours logged           977 of 3,220  (30%)        credit answers rest on absent data
-machine tickets     12,229 of 30,240 (40.4%)      eleven automated shapes, 78 clients
+machine tickets     12,230 of 30,244 (40.4%)      eleven automated shapes, 78 clients
 contactable clients    398 of 400    (99.5%)      NOT a problem
       </div>
       <p><b>Coverage of the inputs, added 21 Aug 2026 &mdash; and it binds before latency does.</b> A faster, safer, self-learning system built on 24% price coverage is a faster, safer, self-learning way to be confidently wrong. ROADMAP 16.0.6&ndash;16.0.8 and 16.A.9&ndash;16.A.10.</p>
@@ -865,7 +866,7 @@ conversations             472
       <p>Two more things not to do: <b>no fine-tuning</b> (it bakes learning into weights, locking the system to a model and contradicting every replacement cost above), and <b>no unbounded prompt growth</b> &mdash; the prompt is already 12,857 tokens paid on every call, so learnings belong in retrievable knowledge where only the relevant one loads.</p>
     </div>
 
-    <p class="col"><b>On the ticket case specifically:</b> 30,107 resolved tickets against 16 knowledge documents is the opportunity. One prerequisite is easy to miss &mdash; tickets carry no body or resolution text, only <code>subject</code> and <code>category</code>, so synthesis fetches the conversation from Freshdesk for the few tickets selected rather than bulk-storing 30,000 bodies. <code>ticket_similarities</code> already exists for the retrieval half, with zero rows.</p>
+    <p class="col"><b>On the ticket case specifically:</b> <b>17,950 resolved tickets raised by a human</b>, against 16 knowledge documents. <b>Not 30,180</b> &mdash; that is every resolved ticket, and <b>12,230 of them (40.5%) are machine-generated</b>: uptime alerts, security digests, lockout notices. Learning from those teaches the shape of a monitoring email. <code>tickets.source_class</code> separates them (16.0.7), which is why that item precedes 16.E.6 rather than following it. One prerequisite is easy to miss &mdash; tickets carry no body or resolution text, only <code>subject</code> and <code>category</code>, so synthesis fetches the conversation from Freshdesk for the few tickets selected rather than bulk-storing 30,000 bodies. <code>ticket_similarities</code> already exists for the retrieval half, with zero rows.</p>
   </section>
 
 
@@ -931,7 +932,7 @@ conversations             472
       <p>Policy becomes a table the gateway reads and refuses against, shipped with its reader in the same commit. <b>A rule nothing enforces is a comment.</b> And the invariant on top of it: <b>learned strategy can never override policy</b> &mdash; a learning system that can rewrite its own constraints has none.</p>
     </div>
 
-    <p class="col"><b>Two more, both half-built already.</b> <b>Citations</b> on factual claims &mdash; the tool trace already records how many rows each call returned, so the data exists; a wrong answer with citations is debuggable in minutes, without them it is a mystery. And <b>uncertainty escalation</b> &mdash; the escalation routes table holds 7 rows naming who handles what, while the confidence column is 0 of 472 populated. Both halves exist; nothing connects them.</p>
+    <p class="col"><b>Two more, both half-built already.</b> <b>Citations</b> on factual claims &mdash; the tool trace already records how many rows each call returned, so the data exists; a wrong answer with citations is debuggable in minutes, without them it is a mystery. And <b>uncertainty escalation</b> &mdash; the escalation routes table holds 7 rows naming who handles what, while <b>there is no confidence signal at all</b> &mdash; <code>ai_conversations.confidence</code> was dropped by migration 0092 on 2026-08-21, after 473 rows and zero writers since 0003. One half exists; the other has to be <em>defined</em> before it can be built. &sect;16 owns saying what a confidence number would mean, on what scale, validated against what &mdash; <b>a confidence number with no definition is worse than no column</b>, because a reader will believe it.</p>
   </section>
 
   <section data-scope="target">

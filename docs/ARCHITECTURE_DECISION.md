@@ -63,7 +63,7 @@ site watchlist             2 of 3,583 websites    DELIBERATE — his 2026-08-18 
 service lines priced   700 of 2,920  (24%)        renewal revenue 76% invisible
 contract values        261 of 4,544  (6%)         per-client profitability unanswerable
 hours logged           977 of 3,220  (30%)        service-credit answers rest on absent data
-machine tickets     12,229 of 30,240 (40.4%)      ELEVEN automated shapes across 78 clients
+machine tickets     12,230 of 30,244 (40.4%)      ELEVEN automated shapes across 78 clients
 ticket AI summaries      2 of 30,216              the column exists and is empty
 contactable clients    398 of 400    (99.5%)      NOT a problem — measured expecting a gap
 ```
@@ -530,11 +530,18 @@ time* — is the **Knowledge** surface, and the scaffolding is already half-buil
 and unused:
 
 ```
-tickets              30,195   of which 30,107 resolved
+tickets              30,244   30,180 resolved, but only 17,950 RAISED BY A HUMAN
+                              the other 12,230 are uptime alerts and security digests;
+                              learning from those teaches the shape of a monitoring email
 ai_summary                2   the synthesis column, effectively empty
 ticket_similarities       0   table built for exactly this, never populated
 knowledge_documents      16   the entire corpus
 ```
+
+**The corpus is 17,950, not 30,180**, and the difference is the whole reason
+16.0.7 precedes 16.E.6 rather than following it. `tickets.source_class`
+separates them. Re-measured against the live database 2026-08-21; the syncs run
+nightly, so read the ratio rather than the last digit.
 
 **One prerequisite that is easy to miss:** tickets carry no body or resolution
 text — only `subject`, `category` and `ai_summary`. That was deliberate

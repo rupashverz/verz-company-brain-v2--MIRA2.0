@@ -62,6 +62,8 @@ const FACTS = [
   ["220 of 232", "conversations using 1-2 tool rounds"],
   ["472", "questions asked"],
   ["2 sites", "verification watchlist - curated, his 2026-08-18 call"],
+  ["17,950", "16.E.6 ticket corpus - HUMAN-raised only, re-measured 2026-08-21"],
+  ["12,230", "machine tickets excluded from that corpus"],
   ["2,500", "questions/day design point"],
   ["61", "revised build estimate low"],
   ["74", "revised build estimate high"],
