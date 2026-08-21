@@ -57,8 +57,13 @@ rewritten, because the reasoning in it is what makes it worth keeping.
     the cost is that you disbelieve your own correct work. It is now
     **`brain-v2` on :3001, listed FIRST**, and v1's entry is renamed
     `brain-v1-DO-NOT-USE`. Check the port before trusting what you see.
-- **All five cron schedules are commented out**, `workflow_dispatch` only.
-  Re-enable nothing without checking what the secrets point at.
+- **ALL FIVE CRON SCHEDULES ARE LIVE.** *(Corrected 2026-08-21 — this line
+  said they were "commented out, `workflow_dispatch` only", and every one of
+  them is active.)* Backup, digest, live-site checks, Freshdesk+Lark sync and
+  the employee directory all run on schedule against **v2's** secrets, and have
+  since 2026-08-20. A stale claim here is worse than no claim: it would have a
+  future session believe nothing runs unattended and reason from that.
+  `grep -c '^\s*- cron:' .github/workflows/*.yml` is the check.
 - **MIRA still belongs to v1.** v2 holds v1's `LARK_APP_ID`/`LARK_APP_SECRET`,
   so code run from here can post as the REAL MIRA. `npm run lark:doctor`
   passes in this checkout and is validating v1's app, not a v2 one. Until a

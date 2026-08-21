@@ -34,7 +34,8 @@
     "assistant:rename": "node scripts/set-assistant-name.mjs",
     "architecture:check": "node scripts/check-architecture-page.mjs",
     "roadmap:check": "node scripts/build-roadmap-page.mjs --check",
-    "docs:check": "npm run roadmap:check && npm run architecture:check"
+    "docs:check": "npm run roadmap:check && npm run architecture:check",
+    "check:tools": "node scripts/check-tool-reachability.mjs"
   },
   "dependencies": {
     "@radix-ui/react-dialog": "^1.1.23",

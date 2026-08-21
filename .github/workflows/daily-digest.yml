@@ -49,6 +49,29 @@ jobs:
         working-directory: apps/web
         run: npm ci
 
+      # §15.1.2. Every tool in `brainTools` must have an `assistant_tools` row,
+      # and every row must name a tool that exists. It lives HERE rather than in
+      # ci.yml because ci.yml deliberately builds without credentials, and this
+      # check needs the database — there it would skip and report nothing,
+      # which is worse than not running.
+      #
+      # It caught `website_360` on the day it was written: built, dispatched,
+      # summarised, drawn in the architecture, and with no row — so
+      # `allowedToolNames` never offered it and nobody could reach it. Nothing
+      # errored. A tool that is never offered is indistinguishable from a model
+      # choosing not to use it.
+      #
+      # `continue-on-error` because the digest is the point of this job and a
+      # tooling regression must not stop 126 people getting their morning list.
+      # The step still goes red and is visible on the run.
+      - name: Every tool is reachable
+        working-directory: apps/web
+        continue-on-error: true
+        env:
+          NEXT_PUBLIC_SUPABASE_URL: ${{ secrets.NEXT_PUBLIC_SUPABASE_URL }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+        run: npm run check:tools
+
       - name: Send the digest
         working-directory: apps/web
         env:
