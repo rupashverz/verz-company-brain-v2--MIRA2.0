@@ -98,235 +98,80 @@ are already expected.
 
 ## 4. The stack
 
-### 4.0 The whole system, on one page (added 2026-08-21)
+### 4.0 The whole system, layer by layer (rewritten 2026-08-21)
+
+Rupash, on the first version: *"it doesn't show users, their permissions, and
+where are Reasoner, Orchestrator, Router, Models, Model gateway, Tool
+protocol/MCP, Observability, Retrieval, Document parsing, Queue, Sync,
+Verification and Database."*
+
+He was right. That drawing showed the **request path** and left out eight of
+the sixteen layers this document's own §7 table prices. It also began at
+CHANNELS, so the people and their permissions were nowhere.
 
 ```
-  CHANNELS   a door into an agent, never an agent itself
-  ┌──────────┬───────────────┬──────────────┬──────────────────────────────┐
-  │ Lark DM  │ Lark group    │ Web console  │ Slack · WhatsApp · Telegram  │
-  │ MIRA     │ only if @'d   │ /admin       │ LangBot · on trigger         │
-  └────┬─────┴───────┬───────┴──────┬───────┴───────────┬──────────────────┘
-       └─────────────┴──────────────┴───────────────────┘
-                            │
-  ╔═════════════════════════▼═══════════════════════════════════════════════╗
-  ║ GATEWAY — OURS, NEVER DELEGATED. THIS IS THE PRODUCT.                   ║
-  ║ who is asking · what may they see · rate limit + daily cap              ║
-  ║ injection guard (16.B.1) · answer cache (16.A.5)                        ║
-  ╚═════════════════════════╤═══════════════════════════════════════════════╝
-                            │
-                  ┌─────────▼──────────┐
-                  │ ROUTER             │  channel binding → rules →
-                  │                    │  cheap classifier. NEVER a
-                  └────┬──────────┬────┘  full model call.
-            ┌──────────┘          └──────────┐
-  ┌─────────▼────────────────┐   ┌───────────▼──────────────────┐
-  │ QUESTION LANE   ~95%     │   │ TASK LANE   ~5%              │
-  │ Reasoner = AI SDK,       │   │ Dify — orchestrator,         │
-  │ a LIBRARY in our process │   │ a SERVICE. multi-step,       │
-  │ streaming · cache · 2–3s │   │ multi-agent, async. Phase G  │
-  └─────────┬────────────────┘   └───────────┬──────────────────┘
-            └──────────┐          ┌──────────┘
-  DEPARTMENT BRAINS    │          │   not four databases — four sets of
-  EACH HOLDS MANY      │          │   knowledge and rules over one shared
-  SPECIALISED AGENTS   │          │   foundation
-  ┌────────────────┬───▼──────────▼───┬──────────────┬──────────────┐
-  │ MAINTENANCE    │ SALES            │ WEB          │ MARKETING    │
-  │ LIVE · 7 agents│ next             │ later        │ later        │
-  │ records        │ pipeline         │ projects     │ campaigns    │
-  │ tickets        │ quotes           │ specs        │ content      │
-  │ renewals       │ proposals        │ QA           │ SEO          │
-  │ hosting·domains│ follow-ups       │ launches     │ analytics    │
-  │ SSL·fix        │                  │              │              │
-  │ each agent: prompt · tools · capabilities · model tier · threshold│
-  │ each department: ITS OWN wiki · base · docs, private to it        │
-  └────────────────┴──────────┬───────┴──────────────┴──────────────┘
-                              │
-  ┌───────────────────────────▼─────────────────────────────────────┐
-  │ TOOLS — nine today, exposed as an MCP server on trigger         │
-  │ search_clients · find_client · client_360 · website_360         │
-  │ knowledge_search · expiring_services · expiring_maintenance     │
-  │ portfolio_summary · live_site_check                             │
-  └───────────────────────────┬─────────────────────────────────────┘
-  ┌───────────────────────────▼─────────────────────────────────────┐
-  │ ⑤ REDACTION — the FIFTH permission check, at FIELD level        │
-  │ stripDeep, any depth, by capability. Nothing gets around it.    │
-  └───────────────────────────┬─────────────────────────────────────┘
-  ╔═══════════════════════════▼═════════════════════════════════════╗
-  ║ COMPANY BRAIN — Supabase Postgres, ONE SHARED FOUNDATION        ║
-  ║ clients · websites · contacts · service_lines                   ║
-  ║ maintenance_plans · tickets · knowledge_documents               ║
-  ║ access model · audit log · policy · episodes                    ║
-  ╚═══════════════════════════▲═════════════════════════════════════╝
-                              │  read-only, ONE direction.
-                              │  Nothing is ever written back.
-  ┌──────────────┬────────────┴───┬───────────┬────────────┬────────┐
-  │ Laravel      │ Lark Base      │ Freshdesk │ Lark Wiki  │ Xero   │
-  │ MySQL        │ renewals       │ tickets   │ SOPs       │ later  │
-  └──────────────┴────────────────┴───────────┴────────────┴────────┘
+PEOPLE          126 staff · roles + per-person grants − denies, deny wins
+                managed at /admin/roles and /admin/people · every change audited
+                   │
+CHANNELS        Lark DM │ Lark group │ Web console │ Slack·WhatsApp·Telegram
+the DOOR          MIRA  │ MIRA @-ment│   /admin    │ LangBot · on trigger
+                ▸ MIRA IS THE DOOR'S NAME, NOT AN AGENT. Many agents behind it.
+                   │
+GATEWAY         ① department ② agent ③ data ④ agent→agent ⑤ fields
+owned           owned code · LLM Guard 16.B.1 · answer cache 16.A.5 · rate limit
+                ALL BEFORE THE MODEL
+                   │
+ROUTER          channel binding → rules → cheap classifier · 16.F.4
+                   ├───────────────────────┐
+REASONER        QUESTION LANE ~95%    │  TASK LANE ~5%          ORCHESTRATOR
+                Vercel AI SDK         │  Dify — a SERVICE
+                a LIBRARY, in-process │  multi-step · async · Phase G
+                streaming · 16.A.3    │
+                   └───────────┬───────────┘
+AGENTS          MAINTENANCE   │ SALES     │ WEB       │ MARKETING
+many per dept   7 agents      │ next      │ later     │ later
+                records       │ pipeline  │ projects  │ campaigns
+                tickets       │ quotes    │ specs     │ content
+                renewals      │ proposals │ QA        │ SEO
+                hosting·domain│ follow-up │ launches  │ analytics
+                SSL·fix       │           │           │
+                + ITS OWN wiki · base · docs, private to each
+                   │
+MODEL GATEWAY   LiteLLM — routing, failover ACROSS PROVIDERS, budgets · 16.D.1
+MODELS          Kimi K2.6 / K3 → Claude · GPT · DeepSeek · local Llama
+                   │
+TOOL PROTOCOL   9 tools in-process → MCP server on trigger · 16.D.2
+                   │
+CHECK ⑤         REDACTION — stripDeep, field level, any depth
+                the last line, and the only one that catches a bug in ①–④
+                   │
+RETRIEVAL       Postgres full-text + GIN — search_knowledge(), one ranking
+                → pgvector + HNSW past ~5 MB → Qdrant if that stops performing
+                   │
+DATABASE        COMPANY BRAIN — Supabase Postgres. The accepted lock-in.
+                SHARED:  clients · websites · contacts · service_lines · tickets
+                         access · audit · policy · episodes
+                PRIVATE: each department's own wiki, base, docs · 16.B.9
+                   ▲
+INGESTION       SYNC          │ QUEUE        │ VERIFICATION  │ PARSING
+                GH Actions    │ PG + worker  │ TLS+reach     │ Docling
+                19 checks     │ 16.D.5 · VPS │ 4 of 3,583    │ Phase G
+                   ▲
+SOURCES         Laravel │ Lark Base │ Freshdesk │ Lark Wiki │ Xero
+                MySQL   │ renewals  │ tickets   │ SOPs      │ later
+                ▸ read-only, ONE direction. Nothing is ever written back.
+
+OBSERVABILITY   spans every layer above: tool_calls is the system of record,
+                Langfuse is a VIEWER only · 16.D.3
 ```
 
-### 4.1 What each department may see (added 2026-08-21)
-
-Rupash: *"other departments may have their own Lark bases, documents, Wiki etc
-and should not merge with the rest of the departments... each department brain
-can talk to the company brain, and all department brains will be a FULL Company
-Brain."*
-
-**Correct, and it was not designed.** Checked rather than assumed:
-`knowledge_documents` has no department column, `search_knowledge()` takes
-`(search_query, match_count)` and no scope, `access.ts` has zero references to
-department, and `sync-lark.mjs` carries one base token as a hardcoded string.
-So today **every agent can retrieve every document**, and the moment a second
-department ingests anything, it is mixed — with no way to un-mix it, which is
-precisely why the roadmap already says audience scoping happens *before* the
-next ingest rather than after.
-
-**The model, stated properly:**
-
-```
-              THE COMPANY BRAIN  =  shared  +  the union of every department
-
-  ┌─────────────────────────────────────────────────────────────────┐
-  │ SHARED — every department reads this                            │
-  │ clients · websites · contacts · service_lines · tickets         │
-  │ access model · audit · policy                                   │
-  │ ↑ this is what makes a second department weeks, not a rebuild   │
-  ├──────────────┬──────────────┬──────────────┬───────────────────┤
-  │ MAINTENANCE  │ SALES        │ WEB          │ MARKETING         │
-  │ private      │ private      │ private      │ private           │
-  │ its Wiki     │ its Base     │ its specs    │ its campaigns     │
-  │ its SOPs     │ its pipeline │ its repos    │ its content       │
-  └──────────────┴──────────────┴──────────────┴───────────────────┘
-     a department reads SHARED + ITS OWN. Anything wider is a
-     granted capability, logged — never a side effect.
-```
-
-**Four design points, each of which the current code gets wrong:**
-
-1. **Ownership is set at INGEST, by the sync, never tagged afterwards.** A base
-   is registered against a department and everything from it inherits that.
-   Tagging later is how you end up re-deriving a classification from a
-   description, which this repo has already done once for 2,421 service lines.
-2. **Un-scoped means PRIVATE.** An allowlist, the same direction as
-   `isExternalDomain` — an unrecognised thing gets nothing until a human looks
-   at it, because the failure that matters here is a leak.
-3. **The scope belongs on the QUERY, not only on the agent.** 16.F.3 adds a
-   `department` column to the agent registry; on its own that is a label. If
-   `search_knowledge` does not filter, the column gates nothing — the exact
-   shape of `client.money`, which sat in the matrix for two days describing a
-   restriction it did not enforce.
-4. **This is ROW-level and `stripDeep` is FIELD-level.** Different mechanisms,
-   both needed. Redaction removes a price from a row you are allowed to see;
-   scoping decides whether the row exists for you at all.
-
-**And the shared half is the point, not the leftover.** Sales needs the same
-`clients`, `websites` and `contacts` that Maintenance uses. If each department
-got its own copy, the fourth Brain would be a fourth rebuild and the numbers
-would disagree across screens. One foundation, four private layers.
-
-Tracked as **16.B.9** (ownership at ingest), **16.B.10** (scoped retrieval),
-**16.F.6** (source registry, retiring the hardcoded base token) and **16.F.7**
-(cross-department as a granted, logged capability).
-
----
-
-### 4.2 The permission model — five checks, none optional (added 2026-08-21)
-
-Rupash: *"the Company Brain should be designed around Role-Based and
-Permission-Based Agent Access, rather than simply Department-Based Access...
-Every agent call, data retrieval, and inter-agent communication should be
-validated against the user's permissions before the action is executed."*
-
-**A department may hold many specialised agents** — Maintenance alone would
-have records, tickets, renewals, hosting, domains, SSL and troubleshooting —
-and *being in a department does not mean you may call every agent in it*. Two
-people on the same team can have completely different agent access. An employee
-may ask the HR FAQ agent about leave policy and be refused by the HR salary
-agent, and that refusal is correct.
-
-**Measured against the code, not assumed.** The answering path reads exactly
-one of the three access tables that already exist:
-
-| Level | Mechanism | State |
-|---|---|---|
-| **1. User → Department** | *nothing* | **does not exist** |
-| **2. User → Agent** | `role_assistants` | **table exists, gates nothing** — admin console only |
-| **3. Agent → Data** | `assistant_tools` ✅ · `assistant_sources` ❌ | tools enforced; sources decorative |
-| **4. Agent → Agent** | *nothing* | **does not exist** |
-| **5. User → Sensitive** | capabilities + `stripDeep` | **enforced** |
-
-`role_assistants` and `assistant_sources` are both editable in the console and
-both render as though they mean something. **That is `client.money` again** —
-a switch in the matrix, described as gating commercial data, gating nothing for
-two days. It is latent while there is one agent and a hole the moment there are
-two.
-
-**The flow, and every arrow is a refusal point:**
-
-```
-  user → permission check → authorised department → authorised agent
-       → permitted data → task → result
-
-  multi-department:
-  user → permission check ─┬→ Dept A agent, its own scope ─┐
-                           └→ Dept B agent, its own scope ─┴→ combine → user
-```
-
-**Why the fifth check is a separate band in the drawing, and is still a
-permission check.** Rupash asked directly: *"if the permissions are properly
-set up then why do we need this layer, or is this layer a permission layer?"*
-
-It **is** a permission layer. Checks ①–④ are all-or-nothing on a whole tool or
-row — *"may you call `client_360`?"* is a yes or a no. But `client_360` returns
-contacts, websites, tickets, maintenance plans and service lines, which is
-everything staff *should* see, with `contract_value` a few fields inside it.
-Gating that at tool level means handing over everything, or **taking contacts,
-websites and tickets away to hide three numbers**. That is migration 0046's
-reasoning, and it is why the fifth check cuts at field level: because that is
-the granularity the question actually has.
-
-It is also the **last line**, and not theoretically. On 2026-08-18
-`redactMoney` rewrote `maintenance_plans` and `service_lines` and stopped —
-but `client_360` also returns `domains`, `hosting`, `ssl` and `cdn`, which are
-filtered views holding the **same row objects**. Someone without Money got line
-prices back through `hosting`, underneath a note saying commercial values had
-been removed. **That was a field-level failure inside a tool they were
-correctly permitted to call**, so no amount of ①–④ would have caught it.
-`stripDeep` now walks the result rather than enumerating keys, so a bucket
-added tomorrow is covered because it exists.
-
-**Four design rules, three of which come from mistakes already made here:**
-
-1. **The intersection pattern already works — use it everywhere.**
-   `allowedToolNames` computes *the agent's tools ∩ the asker's capabilities*,
-   so a tool the agent has and the person does not is simply absent rather than
-   refused loudly. Every level should be that same shape, not four different
-   mechanisms.
-2. **Agent → agent is evaluated with the USER's rights, never the calling
-   agent's.** `resolveIdentity()` once exempted any caller holding a service
-   token, so the Lark webhook asking *on behalf of a person* skipped the
-   whitelist entirely — and flipping the whitelist flag would have changed
-   nothing while looking like it had. **A service token attests where a request
-   came from, not that it is on nobody's behalf.** Agent A calling Agent B is
-   the same shape.
-3. **The combiner runs with the user's rights, not the union of the agents'.**
-   Otherwise fan-out is a privilege-escalation machine: two individually
-   permitted results assembled into something neither agent could have
-   returned.
-4. **A refused sub-agent is said out loud, never silently dropped.** A
-   half-answer that reads as complete is the same defect as a total computed
-   over only the populated rows — and worse here, because the missing half is a
-   permission decision the person needs to know about.
-
-**And every check runs before the model, not after.** The precedent is already
-in `/api/brain/ask`, where the rate limit is checked *"BEFORE the reasoner,
-because the whole point is not to spend the money."* A permission check after
-the tokens are spent is an audit trail, not a gate.
-
-Tracked as **16.B.11** (levels 1–2), **16.B.12** (level 3 finished),
-**16.B.13** (level 4) and **16.F.8** (fan-out without merged rights).
-
----
+**MIRA is a door, not an agent — a correction, not a refinement.** Everything
+written in this repo before 2026-08-21 calls MIRA "the assistant", and
+CLAUDE.md still says so. That was true when there was one Lark app and one
+agent behind it. It stops being true the moment Maintenance holds seven agents
+reachable through the same door, and keeping the old wording would make
+"which agent answered" unanswerable. **The channel is the door; the agents are
+what stands behind it.**
 
 **Four things this drawing is for, and each one has been asked about twice:**
 

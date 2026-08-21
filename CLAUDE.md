@@ -291,6 +291,23 @@ never to quote a balance without saying which kind it is.
 App `cli_aaf5e328dc389ee6`. The name alone goes everywhere a person sees it;
 the expansion lives in the Lark app's Description field.
 
+> **MIRA IS A DOOR, NOT AN AGENT (corrected 2026-08-21).** Rupash: *"Channel is
+> the door that user/staff will be using and may call the agents (multiple
+> agents) based on the tasks. Don't treat MIRA as an agent — it is just a door
+> inside the channel."*
+>
+> Everything below, and most of this file, calls MIRA "the assistant". **That
+> was true while there was one Lark app and one agent behind it, and it stops
+> being true in Phase F**, where Maintenance alone holds seven specialised
+> agents — records, tickets, renewals, hosting, domains, SSL, troubleshooting —
+> all reachable through this same door. Keeping the old wording would make
+> *"which agent answered?"* unanswerable, which is exactly what the per-agent
+> attribution in 16.0.2's ledger exists to answer.
+>
+> **The channel is the door; the agents stand behind it.** Read `assistants`
+> rows as agents and the Lark app as a channel, not as the same object. Full
+> stack in `docs/ARCHITECTURE_DECISION.md` §4.0.
+
 **Before diagnosing anything Lark-related, run `npm run lark:doctor`.** Five
 layers fail independently and all five look identical from the chat — silence.
 It checks credentials, the published version, the event subscription, the
