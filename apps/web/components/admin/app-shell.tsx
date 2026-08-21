@@ -30,6 +30,7 @@ import {
 } from "lucide-react";
 import { cn } from "@/lib/ui";
 import { VerzLogo } from "@/components/brand/verz-logo";
+import { SignOut } from "@/app/sign-out";
 import { ToastProvider } from "@/components/ui/toast";
 import { CommandPalette } from "@/components/admin/command-palette";
 import { ConfirmProvider } from "@/components/ui/confirm";
@@ -304,10 +305,16 @@ export function AppShell({
                 sub-area of the chat, both are top-level, and the sidebar
                 already lists every place worth going. A footer link out of the
                 product is the shape you use when a page is a dead end. */}
-            <div className="flex items-center gap-2 px-2.5">
-              <div className="min-w-0 flex-1 truncate text-[11px] text-muted-foreground" title={email ?? ""}>
+            <div className="px-2.5">
+              <div className="truncate text-[11px] text-muted-foreground" title={email ?? ""}>
                 {email}
               </div>
+            </div>
+            {/* Sign out on its own row and labelled, not an icon tucked beside
+                the theme toggle. It was missing entirely until 2026-08-21, and
+                a control nobody can find is the same as one that is not there. */}
+            <div className="mt-1.5 flex items-center gap-2 px-0.5">
+              <SignOut variant="block" className="flex-1" />
               <span className="hidden lg:block">
                 <ThemeToggle />
               </span>

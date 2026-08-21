@@ -127,10 +127,18 @@ are already expected.
   └─────────┬────────────────┘   └───────────┬──────────────────┘
             └──────────┐          ┌──────────┘
   DEPARTMENT BRAINS    │          │   not four databases — four sets of
+  EACH HOLDS MANY      │          │   knowledge and rules over one shared
+  SPECIALISED AGENTS   │          │   foundation
   ┌────────────────┬───▼──────────▼───┬──────────────┬──────────────┐
   │ MAINTENANCE    │ SALES            │ WEB          │ MARKETING    │
-  │ MIRA — LIVE    │ agent — next     │ later        │ later        │
-  │ prompt · tools · capabilities · model tier · confidence threshold │
+  │ LIVE · 7 agents│ next             │ later        │ later        │
+  │ records        │ pipeline         │ projects     │ campaigns    │
+  │ tickets        │ quotes           │ specs        │ content      │
+  │ renewals       │ proposals        │ QA           │ SEO          │
+  │ hosting·domains│ follow-ups       │ launches     │ analytics    │
+  │ SSL·fix        │                  │              │              │
+  │ each agent: prompt · tools · capabilities · model tier · threshold│
+  │ each department: ITS OWN wiki · base · docs, private to it        │
   └────────────────┴──────────┬───────┴──────────────┴──────────────┘
                               │
   ┌───────────────────────────▼─────────────────────────────────────┐

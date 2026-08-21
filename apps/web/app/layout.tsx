@@ -33,17 +33,28 @@ export const metadata: Metadata = {
   title: "MIRA-Web — Verz Company Brain",
   description:
     "MIRA-Web: the web agent for the Verz Company Brain. MIRA answers in Lark; MIRA-Web answers here.",
-  // NO `icons` ENTRY HERE, DELIBERATELY. `app/favicon.ico` already makes Next
-  // emit `<link rel="icon" href="/favicon.ico" sizes="16x16">` on every page it
-  // renders, and adding a versioned entry here emitted a SECOND link beside it.
-  // Two icon links for one resource is worse than one un-versioned link: the
-  // browser picks by size, so the exact 16x16 match — the un-versioned one —
-  // tends to win anyway, and now there are two requests and an ambiguity.
+  // A SECOND, VERSIONED LINK BESIDE THE ONE THE CONVENTION EMITS. I removed
+  // this once for being a duplicate and had to put it back, so the reasoning
+  // is here rather than the conclusion.
   //
-  // The pages that were genuinely missing an icon are `/admin/roadmap` and
-  // `/admin/architecture`, which are route handlers returning a string and so
-  // get nothing from Next at all. `lib/document-shell.ts` gives those an
-  // explicit versioned link. This page was always correct.
+  // `app/favicon.ico` already emits `<link rel="icon" href="/favicon.ico">` on
+  // every page Next renders, and that markup was correct all along — `/admin`
+  // was never missing a link. It was missing an ICON, because **Chrome's
+  // favicon cache is keyed by URL and is not the HTTP cache**: it survives a
+  // hard reload, and this app served no icon for weeks, so every browser that
+  // visited holds a cached "there isn't one" against that exact URL. Nothing
+  // the server sends at `/favicon.ico` will dislodge it. Only a URL the
+  // browser has never asked for will.
+  //
+  // The duplicate is harmless where it would normally be a smell: both links
+  // resolve to the SAME file, so whichever the browser picks the image is
+  // identical, and the cost is one 1,150-byte request. A stale cache entry is
+  // not harmless.
+  //
+  // Keep `v` identical to ICON_VERSION in `lib/document-shell.ts`. Same URL
+  // everywhere means one cache entry for the whole console, rather than one
+  // per surface.
+  icons: { icon: [{ url: "/favicon.ico?v=1", sizes: "any" }] },
 };
 
 /**
