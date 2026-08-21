@@ -373,7 +373,7 @@ footer {
         <div class="count"><b>22</b><span>sections</span></div>
         <div class="count"><b>124</b><span>headings</span></div>
         <div class="count is-you"><b>21</b><span>waiting on you</span></div>
-        <div class="count"><b>3,356</b><span>lines in the source</span></div>
+        <div class="count"><b>3,361</b><span>lines in the source</span></div>
       </div>
     </header>
 
@@ -4238,37 +4238,37 @@ Phase E items gated, two deferred to Phase G, one merged.</p>
 </tr>
 <tr>
 <td>B — security</td>
-<td><strong>6</strong></td>
-<td><strong>8–10</strong></td>
-<td>~31</td>
+<td><strong>8</strong></td>
+<td><strong>11–14</strong></td>
+<td>~34</td>
 <td>Was 8 items. 16.B.6 gated, 16.B.7 merged into 16.B.5. The guard, the PII scan, truth hierarchy, provenance, policy and risk tiers remain</td>
 </tr>
 <tr>
 <td>C — safety net</td>
 <td>3</td>
 <td>4–6</td>
-<td>~36</td>
+<td>~39</td>
 <td>Shadow runner ~2d; the other two ride on 16.A.1&#39;s corpus</td>
 </tr>
 <tr>
 <td>D — the seams</td>
 <td><strong>4</strong></td>
 <td><strong>7–9</strong></td>
-<td>~44</td>
+<td>~47</td>
 <td>Was 5. 16.D.2 gated. 16.D.5 still carries VPS provisioning, ~3d of the total</td>
 </tr>
 <tr>
 <td>E — learning</td>
 <td><strong>7</strong></td>
 <td><strong>12–15</strong></td>
-<td>~58</td>
+<td>~61</td>
 <td><strong>Grew 2026-08-21</strong> on Rupash&#39;s apprenticeship requirement. Was 3 items at ~5 days. 16.E.9 and 16.E.10 un-paused because they learn from <em>work</em>, not from ratings; 16.E.13 (episodes) and 16.E.14 (mistakes) added. Nine still gated</td>
 </tr>
 <tr>
 <td>F — departments</td>
-<td>5</td>
-<td>9–11</td>
-<td>~68</td>
+<td><strong>7</strong></td>
+<td><strong>12–15</strong></td>
+<td>~74</td>
 <td>16.F.5, the second department, is ~4d and is the proof that everything before it worked</td>
 </tr>
 <tr>
@@ -4279,7 +4279,7 @@ Phase E items gated, two deferred to Phase G, one merged.</p>
 <td>Not scheduled. Now carries the eleven gated items too</td>
 </tr>
 </tbody></table></div>
-<p><strong>Phases 0 through F: 61 to 74 working days</strong>, midpoint ~67.</p>
+<p><strong>Phases 0 through F: 67 to 82 working days</strong>, midpoint ~74.</p>
 <p><strong>The number moved twice on 2026-08-21 and both moves were honest:</strong></p>
 <div class="tscroll"><table>
 <thead>
@@ -4303,6 +4303,11 @@ Phase E items gated, two deferred to Phase G, one merged.</p>
 <td><strong>After Rupash&#39;s apprenticeship requirement</strong></td>
 <td><strong>61–74</strong></td>
 <td>four learning items added and two un-paused, because <em>learning from work done</em> needs no ratings and was never designed</td>
+</tr>
+<tr>
+<td><strong>After the department-boundary question</strong></td>
+<td><strong>67–82</strong></td>
+<td>four more. Nothing scoped a department&#39;s own Lark base, wiki or documents — no column on <code>knowledge_documents</code>, no scope parameter on <code>search_knowledge()</code>, no department logic in <code>access.ts</code>, and <code>BASE_TOKEN</code> a hardcoded string — so a second department would have mixed them with no way back</td>
 </tr>
 </tbody></table></div>
 <p>The second move is not the first one being undone. The gated nine still cluster
@@ -4442,6 +4447,8 @@ alongside Phase A; most touch nothing Phase A touches.</p>
 <li>16.B.6 ⏸ <strong>DEFERRED TO PHASE G 2026-08-21 — trigger: the first ACT-tier operation is specified.</strong> The system takes no actions; it is read-only by design and CLAUDE.md records that as deliberate. Building a simulator with nothing to simulate is exactly what this section&#39;s own discipline forbids — <em>a capability ships in the same commit as the code that refuses a request because of it</em>. Original: Any ACT-tier operation must answer <em>&quot;what would happen if&quot;</em> before it can answer <em>&quot;do it&quot;</em> — records affected, value, which need approval, which look risky. Must exist <strong>before</strong> any tool can write</li>
 <li><del>16.B.7</del> ➡️ <strong>MERGED INTO 16.B.5 2026-08-21</strong> — provenance and citations are one feature described twice. Original: Every factual claim names the record behind it. <code>tool_calls</code> already records <code>result_rows</code> per call, so the data exists. A wrong answer with citations is debuggable in minutes; without them it is a mystery</li>
 <li>16.B.8 ⬜ <strong>Policy as enforceable data, not prose.</strong> No <code>policies</code> table exists, so 16.B.3 has nowhere to store its rules and 16.E.8 has no policy to outrank learning with. Rules live in three prose homes today — CLAUDE.md, PERMISSIONS.md, SYSTEM_PROMPT — and an “AI constitution” document would be a fourth. The version that works is a table the gateway reads and refuses against, shipped with its reader in the same commit</li>
+<li>16.B.9 ⬜ <strong>Department ownership, set at INGEST rather than tagged afterwards.</strong> Every ingested row carries the department that owns it, written by the <strong>sync that brought it in</strong> — a Lark base is registered against a department and everything from it inherits that. <strong>Tagging after the fact does not work here</strong>: it is the same shape as the 2,421 service lines whose &quot;Domain Linked&quot; never matched, where the classification had to be re-derived from a description because nothing recorded it at the time. <strong>Two classes, and the schema currently has one:</strong> <em>shared</em> (clients, websites, contacts, tickets, service_lines — what makes a second department cheap) and <em>department-private</em> (Sales&#39; pipeline, Marketing&#39;s campaigns, Web&#39;s specs). <strong>Un-scoped means PRIVATE, never shared</strong> — an allowlist like <code>isExternalDomain</code>, because the failure that matters is a leak, not an inconvenience</li>
+<li>16.B.10 ⬜ <strong>Scoped retrieval — the scope goes on the QUERY, not only on the agent.</strong> <code>search_knowledge(search_query, match_count)</code> takes no scope at all today, so every agent and every asker can retrieve every document. It gains the caller&#39;s department set, and <code>knowledge_search</code> passes it. <strong>Ships with its reader in the same commit</strong>, per §13 — otherwise 16.F.3&#39;s <code>department</code> column is decorative in exactly the way <code>client.money</code> was for two days: present in the matrix, described as gating something, gating nothing. <strong>Row-level scoping is a DIFFERENT mechanism from <code>stripDeep</code></strong>, which is field-level by capability. Both are needed and neither substitutes for the other</li>
 <li>16.B.3 ⬜ Action risk tiers made architectural, not conventional. READ → RECOMMEND → ACT → HIGH-RISK, approval required from ACT upward. <code>docs/PERMISSIONS.md</code> states this; nothing enforces it. Must land <strong>before</strong> any tool can write</li>
 </ul>
 <h3 id="phase-c-the-safety-net">Phase C — the safety net</h3>
@@ -4550,6 +4557,8 @@ distinct clusters</strong>, or <strong>1,000 questions</strong> accumulate.</p>
 <li>16.F.2 ⬜ Agent as a parameter — §15 Phase 3, promoted from build-ahead to prerequisite. Sixteen hardcoded <code>&quot;mira&quot;</code> literals, nine in the ask route and seven in the Lark webhook</li>
 <li>16.F.3 ⬜ Agent registry columns: <code>department</code>, <code>can_write</code>, <code>requires_approval</code>, <code>confidence_threshold</code>. The tables exist; these do not</li>
 <li>16.F.4 ⬜ Deterministic supervisor: channel binding → rules → cheap classifier, in that order. <strong>Never a full model call just to pick a department</strong> — that is 11–16s spent before any data is touched</li>
+<li>16.F.6 ⬜ <strong>Source registry — retire the hardcoded <code>BASE_TOKEN</code>.</strong> <code>sync-lark.mjs</code> holds <code>BASE_TOKEN</code> and <code>TABLE_ID</code> as string constants, so a second department&#39;s Lark base means a second hardcoded script and a third means a third. A table instead: which base or wiki space, which table, <strong>which department owns it</strong>, which sync reads it, when it last ran. This is what makes 16.B.9&#39;s ownership automatic rather than remembered, and it is the difference between a department being configuration and being a project</li>
+<li>16.F.7 ⬜ <strong>Cross-department access as a capability, granted and logged.</strong> <em>&quot;Which maintenance clients has Sales quoted?&quot;</em> is a real question, not an edge case, and it spans two departments. Default is <strong>shared + own</strong>; anything wider is an explicit grant through the existing resolver (role capabilities ∪ grants − denies, deny wins) and lands in <code>audit_logs</code>. <strong>Without this the boundary is either useless or absolute</strong>, and both are wrong</li>
 <li>16.F.5 ⬜ Second department, as proof that a third is configuration rather than a project</li>
 </ul>
 <h3 id="phase-g-on-trigger-only-never-ahead">Phase G — on trigger only, never ahead</h3>

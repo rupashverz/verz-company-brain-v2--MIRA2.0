@@ -157,6 +157,71 @@ are already expected.
   └──────────────┴────────────────┴───────────┴────────────┴────────┘
 ```
 
+### 4.1 What each department may see (added 2026-08-21)
+
+Rupash: *"other departments may have their own Lark bases, documents, Wiki etc
+and should not merge with the rest of the departments... each department brain
+can talk to the company brain, and all department brains will be a FULL Company
+Brain."*
+
+**Correct, and it was not designed.** Checked rather than assumed:
+`knowledge_documents` has no department column, `search_knowledge()` takes
+`(search_query, match_count)` and no scope, `access.ts` has zero references to
+department, and `sync-lark.mjs` carries one base token as a hardcoded string.
+So today **every agent can retrieve every document**, and the moment a second
+department ingests anything, it is mixed — with no way to un-mix it, which is
+precisely why the roadmap already says audience scoping happens *before* the
+next ingest rather than after.
+
+**The model, stated properly:**
+
+```
+              THE COMPANY BRAIN  =  shared  +  the union of every department
+
+  ┌─────────────────────────────────────────────────────────────────┐
+  │ SHARED — every department reads this                            │
+  │ clients · websites · contacts · service_lines · tickets         │
+  │ access model · audit · policy                                   │
+  │ ↑ this is what makes a second department weeks, not a rebuild   │
+  ├──────────────┬──────────────┬──────────────┬───────────────────┤
+  │ MAINTENANCE  │ SALES        │ WEB          │ MARKETING         │
+  │ private      │ private      │ private      │ private           │
+  │ its Wiki     │ its Base     │ its specs    │ its campaigns     │
+  │ its SOPs     │ its pipeline │ its repos    │ its content       │
+  └──────────────┴──────────────┴──────────────┴───────────────────┘
+     a department reads SHARED + ITS OWN. Anything wider is a
+     granted capability, logged — never a side effect.
+```
+
+**Four design points, each of which the current code gets wrong:**
+
+1. **Ownership is set at INGEST, by the sync, never tagged afterwards.** A base
+   is registered against a department and everything from it inherits that.
+   Tagging later is how you end up re-deriving a classification from a
+   description, which this repo has already done once for 2,421 service lines.
+2. **Un-scoped means PRIVATE.** An allowlist, the same direction as
+   `isExternalDomain` — an unrecognised thing gets nothing until a human looks
+   at it, because the failure that matters here is a leak.
+3. **The scope belongs on the QUERY, not only on the agent.** 16.F.3 adds a
+   `department` column to the agent registry; on its own that is a label. If
+   `search_knowledge` does not filter, the column gates nothing — the exact
+   shape of `client.money`, which sat in the matrix for two days describing a
+   restriction it did not enforce.
+4. **This is ROW-level and `stripDeep` is FIELD-level.** Different mechanisms,
+   both needed. Redaction removes a price from a row you are allowed to see;
+   scoping decides whether the row exists for you at all.
+
+**And the shared half is the point, not the leftover.** Sales needs the same
+`clients`, `websites` and `contacts` that Maintenance uses. If each department
+got its own copy, the fourth Brain would be a fourth rebuild and the numbers
+would disagree across screens. One foundation, four private layers.
+
+Tracked as **16.B.9** (ownership at ingest), **16.B.10** (scoped retrieval),
+**16.F.6** (source registry, retiring the hardcoded base token) and **16.F.7**
+(cross-department as a granted, logged capability).
+
+---
+
 **Four things this drawing is for, and each one has been asked about twice:**
 
 1. **A channel is a door, not an agent.** The Lark app is a way to *reach*

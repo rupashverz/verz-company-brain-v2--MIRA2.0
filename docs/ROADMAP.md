@@ -3141,14 +3141,14 @@ Phase E items gated, two deferred to Phase G, one merged.
 |---|---|---|---|---|
 | 0 | **8** | **~7** | 7 | §15's defects, plus the three review items. 16.0.6 alone takes site verification from 4 domains to ~2,900 |
 | A — speed | **10** | **14–16** | ~22 | 16.A.3 is ~3d: loop, interface and streaming in one change so the corpus certifies once. Plus coverage (16.A.9) and the renewal queue (16.A.10) |
-| B — security | **6** | **8–10** | ~31 | Was 8 items. 16.B.6 gated, 16.B.7 merged into 16.B.5. The guard, the PII scan, truth hierarchy, provenance, policy and risk tiers remain |
-| C — safety net | 3 | 4–6 | ~36 | Shadow runner ~2d; the other two ride on 16.A.1's corpus |
-| D — the seams | **4** | **7–9** | ~44 | Was 5. 16.D.2 gated. 16.D.5 still carries VPS provisioning, ~3d of the total |
-| E — learning | **7** | **12–15** | ~58 | **Grew 2026-08-21** on Rupash's apprenticeship requirement. Was 3 items at ~5 days. 16.E.9 and 16.E.10 un-paused because they learn from *work*, not from ratings; 16.E.13 (episodes) and 16.E.14 (mistakes) added. Nine still gated |
-| F — departments | 5 | 9–11 | ~68 | 16.F.5, the second department, is ~4d and is the proof that everything before it worked |
+| B — security | **8** | **11–14** | ~34 | Was 8 items. 16.B.6 gated, 16.B.7 merged into 16.B.5. The guard, the PII scan, truth hierarchy, provenance, policy and risk tiers remain |
+| C — safety net | 3 | 4–6 | ~39 | Shadow runner ~2d; the other two ride on 16.A.1's corpus |
+| D — the seams | **4** | **7–9** | ~47 | Was 5. 16.D.2 gated. 16.D.5 still carries VPS provisioning, ~3d of the total |
+| E — learning | **7** | **12–15** | ~61 | **Grew 2026-08-21** on Rupash's apprenticeship requirement. Was 3 items at ~5 days. 16.E.9 and 16.E.10 un-paused because they learn from *work*, not from ratings; 16.E.13 (episodes) and 16.E.14 (mistakes) added. Nine still gated |
+| F — departments | **7** | **12–15** | ~74 | 16.F.5, the second department, is ~4d and is the proof that everything before it worked |
 | G | on trigger | — | — | Not scheduled. Now carries the eleven gated items too |
 
-**Phases 0 through F: 61 to 74 working days**, midpoint ~67.
+**Phases 0 through F: 67 to 82 working days**, midpoint ~74.
 
 **The number moved twice on 2026-08-21 and both moves were honest:**
 
@@ -3157,6 +3157,7 @@ Phase E items gated, two deferred to Phase G, one merged.
 | As first written | 70–79 | |
 | After the independent review | 54–64 | nine learning items gated, two deferred, one merged — work that cannot pay off at 472 questions and 0 ratings |
 | **After Rupash's apprenticeship requirement** | **61–74** | four learning items added and two un-paused, because *learning from work done* needs no ratings and was never designed |
+| **After the department-boundary question** | **67–82** | four more. Nothing scoped a department's own Lark base, wiki or documents — no column on `knowledge_documents`, no scope parameter on `search_knowledge()`, no department logic in `access.ts`, and `BASE_TOKEN` a hardcoded string — so a second department would have mixed them with no way back |
 
 The second move is not the first one being undone. The gated nine still cluster
 **ratings**, which do not exist. The six now shipping capture **work**, which
@@ -3250,6 +3251,8 @@ alongside Phase A; most touch nothing Phase A touches.
 - 16.B.6 ⏸ **DEFERRED TO PHASE G 2026-08-21 — trigger: the first ACT-tier operation is specified.** The system takes no actions; it is read-only by design and CLAUDE.md records that as deliberate. Building a simulator with nothing to simulate is exactly what this section's own discipline forbids — *a capability ships in the same commit as the code that refuses a request because of it*. Original: Any ACT-tier operation must answer *"what would happen if"* before it can answer *"do it"* — records affected, value, which need approval, which look risky. Must exist **before** any tool can write
 - ~~16.B.7~~ ➡️ **MERGED INTO 16.B.5 2026-08-21** — provenance and citations are one feature described twice. Original: Every factual claim names the record behind it. `tool_calls` already records `result_rows` per call, so the data exists. A wrong answer with citations is debuggable in minutes; without them it is a mystery
 - 16.B.8 ⬜ **Policy as enforceable data, not prose.** No `policies` table exists, so 16.B.3 has nowhere to store its rules and 16.E.8 has no policy to outrank learning with. Rules live in three prose homes today — CLAUDE.md, PERMISSIONS.md, SYSTEM_PROMPT — and an “AI constitution” document would be a fourth. The version that works is a table the gateway reads and refuses against, shipped with its reader in the same commit
+- 16.B.9 ⬜ **Department ownership, set at INGEST rather than tagged afterwards.** Every ingested row carries the department that owns it, written by the **sync that brought it in** — a Lark base is registered against a department and everything from it inherits that. **Tagging after the fact does not work here**: it is the same shape as the 2,421 service lines whose "Domain Linked" never matched, where the classification had to be re-derived from a description because nothing recorded it at the time. **Two classes, and the schema currently has one:** *shared* (clients, websites, contacts, tickets, service_lines — what makes a second department cheap) and *department-private* (Sales' pipeline, Marketing's campaigns, Web's specs). **Un-scoped means PRIVATE, never shared** — an allowlist like `isExternalDomain`, because the failure that matters is a leak, not an inconvenience
+- 16.B.10 ⬜ **Scoped retrieval — the scope goes on the QUERY, not only on the agent.** `search_knowledge(search_query, match_count)` takes no scope at all today, so every agent and every asker can retrieve every document. It gains the caller's department set, and `knowledge_search` passes it. **Ships with its reader in the same commit**, per §13 — otherwise 16.F.3's `department` column is decorative in exactly the way `client.money` was for two days: present in the matrix, described as gating something, gating nothing. **Row-level scoping is a DIFFERENT mechanism from `stripDeep`**, which is field-level by capability. Both are needed and neither substitutes for the other
 - 16.B.3 ⬜ Action risk tiers made architectural, not conventional. READ → RECOMMEND → ACT → HIGH-RISK, approval required from ACT upward. `docs/PERMISSIONS.md` states this; nothing enforces it. Must land **before** any tool can write
 
 ### Phase C — the safety net
@@ -3326,6 +3329,8 @@ alongside Phase A; most touch nothing Phase A touches.
 - 16.F.2 ⬜ Agent as a parameter — §15 Phase 3, promoted from build-ahead to prerequisite. Sixteen hardcoded `"mira"` literals, nine in the ask route and seven in the Lark webhook
 - 16.F.3 ⬜ Agent registry columns: `department`, `can_write`, `requires_approval`, `confidence_threshold`. The tables exist; these do not
 - 16.F.4 ⬜ Deterministic supervisor: channel binding → rules → cheap classifier, in that order. **Never a full model call just to pick a department** — that is 11–16s spent before any data is touched
+- 16.F.6 ⬜ **Source registry — retire the hardcoded `BASE_TOKEN`.** `sync-lark.mjs` holds `BASE_TOKEN` and `TABLE_ID` as string constants, so a second department's Lark base means a second hardcoded script and a third means a third. A table instead: which base or wiki space, which table, **which department owns it**, which sync reads it, when it last ran. This is what makes 16.B.9's ownership automatic rather than remembered, and it is the difference between a department being configuration and being a project
+- 16.F.7 ⬜ **Cross-department access as a capability, granted and logged.** *"Which maintenance clients has Sales quoted?"* is a real question, not an edge case, and it spans two departments. Default is **shared + own**; anything wider is an explicit grant through the existing resolver (role capabilities ∪ grants − denies, deny wins) and lands in `audit_logs`. **Without this the boundary is either useless or absolute**, and both are wrong
 - 16.F.5 ⬜ Second department, as proof that a third is configuration rather than a project
 
 ### Phase G — on trigger only, never ahead
