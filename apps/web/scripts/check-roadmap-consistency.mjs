@@ -49,8 +49,11 @@ const md = fs.readFileSync(path.resolve(here, "../../../docs/ROADMAP.md"), "utf8
    check**, and it is the 520-findings sweep again, which Rupash rejected for
    exactly this reason. Take the id from the start and the FIRST status marker
    from anywhere on the line. */
-const ID_RE = /^\s*[-*]\s+(~~)?(\d+(?:\.\d+)+)(~~)?[\s*—-]/;
-const MARK_RE = /[✅⬜🔨⏸❌⛔]/;   // 🔨 = in progress. Omitting it made every child of an in-progress parent read as an orphan.
+/* Letters too — `16.A.1`, `16.B.9`, `16.E.2`. A digits-only pattern made all
+   56 Phase A–G tasks invisible to this check and to the page's task index,
+   while both reported a confident total. */
+const ID_RE = /^\s*[-*]\s+(~~)?(\d+(?:\.[0-9A-Za-z]+)+)(~~)?[\s*—-]/;
+const MARK_RE = /[✅▶⬜⏸❌⛔]|🔨/u;   // see build-roadmap-page: the hammer is a surrogate pair   // 🔨 = in progress. Omitting it made every child of an in-progress parent read as an orphan.
 
 const tasks = new Map();          // id -> { status, line, dupes }
 let lineNo = 0;
@@ -89,7 +92,21 @@ for (const [id, t] of tasks) {
   }
 }
 
-// 2 — duplicate ids
+// 2 — more than one thing "doing now"
+//
+// The whole point of ▶ is that it answers "what are you on right now" with one
+// item. Two is the same as none: the reader has to guess again.
+{
+  const now = [...tasks].filter(([, t]) => t.status === "▶");
+  if (now.length > 1) {
+    problems.push(
+      `${now.length} tasks are marked "doing now" (${now.map(([id]) => id).join(", ")}).\n` +
+      `        At most one. Two is the same as none — the reader has to guess again.`
+    );
+  }
+}
+
+// 3 — duplicate ids
 for (const d of dupes) {
   problems.push(
     `line ${d.again}: ${d.id} is defined twice (also line ${d.first}).\n` +
@@ -116,6 +133,21 @@ for (const d of dupes) {
    work — and those two found seven real contradictions on their first run. */
 
 console.log(`tasks parsed: ${tasks.size}`);
+
+/* A CHECK THAT PARSES NOTHING MUST NOT PASS. A stray edit to ID_RE once left
+   this reporting "tasks parsed: 0 — ok, no contradictions", which is the most
+   dangerous output a checker can produce: perfectly green, and blind. The
+   floor is deliberately well below the real count (490 today) so it catches a
+   broken pattern without failing every time a few tasks are struck through. */
+if (tasks.size < 100) {
+  console.error(
+    `\nFAIL  only ${tasks.size} tasks parsed from a document that holds hundreds.\n` +
+    `      The pattern is broken, not the roadmap. A checker that parses nothing\n` +
+    `      and reports "ok" is worse than no checker.`
+  );
+  process.exit(1);
+}
+
 if (!problems.length) {
   console.log("ok    no contradictions: every done parent has done children, no duplicate ids");
   process.exit(0);

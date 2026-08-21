@@ -260,6 +260,47 @@ footer {
 }
 .minibar i { display: block; height: 100%; background: var(--teal); }
 
+
+/* ---- task index, added 2026-08-21 ---- */
+.doingnow {
+  margin-top: 16px; padding: 10px 14px; border-radius: 8px;
+  background: var(--brand-soft); border: 1px solid var(--brand-line);
+  font-size: 13.5px; line-height: 1.6;
+}
+.doingnow b { color: var(--brand); }
+.doingnow code { font-size: 12px; }
+
+.tasklist { margin-top: 18px; }
+.tasklist > summary {
+  cursor: pointer; font-size: 13px; font-weight: 600; color: var(--brand); padding: 8px 0;
+}
+.tl-note { font-size: 12px; line-height: 1.6; color: var(--muted, #6B6663); margin: 4px 0 10px; max-width: 72ch; }
+.tl-sec { border-top: 1px solid var(--line-soft); }
+.tl-sec > summary {
+  cursor: pointer; padding: 7px 0; font-size: 12.5px; font-weight: 600;
+}
+.tl-count { color: var(--muted, #6B6663); font-weight: 500; font-variant-numeric: tabular-nums; }
+table.tl { width: 100%; border-collapse: collapse; font-size: 12.5px; margin-bottom: 8px; }
+table.tl td { padding: 3px 8px; vertical-align: top; border-bottom: 1px solid var(--line-soft); }
+.tl-id { width: 76px; white-space: nowrap; }
+.tl-id code { font-size: 11.5px; color: var(--muted, #6B6663); }
+.tl-st { width: 92px; white-space: nowrap; }
+.tl-tx { color: var(--ink); }
+tr.d2 .tl-id { padding-left: 8px; }
+tr.d3 .tl-id { padding-left: 20px; }
+tr.d4 .tl-id { padding-left: 32px; }
+tr.d3 .tl-tx, tr.d4 .tl-tx { color: var(--muted, #6B6663); }
+.st-done    { color: var(--teal); font-weight: 600; }
+.st-doing   { color: var(--brand); font-weight: 700; }
+.st-part    { color: var(--brand); font-weight: 600; }
+.st-open    { color: var(--muted, #6B6663); }
+.st-blocked { color: var(--stop); font-weight: 600; }
+.st-gated   { color: var(--muted, #6B6663); font-style: italic; }
+.st-retired { color: var(--muted, #6B6663); text-decoration: line-through; }
+
+.doingnow.idle { background: var(--card); border-color: var(--line); }
+.doingnow.idle b { color: var(--ink); }
+
 </style>
 
 <div class="shell">
@@ -403,13 +444,14 @@ footer {
       <h1>Company Brain Roadmap</h1>
       <p class="lede">
         The complete roadmap, every section, rendered from <code>docs/ROADMAP.md</code>.
-        Status marks are the file's own: <b>✅</b> done, <b>🔨</b> in progress,
-        <b>⬜</b> not started, <b>⛔</b> blocked.
+        Status marks are the file's own: <b>✅</b> done, <b>▶</b> doing now,
+        <b>🔨</b> part done, <b>⬜</b> not started, <b>⛔</b> blocked,
+        <b>⏸</b> gated on a trigger, <b>❌</b> retired.
       </p>
       <div class="progress">
         <div class="progress-head">
           <span class="progress-pct">42%</span>
-          <span class="progress-say"><b>218</b> done of <b>522</b> tracked tasks &middot; <b>304</b> to go (21 in progress)</span>
+          <span class="progress-say"><b>218</b> done of <b>517</b> tracked tasks &middot; <b>299</b> to go (21 part done)</span>
         </div>
         <div class="bar"><i style="width:42%"></i></div>
         <p class="progress-note">
@@ -431,12 +473,2769 @@ footer {
         <div class="count"><b>13</b><span>gated on a trigger</span></div>
       </div>
 
+      <p class="doingnow idle"><b>Nothing in hand right now.</b> Next up: <code>16.0.3.1</code> Extract from the one working implementation**, not from a blank page</p>
+
+      <details class="tasklist" open>
+        <summary>Every task, 546 of them</summary>
+        <p class="tl-note">
+          Generated from the same lines the bar counts, so the two cannot disagree.
+          <b>Part done</b> means started and unfinished — it does <em>not</em> mean somebody is
+          building it this minute. <b>Doing now</b> is the one thing actually in hand, and there
+          is at most one.
+        </p>
+        <details class="tl-sec">
+              <summary>1.1 Schema foundation <span class="tl-count">7/7</span></summary>
+              <table class="tl">
+                <tbody>
+                <tr class="d3">
+                  <td class="tl-id"><code>1.1.1</code></td>
+                  <td class="tl-st"><span class="st-done">Done</span></td>
+                  <td class="tl-tx">capabilities (7) → permissions (11) → roles (6); three layers so</td>
+                </tr><tr class="d3">
+                  <td class="tl-id"><code>1.1.2</code></td>
+                  <td class="tl-st"><span class="st-done">Done</span></td>
+                  <td class="tl-tx">assistants / channels — MIRA with mira-lark + mira-web</td>
+                </tr><tr class="d3">
+                  <td class="tl-id"><code>1.1.3</code></td>
+                  <td class="tl-st"><span class="st-done">Done</span></td>
+                  <td class="tl-tx">employee_adjustments — per-person grant/deny, deny wins</td>
+                </tr><tr class="d3">
+                  <td class="tl-id"><code>1.1.4</code></td>
+                  <td class="tl-st"><span class="st-done">Done</span></td>
+                  <td class="tl-tx">employee_capabilities() — the single resolver</td>
+                </tr><tr class="d3">
+                  <td class="tl-id"><code>1.1.5</code></td>
+                  <td class="tl-st"><span class="st-done">Done</span></td>
+                  <td class="tl-tx">guard_last_super_admin() — refuses to remove the last administrator</td>
+                </tr><tr class="d3">
+                  <td class="tl-id"><code>1.1.6</code></td>
+                  <td class="tl-st"><span class="st-done">Done</span></td>
+                  <td class="tl-tx">employee_emails — several addresses per person, one primary</td>
+                </tr><tr class="d3">
+                  <td class="tl-id"><code>1.1.7</code></td>
+                  <td class="tl-st"><span class="st-done">Done</span></td>
+                  <td class="tl-tx">Staff as the default role (0033)</td>
+                </tr>
+                </tbody>
+              </table>
+            </details><details class="tl-sec">
+              <summary>1.2 The resolver <span class="tl-count">5/5</span></summary>
+              <table class="tl">
+                <tbody>
+                <tr class="d3">
+                  <td class="tl-id"><code>1.2.1</code></td>
+                  <td class="tl-st"><span class="st-done">Done</span></td>
+                  <td class="tl-tx">lib/brain/access.ts, resolving by Lark open_id or any email alias</td>
+                </tr><tr class="d3">
+                  <td class="tl-id"><code>1.2.2</code></td>
+                  <td class="tl-st"><span class="st-done">Done</span></td>
+                  <td class="tl-tx">Fails closed on resolver error</td>
+                </tr><tr class="d3">
+                  <td class="tl-id"><code>1.2.3</code></td>
+                  <td class="tl-st"><span class="st-done">Done</span></td>
+                  <td class="tl-tx">Service callers exempt first (n8n, Dify, the Lark webhook)</td>
+                </tr><tr class="d3">
+                  <td class="tl-id"><code>1.2.4</code></td>
+                  <td class="tl-st"><span class="st-done">Done</span></td>
+                  <td class="tl-tx">allowedToolNames() — tools filtered per person, refused mid-loop too</td>
+                </tr><tr class="d3">
+                  <td class="tl-id"><code>1.2.5</code></td>
+                  <td class="tl-st"><span class="st-done">Done</span></td>
+                  <td class="tl-tx">One gate at /api/brain/ask, so every channel inherits it</td>
+                </tr>
+                </tbody>
+              </table>
+            </details><details class="tl-sec">
+              <summary>1.3 Lark direct messages <span class="tl-count">2/2</span></summary>
+              <table class="tl">
+                <tbody>
+                <tr class="d3">
+                  <td class="tl-id"><code>1.3.1</code></td>
+                  <td class="tl-st"><span class="st-done">Done</span></td>
+                  <td class="tl-tx">Allowlist on chat_type === "p2p", Rupash only</td>
+                </tr><tr class="d3">
+                  <td class="tl-id"><code>1.3.2</code></td>
+                  <td class="tl-st"><span class="st-done">Done</span></td>
+                  <td class="tl-tx">Refusals recorded, not dropped</td>
+                </tr>
+                </tbody>
+              </table>
+            </details><details class="tl-sec">
+              <summary>1.4 Lark group chats <span class="tl-count">5/6</span></summary>
+              <table class="tl">
+                <tbody>
+                <tr class="d3">
+                  <td class="tl-id"><code>1.4.1</code></td>
+                  <td class="tl-st"><span class="st-done">Done</span></td>
+                  <td class="tl-tx">assistant_chats (0034), default blocked, keyed by assistant</td>
+                </tr><tr class="d3">
+                  <td class="tl-id"><code>1.4.2</code></td>
+                  <td class="tl-st"><span class="st-done">Done</span></td>
+                  <td class="tl-tx">Join handler — existing approval outranks the adder; admin</td>
+                </tr><tr class="d3">
+                  <td class="tl-id"><code>1.4.3</code></td>
+                  <td class="tl-st"><span class="st-done">Done</span></td>
+                  <td class="tl-tx">Message gate re-checks every message</td>
+                </tr><tr class="d3">
+                  <td class="tl-id"><code>1.4.4</code></td>
+                  <td class="tl-st"><span class="st-done">Done</span></td>
+                  <td class="tl-tx">Maintenance Team pre-approved so the gate caused no outage</td>
+                </tr><tr class="d3">
+                  <td class="tl-id"><code>1.4.5</code></td>
+                  <td class="tl-st"><span class="st-done">Done</span></td>
+                  <td class="tl-tx">Verified both ways in production</td>
+                </tr><tr class="d3">
+                  <td class="tl-id"><code>1.4.6</code></td>
+                  <td class="tl-st"><span class="st-open">Not started</span></td>
+                  <td class="tl-tx">im.chat.member.bot.deleted_v1 — not subscribed; the row goes stale</td>
+                </tr>
+                </tbody>
+              </table>
+            </details><details class="tl-sec">
+              <summary>1.5 Directory sync <span class="tl-count">12/12</span></summary>
+              <table class="tl">
+                <tbody>
+                <tr class="d3">
+                  <td class="tl-id"><code>1.5.1</code></td>
+                  <td class="tl-st"><span class="st-done">Done</span></td>
+                  <td class="tl-tx">sync-lark-users.mjs via /contact/v3/scopes</td>
+                </tr><tr class="d3">
+                  <td class="tl-id"><code>1.5.2</code></td>
+                  <td class="tl-st"><span class="st-done">Done</span></td>
+                  <td class="tl-tx">Nightly via GitHub Actions, green and idempotent</td>
+                </tr><tr class="d3">
+                  <td class="tl-id"><code>1.5.3</code></td>
+                  <td class="tl-st"><span class="st-done">Done</span></td>
+                  <td class="tl-tx">Real-time contact.user.created/updated/deleted — proven by</td>
+                </tr><tr class="d3">
+                  <td class="tl-id"><code>1.5.4</code></td>
+                  <td class="tl-st"><span class="st-done">Done</span></td>
+                  <td class="tl-tx">Never touches role or adjustments; deactivates, never deletes</td>
+                </tr><tr class="d3">
+                  <td class="tl-id"><code>1.5.5</code></td>
+                  <td class="tl-st"><span class="st-done">Done</span></td>
+                  <td class="tl-tx">MIN_USERS_TO_TRUST_DEACTIVATION = 5</td>
+                </tr><tr class="d3">
+                  <td class="tl-id"><code>1.5.6</code></td>
+                  <td class="tl-st"><span class="st-done">Done</span></td>
+                  <td class="tl-tx">Data range opened — contacts_scope_type now all</td>
+                </tr><tr class="d3">
+                  <td class="tl-id"><code>1.5.7</code></td>
+                  <td class="tl-st"><span class="st-done">Done</span></td>
+                  <td class="tl-tx">lark:doctor check 6 reports it; the sync reports degraded with</td>
+                </tr><tr class="d3">
+                  <td class="tl-id"><code>1.5.11</code></td>
+                  <td class="tl-st"><span class="st-done">Done</span></td>
+                  <td class="tl-tx">Enumeration bug found and fixed the moment the range opened.**</td>
+                </tr><tr class="d3">
+                  <td class="tl-id"><code>1.5.12</code></td>
+                  <td class="tl-st"><span class="st-done">Done</span></td>
+                  <td class="tl-tx">The tenant is not just Verz Design.** 50 @verzdesign.com,</td>
+                </tr><tr class="d3">
+                  <td class="tl-id"><code>1.5.8</code></td>
+                  <td class="tl-st"><span class="st-done">Done</span></td>
+                  <td class="tl-tx">Fallback built and run: sync-lark-group-members.mjs.** Group</td>
+                </tr><tr class="d3">
+                  <td class="tl-id"><code>1.5.9</code></td>
+                  <td class="tl-st"><span class="st-done">Done</span></td>
+                  <td class="tl-tx">RESOLVED — verified 2026-08-17 at Rupash's prompt. All 126 of</td>
+                </tr><tr class="d3">
+                  <td class="tl-id"><code>1.5.10</code></td>
+                  <td class="tl-st"><span class="st-done">Done</span></td>
+                  <td class="tl-tx">NO LONGER NEEDED, and worth saying why rather than just ticking.**</td>
+                </tr>
+                </tbody>
+              </table>
+            </details><details class="tl-sec">
+              <summary>1.6 Whitelist mode <span class="tl-count">4/5</span></summary>
+              <table class="tl">
+                <tbody>
+                <tr class="d3">
+                  <td class="tl-id"><code>1.6.1</code></td>
+                  <td class="tl-st"><span class="st-open">Not started</span></td>
+                  <td class="tl-tx">Review /admin/people and correct roles off the Staff default — 113</td>
+                </tr><tr class="d3">
+                  <td class="tl-id"><code>1.6.2</code></td>
+                  <td class="tl-st"><span class="st-done">Done</span></td>
+                  <td class="tl-tx">BRAIN_ACCESS_MODE=whitelist set and deployed</td>
+                </tr><tr class="d3">
+                  <td class="tl-id"><code>1.6.3</code></td>
+                  <td class="tl-st"><span class="st-done">Done</span></td>
+                  <td class="tl-tx">Verified across five cases — super admin answered, staff answered,</td>
+                </tr><tr class="d3">
+                  <td class="tl-id"><code>1.6.4</code></td>
+                  <td class="tl-st"><span class="st-done">Done</span></td>
+                  <td class="tl-tx">A bug found while writing that verification, and it defeated the</td>
+                </tr><tr class="d3">
+                  <td class="tl-id"><code>1.6.5</code></td>
+                  <td class="tl-st"><span class="st-done">Done</span></td>
+                  <td class="tl-tx">BRAIN_ACCESS_MODE is trimmed before comparison. PowerShell appends</td>
+                </tr>
+                </tbody>
+              </table>
+            </details><details class="tl-sec">
+              <summary>1.7 Later <span class="tl-count">1/3</span></summary>
+              <table class="tl">
+                <tbody>
+                <tr class="d3">
+                  <td class="tl-id"><code>1.7.1</code></td>
+                  <td class="tl-st"><span class="st-open">Not started</span></td>
+                  <td class="tl-tx">Client-facing identity — needed before anything is exposed outside</td>
+                </tr><tr class="d3">
+                  <td class="tl-id"><code>1.7.2</code></td>
+                  <td class="tl-st"><span class="st-open">Not started</span></td>
+                  <td class="tl-tx">Per-client data restrictions, if account managers should only see</td>
+                </tr><tr class="d3">
+                  <td class="tl-id"><code>1.7.3</code></td>
+                  <td class="tl-st"><span class="st-done">Done</span></td>
+                  <td class="tl-tx">Rate limit and spend ceiling** (0044, lib/brain/limits.ts) — from</td>
+                </tr>
+                </tbody>
+              </table>
+            </details><details class="tl-sec">
+              <summary>2.1 Shell <span class="tl-count">5/6</span></summary>
+              <table class="tl">
+                <tbody>
+                <tr class="d3">
+                  <td class="tl-id"><code>2.1.1</code></td>
+                  <td class="tl-st"><span class="st-done">Done</span></td>
+                  <td class="tl-tx">/admin layout, guarded by the admin capability</td>
+                </tr><tr class="d3">
+                  <td class="tl-id"><code>2.1.2</code></td>
+                  <td class="tl-st"><span class="st-done">Done</span></td>
+                  <td class="tl-tx">Guarded in the layout, not middleware — one resolver, not two</td>
+                </tr><tr class="d3">
+                  <td class="tl-id"><code>2.1.3</code></td>
+                  <td class="tl-st"><span class="st-done">Done</span></td>
+                  <td class="tl-tx">Nav: Overview · MIRA · People · Roles · Platform</td>
+                </tr><tr class="d3">
+                  <td class="tl-id"><code>2.1.4</code></td>
+                  <td class="tl-st"><span class="st-done">Done</span></td>
+                  <td class="tl-tx">Overview shows what is wrong — unhealthy syncs, refusal count —</td>
+                </tr><tr class="d3">
+                  <td class="tl-id"><code>2.1.5</code></td>
+                  <td class="tl-st"><span class="st-done">Done</span></td>
+                  <td class="tl-tx">Nine routes, all deployed and gated (307 to login unauthenticated):</td>
+                </tr><tr class="d3">
+                  <td class="tl-id"><code>2.1.6</code></td>
+                  <td class="tl-st"><span class="st-open">Not started</span></td>
+                  <td class="tl-tx">Mobile layout for the admin console** — yes, this is about using</td>
+                </tr>
+                </tbody>
+              </table>
+            </details><details class="tl-sec">
+              <summary>2.2 People <span class="tl-count">8/9</span></summary>
+              <table class="tl">
+                <tbody>
+                <tr class="d3">
+                  <td class="tl-id"><code>2.2.1</code></td>
+                  <td class="tl-st"><span class="st-done">Done</span></td>
+                  <td class="tl-tx">Directory: name, emails, role, status, question count</td>
+                </tr><tr class="d3">
+                  <td class="tl-id"><code>2.2.2</code></td>
+                  <td class="tl-st"><span class="st-done">Done</span></td>
+                  <td class="tl-tx">Change role</td>
+                </tr><tr class="d3">
+                  <td class="tl-id"><code>2.2.3</code></td>
+                  <td class="tl-st"><span class="st-done">Done</span></td>
+                  <td class="tl-tx">Per-person grant / deny / clear</td>
+                </tr><tr class="d3">
+                  <td class="tl-id"><code>2.2.4</code></td>
+                  <td class="tl-st"><span class="st-done">Done</span></td>
+                  <td class="tl-tx">Add or remove additional email addresses</td>
+                </tr><tr class="d3">
+                  <td class="tl-id"><code>2.2.5</code></td>
+                  <td class="tl-st"><span class="st-done">Done</span></td>
+                  <td class="tl-tx">Add a person by hand (anyone not in Lark)</td>
+                </tr><tr class="d3">
+                  <td class="tl-id"><code>2.2.6</code></td>
+                  <td class="tl-st"><span class="st-done">Done</span></td>
+                  <td class="tl-tx">Search across name and every alias address; filter by role and by</td>
+                </tr><tr class="d3">
+                  <td class="tl-id"><code>2.2.7</code></td>
+                  <td class="tl-st"><span class="st-done">Done</span></td>
+                  <td class="tl-tx">Effective capabilities per person, resolved through the same function</td>
+                </tr><tr class="d3">
+                  <td class="tl-id"><code>2.2.8</code></td>
+                  <td class="tl-st"><span class="st-done">Done</span></td>
+                  <td class="tl-tx">Bulk role assignment — scoped to what is on screen, one audit row per</td>
+                </tr><tr class="d3">
+                  <td class="tl-id"><code>2.2.9</code></td>
+                  <td class="tl-st"><span class="st-open">Not started</span></td>
+                  <td class="tl-tx">Per-person activity: what they asked, what they were refused</td>
+                </tr>
+                </tbody>
+              </table>
+            </details><details class="tl-sec">
+              <summary>2.3 Roles <span class="tl-count">6/7</span></summary>
+              <table class="tl">
+                <tbody>
+                <tr class="d3">
+                  <td class="tl-id"><code>2.3.1</code></td>
+                  <td class="tl-st"><span class="st-done">Done</span></td>
+                  <td class="tl-tx">Editable role × capability matrix</td>
+                </tr><tr class="d3">
+                  <td class="tl-id"><code>2.3.2</code></td>
+                  <td class="tl-st"><span class="st-done">Done</span></td>
+                  <td class="tl-tx">Set the default role</td>
+                </tr><tr class="d3">
+                  <td class="tl-id"><code>2.3.3</code></td>
+                  <td class="tl-st"><span class="st-done">Done</span></td>
+                  <td class="tl-tx">Create a role</td>
+                </tr><tr class="d3">
+                  <td class="tl-id"><code>2.3.4</code></td>
+                  <td class="tl-st"><span class="st-done">Done</span></td>
+                  <td class="tl-tx">Super Admin locked — it always holds everything</td>
+                </tr><tr class="d3">
+                  <td class="tl-id"><code>2.3.5</code></td>
+                  <td class="tl-st"><span class="st-done">Done</span></td>
+                  <td class="tl-tx">Rename (display name only — the key is referenced by employees and</td>
+                </tr><tr class="d3">
+                  <td class="tl-id"><code>2.3.6</code></td>
+                  <td class="tl-st"><span class="st-done">Done</span></td>
+                  <td class="tl-tx">Attach/detach roles per assistant</td>
+                </tr><tr class="d3">
+                  <td class="tl-id"><code>2.3.7</code></td>
+                  <td class="tl-st"><span class="st-open">Not started</span></td>
+                  <td class="tl-tx">Approval tiers per role (max_approval_tier exists, unused) — the</td>
+                </tr>
+                </tbody>
+              </table>
+            </details><details class="tl-sec">
+              <summary>2.4 Assistants <span class="tl-count">13/37</span></summary>
+              <table class="tl">
+                <tbody>
+                <tr class="d3">
+                  <td class="tl-id"><code>2.4.1</code></td>
+                  <td class="tl-st"><span class="st-part">Part done</span></td>
+                  <td class="tl-tx">Identity &amp; behaviour* — most of it; 2.4.1.1 and 2.4.1.5 still open*</td>
+                </tr><tr class="d4">
+                  <td class="tl-id"><code>2.4.1.1</code></td>
+                  <td class="tl-st"><span class="st-open">Not started</span></td>
+                  <td class="tl-tx">Edit name, description, status</td>
+                </tr><tr class="d4">
+                  <td class="tl-id"><code>2.4.1.2</code></td>
+                  <td class="tl-st"><span class="st-done">Done</span></td>
+                  <td class="tl-tx">Edit the system prompt. The TypeScript constant is the floor:</td>
+                </tr><tr class="d4">
+                  <td class="tl-id"><code>2.4.1.3</code></td>
+                  <td class="tl-st"><span class="st-done">Done</span></td>
+                  <td class="tl-tx">Edit the introduction — proven live, built-in → override → revert</td>
+                </tr><tr class="d4">
+                  <td class="tl-id"><code>2.4.1.4</code></td>
+                  <td class="tl-st"><span class="st-done">Done</span></td>
+                  <td class="tl-tx">Version history + restore (0036). "Make live" repoints</td>
+                </tr><tr class="d4">
+                  <td class="tl-id"><code>2.4.1.5</code></td>
+                  <td class="tl-st"><span class="st-open">Not started</span></td>
+                  <td class="tl-tx">Diff two versions</td>
+                </tr><tr class="d4">
+                  <td class="tl-id"><code>2.4.1.6</code></td>
+                  <td class="tl-st"><span class="st-done">Done</span></td>
+                  <td class="tl-tx">Test a prompt version against the nine v1 questions**, from the</td>
+                </tr><tr class="d3">
+                  <td class="tl-id"><code>2.4.2</code></td>
+                  <td class="tl-st"><span class="st-part">Part done</span></td>
+                  <td class="tl-tx">Tools* — most of it; 2.4.2.3 and 2.4.2.4 still open*</td>
+                </tr><tr class="d4">
+                  <td class="tl-id"><code>2.4.2.1</code></td>
+                  <td class="tl-st"><span class="st-done">Done</span></td>
+                  <td class="tl-tx">Listed with permission and enabled state</td>
+                </tr><tr class="d4">
+                  <td class="tl-id"><code>2.4.2.2</code></td>
+                  <td class="tl-st"><span class="st-done">Done</span></td>
+                  <td class="tl-tx">Toggle on/off, audited</td>
+                </tr><tr class="d4">
+                  <td class="tl-id"><code>2.4.2.3</code></td>
+                  <td class="tl-st"><span class="st-open">Not started</span></td>
+                  <td class="tl-tx">Re-map a tool to a different permission</td>
+                </tr><tr class="d4">
+                  <td class="tl-id"><code>2.4.2.4</code></td>
+                  <td class="tl-st"><span class="st-open">Not started</span></td>
+                  <td class="tl-tx">Per-tool usage: which are actually used, which never fire</td>
+                </tr><tr class="d3">
+                  <td class="tl-id"><code>2.4.3</code></td>
+                  <td class="tl-st"><span class="st-part">Part done</span></td>
+                  <td class="tl-tx">Channels (the sister arrangement)** —</td>
+                </tr><tr class="d4">
+                  <td class="tl-id"><code>2.4.3.1</code></td>
+                  <td class="tl-st"><span class="st-done">Done</span></td>
+                  <td class="tl-tx">MIRA + MIRA-Web as one assistant reached two ways</td>
+                </tr><tr class="d4">
+                  <td class="tl-id"><code>2.4.3.2</code></td>
+                  <td class="tl-st"><span class="st-open">Not started</span></td>
+                  <td class="tl-tx">Enable/disable a channel</td>
+                </tr><tr class="d4">
+                  <td class="tl-id"><code>2.4.3.3</code></td>
+                  <td class="tl-st"><span class="st-part">Part done</span></td>
+                  <td class="tl-tx">DM policy shown, read from where it lives. Not editable yet:</td>
+                </tr><tr class="d4">
+                  <td class="tl-id"><code>2.4.3.4</code></td>
+                  <td class="tl-st"><span class="st-open">Not started</span></td>
+                  <td class="tl-tx">Add a channel (API, Freshdesk, email)</td>
+                </tr><tr class="d3">
+                  <td class="tl-id"><code>2.4.4</code></td>
+                  <td class="tl-st"><span class="st-part">Part done</span></td>
+                  <td class="tl-tx">Group chats* — most of it; 2.4.4.3 still open*</td>
+                </tr><tr class="d4">
+                  <td class="tl-id"><code>2.4.4.1</code></td>
+                  <td class="tl-st"><span class="st-done">Done</span></td>
+                  <td class="tl-tx">List with status, who added it, message count, last used</td>
+                </tr><tr class="d4">
+                  <td class="tl-id"><code>2.4.4.2</code></td>
+                  <td class="tl-st"><span class="st-done">Done</span></td>
+                  <td class="tl-tx">Approve / block / forget, audited</td>
+                </tr><tr class="d4">
+                  <td class="tl-id"><code>2.4.4.3</code></td>
+                  <td class="tl-st"><span class="st-open">Not started</span></td>
+                  <td class="tl-tx">Show group members — "who can see these answers" is the question</td>
+                </tr><tr class="d3">
+                  <td class="tl-id"><code>2.4.5</code></td>
+                  <td class="tl-st"><span class="st-part">Part done</span></td>
+                  <td class="tl-tx">Data sources** —</td>
+                </tr><tr class="d4">
+                  <td class="tl-id"><code>2.4.5.1</code></td>
+                  <td class="tl-st"><span class="st-done">Done</span></td>
+                  <td class="tl-tx">Listed per assistant with schedule</td>
+                </tr><tr class="d4">
+                  <td class="tl-id"><code>2.4.5.2</code></td>
+                  <td class="tl-st"><span class="st-done">Done</span></td>
+                  <td class="tl-tx">Real last-run status. The point is recording failures: writing</td>
+                </tr><tr class="d4">
+                  <td class="tl-id"><code>2.4.5.3</code></td>
+                  <td class="tl-st"><span class="st-open">Not started</span></td>
+                  <td class="tl-tx">Run a sync from the UI (needs §3.1)</td>
+                </tr><tr class="d4">
+                  <td class="tl-id"><code>2.4.5.4</code></td>
+                  <td class="tl-st"><span class="st-open">Not started</span></td>
+                  <td class="tl-tx">Link/unlink a source</td>
+                </tr><tr class="d4">
+                  <td class="tl-id"><code>2.4.5.5</code></td>
+                  <td class="tl-st"><span class="st-open">Not started</span></td>
+                  <td class="tl-tx">Row counts per source</td>
+                </tr><tr class="d3">
+                  <td class="tl-id"><code>2.4.6</code></td>
+                  <td class="tl-st"><span class="st-open">Not started</span></td>
+                  <td class="tl-tx">Activity** —</td>
+                </tr><tr class="d4">
+                  <td class="tl-id"><code>2.4.6.1</code></td>
+                  <td class="tl-st"><span class="st-open">Not started</span></td>
+                  <td class="tl-tx">Questions with asker, latency, tools used</td>
+                </tr><tr class="d4">
+                  <td class="tl-id"><code>2.4.6.2</code></td>
+                  <td class="tl-st"><span class="st-open">Not started</span></td>
+                  <td class="tl-tx">Refusals, per assistant</td>
+                </tr><tr class="d4">
+                  <td class="tl-id"><code>2.4.6.3</code></td>
+                  <td class="tl-st"><span class="st-open">Not started</span></td>
+                  <td class="tl-tx">Failures with the error</td>
+                </tr><tr class="d4">
+                  <td class="tl-id"><code>2.4.6.4</code></td>
+                  <td class="tl-st"><span class="st-open">Not started</span></td>
+                  <td class="tl-tx">Cost per question against spend_cap_usd</td>
+                </tr><tr class="d4">
+                  <td class="tl-id"><code>2.4.6.5</code></td>
+                  <td class="tl-st"><span class="st-open">Not started</span></td>
+                  <td class="tl-tx">Answer quality: thumbs up/down, feeding §6.13</td>
+                </tr><tr class="d3">
+                  <td class="tl-id"><code>2.4.7</code></td>
+                  <td class="tl-st"><span class="st-open">Not started</span></td>
+                  <td class="tl-tx">Lifecycle** —</td>
+                </tr><tr class="d4">
+                  <td class="tl-id"><code>2.4.7.1</code></td>
+                  <td class="tl-st"><span class="st-done">Done</span></td>
+                  <td class="tl-tx">Create an assistant from the UI — proven with no code change:</td>
+                </tr><tr class="d4">
+                  <td class="tl-id"><code>2.4.7.2</code></td>
+                  <td class="tl-st"><span class="st-done">Done</span></td>
+                  <td class="tl-tx">Copy another assistant's tools — offered, and OFF by default</td>
+                </tr><tr class="d4">
+                  <td class="tl-id"><code>2.4.7.3</code></td>
+                  <td class="tl-st"><span class="st-open">Not started</span></td>
+                  <td class="tl-tx">Archive without deleting its history</td>
+                </tr>
+                </tbody>
+              </table>
+            </details><details class="tl-sec">
+              <summary>2.5 Platform <span class="tl-count">7/15</span></summary>
+              <table class="tl">
+                <tbody>
+                <tr class="d3">
+                  <td class="tl-id"><code>2.5.0</code></td>
+                  <td class="tl-st"><span class="st-done">Done</span></td>
+                  <td class="tl-tx">Staff directory registered as a platform connection (0035)</td>
+                </tr><tr class="d3">
+                  <td class="tl-id"><code>2.5.1</code></td>
+                  <td class="tl-st"><span class="st-part">Part done</span></td>
+                  <td class="tl-tx">Connections** —</td>
+                </tr><tr class="d4">
+                  <td class="tl-id"><code>2.5.1.1</code></td>
+                  <td class="tl-st"><span class="st-done">Done</span></td>
+                  <td class="tl-tx">Source, schedule, last run, status, summary</td>
+                </tr><tr class="d4">
+                  <td class="tl-id"><code>2.5.1.2</code></td>
+                  <td class="tl-st"><span class="st-open">Not started</span></td>
+                  <td class="tl-tx">Credential status / test-connection</td>
+                </tr><tr class="d4">
+                  <td class="tl-id"><code>2.5.1.3</code></td>
+                  <td class="tl-st"><span class="st-open">Not started</span></td>
+                  <td class="tl-tx">Re-run from the UI (needs §3.1)</td>
+                </tr><tr class="d3">
+                  <td class="tl-id"><code>2.5.2</code></td>
+                  <td class="tl-st"><span class="st-open">Not started</span></td>
+                  <td class="tl-tx">Backups** — list, trigger, download; npm run backup is CLI-only</td>
+                </tr><tr class="d3">
+                  <td class="tl-id"><code>2.5.3</code></td>
+                  <td class="tl-st"><span class="st-part">Part done</span></td>
+                  <td class="tl-tx">Audit log* — /admin/platform/audit 2.5.3.3 still open*</td>
+                </tr><tr class="d4">
+                  <td class="tl-id"><code>2.5.3.1</code></td>
+                  <td class="tl-st"><span class="st-done">Done</span></td>
+                  <td class="tl-tx">Last 20 writes on Platform, the full log on its own page</td>
+                </tr><tr class="d4">
+                  <td class="tl-id"><code>2.5.3.2</code></td>
+                  <td class="tl-st"><span class="st-done">Done</span></td>
+                  <td class="tl-tx">Filter by table, person and action, paginated, **server-side via</td>
+                </tr><tr class="d4">
+                  <td class="tl-id"><code>2.5.3.3</code></td>
+                  <td class="tl-st"><span class="st-open">Not started</span></td>
+                  <td class="tl-tx">Retention policy</td>
+                </tr><tr class="d3">
+                  <td class="tl-id"><code>2.5.4</code></td>
+                  <td class="tl-st"><span class="st-done">Done</span></td>
+                  <td class="tl-tx">Refusals** — with the reason. Someone turned away reports it as the</td>
+                </tr><tr class="d3">
+                  <td class="tl-id"><code>2.5.5</code></td>
+                  <td class="tl-st"><span class="st-done">Done</span></td>
+                  <td class="tl-tx">Questions** — channel, model, latency; also the §11 adoption measure</td>
+                </tr><tr class="d3">
+                  <td class="tl-id"><code>2.5.6</code></td>
+                  <td class="tl-st"><span class="st-open">Not started</span></td>
+                  <td class="tl-tx">Settings** — BRAIN_ACCESS_MODE and similar, env vars today</td>
+                </tr><tr class="d3">
+                  <td class="tl-id"><code>2.5.7</code></td>
+                  <td class="tl-st"><span class="st-open">Not started</span></td>
+                  <td class="tl-tx">Approval queue** — the human gate for §6.10; nothing needs it yet</td>
+                </tr><tr class="d3">
+                  <td class="tl-id"><code>2.5.8</code></td>
+                  <td class="tl-st"><span class="st-done">Done</span></td>
+                  <td class="tl-tx">Answer quality** — /admin/platform/quality. Ratings, the questions</td>
+                </tr>
+                </tbody>
+              </table>
+            </details><details class="tl-sec">
+              <summary>2.8 Console usability and control <span class="tl-count">6/7</span></summary>
+              <table class="tl">
+                <tbody>
+                <tr class="d3">
+                  <td class="tl-id"><code>2.8.1</code></td>
+                  <td class="tl-st"><span class="st-done">Done</span></td>
+                  <td class="tl-tx">Add / edit / activate / deactivate a person.* "user page should</td>
+                </tr><tr class="d3">
+                  <td class="tl-id"><code>2.8.2</code></td>
+                  <td class="tl-st"><span class="st-done">Done</span></td>
+                  <td class="tl-tx">The super admin is untouchable.* "No need of role dropdown as it</td>
+                </tr><tr class="d3">
+                  <td class="tl-id"><code>2.8.3</code></td>
+                  <td class="tl-st"><span class="st-done">Done</span></td>
+                  <td class="tl-tx">Pagination, search and column sorting — on the lists that have enough rows to need them. People (126 rows) sorts and pages at 25;…</td>
+                </tr><tr class="d3">
+                  <td class="tl-id"><code>2.8.4</code></td>
+                  <td class="tl-st"><span class="st-done">Done</span></td>
+                  <td class="tl-tx">When added, when changed, by whom — and a record's own history.**</td>
+                </tr><tr class="d3">
+                  <td class="tl-id"><code>2.8.5</code></td>
+                  <td class="tl-st"><span class="st-done">Done</span></td>
+                  <td class="tl-tx">Backups and export — done. Import deliberately not built. Automatic is ✅ DONE and VERIFIED — 58,605 rows across 41 tables…</td>
+                </tr><tr class="d3">
+                  <td class="tl-id"><code>2.8.6</code></td>
+                  <td class="tl-st"><span class="st-done">Done</span></td>
+                  <td class="tl-tx">Dashboards worth looking at** — the main Overview and one per</td>
+                </tr><tr class="d3">
+                  <td class="tl-id"><code>2.8.7</code></td>
+                  <td class="tl-st"><span class="st-open">Not started</span></td>
+                  <td class="tl-tx">Rupash: what roles should exist, and what should each see?** His</td>
+                </tr>
+                </tbody>
+              </table>
+            </details><details class="tl-sec">
+              <summary>2.6 Models & providers <span class="tl-count">9/12</span></summary>
+              <table class="tl">
+                <tbody>
+                <tr class="d3">
+                  <td class="tl-id"><code>2.6.1</code></td>
+                  <td class="tl-st"><span class="st-done">Done</span></td>
+                  <td class="tl-tx">model_providers / models (0038)</td>
+                </tr><tr class="d3">
+                  <td class="tl-id"><code>2.6.2</code></td>
+                  <td class="tl-st"><span class="st-done">Done</span></td>
+                  <td class="tl-tx">Providers listed with whether their key is present — the database</td>
+                </tr><tr class="d3">
+                  <td class="tl-id"><code>2.6.3</code></td>
+                  <td class="tl-st"><span class="st-done">Done</span></td>
+                  <td class="tl-tx">cheap / medium / strong routing, editable, live within a minute. One</td>
+                </tr><tr class="d3">
+                  <td class="tl-id"><code>2.6.4</code></td>
+                  <td class="tl-st"><span class="st-open">Not started</span></td>
+                  <td class="tl-tx">Per-assistant profile (model_profile exists, still null globally)</td>
+                </tr><tr class="d3">
+                  <td class="tl-id"><code>2.6.5</code></td>
+                  <td class="tl-st"><span class="st-done">Done</span></td>
+                  <td class="tl-tx">spend_cap_usd enforced (0044). Defaults to alert rather than</td>
+                </tr><tr class="d3">
+                  <td class="tl-id"><code>2.6.10</code></td>
+                  <td class="tl-st"><span class="st-done">Done</span></td>
+                  <td class="tl-tx">Quotas and failover** (0045). Amount + unit (tokens / requests /</td>
+                </tr><tr class="d3">
+                  <td class="tl-id"><code>2.6.11</code></td>
+                  <td class="tl-st"><span class="st-done">Done</span></td>
+                  <td class="tl-tx">Failover on BUSY, not just on quota.** A 429 used to retry the</td>
+                </tr><tr class="d3">
+                  <td class="tl-id"><code>2.6.12</code></td>
+                  <td class="tl-st"><span class="st-done">Done</span></td>
+                  <td class="tl-tx">Cached input priced separately** (0048). See §6.14</td>
+                </tr><tr class="d3">
+                  <td class="tl-id"><code>2.6.6</code></td>
+                  <td class="tl-st"><span class="st-done">Done</span></td>
+                  <td class="tl-tx">Usage and cost per model, from recorded token counts. The</td>
+                </tr><tr class="d3">
+                  <td class="tl-id"><code>2.6.7</code></td>
+                  <td class="tl-st"><span class="st-done">Done</span></td>
+                  <td class="tl-tx">Register a model without routing to it — that is what benchmarking</td>
+                </tr><tr class="d3">
+                  <td class="tl-id"><code>2.6.8</code></td>
+                  <td class="tl-st"><span class="st-open">Not started</span></td>
+                  <td class="tl-tx">Benchmark providers against the eval suite — the Anthropic adapter</td>
+                </tr><tr class="d3">
+                  <td class="tl-id"><code>2.6.9</code></td>
+                  <td class="tl-st"><span class="st-open">Not started</span></td>
+                  <td class="tl-tx">PDPA decision on MiniMax.** Plan §5 routes cheap-tier work to a</td>
+                </tr>
+                </tbody>
+              </table>
+            </details><details class="tl-sec">
+              <summary>2.7 Knowledge <span class="tl-count">7/8</span></summary>
+              <table class="tl">
+                <tbody>
+                <tr class="d3">
+                  <td class="tl-id"><code>2.7.1</code></td>
+                  <td class="tl-st"><span class="st-done">Done</span></td>
+                  <td class="tl-tx">List documents</td>
+                </tr><tr class="d3">
+                  <td class="tl-id"><code>2.7.2</code></td>
+                  <td class="tl-st"><span class="st-done">Done</span></td>
+                  <td class="tl-tx">Add and edit — deliberately plain. The bottleneck is that nobody has</td>
+                </tr><tr class="d3">
+                  <td class="tl-id"><code>2.7.3</code></td>
+                  <td class="tl-st"><span class="st-done">Done</span></td>
+                  <td class="tl-tx">No re-index step: search_vector is a GENERATED column, so the index</td>
+                </tr><tr class="d3">
+                  <td class="tl-id"><code>2.7.4</code></td>
+                  <td class="tl-st"><span class="st-done">Done</span></td>
+                  <td class="tl-tx">Test a query against the real ranking function — the one MIRA and</td>
+                </tr><tr class="d3">
+                  <td class="tl-id"><code>2.7.5</code></td>
+                  <td class="tl-st"><span class="st-open">Not started</span></td>
+                  <td class="tl-tx">Which assistants may read which documents</td>
+                </tr><tr class="d3">
+                  <td class="tl-id"><code>2.7.6</code></td>
+                  <td class="tl-st"><span class="st-done">Done</span></td>
+                  <td class="tl-tx">Stale flagging at a year — a stale SOP is a wrong answer waiting to</td>
+                </tr><tr class="d3">
+                  <td class="tl-id"><code>2.7.7</code></td>
+                  <td class="tl-st"><span class="st-done">Done</span></td>
+                  <td class="tl-tx">Recent questions surfaced beside it: what people actually asked and</td>
+                </tr><tr class="d3">
+                  <td class="tl-id"><code>2.7.8</code></td>
+                  <td class="tl-st"><span class="st-done">Done</span></td>
+                  <td class="tl-tx">Edits and deletes keep the FULL previous content in the audit row —</td>
+                </tr>
+                </tbody>
+              </table>
+            </details><details class="tl-sec">
+              <summary>2.9 Model benchmarking <span class="tl-count">4/5</span></summary>
+              <table class="tl">
+                <tbody>
+                <tr class="d3">
+                  <td class="tl-id"><code>2.9.1</code></td>
+                  <td class="tl-st"><span class="st-done">Done</span></td>
+                  <td class="tl-tx">model_benchmarks (migration 0059) — model, scenario, latency, cost, tokens, and</td>
+                </tr><tr class="d3">
+                  <td class="tl-id"><code>2.9.2</code></td>
+                  <td class="tl-st"><span class="st-done">Done</span></td>
+                  <td class="tl-tx">Scenarios come from lib/brain/eval-suite.ts.** The nine v1</td>
+                </tr><tr class="d3">
+                  <td class="tl-id"><code>2.9.3</code></td>
+                  <td class="tl-st"><span class="st-open">Not started</span></td>
+                  <td class="tl-tx">THE ONLY PIECE LEFT.** Runs automatically on model creation, in the background, plus a</td>
+                </tr><tr class="d3">
+                  <td class="tl-id"><code>2.9.4</code></td>
+                  <td class="tl-st"><span class="st-done">Done</span></td>
+                  <td class="tl-tx">Repeat each scenario ~3 times and take the median.** Not optional:</td>
+                </tr><tr class="d3">
+                  <td class="tl-id"><code>2.9.5</code></td>
+                  <td class="tl-st"><span class="st-done">Done</span></td>
+                  <td class="tl-tx">/admin/models shows median latency, p90, cost per question and pass</td>
+                </tr>
+                </tbody>
+              </table>
+            </details><details class="tl-sec">
+              <summary>2.10.1 Security <span class="tl-count">7/10</span></summary>
+              <table class="tl">
+                <tbody>
+                <tr class="d4">
+                  <td class="tl-id"><code>2.10.1.1</code></td>
+                  <td class="tl-st"><span class="st-done">Done</span></td>
+                  <td class="tl-tx">Open redirect in app/auth/callback/route.ts, CONFIRMED.** The</td>
+                </tr><tr class="d4">
+                  <td class="tl-id"><code>2.10.1.2</code></td>
+                  <td class="tl-st"><span class="st-done">Done</span></td>
+                  <td class="tl-tx">No security headers at all.** next.config.js sets none, so</td>
+                </tr><tr class="d4">
+                  <td class="tl-id"><code>2.10.1.3</code></td>
+                  <td class="tl-st"><span class="st-done">Done</span></td>
+                  <td class="tl-tx">The admin pages are guarded in one place.** Only</td>
+                </tr><tr class="d4">
+                  <td class="tl-id"><code>2.10.1.4</code></td>
+                  <td class="tl-st"><span class="st-part">Part done</span></td>
+                  <td class="tl-tx">audit_logs is not append-only.** No policy, revoke, rule or</td>
+                </tr><tr class="d4">
+                  <td class="tl-id"><code>2.10.1.5</code></td>
+                  <td class="tl-st"><span class="st-part">Part done</span></td>
+                  <td class="tl-tx">An admin action succeeds when its audit row fails.**</td>
+                </tr><tr class="d4">
+                  <td class="tl-id"><code>2.10.1.6</code></td>
+                  <td class="tl-st"><span class="st-done">Done</span></td>
+                  <td class="tl-tx">No CSRF defence, currently safe by inheritance.** Mutating admin</td>
+                </tr><tr class="d4">
+                  <td class="tl-id"><code>2.10.1.7</code></td>
+                  <td class="tl-st"><span class="st-done">Done</span></td>
+                  <td class="tl-tx">Export is unthrottled and unalerted.** Six per hour per admin counted from the append-only audit log itself, plus a Lark alert…</td>
+                </tr><tr class="d4">
+                  <td class="tl-id"><code>2.10.1.8</code></td>
+                  <td class="tl-st"><span class="st-done">Done</span></td>
+                  <td class="tl-tx">No session policy.** Idle 4h, absolute 7d, both env-overridable and both failing open; TOTP available and enforced only for those…</td>
+                </tr><tr class="d4">
+                  <td class="tl-id"><code>2.10.1.9</code></td>
+                  <td class="tl-st"><span class="st-done">Done</span></td>
+                  <td class="tl-tx">One authorization test.** npm run eval:admin-auth, 44 checks,</td>
+                </tr><tr class="d4">
+                  <td class="tl-id"><code>2.10.1.10</code></td>
+                  <td class="tl-st"><span class="st-open">Not started</span></td>
+                  <td class="tl-tx">Atomic audit.** One SECURITY DEFINER function per mutating</td>
+                </tr>
+                </tbody>
+              </table>
+            </details><details class="tl-sec">
+              <summary>2.10.2 Information architecture <span class="tl-count">3/3</span></summary>
+              <table class="tl">
+                <tbody>
+                <tr class="d4">
+                  <td class="tl-id"><code>2.10.2.1</code></td>
+                  <td class="tl-st"><span class="st-done">Done</span></td>
+                  <td class="tl-tx">Platform** keeps what you CHANGE: connections, backups,</td>
+                </tr><tr class="d4">
+                  <td class="tl-id"><code>2.10.2.2</code></td>
+                  <td class="tl-st"><span class="st-done">Done</span></td>
+                  <td class="tl-tx">Activity** takes what HAPPENED: questions, quality,</td>
+                </tr><tr class="d4">
+                  <td class="tl-id"><code>2.10.2.3</code></td>
+                  <td class="tl-st"><span class="st-done">Done</span></td>
+                  <td class="tl-tx">Two-level nav in the shell to carry the split</td>
+                </tr>
+                </tbody>
+              </table>
+            </details><details class="tl-sec">
+              <summary>2.10.3 The capped reads, which fail silently <span class="tl-count">2/2</span></summary>
+              <table class="tl">
+                <tbody>
+                <tr class="d4">
+                  <td class="tl-id"><code>2.10.3.1</code></td>
+                  <td class="tl-st"><span class="st-done">Done</span></td>
+                  <td class="tl-tx">Platform pulled the most recent 1,000 conversations (414 rows,</td>
+                </tr><tr class="d4">
+                  <td class="tl-id"><code>2.10.3.2</code></td>
+                  <td class="tl-st"><span class="st-done">Done</span></td>
+                  <td class="tl-tx">The Overview read site_checks with .limit(2000) and reports</td>
+                </tr>
+                </tbody>
+              </table>
+            </details><details class="tl-sec">
+              <summary>2.10.4 It reports, it does not control <span class="tl-count">3/7</span></summary>
+              <table class="tl">
+                <tbody>
+                <tr class="d4">
+                  <td class="tl-id"><code>2.10.4.1</code></td>
+                  <td class="tl-st"><span class="st-open">Not started</span></td>
+                  <td class="tl-tx">Run a sync, back up now, re-check sites, all via workflow_dispatch</td>
+                </tr><tr class="d4">
+                  <td class="tl-id"><code>2.10.4.2</code></td>
+                  <td class="tl-st"><span class="st-open">Not started</span></td>
+                  <td class="tl-tx">Test a connection's credentials (2.5.1.2)</td>
+                </tr><tr class="d4">
+                  <td class="tl-id"><code>2.10.4.3</code></td>
+                  <td class="tl-st"><span class="st-done">Done</span></td>
+                  <td class="tl-tx">Acknowledge a site-check finding.** acknowledged_at exists and</td>
+                </tr><tr class="d4">
+                  <td class="tl-id"><code>2.10.4.4</code></td>
+                  <td class="tl-st"><span class="st-done">Done</span></td>
+                  <td class="tl-tx">Settings screen** (2.5.6): access mode, rate limits, daily caps,</td>
+                </tr><tr class="d4">
+                  <td class="tl-id"><code>2.10.4.5</code></td>
+                  <td class="tl-st"><span class="st-open">Not started</span></td>
+                  <td class="tl-tx">Escalation routes editor (0054 is a table with no UI)</td>
+                </tr><tr class="d4">
+                  <td class="tl-id"><code>2.10.4.6</code></td>
+                  <td class="tl-st"><span class="st-open">Not started</span></td>
+                  <td class="tl-tx">Approval tiers per role (2.3.7, max_approval_tier unused)</td>
+                </tr><tr class="d4">
+                  <td class="tl-id"><code>2.10.4.7</code></td>
+                  <td class="tl-st"><span class="st-done">Done</span></td>
+                  <td class="tl-tx">Triage a thumbs-down: mark handled, with a note** (0064). The</td>
+                </tr>
+                </tbody>
+              </table>
+            </details><details class="tl-sec">
+              <summary>2.10.5 The UI itself <span class="tl-count">4/11</span></summary>
+              <table class="tl">
+                <tbody>
+                <tr class="d4">
+                  <td class="tl-id"><code>2.10.5.1</code></td>
+                  <td class="tl-st"><span class="st-part">Part done</span></td>
+                  <td class="tl-tx">Tokens, AppShell with a collapsing sidebar, Card, Badge, Stat,</td>
+                </tr><tr class="d4">
+                  <td class="tl-id"><code>2.10.5.2</code></td>
+                  <td class="tl-st"><span class="st-open">Not started</span></td>
+                  <td class="tl-tx">DataTable**: server-side sort, filter and paging, sticky header,</td>
+                </tr><tr class="d4">
+                  <td class="tl-id"><code>2.10.5.3</code></td>
+                  <td class="tl-st"><span class="st-part">Part done</span></td>
+                  <td class="tl-tx">Charts that answer a question**, not decoration. First one is</td>
+                </tr><tr class="d4">
+                  <td class="tl-id"><code>2.10.5.10</code></td>
+                  <td class="tl-st"><span class="st-open">Not started</span></td>
+                  <td class="tl-tx">The prompt config editor's markup.** 538 lines, the eval-gate</td>
+                </tr><tr class="d4">
+                  <td class="tl-id"><code>2.10.5.9</code></td>
+                  <td class="tl-st"><span class="st-done">Done</span></td>
+                  <td class="tl-tx">A real preview path for the console** — no longer needed the way</td>
+                </tr><tr class="d4">
+                  <td class="tl-id"><code>2.10.5.9a</code></td>
+                  <td class="tl-st"><span class="st-open">Not started</span></td>
+                  <td class="tl-tx">A real preview path for the console.** Verifying this needed a</td>
+                </tr><tr class="d4">
+                  <td class="tl-id"><code>2.10.5.4</code></td>
+                  <td class="tl-st"><span class="st-done">Done</span></td>
+                  <td class="tl-tx">Toasts and undo in place of setError plus a full</td>
+                </tr><tr class="d4">
+                  <td class="tl-id"><code>2.10.5.5</code></td>
+                  <td class="tl-st"><span class="st-part">Part done</span></td>
+                  <td class="tl-tx">Soft delete and restore — done for knowledge documents (0062), the only hard DELETE that existed. Nothing else in the console…</td>
+                </tr><tr class="d4">
+                  <td class="tl-id"><code>2.10.5.6</code></td>
+                  <td class="tl-st"><span class="st-done">Done</span></td>
+                  <td class="tl-tx">error.tsx and loading.tsx boundaries. There are none anywhere</td>
+                </tr><tr class="d4">
+                  <td class="tl-id"><code>2.10.5.7</code></td>
+                  <td class="tl-st"><span class="st-done">Done</span></td>
+                  <td class="tl-tx">Accessibility as a consequence of the primitives: labels, focus</td>
+                </tr><tr class="d4">
+                  <td class="tl-id"><code>2.10.5.8</code></td>
+                  <td class="tl-st"><span class="st-part">Part done</span></td>
+                  <td class="tl-tx">Mobile, which is 2.1.6. The shell half is **done and measured at</td>
+                </tr>
+                </tbody>
+              </table>
+            </details><details class="tl-sec">
+              <summary>2.10.6 Push, do not wait <span class="tl-count">1/1</span></summary>
+              <table class="tl">
+                <tbody>
+                <tr class="d4">
+                  <td class="tl-id"><code>2.10.6.1</code></td>
+                  <td class="tl-st"><span class="st-done">Done</span></td>
+                  <td class="tl-tx">The Overview's "needs attention" list arrives in Lark daily, 08:30 SGT, and sends nothing when there is nothing — a daily…</td>
+                </tr>
+                </tbody>
+              </table>
+            </details><details class="tl-sec">
+              <summary>2.11.2 Per-page, what to add <span class="tl-count">1/8</span></summary>
+              <table class="tl">
+                <tbody>
+                <tr class="d4">
+                  <td class="tl-id"><code>2.11.2.1</code></td>
+                  <td class="tl-st"><span class="st-done">Done</span></td>
+                  <td class="tl-tx">Panel + toolbar on the remaining eleven.** Mechanical now the</td>
+                </tr><tr class="d4">
+                  <td class="tl-id"><code>2.11.2.2</code></td>
+                  <td class="tl-st"><span class="st-open">Not started</span></td>
+                  <td class="tl-tx">Search on every list**, server-side where the table grows:</td>
+                </tr><tr class="d4">
+                  <td class="tl-id"><code>2.11.2.3</code></td>
+                  <td class="tl-st"><span class="st-open">Not started</span></td>
+                  <td class="tl-tx">Sortable columns** wherever there are genuine columns. Missing on</td>
+                </tr><tr class="d4">
+                  <td class="tl-id"><code>2.11.2.4</code></td>
+                  <td class="tl-st"><span class="st-open">Not started</span></td>
+                  <td class="tl-tx">Filters that match how each list is actually read**: site health</td>
+                </tr><tr class="d4">
+                  <td class="tl-id"><code>2.11.2.5</code></td>
+                  <td class="tl-st"><span class="st-open">Not started</span></td>
+                  <td class="tl-tx">Column visibility and a density toggle** on the wide tables</td>
+                </tr><tr class="d4">
+                  <td class="tl-id"><code>2.11.2.6</code></td>
+                  <td class="tl-st"><span class="st-open">Not started</span></td>
+                  <td class="tl-tx">Row actions in one place** — a consistent trailing actions cell</td>
+                </tr><tr class="d4">
+                  <td class="tl-id"><code>2.11.2.7</code></td>
+                  <td class="tl-st"><span class="st-open">Not started</span></td>
+                  <td class="tl-tx">Bulk actions beyond People.** Knowledge (retag, delete),</td>
+                </tr><tr class="d4">
+                  <td class="tl-id"><code>2.11.2.8</code></td>
+                  <td class="tl-st"><span class="st-open">Not started</span></td>
+                  <td class="tl-tx">Per-list export** of the current filtered view, using the audited</td>
+                </tr>
+                </tbody>
+              </table>
+            </details><details class="tl-sec">
+              <summary>2.11.3 Detail pages <span class="tl-count">4/5</span></summary>
+              <table class="tl">
+                <tbody>
+                <tr class="d4">
+                  <td class="tl-id"><code>2.11.3.1</code></td>
+                  <td class="tl-st"><span class="st-done">Done</span></td>
+                  <td class="tl-tx">Person detail** /admin/people/[id]: their questions, refusals,</td>
+                </tr><tr class="d4">
+                  <td class="tl-id"><code>2.11.3.2</code></td>
+                  <td class="tl-st"><span class="st-done">Done</span></td>
+                  <td class="tl-tx">Client detail** /admin/clients/[id], the missing one. Every</td>
+                </tr><tr class="d4">
+                  <td class="tl-id"><code>2.11.3.3</code></td>
+                  <td class="tl-st"><span class="st-done">Done</span></td>
+                  <td class="tl-tx">Question detail** /admin/activity/questions/[id]: the answer,</td>
+                </tr><tr class="d4">
+                  <td class="tl-id"><code>2.11.3.4</code></td>
+                  <td class="tl-st"><span class="st-blocked">Blocked</span></td>
+                  <td class="tl-tx">Knowledge document detail with version history — deliberately</td>
+                </tr><tr class="d4">
+                  <td class="tl-id"><code>2.11.3.5</code></td>
+                  <td class="tl-st"><span class="st-done">Done</span></td>
+                  <td class="tl-tx">Connection detail** /admin/platform/connections/[key]: run</td>
+                </tr>
+                </tbody>
+              </table>
+            </details><details class="tl-sec">
+              <summary>2.11.4 The interaction layer every one of those needs <span class="tl-count">6/9</span></summary>
+              <table class="tl">
+                <tbody>
+                <tr class="d4">
+                  <td class="tl-id"><code>2.11.4.1</code></td>
+                  <td class="tl-st"><span class="st-done">Done</span></td>
+                  <td class="tl-tx">Dialog** — real modals for add and confirm, replacing the three</td>
+                </tr><tr class="d4">
+                  <td class="tl-id"><code>2.11.4.2</code></td>
+                  <td class="tl-st"><span class="st-done">Done</span></td>
+                  <td class="tl-tx">Toast + undo**, replacing setError plus a full page refresh</td>
+                </tr><tr class="d4">
+                  <td class="tl-id"><code>2.11.4.3</code></td>
+                  <td class="tl-st"><span class="st-done">Done</span></td>
+                  <td class="tl-tx">Typed confirmation with blast radius** on destructive actions</td>
+                </tr><tr class="d4">
+                  <td class="tl-id"><code>2.11.4.4</code></td>
+                  <td class="tl-st"><span class="st-done">Done</span></td>
+                  <td class="tl-tx">Soft delete and restore.** Knowledge delete is a hard DELETE</td>
+                </tr><tr class="d4">
+                  <td class="tl-id"><code>2.11.4.5</code></td>
+                  <td class="tl-st"><span class="st-done">Done</span></td>
+                  <td class="tl-tx">loading.tsx and error.tsx** — there are none in the app, so a</td>
+                </tr><tr class="d4">
+                  <td class="tl-id"><code>2.11.4.6</code></td>
+                  <td class="tl-st"><span class="st-done">Done</span></td>
+                  <td class="tl-tx">Skeletons** on the server-rendered lists</td>
+                </tr><tr class="d4">
+                  <td class="tl-id"><code>2.11.4.7</code></td>
+                  <td class="tl-st"><span class="st-open">Not started</span></td>
+                  <td class="tl-tx">Breadcrumbs** once detail pages exist</td>
+                </tr><tr class="d4">
+                  <td class="tl-id"><code>2.11.4.8</code></td>
+                  <td class="tl-st"><span class="st-open">Not started</span></td>
+                  <td class="tl-tx">Global search** (⌘K) across people, clients, documents and</td>
+                </tr><tr class="d4">
+                  <td class="tl-id"><code>2.11.4.9</code></td>
+                  <td class="tl-st"><span class="st-open">Not started</span></td>
+                  <td class="tl-tx">Saved views**: the list state is already in the URL on most</td>
+                </tr>
+                </tbody>
+              </table>
+            </details><details class="tl-sec">
+              <summary>3.0 Infrastructure decisions — discussed 2026-08-17 evening <span class="tl-count">0/7</span></summary>
+              <table class="tl">
+                <tbody>
+                <tr class="d3">
+                  <td class="tl-id"><code>3.0.1</code></td>
+                  <td class="tl-st"><span class="st-open">Not started</span></td>
+                  <td class="tl-tx">CHECK A STATIC-IP PROXY BEFORE BUYING ANYTHING.** Five jobs already</td>
+                </tr><tr class="d3">
+                  <td class="tl-id"><code>3.0.2</code></td>
+                  <td class="tl-st"><span class="st-open">Not started</span></td>
+                  <td class="tl-tx">If a box is bought: DigitalOcean over Bluehost.** $200 credit over</td>
+                </tr><tr class="d3">
+                  <td class="tl-id"><code>3.0.3</code></td>
+                  <td class="tl-st"><span class="st-open">Not started</span></td>
+                  <td class="tl-tx">SUPERSEDED BY §16.D.2 — same intent, better mechanism. The reasoning below is right and stands; the implementation is now an MCP…</td>
+                </tr><tr class="d3">
+                  <td class="tl-id"><code>3.0.4</code></td>
+                  <td class="tl-st"><span class="st-open">Not started</span></td>
+                  <td class="tl-tx">Advice given: put Dify behind the SECOND agent, not MIRA.** A switch</td>
+                </tr><tr class="d3">
+                  <td class="tl-id"><code>3.0.5</code></td>
+                  <td class="tl-st"><span class="st-retired">Retired</span></td>
+                  <td class="tl-tx">Dify and n8n CANNOT run on Vercel, at any plan tier.** They are</td>
+                </tr><tr class="d3">
+                  <td class="tl-id"><code>3.0.6</code></td>
+                  <td class="tl-st"><span class="st-open">Not started</span></td>
+                  <td class="tl-tx">Keep Vercel for the app, keep Supabase managed.** Moving the app to</td>
+                </tr><tr class="d3">
+                  <td class="tl-id"><code>3.0.7</code></td>
+                  <td class="tl-st"><span class="st-gated">Gated</span></td>
+                  <td class="tl-tx">️ On-premise — parked at Rupash's request, 2026-08-17. Scoped for</td>
+                </tr>
+                </tbody>
+              </table>
+            </details><details class="tl-sec">
+              <summary>3.1 DigitalOcean droplet <span class="tl-count">0/5</span></summary>
+              <table class="tl">
+                <tbody>
+                <tr class="d3">
+                  <td class="tl-id"><code>3.1.1</code></td>
+                  <td class="tl-st"><span class="st-open">Not started</span></td>
+                  <td class="tl-tx">Create it</td>
+                </tr><tr class="d3">
+                  <td class="tl-id"><code>3.1.2</code></td>
+                  <td class="tl-st"><span class="st-open">Not started</span></td>
+                  <td class="tl-tx">Whitelist its IP on Laravel's MySQL. The real reason this matters:</td>
+                </tr><tr class="d3">
+                  <td class="tl-id"><code>3.1.3</code></td>
+                  <td class="tl-st"><span class="st-open">Not started</span></td>
+                  <td class="tl-tx">Run infra/vps/bootstrap.sh (written; installs, does not start)</td>
+                </tr><tr class="d3">
+                  <td class="tl-id"><code>3.1.4</code></td>
+                  <td class="tl-st"><span class="st-open">Not started</span></td>
+                  <td class="tl-tx">Caddy + TLS</td>
+                </tr><tr class="d3">
+                  <td class="tl-id"><code>3.1.5</code></td>
+                  <td class="tl-st"><span class="st-open">Not started</span></td>
+                  <td class="tl-tx">Backups of the box itself</td>
+                </tr>
+                </tbody>
+              </table>
+            </details><details class="tl-sec">
+              <summary>3.2 Scheduled syncs <span class="tl-count">3/5</span></summary>
+              <table class="tl">
+                <tbody>
+                <tr class="d3">
+                  <td class="tl-id"><code>3.2.1</code></td>
+                  <td class="tl-st"><span class="st-done">Done</span></td>
+                  <td class="tl-tx">Freshdesk nightly (GitHub Actions)</td>
+                </tr><tr class="d3">
+                  <td class="tl-id"><code>3.2.2</code></td>
+                  <td class="tl-st"><span class="st-done">Done</span></td>
+                  <td class="tl-tx">Lark user directory nightly (GitHub Actions)</td>
+                </tr><tr class="d3">
+                  <td class="tl-id"><code>3.2.3</code></td>
+                  <td class="tl-st"><span class="st-blocked">Blocked</span></td>
+                  <td class="tl-tx">Laravel 02:15 SGT — cron written, commented out, needs the IP</td>
+                </tr><tr class="d3">
+                  <td class="tl-id"><code>3.2.4</code></td>
+                  <td class="tl-st"><span class="st-done">Done</span></td>
+                  <td class="tl-tx">DONE 2026-08-20 — and it was never actually blocked on the IP. sync-lark.mjs shells out to lark-cli --as bot, which needs…</td>
+                </tr><tr class="d3">
+                  <td class="tl-id"><code>3.2.5</code></td>
+                  <td class="tl-st"><span class="st-open">Not started</span></td>
+                  <td class="tl-tx">Alert when a sync fails, rather than waiting for someone to look</td>
+                </tr>
+                </tbody>
+              </table>
+            </details><details class="tl-sec">
+              <summary>3.3 Dify <span class="tl-count">3/6</span></summary>
+              <table class="tl">
+                <tbody>
+                <tr class="d3">
+                  <td class="tl-id"><code>3.3.1</code></td>
+                  <td class="tl-st"><span class="st-done">Done</span></td>
+                  <td class="tl-tx">/api/knowledge/retrieval live and verified in production</td>
+                </tr><tr class="d3">
+                  <td class="tl-id"><code>3.3.2</code></td>
+                  <td class="tl-st"><span class="st-done">Done</span></td>
+                  <td class="tl-tx">Ranking is real (0022–0024) — a flat 1.0 would make score_threshold</td>
+                </tr><tr class="d3">
+                  <td class="tl-id"><code>3.3.3</code></td>
+                  <td class="tl-st"><span class="st-open">Not started</span></td>
+                  <td class="tl-tx">Stand it up — deferred to §16 Phase G, on the trigger above</td>
+                </tr><tr class="d3">
+                  <td class="tl-id"><code>3.3.4</code></td>
+                  <td class="tl-st"><span class="st-blocked">Blocked</span></td>
+                  <td class="tl-tx">Point its knowledge at our endpoint, score_threshold = 0 (its</td>
+                </tr><tr class="d3">
+                  <td class="tl-id"><code>3.3.5</code></td>
+                  <td class="tl-st"><span class="st-blocked">Blocked</span></td>
+                  <td class="tl-tx">Diff the agent template before trusting it</td>
+                </tr><tr class="d3">
+                  <td class="tl-id"><code>3.3.6</code></td>
+                  <td class="tl-st"><span class="st-done">Done</span></td>
+                  <td class="tl-tx">DECIDED 2026-08-20: neither.* Dify does not replace the reasoner and does not sit beside it — it sits above* it, orchestrating…</td>
+                </tr>
+                </tbody>
+              </table>
+            </details><details class="tl-sec">
+              <summary>3.4 n8n <span class="tl-count">2/4</span></summary>
+              <table class="tl">
+                <tbody>
+                <tr class="d3">
+                  <td class="tl-id"><code>3.4.1</code></td>
+                  <td class="tl-st"><span class="st-done">Done</span></td>
+                  <td class="tl-tx">Three workflows rewritten against the real schema and tested</td>
+                </tr><tr class="d3">
+                  <td class="tl-id"><code>3.4.2</code></td>
+                  <td class="tl-st"><span class="st-retired">Retired</span></td>
+                  <td class="tl-tx">Stand it up — retired, GitHub Actions covers it</td>
+                </tr><tr class="d3">
+                  <td class="tl-id"><code>3.4.3</code></td>
+                  <td class="tl-st"><span class="st-retired">Retired</span></td>
+                  <td class="tl-tx">Import and schedule — retired</td>
+                </tr><tr class="d3">
+                  <td class="tl-id"><code>3.4.4</code></td>
+                  <td class="tl-st"><span class="st-done">Done</span></td>
+                  <td class="tl-tx">DONE** — the morning digest ships from daily-digest.yml, verified running 2026-08-20</td>
+                </tr>
+                </tbody>
+              </table>
+            </details><details class="tl-sec">
+              <summary>3.5 Production hardening <span class="tl-count">0/4</span></summary>
+              <table class="tl">
+                <tbody>
+                <tr class="d3">
+                  <td class="tl-id"><code>3.5.1</code></td>
+                  <td class="tl-st"><span class="st-open">Not started</span></td>
+                  <td class="tl-tx">Vercel Pro — the cap is 120s, not 10s (measured 2026-08-20 from a real Vercel Runtime Timeout Error). It still bites: §16.D.5's…</td>
+                </tr><tr class="d3">
+                  <td class="tl-id"><code>3.5.2</code></td>
+                  <td class="tl-st"><span class="st-open">Not started</span></td>
+                  <td class="tl-tx">Supabase Pro, the day real staff depend on it</td>
+                </tr><tr class="d3">
+                  <td class="tl-id"><code>3.5.3</code></td>
+                  <td class="tl-st"><span class="st-open">Not started</span></td>
+                  <td class="tl-tx">Uptime monitoring on the Brain itself</td>
+                </tr><tr class="d3">
+                  <td class="tl-id"><code>3.5.4</code></td>
+                  <td class="tl-st"><span class="st-open">Not started</span></td>
+                  <td class="tl-tx">Restore drill — an untested backup is a hope. Still open, and still never executed; also ADR §12.3</td>
+                </tr>
+                </tbody>
+              </table>
+            </details><details class="tl-sec">
+              <summary>4. Data quality <span class="tl-count">6/9</span></summary>
+              <table class="tl">
+                <tbody>
+                <tr class="d2">
+                  <td class="tl-id"><code>4.1</code></td>
+                  <td class="tl-st"><span class="st-done">Done</span></td>
+                  <td class="tl-tx">127 flagged leftover client records — reviewed</td>
+                </tr><tr class="d2">
+                  <td class="tl-id"><code>4.2</code></td>
+                  <td class="tl-st"><span class="st-done">Done</span></td>
+                  <td class="tl-tx">38 held merge groups — dissolved once the split defects were fixed</td>
+                </tr><tr class="d2">
+                  <td class="tl-id"><code>4.3</code></td>
+                  <td class="tl-st"><span class="st-done">Done</span></td>
+                  <td class="tl-tx">The bundle split — applied, 606 new clients, 902 companies unbundled</td>
+                </tr><tr class="d2">
+                  <td class="tl-id"><code>4.4</code></td>
+                  <td class="tl-st"><span class="st-done">Done</span></td>
+                  <td class="tl-tx">Four sister-company families — split, per *"you can mark them</td>
+                </tr><tr class="d2">
+                  <td class="tl-id"><code>4.5</code></td>
+                  <td class="tl-st"><span class="st-open">Not started</span></td>
+                  <td class="tl-tx">type_of_hosting labels — unresolvable from the database; needs the</td>
+                </tr><tr class="d2">
+                  <td class="tl-id"><code>4.6</code></td>
+                  <td class="tl-st"><span class="st-open">Not started</span></td>
+                  <td class="tl-tx">Lark's dual-purpose Address field — addresses on some rows, renewal</td>
+                </tr><tr class="d2">
+                  <td class="tl-id"><code>4.7</code></td>
+                  <td class="tl-st"><span class="st-part">Part done</span></td>
+                  <td class="tl-tx">18 domains on more than one website row, 14 of them spanning more</td>
+                </tr><tr class="d2">
+                  <td class="tl-id"><code>4.8</code></td>
+                  <td class="tl-st"><span class="st-done">Done</span></td>
+                  <td class="tl-tx">service_lines whose website belongs to another client — now 0</td>
+                </tr><tr class="d2">
+                  <td class="tl-id"><code>4.9</code></td>
+                  <td class="tl-st"><span class="st-done">Done</span></td>
+                  <td class="tl-tx">2,421 service lines with no website — 179 moved to the client their</td>
+                </tr>
+                </tbody>
+              </table>
+            </details><details class="tl-sec">
+              <summary>5. Knowledge — Plan Phase 3, "ongoing" <span class="tl-count">2/7</span></summary>
+              <table class="tl">
+                <tbody>
+                <tr class="d2">
+                  <td class="tl-id"><code>5.1</code></td>
+                  <td class="tl-st"><span class="st-done">Done</span></td>
+                  <td class="tl-tx">knowledge_documents holds 16 real documents** — 14 Verz SOPs from</td>
+                </tr><tr class="d2">
+                  <td class="tl-id"><code>5.2</code></td>
+                  <td class="tl-st"><span class="st-open">Not started</span></td>
+                  <td class="tl-tx">Google Drive ingestion — KIV, Rupash's call</td>
+                </tr><tr class="d2">
+                  <td class="tl-id"><code>5.3</code></td>
+                  <td class="tl-st"><span class="st-done">Done</span></td>
+                  <td class="tl-tx">Lark Wiki ingestion — sync-lark-wiki.mjs, identity is the wiki node</td>
+                </tr><tr class="d2">
+                  <td class="tl-id"><code>5.4</code></td>
+                  <td class="tl-st"><span class="st-part">Part done</span></td>
+                  <td class="tl-tx">The maintenance SOP, escalation rules, and what counts as a good</td>
+                </tr><tr class="d2">
+                  <td class="tl-id"><code>5.5</code></td>
+                  <td class="tl-st"><span class="st-open">Not started</span></td>
+                  <td class="tl-tx">Client communication guidelines — needed before §6.7 drafting</td>
+                </tr><tr class="d2">
+                  <td class="tl-id"><code>5.6</code></td>
+                  <td class="tl-st"><span class="st-open">Not started</span></td>
+                  <td class="tl-tx">Troubleshooting guides — the raw material for §6.6 investigation</td>
+                </tr><tr class="d2">
+                  <td class="tl-id"><code>5.7</code></td>
+                  <td class="tl-st"><span class="st-open">Not started</span></td>
+                  <td class="tl-tx">Embeddings + pgvector. Search is lexical today; pin the model and store</td>
+                </tr>
+                </tbody>
+              </table>
+            </details><details class="tl-sec">
+              <summary>6.1 Client intelligence <span class="tl-count">7/8</span></summary>
+              <table class="tl">
+                <tbody>
+                <tr class="d3">
+                  <td class="tl-id"><code>6.1.1</code></td>
+                  <td class="tl-st"><span class="st-done">Done</span></td>
+                  <td class="tl-tx">Client details, contacts, websites, PM</td>
+                </tr><tr class="d3">
+                  <td class="tl-id"><code>6.1.2</code></td>
+                  <td class="tl-st"><span class="st-done">Done</span></td>
+                  <td class="tl-tx">Maintenance status and expiry</td>
+                </tr><tr class="d3">
+                  <td class="tl-id"><code>6.1.3</code></td>
+                  <td class="tl-st"><span class="st-done">Done</span></td>
+                  <td class="tl-tx">Service credits, paid vs free (0028)</td>
+                </tr><tr class="d3">
+                  <td class="tl-id"><code>6.1.4</code></td>
+                  <td class="tl-st"><span class="st-done">Done</span></td>
+                  <td class="tl-tx">Search by name, URL, contact, email, colleague, project — 16/16 eval</td>
+                </tr><tr class="d3">
+                  <td class="tl-id"><code>6.1.5</code></td>
+                  <td class="tl-st"><span class="st-open">Not started</span></td>
+                  <td class="tl-tx">Commercial context — needs §8</td>
+                </tr><tr class="d3">
+                  <td class="tl-id"><code>6.1.6</code></td>
+                  <td class="tl-st"><span class="st-done">Done</span></td>
+                  <td class="tl-tx">Money is genuinely gated now** (0046). client.money had been in</td>
+                </tr><tr class="d3">
+                  <td class="tl-id"><code>6.1.7</code></td>
+                  <td class="tl-st"><span class="st-done">Done</span></td>
+                  <td class="tl-tx">Service credits split out of Money*, per Rupash: "service credits</td>
+                </tr><tr class="d3">
+                  <td class="tl-id"><code>6.1.8</code></td>
+                  <td class="tl-st"><span class="st-done">Done</span></td>
+                  <td class="tl-tx">Roles Project Manager and Digital Marketing added, both with</td>
+                </tr>
+                </tbody>
+              </table>
+            </details><details class="tl-sec">
+              <summary>6.2 Infrastructure intelligence <span class="tl-count">6/8</span></summary>
+              <table class="tl">
+                <tbody>
+                <tr class="d3">
+                  <td class="tl-id"><code>6.2.1</code></td>
+                  <td class="tl-st"><span class="st-done">Done</span></td>
+                  <td class="tl-tx">Domain, hosting, SSL expiry from the Lark Base</td>
+                </tr><tr class="d3">
+                  <td class="tl-id"><code>6.2.2</code></td>
+                  <td class="tl-st"><span class="st-done">Done</span></td>
+                  <td class="tl-tx">Registrar and renewal notes</td>
+                </tr><tr class="d3">
+                  <td class="tl-id"><code>6.2.3</code></td>
+                  <td class="tl-st"><span class="st-done">Done</span></td>
+                  <td class="tl-tx">Live DNS (A and CNAME) via live_site_check</td>
+                </tr><tr class="d3">
+                  <td class="tl-id"><code>6.2.4</code></td>
+                  <td class="tl-st"><span class="st-open">Not started</span></td>
+                  <td class="tl-tx">Cloudflare / CDN state — needs the Cloudflare API, not just a probe</td>
+                </tr><tr class="d3">
+                  <td class="tl-id"><code>6.2.5</code></td>
+                  <td class="tl-st"><span class="st-done">Done</span></td>
+                  <td class="tl-tx">Reachability and HTTP status, including the redirect chain</td>
+                </tr><tr class="d3">
+                  <td class="tl-id"><code>6.2.6</code></td>
+                  <td class="tl-st"><span class="st-done">Done</span></td>
+                  <td class="tl-tx">Live SSL — the certificate as it is now.** Every expiry answer used</td>
+                </tr><tr class="d3">
+                  <td class="tl-id"><code>6.2.7</code></td>
+                  <td class="tl-st"><span class="st-done">Done</span></td>
+                  <td class="tl-tx">Whole-book reconciliation** — scripts/check-live-vs-records.mjs,</td>
+                </tr><tr class="d3">
+                  <td class="tl-id"><code>6.2.8</code></td>
+                  <td class="tl-st"><span class="st-part">Part done</span></td>
+                  <td class="tl-tx">Runs nightly** — .github/workflows/live-site-checks.yml, 03:30</td>
+                </tr>
+                </tbody>
+              </table>
+            </details><details class="tl-sec">
+              <summary>6.3 Ticket intelligence <span class="tl-count">2/6</span></summary>
+              <table class="tl">
+                <tbody>
+                <tr class="d3">
+                  <td class="tl-id"><code>6.3.1</code></td>
+                  <td class="tl-st"><span class="st-done">Done</span></td>
+                  <td class="tl-tx">30,000 tickets, resolved to clients</td>
+                </tr><tr class="d3">
+                  <td class="tl-id"><code>6.3.2</code></td>
+                  <td class="tl-st"><span class="st-done">Done</span></td>
+                  <td class="tl-tx">Recent tickets per client</td>
+                </tr><tr class="d3">
+                  <td class="tl-id"><code>6.3.3</code></td>
+                  <td class="tl-st"><span class="st-open">Not started</span></td>
+                  <td class="tl-tx">Similar-ticket matching (ticket_similarities exists, empty) —</td>
+                </tr><tr class="d3">
+                  <td class="tl-id"><code>6.3.4</code></td>
+                  <td class="tl-st"><span class="st-open">Not started</span></td>
+                  <td class="tl-tx">Recurring-issue detection beyond what the model spots ad hoc</td>
+                </tr><tr class="d3">
+                  <td class="tl-id"><code>6.3.5</code></td>
+                  <td class="tl-st"><span class="st-open">Not started</span></td>
+                  <td class="tl-tx">Previous solutions surfaced with the ticket</td>
+                </tr><tr class="d3">
+                  <td class="tl-id"><code>6.3.6</code></td>
+                  <td class="tl-st"><span class="st-open">Not started</span></td>
+                  <td class="tl-tx">Per-client complaint history and sentiment</td>
+                </tr>
+                </tbody>
+              </table>
+            </details><details class="tl-sec">
+              <summary>6.5 Ticket classification <span class="tl-count">0/4</span></summary>
+              <table class="tl">
+                <tbody>
+                <tr class="d3">
+                  <td class="tl-id"><code>6.5.1</code></td>
+                  <td class="tl-st"><span class="st-open">Not started</span></td>
+                  <td class="tl-tx">Category, urgency, risk on arrival</td>
+                </tr><tr class="d3">
+                  <td class="tl-id"><code>6.5.2</code></td>
+                  <td class="tl-st"><span class="st-open">Not started</span></td>
+                  <td class="tl-tx">Client identification from ticket content</td>
+                </tr><tr class="d3">
+                  <td class="tl-id"><code>6.5.3</code></td>
+                  <td class="tl-st"><span class="st-open">Not started</span></td>
+                  <td class="tl-tx">Sentiment and escalation-risk scoring</td>
+                </tr><tr class="d3">
+                  <td class="tl-id"><code>6.5.4</code></td>
+                  <td class="tl-st"><span class="st-open">Not started</span></td>
+                  <td class="tl-tx">Route to the right person</td>
+                </tr>
+                </tbody>
+              </table>
+            </details><details class="tl-sec">
+              <summary>6.6 Investigation agent <span class="tl-count">0/4</span></summary>
+              <table class="tl">
+                <tbody>
+                <tr class="d3">
+                  <td class="tl-id"><code>6.6.1</code></td>
+                  <td class="tl-st"><span class="st-open">Not started</span></td>
+                  <td class="tl-tx">Correlate hosting + Cloudflare + SSL + DNS + prior tickets</td>
+                </tr><tr class="d3">
+                  <td class="tl-id"><code>6.6.2</code></td>
+                  <td class="tl-st"><span class="st-open">Not started</span></td>
+                  <td class="tl-tx">Known-incident matching across clients — "three sites on the same</td>
+                </tr><tr class="d3">
+                  <td class="tl-id"><code>6.6.3</code></td>
+                  <td class="tl-st"><span class="st-open">Not started</span></td>
+                  <td class="tl-tx">Technical diagnosis with a confidence score</td>
+                </tr><tr class="d3">
+                  <td class="tl-id"><code>6.6.4</code></td>
+                  <td class="tl-st"><span class="st-open">Not started</span></td>
+                  <td class="tl-tx">Say what it checked and what it could not — an investigation that</td>
+                </tr>
+                </tbody>
+              </table>
+            </details><details class="tl-sec">
+              <summary>6.7 Drafting <span class="tl-count">0/4</span></summary>
+              <table class="tl">
+                <tbody>
+                <tr class="d3">
+                  <td class="tl-id"><code>6.7.1</code></td>
+                  <td class="tl-st"><span class="st-open">Not started</span></td>
+                  <td class="tl-tx">Draft a reply, never sent unreviewed</td>
+                </tr><tr class="d3">
+                  <td class="tl-id"><code>6.7.2</code></td>
+                  <td class="tl-st"><span class="st-open">Not started</span></td>
+                  <td class="tl-tx">Match Verz's tone (needs §5.5)</td>
+                </tr><tr class="d3">
+                  <td class="tl-id"><code>6.7.3</code></td>
+                  <td class="tl-st"><span class="st-open">Not started</span></td>
+                  <td class="tl-tx">Cite which record each claim came from</td>
+                </tr><tr class="d3">
+                  <td class="tl-id"><code>6.7.4</code></td>
+                  <td class="tl-st"><span class="st-open">Not started</span></td>
+                  <td class="tl-tx">Learn from what the human edited before sending</td>
+                </tr>
+                </tbody>
+              </table>
+            </details><details class="tl-sec">
+              <summary>6.8 Escalation & handoff <span class="tl-count">0/5</span></summary>
+              <table class="tl">
+                <tbody>
+                <tr class="d3">
+                  <td class="tl-id"><code>6.8.1</code></td>
+                  <td class="tl-st"><span class="st-open">Not started</span></td>
+                  <td class="tl-tx">Encode the escalation rules (needs §5.4)</td>
+                </tr><tr class="d3">
+                  <td class="tl-id"><code>6.8.2</code></td>
+                  <td class="tl-st"><span class="st-open">Not started</span></td>
+                  <td class="tl-tx">Detect when a ticket exceeds the AI's competence</td>
+                </tr><tr class="d3">
+                  <td class="tl-id"><code>6.8.3</code></td>
+                  <td class="tl-st"><span class="st-open">Not started</span></td>
+                  <td class="tl-tx">Hand off with context, not by dropping the thread</td>
+                </tr><tr class="d3">
+                  <td class="tl-id"><code>6.8.4</code></td>
+                  <td class="tl-st"><span class="st-open">Not started</span></td>
+                  <td class="tl-tx">Escalate on client sentiment, not only technical severity</td>
+                </tr><tr class="d3">
+                  <td class="tl-id"><code>6.8.5</code></td>
+                  <td class="tl-st"><span class="st-open">Not started</span></td>
+                  <td class="tl-tx">Notify the right person in Lark</td>
+                </tr>
+                </tbody>
+              </table>
+            </details><details class="tl-sec">
+              <summary>6.9 Three support tiers <span class="tl-count">0/5</span></summary>
+              <table class="tl">
+                <tbody>
+                <tr class="d3">
+                  <td class="tl-id"><code>6.9.1</code></td>
+                  <td class="tl-st"><span class="st-open">Not started</span></td>
+                  <td class="tl-tx">Tier 1 — AI answers directly (simple FAQ)</td>
+                </tr><tr class="d3">
+                  <td class="tl-id"><code>6.9.2</code></td>
+                  <td class="tl-st"><span class="st-open">Not started</span></td>
+                  <td class="tl-tx">Tier 2 — AI drafts, human approves (medium complexity)</td>
+                </tr><tr class="d3">
+                  <td class="tl-id"><code>6.9.3</code></td>
+                  <td class="tl-st"><span class="st-open">Not started</span></td>
+                  <td class="tl-tx">Tier 3 — human handles, AI supports (complex / high-risk)</td>
+                </tr><tr class="d3">
+                  <td class="tl-id"><code>6.9.4</code></td>
+                  <td class="tl-st"><span class="st-open">Not started</span></td>
+                  <td class="tl-tx">The confidence threshold that decides the tier</td>
+                </tr><tr class="d3">
+                  <td class="tl-id"><code>6.9.5</code></td>
+                  <td class="tl-st"><span class="st-open">Not started</span></td>
+                  <td class="tl-tx">Measure how often each tier was the right call</td>
+                </tr>
+                </tbody>
+              </table>
+            </details><details class="tl-sec">
+              <summary>6.10 AI actions <span class="tl-count">0/8</span></summary>
+              <table class="tl">
+                <tbody>
+                <tr class="d3">
+                  <td class="tl-id"><code>6.10.1</code></td>
+                  <td class="tl-st"><span class="st-open">Not started</span></td>
+                  <td class="tl-tx">Low risk, automatic** — clear cache, check SSL/uptime, update a</td>
+                </tr><tr class="d3">
+                  <td class="tl-id"><code>6.10.2</code></td>
+                  <td class="tl-st"><span class="st-open">Not started</span></td>
+                  <td class="tl-tx">Medium risk, approval required** — DNS or Cloudflare changes,</td>
+                </tr><tr class="d3">
+                  <td class="tl-id"><code>6.10.3</code></td>
+                  <td class="tl-st"><span class="st-open">Not started</span></td>
+                  <td class="tl-tx">High risk, always approval** — deploys, database changes,</td>
+                </tr><tr class="d3">
+                  <td class="tl-id"><code>6.10.4</code></td>
+                  <td class="tl-st"><span class="st-open">Not started</span></td>
+                  <td class="tl-tx">The approval queue (§2.5.7)</td>
+                </tr><tr class="d3">
+                  <td class="tl-id"><code>6.10.5</code></td>
+                  <td class="tl-st"><span class="st-open">Not started</span></td>
+                  <td class="tl-tx">Verify after execution — an action that reports success without</td>
+                </tr><tr class="d3">
+                  <td class="tl-id"><code>6.10.6</code></td>
+                  <td class="tl-st"><span class="st-open">Not started</span></td>
+                  <td class="tl-tx">Rollback for every action that has one</td>
+                </tr><tr class="d3">
+                  <td class="tl-id"><code>6.10.7</code></td>
+                  <td class="tl-st"><span class="st-open">Not started</span></td>
+                  <td class="tl-tx">ai_actions audit trail, already contracted in lib/audit.ts</td>
+                </tr><tr class="d3">
+                  <td class="tl-id"><code>6.10.8</code></td>
+                  <td class="tl-st"><span class="st-open">Not started</span></td>
+                  <td class="tl-tx">The write-back decision.** Everything is read-only today and</td>
+                </tr>
+                </tbody>
+              </table>
+            </details><details class="tl-sec">
+              <summary>6.11 Proactive maintenance <span class="tl-count">0/5</span></summary>
+              <table class="tl">
+                <tbody>
+                <tr class="d3">
+                  <td class="tl-id"><code>6.11.1</code></td>
+                  <td class="tl-st"><span class="st-open">Not started</span></td>
+                  <td class="tl-tx">Daily sweep of domains, hosting, SSL, uptime</td>
+                </tr><tr class="d3">
+                  <td class="tl-id"><code>6.11.2</code></td>
+                  <td class="tl-st"><span class="st-open">Not started</span></td>
+                  <td class="tl-tx">AI risk scoring, not just a date comparison</td>
+                </tr><tr class="d3">
+                  <td class="tl-id"><code>6.11.3</code></td>
+                  <td class="tl-st"><span class="st-open">Not started</span></td>
+                  <td class="tl-tx">Lark alerts before the client notices</td>
+                </tr><tr class="d3">
+                  <td class="tl-id"><code>6.11.4</code></td>
+                  <td class="tl-st"><span class="st-open">Not started</span></td>
+                  <td class="tl-tx">Reconcile with the two reminder systems that already exist** —</td>
+                </tr><tr class="d3">
+                  <td class="tl-id"><code>6.11.5</code></td>
+                  <td class="tl-st"><span class="st-open">Not started</span></td>
+                  <td class="tl-tx">Morning digest into Lark (the n8n workflow, §3.4.4)</td>
+                </tr>
+                </tbody>
+              </table>
+            </details><details class="tl-sec">
+              <summary>6.12 Autonomous resolution <span class="tl-count">0/4</span></summary>
+              <table class="tl">
+                <tbody>
+                <tr class="d3">
+                  <td class="tl-id"><code>6.12.1</code></td>
+                  <td class="tl-st"><span class="st-open">Not started</span></td>
+                  <td class="tl-tx">End-to-end handling of low-risk, high-confidence tickets</td>
+                </tr><tr class="d3">
+                  <td class="tl-id"><code>6.12.2</code></td>
+                  <td class="tl-st"><span class="st-open">Not started</span></td>
+                  <td class="tl-tx">Human involvement only on low confidence, high risk, or anything</td>
+                </tr><tr class="d3">
+                  <td class="tl-id"><code>6.12.3</code></td>
+                  <td class="tl-st"><span class="st-open">Not started</span></td>
+                  <td class="tl-tx">Document what it did, in the ticket</td>
+                </tr><tr class="d3">
+                  <td class="tl-id"><code>6.12.4</code></td>
+                  <td class="tl-st"><span class="st-open">Not started</span></td>
+                  <td class="tl-tx">A kill switch that stops it mid-flight</td>
+                </tr>
+                </tbody>
+              </table>
+            </details><details class="tl-sec">
+              <summary>6.13 Learning <span class="tl-count">1/4</span></summary>
+              <table class="tl">
+                <tbody>
+                <tr class="d3">
+                  <td class="tl-id"><code>6.13.1</code></td>
+                  <td class="tl-st"><span class="st-part">Part done</span></td>
+                  <td class="tl-tx">Capture corrections as training signal — the channel exists</td>
+                </tr><tr class="d3">
+                  <td class="tl-id"><code>6.13.2</code></td>
+                  <td class="tl-st"><span class="st-open">Not started</span></td>
+                  <td class="tl-tx">Turn a resolved novel ticket into a knowledge document</td>
+                </tr><tr class="d3">
+                  <td class="tl-id"><code>6.13.3</code></td>
+                  <td class="tl-st"><span class="st-done">Done</span></td>
+                  <td class="tl-tx">Track answer quality over time, so a regression is visible — see</td>
+                </tr><tr class="d3">
+                  <td class="tl-id"><code>6.13.4</code></td>
+                  <td class="tl-st"><span class="st-part">Part done</span></td>
+                  <td class="tl-tx">Grow the eval suite from real failures, not imagined ones. The</td>
+                </tr>
+                </tbody>
+              </table>
+            </details><details class="tl-sec">
+              <summary>6.14 Cost and model orchestration <span class="tl-count">4/6</span></summary>
+              <table class="tl">
+                <tbody>
+                <tr class="d3">
+                  <td class="tl-id"><code>6.14.1</code></td>
+                  <td class="tl-st"><span class="st-done">Done</span></td>
+                  <td class="tl-tx">Task routing.** A cheap-tier classifier picks simple / standard /</td>
+                </tr><tr class="d3">
+                  <td class="tl-id"><code>6.14.2</code></td>
+                  <td class="tl-st"><span class="st-done">Done</span></td>
+                  <td class="tl-tx">Benchmarked before enabling** — 9/9 on the v1 suite running</td>
+                </tr><tr class="d3">
+                  <td class="tl-id"><code>6.14.3</code></td>
+                  <td class="tl-st"><span class="st-done">Done</span></td>
+                  <td class="tl-tx">standard deliberately stays on the strong model. Combining several</td>
+                </tr><tr class="d3">
+                  <td class="tl-id"><code>6.14.4</code></td>
+                  <td class="tl-st"><span class="st-done">Done</span></td>
+                  <td class="tl-tx">Caching — it was already working.** Probed Moonshot directly: two</td>
+                </tr><tr class="d3">
+                  <td class="tl-id"><code>6.14.5</code></td>
+                  <td class="tl-st"><span class="st-open">Not started</span></td>
+                  <td class="tl-tx">K2.6's cached rate is unpublished, so its cached tokens still bill</td>
+                </tr><tr class="d3">
+                  <td class="tl-id"><code>6.14.6</code></td>
+                  <td class="tl-st"><span class="st-open">Not started</span></td>
+                  <td class="tl-tx">Cache hit rate is ~53%, close to the ceiling for this workload: the</td>
+                </tr>
+                </tbody>
+              </table>
+            </details><details class="tl-sec">
+              <summary>6.13 Learning — continued <span class="tl-count">1/1</span></summary>
+              <table class="tl">
+                <tbody>
+                <tr class="d3">
+                  <td class="tl-id"><code>6.13.5</code></td>
+                  <td class="tl-st"><span class="st-done">Done</span></td>
+                  <td class="tl-tx">Both suites re-run after today's changes to the reasoner signature,</td>
+                </tr>
+                </tbody>
+              </table>
+            </details><details class="tl-sec">
+              <summary>6.15 The harness <span class="tl-count">3/6</span></summary>
+              <table class="tl">
+                <tbody>
+                <tr class="d3">
+                  <td class="tl-id"><code>6.15.1</code></td>
+                  <td class="tl-st"><span class="st-done">Done</span></td>
+                  <td class="tl-tx">Tracing — see the path, not just the destination* (migration</td>
+                </tr><tr class="d3">
+                  <td class="tl-id"><code>6.15.2</code></td>
+                  <td class="tl-st"><span class="st-done">Done</span></td>
+                  <td class="tl-tx">A prompt can be tested before 126 people judge it* (migration</td>
+                </tr><tr class="d3">
+                  <td class="tl-id"><code>6.15.3</code></td>
+                  <td class="tl-st"><span class="st-done">Done</span></td>
+                  <td class="tl-tx">Whether the answers are any good* (migration 0051)*. Everything</td>
+                </tr><tr class="d3">
+                  <td class="tl-id"><code>6.15.4</code></td>
+                  <td class="tl-st"><span class="st-open">Not started</span></td>
+                  <td class="tl-tx">Action scaffolding — deliberately NOT built yet.** Approvals,</td>
+                </tr><tr class="d3">
+                  <td class="tl-id"><code>6.15.5</code></td>
+                  <td class="tl-st"><span class="st-open">Not started</span></td>
+                  <td class="tl-tx">Hallucination checks — the trace makes them possible (compare what</td>
+                </tr><tr class="d3">
+                  <td class="tl-id"><code>6.15.6</code></td>
+                  <td class="tl-st"><span class="st-open">Not started</span></td>
+                  <td class="tl-tx">Rating from a Lark reaction rather than a reply, which is the</td>
+                </tr>
+                </tbody>
+              </table>
+            </details><details class="tl-sec">
+              <summary>6.16 Answer latency <span class="tl-count">2/10</span></summary>
+              <table class="tl">
+                <tbody>
+                <tr class="d3">
+                  <td class="tl-id"><code>6.16.1</code></td>
+                  <td class="tl-st"><span class="st-retired">Retired</span></td>
+                  <td class="tl-tx">Turn model routing off — TESTED AND REVERTED, my hypothesis was</td>
+                </tr><tr class="d3">
+                  <td class="tl-id"><code>6.16.2</code></td>
+                  <td class="tl-st"><span class="st-done">Done</span></td>
+                  <td class="tl-tx">Merged into find_client (migration 0058), and it did not buy</td>
+                </tr><tr class="d3">
+                  <td class="tl-id"><code>6.16.3</code></td>
+                  <td class="tl-st"><span class="st-gated">Gated</span></td>
+                  <td class="tl-tx">️ Streaming — HELD by Rupash, *"worth revisiting properly rather</td>
+                </tr><tr class="d3">
+                  <td class="tl-id"><code>6.16.4</code></td>
+                  <td class="tl-st"><span class="st-open">Not started</span></td>
+                  <td class="tl-tx">Benchmark a faster model on the cheap tier** — recorded on</td>
+                </tr><tr class="d3">
+                  <td class="tl-id"><code>6.16.5</code></td>
+                  <td class="tl-st"><span class="st-open">Not started</span></td>
+                  <td class="tl-tx">A deterministic fast path for the common question shapes** —</td>
+                </tr><tr class="d3">
+                  <td class="tl-id"><code>6.16.6</code></td>
+                  <td class="tl-st"><span class="st-open">Not started</span></td>
+                  <td class="tl-tx">Pre-emptive first lookup** — if the question contains something</td>
+                </tr><tr class="d3">
+                  <td class="tl-id"><code>6.16.7</code></td>
+                  <td class="tl-st"><span class="st-open">Not started</span></td>
+                  <td class="tl-tx">Cap the reasoning effort on simple questions** — Kimi spends most</td>
+                </tr><tr class="d3">
+                  <td class="tl-id"><code>6.16.8</code></td>
+                  <td class="tl-st"><span class="st-open">Not started</span></td>
+                  <td class="tl-tx">Split fast and strong across turns** — tool SELECTION is</td>
+                </tr><tr class="d3">
+                  <td class="tl-id"><code>6.16.9</code></td>
+                  <td class="tl-st"><span class="st-retired">Retired</span></td>
+                  <td class="tl-tx">Closed off, measured 2026-08-17 — do not re-propose these:**</td>
+                </tr><tr class="d3">
+                  <td class="tl-id"><code>6.16.10</code></td>
+                  <td class="tl-st"><span class="st-done">Done</span></td>
+                  <td class="tl-tx">The eval gate was a sample, not a gate — fixed 2026-08-17.** Two</td>
+                </tr>
+                </tbody>
+              </table>
+            </details><details class="tl-sec">
+              <summary>7. Freshdesk AI assistant <span class="tl-count">1/7</span></summary>
+              <table class="tl">
+                <tbody>
+                <tr class="d2">
+                  <td class="tl-id"><code>7.1</code></td>
+                  <td class="tl-st"><span class="st-done">Done</span></td>
+                  <td class="tl-tx">Real-time webhook live, both automation rules verified firing</td>
+                </tr><tr class="d2">
+                  <td class="tl-id"><code>7.2</code></td>
+                  <td class="tl-st"><span class="st-open">Not started</span></td>
+                  <td class="tl-tx">Create cf_verz_client_id and backfill it — today resolution is by</td>
+                </tr><tr class="d2">
+                  <td class="tl-id"><code>7.3</code></td>
+                  <td class="tl-st"><span class="st-open">Not started</span></td>
+                  <td class="tl-tx">AI analysis as a private note, never client-visible</td>
+                </tr><tr class="d2">
+                  <td class="tl-id"><code>7.4</code></td>
+                  <td class="tl-st"><span class="st-open">Not started</span></td>
+                  <td class="tl-tx">Suggested reply attached to the note</td>
+                </tr><tr class="d2">
+                  <td class="tl-id"><code>7.5</code></td>
+                  <td class="tl-st"><span class="st-open">Not started</span></td>
+                  <td class="tl-tx">Similar past tickets attached</td>
+                </tr><tr class="d2">
+                  <td class="tl-id"><code>7.6</code></td>
+                  <td class="tl-st"><span class="st-open">Not started</span></td>
+                  <td class="tl-tx">Auto-tagging from §6.5</td>
+                </tr><tr class="d2">
+                  <td class="tl-id"><code>7.7</code></td>
+                  <td class="tl-st"><span class="st-open">Not started</span></td>
+                  <td class="tl-tx">Nothing reaches a client without a human pressing send. Not a phase</td>
+                </tr>
+                </tbody>
+              </table>
+            </details><details class="tl-sec">
+              <summary>8. Commercial / Xero <span class="tl-count">0/6</span></summary>
+              <table class="tl">
+                <tbody>
+                <tr class="d2">
+                  <td class="tl-id"><code>8.1</code></td>
+                  <td class="tl-st"><span class="st-open">Not started</span></td>
+                  <td class="tl-tx">Read-only OAuth (30-min tokens, 60-day refresh, 60 calls/min)</td>
+                </tr><tr class="d2">
+                  <td class="tl-id"><code>8.2</code></td>
+                  <td class="tl-st"><span class="st-open">Not started</span></td>
+                  <td class="tl-tx">invoices / payments keyed to clients</td>
+                </tr><tr class="d2">
+                  <td class="tl-id"><code>8.3</code></td>
+                  <td class="tl-st"><span class="st-open">Not started</span></td>
+                  <td class="tl-tx">Outstanding balance in client-360</td>
+                </tr><tr class="d2">
+                  <td class="tl-id"><code>8.4</code></td>
+                  <td class="tl-st"><span class="st-open">Not started</span></td>
+                  <td class="tl-tx">Payment history and average days-to-pay</td>
+                </tr><tr class="d2">
+                  <td class="tl-id"><code>8.5</code></td>
+                  <td class="tl-st"><span class="st-open">Not started</span></td>
+                  <td class="tl-tx">Gate behind the existing client.money capability</td>
+                </tr><tr class="d2">
+                  <td class="tl-id"><code>8.6</code></td>
+                  <td class="tl-st"><span class="st-open">Not started</span></td>
+                  <td class="tl-tx">Build the token-refresh primitive once — Lark (2h), Xero (30m) and</td>
+                </tr>
+                </tbody>
+              </table>
+            </details><details class="tl-sec">
+              <summary>9.1 Web Brain <span class="tl-count">0/5</span></summary>
+              <table class="tl">
+                <tbody>
+                <tr class="d3">
+                  <td class="tl-id"><code>9.1.1</code></td>
+                  <td class="tl-st"><span class="st-open">Not started</span></td>
+                  <td class="tl-tx">Projects and their stages</td>
+                </tr><tr class="d3">
+                  <td class="tl-id"><code>9.1.2</code></td>
+                  <td class="tl-st"><span class="st-open">Not started</span></td>
+                  <td class="tl-tx">Developers, designers, PMs — who built what</td>
+                </tr><tr class="d3">
+                  <td class="tl-id"><code>9.1.3</code></td>
+                  <td class="tl-st"><span class="st-open">Not started</span></td>
+                  <td class="tl-tx">Technology per site</td>
+                </tr><tr class="d3">
+                  <td class="tl-id"><code>9.1.4</code></td>
+                  <td class="tl-st"><span class="st-open">Not started</span></td>
+                  <td class="tl-tx">Project history and handover notes</td>
+                </tr><tr class="d3">
+                  <td class="tl-id"><code>9.1.5</code></td>
+                  <td class="tl-st"><span class="st-open">Not started</span></td>
+                  <td class="tl-tx">WIRA, or whatever it is called — §2.4.7.1 makes this a row</td>
+                </tr>
+                </tbody>
+              </table>
+            </details><details class="tl-sec">
+              <summary>9.2 Sales Brain <span class="tl-count">0/6</span></summary>
+              <table class="tl">
+                <tbody>
+                <tr class="d3">
+                  <td class="tl-id"><code>9.2.1</code></td>
+                  <td class="tl-st"><span class="st-open">Not started</span></td>
+                  <td class="tl-tx">CRM / leads</td>
+                </tr><tr class="d3">
+                  <td class="tl-id"><code>9.2.2</code></td>
+                  <td class="tl-st"><span class="st-open">Not started</span></td>
+                  <td class="tl-tx">Quotations and proposals</td>
+                </tr><tr class="d3">
+                  <td class="tl-id"><code>9.2.3</code></td>
+                  <td class="tl-st"><span class="st-open">Not started</span></td>
+                  <td class="tl-tx">Sales history and win/loss</td>
+                </tr><tr class="d3">
+                  <td class="tl-id"><code>9.2.4</code></td>
+                  <td class="tl-st"><span class="st-open">Not started</span></td>
+                  <td class="tl-tx">Pricing</td>
+                </tr><tr class="d3">
+                  <td class="tl-id"><code>9.2.5</code></td>
+                  <td class="tl-st"><span class="st-open">Not started</span></td>
+                  <td class="tl-tx">The cross-department answer* — sales history and* maintenance</td>
+                </tr><tr class="d3">
+                  <td class="tl-id"><code>9.2.6</code></td>
+                  <td class="tl-st"><span class="st-open">Not started</span></td>
+                  <td class="tl-tx">Renewal and upsell prompts from expiry data</td>
+                </tr>
+                </tbody>
+              </table>
+            </details><details class="tl-sec">
+              <summary>9.3 Digital Marketing Brain <span class="tl-count">0/4</span></summary>
+              <table class="tl">
+                <tbody>
+                <tr class="d3">
+                  <td class="tl-id"><code>9.3.1</code></td>
+                  <td class="tl-st"><span class="st-open">Not started</span></td>
+                  <td class="tl-tx">SEO / SEM / SMM engagements (maintenance_types already lists them)</td>
+                </tr><tr class="d3">
+                  <td class="tl-id"><code>9.3.2</code></td>
+                  <td class="tl-st"><span class="st-open">Not started</span></td>
+                  <td class="tl-tx">Campaign performance</td>
+                </tr><tr class="d3">
+                  <td class="tl-id"><code>9.3.3</code></td>
+                  <td class="tl-st"><span class="st-open">Not started</span></td>
+                  <td class="tl-tx">Analytics</td>
+                </tr><tr class="d3">
+                  <td class="tl-id"><code>9.3.4</code></td>
+                  <td class="tl-st"><span class="st-open">Not started</span></td>
+                  <td class="tl-tx">Content calendar</td>
+                </tr>
+                </tbody>
+              </table>
+            </details><details class="tl-sec">
+              <summary>9.4 Shared foundations <span class="tl-count">4/6</span></summary>
+              <table class="tl">
+                <tbody>
+                <tr class="d3">
+                  <td class="tl-id"><code>9.4.1</code></td>
+                  <td class="tl-st"><span class="st-done">Done</span></td>
+                  <td class="tl-tx">One clients / websites / contacts spine, three sources merged</td>
+                </tr><tr class="d3">
+                  <td class="tl-id"><code>9.4.2</code></td>
+                  <td class="tl-st"><span class="st-done">Done</span></td>
+                  <td class="tl-tx">Assistant/channel model that generalises (0029)</td>
+                </tr><tr class="d3">
+                  <td class="tl-id"><code>9.4.3</code></td>
+                  <td class="tl-st"><span class="st-done">Done</span></td>
+                  <td class="tl-tx">Capability model that generalises</td>
+                </tr><tr class="d3">
+                  <td class="tl-id"><code>9.4.4</code></td>
+                  <td class="tl-st"><span class="st-done">Done</span></td>
+                  <td class="tl-tx">Group control keyed per assistant (0034)</td>
+                </tr><tr class="d3">
+                  <td class="tl-id"><code>9.4.5</code></td>
+                  <td class="tl-st"><span class="st-open">Not started</span></td>
+                  <td class="tl-tx">Cross-brain search — one question, every brain</td>
+                </tr><tr class="d3">
+                  <td class="tl-id"><code>9.4.6</code></td>
+                  <td class="tl-st"><span class="st-open">Not started</span></td>
+                  <td class="tl-tx">Per-brain knowledge partitions (§2.7.5)</td>
+                </tr>
+                </tbody>
+              </table>
+            </details><details class="tl-sec">
+              <summary>10. Cost staging — Plan §9 <span class="tl-count">1/8</span></summary>
+              <table class="tl">
+                <tbody>
+                <tr class="d2">
+                  <td class="tl-id"><code>10.1</code></td>
+                  <td class="tl-st"><span class="st-done">Done</span></td>
+                  <td class="tl-tx">Stage A, development** — $0 + AI usage. Supabase Free, Vercel Hobby,</td>
+                </tr><tr class="d2">
+                  <td class="tl-id"><code>10.2</code></td>
+                  <td class="tl-st"><span class="st-part">Part done</span></td>
+                  <td class="tl-tx">Stage B, internal production** — ~$75–300/mo. Droplet is the first</td>
+                </tr><tr class="d3">
+                  <td class="tl-id"><code>10.2.1</code></td>
+                  <td class="tl-st"><span class="st-open">Not started</span></td>
+                  <td class="tl-tx">Vercel Pro</td>
+                </tr><tr class="d3">
+                  <td class="tl-id"><code>10.2.2</code></td>
+                  <td class="tl-st"><span class="st-open">Not started</span></td>
+                  <td class="tl-tx">Supabase Pro</td>
+                </tr><tr class="d3">
+                  <td class="tl-id"><code>10.2.3</code></td>
+                  <td class="tl-st"><span class="st-blocked">Blocked</span></td>
+                  <td class="tl-tx">VPS</td>
+                </tr><tr class="d3">
+                  <td class="tl-id"><code>10.2.4</code></td>
+                  <td class="tl-st"><span class="st-open">Not started</span></td>
+                  <td class="tl-tx">Track real AI spend — spend_cap_usd exists and is unused</td>
+                </tr><tr class="d2">
+                  <td class="tl-id"><code>10.3</code></td>
+                  <td class="tl-st"><span class="st-open">Not started</span></td>
+                  <td class="tl-tx">Stage C, serious production** — $200–1,000+/mo</td>
+                </tr><tr class="d2">
+                  <td class="tl-id"><code>10.4</code></td>
+                  <td class="tl-st"><span class="st-open">Not started</span></td>
+                  <td class="tl-tx">Re-check vendor pricing at the point of upgrade rather than trusting</td>
+                </tr>
+                </tbody>
+              </table>
+            </details><details class="tl-sec">
+              <summary>11. Adoption — plan §10's third role <span class="tl-count">1/5</span></summary>
+              <table class="tl">
+                <tbody>
+                <tr class="d2">
+                  <td class="tl-id"><code>11.1</code></td>
+                  <td class="tl-st"><span class="st-done">Done</span></td>
+                  <td class="tl-tx">Questions visible in the console</td>
+                </tr><tr class="d2">
+                  <td class="tl-id"><code>11.2</code></td>
+                  <td class="tl-st"><span class="st-open">Not started</span></td>
+                  <td class="tl-tx">Set a target — e.g. 10 distinct people asking 50+ questions a week by</td>
+                </tr><tr class="d2">
+                  <td class="tl-id"><code>11.3</code></td>
+                  <td class="tl-st"><span class="st-open">Not started</span></td>
+                  <td class="tl-tx">Weekly review</td>
+                </tr><tr class="d2">
+                  <td class="tl-id"><code>11.4</code></td>
+                  <td class="tl-st"><span class="st-open">Not started</span></td>
+                  <td class="tl-tx">Announce MIRA internally — gated on §1.6, since announcing an assistant</td>
+                </tr><tr class="d2">
+                  <td class="tl-id"><code>11.5</code></td>
+                  <td class="tl-st"><span class="st-open">Not started</span></td>
+                  <td class="tl-tx">Collect what people tried to ask and MIRA could not answer. The</td>
+                </tr>
+                </tbody>
+              </table>
+            </details><details class="tl-sec">
+              <summary>12. The role only Verz can fill — Plan §10 <span class="tl-count">0/5</span></summary>
+              <table class="tl">
+                <tbody>
+                <tr class="d2">
+                  <td class="tl-id"><code>12.1</code></td>
+                  <td class="tl-st"><span class="st-open">Not started</span></td>
+                  <td class="tl-tx">Define the maintenance SOP</td>
+                </tr><tr class="d2">
+                  <td class="tl-id"><code>12.2</code></td>
+                  <td class="tl-st"><span class="st-open">Not started</span></td>
+                  <td class="tl-tx">Define escalation rules</td>
+                </tr><tr class="d2">
+                  <td class="tl-id"><code>12.3</code></td>
+                  <td class="tl-st"><span class="st-open">Not started</span></td>
+                  <td class="tl-tx">Define what the AI is and is not allowed to do</td>
+                </tr><tr class="d2">
+                  <td class="tl-id"><code>12.4</code></td>
+                  <td class="tl-st"><span class="st-open">Not started</span></td>
+                  <td class="tl-tx">Define what is authoritative when two systems disagree</td>
+                </tr><tr class="d2">
+                  <td class="tl-id"><code>12.5</code></td>
+                  <td class="tl-st"><span class="st-open">Not started</span></td>
+                  <td class="tl-tx">Define what a good answer looks like — without it, §6.13's quality</td>
+                </tr>
+                </tbody>
+              </table>
+            </details><details class="tl-sec">
+              <summary>13. Money redaction leaked through the byType buckets <span class="tl-count">6/8</span></summary>
+              <table class="tl">
+                <tbody>
+                <tr class="d2">
+                  <td class="tl-id"><code>13.1</code></td>
+                  <td class="tl-st"><span class="st-done">Done</span></td>
+                  <td class="tl-tx">Reproduced on live data first — Singapore Chess leaked</td>
+                </tr><tr class="d2">
+                  <td class="tl-id"><code>13.2</code></td>
+                  <td class="tl-st"><span class="st-done">Done</span></td>
+                  <td class="tl-tx">stripDeep walks the whole response: any MONEY_FIELD, any depth, any</td>
+                </tr><tr class="d2">
+                  <td class="tl-id"><code>13.3</code></td>
+                  <td class="tl-st"><span class="st-done">Done</span></td>
+                  <td class="tl-tx">Memoises original → cleaned copy rather than using a visited-set. The</td>
+                </tr><tr class="d2">
+                  <td class="tl-id"><code>13.4</code></td>
+                  <td class="tl-st"><span class="st-done">Done</span></td>
+                  <td class="tl-tx">npm run eval:money — 12 cases, 5 structural and 7 against the live</td>
+                </tr><tr class="d2">
+                  <td class="tl-id"><code>13.5</code></td>
+                  <td class="tl-st"><span class="st-done">Done</span></td>
+                  <td class="tl-tx">Service-credit hours still survive redaction — Rupash 2026-08-15</td>
+                </tr><tr class="d2">
+                  <td class="tl-id"><code>13.6</code></td>
+                  <td class="tl-st"><span class="st-open">Not started</span></td>
+                  <td class="tl-tx">Sweep for the same shape elsewhere.** The defect is not really about</td>
+                </tr><tr class="d2">
+                  <td class="tl-id"><code>13.7</code></td>
+                  <td class="tl-st"><span class="st-open">Not started</span></td>
+                  <td class="tl-tx">Nothing asserts redaction at the API boundary.** The eval calls</td>
+                </tr><tr class="d2">
+                  <td class="tl-id"><code>13.8</code></td>
+                  <td class="tl-st"><span class="st-done">Done</span></td>
+                  <td class="tl-tx">docs/MULTI_ASSISTANT_PLAN.md committed on Rupash's instruction**, 283</td>
+                </tr>
+                </tbody>
+              </table>
+            </details><details class="tl-sec">
+              <summary>Phase 0 — corrections that are wrong today, with one assistant (about 1.5 days) <span class="tl-count">0/8</span></summary>
+              <table class="tl">
+                <tbody>
+                <tr class="d3">
+                  <td class="tl-id"><code>15.0.1</code></td>
+                  <td class="tl-st"><span class="st-open">Not started</span></td>
+                  <td class="tl-tx">One feedback window, not two. lib/brain/feedback.ts exports FEEDBACK_WINDOW_MINUTES; the Lark webhook's own hardcoded window is…</td>
+                </tr><tr class="d3">
+                  <td class="tl-id"><code>15.0.2</code></td>
+                  <td class="tl-st"><span class="st-open">Not started</span></td>
+                  <td class="tl-tx">Count answered deliveries, not deliveries. Move touch_assistant_chat below the successful lark_events claim</td>
+                </tr><tr class="d3">
+                  <td class="tl-id"><code>15.0.3</code></td>
+                  <td class="tl-st"><span class="st-open">Not started</span></td>
+                  <td class="tl-tx">BRAIN_LLM_PROVIDER honours its own thirty second promise. Cache keyed on the resolved name, not a boolean</td>
+                </tr><tr class="d3">
+                  <td class="tl-id"><code>15.0.4</code></td>
+                  <td class="tl-st"><span class="st-open">Not started</span></td>
+                  <td class="tl-tx">Stop reporting a model that never answered. Seed lastModel as null, not a compile time constant. Do not delete modelFor() — the…</td>
+                </tr><tr class="d3">
+                  <td class="tl-id"><code>15.0.5</code></td>
+                  <td class="tl-st"><span class="st-open">Not started</span></td>
+                  <td class="tl-tx">Three screens stop stating a rule the database deleted. The models-table copy, both duplicate-key handlers in /api/admin/models,…</td>
+                </tr><tr class="d3">
+                  <td class="tl-id"><code>15.0.6</code></td>
+                  <td class="tl-st"><span class="st-open">Not started</span></td>
+                  <td class="tl-tx">Delete the model_profile render, page plus select, leaving the column until Phase 5 drops it in the same migration that replaces…</td>
+                </tr><tr class="d3">
+                  <td class="tl-id"><code>15.0.7</code></td>
+                  <td class="tl-st"><span class="st-open">Not started</span></td>
+                  <td class="tl-tx">The DM policy screen reads what the app actually enforces, with provenance shown. Since migration 0061 it can show open while an…</td>
+                </tr><tr class="d3">
+                  <td class="tl-id"><code>15.0.8</code></td>
+                  <td class="tl-st"><span class="st-open">Not started</span></td>
+                  <td class="tl-tx">One set of refusal words, exported once, imported by the ask route, the web page and the Lark webhook. Still code, not console…</td>
+                </tr>
+                </tbody>
+              </table>
+            </details><details class="tl-sec">
+              <summary>Phase 1 — the ledger, and the tool nobody can reach (about 2.5 days) <span class="tl-count">2/7</span></summary>
+              <table class="tl">
+                <tbody>
+                <tr class="d3">
+                  <td class="tl-id"><code>15.1.1</code></td>
+                  <td class="tl-st"><span class="st-done">Done</span></td>
+                  <td class="tl-tx">DONE 2026-08-21. website_360 was built, dispatched, summarised, documented and drawn — and had no assistant_tools row, so…</td>
+                </tr><tr class="d3">
+                  <td class="tl-id"><code>15.1.2</code></td>
+                  <td class="tl-st"><span class="st-done">Done</span></td>
+                  <td class="tl-tx">DONE 2026-08-21 — npm run check:tools, and it earned its keep on the day it was written by catching 15.1.1. Both directions: a…</td>
+                </tr><tr class="d3">
+                  <td class="tl-id"><code>15.1.3</code></td>
+                  <td class="tl-st"><span class="st-open">Not started</span></td>
+                  <td class="tl-tx">The ledger migration. ai_conversations gains assistant_key, channel_key, tier, reasoner_key, provider_key; tool_calls gains…</td>
+                </tr><tr class="d3">
+                  <td class="tl-id"><code>15.1.4</code></td>
+                  <td class="tl-st"><span class="st-open">Not started</span></td>
+                  <td class="tl-tx">Populate the ledger at both insert sites; persist tier and routing label instead of only logging them; retry the conversation…</td>
+                </tr><tr class="d3">
+                  <td class="tl-id"><code>15.1.5</code></td>
+                  <td class="tl-st"><span class="st-open">Not started</span></td>
+                  <td class="tl-tx">Two screens stop reporting wrong numbers. The per-agent page filters on channel key, today it silently drops every web_ui row,…</td>
+                </tr><tr class="d3">
+                  <td class="tl-id"><code>15.1.6</code></td>
+                  <td class="tl-st"><span class="st-open">Not started</span></td>
+                  <td class="tl-tx">access_refusals table, written at the three refusal returns in the ask route. The refusals screen currently claims to show every…</td>
+                </tr><tr class="d3">
+                  <td class="tl-id"><code>15.1.7</code></td>
+                  <td class="tl-st"><span class="st-open">Not started</span></td>
+                  <td class="tl-tx">Stamp eval runs with a source of eval so their cost reaches the spend cap without polluting adoption figures</td>
+                </tr>
+                </tbody>
+              </table>
+            </details><details class="tl-sec">
+              <summary>Phase 2 — make the channel row load-bearing (about 3 days) <span class="tl-count">0/3</span></summary>
+              <table class="tl">
+                <tbody>
+                <tr class="d3">
+                  <td class="tl-id"><code>15.2.1</code></td>
+                  <td class="tl-st"><span class="st-open">Not started</span></td>
+                  <td class="tl-tx">Resolve the channel from the channels table by assistant key and kind, kind supplied by the entry point rather than derived by a…</td>
+                </tr><tr class="d3">
+                  <td class="tl-id"><code>15.2.2</code></td>
+                  <td class="tl-st"><span class="st-open">Not started</span></td>
+                  <td class="tl-tx">The three seeded channels.config keys get readers: dm policy, reply in thread, acknowledge receipt, with the env var kept as…</td>
+                </tr><tr class="d3">
+                  <td class="tl-id"><code>15.2.3</code></td>
+                  <td class="tl-st"><span class="st-open">Not started</span></td>
+                  <td class="tl-tx">Formatting becomes channel owned, renderer first. First the web chat's markdown renderer gains table and heading support,…</td>
+                </tr>
+                </tbody>
+              </table>
+            </details><details class="tl-sec">
+              <summary>Phase 3 — addressability (about 3.5 days, do not start before Phase 2) <span class="tl-count">0/3</span></summary>
+              <table class="tl">
+                <tbody>
+                <tr class="d3">
+                  <td class="tl-id"><code>15.3.1</code></td>
+                  <td class="tl-st"><span class="st-open">Not started</span></td>
+                  <td class="tl-tx">answerQuestion takes one options object instead of seven positional parameters</td>
+                </tr><tr class="d3">
+                  <td class="tl-id"><code>15.3.2</code></td>
+                  <td class="tl-st"><span class="st-open">Not started</span></td>
+                  <td class="tl-tx">The agent becomes a parameter. Assistant key on the request, defaulting to mira, threaded through all sixteen hardcoded literals,…</td>
+                </tr><tr class="d3">
+                  <td class="tl-id"><code>15.3.3</code></td>
+                  <td class="tl-st"><span class="st-open">Not started</span></td>
+                  <td class="tl-tx">role_assistants starts gating. A real SQL function call from identity resolution, the already-declared no-channel-access reason…</td>
+                </tr>
+                </tbody>
+              </table>
+            </details><details class="tl-sec">
+              <summary>Phase 4 — the Reasoner seam (about 3 days) — hard deadline: before §3.3.3 <span class="tl-count">0/3</span></summary>
+              <table class="tl">
+                <tbody>
+                <tr class="d3">
+                  <td class="tl-id"><code>15.4.1</code></td>
+                  <td class="tl-st"><span class="st-open">Not started</span></td>
+                  <td class="tl-tx">Extract the Reasoner interface from the one working implementation: a key, a set of guarantees covering tools, redaction, trace,…</td>
+                </tr><tr class="d3">
+                  <td class="tl-id"><code>15.4.2</code></td>
+                  <td class="tl-st"><span class="st-open">Not started</span></td>
+                  <td class="tl-tx">CI assertion number two. Every value in the reasoner allowed-values list must resolve to a registered reasoner, and vice versa.…</td>
+                </tr><tr class="d3">
+                  <td class="tl-id"><code>15.4.3</code></td>
+                  <td class="tl-st"><span class="st-open">Not started</span></td>
+                  <td class="tl-tx">Reasoner choice becomes per-agent, nullable meaning platform default, with the global setting kept as the deployment-wide…</td>
+                </tr>
+                </tbody>
+              </table>
+            </details><details class="tl-sec">
+              <summary>Phase 5 — provider separation, executed (about 2.5 days) <span class="tl-count">1/3</span></summary>
+              <table class="tl">
+                <tbody>
+                <tr class="d3">
+                  <td class="tl-id"><code>15.5.1</code></td>
+                  <td class="tl-st"><span class="st-done">Done</span></td>
+                  <td class="tl-tx">DONE 2026-08-21 — migration 0087. A unique index on (provider_key, model_id). The item said "provider" and the column is…</td>
+                </tr><tr class="d3">
+                  <td class="tl-id"><code>15.5.2</code></td>
+                  <td class="tl-st"><span class="st-open">Not started</span></td>
+                  <td class="tl-tx">Provider key starts choosing the adapter. This is the armed one: the registry already loads provider key on every request and the…</td>
+                </tr><tr class="d3">
+                  <td class="tl-id"><code>15.5.3</code></td>
+                  <td class="tl-st"><span class="st-open">Not started</span></td>
+                  <td class="tl-tx">Two model capabilities, each shipped with its reader in the same commit: whether a model supports tool calling, refuse a…</td>
+                </tr>
+                </tbody>
+              </table>
+            </details><details class="tl-sec" open>
+              <summary>16.0.6 — a ranked candidate list for the watchlist · ~0.5d · nothing blocks it <span class="tl-count">11/13</span></summary>
+              <table class="tl">
+                <tbody>
+                <tr class="d4">
+                  <td class="tl-id"><code>16.0.6.1</code></td>
+                  <td class="tl-st"><span class="st-done">Done</span></td>
+                  <td class="tl-tx">DONE — v_watchlist_candidates, migrations 0090 and 0091.** 1,401 candidates.</td>
+                </tr><tr class="d4">
+                  <td class="tl-id"><code>16.0.6.1.1</code></td>
+                  <td class="tl-st"><span class="st-done">Done</span></td>
+                  <td class="tl-tx">1,401 websites carry a live service line, excluding already-watched domains — the join cuts at the first slash, because…</td>
+                </tr><tr class="d4">
+                  <td class="tl-id"><code>16.0.6.1.2</code></td>
+                  <td class="tl-st"><span class="st-done">Done</span></td>
+                  <td class="tl-tx">And contract value turned out to be the WRONG primary rank. 758 sites had one, and 709 of those values were ZERO** — ranked above…</td>
+                </tr><tr class="d4">
+                  <td class="tl-id"><code>16.0.6.1.3</code></td>
+                  <td class="tl-st"><span class="st-done">Done</span></td>
+                  <td class="tl-tx">rank_reason names it on every row: failed_recently 41 · failed_before 10 · contract_value 49 · has_live_services 1,301. A list…</td>
+                </tr><tr class="d4">
+                  <td class="tl-id"><code>16.0.6.1.4</code></td>
+                  <td class="tl-st"><span class="st-done">Done</span></td>
+                  <td class="tl-tx">Better than planned. This said flag anything the sweep has seen fail; 0089 gave the monitor own history, so the top of the list…</td>
+                </tr><tr class="d4">
+                  <td class="tl-id"><code>16.0.6.2</code></td>
+                  <td class="tl-st"><span class="st-done">Done</span></td>
+                  <td class="tl-tx">DONE — suggested.tsx on Platform → Site health.**</td>
+                </tr><tr class="d4">
+                  <td class="tl-id"><code>16.0.6.2.1</code></td>
+                  <td class="tl-st"><span class="st-done">Done</span></td>
+                  <td class="tl-tx">A Worth watching panel below the watchlist. Top 15 of 1,401 — a suggestion list nobody finishes is one nobody starts. Every row…</td>
+                </tr><tr class="d4">
+                  <td class="tl-id"><code>16.0.6.2.2</code></td>
+                  <td class="tl-st"><span class="st-done">Done</span></td>
+                  <td class="tl-tx">One click, one row, through the existing site-watchlist API — no API change needed. No bulk-add, and the reason is in the JSX so…</td>
+                </tr><tr class="d4">
+                  <td class="tl-id"><code>16.0.6.2.3</code></td>
+                  <td class="tl-st"><span class="st-done">Done</span></td>
+                  <td class="tl-tx">Excluded at the view, not greyed in the UI. Verified against both watched domains individually, including…</td>
+                </tr><tr class="d4">
+                  <td class="tl-id"><code>16.0.6.3</code></td>
+                  <td class="tl-st"><span class="st-part">Part done</span></td>
+                  <td class="tl-tx">Prove it** — half provable without him</td>
+                </tr><tr class="d4">
+                  <td class="tl-id"><code>16.0.6.3.1</code></td>
+                  <td class="tl-st"><span class="st-done">Done</span></td>
+                  <td class="tl-tx">1,401 candidates. Top of the list: sabahtradetourism.com.sg, 34 down-alerts in 90 days. The exact query page.tsx runs was…</td>
+                </tr><tr class="d4">
+                  <td class="tl-id"><code>16.0.6.3.2</code></td>
+                  <td class="tl-st"><span class="st-blocked">Blocked</span></td>
+                  <td class="tl-tx">Waits on Rupash, correctly.** Adding a site changes what is checked nightly, and the entire point of this design is that he…</td>
+                </tr><tr class="d4">
+                  <td class="tl-id"><code>16.0.6.4</code></td>
+                  <td class="tl-st"><span class="st-done">Done</span></td>
+                  <td class="tl-tx">R35's site-list half is closed — he no longer composes a list of 3,583 domains, he picks from a ranked one. The forms half stays…</td>
+                </tr>
+                </tbody>
+              </table>
+            </details><details class="tl-sec" open>
+              <summary>16.0.7 — classify machine tickets · ~1d · must precede 16.E.6 <span class="tl-count">11/11</span></summary>
+              <table class="tl">
+                <tbody>
+                <tr class="d4">
+                  <td class="tl-id"><code>16.0.7.1</code></td>
+                  <td class="tl-st"><span class="st-done">Done</span></td>
+                  <td class="tl-tx">DONE — and the number was wrong by a factor of nearly three.**</td>
+                </tr><tr class="d4">
+                  <td class="tl-id"><code>16.0.7.1.1</code></td>
+                  <td class="tl-st"><span class="st-done">Done</span></td>
+                  <td class="tl-tx">9,426 from that vendor, across 78 clients** — not 4,493 under one. The original figure was the biggest cluster, found by looking…</td>
+                </tr><tr class="d4">
+                  <td class="tl-id"><code>16.0.7.1.2</code></td>
+                  <td class="tl-st"><span class="st-done">Done</span></td>
+                  <td class="tl-tx">Confirmed. And the vendor list would not have been enough anyway: site-lockout notices arrive from 20 different senders, most of…</td>
+                </tr><tr class="d4">
+                  <td class="tl-id"><code>16.0.7.1.3</code></td>
+                  <td class="tl-st"><span class="st-done">Done</span></td>
+                  <td class="tl-tx">The step that paid for itself. Eleven automated shapes, not one: monitor up/down, site lockout, security digest, WP updates…</td>
+                </tr><tr class="d4">
+                  <td class="tl-id"><code>16.0.7.2</code></td>
+                  <td class="tl-st"><span class="st-done">Done</span></td>
+                  <td class="tl-tx">DONE — migration 0088 and all three readers.**</td>
+                </tr><tr class="d4">
+                  <td class="tl-id"><code>16.0.7.2.1</code></td>
+                  <td class="tl-st"><span class="st-done">Done</span></td>
+                  <td class="tl-tx">source_class and source_class_rule — the answer and why. A classification with no reason is un-auditable, and the rule name makes…</td>
+                </tr><tr class="d4">
+                  <td class="tl-id"><code>16.0.7.2.2</code></td>
+                  <td class="tl-st"><span class="st-done">Done</span></td>
+                  <td class="tl-tx">DONE — all three read paths, and it repaired a latent cap bug.* client_360 recent-tickets, client_360 ticket index, website_360…</td>
+                </tr><tr class="d4">
+                  <td class="tl-id"><code>16.0.7.2.3</code></td>
+                  <td class="tl-st"><span class="st-done">Done</span></td>
+                  <td class="tl-tx">Both wired to one lib/tickets/classify.ts, imported by raw Node and by TypeScript — the eval-suite.ts arrangement. Two copies…</td>
+                </tr><tr class="d4">
+                  <td class="tl-id"><code>16.0.7.3</code></td>
+                  <td class="tl-st"><span class="st-done">Done</span></td>
+                  <td class="tl-tx">16,636 rows written, and idempotent — a second run reports 0.** Heaviest clients: Nan Nan 4,506 → 13 · Garibaldi 926 → 4 · Grace…</td>
+                </tr><tr class="d4">
+                  <td class="tl-id"><code>16.0.7.4</code></td>
+                  <td class="tl-st"><span class="st-done">Done</span></td>
+                  <td class="tl-tx">DONE — v_ticket_corpus (migration 0089). A view, not a rule somebody remembers, for the same reason the soft-delete filter lives…</td>
+                </tr><tr class="d4">
+                  <td class="tl-id"><code>16.0.7.5</code></td>
+                  <td class="tl-st"><span class="st-done">Done</span></td>
+                  <td class="tl-tx">DONE — v_uptime_signal (0089), read by website_360. 4,655 down-alerts across 76 sites. The 90-day column is what makes it…</td>
+                </tr>
+                </tbody>
+              </table>
+            </details><details class="tl-sec" open>
+              <summary>16.0.8 — diagnose the 70% zero-hours gap · ~1d · investigation, not code <span class="tl-count">2/8</span></summary>
+              <table class="tl">
+                <tbody>
+                <tr class="d4">
+                  <td class="tl-id"><code>16.0.8.1</code></td>
+                  <td class="tl-st"><span class="st-blocked">Blocked</span></td>
+                  <td class="tl-tx">BLOCKED ON R5, not on effort. ER_HOST_NOT_PRIVILEGED — Host 66.96.207.235 is not allowed to connect. That MySQL host whitelists…</td>
+                </tr><tr class="d4">
+                  <td class="tl-id"><code>16.0.8.1.1</code></td>
+                  <td class="tl-st"><span class="st-done">Done</span></td>
+                  <td class="tl-tx">Sample built — 20 plans spread across ten years by start date, not the first 20, because a contiguous slice is likely one import…</td>
+                </tr><tr class="d4">
+                  <td class="tl-id"><code>16.0.8.1.2</code></td>
+                  <td class="tl-st"><span class="st-blocked">Blocked</span></td>
+                  <td class="tl-tx">Needs the droplet. See R5</td>
+                </tr><tr class="d4">
+                  <td class="tl-id"><code>16.0.8.2</code></td>
+                  <td class="tl-st"><span class="st-blocked">Blocked</span></td>
+                  <td class="tl-tx">Branch on the answer** — needs 16.0.8.1, which needs the droplet (R5). Not started is not the same as cannot start</td>
+                </tr><tr class="d4">
+                  <td class="tl-id"><code>16.0.8.2.1</code></td>
+                  <td class="tl-st"><span class="st-blocked">Blocked</span></td>
+                  <td class="tl-tx">If Laravel has the hours:* find where sync-laravel.mjs drops them, fix, re-run, reconcile</td>
+                </tr><tr class="d4">
+                  <td class="tl-id"><code>16.0.8.2.2</code></td>
+                  <td class="tl-st"><span class="st-blocked">Blocked</span></td>
+                  <td class="tl-tx">If Laravel does not:* this is a business finding, not a bug. Write it plainly — the hours are not being logged</td>
+                </tr><tr class="d4">
+                  <td class="tl-id"><code>16.0.8.3</code></td>
+                  <td class="tl-st"><span class="st-done">Done</span></td>
+                  <td class="tl-tx">DONE, and it did not need Laravel. lib/brain/hours-tracking.ts, wired into client_360 and website_360. 2,243 of 3,220 hours…</td>
+                </tr><tr class="d4">
+                  <td class="tl-id"><code>16.0.8.4</code></td>
+                  <td class="tl-st"><span class="st-blocked">Blocked</span></td>
+                  <td class="tl-tx">Record which of the two it was in §2's paid-vs-free section, where the next person will look</td>
+                </tr>
+                </tbody>
+              </table>
+            </details><details class="tl-sec" open>
+              <summary>16.0.3 — the Reasoner interface · ~1.5d · 16.A.3 cannot land without it <span class="tl-count">0/7</span></summary>
+              <table class="tl">
+                <tbody>
+                <tr class="d4">
+                  <td class="tl-id"><code>16.0.3.1</code></td>
+                  <td class="tl-st"><span class="st-open">Not started</span></td>
+                  <td class="tl-tx">Extract from the one working implementation**, not from a blank page</td>
+                </tr><tr class="d4">
+                  <td class="tl-id"><code>16.0.3.1.1</code></td>
+                  <td class="tl-st"><span class="st-open">Not started</span></td>
+                  <td class="tl-tx">A key</td>
+                </tr><tr class="d4">
+                  <td class="tl-id"><code>16.0.3.1.2</code></td>
+                  <td class="tl-st"><span class="st-open">Not started</span></td>
+                  <td class="tl-tx">Guarantees: tools honoured · redaction applied · trace emitted · usage accounted · prompt version recorded</td>
+                </tr><tr class="d4">
+                  <td class="tl-id"><code>16.0.3.1.3</code></td>
+                  <td class="tl-st"><span class="st-open">Not started</span></td>
+                  <td class="tl-tx">One run method, taking the options object from 15.3.1 rather than seven positional parameters</td>
+                </tr><tr class="d4">
+                  <td class="tl-id"><code>16.0.3.2</code></td>
+                  <td class="tl-st"><span class="st-open">Not started</span></td>
+                  <td class="tl-tx">Registry, and the allowed-values list that names what may be selected</td>
+                </tr><tr class="d4">
+                  <td class="tl-id"><code>16.0.3.3</code></td>
+                  <td class="tl-st"><span class="st-open">Not started</span></td>
+                  <td class="tl-tx">15.4.2 — CI assertion two, both directions.* Every allowed value resolves to a registered reasoner, and every registered reasoner…</td>
+                </tr><tr class="d4">
+                  <td class="tl-id"><code>16.0.3.4</code></td>
+                  <td class="tl-st"><span class="st-open">Not started</span></td>
+                  <td class="tl-tx">Seed 16.C.2's conformance suite with the five guarantees, so a second reasoner is testable the day it exists</td>
+                </tr>
+                </tbody>
+              </table>
+            </details><details class="tl-sec" open>
+              <summary>16.0.4 — provider key chooses the adapter · ~1d <span class="tl-count">0/6</span></summary>
+              <table class="tl">
+                <tbody>
+                <tr class="d4">
+                  <td class="tl-id"><code>16.0.4.1</code></td>
+                  <td class="tl-st"><span class="st-open">Not started</span></td>
+                  <td class="tl-tx">Confirm the armed state: the registry already loads provider_key on every request and the adapter is already selected somewhere…</td>
+                </tr><tr class="d4">
+                  <td class="tl-id"><code>16.0.4.2</code></td>
+                  <td class="tl-st"><span class="st-open">Not started</span></td>
+                  <td class="tl-tx">Switch the selection to provider_key; keep the env var as a one-release fallback</td>
+                </tr><tr class="d4">
+                  <td class="tl-id"><code>16.0.4.3</code></td>
+                  <td class="tl-st"><span class="st-open">Not started</span></td>
+                  <td class="tl-tx">15.5.3 — two model capabilities, each with its reader in the same commit**</td>
+                </tr><tr class="d4">
+                  <td class="tl-id"><code>16.0.4.3.1</code></td>
+                  <td class="tl-st"><span class="st-open">Not started</span></td>
+                  <td class="tl-tx">Tool-calling support, and the code that refuses a tools-required route to a model without it</td>
+                </tr><tr class="d4">
+                  <td class="tl-id"><code>16.0.4.3.2</code></td>
+                  <td class="tl-st"><span class="st-open">Not started</span></td>
+                  <td class="tl-tx">Reasoning style, and the classifier's token cap sized from it rather than a hardcoded number for one model's behaviour</td>
+                </tr><tr class="d4">
+                  <td class="tl-id"><code>16.0.4.4</code></td>
+                  <td class="tl-st"><span class="st-open">Not started</span></td>
+                  <td class="tl-tx">Prove with a real request per provider, reading the trace rather than the log line</td>
+                </tr>
+                </tbody>
+              </table>
+            </details><details class="tl-sec" open>
+              <summary>16.0.1 — §15 Phase 0 · ~1.5d · eight corrections that are wrong today <span class="tl-count">0/2</span></summary>
+              <table class="tl">
+                <tbody>
+                <tr class="d4">
+                  <td class="tl-id"><code>16.0.1.1</code></td>
+                  <td class="tl-st"><span class="st-open">Not started</span></td>
+                  <td class="tl-tx">15.0.1 one feedback window · 15.0.2 answered-vs-attempted · 15.0.3 provider cache key · 15.0.4 stop reporting a model that never…</td>
+                </tr><tr class="d4">
+                  <td class="tl-id"><code>16.0.1.2</code></td>
+                  <td class="tl-st"><span class="st-open">Not started</span></td>
+                  <td class="tl-tx">15.0.5 three screens stating a deleted rule · 15.0.6 the model_profile render · 15.0.7 the DM policy screen · 15.0.8 one set of…</td>
+                </tr>
+                </tbody>
+              </table>
+            </details><details class="tl-sec" open>
+              <summary>16.0.2 — §15 Phase 1 · ~2d · 2 of 7 already done <span class="tl-count">2/7</span></summary>
+              <table class="tl">
+                <tbody>
+                <tr class="d4">
+                  <td class="tl-id"><code>16.0.2.1</code></td>
+                  <td class="tl-st"><span class="st-done">Done</span></td>
+                  <td class="tl-tx">15.1.1 website_360 reachable — done 2026-08-21</td>
+                </tr><tr class="d4">
+                  <td class="tl-id"><code>16.0.2.2</code></td>
+                  <td class="tl-st"><span class="st-done">Done</span></td>
+                  <td class="tl-tx">15.1.2 CI assertion one — done 2026-08-21, npm run check:tools</td>
+                </tr><tr class="d4">
+                  <td class="tl-id"><code>16.0.2.3</code></td>
+                  <td class="tl-st"><span class="st-open">Not started</span></td>
+                  <td class="tl-tx">15.1.3 the ledger migration, and the confidence drop it owns</td>
+                </tr><tr class="d4">
+                  <td class="tl-id"><code>16.0.2.4</code></td>
+                  <td class="tl-st"><span class="st-open">Not started</span></td>
+                  <td class="tl-tx">15.1.4 populate the ledger at both insert sites</td>
+                </tr><tr class="d4">
+                  <td class="tl-id"><code>16.0.2.5</code></td>
+                  <td class="tl-st"><span class="st-open">Not started</span></td>
+                  <td class="tl-tx">15.1.5 the two screens reporting wrong numbers</td>
+                </tr><tr class="d4">
+                  <td class="tl-id"><code>16.0.2.6</code></td>
+                  <td class="tl-st"><span class="st-open">Not started</span></td>
+                  <td class="tl-tx">15.1.6 access_refusals, written at all three refusal returns</td>
+                </tr><tr class="d4">
+                  <td class="tl-id"><code>16.0.2.7</code></td>
+                  <td class="tl-st"><span class="st-open">Not started</span></td>
+                  <td class="tl-tx">15.1.7 stamp eval runs so their cost reaches the cap without polluting adoption</td>
+                </tr>
+                </tbody>
+              </table>
+            </details><details class="tl-sec" open>
+              <summary>16.0.5 — §15 Phase 2, and channel ≠ agent · ~2d <span class="tl-count">0/4</span></summary>
+              <table class="tl">
+                <tbody>
+                <tr class="d4">
+                  <td class="tl-id"><code>16.0.5.1</code></td>
+                  <td class="tl-st"><span class="st-open">Not started</span></td>
+                  <td class="tl-tx">15.2.1 channel resolved from the table by key and kind, kind supplied by the entry point</td>
+                </tr><tr class="d4">
+                  <td class="tl-id"><code>16.0.5.2</code></td>
+                  <td class="tl-st"><span class="st-open">Not started</span></td>
+                  <td class="tl-tx">15.2.2 the three seeded channels.config keys get readers</td>
+                </tr><tr class="d4">
+                  <td class="tl-id"><code>16.0.5.3</code></td>
+                  <td class="tl-st"><span class="st-open">Not started</span></td>
+                  <td class="tl-tx">15.2.3 formatting becomes channel-owned, renderer first</td>
+                </tr><tr class="d4">
+                  <td class="tl-id"><code>16.0.5.4</code></td>
+                  <td class="tl-st"><span class="st-open">Not started</span></td>
+                  <td class="tl-tx">A channel is not an agent.** channels and assistants stop being read as one object, or 16.0.2's per-agent ledger records the door…</td>
+                </tr>
+                </tbody>
+              </table>
+            </details><details class="tl-sec">
+              <summary>Phase 0 — §15's live defects, wiring, and the idle capability (~7 days) <span class="tl-count">2/9</span></summary>
+              <table class="tl">
+                <tbody>
+                <tr class="d3">
+                  <td class="tl-id"><code>16.0.0</code></td>
+                  <td class="tl-st"><span class="st-done">Done</span></td>
+                  <td class="tl-tx">DONE 2026-08-21 — docs/DATA_MODEL_V2.md. Design the schema once, before sixteen items each invent their own.* Rupash: "there…</td>
+                </tr><tr class="d3">
+                  <td class="tl-id"><code>16.0.6</code></td>
+                  <td class="tl-st"><span class="st-open">Not started</span></td>
+                  <td class="tl-tx">CORRECTED 2026-08-21 — help Rupash CHOOSE sites, do not auto-enrol them.* This item previously said "derive the watchlist from…</td>
+                </tr><tr class="d3">
+                  <td class="tl-id"><code>16.0.7</code></td>
+                  <td class="tl-st"><span class="st-done">Done</span></td>
+                  <td class="tl-tx">DONE 2026-08-21. Classify machine tickets before Phase E ingests them. 12,229 of 30,240 — 40.4%, eleven automated shapes across…</td>
+                </tr><tr class="d3">
+                  <td class="tl-id"><code>16.0.8</code></td>
+                  <td class="tl-st"><span class="st-open">Not started</span></td>
+                  <td class="tl-tx">Diagnose the 70% zero-hours gap. Investigation, not code. 2,243 of 3,220 plans with contracted hours have never recorded an hour…</td>
+                </tr><tr class="d3">
+                  <td class="tl-id"><code>16.0.1</code></td>
+                  <td class="tl-st"><span class="st-open">Not started</span></td>
+                  <td class="tl-tx">§15 Phase 0 in full — eight corrections that are wrong today: one feedback window, answered-vs-attempted delivery counting, the…</td>
+                </tr><tr class="d3">
+                  <td class="tl-id"><code>16.0.2</code></td>
+                  <td class="tl-st"><span class="st-open">Not started</span></td>
+                  <td class="tl-tx">§15 Phase 1 — the ledger migration, both CI assertions, website_360 made reachable, access_refusals, and the two screens that…</td>
+                </tr><tr class="d3">
+                  <td class="tl-id"><code>16.0.3</code></td>
+                  <td class="tl-st"><span class="st-open">Not started</span></td>
+                  <td class="tl-tx">15.4.1 — the Reasoner interface. A key, guarantees covering tools, redaction, trace, usage and prompt versions, and a run method.…</td>
+                </tr><tr class="d3">
+                  <td class="tl-id"><code>16.0.4</code></td>
+                  <td class="tl-st"><span class="st-open">Not started</span></td>
+                  <td class="tl-tx">15.5.2 — provider key chooses the adapter.** Armed today: the registry loads provider key on every request and the adapter…</td>
+                </tr><tr class="d3">
+                  <td class="tl-id"><code>16.0.5</code></td>
+                  <td class="tl-st"><span class="st-open">Not started</span></td>
+                  <td class="tl-tx">§15 Phase 2 — channel resolved from the table by key and kind, the three seeded channels.config keys given readers, formatting…</td>
+                </tr>
+                </tbody>
+              </table>
+            </details><details class="tl-sec">
+              <summary>Phase A — speed (the risk that matters) <span class="tl-count">0/10</span></summary>
+              <table class="tl">
+                <tbody>
+                <tr class="d3">
+                  <td class="tl-id"><code>16.A.1</code></td>
+                  <td class="tl-st"><span class="st-open">Not started</span></td>
+                  <td class="tl-tx">Golden corpus, before anything else changes.** Promote the 141 distinct real questions in ai_conversations into a graded set with…</td>
+                </tr><tr class="d3">
+                  <td class="tl-id"><code>16.A.2</code></td>
+                  <td class="tl-st"><span class="st-open">Not started</span></td>
+                  <td class="tl-tx">Sampled replayable traces. tool_calls stores resultSummary, never payloads — correct for volume, but it means no past question…</td>
+                </tr><tr class="d3">
+                  <td class="tl-id"><code>16.A.3</code></td>
+                  <td class="tl-st"><span class="st-open">Not started</span></td>
+                  <td class="tl-tx">Swap the loop to the AI SDK and add streaming in the same change.* Gated on 16.A.1. Replaces MAX_TOOL_ROUNDS, the manual…</td>
+                </tr><tr class="d3">
+                  <td class="tl-id"><code>16.A.4</code></td>
+                  <td class="tl-st"><span class="st-open">Not started</span></td>
+                  <td class="tl-tx">Streaming through the channels. Web via SSE; Lark by patching a card rather than the current text acknowledgement</td>
+                </tr><tr class="d3">
+                  <td class="tl-id"><code>16.A.5</code></td>
+                  <td class="tl-st"><span class="st-open">Not started</span></td>
+                  <td class="tl-tx">Answer cache keyed on normalised question plus the asker's capability set, so a redacted answer can never be served to someone…</td>
+                </tr><tr class="d3">
+                  <td class="tl-id"><code>16.A.6</code></td>
+                  <td class="tl-st"><span class="st-open">Not started</span></td>
+                  <td class="tl-tx">Fast-path router, extending the pattern that already answers the introduction in 1,069ms without a model call</td>
+                </tr><tr class="d3">
+                  <td class="tl-id"><code>16.A.7</code></td>
+                  <td class="tl-st"><span class="st-open">Not started</span></td>
+                  <td class="tl-tx">Pre-emptive first lookup — fire search_clients in parallel with classification when the question names a client, removing one…</td>
+                </tr><tr class="d3">
+                  <td class="tl-id"><code>16.A.9</code></td>
+                  <td class="tl-st"><span class="st-open">Not started</span></td>
+                  <td class="tl-tx">Coverage travels with every aggregate. No total is reported without the denominator it was computed over. The 30-day renewal…</td>
+                </tr><tr class="d3">
+                  <td class="tl-id"><code>16.A.10</code></td>
+                  <td class="tl-st"><span class="st-open">Not started</span></td>
+                  <td class="tl-tx">A renewal queue with state, not a digest. The morning digest says what expires; nothing records whether anyone acted. 70 lines…</td>
+                </tr><tr class="d3">
+                  <td class="tl-id"><code>16.A.8</code></td>
+                  <td class="tl-st"><span class="st-open">Not started</span></td>
+                  <td class="tl-tx">Restructure the prompt so the stable part is one cacheable prefix. 12,857 tokens at 48% cached is paid in time-to-first-token on…</td>
+                </tr>
+                </tbody>
+              </table>
+            </details><details class="tl-sec">
+              <summary>Phase B — security (now the largest phase, deliberately) <span class="tl-count">0/12</span></summary>
+              <table class="tl">
+                <tbody>
+                <tr class="d3">
+                  <td class="tl-id"><code>16.B.1</code></td>
+                  <td class="tl-st"><span class="st-open">Not started</span></td>
+                  <td class="tl-tx">Injection guard at the gateway, before the cache, so a poisoned question can never be cached. MIRA reads ticket subjects and Lark…</td>
+                </tr><tr class="d3">
+                  <td class="tl-id"><code>16.B.2</code></td>
+                  <td class="tl-st"><span class="st-open">Not started</span></td>
+                  <td class="tl-tx">PII scan on knowledge ingestion</td>
+                </tr><tr class="d3">
+                  <td class="tl-id"><code>16.B.4</code></td>
+                  <td class="tl-st"><span class="st-open">Not started</span></td>
+                  <td class="tl-tx">Truth hierarchy, declared once.** Primary system of record → our synced database → approved document → agent-generated knowledge…</td>
+                </tr><tr class="d3">
+                  <td class="tl-id"><code>16.B.5</code></td>
+                  <td class="tl-st"><span class="st-open">Not started</span></td>
+                  <td class="tl-tx">Provenance, citations and coverage — one feature, merged 2026-08-21. Value, source, retrieved-at, authority, the record behind…</td>
+                </tr><tr class="d3">
+                  <td class="tl-id"><code>16.B.6</code></td>
+                  <td class="tl-st"><span class="st-gated">Gated</span></td>
+                  <td class="tl-tx">DEFERRED TO PHASE G 2026-08-21 — trigger: the first ACT-tier operation is specified.* The system takes no actions; it is…</td>
+                </tr><tr class="d3">
+                  <td class="tl-id"><code>16.B.8</code></td>
+                  <td class="tl-st"><span class="st-open">Not started</span></td>
+                  <td class="tl-tx">Policy as enforceable data, not prose.** No policies table exists, so 16.B.3 has nowhere to store its rules and 16.E.8 has no…</td>
+                </tr><tr class="d3">
+                  <td class="tl-id"><code>16.B.9</code></td>
+                  <td class="tl-st"><span class="st-open">Not started</span></td>
+                  <td class="tl-tx">Department ownership, set at INGEST rather than tagged afterwards. Every ingested row carries the department that owns it,…</td>
+                </tr><tr class="d3">
+                  <td class="tl-id"><code>16.B.10</code></td>
+                  <td class="tl-st"><span class="st-open">Not started</span></td>
+                  <td class="tl-tx">Scoped retrieval — the scope goes on the QUERY, not only on the agent. search_knowledge(search_query, match_count) takes no scope…</td>
+                </tr><tr class="d3">
+                  <td class="tl-id"><code>16.B.11</code></td>
+                  <td class="tl-st"><span class="st-open">Not started</span></td>
+                  <td class="tl-tx">Levels 1 and 2 — user → department, user → agent. role_assistants EXISTS AND GATES NOTHING. Measured: the answering path reads…</td>
+                </tr><tr class="d3">
+                  <td class="tl-id"><code>16.B.12</code></td>
+                  <td class="tl-st"><span class="st-open">Not started</span></td>
+                  <td class="tl-tx">Level 3 — agent → data, finished. assistant_sources exists and is read by one admin page. allowedToolNames already has the right…</td>
+                </tr><tr class="d3">
+                  <td class="tl-id"><code>16.B.13</code></td>
+                  <td class="tl-st"><span class="st-open">Not started</span></td>
+                  <td class="tl-tx">Level 4 — agent → agent, and it must be evaluated with the USER's rights, never the calling agent's. No agent-to-agent path…</td>
+                </tr><tr class="d3">
+                  <td class="tl-id"><code>16.B.3</code></td>
+                  <td class="tl-st"><span class="st-open">Not started</span></td>
+                  <td class="tl-tx">Action risk tiers made architectural, not conventional. READ → RECOMMEND → ACT → HIGH-RISK, approval required from ACT upward.…</td>
+                </tr>
+                </tbody>
+              </table>
+            </details><details class="tl-sec">
+              <summary>Phase C — the safety net <span class="tl-count">0/3</span></summary>
+              <table class="tl">
+                <tbody>
+                <tr class="d3">
+                  <td class="tl-id"><code>16.C.1</code></td>
+                  <td class="tl-st"><span class="st-open">Not started</span></td>
+                  <td class="tl-tx">Shadow runner: execute a candidate reasoner or model against replayed history and diff the answers. This is what turns "we can…</td>
+                </tr><tr class="d3">
+                  <td class="tl-id"><code>16.C.2</code></td>
+                  <td class="tl-st"><span class="st-open">Not started</span></td>
+                  <td class="tl-tx">Conformance suite for the Reasoner interface — tools honoured, redaction applied, trace emitted, prompt version respected,…</td>
+                </tr><tr class="d3">
+                  <td class="tl-id"><code>16.C.3</code></td>
+                  <td class="tl-st"><span class="st-open">Not started</span></td>
+                  <td class="tl-tx">Cross-source verification. Laravel and Lark can genuinely disagree on a service-credit count; the answer is to say so, never to…</td>
+                </tr>
+                </tbody>
+              </table>
+            </details><details class="tl-sec">
+              <summary>Phase D — the seams <span class="tl-count">0/5</span></summary>
+              <table class="tl">
+                <tbody>
+                <tr class="d3">
+                  <td class="tl-id"><code>16.D.1</code></td>
+                  <td class="tl-st"><span class="st-open">Not started</span></td>
+                  <td class="tl-tx">LiteLLM behind the model layer: routing, failover, response cache, per-department budgets, virtual keys. Makes the model a config…</td>
+                </tr><tr class="d3">
+                  <td class="tl-id"><code>16.D.2</code></td>
+                  <td class="tl-st"><span class="st-gated">Gated</span></td>
+                  <td class="tl-tx">DEFERRED TO PHASE G 2026-08-21 — trigger: Phase G's Dify trigger fires, or a second consumer appears.** A protocol surface whose…</td>
+                </tr><tr class="d3">
+                  <td class="tl-id"><code>16.D.3</code></td>
+                  <td class="tl-st"><span class="st-open">Not started</span></td>
+                  <td class="tl-tx">Langfuse as viewer, with tool_calls remaining system of record. Traces, prompt versions, datasets, cost</td>
+                </tr><tr class="d3">
+                  <td class="tl-id"><code>16.D.4</code></td>
+                  <td class="tl-st"><span class="st-open">Not started</span></td>
+                  <td class="tl-tx">Per-channel identity table, keyed by employee, channel kind and external id. The trigger already fired — open_ids are per-app and…</td>
+                </tr><tr class="d3">
+                  <td class="tl-id"><code>16.D.5</code></td>
+                  <td class="tl-st"><span class="st-open">Not started</span></td>
+                  <td class="tl-tx">Async queue plus an always-on worker. Removes Vercel's 120s ceiling for long work, and is the only way the Laravel sync can run…</td>
+                </tr>
+                </tbody>
+              </table>
+            </details><details class="tl-sec">
+              <summary>Phase E — learning (three items now, nine gated 2026-08-21) <span class="tl-count">0/16</span></summary>
+              <table class="tl">
+                <tbody>
+                <tr class="d3">
+                  <td class="tl-id"><code>16.E.13</code></td>
+                  <td class="tl-st"><span class="st-open">Not started</span></td>
+                  <td class="tl-tx">Episodes — the unit of work, which has no home in the schema today.* tool_calls records steps ("searched clients, 3 rows,…</td>
+                </tr><tr class="d3">
+                  <td class="tl-id"><code>16.E.14</code></td>
+                  <td class="tl-st"><span class="st-open">Not started</span></td>
+                  <td class="tl-tx">Mistake register — a wrong outcome recorded WITH what should have happened.* Not a list of failures: a negative example carrying…</td>
+                </tr><tr class="d3">
+                  <td class="tl-id"><code>16.E.15</code></td>
+                  <td class="tl-st"><span class="st-gated">Gated</span></td>
+                  <td class="tl-tx">gated — needs repeated episodes* Procedure store — the step where a fresher becomes experienced. When the same job is done the…</td>
+                </tr><tr class="d3">
+                  <td class="tl-id"><code>16.E.16</code></td>
+                  <td class="tl-st"><span class="st-gated">Gated</span></td>
+                  <td class="tl-tx">gated — needs 16.E.13 populated Synthesis generalised beyond tickets. 16.E.6 turns resolved tickets into knowledge. This turns…</td>
+                </tr><tr class="d3">
+                  <td class="tl-id"><code>16.E.1</code></td>
+                  <td class="tl-st"><span class="st-open">Not started</span></td>
+                  <td class="tl-tx">Signal capture starts immediately — do not wait for the rest of this phase.** Re-ask within N minutes, dead-end search, refusal,…</td>
+                </tr><tr class="d3">
+                  <td class="tl-id"><code>16.E.2</code></td>
+                  <td class="tl-st"><span class="st-gated">Gated</span></td>
+                  <td class="tl-tx">gated* learning_candidates — signal, cluster, proposed change, surface, eval result, decision, decider. Learning that cannot be…</td>
+                </tr><tr class="d3">
+                  <td class="tl-id"><code>16.E.3</code></td>
+                  <td class="tl-st"><span class="st-gated">Gated</span></td>
+                  <td class="tl-tx">gated* Clustering and candidate generation over captured signal — cheap model, offline, never in the request path</td>
+                </tr><tr class="d3">
+                  <td class="tl-id"><code>16.E.4</code></td>
+                  <td class="tl-st"><span class="st-gated">Gated</span></td>
+                  <td class="tl-tx">gated* Five stores, kept apart: fact (authoritative, sourced) · belief (agent inference) · policy (binding) · experience…</td>
+                </tr><tr class="d3">
+                  <td class="tl-id"><code>16.E.8</code></td>
+                  <td class="tl-st"><span class="st-gated">Gated</span></td>
+                  <td class="tl-tx">gated* Policy outranks learned strategy — an invariant, not a preference. A learning system that can rewrite its own constraints…</td>
+                </tr><tr class="d3">
+                  <td class="tl-id"><code>16.E.9</code></td>
+                  <td class="tl-st"><span class="st-open">Not started</span></td>
+                  <td class="tl-tx">UN-PAUSED 2026-08-21 — Rupash's apprenticeship requirement makes this the correction channel, not an optional extra.* A human…</td>
+                </tr><tr class="d3">
+                  <td class="tl-id"><code>16.E.11</code></td>
+                  <td class="tl-st"><span class="st-gated">Gated</span></td>
+                  <td class="tl-tx">gated* Uncertainty escalation. escalation_routes has 7 rows naming who handles what; ai_conversations.confidence is 0 of 472…</td>
+                </tr><tr class="d3">
+                  <td class="tl-id"><code>16.E.12</code></td>
+                  <td class="tl-st"><span class="st-gated">Gated</span></td>
+                  <td class="tl-tx">gated* Agent versioning as the rollback unit. assistant_prompt_versions versions the prompt, but a learned change may touch…</td>
+                </tr><tr class="d3">
+                  <td class="tl-id"><code>16.E.10</code></td>
+                  <td class="tl-st"><span class="st-open">Not started</span></td>
+                  <td class="tl-tx">UN-PAUSED 2026-08-21. 16.A.10's renewal queue creates observable outcomes — renewed, lost, no reply — so this no longer waits on…</td>
+                </tr><tr class="d3">
+                  <td class="tl-id"><code>16.E.5</code></td>
+                  <td class="tl-st"><span class="st-gated">Gated</span></td>
+                  <td class="tl-tx">gated* Fast and slow loops. Fast is per-task and immediate; slow runs over hundreds of executions. The split is what stops one…</td>
+                </tr><tr class="d3">
+                  <td class="tl-id"><code>16.E.6</code></td>
+                  <td class="tl-st"><span class="st-open">Not started</span></td>
+                  <td class="tl-tx">Ticket knowledge synthesis. 17,938 resolved HUMAN tickets against 16 knowledge documents — corrected 2026-08-21; it said 30,107,…</td>
+                </tr><tr class="d3">
+                  <td class="tl-id"><code>16.E.7</code></td>
+                  <td class="tl-st"><span class="st-open">Not started</span></td>
+                  <td class="tl-tx">Knowledge audience scoping. §15's deferred list says before the next ingest, not after. 16.E.6 is that ingest</td>
+                </tr>
+                </tbody>
+              </table>
+            </details><details class="tl-sec">
+              <summary>Phase F — departments <span class="tl-count">0/9</span></summary>
+              <table class="tl">
+                <tbody>
+                <tr class="d3">
+                  <td class="tl-id"><code>16.F.1</code></td>
+                  <td class="tl-st"><span class="st-open">Not started</span></td>
+                  <td class="tl-tx">Router-bound channels. channels.assistant_key is NOT NULL, so a channel that routes rather than binds cannot be expressed.…</td>
+                </tr><tr class="d3">
+                  <td class="tl-id"><code>16.F.2</code></td>
+                  <td class="tl-st"><span class="st-open">Not started</span></td>
+                  <td class="tl-tx">Agent as a parameter — §15 Phase 3, promoted from build-ahead to prerequisite. Sixteen hardcoded "mira" literals, nine in the ask…</td>
+                </tr><tr class="d3">
+                  <td class="tl-id"><code>16.F.3</code></td>
+                  <td class="tl-st"><span class="st-open">Not started</span></td>
+                  <td class="tl-tx">Agent registry columns: department, can_write, requires_approval, confidence_threshold. The tables exist; these do not</td>
+                </tr><tr class="d3">
+                  <td class="tl-id"><code>16.F.4</code></td>
+                  <td class="tl-st"><span class="st-open">Not started</span></td>
+                  <td class="tl-tx">Deterministic supervisor: channel binding → rules → cheap classifier, in that order. Never a full model call just to pick a…</td>
+                </tr><tr class="d3">
+                  <td class="tl-id"><code>16.F.6</code></td>
+                  <td class="tl-st"><span class="st-open">Not started</span></td>
+                  <td class="tl-tx">Source registry — retire the hardcoded BASE_TOKEN. sync-lark.mjs holds BASE_TOKEN and TABLE_ID as string constants, so a second…</td>
+                </tr><tr class="d3">
+                  <td class="tl-id"><code>16.F.7</code></td>
+                  <td class="tl-st"><span class="st-open">Not started</span></td>
+                  <td class="tl-tx">Cross-department access as a capability, granted and logged.* "Which maintenance clients has Sales quoted?"* is a real question,…</td>
+                </tr><tr class="d3">
+                  <td class="tl-id"><code>16.F.8</code></td>
+                  <td class="tl-st"><span class="st-open">Not started</span></td>
+                  <td class="tl-tx">Multi-department requests fan out; rights never merge. Rupash's rule: a question needing Maintenance and Web calls each agent…</td>
+                </tr><tr class="d3">
+                  <td class="tl-id"><code>16.F.9</code></td>
+                  <td class="tl-st"><span class="st-open">Not started</span></td>
+                  <td class="tl-tx">Specialised agents INSIDE a department — nothing builds one today. 16.F.2 makes the agent a parameter and 16.F.3 adds registry…</td>
+                </tr><tr class="d3">
+                  <td class="tl-id"><code>16.F.5</code></td>
+                  <td class="tl-st"><span class="st-open">Not started</span></td>
+                  <td class="tl-tx">Second department, as proof that a third is configuration rather than a project</td>
+                </tr>
+                </tbody>
+              </table>
+            </details>
+      </details>
+
       <details class="bysec">
         <summary>Progress by section</summary>
         <table>
           <thead><tr><th>Section</th><th>Done</th><th>Open</th><th></th></tr></thead>
           <tbody>
-          <tr><td>1. Access & identity</td><td class="n">36</td><td class="n">4</td><td class="pcell"><span class="minibar"><i style="width:90%"></i></span> 90%</td></tr><tr><td>2. Admin Console</td><td class="n">61</td><td class="n">40</td><td class="pcell"><span class="minibar"><i style="width:60%"></i></span> 60%</td></tr><tr><td>2.9 Model benchmarking</td><td class="n">4</td><td class="n">1</td><td class="pcell"><span class="minibar"><i style="width:80%"></i></span> 80%</td></tr><tr><td>2.10 Admin console v2 — 🔨 *raised by Rupash 2026-08-17*</td><td class="n">20</td><td class="n">14</td><td class="pcell"><span class="minibar"><i style="width:59%"></i></span> 59%</td></tr><tr><td>2.11 Enterprise-grade sweep</td><td class="n">11</td><td class="n">10</td><td class="pcell"><span class="minibar"><i style="width:52%"></i></span> 52%</td></tr><tr><td>3. Infrastructure</td><td class="n">8</td><td class="n">16</td><td class="pcell"><span class="minibar"><i style="width:33%"></i></span> 33%</td></tr><tr><td>4. Data quality</td><td class="n">6</td><td class="n">3</td><td class="pcell"><span class="minibar"><i style="width:67%"></i></span> 67%</td></tr><tr><td>5. Knowledge — *Plan Phase 3, "ongoing"*</td><td class="n">2</td><td class="n">5</td><td class="pcell"><span class="minibar"><i style="width:29%"></i></span> 29%</td></tr><tr><td>6. MIRA's capability ladder — *Plan Phases 2, 6, 7, 8, 9, 10*</td><td class="n">26</td><td class="n">60</td><td class="pcell"><span class="minibar"><i style="width:30%"></i></span> 30%</td></tr><tr><td>7. Freshdesk AI assistant</td><td class="n">1</td><td class="n">6</td><td class="pcell"><span class="minibar"><i style="width:14%"></i></span> 14%</td></tr><tr><td>8. Commercial / Xero</td><td class="n">0</td><td class="n">6</td><td class="pcell"><span class="minibar"><i style="width:0%"></i></span> 0%</td></tr><tr><td>9. The other Brains</td><td class="n">4</td><td class="n">17</td><td class="pcell"><span class="minibar"><i style="width:19%"></i></span> 19%</td></tr><tr><td>10. Cost staging — *Plan §9*</td><td class="n">1</td><td class="n">6</td><td class="pcell"><span class="minibar"><i style="width:14%"></i></span> 14%</td></tr><tr><td>11. Adoption — *plan §10's third role*</td><td class="n">1</td><td class="n">4</td><td class="pcell"><span class="minibar"><i style="width:20%"></i></span> 20%</td></tr><tr><td>12. The role only Verz can fill — *Plan §10*</td><td class="n">0</td><td class="n">5</td><td class="pcell"><span class="minibar"><i style="width:0%"></i></span> 0%</td></tr><tr><td>13. Money redaction leaked through the byType buckets</td><td class="n">6</td><td class="n">2</td><td class="pcell"><span class="minibar"><i style="width:75%"></i></span> 75%</td></tr><tr><td>15. Platform architecture — Agent / Channel / Reasoner / Model separation</td><td class="n">3</td><td class="n">24</td><td class="pcell"><span class="minibar"><i style="width:11%"></i></span> 11%</td></tr><tr><td>16. The Company Brain platform — speed, learning, and the seams</td><td class="n">28</td><td class="n">81</td><td class="pcell"><span class="minibar"><i style="width:26%"></i></span> 26%</td></tr>
+          <tr><td>1. Access & identity</td><td class="n">36</td><td class="n">4</td><td class="pcell"><span class="minibar"><i style="width:90%"></i></span> 90%</td></tr><tr><td>2. Admin Console</td><td class="n">61</td><td class="n">40</td><td class="pcell"><span class="minibar"><i style="width:60%"></i></span> 60%</td></tr><tr><td>2.9 Model benchmarking</td><td class="n">4</td><td class="n">1</td><td class="pcell"><span class="minibar"><i style="width:80%"></i></span> 80%</td></tr><tr><td>2.10 Admin console v2 — 🔨 *raised by Rupash 2026-08-17*</td><td class="n">20</td><td class="n">14</td><td class="pcell"><span class="minibar"><i style="width:59%"></i></span> 59%</td></tr><tr><td>2.11 Enterprise-grade sweep</td><td class="n">11</td><td class="n">10</td><td class="pcell"><span class="minibar"><i style="width:52%"></i></span> 52%</td></tr><tr><td>3. Infrastructure</td><td class="n">8</td><td class="n">16</td><td class="pcell"><span class="minibar"><i style="width:33%"></i></span> 33%</td></tr><tr><td>4. Data quality</td><td class="n">6</td><td class="n">3</td><td class="pcell"><span class="minibar"><i style="width:67%"></i></span> 67%</td></tr><tr><td>5. Knowledge — *Plan Phase 3, "ongoing"*</td><td class="n">2</td><td class="n">5</td><td class="pcell"><span class="minibar"><i style="width:29%"></i></span> 29%</td></tr><tr><td>6. MIRA's capability ladder — *Plan Phases 2, 6, 7, 8, 9, 10*</td><td class="n">26</td><td class="n">60</td><td class="pcell"><span class="minibar"><i style="width:30%"></i></span> 30%</td></tr><tr><td>7. Freshdesk AI assistant</td><td class="n">1</td><td class="n">6</td><td class="pcell"><span class="minibar"><i style="width:14%"></i></span> 14%</td></tr><tr><td>8. Commercial / Xero</td><td class="n">0</td><td class="n">6</td><td class="pcell"><span class="minibar"><i style="width:0%"></i></span> 0%</td></tr><tr><td>9. The other Brains</td><td class="n">4</td><td class="n">17</td><td class="pcell"><span class="minibar"><i style="width:19%"></i></span> 19%</td></tr><tr><td>10. Cost staging — *Plan §9*</td><td class="n">1</td><td class="n">6</td><td class="pcell"><span class="minibar"><i style="width:14%"></i></span> 14%</td></tr><tr><td>11. Adoption — *plan §10's third role*</td><td class="n">1</td><td class="n">4</td><td class="pcell"><span class="minibar"><i style="width:20%"></i></span> 20%</td></tr><tr><td>12. The role only Verz can fill — *Plan §10*</td><td class="n">0</td><td class="n">5</td><td class="pcell"><span class="minibar"><i style="width:0%"></i></span> 0%</td></tr><tr><td>13. Money redaction leaked through the byType buckets</td><td class="n">6</td><td class="n">2</td><td class="pcell"><span class="minibar"><i style="width:75%"></i></span> 75%</td></tr><tr><td>15. Platform architecture — Agent / Channel / Reasoner / Model separation</td><td class="n">3</td><td class="n">24</td><td class="pcell"><span class="minibar"><i style="width:11%"></i></span> 11%</td></tr><tr><td>16. The Company Brain platform — speed, learning, and the seams</td><td class="n">28</td><td class="n">76</td><td class="pcell"><span class="minibar"><i style="width:27%"></i></span> 27%</td></tr>
           </tbody>
         </table>
       </details>
@@ -4786,7 +7585,7 @@ decomposed when the one before it completes.</strong></p>
 </li>
 <li>16.0.6.3 🔨 <strong>Prove it</strong> — half provable without him<ul>
 <li><del>16.0.6.3.1</del> ✅ 1,401 candidates. Top of the list: <strong>sabahtradetourism.com.sg, 34 down-alerts in 90 days</strong>. The exact query <code>page.tsx</code> runs was exercised directly — 15 rows, no missing keys, every <code>rank_reason</code> one the component knows</li>
-<li>16.0.6.3.2 ⬜ <strong>Waits on Rupash, correctly.</strong> Adding a site changes what is checked nightly, and the entire point of this design is that he decides. The first click proves the loop</li>
+<li>16.0.6.3.2 ⛔ <strong>Waits on Rupash, correctly.</strong> Adding a site changes what is checked nightly, and the entire point of this design is that he decides. The first click proves the loop</li>
 </ul>
 </li>
 <li><del>16.0.6.4</del> ✅ <strong>R35&#39;s site-list half is closed</strong> — he no longer composes a list of 3,583 domains, he picks from a ranked one. <strong>The forms half stays open</strong>: only he knows which forms matter</li>
@@ -4818,13 +7617,13 @@ decomposed when the one before it completes.</strong></p>
 <li>16.0.8.1.2 ⛔ Needs the droplet. See R5</li>
 </ul>
 </li>
-<li>16.0.8.2 ⬜ <strong>Branch on the answer</strong><ul>
-<li>16.0.8.2.1 ⬜ <em>If Laravel has the hours:</em> find where <code>sync-laravel.mjs</code> drops them, fix, re-run, reconcile</li>
-<li>16.0.8.2.2 ⬜ <em>If Laravel does not:</em> this is a business finding, not a bug. Write it plainly — the hours are not being logged</li>
+<li>16.0.8.2 ⛔ <strong>Branch on the answer</strong> — needs 16.0.8.1, which needs the droplet (R5). Not started is not the same as cannot start<ul>
+<li>16.0.8.2.1 ⛔ <em>If Laravel has the hours:</em> find where <code>sync-laravel.mjs</code> drops them, fix, re-run, reconcile</li>
+<li>16.0.8.2.2 ⛔ <em>If Laravel does not:</em> this is a business finding, not a bug. Write it plainly — the hours are not being logged</li>
 </ul>
 </li>
 <li><del>16.0.8.3</del> ✅ <strong>DONE, and it did not need Laravel.</strong> <code>lib/brain/hours-tracking.ts</code>, wired into <code>client_360</code> and <code>website_360</code>. <strong>2,243 of 3,220 hours figures now carry a qualifier</strong> — and the decisive number is that <strong>1,973 plans ENDED with nothing logged</strong>. A finished contract has no hours &quot;remaining&quot; whatever the column says, and &quot;you have 10 hours left&quot; on a contract that ended in 2023 is the kind of wrong somebody acts on. Five states: <code>tracked</code> 977 · <code>ended_unlogged</code> 1,973 · <code>none_logged</code> 150 · <code>unknown</code> 70 · <code>too_early</code> 50. <strong>The cause is still unknown and this deliberately does not guess at it</strong> — it reports only what our own data can settle: whether anything was ever logged</li>
-<li>16.0.8.4 ⬜ Record which of the two it was in §2&#39;s paid-vs-free section, where the next person will look</li>
+<li>16.0.8.4 ⛔ Record which of the two it was in §2&#39;s paid-vs-free section, where the next person will look</li>
 </ul>
 <hr>
 <h4>16.0.3 — the Reasoner interface · ~1.5d · <em>16.A.3 cannot land without it</em></h4>

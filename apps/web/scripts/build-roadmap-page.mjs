@@ -103,12 +103,60 @@ const done = mark("✅");
 const open = mark("⬜");
 const gated = mark("⏸");
 const retired = mark("❌");
-const going = mark("🔨");   /* in progress: not done, but certainly tracked */
+const going = mark("🔨");   /* PART DONE: started, not finished. Not "being built now". */
+const doing = mark("▶");    /* DOING NOW: actively in hand. At most one, enforced by roadmap:consistent. */
 /* Retired is excluded so that cancelling a task cannot raise the percentage,
    and gated is excluded so a system complete for every fired trigger does not
    read as unfinished. */
-const tracked = done + open + going;
+const tracked = done + open + going + doing;
 const pct = tracked ? Math.round((done / tracked) * 100) : 0;
+
+/* THE FULL TASK LIST. Rupash: "I am still not clear on the specific items you
+   are working on... should have a full task list, sub-task list, sub-sub task
+   list so we know the full list."
+
+   Parsed from the same lines the progress bar counts, so the two cannot
+   disagree. A hand-written index would drift by the second commit — the same
+   reason this whole page is generated rather than maintained. */
+const STATUS = {
+  "✅": { label: "Done", cls: "st-done" },
+  "▶":  { label: "Doing now", cls: "st-doing" },
+  "🔨": { label: "Part done", cls: "st-part" },
+  "⬜": { label: "Not started", cls: "st-open" },
+  "⛔": { label: "Blocked", cls: "st-blocked" },
+  "⏸": { label: "Gated", cls: "st-gated" },
+  "❌": { label: "Retired", cls: "st-retired" },
+};
+/* Letters too: `16.A.1`, `16.B.9`, `16.E.2`. A digits-only pattern made all 56
+   Phase A–G tasks invisible while the index still printed a confident total. */
+const TASK_ID = /^\s*[-*]\s+(~~)?(\d+(?:\.[0-9A-Za-z]+)+)(~~)?[\s*—-]/;
+const TASK_MARK = /[✅▶⬜⛔⏸❌]|🔨/u;   // 🔨 is U+1F528, outside the BMP: inside a plain [] it matches a lone surrogate and renders as a replacement char
+const taskIndex = [];
+{
+  let sec = "";
+  for (const line of md.split(/\r?\n/)) {
+    const h = line.match(/^##+ (.+)$/);
+    if (h) { sec = h[1].replace(/[*`]/g, "").replace(/[—–-]\s*[✅⬜🔨⏸❌⛔▶].*$/, "").trim(); continue; }
+    const m = line.match(TASK_ID);
+    if (!m) continue;
+    const mk = line.match(TASK_MARK);
+    if (!mk) continue;
+    /* The text after the id and marker, stripped to something scannable. Long
+       rationale belongs in the section body, not in an index row. */
+    let text = line
+      .replace(TASK_ID, "")
+      .replace(TASK_MARK, "")
+      .replace(/^[~\s*—-]+/, "")
+      .replace(/`([^`]+)`/g, "$1")
+      .replace(/\*\*([^*]+)\*\*/g, "$1")
+      .replace(/\*([^*]+)\*/g, "$1")
+      .replace(/~~/g, "")
+      .replace(/\s+/g, " ")
+      .trim();
+    if (text.length > 130) text = text.slice(0, 130).replace(/\s\S*$/, "") + "…";
+    taskIndex.push({ id: m[2], depth: m[2].split(".").length, status: mk[0], text, section: sec });
+  }
+}
 
 /* Per section, so the bar can be read as "where", not only "how much". */
 const perSection = [];
@@ -147,13 +195,14 @@ ${tocHtml}
       <h1>Company Brain Roadmap</h1>
       <p class="lede">
         The complete roadmap, every section, rendered from <code>docs/ROADMAP.md</code>.
-        Status marks are the file's own: <b>✅</b> done, <b>🔨</b> in progress,
-        <b>⬜</b> not started, <b>⛔</b> blocked.
+        Status marks are the file's own: <b>✅</b> done, <b>▶</b> doing now,
+        <b>🔨</b> part done, <b>⬜</b> not started, <b>⛔</b> blocked,
+        <b>⏸</b> gated on a trigger, <b>❌</b> retired.
       </p>
       <div class="progress">
         <div class="progress-head">
           <span class="progress-pct">${pct}%</span>
-          <span class="progress-say"><b>${done}</b> done of <b>${tracked}</b> tracked tasks &middot; <b>${open + going}</b> to go (${going} in progress)</span>
+          <span class="progress-say"><b>${done}</b> done of <b>${tracked}</b> tracked tasks &middot; <b>${open + going}</b> to go (${going} part done)</span>
         </div>
         <div class="bar"><i style="width:${pct}%"></i></div>
         <p class="progress-note">
@@ -174,6 +223,56 @@ ${tocHtml}
         <div class="count is-you"><b>${openItems.length}</b><span>waiting on you</span></div>
         <div class="count"><b>${gated}</b><span>gated on a trigger</span></div>
       </div>
+
+      ${(() => {
+        /* WHAT IS ACTUALLY IN HAND, and an honest answer when nothing is.
+           ▶ is set when work starts and cleared when it stops, so between
+           sessions there is usually nothing — and a status line that always
+           reassures is the defect this replaced, not the fix for it. */
+        const now = taskIndex.filter((t) => t.status === "▶");
+        if (now.length) {
+          return `<p class="doingnow"><b>In hand right now:</b> ${now
+            .map((t) => `<code>${t.id}</code> ${t.text}`)
+            .join(" · ")}</p>`;
+        }
+        const next = taskIndex.find((t) => t.status === "⬜" && t.id.startsWith("16.0."))
+                  ?? taskIndex.find((t) => t.status === "⬜");
+        return next
+          ? `<p class="doingnow idle"><b>Nothing in hand right now.</b> Next up: <code>${next.id}</code> ${next.text}</p>`
+          : "";
+      })()}
+
+      <details class="tasklist" open>
+        <summary>Every task, ${taskIndex.length} of them</summary>
+        <p class="tl-note">
+          Generated from the same lines the bar counts, so the two cannot disagree.
+          <b>Part done</b> means started and unfinished — it does <em>not</em> mean somebody is
+          building it this minute. <b>Doing now</b> is the one thing actually in hand, and there
+          is at most one.
+        </p>
+        ${(() => {
+          const bySec = new Map();
+          for (const t of taskIndex) {
+            if (!bySec.has(t.section)) bySec.set(t.section, []);
+            bySec.get(t.section).push(t);
+          }
+          return [...bySec].map(([sec, rows]) => {
+            const d = rows.filter((r) => r.status === "✅").length;
+            return `<details class="tl-sec"${/^1[56]\./.test(sec) ? " open" : ""}>
+              <summary>${sec} <span class="tl-count">${d}/${rows.length}</span></summary>
+              <table class="tl">
+                <tbody>
+                ${rows.map((r) => `<tr class="d${Math.min(r.depth, 4)}">
+                  <td class="tl-id"><code>${r.id}</code></td>
+                  <td class="tl-st"><span class="${STATUS[r.status]?.cls ?? ""}">${STATUS[r.status]?.label ?? r.status}</span></td>
+                  <td class="tl-tx">${r.text.replace(/&/g, "&amp;").replace(/</g, "&lt;")}</td>
+                </tr>`).join("")}
+                </tbody>
+              </table>
+            </details>`;
+          }).join("");
+        })()}
+      </details>
 
       <details class="bysec">
         <summary>Progress by section</summary>

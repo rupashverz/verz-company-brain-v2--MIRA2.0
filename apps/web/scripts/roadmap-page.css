@@ -254,3 +254,44 @@ footer {
   background: var(--line-soft); overflow: hidden; vertical-align: middle; margin-right: 6px;
 }
 .minibar i { display: block; height: 100%; background: var(--teal); }
+
+
+/* ---- task index, added 2026-08-21 ---- */
+.doingnow {
+  margin-top: 16px; padding: 10px 14px; border-radius: 8px;
+  background: var(--brand-soft); border: 1px solid var(--brand-line);
+  font-size: 13.5px; line-height: 1.6;
+}
+.doingnow b { color: var(--brand); }
+.doingnow code { font-size: 12px; }
+
+.tasklist { margin-top: 18px; }
+.tasklist > summary {
+  cursor: pointer; font-size: 13px; font-weight: 600; color: var(--brand); padding: 8px 0;
+}
+.tl-note { font-size: 12px; line-height: 1.6; color: var(--muted, #6B6663); margin: 4px 0 10px; max-width: 72ch; }
+.tl-sec { border-top: 1px solid var(--line-soft); }
+.tl-sec > summary {
+  cursor: pointer; padding: 7px 0; font-size: 12.5px; font-weight: 600;
+}
+.tl-count { color: var(--muted, #6B6663); font-weight: 500; font-variant-numeric: tabular-nums; }
+table.tl { width: 100%; border-collapse: collapse; font-size: 12.5px; margin-bottom: 8px; }
+table.tl td { padding: 3px 8px; vertical-align: top; border-bottom: 1px solid var(--line-soft); }
+.tl-id { width: 76px; white-space: nowrap; }
+.tl-id code { font-size: 11.5px; color: var(--muted, #6B6663); }
+.tl-st { width: 92px; white-space: nowrap; }
+.tl-tx { color: var(--ink); }
+tr.d2 .tl-id { padding-left: 8px; }
+tr.d3 .tl-id { padding-left: 20px; }
+tr.d4 .tl-id { padding-left: 32px; }
+tr.d3 .tl-tx, tr.d4 .tl-tx { color: var(--muted, #6B6663); }
+.st-done    { color: var(--teal); font-weight: 600; }
+.st-doing   { color: var(--brand); font-weight: 700; }
+.st-part    { color: var(--brand); font-weight: 600; }
+.st-open    { color: var(--muted, #6B6663); }
+.st-blocked { color: var(--stop); font-weight: 600; }
+.st-gated   { color: var(--muted, #6B6663); font-style: italic; }
+.st-retired { color: var(--muted, #6B6663); text-decoration: line-through; }
+
+.doingnow.idle { background: var(--card); border-color: var(--line); }
+.doingnow.idle b { color: var(--ink); }
