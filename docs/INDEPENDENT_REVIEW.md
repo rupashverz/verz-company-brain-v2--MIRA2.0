@@ -83,7 +83,7 @@ else**, and `site_checks` measures what has been checked, not what could be.
 | Service lines carrying a price | **700 of 2,920 (24%)** | renewal revenue is 76% invisible |
 | Maintenance plans with a contract value | **261 of 4,544 (6%)** | per-client profitability is unanswerable |
 | Plans with any hours logged | **977 of 3,220 (30%)** | service-credit answers rest on absent data |
-| Tickets that are machine noise | **4,493 (14.9% of 30,216)** | one domain's uptime alerts, filed as client tickets |
+| Tickets that are machine noise | **12,229 (40.4% of 30,240)** | ~~4,493 / 14.9%~~ **CORRECTED — I measured one client, not the estate** |
 | Tickets with an AI summary | **2 of 30,216** | the column exists and is empty |
 | Clients unreachable for renewal | **2 of 400** | **not a problem** — contact data is good |
 
@@ -112,30 +112,40 @@ blinded merge detector reading as a clean run. **A number computed over the
 populated subset and presented as the total.** It is in the money path now,
 which is the worst place for it.
 
-### 2.2 The 4,506-ticket client is a data defect with a name
+### 2.2 Machine tickets — 40.4%, and my first number was a spotlight
 
-The heaviest client by ticket count is **"Nan Nan"** — itself the known
-Laravel pattern of a contact person's name standing in for a company.
+> **CORRECTED 2026-08-21 by the second session, which built 16.0.7.** I
+> reported **4,493 alerts, 14.9%**. The real figure is **12,229 of 30,240 —
+> 40.4%**, nearly three times what I said.
 
-```
-requester domains   uptimerobot.com=4,493 · paccom.com.sg=9 · gocloudeasy.com=2
-subject words       paccom=4,502 · monitor=4,493
-```
+**How I got it wrong.** I ranked clients by ticket count, looked at the
+heaviest one, found 4,493 uptime alerts under it, and reported that as the
+population. That is a spotlight, not a sweep: it measures the client I happened
+to look at.
 
-4,493 UptimeRobot monitoring alerts for one domain, filed as ordinary client
-tickets. `INFRA_DOMAINS` was built to exclude exactly this and did its job on
-the *requester* — these got through on the **subject line**, which contains the
-client's domain, so they resolved by the fallback path.
+**What is actually there.** 9,426 from the uptime vendor alone, across **78
+clients** — plus ten more automated shapes: site lockout, security digest, WP
+updates digest, package update manager, scan report, two kinds of OTP, comment
+moderation, listing notification.
 
-Two consequences, and the second is the expensive one:
+**And the obvious detector would have missed the biggest sender.** Ranking
+*senders* by how repetitive their subjects are lets the uptime vendor through —
+it sends 68 different shapes and scores 39%. Meanwhile site-lockout notices
+arrive from 20 senders, mostly **the client's own domain**, so a vendor
+allowlist misses those too. Neither axis works alone; the one that does is the
+subject **shape**.
 
-- Every "which clients are heaviest" analysis is wrong by 15%.
-- **16.E.6 plans to synthesise 30,107 resolved tickets into knowledge.** It
-  would ingest 4,493 near-identical "monitor is DOWN" alerts as though they
-  were support history.
+**What caught it:** step 16.0.7.1.3, *"check whether any OTHER machine sender
+is in there — one vendor found is not one vendor present."* The decomposition
+paid for itself on its first use, which is the argument for decomposing the
+rest.
 
-There is also a signal hiding in it: 4,493 downtime alerts on one domain is an
-operational fact about `paccom.com.sg` that nobody is reading.
+**Why the size matters.** 16.E.6 plans to synthesise resolved tickets into
+knowledge. At 14.9% that is a nuisance; at **40.4% the corpus is more machine
+than human**, and a knowledge base built from it would mostly describe
+notification templates.
+
+---
 
 ### 2.3 Zero overburn is real, but it is not good news
 
@@ -227,7 +237,7 @@ codebase. It belongs in `client_360` and the tool summarisers, not in the
 prompt, because a prompt instruction is not an enforcement.
 
 ### A3. Classify machine tickets before Phase E ingests them — ~1 day
-Mark the 4,493 UptimeRobot alerts as `machine` rather than deleting them, then
+Mark the 12,229 machine tickets as `machine` rather than deleting them, then
 exclude that class from ticket analytics and from 16.E.6's corpus. Nothing is
 lost, and the alerts become an uptime series about `paccom.com.sg` instead of
 noise.

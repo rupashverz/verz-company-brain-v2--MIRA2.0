@@ -63,7 +63,7 @@ site watchlist             2 of 3,583 websites    DELIBERATE — his 2026-08-18 
 service lines priced   700 of 2,920  (24%)        renewal revenue 76% invisible
 contract values        261 of 4,544  (6%)         per-client profitability unanswerable
 hours logged           977 of 3,220  (30%)        service-credit answers rest on absent data
-machine tickets      4,493 of 30,216 (14.9%)      one domain's uptime alerts, filed as client tickets
+machine tickets     12,229 of 30,240 (40.4%)      ELEVEN automated shapes across 78 clients
 ticket AI summaries      2 of 30,216              the column exists and is empty
 contactable clients    398 of 400    (99.5%)      NOT a problem — measured expecting a gap
 ```

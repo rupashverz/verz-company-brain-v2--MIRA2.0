@@ -3267,6 +3267,74 @@ this is a projection at 37x current volume, not a bill.
 **One thing you do NOT need**, contrary to how the stack reads: a Kubernetes
 cluster, a Python rewrite, or a second database. See "Not built, and why".
 
+### Working two sessions at once — the claim board
+
+Rupash, 2026-08-21: *"if we need to work together in these two sessions to
+achieve those items faster, how can we do it?"*
+
+CLAUDE.md already answers the FILE half: a second session works in its own
+`git worktree`, never in the shared checkout. What follows is the half a
+worktree does not isolate.
+
+#### What actually parallelises, and what does not
+
+Sessions are not the constraint. **Shared files and the migration namespace
+are.** Phase 0 splits into two lanes that touch nothing in common, and a third
+group that must wait because two of its items edit the same webhook.
+
+| Lane | Items | Touches | Safe alongside |
+|---|---|---|---|
+| **A — data & ops** | 16.0.6 · 16.0.7 · 16.0.8 | a new script, the Freshdesk sync + webhook, one migration, the site-health screen | **yes** |
+| **B — platform** | 16.0.3 · 16.0.4 | `lib/brain/reasoner.ts`, `lib/brain/llm/*`, the reasoner registry | **yes** |
+| **C — after B** | 16.0.2 · 16.0.1 · 16.0.5 | the ask route and the Lark webhook | **no** — 16.0.1 and 16.0.5 both edit the Lark webhook, and 16.0.2 and 16.0.3 both edit the ask route |
+
+**16.0.8 is the best first task for a second session:** it is investigation
+against Laravel, it writes no application code, and it can run start to finish
+without touching a file the other lane needs.
+
+#### The two hazards a worktree does not cover
+
+**1. Migration numbers are a shared namespace.** A worktree isolates files and
+not the numeric prefix. This repo has the scar: `0059_model_benchmarks.sql` was
+already applied when the other session wrote `0059_audit_logs_append_only.sql`,
+and the CLI keys on the prefix — the second would have been **treated as
+already applied and silently never run**, for a migration whose whole job was
+revoking a privilege.
+
+So blocks are reserved, in the comment below, and `npm run check:parallel`
+fails if anything is numbered outside one.
+
+<!-- MIGRATION-BLOCKS
+  main    : 0088-0099
+  session2: 0100-0111
+-->
+
+**2. Two sessions can claim the same item.** Not a git conflict — two people
+writing the same code, discovering it at the merge. The board below is the
+claim, and the same check refuses a contested one.
+
+#### The claim board
+
+**Claim before starting, commit that immediately.** An uncommitted claim is
+exactly what the other session overwrites.
+
+| Item | Session | Started |
+|---|---|---|
+| `16.0.7` | **session 2** | 2026-08-21 13:46 — migration 0088 landed, backfill + classifier built |
+
+#### The merge back
+
+Unchanged from CLAUDE.md and it works: rebase onto `origin/main` — never onto
+the local `main` ref, which in a shared checkout can be ahead and behind at the
+same time — re-run `npm run verify` **against the rebased code**, then
+`git push origin HEAD:main`, which updates the remote without checking anything
+out in the other session's working tree.
+
+**And regenerate the roadmap page after merging.** `npm run roadmap:check` is a
+CI gate, so a stale page fails the build rather than serving yesterday's plan.
+
+---
+
 ### How this roadmap is amended — a standing rule
 
 Rupash, 2026-08-21: *"in future if anything comes up where we need to amend then
@@ -3334,7 +3402,7 @@ decomposed when the one before it completes.**
   - ~~16.0.7.2.3~~ ✅ Both wired to **one** `lib/tickets/classify.ts`, imported by raw Node and by TypeScript — the `eval-suite.ts` arrangement. Two copies would let a synced ticket and a pushed one disagree
 - ~~16.0.7.3~~ ✅ **16,636 rows written, and idempotent — a second run reports 0.** Heaviest clients: Nan Nan 4,506 → 13 · Garibaldi 926 → 4 · Grace Wong 541 → 13 · Melody Lim 501 → 6 · VERZ DESIGN 686 → 686, genuinely human
 - 16.0.7.4 ⬜ Exclude `machine` from 16.E.6's corpus **at the query, not by remembering**
-- 16.0.7.5 ⬜ **Do not discard them.** 4,493 downtime alerts on one domain is an operational fact nobody is reading. Surface as an uptime series on that client
+- 16.0.7.5 ⬜ **Do not discard them.** 9,426 downtime alerts across 78 clients is an operational fact nobody is reading. Surface as an uptime series on that client
 
 ---
 
@@ -3412,7 +3480,7 @@ Already itemised in §15; the sub-tasks are those items and are not restated her
 
 - ~~16.0.0~~ ✅ **DONE 2026-08-21 — `docs/DATA_MODEL_V2.md`. Design the schema once, before sixteen items each invent their own.** Rupash: *"there seems a lot of database structure changes and it's major... don't you think you need to plan the database structure first?"* **The number that settles it: the word "department" appears in 13 separate items in this section.** **Covers §15 AND §16** — §15 alone carries a new table (`access_refusals`), ten columns, two drops, a uniqueness constraint and a SQL function, and none of it was in the first pass. Thirteen items each inventing a department gives thirteen incompatible shapes, and this repo already has that scar — `laravel_client_id` was called "the join key back to Laravel" in two documents while being 0% populated and structurally impossible to fill, and two code paths came to depend on it. **47 tables and 85 migrations today; the architecture implies ~10 new tables and ~7 altered.** The document decides the four shared concepts — department, scope, the user/agent/channel triangle, and the episode — and fixes the migration order. **It is NOT permission to build ahead of readers:** §13 stands, a column ships with the code that refuses a request because of it. Per-table detail lands with each migration
 - 16.0.6 ⬜ **CORRECTED 2026-08-21 — help Rupash CHOOSE sites, do not auto-enrol them.** *This item previously said "derive the watchlist from every domain with a live service line (~2,900)" and called it the highest value-per-day item in the programme. That was wrong, and it reversed a decision he had already made.* **What is actually true:** `check-watchlist.mjs` runs nightly over `site_watchlist`, which holds **2 rows and is working** — it ran 2026-08-20 21:52 and checked both. The "4 of 3,583" I measured was `site_checks`, the **output** table for two different scopes (2 manual, 2 nightly), not a coverage figure. And the broad sweep was never blocked: `check-live-vs-records.mjs` has `LIMIT = Infinity` and checks every domain on demand. **Rupash, 2026-08-18:** *"we don't really need site health to run every website and should only do those websites that I will give the list from backend"* — because the old sweep produced **520 findings nobody worked through, 376 of them the same kind**. Depth on a named list beats breadth on everything. **So the real work is small:** give him a *ranked candidate list* to pick from — domains with a live service line, ordered by contract value and by whether the broad sweep has ever seen them fail — so choosing is a review rather than a blank page. **He decides what goes on the watchlist; nothing auto-enrols**
-- 16.0.7 ⬜ **Classify machine tickets before Phase E ingests them.** 4,493 uptime-monitor alerts for a single domain are filed as ordinary client tickets under one client — **14.9% of all 30,216 tickets**. `INFRA_DOMAINS` excludes the monitoring vendor as *requester*; these resolved on the **subject line**, which carries the client's domain. Mark them `machine` rather than delete, exclude that class from ticket analytics and from 16.E.6's corpus, and the alerts become an uptime series instead of noise. **Before 16.E.6, not after** — re-synthesising a corpus is expensive, filtering one is not
+- 16.0.7 🔨 **Classify machine tickets before Phase E ingests them.** **12,229 of 30,240 — 40.4%**, eleven automated shapes across 78 clients (corrected from 4,493/14.9%, which measured one client). Uptime-monitor alerts for a single domain are filed as ordinary client tickets under one client — **14.9% of all 30,216 tickets**. `INFRA_DOMAINS` excludes the monitoring vendor as *requester*; these resolved on the **subject line**, which carries the client's domain. Mark them `machine` rather than delete, exclude that class from ticket analytics and from 16.E.6's corpus, and the alerts become an uptime series instead of noise. **Before 16.E.6, not after** — re-synthesising a corpus is expensive, filtering one is not
 - 16.0.8 ⬜ **Diagnose the 70% zero-hours gap.** Investigation, not code. **2,243 of 3,220 plans with contracted hours have never recorded an hour used**, and only 2,063 reconcile — so "no plan is overburned" does not mean work stays inside contract, it means consumption is largely untracked, and a reported balance is the full allowance read off a column nothing has decremented. Determine whether Laravel records it at all or the sync drops it. **If the data genuinely does not exist that is a finding for the business, not a bug** — and the answer must say so rather than quoting a full allowance
 
 Not new work — §15's 25 steps, tracked here so there is one plan. Ship these
