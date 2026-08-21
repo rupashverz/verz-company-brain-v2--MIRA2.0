@@ -51,6 +51,9 @@ streaming       none anywhere in the provider layer
 ```
 
 Round count is already low — 220 of 232 conversations use 1 or 2 tool rounds.
+"Shorten the loop" is the wrong fix. **Each individual call is slow**, split
+between processing a 12,857-token prompt and generating ~500 tokens.
+
 **Coverage of the inputs, measured 2026-08-21.** The figures above are about
 how the system answers. These are about what it answers *from*, and they were
 not in the first draft of this document:
@@ -68,9 +71,6 @@ contactable clients    398 of 400    (99.5%)      NOT a problem — measured exp
 **These bind before latency does.** A faster, safer, self-learning system built
 on 24% price coverage is a faster, safer, self-learning way to be confidently
 wrong. Tracked as ROADMAP 16.0.6, 16.0.7, 16.0.8, 16.A.9 and 16.A.10.
-
-"Shorten the loop" is the wrong fix. **Each individual call is slow**, split
-between processing a 12,857-token prompt and generating ~500 tokens.
 
 ---
 
@@ -148,8 +148,8 @@ are already expected.
   │ portfolio_summary · live_site_check                             │
   └───────────────────────────┬─────────────────────────────────────┘
   ┌───────────────────────────▼─────────────────────────────────────┐
-  │ REDACTION — stripDeep, money fields at any depth, by capability │
-  │ Nothing reaches an answer around it.                            │
+  │ ⑤ REDACTION — the FIFTH permission check, at FIELD level        │
+  │ stripDeep, any depth, by capability. Nothing gets around it.    │
   └───────────────────────────┬─────────────────────────────────────┘
   ╔═══════════════════════════▼═════════════════════════════════════╗
   ║ COMPANY BRAIN — Supabase Postgres, ONE SHARED FOUNDATION        ║
@@ -271,6 +271,29 @@ two.
   user → permission check ─┬→ Dept A agent, its own scope ─┐
                            └→ Dept B agent, its own scope ─┴→ combine → user
 ```
+
+**Why the fifth check is a separate band in the drawing, and is still a
+permission check.** Rupash asked directly: *"if the permissions are properly
+set up then why do we need this layer, or is this layer a permission layer?"*
+
+It **is** a permission layer. Checks ①–④ are all-or-nothing on a whole tool or
+row — *"may you call `client_360`?"* is a yes or a no. But `client_360` returns
+contacts, websites, tickets, maintenance plans and service lines, which is
+everything staff *should* see, with `contract_value` a few fields inside it.
+Gating that at tool level means handing over everything, or **taking contacts,
+websites and tickets away to hide three numbers**. That is migration 0046's
+reasoning, and it is why the fifth check cuts at field level: because that is
+the granularity the question actually has.
+
+It is also the **last line**, and not theoretically. On 2026-08-18
+`redactMoney` rewrote `maintenance_plans` and `service_lines` and stopped —
+but `client_360` also returns `domains`, `hosting`, `ssl` and `cdn`, which are
+filtered views holding the **same row objects**. Someone without Money got line
+prices back through `hosting`, underneath a note saying commercial values had
+been removed. **That was a field-level failure inside a tool they were
+correctly permitted to call**, so no amount of ①–④ would have caught it.
+`stripDeep` now walks the result rather than enumerating keys, so a bucket
+added tomorrow is covered because it exists.
 
 **Four design rules, three of which come from mistakes already made here:**
 

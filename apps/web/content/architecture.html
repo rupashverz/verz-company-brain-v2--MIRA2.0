@@ -298,7 +298,7 @@
   <line x1="500" y1="580" x2="500" y2="596" stroke="var(--muted)" stroke-width="1.2" marker-end="url(#ar)"/>
 
   <rect x="37" y="600" width="925" height="40" rx="5" fill="var(--orange-soft)" stroke="var(--orange)" stroke-width="2"/>
-  <text x="500" y="625" font-size="12" fill="var(--orange)" text-anchor="middle" font-weight="600">REDACTION &mdash; stripDeep removes money fields at any depth, by capability. Nothing reaches an answer around it.</text>
+  <text x="500" y="625" font-size="12" fill="var(--orange)" text-anchor="middle" font-weight="600">&#9316; REDACTION &mdash; the FIFTH permission check, at field level. Nothing reaches an answer around it.</text>
 
   <line x1="500" y1="640" x2="500" y2="658" stroke="var(--muted)" stroke-width="1.2" marker-end="url(#ar)"/>
 
@@ -316,7 +316,7 @@
   <rect x="596" y="796" width="178" height="32" rx="5" fill="var(--surface)" stroke="var(--line)" stroke-width="1"/><text x="685" y="816" font-size="11.5" fill="currentColor" text-anchor="middle">Lark Wiki</text>
   <rect x="782" y="796" width="178" height="32" rx="5" fill="var(--surface)" stroke="var(--line)" stroke-width="1" stroke-dasharray="4 3"/><text x="871" y="816" font-size="11.5" fill="currentColor" text-anchor="middle">Xero &middot; later</text>
 </svg>
-      <figcaption style="font-size:.85rem;color:var(--muted)">Every channel enters the same gateway, so access control is written once &mdash; <b>a channel is a door into an agent, never an agent itself</b>. The router picks <b>which agent</b> and <b>which lane</b>. The four department brains are four sets of knowledge, tools and rules over <b>one shared foundation</b>, and every tool result passes through redaction before it can reach an answer.</figcaption>
+      <figcaption style="font-size:.85rem;color:var(--muted)">Every channel enters the same gateway, so access control is written once &mdash; <b>a channel is a door into an agent, never an agent itself</b>. The router picks <b>which agent</b> and <b>which lane</b>. The four department brains are four sets of knowledge, tools and rules over <b>one shared foundation</b>, and every tool result passes through the fifth permission check, field-level redaction, before it can reach an answer.</figcaption>
     </figure>
 
     <div class="callout col">
@@ -461,6 +461,13 @@
       <div class="pipe-step gate"><b>Rule 2</b><span><b>The combiner runs with the user's rights.</b> Two individually permitted results assembled under merged rights can reveal what neither agent could return alone. Fan-out without this is a privilege-escalation machine.</span></div>
       <div class="pipe-step gate"><b>Rule 3</b><span><b>A refused agent is said out loud, never silently dropped.</b> A half-answer that reads as complete is the same defect as a total computed over only the populated rows &mdash; worse here, because the missing half is a permission decision the person needs to know about.</span></div>
       <div class="pipe-step gate"><b>Rule 4</b><span><b>Role-based and permission-based, not department-based.</b> Department is the outer boundary, not the unit of access. The unit is <em>this person, this agent, this data</em>.</span></div>
+    </div>
+
+    <div class="callout col">
+      <span class="label">&ldquo;If permissions are set up, why is there a redaction layer?&rdquo;</span>
+      <p><b>It is not a separate layer &mdash; it IS check &#9316;.</b> The drawing was at fault for showing it as an unlabelled band between the tools and the database, which makes it look like a different mechanism.</p>
+      <p><b>Checks &#9312;&ndash;&#9315; are all-or-nothing on a whole tool or row.</b> &ldquo;May you call <code>client_360</code>?&rdquo; is a yes or a no. But <code>client_360</code> returns contacts, websites, tickets, maintenance plans and service lines &mdash; <em>everything staff should see</em> &mdash; with <code>contract_value</code> a few fields inside it. Gating that at tool level means handing over everything, or taking contacts, websites and tickets away to hide three numbers. <b>So the fifth check has to cut at field level, because that is the granularity the question has.</b></p>
+      <p><b>It is also the last line, and that is not theoretical.</b> On 18 Aug <code>redactMoney</code> rewrote <code>maintenance_plans</code> and <code>service_lines</code> and stopped &mdash; but <code>client_360</code> also returns <code>domains</code>, <code>hosting</code>, <code>ssl</code> and <code>cdn</code>, which are filtered views holding the <b>same row objects</b>. Someone without Money got line prices back through <code>hosting</code>, underneath a note saying commercial values had been removed. <b>That was a field-level failure inside a tool they were correctly permitted to call</b>, so no amount of &#9312;&ndash;&#9315; would have caught it. <code>stripDeep</code> now walks the whole result rather than naming keys, so a bucket added tomorrow is covered because it exists.</p>
     </div>
 
     <div class="sec-head col" style="margin-top:1rem">
