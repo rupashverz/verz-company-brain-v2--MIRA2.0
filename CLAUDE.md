@@ -1987,7 +1987,12 @@ move to Lark/Freshdesk automation (Phase 4–5). Building AI actions (Phase
 - `docs/VERSIONS.md` — **read before any "roll back" request.** Which tag,
   which commit, which database snapshot, and the actual restore commands —
   do not guess or re-derive this from git log
-- `docs/DATA_MODEL.md` — table-by-table schema reference
+- `docs/DATA_MODEL.md` — table-by-table schema reference, as built
+- `docs/DATA_MODEL_V2.md` — **read before writing any migration for §16.** The
+  schema the new architecture implies: ~10 new tables, ~7 altered, and the four
+  concepts that must be decided once rather than thirteen times. Also carries
+  the numbering rules for a batch this size — 0085 is the latest, and two
+  `0059`s once nearly shipped a privilege revocation that would never have run
 - `docs/PERMISSIONS.md` — risk tiers and audit contract
 - `docs/PROGRAMME_PLAN.md` — the full narrative roadmap and cost strategy
 - `README.md` — local dev setup steps
