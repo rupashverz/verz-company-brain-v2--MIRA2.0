@@ -601,7 +601,23 @@ mv .env.local .env.local.bak && npm run verify; mv .env.local.bak .env.local
 ```
 
 **Check `gh run list --workflow=ci.yml` after pushing, not only the deployment
-status.** A green deploy with a red CI means the code works with credentials and
+status.** **But `gh run list` LIES BY OMISSION (2026-08-21).** Five commits
+merged and `gh run list --workflow=ci.yml` showed nothing newer than the
+previous day, and `--commit=<full sha>` returned an empty list for every one of
+them. That reads exactly like CI never fired, which is the failure this section
+exists for, and it sent a session hunting a broken workflow file, disabled
+Actions and a billing cap. **All five were green the whole time, on both Node
+22 and 24.** The listing endpoint was simply stale.
+
+**Ask the COMMIT what checked it, not the workflow what it ran:**
+
+```
+gh api repos/rupashverz/verz-company-brain-v2/commits/<full-sha>/check-runs \n  --jq '.check_runs[] | "(.name) (.status) (.conclusion)"'
+```
+
+That is the same shape as the trap already recorded here about short shas: an
+empty list from a listing command is not evidence of absence. Prefer the
+check-runs API, and only treat a genuine `total_count: 0` as no CI. A green deploy with a red CI means the code works with credentials and
 would not build without them. Those are different claims, and this repo has
 chosen to care about the second.
 
