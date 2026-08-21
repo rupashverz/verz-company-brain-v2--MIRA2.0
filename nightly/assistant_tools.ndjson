@@ -6,3 +6,4 @@
 {"assistant_key":"mira","tool_name":"live_site_check","permission_key":"renewals.live_check","enabled":true}
 {"assistant_key":"mira","tool_name":"portfolio_summary","permission_key":"portfolio.read","enabled":true}
 {"assistant_key":"mira","tool_name":"search_clients","permission_key":"client.search","enabled":true}
+{"assistant_key":"mira","tool_name":"website_360","permission_key":"client.read","enabled":true}
