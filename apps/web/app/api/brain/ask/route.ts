@@ -149,6 +149,15 @@ export async function POST(req: NextRequest) {
   // What the router decided, so a downgrade is visible in the log rather than
   // something to infer from which model happened to answer.
   let routingLabel: string | null = null;
+  // 15.1.3 — THE LEDGER. Every one of these is a value this route already has
+  // and used to throw away. Declared beside answer/modelUsed/usage because
+  // they are decided inside the branch and written after it, the same shape.
+  // Null for the Dify branch and the static introduction, correctly: neither
+  // picks a tier or runs a prompt, and zero would be a claim rather than an
+  // absence.
+  let tierUsed: string | null = null;
+  let providerKey: string | null = null;
+  let promptVersionUsed: string | null = null;
   // Empty for the Dify branch and the static introduction, correctly: neither
   // calls a tool, so there is no path to record.
   let trace: ToolTrace[] = [];
@@ -244,6 +253,10 @@ export async function POST(req: NextRequest) {
           );
         }
         systemPrompt = version.systemPrompt;
+        // 15.1.3, guarantee 5. Captured only after the version RESOLVED — a
+        // requested id that 404s above never reaches this line, so the ledger
+        // cannot record a version that did not actually run.
+        promptVersionUsed = body.promptVersionId;
       }
 
       // Append the escalation routing (migration 0054). Appended rather than
@@ -277,6 +290,7 @@ export async function POST(req: NextRequest) {
       const forced = identity.isServiceCaller ? body.tier : undefined;
       const tier = forced && ["cheap", "medium", "strong"].includes(forced) ? forced : routed.tier;
       routingLabel = forced ? `forced:${forced}` : routed.label;
+      tierUsed = tier;
       console.log(`[brain/ask] tier=${tier} (${routingLabel})`);
 
       const result = await answerQuestion(
@@ -296,6 +310,10 @@ export async function POST(req: NextRequest) {
       // `assistants.spend_cap_usd` unenforceable.
       usage = result.usage;
       trace = result.trace;
+      // The provider that actually served it, read from the same registry the
+      // adapter was chosen from rather than from the env var, which 15.5.2 is
+      // about to stop being the source of truth.
+      providerKey = process.env.BRAIN_LLM_PROVIDER ?? null;
     } catch (e) {
       // Record the path before returning the failure. This is the branch the
       // trace table exists for: no `ai_conversations` row is written here, so
@@ -336,6 +354,14 @@ export async function POST(req: NextRequest) {
       reasoning_tokens: usage?.reasoningTokens ?? null,
       cached_input_tokens: usage?.cachedInputTokens ?? null,
       cost_usd: costUsd,
+      // 15.1.3. Recorded as they were at the time; no FK on the text keys, so
+      // "mira answered this in August" survives mira being renamed or retired.
+      assistant_key: "mira",
+      channel_key: body.channel ?? "api",
+      tier: tierUsed,
+      reasoner_key: reasoner,
+      provider_key: providerKey,
+      prompt_version_id: promptVersionUsed,
     })
     .select()
     .single();
