@@ -193,22 +193,57 @@ console.log("\n4. usage accounted");
   check("cost recorded", conv?.cost_usd !== null && conv?.cost_usd !== undefined, `${conv?.cost_usd}`);
 }
 
-// ── 5. PROMPT VERSION RECORDED ──────────────────────────────────────────────
+// ── 5. THE LEDGER: PROMPT VERSION, AND THE REST OF IT ──────────────────────
 console.log("\n5. prompt version recorded");
 {
-  /* NOT TESTABLE YET, and saying so beats a check that passes for the wrong
-     reason. `ai_conversations` has no prompt-version column — 15.1.3's ledger
-     migration adds it, tracked as 16.0.2.3. The seam already carries the value
-     through `ReasonerResult.promptVersionId`; what is missing is the place to
-     persist it. A guarantee whose evidence has nowhere to live is a guarantee
-     nobody can audit. */
-  const cols = await db.from("ai_conversations").select("*").limit(1);
-  const has = Object.keys(cols.data?.[0] ?? {}).some((k) => /prompt.*version/i.test(k));
-  if (has) check("ai_conversations records which prompt version ran", true, "column present");
-  else pendingOn("ai_conversations records which prompt version ran", "16.0.2.3",
-    "no prompt-version column; the seam carries the value, there is nowhere to persist it");
-}
+  /* A REAL version id, not a marker. The route 404s an unknown one, so a
+     made-up value would test the 404 rather than the recording. */
+  const { data: versions } = await db
+    .from("assistant_prompt_versions")
+    .select("id")
+    .eq("assistant_key", "mira")
+    .order("changed_at", { ascending: false })
+    .limit(1);
+  const versionId = versions?.[0]?.id;
 
+  if (!versionId) {
+    pendingOn("the prompt version that ran is recorded", "a prompt version existing",
+      "assistant_prompt_versions has no row for mira, so there is nothing to pin");
+  } else {
+    /* NOT "introduce yourself". isIdentityQuestion() short-circuits to the
+       canned introduction before the reasoner runs, so no prompt is applied
+       and none can be recorded — the first version of this test used it and
+       reported a failure that was really a bad fixture. It also surfaced a
+       REAL defect on the way, tracked as 16.0.2.8: the route ACCEPTS a
+       promptVersionId on that path and silently ignores it. */
+    const r = await ask(`How many websites does ${clientName} have?`, { promptVersionId: versionId });
+    const { data: conv } = await db
+      .from("ai_conversations")
+      .select("prompt_version_id, assistant_key, channel_key, tier, reasoner_key, provider_key")
+      .eq("id", r.conversationId)
+      .maybeSingle();
+
+    /* The guarantee is that the VALUE lands, not that the column exists. A
+       column can exist while nothing writes it — client.money gated nothing
+       for two days and role_assistants gates nothing today. */
+    check("the prompt version that ran is recorded on the conversation",
+      conv?.prompt_version_id === versionId,
+      `recorded ${conv?.prompt_version_id ?? "null"}`);
+
+    /* 0092 added five more ledger columns and nothing else reads them back.
+       A ledger nobody verifies is a ledger nobody would notice breaking. */
+    const ledger = {
+      assistant_key: conv?.assistant_key,
+      channel_key: conv?.channel_key,
+      reasoner_key: conv?.reasoner_key,
+      provider_key: conv?.provider_key,
+    };
+    const empty = Object.entries(ledger).filter(([, v]) => v == null).map(([k]) => k);
+    check("every ledger column is populated", empty.length === 0,
+      empty.length ? `null: ${empty.join(", ")}`
+        : Object.entries(ledger).map(([k, v]) => `${k}=${v}`).join(" · "));
+  }
+}
 const floor =
   "      A floor, not a proof: four questions cannot establish a guarantee, only break one.";
 
