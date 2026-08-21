@@ -61,36 +61,123 @@ const FACTS = [
   ["12,857", "input tokens per call"],
   ["220 of 232", "conversations using 1-2 tool rounds"],
   ["472", "questions asked"],
-  ["4 of 3,583", "site verification coverage"],
+  ["2 sites", "verification watchlist - curated, his 2026-08-18 call"],
   ["2,500", "questions/day design point"],
   ["61", "revised build estimate low"],
   ["74", "revised build estimate high"],
 ];
 
-console.log("ADR sections vs the blueprint page\n");
-let missing = 0;
-for (const s of sections) {
-  const words = s.title.toLowerCase().split(/\s+/).filter((w) => w.length > 4);
-  const hit = words.length === 0 || words.some((w) => pageText.includes(w));
-  if (!hit) missing++;
-  console.log(`  ${hit ? "covered" : "ABSENT "}  §${s.n} ${s.title}`);
+/* The coverage half is a JUDGEMENT — the blueprint is a summary and is allowed
+   to be shorter, which is why ci.yml has always left this script out. The
+   claims half below is not a judgement, so it runs in CI under --claims-only. */
+const CLAIMS_ONLY = process.argv.includes("--claims-only");
+
+if (!CLAIMS_ONLY) {
+  console.log("ADR sections vs the blueprint page\n");
+  let missing = 0;
+  for (const s of sections) {
+    const words = s.title.toLowerCase().split(/\s+/).filter((w) => w.length > 4);
+    const hit = words.length === 0 || words.some((w) => pageText.includes(w));
+    if (!hit) missing++;
+    console.log(`  ${hit ? "covered" : "ABSENT "}  §${s.n} ${s.title}`);
+  }
+
+  console.log("\nFacts the page states, checked individually\n");
+  let stale = 0;
+  for (const [needle, what] of FACTS) {
+    const inAdr = plain(adr).includes(needle.toLowerCase());
+    const inPage = pageText.includes(needle.toLowerCase());
+    /* A fact in NEITHER document is not agreement — it is a row that stopped
+       checking anything, and it will sit here reading as green forever. That is
+       how `4 of 3,583` survived its own retraction in this list. */
+    const flag = !inAdr && !inPage ? "GONE FROM BOTH"
+      : inAdr && !inPage ? "ONLY IN ADR   "
+      : !inAdr && inPage ? "ONLY ON PAGE  "
+      : "agree         ";
+    if (flag.trim() !== "agree") stale++;
+    console.log(`  ${flag}  ${needle.padEnd(12)} ${what}`);
+  }
+
+  console.log(
+    `\n${sections.length} sections, ${missing} not represented · ${FACTS.length} facts, ${stale} disagreeing`
+  );
+  console.log(
+    missing || stale
+      ? "\nNot a failure. The blueprint is a summary and is allowed to be shorter.\nRead the list and decide; docs/ARCHITECTURE_DECISION.md wins on any fact."
+      : "\nThe page represents every ADR section and agrees on every checked fact."
+  );
 }
 
-console.log("\nFacts the page states, checked individually\n");
-let stale = 0;
-for (const [needle, what] of FACTS) {
-  const inAdr = plain(adr).includes(needle.toLowerCase());
-  const inPage = pageText.includes(needle.toLowerCase());
-  const flag = inAdr && !inPage ? "ONLY IN ADR" : !inAdr && inPage ? "ONLY ON PAGE" : "agree     ";
-  if (flag !== "agree     ") stale++;
-  console.log(`  ${flag}  ${needle.padEnd(12)} ${what}`);
+// ─────────────────────────────────────────────────────────────────────────────
+// CLAIMED vs RUNNING — added 2026-08-21, because Rupash found this by reading.
+//
+// The page had TWO tables over the same layers: one headed "Using" and filled
+// with the tool chosen for each layer, one correctly showing those layers empty.
+// Seven rows disagreed. They are now one table, which removes the disagreement
+// but not the underlying hazard — that a tool can be named on a page about the
+// system and read as part of the system.
+//
+// Each entry: the tool, and the roadmap item that would put it into service.
+// Naming the tool is fine. Naming it with nothing nearby to say it is not
+// running yet is the defect.
+const NOT_YET_RUNNING = [
+  ["LiteLLM", "16.D.1"],
+  ["LLM Guard", "16.B.1"],
+  ["Langfuse", "16.D.3"],
+  ["Docling", "Phase G"],
+  ["pgvector", "Phase G"],
+  ["LangBot", "Phase G"],
+  ["Dify", "Phase G"],
+  ["AI SDK", "16.A.3"],
+  ["golden corpus", "16.A.1"],
+];
+
+// Words that frame a name as a CHOICE rather than a running component. Kept
+// short on purpose: a generous list makes the check pass by accident, which is
+// the same as not having it.
+const FRAMING = /\b(decision|decided|adopt|target|would|chosen|choose|instead|alternativ|not yet|when |once |replace|escape hatch|deferred|soon|until |lands)/i;
+const WINDOW = 260;   // 170 clipped a real marker one line below its tool
+
+console.log("\nTools named on the page that are not running yet\n");
+let unmarked = 0;
+for (const [tool, item] of NOT_YET_RUNNING) {
+  // Search the RAW page, not the flattened text: the marker that clears an
+  // occurrence is markup (class="soon"), and plain() would strip it away.
+  const re = new RegExp(tool.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), "gi");
+  let m, total = 0, bare = 0, firstBare = null;
+  while ((m = re.exec(page))) {
+    total++;
+    // A section may declare itself target-state once, rather than every
+    // sentence inside it carrying a marker. Naming Dify in a risk table is not
+    // a claim that Dify is running.
+    const secOpen = page.lastIndexOf("<section", m.index);
+    const secTag = page.slice(secOpen, page.indexOf(">", secOpen) + 1);
+    if (secTag.includes('data-scope="target"')) continue;
+    const from = Math.max(0, m.index - WINDOW);
+    const near = page.slice(from, m.index + tool.length + WINDOW);
+    // Cleared by: the item that builds it, or language framing it as a choice.
+    if (near.includes(item) || FRAMING.test(near)) continue;
+    bare++;
+    if (firstBare === null) firstBare = page.slice(from, m.index + tool.length + 60).replace(/<[^>]+>/g, "").replace(/\s+/g, " ").trim();
+  }
+  if (bare) unmarked++;
+  const label = bare ? `UNMARKED x${bare}` : total ? "marked     " : "absent     ";
+  console.log(`  ${label}  ${tool.padEnd(14)} ${item}`);
+  if (bare) console.log(`               ...${firstBare}`);
 }
 
-console.log(
-  `\n${sections.length} sections, ${missing} not represented · ${FACTS.length} facts, ${stale} disagreeing`
-);
-console.log(
-  missing || stale
-    ? "\nNot a failure. The blueprint is a summary and is allowed to be shorter.\nRead the list and decide; docs/ARCHITECTURE_DECISION.md wins on any fact."
-    : "\nThe page represents every ADR section and agrees on every checked fact."
-);
+if (unmarked) {
+  console.error(
+    `\n${unmarked} tool(s) named with nothing to say they are not running yet.\n` +
+    "Add the roadmap item beside it, or wrap it in <span class=\"soon\">…<i>ITEM</i></span>.\n" +
+    "A page about the system reads as a description OF the system; an unqualified\n" +
+    "tool name on it is a claim that we are using it."
+  );
+  process.exit(1);
+}
+console.log("\n  Every one carries its item or is framed as a choice.");
+
+// This half exits non-zero and the coverage half above does not, deliberately.
+// Coverage is a judgement — the blueprint is a summary and is ALLOWED to be
+// shorter, so a hard gate there would be loosened until it never fired. Whether
+// a tool name carries its item is not a judgement; it is true or it is not.

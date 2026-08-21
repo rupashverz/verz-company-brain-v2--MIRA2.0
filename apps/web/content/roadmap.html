@@ -450,10 +450,10 @@ tr.d3 .tl-tx, tr.d4 .tl-tx { color: var(--muted, #6B6663); }
       </p>
       <div class="progress">
         <div class="progress-head">
-          <span class="progress-pct">44%</span>
-          <span class="progress-say"><b>228</b> done of <b>518</b> tracked tasks &middot; <b>290</b> to go (21 part done)</span>
+          <span class="progress-pct">45%</span>
+          <span class="progress-say"><b>238</b> done of <b>528</b> tracked tasks &middot; <b>290</b> to go (21 part done)</span>
         </div>
-        <div class="bar"><i style="width:44%"></i></div>
+        <div class="bar"><i style="width:45%"></i></div>
         <p class="progress-note">
           <b>13</b> gated (designed, waiting on a named trigger) and
           <b>5</b> retired are counted but not divided by &mdash; cancelling work
@@ -476,7 +476,7 @@ tr.d3 .tl-tx, tr.d4 .tl-tx { color: var(--muted, #6B6663); }
       <p class="doingnow idle"><b>Nothing in hand right now.</b> Next up: <code>16.0.4.1</code> Confirm the armed state: the registry already loads provider_key on every request and the adapter is already selected somewhere…</p>
 
       <details class="tasklist" open>
-        <summary>Every task, 547 of them</summary>
+        <summary>Every task, 557 of them</summary>
         <p class="tl-note">
           Generated from the same lines the bar counts, so the two cannot disagree.
           <b>Part done</b> means started and unfinished — it does <em>not</em> mean somebody is
@@ -2784,6 +2784,49 @@ tr.d3 .tl-tx, tr.d4 .tl-tx { color: var(--muted, #6B6663); }
                 </tbody>
               </table>
             </details><details class="tl-sec" open>
+              <summary>16.0.9 — the blueprint stops claiming tools we do not run · ~0.5d · done <span class="tl-count">9/9</span></summary>
+              <table class="tl">
+                <tbody>
+                <tr class="d4">
+                  <td class="tl-id"><code>16.0.9.1</code></td>
+                  <td class="tl-st"><span class="st-done">Done</span></td>
+                  <td class="tl-tx">One table, not two.* The two tables are merged into one whose column is Today → next — what runs, then what replaces it and under…</td>
+                </tr><tr class="d4">
+                  <td class="tl-id"><code>16.0.9.2</code></td>
+                  <td class="tl-st"><span class="st-done">Done</span></td>
+                  <td class="tl-tx">The ADR fixed first, since it wins on any fact.** Twelve of §7's twenty-two rows named a tool that is not running. Fixing only…</td>
+                </tr><tr class="d4">
+                  <td class="tl-id"><code>16.0.9.2.1</code></td>
+                  <td class="tl-st"><span class="st-done">Done</span></td>
+                  <td class="tl-tx">The condensed §4.0 diagram marked too — the main one already carried item numbers, the second did not, so three tools read as…</td>
+                </tr><tr class="d4">
+                  <td class="tl-id"><code>16.0.9.3</code></td>
+                  <td class="tl-st"><span class="st-done">Done</span></td>
+                  <td class="tl-tx">Nine marks on the stack diagram and three on the SVG**, rather than redrawing them. Showing where each piece will sit is what…</td>
+                </tr><tr class="d4">
+                  <td class="tl-id"><code>16.0.9.4</code></td>
+                  <td class="tl-st"><span class="st-done">Done</span></td>
+                  <td class="tl-tx">A section declares its scope once.** Naming Dify in a risk table is not a claim that Dify is running, so §06, §07 and §09 carry…</td>
+                </tr><tr class="d4">
+                  <td class="tl-id"><code>16.0.9.5</code></td>
+                  <td class="tl-st"><span class="st-done">Done</span></td>
+                  <td class="tl-tx">npm run architecture:claims, and PROVEN TO FAIL THREE WAYS.** A tool we have chosen but not adopted may be NAMED, never without…</td>
+                </tr><tr class="d4">
+                  <td class="tl-id"><code>16.0.9.5.1</code></td>
+                  <td class="tl-st"><span class="st-done">Done</span></td>
+                  <td class="tl-tx">It found the SVG diagram, which I had not looked at.** Four locations, not the two Rupash named</td>
+                </tr><tr class="d4">
+                  <td class="tl-id"><code>16.0.9.5.2</code></td>
+                  <td class="tl-st"><span class="st-done">Done</span></td>
+                  <td class="tl-tx">A hole in the existing check, closed. FACTS flagged ONLY-IN-ADR and ONLY-ON-PAGE; a figure in NEITHER fell through both and…</td>
+                </tr><tr class="d4">
+                  <td class="tl-id"><code>16.0.9.5.3</code></td>
+                  <td class="tl-st"><span class="st-done">Done</span></td>
+                  <td class="tl-tx">In CI, unlike the rest of architecture:check.* ci.yml excludes that script because its coverage half compares a summary against a…</td>
+                </tr>
+                </tbody>
+              </table>
+            </details><details class="tl-sec" open>
               <summary>16.0.3 — the Reasoner interface · ~1.5d · 16.A.3 cannot land without it <span class="tl-count">7/7</span></summary>
               <table class="tl">
                 <tbody>
@@ -2927,7 +2970,7 @@ tr.d3 .tl-tx, tr.d4 .tl-tx { color: var(--muted, #6B6663); }
                 </tbody>
               </table>
             </details><details class="tl-sec">
-              <summary>Phase 0 — §15's live defects, wiring, and the idle capability (~7 days) <span class="tl-count">3/9</span></summary>
+              <summary>Phase 0 — §15's live defects, wiring, and the idle capability (~7 days) <span class="tl-count">4/10</span></summary>
               <table class="tl">
                 <tbody>
                 <tr class="d3">
@@ -2946,6 +2989,10 @@ tr.d3 .tl-tx, tr.d4 .tl-tx { color: var(--muted, #6B6663); }
                   <td class="tl-id"><code>16.0.8</code></td>
                   <td class="tl-st"><span class="st-open">Not started</span></td>
                   <td class="tl-tx">Diagnose the 70% zero-hours gap. Investigation, not code. 2,243 of 3,220 plans with contracted hours have never recorded an hour…</td>
+                </tr><tr class="d3">
+                  <td class="tl-id"><code>16.0.9</code></td>
+                  <td class="tl-st"><span class="st-done">Done</span></td>
+                  <td class="tl-tx">DONE 2026-08-21 — the blueprint stops claiming tools we do not run. Rupash read the two tables side by side and found them…</td>
                 </tr><tr class="d3">
                   <td class="tl-id"><code>16.0.1</code></td>
                   <td class="tl-st"><span class="st-open">Not started</span></td>
@@ -3239,7 +3286,7 @@ tr.d3 .tl-tx, tr.d4 .tl-tx { color: var(--muted, #6B6663); }
         <table>
           <thead><tr><th>Section</th><th>Done</th><th>Open</th><th></th></tr></thead>
           <tbody>
-          <tr><td>1. Access & identity</td><td class="n">36</td><td class="n">4</td><td class="pcell"><span class="minibar"><i style="width:90%"></i></span> 90%</td></tr><tr><td>2. Admin Console</td><td class="n">61</td><td class="n">40</td><td class="pcell"><span class="minibar"><i style="width:60%"></i></span> 60%</td></tr><tr><td>2.9 Model benchmarking</td><td class="n">4</td><td class="n">1</td><td class="pcell"><span class="minibar"><i style="width:80%"></i></span> 80%</td></tr><tr><td>2.10 Admin console v2 — 🔨 *raised by Rupash 2026-08-17*</td><td class="n">20</td><td class="n">14</td><td class="pcell"><span class="minibar"><i style="width:59%"></i></span> 59%</td></tr><tr><td>2.11 Enterprise-grade sweep</td><td class="n">11</td><td class="n">10</td><td class="pcell"><span class="minibar"><i style="width:52%"></i></span> 52%</td></tr><tr><td>3. Infrastructure</td><td class="n">8</td><td class="n">16</td><td class="pcell"><span class="minibar"><i style="width:33%"></i></span> 33%</td></tr><tr><td>4. Data quality</td><td class="n">6</td><td class="n">3</td><td class="pcell"><span class="minibar"><i style="width:67%"></i></span> 67%</td></tr><tr><td>5. Knowledge — *Plan Phase 3, "ongoing"*</td><td class="n">2</td><td class="n">5</td><td class="pcell"><span class="minibar"><i style="width:29%"></i></span> 29%</td></tr><tr><td>6. MIRA's capability ladder — *Plan Phases 2, 6, 7, 8, 9, 10*</td><td class="n">26</td><td class="n">60</td><td class="pcell"><span class="minibar"><i style="width:30%"></i></span> 30%</td></tr><tr><td>7. Freshdesk AI assistant</td><td class="n">1</td><td class="n">6</td><td class="pcell"><span class="minibar"><i style="width:14%"></i></span> 14%</td></tr><tr><td>8. Commercial / Xero</td><td class="n">0</td><td class="n">6</td><td class="pcell"><span class="minibar"><i style="width:0%"></i></span> 0%</td></tr><tr><td>9. The other Brains</td><td class="n">4</td><td class="n">17</td><td class="pcell"><span class="minibar"><i style="width:19%"></i></span> 19%</td></tr><tr><td>10. Cost staging — *Plan §9*</td><td class="n">1</td><td class="n">6</td><td class="pcell"><span class="minibar"><i style="width:14%"></i></span> 14%</td></tr><tr><td>11. Adoption — *plan §10's third role*</td><td class="n">1</td><td class="n">4</td><td class="pcell"><span class="minibar"><i style="width:20%"></i></span> 20%</td></tr><tr><td>12. The role only Verz can fill — *Plan §10*</td><td class="n">0</td><td class="n">5</td><td class="pcell"><span class="minibar"><i style="width:0%"></i></span> 0%</td></tr><tr><td>13. Money redaction leaked through the byType buckets</td><td class="n">6</td><td class="n">2</td><td class="pcell"><span class="minibar"><i style="width:75%"></i></span> 75%</td></tr><tr><td>15. Platform architecture — Agent / Channel / Reasoner / Model separation</td><td class="n">4</td><td class="n">23</td><td class="pcell"><span class="minibar"><i style="width:15%"></i></span> 15%</td></tr><tr><td>16. The Company Brain platform — speed, learning, and the seams</td><td class="n">37</td><td class="n">68</td><td class="pcell"><span class="minibar"><i style="width:35%"></i></span> 35%</td></tr>
+          <tr><td>1. Access & identity</td><td class="n">36</td><td class="n">4</td><td class="pcell"><span class="minibar"><i style="width:90%"></i></span> 90%</td></tr><tr><td>2. Admin Console</td><td class="n">61</td><td class="n">40</td><td class="pcell"><span class="minibar"><i style="width:60%"></i></span> 60%</td></tr><tr><td>2.9 Model benchmarking</td><td class="n">4</td><td class="n">1</td><td class="pcell"><span class="minibar"><i style="width:80%"></i></span> 80%</td></tr><tr><td>2.10 Admin console v2 — 🔨 *raised by Rupash 2026-08-17*</td><td class="n">20</td><td class="n">14</td><td class="pcell"><span class="minibar"><i style="width:59%"></i></span> 59%</td></tr><tr><td>2.11 Enterprise-grade sweep</td><td class="n">11</td><td class="n">10</td><td class="pcell"><span class="minibar"><i style="width:52%"></i></span> 52%</td></tr><tr><td>3. Infrastructure</td><td class="n">8</td><td class="n">16</td><td class="pcell"><span class="minibar"><i style="width:33%"></i></span> 33%</td></tr><tr><td>4. Data quality</td><td class="n">6</td><td class="n">3</td><td class="pcell"><span class="minibar"><i style="width:67%"></i></span> 67%</td></tr><tr><td>5. Knowledge — *Plan Phase 3, "ongoing"*</td><td class="n">2</td><td class="n">5</td><td class="pcell"><span class="minibar"><i style="width:29%"></i></span> 29%</td></tr><tr><td>6. MIRA's capability ladder — *Plan Phases 2, 6, 7, 8, 9, 10*</td><td class="n">26</td><td class="n">60</td><td class="pcell"><span class="minibar"><i style="width:30%"></i></span> 30%</td></tr><tr><td>7. Freshdesk AI assistant</td><td class="n">1</td><td class="n">6</td><td class="pcell"><span class="minibar"><i style="width:14%"></i></span> 14%</td></tr><tr><td>8. Commercial / Xero</td><td class="n">0</td><td class="n">6</td><td class="pcell"><span class="minibar"><i style="width:0%"></i></span> 0%</td></tr><tr><td>9. The other Brains</td><td class="n">4</td><td class="n">17</td><td class="pcell"><span class="minibar"><i style="width:19%"></i></span> 19%</td></tr><tr><td>10. Cost staging — *Plan §9*</td><td class="n">1</td><td class="n">6</td><td class="pcell"><span class="minibar"><i style="width:14%"></i></span> 14%</td></tr><tr><td>11. Adoption — *plan §10's third role*</td><td class="n">1</td><td class="n">4</td><td class="pcell"><span class="minibar"><i style="width:20%"></i></span> 20%</td></tr><tr><td>12. The role only Verz can fill — *Plan §10*</td><td class="n">0</td><td class="n">5</td><td class="pcell"><span class="minibar"><i style="width:0%"></i></span> 0%</td></tr><tr><td>13. Money redaction leaked through the byType buckets</td><td class="n">6</td><td class="n">2</td><td class="pcell"><span class="minibar"><i style="width:75%"></i></span> 75%</td></tr><tr><td>15. Platform architecture — Agent / Channel / Reasoner / Model separation</td><td class="n">4</td><td class="n">23</td><td class="pcell"><span class="minibar"><i style="width:15%"></i></span> 15%</td></tr><tr><td>16. The Company Brain platform — speed, learning, and the seams</td><td class="n">47</td><td class="n">68</td><td class="pcell"><span class="minibar"><i style="width:41%"></i></span> 41%</td></tr>
           </tbody>
         </table>
       </details>
@@ -7630,6 +7677,37 @@ decomposed when the one before it completes.</strong></p>
 <li>16.0.8.4 ⛔ Record which of the two it was in §2&#39;s paid-vs-free section, where the next person will look</li>
 </ul>
 <hr>
+<h4>16.0.9 — the blueprint stops claiming tools we do not run · ~0.5d · <em>done</em></h4>
+<p><strong>Rupash found this by reading, which is the part that matters.</strong> The blueprint
+carried TWO tables over the same layers. One was headed <strong>Using</strong> and filled
+with the tool CHOSEN for each layer — LiteLLM, LLM Guard, the AI SDK, MCP,
+Docling, Dify. The other, twenty lines further down, correctly showed those same
+layers holding <code>direct to provider</code>, <code>—</code>, <code>hand-written loop</code>, <code>in-process</code>.
+<strong>Seven rows contradicted each other on the same page.</strong></p>
+<p>Then the same claim turned up in two more places nobody had compared: the
+<strong>stack diagram</strong> in §04 drew nine things that do not exist as though they were
+running, and the <strong>SVG diagram at the top of the page</strong> — the first thing a
+reader looks at — named LangBot, Langfuse and the AI SDK as current.</p>
+<p><strong>The failure is not seven wrong cells.</strong> It is that a designed page reads as a
+description OF the system whether or not it still is, so an unqualified tool
+name on it is a claim. Correcting the cells leaves the next editor free to make
+the same page say the same thing again.</p>
+<ul>
+<li><del>16.0.9.1</del> ✅ <strong>One table, not two.</strong> The two tables are merged into one whose column is <code>Today → next</code> — what runs, then what replaces it and under which item. The distinction that got lost is now what the column is <em>for</em>. Same principle as one <code>readFixtureDates()</code> for two callers and one filter in <code>v_service_expiry</code>: two places that can disagree eventually do</li>
+<li><del>16.0.9.2</del> ✅ <strong>The ADR fixed first, since it wins on any fact.</strong> Twelve of §7&#39;s twenty-two rows named a tool that is not running. Fixing only the page would have left the authority wrong and the copy right<ul>
+<li><del>16.0.9.2.1</del> ✅ The condensed §4.0 diagram marked too — the main one already carried item numbers, the second did not, so three tools read as live there</li>
+</ul>
+</li>
+<li><del>16.0.9.3</del> ✅ <strong>Nine marks on the stack diagram and three on the SVG</strong>, rather than redrawing them. Showing where each piece will sit is what those pictures are FOR; what was missing was any way to tell the built half from the intended half. <code>.soon</code> = dashed, carrying the roadmap item that builds it, with a legend</li>
+<li><del>16.0.9.4</del> ✅ <strong>A section declares its scope once.</strong> Naming Dify in a risk table is not a claim that Dify is running, so §06, §07 and §09 carry <code>data-scope=&quot;target&quot;</code> and a visible line saying so — an explicit decision per section instead of a judgement per word</li>
+<li><del>16.0.9.5</del> ✅ <strong><code>npm run architecture:claims</code>, and PROVEN TO FAIL THREE WAYS.</strong> A tool we have chosen but not adopted may be NAMED, never without the item that builds it or language framing it as a choice. Verified by reintroducing the exact defect (exit 1), by stripping one <code>data-scope</code> to confirm the attribute is what clears and not something else (exit 1), and by planting a figure present in neither document (reported <code>GONE FROM BOTH</code>)<ul>
+<li><del>16.0.9.5.1</del> ✅ <strong>It found the SVG diagram, which I had not looked at.</strong> Four locations, not the two Rupash named</li>
+<li><del>16.0.9.5.2</del> ✅ <strong>A hole in the existing check, closed.</strong> <code>FACTS</code> flagged ONLY-IN-ADR and ONLY-ON-PAGE; a figure in NEITHER fell through both and printed <code>agree</code>. <code>4 of 3,583</code> — the retracted watchlist number — was exactly that, reporting agreement about a figure that no longer existed anywhere. <strong>Absence on both sides is not agreement</strong>, the same shape as the merge detector reading &quot;0 candidates&quot; as success after its own signal had been tidied away</li>
+<li><del>16.0.9.5.3</del> ✅ <strong>In CI, unlike the rest of <code>architecture:check</code>.</strong> ci.yml excludes that script because its coverage half compares a summary against a document it is <em>allowed</em> to be shorter than, so a gate there &quot;would fail forever&quot;. That reasoning covers coverage and not this: whether a tool name carries its item is deterministic, so it gates under <code>--claims-only</code></li>
+</ul>
+</li>
+</ul>
+<hr>
 <h4>16.0.3 — the Reasoner interface · ~1.5d · <em>16.A.3 cannot land without it</em></h4>
 <ul>
 <li><del>16.0.3.1</del> ✅ <strong>DONE — <code>lib/brain/reasoner-interface.ts</code>.</strong> Extracted from <code>answerQuestion</code>, which takes <strong>seven positional parameters</strong> — four optional, three of them sets or strings, so a caller passing <code>capabilities</code> where <code>allowedTools</code> belonged would type-check cleanly and gate on the wrong thing<ul>
@@ -7693,6 +7771,7 @@ highest value-per-day item in the whole programme.</p>
 <li>16.0.6 ⬜ <strong>CORRECTED 2026-08-21 — help Rupash CHOOSE sites, do not auto-enrol them.</strong> <em>This item previously said &quot;derive the watchlist from every domain with a live service line (~2,900)&quot; and called it the highest value-per-day item in the programme. That was wrong, and it reversed a decision he had already made.</em> <strong>What is actually true:</strong> <code>check-watchlist.mjs</code> runs nightly over <code>site_watchlist</code>, which holds <strong>2 rows and is working</strong> — it ran 2026-08-20 21:52 and checked both. The &quot;4 of 3,583&quot; I measured was <code>site_checks</code>, the <strong>output</strong> table for two different scopes (2 manual, 2 nightly), not a coverage figure. And the broad sweep was never blocked: <code>check-live-vs-records.mjs</code> has <code>LIMIT = Infinity</code> and checks every domain on demand. <strong>Rupash, 2026-08-18:</strong> <em>&quot;we don&#39;t really need site health to run every website and should only do those websites that I will give the list from backend&quot;</em> — because the old sweep produced <strong>520 findings nobody worked through, 376 of them the same kind</strong>. Depth on a named list beats breadth on everything. <strong>So the real work is small:</strong> give him a <em>ranked candidate list</em> to pick from — domains with a live service line, ordered by contract value and by whether the broad sweep has ever seen them fail — so choosing is a review rather than a blank page. <strong>He decides what goes on the watchlist; nothing auto-enrols</strong></li>
 <li><del>16.0.7</del> ✅ <strong>DONE 2026-08-21.</strong> <strong>Classify machine tickets before Phase E ingests them.</strong> <strong>12,229 of 30,240 — 40.4%</strong>, eleven automated shapes across 78 clients (corrected from 4,493/14.9%, which measured one client). Uptime-monitor alerts for a single domain are filed as ordinary client tickets under one client — <strong>14.9% of all 30,216 tickets</strong>. <code>INFRA_DOMAINS</code> excludes the monitoring vendor as <em>requester</em>; these resolved on the <strong>subject line</strong>, which carries the client&#39;s domain. Mark them <code>machine</code> rather than delete, exclude that class from ticket analytics and from 16.E.6&#39;s corpus, and the alerts become an uptime series instead of noise. <strong>Before 16.E.6, not after</strong> — re-synthesising a corpus is expensive, filtering one is not</li>
 <li>16.0.8 ⬜ <strong>Diagnose the 70% zero-hours gap.</strong> Investigation, not code. <strong>2,243 of 3,220 plans with contracted hours have never recorded an hour used</strong>, and only 2,063 reconcile — so &quot;no plan is overburned&quot; does not mean work stays inside contract, it means consumption is largely untracked, and a reported balance is the full allowance read off a column nothing has decremented. Determine whether Laravel records it at all or the sync drops it. <strong>If the data genuinely does not exist that is a finding for the business, not a bug</strong> — and the answer must say so rather than quoting a full allowance</li>
+<li><del>16.0.9</del> ✅ <strong>DONE 2026-08-21 — the blueprint stops claiming tools we do not run.</strong> Rupash read the two tables side by side and found them disagreeing on <strong>seven rows</strong>: one headed <em>Using</em> and filled with the tool CHOSEN for each layer, beside one correctly showing those layers empty. The same claim was in two further places nobody had compared — the stack diagram, and the SVG at the top of the page. Merged to one table, ADR corrected first since it wins on facts, twelve marks added, three sections given an explicit <code>data-scope</code>, and <strong><code>npm run architecture:claims</code> in CI, proven to fail three ways</strong>. It also closed a hole in the existing check, where a fact retracted from BOTH documents reported <code>agree</code></li>
 </ul>
 <p>Not new work — §15&#39;s 25 steps, tracked here so there is one plan. Ship these
 alongside Phase A; most touch nothing Phase A touches.</p>

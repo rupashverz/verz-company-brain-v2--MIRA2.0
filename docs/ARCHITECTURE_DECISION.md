@@ -218,11 +218,12 @@ ROUTER        channel binding → rules → cheap classifier (last resort)
         └────────────► BRAIN API ◄─────────────────┘
                   [OWNED] token → identity → tool → REDACT
                               ▼
-                  LiteLLM — routing · failover · cache · budgets
+                  direct to provider (owned) → LiteLLM · 16.D.1
                               ▼
-                  Postgres — structured + pgvector, scoped per department
+                  Postgres — structured · full-text+GIN · pgvector Phase G
 
-CROSS-CUTTING   Langfuse (traces) · golden corpus (the gate) · audit log
+CROSS-CUTTING   tool_calls (traces, OWNED) · Langfuse 16.D.3
+                golden corpus 16.A.1 · audit log
 ```
 
 **Channels bind two ways.** Direct-bound where the department is unambiguous
@@ -332,29 +333,40 @@ one-command rebuild.
 
 ## 7. Replacement cost per layer
 
-| Layer | Using | Replace with | Cost | Why that cost |
+| Layer | Today → next | Replace with | Cost | Why that cost |
 |---|---|---|---|---|
 | **Gateway / Brain API** | owned code | — | **the moat** | never delegated; this is the product |
 | Model | Kimi K2.6 / K3 | Claude · GPT · DeepSeek · Llama | **hours** | provider interface; golden corpus gates it |
-| Model gateway | LiteLLM | OpenRouter · Portkey · direct | **hours** | OpenAI-compatible both directions |
-| Guardrail | LLM Guard | NeMo · Rebuff · Lakera | **hours** | stateless filter at one call site |
-| Answer cache | LiteLLM cache | GPTCache · Postgres | **hours** | derived data; a cold cache is the cost |
-| Vector index | pgvector | Qdrant · Weaviate · Milvus | **hours** | *only if* rebuildable from source |
-| Document parsing | Docling | Unstructured · LlamaParse | **hours** | re-parse; source files unchanged |
+| Model gateway | direct to provider → **LiteLLM** · 16.D.1 | OpenRouter · Portkey · direct | **hours** | OpenAI-compatible both directions |
+| Guardrail | *none* → **LLM Guard** · 16.B.1 | NeMo · Rebuff · Lakera | **hours** | stateless filter at one call site |
+| Answer cache | *none* → **own cache** · 16.A.5 | GPTCache · Postgres | **hours** | derived data; a cold cache is the cost |
+| Vector index | Postgres full-text + GIN → **pgvector + HNSW** · Phase G | Qdrant · Weaviate · Milvus | **hours** | *only if* rebuildable from source |
+| Document parsing | *none* → **Docling** · Phase G | Unstructured · LlamaParse | **hours** | re-parse; source files unchanged |
 | Prompt store | Postgres (owned) | — | **hours** | already yours; vendors only read it |
-| Tool protocol | MCP | bespoke OpenAPI · direct calls | **days** | a standard surface over tools that already exist |
-| **Reasoner** | **AI SDK** | LangGraph.js · Mastra · own loop | **days** | in-process library behind our own interface |
-| Observability | Langfuse | Phoenix · Helicone · LangSmith | **days** | `tool_calls` stays system of record |
-| Channel adapter | Lark custom + LangBot | Botpress · custom | **days** | per-channel identity table absorbs open_id churn |
-| Router | owned, deterministic | LangGraph supervisor | **days** | routing rules are data, not code |
-| Eval harness | golden corpus (owned) | Promptfoo · DeepEval · Ragas | **days** | corpus is yours; only the runner changes |
-| Async queue | Postgres + worker | pgmq · BullMQ · Temporal | **days** | jobs are rows; the consumer is small |
-| Sync / ingestion | scripts + GH Actions | n8n · Temporal · Airbyte | **days** | the 19 integrity checks are the contract |
+| Tool protocol | in-process, 9 tools → **MCP** · Phase G | bespoke OpenAPI · direct calls | **days** | a standard surface over tools that already exist |
+| **Reasoner** | hand-written loop → **AI SDK** · 16.A.3 | LangGraph.js · Mastra · own loop | **days** | in-process library behind our own interface |
+| Observability | owned — `tool_calls` → **+ Langfuse** · 16.D.3 | Phoenix · Helicone · LangSmith | **days** | `tool_calls` stays system of record |
+| Channel adapter | Lark custom + web → **LangBot** · Phase G | Botpress · custom | **days** | per-channel identity table absorbs open_id churn |
+| Router | owned — rules + cheap classifier | LangGraph supervisor | **days** | routing rules are data, not code |
+| Eval harness | owned — 8 suites → **+ golden corpus** · 16.A.1 | Promptfoo · DeepEval · Ragas | **days** | corpus is yours; only the runner changes |
+| Async queue | *none* → **Postgres + worker** · 16.D.5 | pgmq · BullMQ · Temporal | **days** | jobs are rows; the consumer is small |
+| Sync / ingestion | owned — scripts on GH Actions | n8n · Temporal · Airbyte | **days** | the 19 integrity checks are the contract |
 | **Verification** *(added 2026-08-21)* | owned code — nightly deep check over a **curated** watchlist, 2 sites | WHOIS/TLS vendors · uptime services | **hours** | Two scripts: `check-watchlist.mjs` nightly (DNS, NS, A, MX, TLS, forms) and `check-live-vs-records.mjs` on demand, unlimited. **This table listed twenty layers and omitted the one that makes rank 1 of §15's truth hierarchy reachable** |
 | App hosting | Vercel | Fly · Railway · Render · Docker | **days** | only `waitUntil` × 3 is Vercel-specific |
-| Task orchestrator | Dify | LangGraph · CrewAI | **weeks** | only if the YAML DSL is in git; canvas-only is months |
+| Task orchestrator | *none* → **Dify** · Phase G | LangGraph · CrewAI | **weeks** | only if the YAML DSL is in git; canvas-only is months |
 | Auth | Supabase Auth | Clerk · Auth0 · Keycloak | **weeks** | live sessions must migrate |
 | **Database** | Supabase Postgres | any Postgres · RDS · Neon | **months** | the one genuine lock-in, accepted |
+
+**Read the first column as: what runs today → what replaces it, and under which
+item.** It used to be headed *Using*, and twelve of these rows named the tool
+CHOSEN for the layer rather than the one running in it — LiteLLM, LLM Guard, the
+AI SDK, MCP, Docling, Dify. The blueprint page mirrored that table beside a
+second one that correctly showed those layers empty, and the two disagreed on
+seven rows until Rupash read them side by side on 2026-08-21. **A column whose
+header makes a claim the cells do not keep is worse than a missing column**: the
+reader has no reason to doubt it. The blueprint now renders ONE merged table so
+the disagreement has nowhere to live, and the mismatch is caught mechanically by
+`npm run architecture:check`.
 
 ---
 

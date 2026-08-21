@@ -59,11 +59,25 @@ jobs:
       # This is a hard gate because the output is deterministic: any difference
       # means somebody edited the source and did not regenerate. It needs no
       # credentials, so it belongs here rather than only in a local habit.
-      # `architecture:check` is deliberately NOT run here — it compares a
-      # hand-written summary against a document it is allowed to be shorter
-      # than, so it can never be satisfied exactly and would fail forever.
+      # `architecture:check` in FULL is still NOT run here — its coverage half
+      # compares a hand-written summary against a document it is allowed to be
+      # shorter than, so it can never be satisfied exactly and would fail
+      # forever. Its CLAIMS half is a different kind of thing and does run, below.
       - name: Roadmap page is current
         run: npm run roadmap:check
+
+      # Added 2026-08-21, after Rupash read the blueprint's two tables side by
+      # side and found them disagreeing about which tools are in use — one
+      # headed "Using" and filled with the tool CHOSEN for each layer, beside
+      # one correctly showing those layers empty. Seven rows contradicted, and
+      # a designed page reads as authoritative whether or not it is.
+      #
+      # One deterministic property: a tool we have chosen but not yet adopted
+      # may be NAMED on the page, never without the roadmap item that builds it
+      # or language framing it as a choice. Deterministic, so it gates.
+      # Verified by reintroducing the exact defect and watching it exit 1.
+      - name: Blueprint does not claim tools we are not running
+        run: npm run architecture:claims
 
       # No .env is provided on purpose. The build must not require real
       # credentials; anything that reads Supabase/Dify config has to do it

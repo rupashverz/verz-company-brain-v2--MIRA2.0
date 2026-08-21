@@ -100,6 +100,18 @@
   .layer .body em { color: var(--muted); font-style: normal; }
   .layer.owned { border-color: var(--owned); border-left-width: 4px; background: var(--teal-soft); }
   .layer.owned .name { color: var(--owned); }
+
+  .soon { border-bottom: 1px dashed var(--muted); padding-bottom: 1px; opacity: .82; }
+  .soon i {
+    font-style: normal; font-size: .68em; font-weight: 600; letter-spacing: .02em;
+    margin-left: .3em; padding: .05em .32em; border-radius: 3px;
+    background: var(--muted); color: var(--bg); vertical-align: .1em; white-space: nowrap;
+  }
+  .scope-note {
+    font-size: .85rem; color: var(--muted); border-left: 2px solid var(--muted);
+    padding-left: .6rem; margin: .35rem 0 .1rem;
+  }
+  .legend-note { font-size: .87rem; color: var(--muted); margin-bottom: .6rem; }
   .tag {
     display: inline-block; font-family: "JetBrains Mono", monospace; font-size: .68rem;
     letter-spacing: .06em; padding: .12rem .45rem; border-radius: 3px;
@@ -262,7 +274,7 @@
   <text x="583" y="133" font-size="10" fill="var(--muted)" text-anchor="middle">/admin</text>
   <rect x="678" y="98" width="174" height="46" rx="5" fill="var(--surface)" stroke="var(--line)" stroke-width="1" stroke-dasharray="4 3"/>
   <text x="765" y="117" font-size="11.5" fill="currentColor" text-anchor="middle" font-weight="600">Slack &middot; WhatsApp</text>
-  <text x="765" y="133" font-size="10" fill="var(--muted)" text-anchor="middle">LangBot &middot; on trigger</text>
+  <text x="765" y="133" font-size="10" fill="var(--muted)" text-anchor="middle">LangBot &middot; Phase G</text>
   <text x="494" y="158" font-size="10.5" fill="var(--orange)" text-anchor="middle" font-weight="500">MIRA is the DOOR&rsquo;S NAME, not an agent. One door, many agents behind it.</text>
   <line x1="494" y1="162" x2="494" y2="176" stroke="var(--muted)" stroke-width="1.2" marker-end="url(#sa)"/>
   <text x="120" y="198" font-size="9.5" fill="var(--muted)" text-anchor="end" font-family="JetBrains Mono, monospace">GATEWAY</text>
@@ -390,7 +402,7 @@
   <text x="931" y="300" font-size="11" fill="var(--orange)" text-anchor="middle" font-weight="600">OBSERVABILITY</text>
   <text x="931" y="330" font-size="10" fill="currentColor" text-anchor="middle" font-family="JetBrains Mono, monospace">tool_calls</text>
   <text x="931" y="346" font-size="9" fill="var(--muted)" text-anchor="middle">system of record</text>
-  <text x="931" y="372" font-size="10" fill="currentColor" text-anchor="middle" font-family="JetBrains Mono, monospace">Langfuse</text>
+  <text x="931" y="372" font-size="10" fill="currentColor" text-anchor="middle" font-family="JetBrains Mono, monospace">Langfuse &middot; 16.D.3</text>
   <text x="931" y="388" font-size="9" fill="var(--muted)" text-anchor="middle">a VIEWER only</text>
   <text x="931" y="404" font-size="9" fill="var(--muted)" text-anchor="middle" font-family="JetBrains Mono, monospace">16.D.3</text>
   <text x="931" y="640" font-size="9.5" fill="var(--muted)" text-anchor="middle">every layer,</text>
@@ -443,33 +455,7 @@
       </table>
     </div>
 
-    <div class="sec-head col" style="margin-top:1rem">
-      <h3>The technology at each layer</h3>
-      <p>Owned means we wrote it and it is not going anywhere. Everything else names what it would be replaced with.</p>
-    </div>
-    <div class="scroll">
-      <table>
-        <thead><tr><th>Layer</th><th>Today</th><th>Would be replaced by</th><th>State</th></tr></thead>
-        <tbody>
-          <tr><td>Channels</td><td>Lark app (custom) &middot; Next.js console</td><td>LangBot for Slack, WhatsApp, Telegram</td><td>2 live</td></tr>
-          <tr><td><b>Gateway</b></td><td><b>owned</b> &mdash; <code>access.ts</code>, <code>stripDeep</code></td><td>&mdash; never delegated</td><td>live</td></tr>
-          <tr><td>Guardrail</td><td>&mdash;</td><td>LLM Guard &middot; NeMo &middot; Lakera</td><td>16.B.1</td></tr>
-          <tr><td>Router</td><td>rules + cheap classifier</td><td>LangGraph supervisor</td><td>partial</td></tr>
-          <tr><td>Reasoner</td><td>hand-written loop</td><td><b>Vercel AI SDK</b>, then LangGraph.js &middot; Mastra</td><td>16.A.3</td></tr>
-          <tr><td>Orchestrator</td><td>&mdash;</td><td><b>Dify</b>, then LangGraph &middot; CrewAI &middot; AutoGen</td><td>Phase G</td></tr>
-          <tr><td>Model gateway</td><td>direct to provider</td><td><b>LiteLLM</b> &middot; OpenRouter &middot; Portkey</td><td>16.D.1</td></tr>
-          <tr><td>Models</td><td>Kimi K2.6 / K3</td><td>Claude &middot; GPT &middot; DeepSeek &middot; local Llama</td><td>live</td></tr>
-          <tr><td>Tool protocol</td><td>in-process, 9 tools</td><td><b>MCP</b> server over the same nine</td><td>Phase G</td></tr>
-          <tr><td>Observability</td><td><b>owned</b> &mdash; <code>tool_calls</code></td><td>Langfuse as a <em>viewer</em> only</td><td>16.D.3</td></tr>
-          <tr><td>Retrieval</td><td>Postgres lexical + GIN</td><td>pgvector + HNSW, then Qdrant</td><td>Phase G</td></tr>
-          <tr><td>Document parsing</td><td>&mdash;</td><td>Docling &middot; Unstructured &middot; Marker</td><td>Phase G</td></tr>
-          <tr><td>Queue</td><td>&mdash;</td><td>Postgres table + worker, then pgmq &middot; Temporal</td><td>16.D.5</td></tr>
-          <tr><td>Sync</td><td><b>owned</b> &mdash; scripts on GitHub Actions</td><td>Temporal &middot; Airbyte. n8n retired</td><td>live &middot; 19 checks</td></tr>
-          <tr><td>Verification</td><td><b>owned</b> &mdash; TLS, DNS, MX, forms</td><td>uptime vendors</td><td>live &middot; 2 sites, curated</td></tr>
-          <tr><td>Database</td><td>Supabase Postgres</td><td>any Postgres &mdash; the accepted lock-in</td><td>live</td></tr>
-        </tbody>
-      </table>
-    </div>
+    
   </section>
 
 
@@ -629,15 +615,16 @@ contactable clients    398 of 400    (99.5%)      NOT a problem
       <p>Not every request is the same kind of thing. A question wants an answer now; a task wants work done and can take minutes. Designing one path for both makes the fast thing pay for the slow thing&rsquo;s machinery &mdash; which is where nearly every risk in section 04 came from.</p>
     </div>
 
+    <p class="col legend-note"><span class="soon">Dashed<i>item</i></span> means <b>designed, not yet built</b> &mdash; the roadmap item that builds it is on the mark. Everything undashed is running today. The picture is the target; the marks are where it is.</p>
     <div class="stack">
       <div class="layer">
         <span class="name">Channels</span>
-        <span class="body">Lark <em>(custom adapter)</em> &middot; Slack &middot; WhatsApp &middot; Telegram <em>(LangBot)</em> &middot; Web &middot; API</span>
+        <span class="body">Lark <em>(custom adapter)</em> &middot; Slack &middot; WhatsApp &middot; Telegram <span class="soon"><em>(LangBot)</em><i>Phase G</i></span> &middot; Web &middot; API</span>
       </div>
       <div class="flowmark">&#9660;</div>
       <div class="layer owned">
         <span class="name">Gateway<span class="tag">OWNED</span></span>
-        <span class="body">identity &rarr; capability &rarr; injection guard &rarr; cache &rarr; fast path<br><em>The security model. Never delegated.</em></span>
+        <span class="body">identity &rarr; capability &rarr; <span class="soon">injection guard<i>16.B.1</i></span> &rarr; <span class="soon">cache<i>16.A.5</i></span> &rarr; fast path<br><em>The security model. Never delegated.</em></span>
       </div>
       <div class="flowmark">&#9660;</div>
       <div class="layer owned">
@@ -650,36 +637,36 @@ contactable clients    398 of 400    (99.5%)      NOT a problem
           <span class="lane-tag">Question lane &middot; ~95%</span>
           <h3>The counter</h3>
           <p><em>&ldquo;When does this client&rsquo;s hosting expire?&rdquo;</em></p>
-          <p><b>Reasoner: AI SDK loop, in-process</b><br>streaming &middot; tools filtered by capability &middot; abort-signal deadline</p>
+          <p><b>Reasoner: in-process</b> &mdash; hand-written loop today, <span class="soon">AI SDK<i>16.A.3</i></span><br><span class="soon">streaming<i>16.A.4</i></span> &middot; tools filtered by capability &middot; abort-signal deadline</p>
           <p class="lane-target">Target: first token in 2&ndash;3s</p>
         </div>
         <div class="lane lane-t">
           <span class="lane-tag">Task lane &middot; ~5%</span>
           <h3>The workshop</h3>
           <p><em>&ldquo;Audit every Q4 renewal and draft outreach.&rdquo;</em></p>
-          <p><b>Dify (or LangGraph)</b><br>multi-agent handoff &middot; async, queued &middot; completion ping</p>
+          <p><b><span class="soon">Dify (or LangGraph)<i>Phase G</i></span></b><br>multi-agent handoff &middot; async, queued &middot; completion ping</p>
           <p class="lane-target">Minutes are acceptable</p>
         </div>
       </div>
       <div class="flowmark">&#9660; &nbsp; both lanes reach data the same way</div>
       <div class="layer owned">
         <span class="name">Brain API<span class="tag">OWNED</span></span>
-        <span class="body">token &rarr; identity &rarr; run tool &rarr; <b>REDACT</b> &rarr; return<br><em>The only path to data. Nine tools over Postgres, served as an <b>MCP server</b> so any orchestrator consumes them under the same redaction.</em></span>
+        <span class="body">token &rarr; identity &rarr; run tool &rarr; <b>REDACT</b> &rarr; return<br><em>The only path to data. Nine tools over Postgres, to be served as an <span class="soon"><b>MCP server</b><i>Phase G</i></span> so any orchestrator consumes them under the same redaction.</em></span>
       </div>
       <div class="flowmark">&#9660;</div>
       <div class="layer">
         <span class="name">Model</span>
-        <span class="body">LiteLLM &mdash; routing &middot; failover &middot; cache &middot; per-department budgets &middot; 100+ providers</span>
+        <span class="body">direct to provider &mdash; routing and failover across TIERS, owned<br><span class="soon">LiteLLM<i>16.D.1</i></span> &mdash; 100+ providers &middot; <span class="soon">per-department budgets<i>16.C.3</i></span></span>
       </div>
       <div class="flowmark">&#9660;</div>
       <div class="layer">
         <span class="name">Data</span>
-        <span class="body">Postgres &mdash; structured business data + pgvector, scoped per department</span>
+        <span class="body">Postgres &mdash; structured business data &middot; full-text + GIN &middot; <span class="soon">pgvector<i>Phase G</i></span>, scoped per department</span>
       </div>
       <div class="flowmark">&nbsp;</div>
       <div class="layer">
         <span class="name">Cross-cutting</span>
-        <span class="body">Langfuse <em>(traces)</em> &middot; golden corpus <em>(the gate)</em> &middot; audit log</span>
+        <span class="body"><code>tool_calls</code> <em>(traces, owned)</em> &middot; <span class="soon">Langfuse<i>16.D.3</i></span> &middot; <span class="soon">golden corpus<i>16.A.1</i></span> &middot; audit log</span>
       </div>
     </div>
 
@@ -699,31 +686,33 @@ contactable clients    398 of 400    (99.5%)      NOT a problem
     </div>
     <div class="scroll">
       <table>
-        <thead><tr><th>Layer</th><th>Using</th><th>Replace with</th><th>Cost</th><th>What makes it that cost</th></tr></thead>
+        <thead><tr><th>Layer</th><th>Today &rarr; next</th><th>Alternatives</th><th>Cost to leave</th><th>What makes it that cost</th></tr></thead>
         <tbody>
-          <tr><td><b>Gateway</b> &mdash; identity, redaction</td><td><b>Owned code</b></td><td>&mdash;</td><td><span class="cost c-moat">the moat</span></td><td>Never delegated. This is the product.</td></tr>
-          <tr><td>Model</td><td>Kimi K2.6 / K3</td><td>Claude &middot; GPT &middot; DeepSeek &middot; Llama</td><td><span class="cost c-hours">hours</span></td><td>Provider interface exists; golden corpus gates the swap</td></tr>
-          <tr><td>Model gateway</td><td>LiteLLM</td><td>OpenRouter &middot; Portkey &middot; direct</td><td><span class="cost c-hours">hours</span></td><td>OpenAI-compatible in both directions</td></tr>
-          <tr><td>Guardrail</td><td>LLM Guard</td><td>NeMo &middot; Rebuff &middot; Lakera</td><td><span class="cost c-hours">hours</span></td><td>Stateless filter at one call site</td></tr>
-          <tr><td>Answer cache</td><td>LiteLLM cache</td><td>GPTCache &middot; Postgres</td><td><span class="cost c-hours">hours</span></td><td>Derived data; a cold cache is the only cost</td></tr>
-          <tr><td>Vector index</td><td>pgvector + HNSW</td><td>Qdrant &middot; Weaviate &middot; Milvus</td><td><span class="cost c-hours">hours</span></td><td><b>Only if</b> rebuildable from source in one command</td></tr>
-          <tr><td>Document parsing</td><td>Docling</td><td>Unstructured &middot; LlamaParse &middot; Marker</td><td><span class="cost c-hours">hours</span></td><td>Re-parse and re-index; source files unchanged</td></tr>
-          <tr><td>Prompt store</td><td>Postgres (owned)</td><td>&mdash;</td><td><span class="cost c-hours">hours</span></td><td>Already yours; Dify and Langfuse only read it</td></tr>
-          <tr><td>Tool protocol</td><td><b>MCP</b></td><td>bespoke OpenAPI &middot; direct calls</td><td><span class="cost c-days">days</span></td><td>A standard surface over tools that already exist</td></tr>
-          <tr><td><b>Reasoner</b></td><td><b>AI SDK</b></td><td>LangGraph.js &middot; Mastra &middot; own loop</td><td><span class="cost c-days">days</span></td><td>In-process library behind our own interface &mdash; not a hosting dependency</td></tr>
-          <tr><td>Observability</td><td>Langfuse</td><td>Phoenix &middot; Helicone &middot; LangSmith</td><td><span class="cost c-days">days</span></td><td><code>tool_calls</code> stays system of record; vendor is a viewer</td></tr>
-          <tr><td>Channel adapter</td><td>Custom Lark + LangBot</td><td>Botpress &middot; custom</td><td><span class="cost c-days">days</span></td><td>Per-channel identity table absorbs the open_id churn</td></tr>
-          <tr><td>Supervisor / router</td><td>Deterministic + cheap classifier</td><td>LangGraph supervisor</td><td><span class="cost c-days">days</span></td><td>Routing rules are data, not code</td></tr>
-          <tr><td>Eval harness</td><td>Golden corpus (owned)</td><td>Promptfoo &middot; DeepEval &middot; Ragas</td><td><span class="cost c-days">days</span></td><td>Corpus is yours; only the runner changes</td></tr>
-          <tr><td>Async queue</td><td>Postgres table + worker</td><td>pgmq &middot; BullMQ &middot; Temporal &middot; SQS</td><td><span class="cost c-days">days</span></td><td>Jobs are rows; the consumer is small</td></tr>
-          <tr><td>Sync / ingestion</td><td>Scripts + GitHub Actions</td><td>n8n &middot; Temporal &middot; Airbyte</td><td><span class="cost c-days">days</span></td><td>The 19 integrity checks are the contract, not the runner</td></tr>
-          <tr><td>App hosting</td><td>Vercel</td><td>Fly &middot; Railway &middot; Render &middot; Docker</td><td><span class="cost c-days">days</span></td><td>Standard Next.js; no Vercel-only primitives except <code>waitUntil</code></td></tr>
-          <tr><td><b>Task orchestrator</b></td><td><b>Dify</b> &mdash; task lane only</td><td>LangGraph &middot; CrewAI &middot; AutoGen</td><td><span class="cost c-weeks">weeks</span></td><td>Only if the YAML DSL is committed to git. Canvas-only is <b>months</b>. Deferred until a department has a real workflow.</td></tr>
-          <tr><td>Auth</td><td>Supabase Auth</td><td>Clerk &middot; Auth0 &middot; Keycloak</td><td><span class="cost c-weeks">weeks</span></td><td>Live sessions and identities must migrate</td></tr>
-          <tr><td><b>Database</b></td><td>Supabase Postgres</td><td>Any Postgres &middot; RDS &middot; Neon</td><td><span class="cost c-months">months</span></td><td>The one genuine lock-in &mdash; accepted deliberately</td></tr>
+          <tr><td><b>Gateway</b></td><td><b>owned</b> &mdash; <code>access.ts</code>, <code>stripDeep</code></td><td>&mdash;</td><td><span class="cost c-moat">the moat</span></td><td>Never delegated. This is the product.</td></tr>
+          <tr><td><b>Model</b></td><td>Kimi K2.6 / K3</td><td>Claude &middot; GPT &middot; DeepSeek &middot; Llama</td><td><span class="cost c-hours">hours</span></td><td>Provider interface exists; the golden corpus (16.A.1) gates the swap</td></tr>
+          <tr><td><b>Model gateway</b></td><td>direct to provider <span style="color:var(--muted)">&rarr; LiteLLM &middot; 16.D.1</span></td><td>OpenRouter &middot; Portkey</td><td><span class="cost c-hours">hours</span></td><td>OpenAI-compatible in both directions. <b>Failover today is between TIERS of one provider</b></td></tr>
+          <tr><td><b>Guardrail</b></td><td><em>none</em> <span style="color:var(--muted)">&rarr; LLM Guard &middot; 16.B.1</span></td><td>NeMo &middot; Rebuff &middot; Lakera</td><td><span class="cost c-hours">hours</span></td><td>Stateless filter at one call site. <b>The only layer both absent and untested</b></td></tr>
+          <tr><td><b>Answer cache</b></td><td><em>none</em> <span style="color:var(--muted)">&rarr; own cache &middot; 16.A.5</span></td><td>GPTCache &middot; Postgres</td><td><span class="cost c-hours">hours</span></td><td>Derived data; a cold cache is the only cost. Keyed on the asker&rsquo;s capabilities, or a redacted answer is served to someone else</td></tr>
+          <tr><td><b>Retrieval</b></td><td>Postgres full-text + GIN <span style="color:var(--muted)">&rarr; pgvector + HNSW &middot; Phase G</span></td><td>Qdrant &middot; Weaviate &middot; Milvus</td><td><span class="cost c-hours">hours</span></td><td>Trigger: corpus past ~5&nbsp;MB. It is 127&nbsp;kB. Only if rebuildable from source in one command</td></tr>
+          <tr><td><b>Document parsing</b></td><td><em>none</em> <span style="color:var(--muted)">&rarr; Docling &middot; Phase G</span></td><td>Unstructured &middot; LlamaParse &middot; Marker</td><td><span class="cost c-hours">hours</span></td><td>Re-parse and re-index; source files unchanged</td></tr>
+          <tr><td><b>Prompt store</b></td><td><b>owned</b> &mdash; Postgres</td><td>&mdash;</td><td><span class="cost c-hours">hours</span></td><td>Already yours. Widened to whole-agent config by 16.E.12</td></tr>
+          <tr><td><b>Verification</b></td><td><b>owned</b> &mdash; nightly deep check</td><td>uptime vendors</td><td><span class="cost c-hours">hours</span></td><td>DNS, NS, A, MX, TLS, forms. <b>2 sites, curated</b> &mdash; his 2026-08-18 decision, depth over breadth</td></tr>
+          <tr><td><b>Tool protocol</b></td><td>in-process, 9 tools <span style="color:var(--muted)">&rarr; MCP &middot; Phase G</span></td><td>bespoke OpenAPI &middot; direct calls</td><td><span class="cost c-days">days</span></td><td>A standard surface over tools that already exist. Deferred: every consumer is deferred too</td></tr>
+          <tr><td><b>Reasoner</b></td><td>hand-written loop <span style="color:var(--muted)">&rarr; Vercel AI SDK &middot; 16.A.3</span></td><td>LangGraph.js &middot; Mastra &middot; own loop</td><td><span class="cost c-days">days</span></td><td>In-process LIBRARY behind our own interface &mdash; not a hosting dependency. Seam built (16.0.3)</td></tr>
+          <tr><td><b>Observability</b></td><td><b>owned</b> &mdash; <code>tool_calls</code> <span style="color:var(--muted)">&rarr; + Langfuse &middot; 16.D.3</span></td><td>Phoenix &middot; Helicone &middot; LangSmith</td><td><span class="cost c-days">days</span></td><td><code>tool_calls</code> stays system of record; the vendor is a viewer</td></tr>
+          <tr><td><b>Channel adapter</b></td><td>custom Lark + web console <span style="color:var(--muted)">&rarr; LangBot &middot; Phase G</span></td><td>Botpress &middot; custom</td><td><span class="cost c-days">days</span></td><td>Per-channel identity table (16.D.4) absorbs the <code>open_id</code> churn</td></tr>
+          <tr><td><b>Router</b></td><td>rules + cheap classifier <span style="color:var(--muted)">&rarr; deterministic supervisor &middot; 16.F.4</span></td><td>LangGraph supervisor</td><td><span class="cost c-days">days</span></td><td>Routing rules are data, not code. Never a full model call</td></tr>
+          <tr><td><b>Eval harness</b></td><td><b>owned</b> &mdash; 8 suites <span style="color:var(--muted)">&rarr; + golden corpus &middot; 16.A.1</span></td><td>Promptfoo &middot; DeepEval &middot; Ragas</td><td><span class="cost c-days">days</span></td><td>The corpus is yours; only the runner changes</td></tr>
+          <tr><td><b>Async queue</b></td><td><em>none</em> <span style="color:var(--muted)">&rarr; Postgres + worker &middot; 16.D.5</span></td><td>pgmq &middot; BullMQ &middot; Temporal &middot; SQS</td><td><span class="cost c-days">days</span></td><td>Jobs are rows; the consumer is small. Needs the droplet (R5)</td></tr>
+          <tr><td><b>Sync / ingestion</b></td><td><b>owned</b> &mdash; scripts on GitHub Actions</td><td>Temporal &middot; Airbyte. n8n retired</td><td><span class="cost c-days">days</span></td><td>The 19 integrity checks are the contract, not the runner</td></tr>
+          <tr><td><b>App hosting</b></td><td>Vercel</td><td>Fly &middot; Railway &middot; Render &middot; Docker</td><td><span class="cost c-days">days</span></td><td>Standard Next.js; no Vercel-only primitives except <code>waitUntil</code></td></tr>
+          <tr><td><b>Task orchestrator</b></td><td><em>none</em> <span style="color:var(--muted)">&rarr; Dify &middot; Phase G</span></td><td>LangGraph &middot; CrewAI &middot; AutoGen</td><td><span class="cost c-weeks">weeks</span></td><td>Only if the YAML DSL is committed to git. Canvas-only is months. Task lane only &mdash; never the question lane</td></tr>
+          <tr><td><b>Auth</b></td><td>Supabase Auth</td><td>Clerk &middot; Auth0 &middot; Keycloak</td><td><span class="cost c-weeks">weeks</span></td><td>Live sessions and identities must migrate</td></tr>
+          <tr><td><b>Database</b></td><td>Supabase Postgres</td><td>any Postgres &middot; RDS &middot; Neon</td><td><span class="cost c-months">months</span></td><td>The one genuine lock-in &mdash; accepted deliberately</td></tr>
         </tbody>
       </table>
     </div>
+    <p class="col"><b>&ldquo;Today&rdquo; means what is running right now</b>, and the arrow is what replaces it and under which item. Those two used to be separate tables and <b>seven rows disagreed</b> &mdash; one headed <em>Using</em> and filled with the tool CHOSEN for each layer, the other saying correctly that the layer was empty. Two tables over one subject can always drift, so there is one.</p>
     <p class="col"><b>The rule that keeps those numbers low:</b> vendors are executors, never systems of record. Prompts in Postgres. Flows in git. Traces in <code>tool_calls</code> with a copy shipped out. The moment data lives <em>only</em> inside a vendor, a build problem has been traded for a migration &mdash; and migrations are worse.</p>
     <div class="callout col">
       <span class="label">One layer this table did not have</span>
@@ -737,9 +726,10 @@ contactable clients    398 of 400    (99.5%)      NOT a problem
     </div>
   </section>
 
-  <section>
+  <section data-scope="target">
     <div class="sec-head col">
       <p class="eyebrow">06 &middot; Known costs</p>
+      <p class="scope-note">Every risk below is a risk of the <b>target design</b> &mdash; the tools named in the containments are the ones chosen for each layer, not ones running today.</p>
       <h2>What it costs &mdash; and what two lanes already removed</h2>
       <p>Every decision has a downside. Splitting the lanes eliminated three of these outright and confined the rest to the lane where slow and expensive are already expected.</p>
     </div>
@@ -812,9 +802,10 @@ contactable clients    398 of 400    (99.5%)      NOT a problem
   </section>
 
 
-  <section>
+  <section data-scope="target">
     <div class="sec-head col">
       <p class="eyebrow">07 &middot; Learning</p>
+      <p class="scope-note">The loop below is <b>designed and not yet built</b>. Phase 16.E builds it; the golden corpus it gates on is 16.A.1.</p>
       <h2>The loop already exists. A human is the middle of it.</h2>
       <p>Every improvement this system has had followed the same four steps &mdash; and in each one, Rupash was steps two and three.</p>
     </div>
@@ -943,9 +934,10 @@ conversations             472
     <p class="col"><b>Two more, both half-built already.</b> <b>Citations</b> on factual claims &mdash; the tool trace already records how many rows each call returned, so the data exists; a wrong answer with citations is debuggable in minutes, without them it is a mystery. And <b>uncertainty escalation</b> &mdash; the escalation routes table holds 7 rows naming who handles what, while the confidence column is 0 of 472 populated. Both halves exist; nothing connects them.</p>
   </section>
 
-  <section>
+  <section data-scope="target">
     <div class="sec-head col">
       <p class="eyebrow">09 &middot; Next</p>
+      <p class="scope-note">Forward-looking by definition &mdash; everything named here is work not yet done.</p>
       <h2>What to improve, in order</h2>
       <p>Ordered by risk rather than by the diagram. Speed comes first because 28 seconds is what stops people using it, and an unused system's architecture does not matter.</p>
     </div>

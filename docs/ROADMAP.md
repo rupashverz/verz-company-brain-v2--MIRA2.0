@@ -3419,6 +3419,37 @@ decomposed when the one before it completes.**
 
 ---
 
+#### 16.0.9 — the blueprint stops claiming tools we do not run · ~0.5d · *done*
+
+**Rupash found this by reading, which is the part that matters.** The blueprint
+carried TWO tables over the same layers. One was headed **Using** and filled
+with the tool CHOSEN for each layer — LiteLLM, LLM Guard, the AI SDK, MCP,
+Docling, Dify. The other, twenty lines further down, correctly showed those same
+layers holding `direct to provider`, `—`, `hand-written loop`, `in-process`.
+**Seven rows contradicted each other on the same page.**
+
+Then the same claim turned up in two more places nobody had compared: the
+**stack diagram** in §04 drew nine things that do not exist as though they were
+running, and the **SVG diagram at the top of the page** — the first thing a
+reader looks at — named LangBot, Langfuse and the AI SDK as current.
+
+**The failure is not seven wrong cells.** It is that a designed page reads as a
+description OF the system whether or not it still is, so an unqualified tool
+name on it is a claim. Correcting the cells leaves the next editor free to make
+the same page say the same thing again.
+
+- ~~16.0.9.1~~ ✅ **One table, not two.** The two tables are merged into one whose column is `Today → next` — what runs, then what replaces it and under which item. The distinction that got lost is now what the column is *for*. Same principle as one `readFixtureDates()` for two callers and one filter in `v_service_expiry`: two places that can disagree eventually do
+- ~~16.0.9.2~~ ✅ **The ADR fixed first, since it wins on any fact.** Twelve of §7's twenty-two rows named a tool that is not running. Fixing only the page would have left the authority wrong and the copy right
+  - ~~16.0.9.2.1~~ ✅ The condensed §4.0 diagram marked too — the main one already carried item numbers, the second did not, so three tools read as live there
+- ~~16.0.9.3~~ ✅ **Nine marks on the stack diagram and three on the SVG**, rather than redrawing them. Showing where each piece will sit is what those pictures are FOR; what was missing was any way to tell the built half from the intended half. `.soon` = dashed, carrying the roadmap item that builds it, with a legend
+- ~~16.0.9.4~~ ✅ **A section declares its scope once.** Naming Dify in a risk table is not a claim that Dify is running, so §06, §07 and §09 carry `data-scope="target"` and a visible line saying so — an explicit decision per section instead of a judgement per word
+- ~~16.0.9.5~~ ✅ **`npm run architecture:claims`, and PROVEN TO FAIL THREE WAYS.** A tool we have chosen but not adopted may be NAMED, never without the item that builds it or language framing it as a choice. Verified by reintroducing the exact defect (exit 1), by stripping one `data-scope` to confirm the attribute is what clears and not something else (exit 1), and by planting a figure present in neither document (reported `GONE FROM BOTH`)
+  - ~~16.0.9.5.1~~ ✅ **It found the SVG diagram, which I had not looked at.** Four locations, not the two Rupash named
+  - ~~16.0.9.5.2~~ ✅ **A hole in the existing check, closed.** `FACTS` flagged ONLY-IN-ADR and ONLY-ON-PAGE; a figure in NEITHER fell through both and printed `agree`. `4 of 3,583` — the retracted watchlist number — was exactly that, reporting agreement about a figure that no longer existed anywhere. **Absence on both sides is not agreement**, the same shape as the merge detector reading "0 candidates" as success after its own signal had been tidied away
+  - ~~16.0.9.5.3~~ ✅ **In CI, unlike the rest of `architecture:check`.** ci.yml excludes that script because its coverage half compares a summary against a document it is *allowed* to be shorter than, so a gate there "would fail forever". That reasoning covers coverage and not this: whether a tool name carries its item is deterministic, so it gates under `--claims-only`
+
+---
+
 #### 16.0.3 — the Reasoner interface · ~1.5d · *16.A.3 cannot land without it*
 
 - ~~16.0.3.1~~ ✅ **DONE — `lib/brain/reasoner-interface.ts`.** Extracted from `answerQuestion`, which takes **seven positional parameters** — four optional, three of them sets or strings, so a caller passing `capabilities` where `allowedTools` belonged would type-check cleanly and gate on the wrong thing
@@ -3483,6 +3514,7 @@ Already itemised in §15; the sub-tasks are those items and are not restated her
 - 16.0.6 ⬜ **CORRECTED 2026-08-21 — help Rupash CHOOSE sites, do not auto-enrol them.** *This item previously said "derive the watchlist from every domain with a live service line (~2,900)" and called it the highest value-per-day item in the programme. That was wrong, and it reversed a decision he had already made.* **What is actually true:** `check-watchlist.mjs` runs nightly over `site_watchlist`, which holds **2 rows and is working** — it ran 2026-08-20 21:52 and checked both. The "4 of 3,583" I measured was `site_checks`, the **output** table for two different scopes (2 manual, 2 nightly), not a coverage figure. And the broad sweep was never blocked: `check-live-vs-records.mjs` has `LIMIT = Infinity` and checks every domain on demand. **Rupash, 2026-08-18:** *"we don't really need site health to run every website and should only do those websites that I will give the list from backend"* — because the old sweep produced **520 findings nobody worked through, 376 of them the same kind**. Depth on a named list beats breadth on everything. **So the real work is small:** give him a *ranked candidate list* to pick from — domains with a live service line, ordered by contract value and by whether the broad sweep has ever seen them fail — so choosing is a review rather than a blank page. **He decides what goes on the watchlist; nothing auto-enrols**
 - ~~16.0.7~~ ✅ **DONE 2026-08-21.** **Classify machine tickets before Phase E ingests them.** **12,229 of 30,240 — 40.4%**, eleven automated shapes across 78 clients (corrected from 4,493/14.9%, which measured one client). Uptime-monitor alerts for a single domain are filed as ordinary client tickets under one client — **14.9% of all 30,216 tickets**. `INFRA_DOMAINS` excludes the monitoring vendor as *requester*; these resolved on the **subject line**, which carries the client's domain. Mark them `machine` rather than delete, exclude that class from ticket analytics and from 16.E.6's corpus, and the alerts become an uptime series instead of noise. **Before 16.E.6, not after** — re-synthesising a corpus is expensive, filtering one is not
 - 16.0.8 ⬜ **Diagnose the 70% zero-hours gap.** Investigation, not code. **2,243 of 3,220 plans with contracted hours have never recorded an hour used**, and only 2,063 reconcile — so "no plan is overburned" does not mean work stays inside contract, it means consumption is largely untracked, and a reported balance is the full allowance read off a column nothing has decremented. Determine whether Laravel records it at all or the sync drops it. **If the data genuinely does not exist that is a finding for the business, not a bug** — and the answer must say so rather than quoting a full allowance
+- ~~16.0.9~~ ✅ **DONE 2026-08-21 — the blueprint stops claiming tools we do not run.** Rupash read the two tables side by side and found them disagreeing on **seven rows**: one headed *Using* and filled with the tool CHOSEN for each layer, beside one correctly showing those layers empty. The same claim was in two further places nobody had compared — the stack diagram, and the SVG at the top of the page. Merged to one table, ADR corrected first since it wins on facts, twelve marks added, three sections given an explicit `data-scope`, and **`npm run architecture:claims` in CI, proven to fail three ways**. It also closed a hole in the existing check, where a fact retracted from BOTH documents reported `agree`
 
 Not new work — §15's 25 steps, tracked here so there is one plan. Ship these
 alongside Phase A; most touch nothing Phase A touches.
