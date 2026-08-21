@@ -49,6 +49,7 @@ export async function getWebsite360(supabase: SupabaseClient, websiteId: string)
     { data: lines },
     { data: plans },
     { data: tickets },
+    { data: uptime },
     { data: client },
   ] = await Promise.all([
     supabase
@@ -75,6 +76,12 @@ export async function getWebsite360(supabase: SupabaseClient, websiteId: string)
       .eq("source_class", "human")
       .order("created_at", { ascending: false })
       .limit(20),
+    // 16.0.7.5. The monitor alerts are not discarded, they are counted. This is
+    // the answer to "why does this client keep complaining" — and the 90-day
+    // figure is the one that matters: paccom.com.sg leads all-time with 2,257
+    // and has been quiet since March, while floraltrain.com.sg has 27 in the
+    // last 90 days. All-time points at history; 90 days points at now.
+    supabase.from("v_uptime_signal").select("*").eq("website_id", websiteId).maybeSingle(),
     website.client_id
       ? supabase.from("clients").select("id, name, status, parent_account_id").eq("id", website.client_id).maybeSingle()
       : Promise.resolve({ data: null }),
@@ -170,6 +177,18 @@ export async function getWebsite360(supabase: SupabaseClient, websiteId: string)
     contacts: contactsRanked,
     ...(verzTeam.length ? { verz_team: verzTeam } : {}),
     ...(siteCheck && siteCheck.verdict !== "up" ? { live_problem: siteCheck } : {}),
+    // Only when there is something to say. A site with no monitor alerts should
+    // not carry a block of zeroes implying it is monitored and healthy — it may
+    // simply not be monitored at all, and those are different facts.
+    ...(uptime && Number(uptime.down_alerts) > 0
+      ? {
+          uptime_signal: {
+            down_alerts: Number(uptime.down_alerts),
+            down_alerts_90d: Number(uptime.down_alerts_90d),
+            last_down_at: uptime.last_down_at,
+          },
+        }
+      : {}),
   };
 }
 
