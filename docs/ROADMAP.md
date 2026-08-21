@@ -3263,6 +3263,122 @@ this is a projection at 37x current volume, not a bill.
 **One thing you do NOT need**, contrary to how the stack reads: a Kubernetes
 cluster, a Python rewrite, or a second database. See "Not built, and why".
 
+### Phase 0, step by step
+
+**Decomposed 2026-08-21.** Every box below is a thing that either happened or
+did not — no "improve", no "review". Where a step's whole job is to prove
+something, the proof is the step.
+
+**Why only Phase 0.** A step list for work three months out is written against
+a system that will have changed underneath it. This section already carries two
+proofs of that: §3.2.4 stated the Lark sync was blocked on a droplet IP for days
+after it had been proven running on GitHub Actions, and **16.0.6 was wrong
+within a day of being written** — it proposed reversing a decision Rupash had
+made five days earlier, and only reading the script found it. **Each phase is
+decomposed when the one before it completes.**
+
+---
+
+#### 16.0.6 — a ranked candidate list for the watchlist · ~0.5d · *nothing blocks it*
+
+- 16.0.6.1 ⬜ **Build the candidate query**
+  - 16.0.6.1.1 ⬜ Every non-deleted `service_line` with a future `expires_at`, resolved to its website's canonical domain
+  - 16.0.6.1.2 ⬜ Rank by `contract_value` where known — 261 of 4,544 plans have one, so most will rank on the fallback
+  - 16.0.6.1.3 ⬜ Fallback rank: ticket count, then service-line count. **Say which rank each row got**, or a list ordered by an invisible rule is one nobody trusts
+  - 16.0.6.1.4 ⬜ Flag any domain the on-demand sweep has ever seen fail — that is the strongest single reason to watch a site
+- 16.0.6.2 ⬜ **Put it where he decides**
+  - 16.0.6.2.1 ⬜ Platform → Site health gains a *Suggested* list beside the watchlist
+  - 16.0.6.2.2 ⬜ One click writes one `site_watchlist` row. **No bulk-add button** — bulk is how 2,900 sites get enrolled by accident, which is the thing being corrected
+  - 16.0.6.2.3 ⬜ Already-watched domains are excluded from the suggestions, not shown greyed
+- 16.0.6.3 ⬜ **Prove it**
+  - 16.0.6.3.1 ⬜ Run the query, report the count and the top 20 with their rank reason
+  - 16.0.6.3.2 ⬜ Add one from the list, confirm the next `live-site-checks` run picks it up and writes a `site_checks` row with `scope=watchlist`
+- 16.0.6.4 ⬜ Close R35's site-list half. **The forms half stays open** — only he knows which forms matter
+
+---
+
+#### 16.0.7 — classify machine tickets · ~1d · *must precede 16.E.6*
+
+- 16.0.7.1 ⬜ **Confirm the population before changing anything**
+  - 16.0.7.1.1 ⬜ Count tickets whose requester domain is the monitoring vendor: expected **4,493**
+  - 16.0.7.1.2 ⬜ Confirm they resolved via the **subject line**, not the requester — `INFRA_DOMAINS` already excludes the vendor as requester, so the fallback path is what let them through
+  - 16.0.7.1.3 ⬜ Check whether any OTHER machine sender is in there. **One vendor found is not one vendor present**
+- 16.0.7.2 ⬜ **Add the marker, with its reader in the same commit**
+  - 16.0.7.2.1 ⬜ Migration: `tickets.source_class` — `'human' | 'machine'`, **default `'human'`** so a row that says nothing is treated as real work
+  - 16.0.7.2.2 ⬜ The reader: ticket analytics and the per-client counts exclude `machine`
+  - 16.0.7.2.3 ⬜ The sync and the webhook both set it on arrival, or tomorrow's alerts land unclassified
+- 16.0.7.3 ⬜ Backfill the 4,493, and re-run the heaviest-clients query to confirm the ranking changes
+- 16.0.7.4 ⬜ Exclude `machine` from 16.E.6's corpus **at the query, not by remembering**
+- 16.0.7.5 ⬜ **Do not discard them.** 4,493 downtime alerts on one domain is an operational fact nobody is reading. Surface as an uptime series on that client
+
+---
+
+#### 16.0.8 — diagnose the 70% zero-hours gap · ~1d · *investigation, not code*
+
+- 16.0.8.1 ⬜ **Ask Laravel directly**, not our copy
+  - 16.0.8.1.1 ⬜ Take 20 of the 2,243 plans with `used_man_hours = 0`, spread across types and years
+  - 16.0.8.1.2 ⬜ Read `maintenances` for those ids over the read-only MySQL user. Does Laravel hold consumption for them?
+- 16.0.8.2 ⬜ **Branch on the answer**
+  - 16.0.8.2.1 ⬜ *If Laravel has the hours:* find where `sync-laravel.mjs` drops them, fix, re-run, reconcile
+  - 16.0.8.2.2 ⬜ *If Laravel does not:* this is a business finding, not a bug. Write it plainly — the hours are not being logged
+- 16.0.8.3 ⬜ **Either way, the answer must stop implying certainty.** A balance read off a column nothing decrements is not a balance, and MIRA currently reports it as one
+- 16.0.8.4 ⬜ Record which of the two it was in §2's paid-vs-free section, where the next person will look
+
+---
+
+#### 16.0.3 — the Reasoner interface · ~1.5d · *16.A.3 cannot land without it*
+
+- 16.0.3.1 ⬜ **Extract from the one working implementation**, not from a blank page
+  - 16.0.3.1.1 ⬜ A key
+  - 16.0.3.1.2 ⬜ Guarantees: tools honoured · redaction applied · trace emitted · usage accounted · prompt version recorded
+  - 16.0.3.1.3 ⬜ One `run` method, taking the options object from 15.3.1 rather than seven positional parameters
+- 16.0.3.2 ⬜ Registry, and the allowed-values list that names what may be selected
+- 16.0.3.3 ⬜ **15.4.2 — CI assertion two, both directions.** Every allowed value resolves to a registered reasoner, and every registered reasoner appears in the list. *One direction is how `website_360` stayed unreachable*
+- 16.0.3.4 ⬜ Seed 16.C.2's conformance suite with the five guarantees, so a second reasoner is testable the day it exists
+
+---
+
+#### 16.0.4 — provider key chooses the adapter · ~1d
+
+- 16.0.4.1 ⬜ Confirm the armed state: the registry already loads `provider_key` on every request and the adapter is already selected somewhere else
+- 16.0.4.2 ⬜ Switch the selection to `provider_key`; keep the env var as a one-release fallback
+- 16.0.4.3 ⬜ **15.5.3 — two model capabilities, each with its reader in the same commit**
+  - 16.0.4.3.1 ⬜ Tool-calling support, and the code that refuses a tools-required route to a model without it
+  - 16.0.4.3.2 ⬜ Reasoning style, and the classifier's token cap sized from it rather than a hardcoded number for one model's behaviour
+- 16.0.4.4 ⬜ Prove with a real request per provider, reading the trace rather than the log line
+
+---
+
+#### 16.0.1 — §15 Phase 0 · ~1.5d · *eight corrections that are wrong today*
+
+Already itemised in §15; the sub-tasks are those items and are not restated here.
+
+- 16.0.1.1 ⬜ 15.0.1 one feedback window · 15.0.2 answered-vs-attempted · 15.0.3 provider cache key · 15.0.4 stop reporting a model that never answered
+- 16.0.1.2 ⬜ 15.0.5 three screens stating a deleted rule · 15.0.6 the `model_profile` render · 15.0.7 the DM policy screen · 15.0.8 one set of refusal words
+
+---
+
+#### 16.0.2 — §15 Phase 1 · ~2d · *2 of 7 already done*
+
+- ~~16.0.2.1~~ ✅ 15.1.1 `website_360` reachable — **done 2026-08-21**
+- ~~16.0.2.2~~ ✅ 15.1.2 CI assertion one — **done 2026-08-21**, `npm run check:tools`
+- 16.0.2.3 ⬜ 15.1.3 the ledger migration, **and the `confidence` drop it owns**
+- 16.0.2.4 ⬜ 15.1.4 populate the ledger at both insert sites
+- 16.0.2.5 ⬜ 15.1.5 the two screens reporting wrong numbers
+- 16.0.2.6 ⬜ 15.1.6 `access_refusals`, written at all three refusal returns
+- 16.0.2.7 ⬜ 15.1.7 stamp eval runs so their cost reaches the cap without polluting adoption
+
+---
+
+#### 16.0.5 — §15 Phase 2, and channel ≠ agent · ~2d
+
+- 16.0.5.1 ⬜ 15.2.1 channel resolved from the table by key and kind, kind supplied by the entry point
+- 16.0.5.2 ⬜ 15.2.2 the three seeded `channels.config` keys get readers
+- 16.0.5.3 ⬜ 15.2.3 formatting becomes channel-owned, renderer first
+- 16.0.5.4 ⬜ **A channel is not an agent.** `channels` and `assistants` stop being read as one object, or 16.0.2's per-agent ledger records the door rather than the agent
+
+---
+
 ### Phase 0 — §15's live defects, wiring, and the idle capability (~7 days)
 
 > **Three items added 2026-08-21 from `docs/INDEPENDENT_REVIEW.md`.** All
