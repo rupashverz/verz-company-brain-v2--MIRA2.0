@@ -10,6 +10,14 @@
     "skipLibCheck": true,
     "strict": true,
     "noEmit": true,
+    // Raw Node loads several lib/brain files DIRECTLY from evals/ — see the
+    // eval-suite note in CLAUDE.md. Node's ESM resolver requires the extension
+    // where the bundler does not, so a local import inside one of those files
+    // has to carry `.ts` or `npm run eval:money` dies with ERR_MODULE_NOT_FOUND
+    // while typecheck, lint and build all pass. That is exactly what happened
+    // on 2026-08-21: client360.ts gained one aliased import and the eval broke
+    // silently for two commits. `scripts/check-eval-imports.mjs` now guards it.
+    "allowImportingTsExtensions": true,
     "esModuleInterop": true,
     "module": "esnext",
     "moduleResolution": "bundler",

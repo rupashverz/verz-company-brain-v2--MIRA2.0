@@ -1,5 +1,5 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { hoursTracking, hoursCaveat } from "@/lib/brain/hours-tracking";
+import { hoursTracking, hoursCaveat } from "./hours-tracking.ts";
 
 /**
  * The "client 360" read — everything hanging off one client in one call.

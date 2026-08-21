@@ -1,5 +1,5 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { hoursTracking, hoursCaveat } from "@/lib/brain/hours-tracking";
+import { hoursTracking, hoursCaveat } from "./hours-tracking.ts";
 
 /**
  * Everything Verz knows about ONE website.

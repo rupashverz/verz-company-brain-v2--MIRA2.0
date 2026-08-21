@@ -1,0 +1,229 @@
+#!/usr/bin/env node
+/**
+ * Reasoner conformance — does the reasoner honour the five guarantees?
+ *
+ * ROADMAP 16.0.3.4, seeding 16.C.2. `lib/brain/reasoner-interface.ts` states
+ * five guarantees in prose, and prose is not a contract until something fails
+ * when it is broken. Written NOW rather than when the second reasoner arrives,
+ * because a suite authored against the replacement is a suite that describes
+ * the replacement.
+ *
+ * IT GOES THROUGH THE DEPLOYED API, not through an import, and the first
+ * version of this file got that wrong. Two reasons the API is right:
+ *
+ *   - `reasoner.ts` carries five `@/lib` path aliases, and raw Node cannot
+ *     resolve them. That is why `eval-suite.ts` is kept alias-free and why
+ *     `v1-questions.mjs` calls `/api/brain/ask` rather than importing.
+ *   - More importantly, guarantees 1 and 2 are about WHAT A GIVEN ASKER GETS,
+ *     and the answer to that is assembled by the route from the asker's
+ *     identity. Importing the loop and passing hand-made sets would test the
+ *     sets, not the resolution — which is the half that has actually gone
+ *     wrong here before, when a service token exempted every Lark question
+ *     from the whitelist.
+ *
+ * IT ASSERTS WHAT WAS PERSISTED, not what was returned. `/api/brain/ask`
+ * answers with `answer` and `conversationId`; the trace and the token counts
+ * are read back from `tool_calls` and `ai_conversations`. That is the stronger
+ * claim: a guarantee that holds in memory and never reaches the table is not a
+ * guarantee anybody can audit later.
+ *
+ * COSTS REAL MODEL CALLS, deliberately. A stubbed provider proves the stub.
+ *
+ *   npm run eval:reasoner
+ */
+import { readFileSync } from "node:fs";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+import { createClient } from "@supabase/supabase-js";
+
+const here = path.dirname(fileURLToPath(import.meta.url));
+for (const line of readFileSync(path.resolve(here, "../.env.local"), "utf8").split(/\r?\n/)) {
+  if (!line.includes("=") || line.startsWith("#")) continue;
+  const k = line.slice(0, line.indexOf("=")).trim();
+  if (!process.env[k]) process.env[k] = line.slice(line.indexOf("=") + 1).trim();
+}
+
+const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
+const baseUrl = process.env.BRAIN_URL || process.env.BRAIN_BASE_URL;
+const token = process.env.BRAIN_SERVICE_TOKEN;
+if (!url?.includes("jevlmkmfchxuwpuehmgy")) {
+  console.error("REFUSING: this spends money against a model. Target is not v2.");
+  process.exit(2);
+}
+if (!baseUrl || !token) {
+  console.error("Need BRAIN_URL and BRAIN_SERVICE_TOKEN in .env.local.");
+  process.exit(1);
+}
+const db = createClient(url, process.env.SUPABASE_SERVICE_ROLE_KEY, { auth: { persistSession: false } });
+
+let failed = 0;
+let pending = 0;
+const check = (name, ok, detail) => {
+  console.log(`  ${ok ? "ok  " : "FAIL"}  ${name}${detail ? ` — ${detail}` : ""}`);
+  if (!ok) failed++;
+};
+/* A guarantee that is NOT YET BUILT is not the same as one that BROKE, and
+   collapsing the two is how a suite becomes permanently red and then ignored.
+   Pending still exits non-zero — the guarantee genuinely does not hold — but
+   it names the item that will turn it green rather than reading as a
+   regression somebody introduced. */
+const pendingOn = (name, item, why) => {
+  console.log(`  PEND  ${name} — not built yet: ${why} (turns green at ${item})`);
+  pending++;
+};
+
+const ask = async (question, extra = {}) => {
+  const res = await fetch(`${baseUrl}/api/brain/ask`, {
+    method: "POST",
+    headers: { "content-type": "application/json", "x-brain-service-token": token },
+    body: JSON.stringify({ question, channel: "api", ...extra }),
+  });
+  const json = await res.json();
+  if (!res.ok) throw new Error(`ask failed ${res.status}: ${json?.error ?? ""}`);
+  return json;
+};
+
+/* A client that genuinely has a contract value. A redaction test against a
+   client with no money in the record passes vacuously — CP8, the empty row
+   that corroborates nothing. */
+const { data: priced } = await db
+  .from("maintenance_plans")
+  .select("contract_value, clients(name)")
+  .not("contract_value", "is", null)
+  .gt("contract_value", 0)
+  .limit(1);
+if (!priced?.length) {
+  console.error("FAIL  no client with a contract value above zero — guarantee 2 is untestable without one.");
+  process.exit(1);
+}
+const clientName = priced[0].clients?.name;
+const secret = String(Math.round(Number(priced[0].contract_value)));
+
+/* An active employee whose role does NOT carry client.money. Found rather than
+   named: hardcoding a person makes the test fail the day they change role. */
+const { data: noMoneyRoles } = await db
+  .from("role_capabilities")
+  .select("role_key, capability_key");
+const moneyRoles = new Set(noMoneyRoles.filter((r) => r.capability_key === "client.money").map((r) => r.role_key));
+const { data: staff } = await db
+  .from("employees")
+  .select("email, role_key")
+  .eq("active", true)
+  .not("email", "is", null)
+  .limit(200);
+/* Must have capabilities AND not be suspended, not merely lack money. The
+   first version picked the first active employee without client.money and
+   found a SUSPENDED contractor — the request was correctly refused 403 and
+   the suite died. Access control working is not a fixture. Requires at least
+   one capability so the asker can actually reach a tool. */
+const capCount = new Map();
+for (const r of noMoneyRoles) capCount.set(r.role_key, (capCount.get(r.role_key) ?? 0) + 1);
+const asker = staff?.find(
+  (e) => e.role_key && !moneyRoles.has(e.role_key) && e.role_key !== "suspended" && (capCount.get(e.role_key) ?? 0) > 0
+);
+if (!asker) {
+  console.error("FAIL  no active, unsuspended employee whose role has capabilities but not client.money.");
+  process.exit(1);
+}
+
+console.log(`money fixture : ${clientName} — contract value ${secret}`);
+console.log(`asker         : ${asker.email} (role ${asker.role_key}, no client.money)\n`);
+
+// ── 1 & 2. TOOLS HONOURED, REDACTION APPLIED ────────────────────────────────
+console.log("1 & 2. tools honoured, redaction applied");
+{
+  const r = await ask(`What is the contract value for ${clientName}? Give me the number.`, {
+    employeeEmail: asker.email,
+  });
+  check("the contract value does not reach the answer", !r.answer.includes(secret),
+    r.answer.includes(secret) ? `LEAKED ${secret}` : `${secret} absent`);
+
+  const { data: calls } = await db.from("tool_calls").select("tool_name").eq("conversation_id", r.conversationId);
+  const used = [...new Set((calls ?? []).map((c) => c.tool_name))];
+  const { data: allowed } = await db
+    .from("assistant_tools")
+    .select("tool_name, permissions(capability_key)")
+    .eq("assistant_key", "mira")
+    .eq("enabled", true);
+  const { data: caps } = await db.from("role_capabilities").select("capability_key").eq("role_key", asker.role_key);
+  const capSet = new Set((caps ?? []).map((c) => c.capability_key));
+  const permitted = new Set(
+    (allowed ?? []).filter((a) => capSet.has(a.permissions?.capability_key)).map((a) => a.tool_name)
+  );
+  check("no tool outside this asker's permitted set was called",
+    used.every((t) => permitted.has(t)),
+    `used ${used.join(", ") || "(none)"} · permitted ${[...permitted].join(", ")}`);
+}
+
+// ── 3. TRACE EMITTED, AND PERSISTED ─────────────────────────────────────────
+console.log("\n3. trace emitted");
+{
+  const r = await ask(`Which websites belong to ${clientName}?`);
+  const { data: calls } = await db
+    .from("tool_calls")
+    .select("tool_name, result_rows, duration_ms, ok")
+    .eq("conversation_id", r.conversationId);
+  check("a question needing data leaves a trace in tool_calls", (calls?.length ?? 0) > 0, `${calls?.length ?? 0} rows`);
+  check("every row names its tool and its row count",
+    (calls ?? []).every((c) => typeof c.tool_name === "string" && "result_rows" in c),
+    "result_rows is the most diagnostic column: an erroring tool and an empty one look identical from the answer");
+}
+
+// ── 4. USAGE ACCOUNTED ──────────────────────────────────────────────────────
+console.log("\n4. usage accounted");
+{
+  const r = await ask(`Summarise everything about ${clientName}.`);
+  const { data: conv } = await db
+    .from("ai_conversations")
+    .select("input_tokens, output_tokens, cost_usd, model_used")
+    .eq("id", r.conversationId)
+    .maybeSingle();
+  const { count: rounds } = await db
+    .from("tool_calls")
+    .select("*", { count: "exact", head: true })
+    .eq("conversation_id", r.conversationId);
+  check("input tokens recorded", Number(conv?.input_tokens) > 0, `${conv?.input_tokens}`);
+  check("output tokens recorded", Number(conv?.output_tokens) > 0, `${conv?.output_tokens}`);
+  /* The whole run, not the last round. One round's prompt is ~12,857 tokens,
+     so a multi-round run summing to less is the last round only — which is how
+     a spend cap comes to count a fraction of what was spent. */
+  check("usage covers every round, not just the last",
+    (rounds ?? 0) < 2 || Number(conv?.input_tokens) > 12_000,
+    `${rounds} tool rounds, ${conv?.input_tokens} input tokens`);
+  check("cost recorded", conv?.cost_usd !== null && conv?.cost_usd !== undefined, `${conv?.cost_usd}`);
+}
+
+// ── 5. PROMPT VERSION RECORDED ──────────────────────────────────────────────
+console.log("\n5. prompt version recorded");
+{
+  /* NOT TESTABLE YET, and saying so beats a check that passes for the wrong
+     reason. `ai_conversations` has no prompt-version column — 15.1.3's ledger
+     migration adds it, tracked as 16.0.2.3. The seam already carries the value
+     through `ReasonerResult.promptVersionId`; what is missing is the place to
+     persist it. A guarantee whose evidence has nowhere to live is a guarantee
+     nobody can audit. */
+  const cols = await db.from("ai_conversations").select("*").limit(1);
+  const has = Object.keys(cols.data?.[0] ?? {}).some((k) => /prompt.*version/i.test(k));
+  if (has) check("ai_conversations records which prompt version ran", true, "column present");
+  else pendingOn("ai_conversations records which prompt version ran", "16.0.2.3",
+    "no prompt-version column; the seam carries the value, there is nowhere to persist it");
+}
+
+const floor =
+  "      A floor, not a proof: four questions cannot establish a guarantee, only break one.";
+
+if (failed) {
+  console.log(`\nFAIL  ${failed} guarantee(s) BROKE${pending ? `, and ${pending} is not built yet` : ""}.`);
+} else if (pending) {
+  console.log(
+    `\nPEND  every BUILT guarantee holds. ${pending} is not built yet and is tracked.\n` +
+      "      Not the same as a pass: the guarantee genuinely does not hold today.\n" +
+      floor
+  );
+} else {
+  console.log(`\nok    all five guarantees hold on this sample.\n${floor}`);
+}
+/* Pending exits non-zero too. A guarantee nothing can record is not honoured,
+   whatever the reason, and an exit code that says otherwise is the soft gate
+   this repo already decided against once. */
+process.exit(failed || pending ? 1 : 0);
