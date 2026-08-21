@@ -92,7 +92,7 @@ for the record, struck through.
 | R39 | **Stand up the VPS, then switch the forms that need a real browser.** Direct POST proves the handler and the mail send and runs today on GitHub Actions; it cannot see front-end failure — a form widget that stopped rendering, a submit button wired to a script that throws — because it never executes the page's JavaScript. The browser method is **built and tested and inert**: `npm i playwright && npx playwright install chromium` on a machine that can run Chromium, then set individual forms to *Real browser* in the console. No code change. Until then those forms report *"not attempted — needs Playwright"*, never a silent pass | a server | §2.12.26 |
 | R40 | **Prove the test email ARRIVED, not just that the site sent it.** A pass today means the site handed the message to its mail layer — between that and somebody reading it sit an SMTP relay, SPF/DKIM alignment, a spam folder and possibly an abandoned mailbox. Closing it means routing test messages to a monitoring mailbox the Brain reads over IMAP and matching the run reference each submission already carries. Naming the recipient on every pass narrows it in practice, which is why this is worth doing and not urgent | a mailbox, and IMAP access to it | §2.12.26 |
 | R41 | **Forms that only exist after a click (JavaScript-built popups).** A popup whose markup is already in the page HTML and merely hidden by CSS is checked correctly today — the direct method reads raw HTML and never applies CSS, so hidden and visible are indistinguishable to it, which covers Popup Maker, most Elementor popups and most theme modals. A popup whose form is **built or fetched by JavaScript when the trigger is clicked** has no `<form>` in the HTML at all and reports *"no form element found to submit"*: honest, but a gap. Closing it needs the browser method to click the trigger, wait, then locate the form — and the visibility gate in `browser-check.mjs` must stop skipping fields that are invisible only because the popup is shut, or the browser path will be **worse** than the direct one on the CSS-hidden case it already handles. Blocked behind R39; writing it before a VPS exists means shipping untested code | the VPS from R39 first | §2.12.26 |
-| R35 | **Give me the site list, and the forms per site.** The watchlist is empty, so the nightly check currently does nothing — which is not the same as everything being healthy, and the run says so rather than reporting success. Add them at Platform → Site health, or send the list and I will load it | a list | §2.12.16 |
+| R35 | ~~**Give me the site list**~~ — **SUPERSEDED BY 16.0.6, 2026-08-21.** Asking again for a hand-made list of 3,583 domains was never going to produce one. The watchlist is now *derived* from live service lines and you remove entries instead. The **forms** half still stands, because only you know which forms matter. Original: The watchlist is empty, so the nightly check currently does nothing — which is not the same as everything being healthy, and the run says so rather than reporting success. Add them at Platform → Site health, or send the list and I will load it | a list | §2.12.16 |
 | ~~R20~~ | ~~Turn on two-factor for yourself~~ — **DONE 2026-08-18.** Enrolled, and the session invalidation that followed confirmed it took. Export now needs a code from the last 15 minutes, which is the first real control on it rather than more detection. **R21 is now live rather than hypothetical**: losing that authenticator means removing the factor from the Supabase dashboard, so that route should be written down somewhere outside this console. Original note: **Turn on two-factor for yourself**, at Platform → Security. One click and an authenticator app. Sign-in today is a magic link, which is possession of an inbox and nothing more, so anyone who can read that mailbox is an administrator of a system holding thousands of client contacts and every contract value on file. **Enforcement follows enrolment**, so nobody else is affected until they enrol too | `/admin/security` | §2.12.1 — and it is the prerequisite for real step-up auth before export |
 | R21 | **Two-factor: the switch now EXISTS (0066), and the recommendation is not to use it yet.** Rupash asked how mandatory would be turned on and off, which it could not be — enforcement followed enrolment and nothing else. `BRAIN_MFA_REQUIRED` is now a setting (`off` / `admins`) on Platform → Settings, audited like every other change, enforced in `requireAdmin()` rather than middleware, and impossible to switch on from an account with no factor of its own. **What is still open is the decision, and the advice is: leave it off while there is one administrator** — it protects nothing today (he is already enrolled) and adds a way to be locked out. Turn it on the day a second person holds `admin`. **The real gap is recovery**: save the TOTP secret in a password manager, or enrol the same secret on a second device, so the Supabase dashboard is a backstop rather than the only door | a decision, plus two minutes | §2.12.1 |
 | ~~R22~~ | ~~Set `LARK_ALERT_OPEN_ID`~~ — **CLOSED IN CODE 2026-08-18, no longer yours.** The id was already on your employee record, put there by the Lark sync, and the console had been showing it on the People screen all along; asking for it as an env var was a task this code invented rather than one the problem required. The export alert now falls back to the sole super admin's Lark id, and stays silent with a log line when there are two, because picking the first row would send security alerts to whoever sorts first. Original note: **Set `LARK_ALERT_OPEN_ID`** to your Lark open_id if you want the export alert to actually arrive. Without it, bulk exports are still rate limited (six an hour) and still audited — they are just not announced. Your open_id is already on your employee record | Vercel env | §2.12.1 — detection rather than a block |
@@ -3119,6 +3119,7 @@ the item that introduces them.
 | Eval harness | 23-case search suite | **16.A.1** golden corpus · **16.C.2** conformance suite | A, C |
 | Async queue | absent | **16.D.5** Postgres table plus an always-on worker | D |
 | Sync / ingestion | **built** — scripts on Actions, 19 integrity checks | no item. n8n retired, §3.4 | — |
+| **Verification** — *added 2026-08-21* | **built and idle** — 4 of 3,583 | **16.0.6** derives the watchlist. The ADR listed twenty layers and none of them was the one that makes rank 1 of the truth hierarchy reachable | 0 |
 | App hosting | **built** — Vercel | the exit opens at 16.D.5, which moves long work off it | D |
 | Task orchestrator | absent | **Phase G** — trigger: a department has a genuinely multi-step workflow | G |
 | Auth | **built** — Supabase Auth | no replacement planned; see "Not built" | — |
@@ -3133,27 +3134,35 @@ phase because a number with no basis is a guess wearing a suit. What is *not*
 in these figures: your review time, waiting on Lark scope approvals, and
 anything in Phase G.
 
+**Revised 2026-08-21** by `docs/INDEPENDENT_REVIEW.md`: five items added, nine
+Phase E items gated, two deferred to Phase G, one merged.
+
 | Phase | Items | Days | Cumulative | What the estimate rests on |
 |---|---|---|---|---|
-| 0 | 5 | ~4 | 4 | Already scoped in §15. Every defect is enumerated and located |
-| A — speed | 8 | 10–12 | ~16 | 16.A.3 is the big one at ~3d: loop, interface and streaming in one change so the corpus only has to certify once |
-| B — security | 8 | 11–13 | ~28 | Four new tables — policy, provenance, citation, simulation — each shipping with its reader, per §13's discipline |
-| C — safety net | 3 | 4–6 | ~33 | Shadow runner ~2d; the other two ride on 16.A.1's corpus |
-| D — the seams | 5 | 9–11 | ~43 | 16.D.5 carries VPS provisioning and moving the Laravel sync onto it, ~3d of the total |
-| E — learning | 12 | 19–22 | ~64 | The largest phase. 16.E.6 (30,107 tickets into knowledge) and 16.E.9 (teaching interface) are ~3d each |
-| F — departments | 5 | 9–11 | ~74 | 16.F.5, the second department, is ~4d and is the proof that everything before it worked |
-| G | on trigger | — | — | Not scheduled. Each row has a named trigger |
+| 0 | **8** | **~7** | 7 | §15's defects, plus the three review items. 16.0.6 alone takes site verification from 4 domains to ~2,900 |
+| A — speed | **10** | **14–16** | ~22 | 16.A.3 is ~3d: loop, interface and streaming in one change so the corpus certifies once. Plus coverage (16.A.9) and the renewal queue (16.A.10) |
+| B — security | **6** | **8–10** | ~31 | Was 8 items. 16.B.6 gated, 16.B.7 merged into 16.B.5. The guard, the PII scan, truth hierarchy, provenance, policy and risk tiers remain |
+| C — safety net | 3 | 4–6 | ~36 | Shadow runner ~2d; the other two ride on 16.A.1's corpus |
+| D — the seams | **4** | **7–9** | ~44 | Was 5. 16.D.2 gated. 16.D.5 still carries VPS provisioning, ~3d of the total |
+| E — learning | **3** | **~5** | ~49 | Was 12. Signal capture, ticket synthesis and audience scoping only. The other nine wait on signal that does not exist yet |
+| F — departments | 5 | 9–11 | ~59 | 16.F.5, the second department, is ~4d and is the proof that everything before it worked |
+| G | on trigger | — | — | Not scheduled. Now carries the eleven gated items too |
 
-**Phases 0 through F: 70 to 79 working days.**
+**Phases 0 through F: 54 to 64 working days**, midpoint 59 — down from 70–79.
+
+**The plan got shorter and more valuable at the same time**, which is only
+possible because the removals are work that cannot pay off yet and the
+additions are work whose inputs already exist. Nothing was cut for being
+difficult.
 
 **Three earlier stopping points, each leaving the system coherent** rather than
 half-migrated. This is the more useful way to read the number above:
 
 | Stop after | Days | What you have |
 |---|---|---|
-| **Phase 0** | ~4 | The live defects fixed and the Reasoner seam in place. Nothing user-visible changes |
-| **Phase 0 + A** | ~16 | Answers stream, and land in seconds rather than the measured 36.1s average |
-| **Phase 0 + A + B** | ~28 | The above, plus the injection hole closed and truth and policy actually enforced |
+| **Phase 0** | ~7 | The live defects fixed, the Reasoner seam in place — **and site verification covering the estate instead of 4 domains, with 15% of the ticket table correctly classified as machine noise.** No longer an invisible phase |
+| **Phase 0 + A** | ~22 | Answers stream and land in seconds rather than the measured 36.1s. Every total carries its denominator, and renewals have a queue with outcomes rather than a digest nobody closes |
+| **Phase 0 + A + B** | ~31 | The above, plus the injection hole closed and truth and policy actually enforced |
 
 Phase B is the one worth not skipping. It is the only layer in the entire ADR
 that is both **absent and untested**: MIRA reads ticket text written by people
@@ -3176,6 +3185,11 @@ duplicated here.
 | **Which department is second** | 16.F.5 | before Phase F | decision only |
 | **Whether any client contract forbids external processing** | Phase G local models | any time | decision only |
 
+**One thing left this list on 2026-08-21.** The site watchlist used to need a
+hand-made list of 3,583 domains from you (R35). 16.0.6 derives it instead, so
+it is now build work rather than a dependency — **the single most valuable item
+in the programme no longer waits on anyone.**
+
 **Running cost at the design point** (~2,500 questions/day): the ADR puts model
 spend at $400–1,500/month. Infrastructure on top is ~$35–45/month — droplet,
 Vercel Pro, Supabase. Today the whole system has cost **$5.54 in total**, so
@@ -3184,7 +3198,15 @@ this is a projection at 37x current volume, not a bill.
 **One thing you do NOT need**, contrary to how the stack reads: a Kubernetes
 cluster, a Python rewrite, or a second database. See "Not built, and why".
 
-### Phase 0 — §15's live defects and wiring (absorbed, ~4 days)
+### Phase 0 — §15's live defects, wiring, and the idle capability (~7 days)
+
+> **Three items added 2026-08-21 from `docs/INDEPENDENT_REVIEW.md`.** All
+> three are cheap, none of them needs anything from Rupash, and 16.0.6 is the
+> highest value-per-day item in the whole programme.
+
+- 16.0.6 ⬜ **Derive the site watchlist instead of waiting for it.** `check-live-vs-records.mjs` reads reachability and TLS expiry against our records, runs nightly, and `site_checks` holds **4 rows against 3,583 websites** — 6 of 2,920 dated service lines have any check at all. **The capability was never the blocker; the list was.** Seed it from every domain with a non-deleted service line carrying a future expiry (~2,900), ordered by contract value where known, and let Rupash *remove* entries rather than compose them. Stage the rollout — 2,900 handshakes a night is a different job from 4, and the concurrency limit already exists in the script. **Supersedes R35.** For expiry dates the primary system of record is the registrar and the certificate; today we read the synced copy on 99.8% of the estate while a rank-1 check sits idle
+- 16.0.7 ⬜ **Classify machine tickets before Phase E ingests them.** 4,493 uptime-monitor alerts for a single domain are filed as ordinary client tickets under one client — **14.9% of all 30,216 tickets**. `INFRA_DOMAINS` excludes the monitoring vendor as *requester*; these resolved on the **subject line**, which carries the client's domain. Mark them `machine` rather than delete, exclude that class from ticket analytics and from 16.E.6's corpus, and the alerts become an uptime series instead of noise. **Before 16.E.6, not after** — re-synthesising a corpus is expensive, filtering one is not
+- 16.0.8 ⬜ **Diagnose the 70% zero-hours gap.** Investigation, not code. **2,243 of 3,220 plans with contracted hours have never recorded an hour used**, and only 2,063 reconcile — so "no plan is overburned" does not mean work stays inside contract, it means consumption is largely untracked, and a reported balance is the full allowance read off a column nothing has decremented. Determine whether Laravel records it at all or the sync drops it. **If the data genuinely does not exist that is a finding for the business, not a bug** — and the answer must say so rather than quoting a full allowance
 
 Not new work — §15's 25 steps, tracked here so there is one plan. Ship these
 alongside Phase A; most touch nothing Phase A touches.
@@ -3206,6 +3228,8 @@ alongside Phase A; most touch nothing Phase A touches.
 - 16.A.5 ⬜ Answer cache keyed on normalised question **plus the asker's capability set**, so a redacted answer can never be served to someone with different rights. 3.3× repeat rate measured
 - 16.A.6 ⬜ Fast-path router, extending the pattern that already answers the introduction in 1,069ms without a model call
 - 16.A.7 ⬜ Pre-emptive first lookup — fire `search_clients` in parallel with classification when the question names a client, removing one full round (~13s) from the majority
+- 16.A.9 ⬜ **Coverage travels with every aggregate.** No total is reported without the denominator it was computed over. The 30-day renewal figure is **17,264 across 51 of 176 lines** — 125 carry no price, and nothing in the data layer signals that. Prices exist on 700 of 2,920 service lines (24%), contract values on 261 of 4,544 plans (6%). **This is the fifth appearance of one defect** — unrated feedback folded into neutral, an empty row corroborating a merge (CP8), an erroring tool looking like an empty one, a blinded detector reading as a clean run — and it is now in the money path. Belongs in `client_360` and `summariseToolResult`, **not the prompt**: a prompt instruction is not an enforcement
+- 16.A.10 ⬜ **A renewal queue with state, not a digest.** The morning digest says what expires; nothing records whether anyone acted. **70 lines lapsed in the last 90 days with no renewal note, and 143 renew_notes say "no reply"** — a churn signal already collected, in plain text, that nothing reads. A renewal is a small workflow (noticed → contacted → replied → renewed or lost), and **the outcome column is what makes 16.E.10 possible later**; without it there is no ground truth to learn from
 - 16.A.8 ⬜ Restructure the prompt so the stable part is one cacheable prefix. 12,857 tokens at 48% cached is paid in time-to-first-token on every call
 - **Target:** first token 2–3s · repeats sub-second · novel questions complete in 10–15s
 
@@ -3214,9 +3238,9 @@ alongside Phase A; most touch nothing Phase A touches.
 - 16.B.1 ⬜ Injection guard at the gateway, **before the cache**, so a poisoned question can never be cached. MIRA reads ticket subjects and Lark notes — untrusted text — then hands them to a model holding tools over client contracts
 - 16.B.2 ⬜ PII scan on knowledge ingestion
 - 16.B.4 ⬜ **Truth hierarchy, declared once.** Primary system of record → our synced database → approved document → agent-generated knowledge → learned experience → model inference. Lark saying 21 credits against Laravel's 23 then has a defined answer instead of the model picking whichever it saw last; two sources of equal rank disagreeing is a genuine conflict and goes to a human
-- 16.B.5 ⬜ Provenance and confidence carried into answers: value, source, retrieved-at, authority. Partly present as `synced_at` / `verified_at`, but never surfaced. It is what separates "expires 30 Sep, from the Lark Base, synced 40 minutes ago" from an inference
-- 16.B.6 ⬜ **Simulation before action.** Any ACT-tier operation must answer *"what would happen if"* before it can answer *"do it"* — records affected, value, which need approval, which look risky. Must exist **before** any tool can write
-- 16.B.7 ⬜ **Citations on factual claims.** Every factual claim names the record behind it. `tool_calls` already records `result_rows` per call, so the data exists. A wrong answer with citations is debuggable in minutes; without them it is a mystery
+- 16.B.5 ⬜ **Provenance, citations and coverage — one feature, merged 2026-08-21.** Value, source, retrieved-at, authority, **the record behind the claim, and the denominator it was computed over**. 16.B.7 described the same idea at a different depth; two items meant two schemas and two surfaces for one thing. Original wording: Partly present as `synced_at` / `verified_at`, but never surfaced. It is what separates "expires 30 Sep, from the Lark Base, synced 40 minutes ago" from an inference
+- 16.B.6 ⏸ **DEFERRED TO PHASE G 2026-08-21 — trigger: the first ACT-tier operation is specified.** The system takes no actions; it is read-only by design and CLAUDE.md records that as deliberate. Building a simulator with nothing to simulate is exactly what this section's own discipline forbids — *a capability ships in the same commit as the code that refuses a request because of it*. Original: Any ACT-tier operation must answer *"what would happen if"* before it can answer *"do it"* — records affected, value, which need approval, which look risky. Must exist **before** any tool can write
+- ~~16.B.7~~ ➡️ **MERGED INTO 16.B.5 2026-08-21** — provenance and citations are one feature described twice. Original: Every factual claim names the record behind it. `tool_calls` already records `result_rows` per call, so the data exists. A wrong answer with citations is debuggable in minutes; without them it is a mystery
 - 16.B.8 ⬜ **Policy as enforceable data, not prose.** No `policies` table exists, so 16.B.3 has nowhere to store its rules and 16.E.8 has no policy to outrank learning with. Rules live in three prose homes today — CLAUDE.md, PERMISSIONS.md, SYSTEM_PROMPT — and an “AI constitution” document would be a fourth. The version that works is a table the gateway reads and refuses against, shipped with its reader in the same commit
 - 16.B.3 ⬜ Action risk tiers made architectural, not conventional. READ → RECOMMEND → ACT → HIGH-RISK, approval required from ACT upward. `docs/PERMISSIONS.md` states this; nothing enforces it. Must land **before** any tool can write
 
@@ -3229,23 +3253,38 @@ alongside Phase A; most touch nothing Phase A touches.
 ### Phase D — the seams
 
 - 16.D.1 ⬜ LiteLLM behind the model layer: routing, failover, response cache, per-department budgets, virtual keys. Makes the model a config line and keeps a local endpoint one provider away
-- 16.D.2 ⬜ **Expose the Brain API's nine tools as an MCP server.** Any orchestrator — Dify, LangGraph, an IDE — then consumes them under the same redaction with no per-consumer integration. Replaces the bespoke token/OpenAPI design with a standard
+- 16.D.2 ⏸ **DEFERRED TO PHASE G 2026-08-21 — trigger: Phase G's Dify trigger fires, or a second consumer appears.** A protocol surface whose consumers — Dify, LangGraph, an IDE — are themselves all deferred. Same violation as 16.B.6 in better clothes, and the tools do not get harder to expose later. Original: Any orchestrator — Dify, LangGraph, an IDE — then consumes them under the same redaction with no per-consumer integration. Replaces the bespoke token/OpenAPI design with a standard
 - 16.D.3 ⬜ Langfuse as viewer, with `tool_calls` remaining system of record. Traces, prompt versions, datasets, cost
 - 16.D.4 ⬜ Per-channel identity table, keyed by employee, channel kind and external id. **The trigger already fired** — open_ids are per-app and MIRA 2.0 proved it
 - 16.D.5 ⬜ Async queue plus an always-on worker. Removes Vercel's 120s ceiling for long work, and is the only way the Laravel sync can run unattended, because that MySQL host whitelists source IPs
 
-### Phase E — learning
+### Phase E — learning (**three items now, nine gated 2026-08-21**)
+
+> **Learning needs signal, and there is almost none yet.** 472 questions total,
+> **0 ever rated**, ~67 a day. Clustering at that volume produces clusters of
+> one. The designs below are sound and are kept verbatim; nine of them are now
+> **trigger-gated** rather than scheduled.
+>
+> **Ships now:** 16.E.1 (signal capture — cheap, and nothing else can start
+> without it), 16.E.6 (ticket synthesis, *after 16.0.7*), and 16.E.7.
+> **16.E.7 stays with 16.E.6 deliberately** — it says audience scoping happens
+> *before the next ingest*, and 16.E.6 IS that ingest, so gating one while
+> shipping the other recreates the exact ordering error E.7 exists to prevent.
+>
+> **Trigger for the other nine:** 16.E.1's captured signal yields **50+
+> distinct clusters**, or **1,000 questions** accumulate. Both are honest
+> measures of readiness rather than a date.
 
 - 16.E.1 ⬜ **Signal capture starts immediately — do not wait for the rest of this phase.** Re-ask within N minutes, dead-end search, refusal, abandonment, manual override. One table and a few writes. 0 of 472 conversations have ever been rated, so explicit feedback cannot be the mechanism; 14 re-asks and 8 dead ends already sit in the data unused
-- 16.E.2 ⬜ `learning_candidates` — signal, cluster, proposed change, surface, eval result, decision, decider. Learning that cannot be audited cannot be trusted with this data
-- 16.E.3 ⬜ Clustering and candidate generation over captured signal — cheap model, offline, never in the request path
-- 16.E.4 ⬜ **Five stores, kept apart:** fact (authoritative, sourced) · **belief (agent inference)** · policy (binding) · experience (learned) · memory (contextual). A belief must never be stored or retrieved as a fact — that is the difference between being wrong occasionally and compounding inferences into a private version of reality
-- 16.E.8 ⬜ **Policy outranks learned strategy — an invariant, not a preference.** A learning system that can rewrite its own constraints has none. This is the rule that makes the rest of Phase E safe to build
-- 16.E.9 ⬜ **Human teaching interface.** When an answer is wrong, the human says what should have happened and picks where it belongs: memory · department knowledge · company policy · new skill · test case. Given 0 of 472 conversations were ever rated, an interface that *fixes the thing* will be used where a thumbs-down is not
-- 16.E.11 ⬜ **Uncertainty escalation.** `escalation_routes` has 7 rows naming who handles what; `ai_conversations.confidence` is 0 of 472 populated. Both halves exist, nothing connects them. **Define what confidence means before re-adding the column** (15.1.3 drops it, correctly) — an undefined number invites false precision. Keep the existing separation: risk routes to Elly, mere uncertainty routes to the agents
-- 16.E.12 ⬜ **Agent versioning as the rollback unit.** `assistant_prompt_versions` versions the prompt, but a learned change may touch tools, routing or thresholds too. Without whole-config versioning a bad promotion cannot be cleanly reverted
-- 16.E.10 ⬜ Outcome learning — did the client actually renew, did the proposal convert. The only signal that measures whether an answer was **useful** rather than merely plausible
-- 16.E.5 ⬜ Fast and slow loops. Fast is per-task and immediate; slow runs over hundreds of executions. The split is what stops one odd interaction changing behaviour
+- 16.E.2 ⏸ *gated* `learning_candidates` — signal, cluster, proposed change, surface, eval result, decision, decider. Learning that cannot be audited cannot be trusted with this data
+- 16.E.3 ⏸ *gated* Clustering and candidate generation over captured signal — cheap model, offline, never in the request path
+- 16.E.4 ⏸ *gated* **Five stores, kept apart:** fact (authoritative, sourced) · **belief (agent inference)** · policy (binding) · experience (learned) · memory (contextual). A belief must never be stored or retrieved as a fact — that is the difference between being wrong occasionally and compounding inferences into a private version of reality
+- 16.E.8 ⏸ *gated* **Policy outranks learned strategy — an invariant, not a preference.** A learning system that can rewrite its own constraints has none. This is the rule that makes the rest of Phase E safe to build
+- 16.E.9 ⏸ *gated* **Human teaching interface.** When an answer is wrong, the human says what should have happened and picks where it belongs: memory · department knowledge · company policy · new skill · test case. Given 0 of 472 conversations were ever rated, an interface that *fixes the thing* will be used where a thumbs-down is not
+- 16.E.11 ⏸ *gated* **Uncertainty escalation.** `escalation_routes` has 7 rows naming who handles what; `ai_conversations.confidence` is 0 of 472 populated. Both halves exist, nothing connects them. **Define what confidence means before re-adding the column** (15.1.3 drops it, correctly) — an undefined number invites false precision. Keep the existing separation: risk routes to Elly, mere uncertainty routes to the agents
+- 16.E.12 ⏸ *gated* **Agent versioning as the rollback unit.** `assistant_prompt_versions` versions the prompt, but a learned change may touch tools, routing or thresholds too. Without whole-config versioning a bad promotion cannot be cleanly reverted
+- 16.E.10 ⏸ *gated* Outcome learning — did the client actually renew, did the proposal convert. The only signal that measures whether an answer was **useful** rather than merely plausible
+- 16.E.5 ⏸ *gated* Fast and slow loops. Fast is per-task and immediate; slow runs over hundreds of executions. The split is what stops one odd interaction changing behaviour
 - 16.E.6 ⬜ Ticket knowledge synthesis. 30,107 resolved tickets against 16 knowledge documents. **Two constraints:** tickets carry no body text by design, so synthesis fetches from Freshdesk per selected ticket rather than bulk-storing 30,000 bodies; and **synthesis must redact before it writes** — an entry from a money-bearing ticket would otherwise carry contract values into a document anyone can read, bypassing field-level redaction entirely
 - 16.E.7 ⬜ Knowledge audience scoping. §15's deferred list says before the next ingest, not after. 16.E.6 *is* that ingest
 
@@ -3262,6 +3301,9 @@ alongside Phase A; most touch nothing Phase A touches.
 | Work | Trigger |
 |---|---|
 | Dify for the task lane | a department has a genuinely multi-step workflow to build |
+| **16.B.6 simulation before action** | the first ACT-tier operation is specified |
+| **16.D.2 MCP server over the nine tools** | the Dify trigger above fires, or a second consumer appears |
+| **The nine gated Phase E items** | 16.E.1's signal yields 50+ distinct clusters, or 1,000 questions accumulate |
 | LangBot channel gateway | channel #3 is commissioned |
 | Docling document parsing | real documents arrive — proposals, contracts, transcripts |
 | pgvector hybrid retrieval | corpus exceeds ~5 MB, or lexical search starts missing |
