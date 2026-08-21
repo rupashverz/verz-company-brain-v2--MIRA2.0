@@ -61,15 +61,50 @@ export default async function WebsitesPage({
   // Counts come from a separate unfiltered read, so the facet numbers keep
   // saying how many exist rather than how many survived the current filter.
   // A facet that renumbers itself as you click it cannot be used to navigate.
-  const { data: allStatuses, error: countError } = await supabase
-    .from("v_website_status")
-    .select("site_status")
-    .limit(10000);
-  if (countError) throw new Error(countError.message);
-  const counts = (allStatuses ?? []).reduce<Record<string, number>>((acc, r) => {
-    acc[r.site_status] = (acc[r.site_status] ?? 0) + 1;
-    return acc;
-  }, {});
+  //
+  // COUNTED SERVER-SIDE, ONE HEAD REQUEST PER STATUS. The obvious version —
+  // select every row and tally them in JS — is what shipped here, and it was
+  // wrong from the day this view passed 1,000 rows. PostgREST clamps a
+  // response to its `max-rows` and says nothing: no error, no truncation flag.
+  // `.limit(10000)` was already on this query trying to defeat that, and does
+  // not; neither does `.range(0, 9999)`. All three were measured returning
+  // exactly 1,000 of 3,607 rows.
+  //
+  // The visible symptom was two numbers disagreeing on one screen: the facets
+  // summed to 1,000 while the header beside them said 3,607, because the
+  // header uses `count: "exact"` and was the only honest figure on the page.
+  // "Maintained" read 145 when the true figure is 505.
+  //
+  // `head: true` transfers no rows at all, so the correct version is also
+  // cheaper than the broken one it replaces.
+  const statusKeys = Object.keys(STATUS_LABEL) as SiteStatus[];
+  const [facetCounts, totalCount] = await Promise.all([
+    Promise.all(
+      statusKeys.map(async (s) => {
+        const { count, error } = await supabase
+          .from("v_website_status")
+          .select("website_id", { count: "exact", head: true })
+          .eq("site_status", s);
+        if (error) throw new Error(error.message);
+        return [s, count ?? 0] as const;
+      }),
+    ),
+    (async () => {
+      const { count, error } = await supabase
+        .from("v_website_status")
+        .select("website_id", { count: "exact", head: true });
+      if (error) throw new Error(error.message);
+      return count ?? 0;
+    })(),
+  ]);
+  const counts = Object.fromEntries(facetCounts) as Record<string, number>;
+
+  // The facets have to account for every site. `site_status` is a CASE with an
+  // ELSE, so it cannot produce a fifth value today — but an edit to the view
+  // could, and that value would disappear from this screen silently rather
+  // than break anything, which is exactly how the bug above survived. Showing
+  // the remainder means the numbers on screen always sum to the total.
+  const unaccounted = totalCount - facetCounts.reduce((a, [, n]) => a + n, 0);
 
   let query = supabase
     .from("v_website_status")
@@ -156,6 +191,14 @@ export default async function WebsitesPage({
             />
           </Link>
         ))}
+        {unaccounted > 0 && (
+          <Stat
+            value={unaccounted}
+            label="Unaccounted"
+            tone="warning"
+            note="A site_status the view produces that this screen has no label for — add it to STATUS_LABEL"
+          />
+        )}
       </div>
 
       <Panel
