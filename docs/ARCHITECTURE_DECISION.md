@@ -282,6 +282,54 @@ Two lanes removes most of what the single-stack design carried.
 
 **The loop already exists. A human is the entire middle of it.**
 
+### 9.0 Learning from doing, not from being rated (added 2026-08-21)
+
+Rupash's requirement, and it is broader than anything designed so far:
+
+> *"it is not just about the maintenance ticket, it is for anything that agents
+> do — they need to auto-learn to improve. It's like a staff start as a
+> fresher, he gets the training, and then slowly when he does the work he
+> learns and becomes experienced and expert."*
+
+**This exposes why the loop below is empty, and it is not a volume problem.**
+Everything designed so far learns from an ANSWER BEING RATED — which requires a
+human to press a button, and 0 of 472 ever were. Learning from **work being
+done** produces signal whether or not anyone presses anything. Same insight as
+the dead-ends screen: a search returning nothing is a failure whether or not
+anybody said so.
+
+| A person becomes expert by | The system's equivalent | State |
+|---|---|---|
+| **1. Being told** — reads the SOP | `knowledge_documents` | built, 16 docs |
+| **2. Watching** — shadows a colleague | replaying past episodes | partial — 16.A.2 |
+| **3. Doing** — handles a real case | an **episode**: the work, its steps, its outcome | **missing — 16.E.13** |
+| **4. Being corrected** — "not like that" | teaching interface + a **mistake register** | **missing — 16.E.9, 16.E.14** |
+| **5. Teaching** — writes it down for the next person | a repeated method **promoted to a named procedure** | **missing — 16.E.15, 16.E.16** |
+
+**`tool_calls` records steps. Nothing records an episode.** A step is "searched
+clients, 3 rows, 540ms". An episode is "this job was asked for, here is what was
+done, here is how it ended, here is what a human changed". Stage 3 onward is
+impossible without that object, and it is the one thing the schema has no home
+for.
+
+**Three constraints keep this from teaching the system its own mistakes:**
+
+- **Promotion to a named procedure requires a human approval.** A system that
+  promotes its own patterns unsupervised converges on whatever it did most
+  often, which is not the same as whatever worked.
+- **A mistake is recorded with what SHOULD have happened**, never only that it
+  was wrong. A negative example with no correction attached teaches avoidance,
+  not skill.
+- **A learned procedure never outranks a policy** — §9's existing invariant,
+  and it matters more once procedures are generated rather than written.
+
+**The honest limit: stages 3 to 5 need the agent to DO things, and it is
+read-only today.** So the fuel arrives with the task lane. What can start
+immediately, because questions are already work: episode capture, the teaching
+interface, and the mistake register.
+
+---
+
 > **Precondition, added 2026-08-21.** Everything below is sound and almost none
 > of it can start yet. **472 questions total, 0 ever rated, ~67 a day** —
 > clustering at that volume produces clusters of one. Signal capture ships
@@ -652,8 +700,11 @@ sharpens §14.1's cross-source verification from "say they disagree" into
 something operable. Declare precedence once:
 
 ```
-1  primary system of record   Laravel for contracts
-                             REGISTRAR + CERTIFICATE for domain/SSL expiry
+1  primary system of record   Laravel      contracts, plans, hours
+                             LARK BASE    the RENEWAL — what we sell, what
+                                          the client said, price, status
+                             registrar    the technical expiry date ONLY
+                             + certificate
 2  our synced database        Supabase, with synced_at
 3  approved document          an SOP in knowledge_documents
 4  agent-generated knowledge   a synthesised ticket entry
@@ -661,19 +712,36 @@ something operable. Declare precedence once:
 6  model inference             anything the model concluded unaided
 ```
 
-**Corrected 2026-08-21, and the correction matters more than the original.**
-This block first named *"Lark Base for renewals"* as rank 1. It is not. The
-Lark Base is a **human-maintained copy** of what the registrar and the
-certificate say — rank 2 by this hierarchy's own definition, sitting in the
-rank 1 slot. Which means the highest-value data class in the business was
-declared authoritative while being hearsay.
+**Corrected twice on 2026-08-21, and the second correction reverses the
+first.** The morning version read *"Lark Base for renewals"*. I changed it to
+*"registrar + certificate"*, which was an overcorrection, and Rupash refused
+it: *"I need you to rely on Lark Sheet for expiry date."*
 
-The real rank 1 is reachable, cheap and already built: `check-live-vs-records.mjs`
-reads reachability and TLS expiry nightly. It covers **4 domains of 3,583**.
-So the system reads rank 2 on 99.8% of the estate, and the hierarchy that was
-supposed to prevent exactly this named the copy as the source. ROADMAP 16.0.6
-closes it. **A declared hierarchy is only worth what its rank 1 is actually
-pointed at.**
+**He is right, and the reason is that these are two different facts sharing one
+date field.**
+
+| | Knows | Cannot know |
+|---|---|---|
+| **Lark Base** | what Verz sold, what the client replied, the price, the renewal status, whether Verz manages this domain at all | whether the domain actually lapsed |
+| **Registrar / certificate** | the technical expiry date, today, as fact | anything commercial. It has never heard of Verz |
+
+The Lark Base is not a copy of the registrar. It is the **operational record of
+the renewal**, which is a different object that happens to carry a date. A
+registrar lookup cannot tell Janice that a client said "no reply" three times,
+and it cannot tell her about a domain a client registered themselves that Verz
+still hosts.
+
+**So both are rank 1, for different things, and on the date itself they are
+EQUAL rank.** Which means this hierarchy's own next paragraph already governs
+it: *equal rank disagreeing is a genuine conflict and goes to a human.* My
+overcorrection turned a flag into a silent override, which is the one behaviour
+the rule exists to forbid.
+
+**What 16.0.6 therefore does, stated precisely: it raises a flag, it never
+overwrites.** The Lark Base continues to be what staff work from and what MIRA
+answers from. The nightly check adds one thing — *"the registrar disagrees with
+this record"* — on the 3,579 domains where nothing checks today. That is the
+whole change, and it takes nothing away from the Base.
 
 Then Lark saying 21 credits against Laravel's 23 has a defined answer: Laravel
 wins *for contract facts*, and the disagreement is still surfaced. Where two

@@ -373,7 +373,7 @@ footer {
         <div class="count"><b>22</b><span>sections</span></div>
         <div class="count"><b>124</b><span>headings</span></div>
         <div class="count is-you"><b>21</b><span>waiting on you</span></div>
-        <div class="count"><b>3,324</b><span>lines in the source</span></div>
+        <div class="count"><b>3,356</b><span>lines in the source</span></div>
       </div>
     </header>
 
@@ -4259,16 +4259,16 @@ Phase E items gated, two deferred to Phase G, one merged.</p>
 </tr>
 <tr>
 <td>E — learning</td>
-<td><strong>3</strong></td>
-<td><strong>~5</strong></td>
-<td>~49</td>
-<td>Was 12. Signal capture, ticket synthesis and audience scoping only. The other nine wait on signal that does not exist yet</td>
+<td><strong>7</strong></td>
+<td><strong>12–15</strong></td>
+<td>~58</td>
+<td><strong>Grew 2026-08-21</strong> on Rupash&#39;s apprenticeship requirement. Was 3 items at ~5 days. 16.E.9 and 16.E.10 un-paused because they learn from <em>work</em>, not from ratings; 16.E.13 (episodes) and 16.E.14 (mistakes) added. Nine still gated</td>
 </tr>
 <tr>
 <td>F — departments</td>
 <td>5</td>
 <td>9–11</td>
-<td>~59</td>
+<td>~68</td>
 <td>16.F.5, the second department, is ~4d and is the proof that everything before it worked</td>
 </tr>
 <tr>
@@ -4279,11 +4279,36 @@ Phase E items gated, two deferred to Phase G, one merged.</p>
 <td>Not scheduled. Now carries the eleven gated items too</td>
 </tr>
 </tbody></table></div>
-<p><strong>Phases 0 through F: 54 to 64 working days</strong>, midpoint 59 — down from 70–79.</p>
-<p><strong>The plan got shorter and more valuable at the same time</strong>, which is only
-possible because the removals are work that cannot pay off yet and the
-additions are work whose inputs already exist. Nothing was cut for being
-difficult.</p>
+<p><strong>Phases 0 through F: 61 to 74 working days</strong>, midpoint ~67.</p>
+<p><strong>The number moved twice on 2026-08-21 and both moves were honest:</strong></p>
+<div class="tscroll"><table>
+<thead>
+<tr>
+<th></th>
+<th>Days</th>
+<th>Why</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>As first written</td>
+<td>70–79</td>
+<td></td>
+</tr>
+<tr>
+<td>After the independent review</td>
+<td>54–64</td>
+<td>nine learning items gated, two deferred, one merged — work that cannot pay off at 472 questions and 0 ratings</td>
+</tr>
+<tr>
+<td><strong>After Rupash&#39;s apprenticeship requirement</strong></td>
+<td><strong>61–74</strong></td>
+<td>four learning items added and two un-paused, because <em>learning from work done</em> needs no ratings and was never designed</td>
+</tr>
+</tbody></table></div>
+<p>The second move is not the first one being undone. The gated nine still cluster
+<strong>ratings</strong>, which do not exist. The six now shipping capture <strong>work</strong>, which
+happens anyway. <strong>That distinction is the whole reframe</strong>, and it is why the
+plan can be shorter than 70–79 while doing more than it did.</p>
 <p><strong>Three earlier stopping points, each leaving the system coherent</strong> rather than
 half-migrated. This is the more useful way to read the number above:</p>
 <div class="tscroll"><table>
@@ -4381,7 +4406,7 @@ three are cheap, none of them needs anything from Rupash, and 16.0.6 is the
 highest value-per-day item in the whole programme.</p>
 </blockquote>
 <ul>
-<li>16.0.6 ⬜ <strong>Derive the site watchlist instead of waiting for it.</strong> <code>check-live-vs-records.mjs</code> reads reachability and TLS expiry against our records, runs nightly, and <code>site_checks</code> holds <strong>4 rows against 3,583 websites</strong> — 6 of 2,920 dated service lines have any check at all. <strong>The capability was never the blocker; the list was.</strong> Seed it from every domain with a non-deleted service line carrying a future expiry (~2,900), ordered by contract value where known, and let Rupash <em>remove</em> entries rather than compose them. Stage the rollout — 2,900 handshakes a night is a different job from 4, and the concurrency limit already exists in the script. <strong>Supersedes R35.</strong> For expiry dates the primary system of record is the registrar and the certificate; today we read the synced copy on 99.8% of the estate while a rank-1 check sits idle</li>
+<li>16.0.6 ⬜ <strong>Derive the site watchlist instead of waiting for it.</strong> <code>check-live-vs-records.mjs</code> reads reachability and TLS expiry against our records, runs nightly, and <code>site_checks</code> holds <strong>4 rows against 3,583 websites</strong> — 6 of 2,920 dated service lines have any check at all. <strong>The capability was never the blocker; the list was.</strong> Seed it from every domain with a non-deleted service line carrying a future expiry (~2,900), ordered by contract value where known, and let Rupash <em>remove</em> entries rather than compose them. Stage the rollout — 2,900 handshakes a night is a different job from 4, and the concurrency limit already exists in the script. <strong>Supersedes R35.</strong> <strong>It raises a flag; it never overwrites.</strong> Rupash, 2026-08-21: <em>&quot;I need you to rely on Lark Sheet for expiry date.&quot;</em> Correct, and the reason is that the Base and the registrar hold <strong>two different facts sharing one date field</strong> — the Base knows what Verz sold, what the client replied, the price and the status, and the registrar knows none of that and has never heard of Verz. The Base stays what staff work from and what MIRA answers from. This adds exactly one thing on the 3,579 domains where nothing checks today: <em>&quot;the registrar disagrees with this record.&quot;</em> See ADR §15&#39;s hierarchy, where the two are <strong>equal rank on the date</strong>, so a disagreement goes to a human rather than silently winning</li>
 <li>16.0.7 ⬜ <strong>Classify machine tickets before Phase E ingests them.</strong> 4,493 uptime-monitor alerts for a single domain are filed as ordinary client tickets under one client — <strong>14.9% of all 30,216 tickets</strong>. <code>INFRA_DOMAINS</code> excludes the monitoring vendor as <em>requester</em>; these resolved on the <strong>subject line</strong>, which carries the client&#39;s domain. Mark them <code>machine</code> rather than delete, exclude that class from ticket analytics and from 16.E.6&#39;s corpus, and the alerts become an uptime series instead of noise. <strong>Before 16.E.6, not after</strong> — re-synthesising a corpus is expensive, filtering one is not</li>
 <li>16.0.8 ⬜ <strong>Diagnose the 70% zero-hours gap.</strong> Investigation, not code. <strong>2,243 of 3,220 plans with contracted hours have never recorded an hour used</strong>, and only 2,063 reconcile — so &quot;no plan is overburned&quot; does not mean work stays inside contract, it means consumption is largely untracked, and a reported balance is the full allowance read off a column nothing has decremented. Determine whether Laravel records it at all or the sync drops it. <strong>If the data genuinely does not exist that is a finding for the business, not a bug</strong> — and the answer must say so rather than quoting a full allowance</li>
 </ul>
@@ -4444,23 +4469,80 @@ without it), 16.E.6 (ticket synthesis, <em>after 16.0.7</em>), and 16.E.7.
 <strong>16.E.7 stays with 16.E.6 deliberately</strong> — it says audience scoping happens
 <em>before the next ingest</em>, and 16.E.6 IS that ingest, so gating one while
 shipping the other recreates the exact ordering error E.7 exists to prevent.</p>
-<p><strong>Trigger for the other nine:</strong> 16.E.1&#39;s captured signal yields <strong>50+
-distinct clusters</strong>, or <strong>1,000 questions</strong> accumulate. Both are honest
-measures of readiness rather than a date.</p>
+<p><strong>REFRAMED 2026-08-21 by Rupash</strong>, and it partly reverses the gating above:
+<em>&quot;it is not just about the maintenance ticket, it is for anything that agents
+do... it&#39;s like a staff start as a fresher, he gets the training, and then
+slowly when he does the work he learns and becomes expert.&quot;</em></p>
+<p><strong>This explains why the loop is empty, and it is not only a volume problem.</strong>
+Everything designed here learns from an <strong>answer being rated</strong> — which needs a
+human to press a button, and 0 of 472 ever were. Learning from <strong>work being
+done</strong> produces signal whether or not anyone presses anything. So the two
+items that capture work rather than ratings (16.E.9, 16.E.10) are un-paused,
+and four are added. Full model in ADR §9.0.</p>
+<div class="tscroll"><table>
+<thead>
+<tr>
+<th>A person becomes expert by</th>
+<th>Item</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>being told</td>
+<td><code>knowledge_documents</code> — built</td>
+</tr>
+<tr>
+<td>watching</td>
+<td>16.A.2 replayable traces — partial</td>
+</tr>
+<tr>
+<td><strong>doing</strong></td>
+<td><strong>16.E.13 episodes</strong></td>
+</tr>
+<tr>
+<td><strong>being corrected</strong></td>
+<td><strong>16.E.9 teaching · 16.E.14 mistakes</strong></td>
+</tr>
+<tr>
+<td><strong>teaching the next person</strong></td>
+<td><strong>16.E.15 procedures · 16.E.16 synthesis</strong></td>
+</tr>
+</tbody></table></div>
+<p><strong>Trigger for the still-gated nine:</strong> 16.E.1&#39;s captured signal yields <strong>50+
+distinct clusters</strong>, or <strong>1,000 questions</strong> accumulate.</p>
 </blockquote>
 <ul>
-<li>16.E.1 ⬜ <strong>Signal capture starts immediately — do not wait for the rest of this phase.</strong> Re-ask within N minutes, dead-end search, refusal, abandonment, manual override. One table and a few writes. 0 of 472 conversations have ever been rated, so explicit feedback cannot be the mechanism; 14 re-asks and 8 dead ends already sit in the data unused</li>
-<li>16.E.2 ⏸ <em>gated</em> <code>learning_candidates</code> — signal, cluster, proposed change, surface, eval result, decision, decider. Learning that cannot be audited cannot be trusted with this data</li>
-<li>16.E.3 ⏸ <em>gated</em> Clustering and candidate generation over captured signal — cheap model, offline, never in the request path</li>
-<li>16.E.4 ⏸ <em>gated</em> <strong>Five stores, kept apart:</strong> fact (authoritative, sourced) · <strong>belief (agent inference)</strong> · policy (binding) · experience (learned) · memory (contextual). A belief must never be stored or retrieved as a fact — that is the difference between being wrong occasionally and compounding inferences into a private version of reality</li>
-<li>16.E.8 ⏸ <em>gated</em> <strong>Policy outranks learned strategy — an invariant, not a preference.</strong> A learning system that can rewrite its own constraints has none. This is the rule that makes the rest of Phase E safe to build</li>
-<li>16.E.9 ⏸ <em>gated</em> <strong>Human teaching interface.</strong> When an answer is wrong, the human says what should have happened and picks where it belongs: memory · department knowledge · company policy · new skill · test case. Given 0 of 472 conversations were ever rated, an interface that <em>fixes the thing</em> will be used where a thumbs-down is not</li>
-<li>16.E.11 ⏸ <em>gated</em> <strong>Uncertainty escalation.</strong> <code>escalation_routes</code> has 7 rows naming who handles what; <code>ai_conversations.confidence</code> is 0 of 472 populated. Both halves exist, nothing connects them. <strong>Define what confidence means before re-adding the column</strong> (15.1.3 drops it, correctly) — an undefined number invites false precision. Keep the existing separation: risk routes to Elly, mere uncertainty routes to the agents</li>
-<li>16.E.12 ⏸ <em>gated</em> <strong>Agent versioning as the rollback unit.</strong> <code>assistant_prompt_versions</code> versions the prompt, but a learned change may touch tools, routing or thresholds too. Without whole-config versioning a bad promotion cannot be cleanly reverted</li>
-<li>16.E.10 ⏸ <em>gated</em> Outcome learning — did the client actually renew, did the proposal convert. The only signal that measures whether an answer was <strong>useful</strong> rather than merely plausible</li>
-<li>16.E.5 ⏸ <em>gated</em> Fast and slow loops. Fast is per-task and immediate; slow runs over hundreds of executions. The split is what stops one odd interaction changing behaviour</li>
-<li>16.E.6 ⬜ Ticket knowledge synthesis. 30,107 resolved tickets against 16 knowledge documents. <strong>Two constraints:</strong> tickets carry no body text by design, so synthesis fetches from Freshdesk per selected ticket rather than bulk-storing 30,000 bodies; and <strong>synthesis must redact before it writes</strong> — an entry from a money-bearing ticket would otherwise carry contract values into a document anyone can read, bypassing field-level redaction entirely</li>
-<li>16.E.7 ⬜ Knowledge audience scoping. §15&#39;s deferred list says before the next ingest, not after. 16.E.6 <em>is</em> that ingest</li>
+<li><p>16.E.13 ⬜ <strong>Episodes — the unit of work, which has no home in the schema today.</strong> <code>tool_calls</code> records <em>steps</em> (&quot;searched clients, 3 rows, 540ms&quot;). An <strong>episode</strong> is the whole job: what was asked, what was done, how it ended, and what a human changed afterwards. <strong>Stages 3 to 5 of the apprenticeship are impossible without this object</strong>, and every learning item below reads it. Start with questions, because a question already <em>is</em> a piece of work; widen to tasks when the task lane exists</p>
+</li>
+<li><p>16.E.14 ⬜ <strong>Mistake register — a wrong outcome recorded WITH what should have happened.</strong> Not a list of failures: a negative example carrying its correction, checked before similar work is attempted again. <em>&quot;They did a mistake and then they know.&quot;</em> <strong>A recorded failure with no correction attached teaches avoidance, not skill</strong>, which is why this is a distinct object from a low rating</p>
+</li>
+<li><p>16.E.15 ⏸ <em>gated — needs repeated episodes</em> <strong>Procedure store — the step where a fresher becomes experienced.</strong> When the same job is done the same way and works N times, name it and reuse it, so the agent applies a known method instead of reasoning from scratch every time. <strong>Promotion requires a human approval, always</strong> — a system that promotes its own patterns unsupervised converges on whatever it did most often, which is not the same as whatever worked</p>
+</li>
+<li><p>16.E.16 ⏸ <em>gated — needs 16.E.13 populated</em> <strong>Synthesis generalised beyond tickets.</strong> 16.E.6 turns resolved tickets into knowledge. This turns <em>episodes</em> into knowledge — tasks, processes, corrections and the mistake register — which is the &quot;writes the SOP for the next person&quot; step. <strong>Every generated document is marked agent-generated (truth rank 4) and can never be quoted as policy</strong>, the same rule the superseded SLA document already follows</p>
+</li>
+<li><p>16.E.1 ⬜ <strong>Signal capture starts immediately — do not wait for the rest of this phase.</strong> Re-ask within N minutes, dead-end search, refusal, abandonment, manual override. One table and a few writes. 0 of 472 conversations have ever been rated, so explicit feedback cannot be the mechanism; 14 re-asks and 8 dead ends already sit in the data unused</p>
+</li>
+<li><p>16.E.2 ⏸ <em>gated</em> <code>learning_candidates</code> — signal, cluster, proposed change, surface, eval result, decision, decider. Learning that cannot be audited cannot be trusted with this data</p>
+</li>
+<li><p>16.E.3 ⏸ <em>gated</em> Clustering and candidate generation over captured signal — cheap model, offline, never in the request path</p>
+</li>
+<li><p>16.E.4 ⏸ <em>gated</em> <strong>Five stores, kept apart:</strong> fact (authoritative, sourced) · <strong>belief (agent inference)</strong> · policy (binding) · experience (learned) · memory (contextual). A belief must never be stored or retrieved as a fact — that is the difference between being wrong occasionally and compounding inferences into a private version of reality</p>
+</li>
+<li><p>16.E.8 ⏸ <em>gated</em> <strong>Policy outranks learned strategy — an invariant, not a preference.</strong> A learning system that can rewrite its own constraints has none. This is the rule that makes the rest of Phase E safe to build</p>
+</li>
+<li><p>16.E.9 ⬜ <strong>UN-PAUSED 2026-08-21 — Rupash&#39;s apprenticeship requirement makes this the correction channel, not an optional extra.</strong> A human correcting the agent is work somebody is <em>already doing</em>; capturing it costs nothing extra and needs nobody to press a rating button. <strong>Human teaching interface.</strong> When an answer is wrong, the human says what should have happened and picks where it belongs: memory · department knowledge · company policy · new skill · test case. Given 0 of 472 conversations were ever rated, an interface that <em>fixes the thing</em> will be used where a thumbs-down is not</p>
+</li>
+<li><p>16.E.11 ⏸ <em>gated</em> <strong>Uncertainty escalation.</strong> <code>escalation_routes</code> has 7 rows naming who handles what; <code>ai_conversations.confidence</code> is 0 of 472 populated. Both halves exist, nothing connects them. <strong>Define what confidence means before re-adding the column</strong> (15.1.3 drops it, correctly) — an undefined number invites false precision. Keep the existing separation: risk routes to Elly, mere uncertainty routes to the agents</p>
+</li>
+<li><p>16.E.12 ⏸ <em>gated</em> <strong>Agent versioning as the rollback unit.</strong> <code>assistant_prompt_versions</code> versions the prompt, but a learned change may touch tools, routing or thresholds too. Without whole-config versioning a bad promotion cannot be cleanly reverted</p>
+</li>
+<li><p>16.E.10 ⬜ <strong>UN-PAUSED 2026-08-21.</strong> 16.A.10&#39;s renewal queue creates observable outcomes — renewed, lost, no reply — so this no longer waits on anything. Outcome learning — did the client actually renew, did the proposal convert. The only signal that measures whether an answer was <strong>useful</strong> rather than merely plausible</p>
+</li>
+<li><p>16.E.5 ⏸ <em>gated</em> Fast and slow loops. Fast is per-task and immediate; slow runs over hundreds of executions. The split is what stops one odd interaction changing behaviour</p>
+</li>
+<li><p>16.E.6 ⬜ Ticket knowledge synthesis. 30,107 resolved tickets against 16 knowledge documents. <strong>Two constraints:</strong> tickets carry no body text by design, so synthesis fetches from Freshdesk per selected ticket rather than bulk-storing 30,000 bodies; and <strong>synthesis must redact before it writes</strong> — an entry from a money-bearing ticket would otherwise carry contract values into a document anyone can read, bypassing field-level redaction entirely</p>
+</li>
+<li><p>16.E.7 ⬜ Knowledge audience scoping. §15&#39;s deferred list says before the next ingest, not after. 16.E.6 <em>is</em> that ingest</p>
+</li>
 </ul>
 <h3 id="phase-f-departments">Phase F — departments</h3>
 <ul>
