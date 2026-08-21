@@ -17,40 +17,61 @@ dropped.
 
 ---
 
-## 1. The finding that reframes the rest
+## 1. The finding that reframed the rest — and was WRONG
 
-**The single most valuable capability for a web design agency is already built,
-already scheduled, and running against 0.2% of the estate.**
+> **RETRACTED 2026-08-21, the same day, on reading the code instead of the row
+> counts.** What stood here claimed site verification was "built, scheduled,
+> and running against 0.2% of the estate", called it the highest value-per-day
+> item in the programme, and recommended deriving a watchlist of ~2,900
+> domains. **All of that reversed a decision Rupash had already made, with a
+> stated reason, five days earlier.**
 
-`check-live-vs-records.mjs` reads each site's reachability and TLS certificate
-and compares it to what we recorded. It exists because MIRA noticed, unprompted,
-that our record said `pohmeng.com`'s hosting had expired while the site was
-plainly still up on a certificate valid another 47 days. It runs nightly in
-`live-site-checks.yml`. It upserts into `site_checks`.
+**What I measured:** `site_checks` holds 4 rows against 3,583 websites.
 
-```
-site_checks rows                                   4
-websites in the database                       3,583
-service lines with a dated expiry               2,920
-service lines whose domain has ANY check            6
-```
+**What that actually is:** the **output** table, for two different scopes — 2
+rows written by manual console checks, 2 by the nightly run. It is not a
+coverage figure, and I read it as one.
 
-The roadmap already knows, and is honest about it — R35: *"The watchlist is
-empty, so the nightly check currently does nothing — which is not the same as
-everything being healthy."*
+**What actually runs nightly:** `check-watchlist.mjs`, over `site_watchlist`,
+which holds **2 rows and is working**. It ran on 2026-08-20 at 21:52 and
+checked both, deeply — DNS, NS, A, MX, TLS and forms.
 
-**But R35 sits as one of twenty-one open requirements with no priority signal,
-and §16's 70–79 days of work does not reference it once.** The plan spends
-three months building new capability while the highest-value capability already
-built waits on a list nobody has sent.
+**Why 2 and not 2,900,** in his own words on 2026-08-18: *"we don't really need
+site health to run every website and should only do those websites that I will
+give the list from backend."* The broad sweep that preceded it asked 2,179
+domains two shallow questions and produced **520 findings nobody worked
+through, 376 of them the same kind**. He chose depth on a named list over
+breadth on everything, and the reasoning is written into the script's header
+where I could have read it.
 
-For an agency, this is not a reporting nicety. The recorded expiry date is
-hearsay copied from a Lark Base. The registrar and the certificate are the
-facts. When those two disagree and nobody looks, a client's website goes dark
-and the first person to notice is the client.
+**And the broad sweep was never blocked.** `check-live-vs-records.mjs` still
+exists, still runs on demand, and its `LIMIT` defaults to `Infinity` — it
+already checks every domain when invoked. There was nothing to unblock.
 
-**Recommendation A1 below removes the human blocker entirely rather than asking
-for the list again.**
+### What survives, and what replaces it
+
+**The genuine observation:** 2 of 3,583 sites get the deep nightly check, and
+that is worth him knowing — **as a choice he can revisit, not a defect to
+fix**. Adding a site is a one-row decision.
+
+**The useful version of the recommendation:** give him a *ranked candidate
+list* — domains with a live service line, ordered by contract value and by
+whether the on-demand sweep has ever seen them fail — so choosing more sites is
+a review rather than a blank page. **He decides; nothing auto-enrols.** That is
+now 16.0.6, rewritten.
+
+**Unaffected:** the truth-hierarchy argument stands on its own. A recorded
+expiry and a registrar are two different facts, they can disagree, and the
+disagreement should surface. That was never dependent on how many sites the
+nightly job covers.
+
+### Why this got through
+
+The measurement was real and the inference was not. I counted rows in one table
+and concluded something about a system whose code I had not read — the exact
+failure this document opens by warning about, three paragraphs before
+committing it. **A number is evidence about the thing it measures and nothing
+else**, and `site_checks` measures what has been checked, not what could be.
 
 ---
 
@@ -58,7 +79,7 @@ for the list again.**
 
 | Measured | Result | What it means |
 |---|---|---|
-| Site verification coverage | **4 of 3,583** | built, scheduled, 0.2% covered |
+| Site watchlist | **2 of 3,583** | ~~0.2% covered~~ **CORRECTED — a deliberate choice, see below** |
 | Service lines carrying a price | **700 of 2,920 (24%)** | renewal revenue is 76% invisible |
 | Maintenance plans with a contract value | **261 of 4,544 (6%)** | per-client profitability is unanswerable |
 | Plans with any hours logged | **977 of 3,220 (30%)** | service-credit answers rest on absent data |
@@ -181,15 +202,16 @@ estate while a rank-1 check sits built and idle.
 
 ## 4. ADD — five items, about 9 days
 
-### A1. Derive the site watchlist instead of waiting for it — ~1 day
-**Promote from R35 (a requirement blocked on Rupash) to a Phase A item that
-needs nothing from him.** Seed the watchlist from every domain with a
-non-deleted service line carrying a future expiry, ordered by contract value
-where known. That is roughly 2,900 domains against 4 today.
+### A1. ~~Derive the site watchlist~~ → offer a ranked candidate list — ~1 day
+**CORRECTED — see §1.** The original text proposed seeding ~2,900 domains and
+needing nothing from him. That reverses his 2026-08-18 decision to check a
+named list deeply rather than everything shallowly, taken because the broad
+sweep produced 520 findings nobody worked through.
 
-The blocker was never the capability. It was that the list is manual, and a
-manual list of 3,583 domains was never going to be produced. Derive it, and let
-Rupash *remove* entries rather than compose the list.
+What is left, and it is smaller: produce a **ranked candidate list** so adding
+sites is a review rather than a blank page. He still decides.
+
+There was no blocker. A manual list is the design, deliberately.
 
 Rate-limit and stage the rollout — 2,900 TLS handshakes and WHOIS lookups a
 night is a different job from 4, and the concurrency limit already exists in

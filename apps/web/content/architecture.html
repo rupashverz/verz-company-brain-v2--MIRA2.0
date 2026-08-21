@@ -362,8 +362,8 @@
   <text x="401" y="909" font-size="9" fill="var(--muted)" text-anchor="middle">16.D.5 &middot; needs the VPS</text>
   <rect x="496" y="862" width="174" height="56" rx="5" fill="var(--surface)" stroke="var(--line)" stroke-width="1" stroke-dasharray="4 3"/>
   <text x="583" y="880" font-size="10.5" fill="currentColor" text-anchor="middle" font-weight="600">VERIFICATION</text>
-  <text x="583" y="895" font-size="9.5" fill="currentColor" text-anchor="middle">TLS + reachability</text>
-  <text x="583" y="909" font-size="9" fill="var(--muted)" text-anchor="middle">BUILT &middot; 4 of 3,583 &middot; 16.0.6</text>
+  <text x="583" y="895" font-size="9.5" fill="currentColor" text-anchor="middle">TLS, DNS, MX, forms</text>
+  <text x="583" y="909" font-size="9" fill="var(--muted)" text-anchor="middle">curated list &middot; 2 sites</text>
   <rect x="678" y="862" width="174" height="56" rx="5" fill="var(--surface)" stroke="var(--line)" stroke-width="1" stroke-dasharray="4 3"/>
   <text x="765" y="880" font-size="10.5" fill="currentColor" text-anchor="middle" font-weight="600">PARSING</text>
   <text x="765" y="895" font-size="9.5" fill="currentColor" text-anchor="middle">Docling</text>
@@ -465,7 +465,7 @@
           <tr><td>Document parsing</td><td>&mdash;</td><td>Docling &middot; Unstructured &middot; Marker</td><td>Phase G</td></tr>
           <tr><td>Queue</td><td>&mdash;</td><td>Postgres table + worker, then pgmq &middot; Temporal</td><td>16.D.5</td></tr>
           <tr><td>Sync</td><td><b>owned</b> &mdash; scripts on GitHub Actions</td><td>Temporal &middot; Airbyte. n8n retired</td><td>live &middot; 19 checks</td></tr>
-          <tr><td>Verification</td><td><b>owned</b> &mdash; TLS + reachability</td><td>uptime vendors</td><td>built &middot; 4 of 3,583</td></tr>
+          <tr><td>Verification</td><td><b>owned</b> &mdash; TLS, DNS, MX, forms</td><td>uptime vendors</td><td>live &middot; 2 sites, curated</td></tr>
           <tr><td>Database</td><td>Supabase Postgres</td><td>any Postgres &mdash; the accepted lock-in</td><td>live</td></tr>
         </tbody>
       </table>
@@ -610,7 +610,7 @@ streaming       none anywhere in the provider layer
       </div>
       <p><b>Round count is already low &mdash; 220 of 232 conversations use one or two tool rounds.</b> So &ldquo;shorten the loop&rdquo; is the wrong fix, and it is the fix everyone reaches for first. Each individual call is slow, split between processing a 12,857-token prompt and generating around 500 tokens.</p>
       <div class="signal">
-site verification        <b>4 of 3,583</b> websites      built, scheduled, 0.2% covered
+site watchlist             <b>2 of 3,583</b> websites    DELIBERATE — depth over breadth
 service lines priced   700 of 2,920  (24%)        renewal revenue 76% invisible
 contract values        261 of 4,544  (6%)         profitability unanswerable
 hours logged           977 of 3,220  (30%)        credit answers rest on absent data
@@ -727,7 +727,7 @@ contactable clients    398 of 400    (99.5%)      NOT a problem
     <p class="col"><b>The rule that keeps those numbers low:</b> vendors are executors, never systems of record. Prompts in Postgres. Flows in git. Traces in <code>tool_calls</code> with a copy shipped out. The moment data lives <em>only</em> inside a vendor, a build problem has been traded for a migration &mdash; and migrations are worse.</p>
     <div class="callout col">
       <span class="label">One layer this table did not have</span>
-      <p><b>Verification</b> &mdash; owned code, <b>built and idle at 4 of 3,583</b>, replaceable in <b>hours</b>. It is what makes rank 1 of the truth hierarchy reachable, and twenty layers were listed without it. <code>check-live-vs-records.mjs</code> already does the work; ROADMAP 16.0.6 derives the watchlist it has been waiting on.</p>
+      <p><b>Verification</b> &mdash; owned code, <b>a nightly DEEP check over a list he curates, 2 sites today</b>, replaceable in <b>hours</b>. It is what makes rank 1 of the truth hierarchy reachable, and twenty layers were listed without it. <code>check-live-vs-records.mjs</code> already does the work; ROADMAP 16.0.6 derives the watchlist it has been waiting on.</p>
     </div>
 
     <div class="callout col">

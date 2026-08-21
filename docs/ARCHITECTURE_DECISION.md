@@ -59,7 +59,7 @@ how the system answers. These are about what it answers *from*, and they were
 not in the first draft of this document:
 
 ```
-site verification        4 of 3,583 websites      built, scheduled, 0.2% covered
+site watchlist             2 of 3,583 websites    DELIBERATE — his 2026-08-18 decision
 service lines priced   700 of 2,920  (24%)        renewal revenue 76% invisible
 contract values        261 of 4,544  (6%)         per-client profitability unanswerable
 hours logged           977 of 3,220  (30%)        service-credit answers rest on absent data
@@ -154,8 +154,8 @@ DATABASE        COMPANY BRAIN — Supabase Postgres. The accepted lock-in.
                 PRIVATE: each department's own wiki, base, docs · 16.B.9
                    ▲
 INGESTION       SYNC          │ QUEUE        │ VERIFICATION  │ PARSING
-                GH Actions    │ PG + worker  │ TLS+reach     │ Docling
-                19 checks     │ 16.D.5 · VPS │ 4 of 3,583    │ Phase G
+                GH Actions    │ PG + worker  │ deep, curated │ Docling
+                19 checks     │ 16.D.5 · VPS │ 2 sites       │ Phase G
                    ▲
 SOURCES         Laravel │ Lark Base │ Freshdesk │ Lark Wiki │ Xero
                 MySQL   │ renewals  │ tickets   │ SOPs      │ later
@@ -350,7 +350,7 @@ one-command rebuild.
 | Eval harness | golden corpus (owned) | Promptfoo · DeepEval · Ragas | **days** | corpus is yours; only the runner changes |
 | Async queue | Postgres + worker | pgmq · BullMQ · Temporal | **days** | jobs are rows; the consumer is small |
 | Sync / ingestion | scripts + GH Actions | n8n · Temporal · Airbyte | **days** | the 19 integrity checks are the contract |
-| **Verification** *(added 2026-08-21)* | owned code — **built and idle, 4 of 3,583** | WHOIS/TLS vendors · uptime services | **hours** | `check-live-vs-records.mjs` already does it. **This table listed twenty layers and omitted the one that makes rank 1 of §15's truth hierarchy reachable** |
+| **Verification** *(added 2026-08-21)* | owned code — nightly deep check over a **curated** watchlist, 2 sites | WHOIS/TLS vendors · uptime services | **hours** | Two scripts: `check-watchlist.mjs` nightly (DNS, NS, A, MX, TLS, forms) and `check-live-vs-records.mjs` on demand, unlimited. **This table listed twenty layers and omitted the one that makes rank 1 of §15's truth hierarchy reachable** |
 | App hosting | Vercel | Fly · Railway · Render · Docker | **days** | only `waitUntil` × 3 is Vercel-specific |
 | Task orchestrator | Dify | LangGraph · CrewAI | **weeks** | only if the YAML DSL is in git; canvas-only is months |
 | Auth | Supabase Auth | Clerk · Auth0 · Keycloak | **weeks** | live sessions must migrate |
