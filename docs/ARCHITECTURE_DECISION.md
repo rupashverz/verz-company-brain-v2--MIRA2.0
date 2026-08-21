@@ -98,6 +98,86 @@ are already expected.
 
 ## 4. The stack
 
+### 4.0 The whole system, on one page (added 2026-08-21)
+
+```
+  CHANNELS   a door into an agent, never an agent itself
+  ┌──────────┬───────────────┬──────────────┬──────────────────────────────┐
+  │ Lark DM  │ Lark group    │ Web console  │ Slack · WhatsApp · Telegram  │
+  │ MIRA     │ only if @'d   │ /admin       │ LangBot · on trigger         │
+  └────┬─────┴───────┬───────┴──────┬───────┴───────────┬──────────────────┘
+       └─────────────┴──────────────┴───────────────────┘
+                            │
+  ╔═════════════════════════▼═══════════════════════════════════════════════╗
+  ║ GATEWAY — OURS, NEVER DELEGATED. THIS IS THE PRODUCT.                   ║
+  ║ who is asking · what may they see · rate limit + daily cap              ║
+  ║ injection guard (16.B.1) · answer cache (16.A.5)                        ║
+  ╚═════════════════════════╤═══════════════════════════════════════════════╝
+                            │
+                  ┌─────────▼──────────┐
+                  │ ROUTER             │  channel binding → rules →
+                  │                    │  cheap classifier. NEVER a
+                  └────┬──────────┬────┘  full model call.
+            ┌──────────┘          └──────────┐
+  ┌─────────▼────────────────┐   ┌───────────▼──────────────────┐
+  │ QUESTION LANE   ~95%     │   │ TASK LANE   ~5%              │
+  │ Reasoner = AI SDK,       │   │ Dify — orchestrator,         │
+  │ a LIBRARY in our process │   │ a SERVICE. multi-step,       │
+  │ streaming · cache · 2–3s │   │ multi-agent, async. Phase G  │
+  └─────────┬────────────────┘   └───────────┬──────────────────┘
+            └──────────┐          ┌──────────┘
+  DEPARTMENT BRAINS    │          │   not four databases — four sets of
+  ┌────────────────┬───▼──────────▼───┬──────────────┬──────────────┐
+  │ MAINTENANCE    │ SALES            │ WEB          │ MARKETING    │
+  │ MIRA — LIVE    │ agent — next     │ later        │ later        │
+  │ prompt · tools · capabilities · model tier · confidence threshold │
+  └────────────────┴──────────┬───────┴──────────────┴──────────────┘
+                              │
+  ┌───────────────────────────▼─────────────────────────────────────┐
+  │ TOOLS — nine today, exposed as an MCP server on trigger         │
+  │ search_clients · client_360 · knowledge_search · expiring_…     │
+  └───────────────────────────┬─────────────────────────────────────┘
+  ┌───────────────────────────▼─────────────────────────────────────┐
+  │ REDACTION — stripDeep, money fields at any depth, by capability │
+  │ Nothing reaches an answer around it.                            │
+  └───────────────────────────┬─────────────────────────────────────┘
+  ╔═══════════════════════════▼═════════════════════════════════════╗
+  ║ COMPANY BRAIN — Supabase Postgres, ONE SHARED FOUNDATION        ║
+  ║ clients · websites · contacts · service_lines                   ║
+  ║ maintenance_plans · tickets · knowledge_documents               ║
+  ║ access model · audit log · policy · episodes                    ║
+  ╚═══════════════════════════▲═════════════════════════════════════╝
+                              │  read-only, ONE direction.
+                              │  Nothing is ever written back.
+  ┌──────────────┬────────────┴───┬───────────┬────────────┬────────┐
+  │ Laravel      │ Lark Base      │ Freshdesk │ Lark Wiki  │ Xero   │
+  │ MySQL        │ renewals       │ tickets   │ SOPs       │ later  │
+  └──────────────┴────────────────┴───────────┴────────────┴────────┘
+```
+
+**Four things this drawing is for, and each one has been asked about twice:**
+
+1. **A channel is a door, not an agent.** The Lark app is a way to *reach*
+   MIRA. The same MIRA answers in a group, in the console, and later in Slack.
+   One agent, many doors — which is why adding WhatsApp is configuration rather
+   than a project, and why per-channel identity (16.D.4) is a table and not a
+   special case.
+2. **Dify sits *above* the reasoner, not instead of it.** It orchestrates
+   multi-step work in the task lane. The question lane keeps its own in-process
+   reasoner, because a fast path, a cache check and streaming cannot be added
+   to a loop running inside somebody else's service. That is §5's whole
+   argument, and it is a *placement* decision rather than a rejection.
+3. **A Department Brain is not a second database.** It is a set of knowledge,
+   tools, capabilities and rules over the *same* Company Brain. That is the
+   entire reason a Sales Brain is weeks rather than a rebuild: clients,
+   websites, contacts and the access model already exist and are shared. §9 of
+   the roadmap holds what each department needs to *know*; Phase F is the
+   mechanism.
+4. **The arrow from the sources points up, and only up.** Read-only by design,
+   verified in code rather than assumed.
+
+
+
 ```
 CHANNELS      Lark (custom adapter) · Slack · WhatsApp · Telegram (LangBot)
               Web · API
