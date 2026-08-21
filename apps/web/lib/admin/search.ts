@@ -20,7 +20,7 @@ import { canonicalDomain } from "@/scripts/canonical-domain.mjs";
  * indistinguishable from the client genuinely not being there.
  *
  * NORMALISATION GOES THROUGH THE SAME SHAPE AS THE GENERATED COLUMN.
- * `clients.searchable_name` (0057) is built by the Postgres `searchable_name()`
+ * `clients.name_searchable` (0057) is built by the Postgres `searchable_name()`
  * function: lower-cased, everything but letters and digits removed. The needle
  * gets the identical treatment here, so "CareCorner", "Care Corner" and
  * "care-corner" all reach the same row. Matching the raw name instead is
@@ -89,19 +89,44 @@ export async function matchClientIds(rawNeedle: string, limit = 500): Promise<st
   // otherwise returns everything while looking like it searched.
   // PromiseLike, not Promise: the builder's own `then` returns its thenable
   // rather than a real Promise, and `Promise.all` is happy with either.
+  //
+  // EVERY LOOKUP BELOW CHECKS ITS OWN `error`, AND THAT IS THE POINT OF THIS
+  // BLOCK, not decoration. The version this replaces read `r.data ?? []` and
+  // dropped `r.error` on the floor. PostgREST answers an unknown column with an
+  // ERROR and null data — so the swallow turned a hard failure into a confident
+  // "no matches", and the first lookup here spent its life querying
+  // `clients.searchable_name`, a column that does not exist. It is
+  // `name_searchable`; `searchable_name()` is the FUNCTION that generates it,
+  // and the two got crossed.
+  //
+  // Measured before fixing: 2,067 of 3,485 clients — 59.3% — could not be found
+  // by typing their own name. They were reachable only when the name happened
+  // to appear inside a domain or a contact's email address. "Toppan Forms",
+  // "Incisive Law LLC" and "The Maia Concept" all returned nothing.
+  //
+  // A search that finds nothing and a search that is broken must not look the
+  // same from the outside. Throwing is deliberate: this screen already throws
+  // on its own query's error two files over, and an admin console that quietly
+  // under-reports is the failure this project keeps paying for.
   const parts: PromiseLike<string[]>[] = [
     supabase
       .from("clients")
       .select("id")
-      .ilike("searchable_name", `%${needle}%`)
+      .ilike("name_searchable", `%${needle}%`)
       .limit(limit)
-      .then((r) => (r.data ?? []).map((x) => x.id as string)),
+      .then((r) => {
+        if (r.error) throw new Error(`client search (clients.name_searchable): ${r.error.message}`);
+        return (r.data ?? []).map((x) => x.id as string);
+      }),
     supabase
       .from("websites")
       .select("client_id")
       .ilike("domain", `%${needle}%`)
       .limit(limit)
-      .then((r) => (r.data ?? []).map((x) => x.client_id as string)),
+      .then((r) => {
+        if (r.error) throw new Error(`client search (websites.domain): ${r.error.message}`);
+        return (r.data ?? []).map((x) => x.client_id as string);
+      }),
   ];
 
   if (domain) {
@@ -112,7 +137,10 @@ export async function matchClientIds(rawNeedle: string, limit = 500): Promise<st
         .select("client_id")
         .ilike("domain", `%${domain}%`)
         .limit(limit)
-        .then((r) => (r.data ?? []).map((x) => x.client_id as string))
+        .then((r) => {
+          if (r.error) throw new Error(`client search (websites.domain, typed): ${r.error.message}`);
+          return (r.data ?? []).map((x) => x.client_id as string);
+        })
     );
     // AND THE MAIL DOMAIN. A bare domain is also an EMAIL domain — the gap the
     // trace harness found within an hour of being built: Sree Narayana Mission
@@ -140,7 +168,10 @@ export async function matchClientIds(rawNeedle: string, limit = 500): Promise<st
           .select("client_id")
           .ilike("email", `%@${domain}`)
           .limit(limit)
-          .then((r) => (r.data ?? []).map((x) => x.client_id as string))
+          .then((r) => {
+            if (r.error) throw new Error(`client search (contacts.email, mail domain): ${r.error.message}`);
+            return (r.data ?? []).map((x) => x.client_id as string);
+          })
       );
     }
   }
@@ -155,7 +186,10 @@ export async function matchClientIds(rawNeedle: string, limit = 500): Promise<st
         .select("client_id")
         .eq("email", typedEmail)
         .limit(limit)
-        .then((r) => (r.data ?? []).map((x) => x.client_id as string))
+        .then((r) => {
+          if (r.error) throw new Error(`client search (contacts.email, exact): ${r.error.message}`);
+          return (r.data ?? []).map((x) => x.client_id as string);
+        })
     );
   }
 

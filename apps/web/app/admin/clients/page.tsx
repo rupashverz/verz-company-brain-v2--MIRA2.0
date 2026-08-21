@@ -24,7 +24,9 @@ export const dynamic = "force-dynamic";
  * asking MIRA about it.
  *
  * SEARCH GOES THROUGH THE SAME NORMALISATION AS EVERYTHING ELSE. `clients` has
- * a generated `searchable_name` column (0057) built by `searchable_name()`, and
+ * a generated `name_searchable` column (0057) built by the `searchable_name()`
+ * FUNCTION — the two names are crossed, and crossing them is what broke this
+ * screen's search until 2026-08-21 — and
  * the query runs the needle through the same shape — lower-cased with spaces
  * and punctuation removed — so "CareCorner", "Care Corner" and "care-corner"
  * all find the same client. Matching the raw name instead is exactly the bug
