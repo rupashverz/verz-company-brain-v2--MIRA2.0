@@ -135,7 +135,9 @@ are already expected.
                               │
   ┌───────────────────────────▼─────────────────────────────────────┐
   │ TOOLS — nine today, exposed as an MCP server on trigger         │
-  │ search_clients · client_360 · knowledge_search · expiring_…     │
+  │ search_clients · find_client · client_360 · website_360         │
+  │ knowledge_search · expiring_services · expiring_maintenance     │
+  │ portfolio_summary · live_site_check                             │
   └───────────────────────────┬─────────────────────────────────────┘
   ┌───────────────────────────▼─────────────────────────────────────┐
   │ REDACTION — stripDeep, money fields at any depth, by capability │

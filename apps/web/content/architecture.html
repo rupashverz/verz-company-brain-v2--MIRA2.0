@@ -293,7 +293,7 @@
 
   <rect x="37" y="530" width="925" height="50" rx="5" fill="var(--surface)" stroke="var(--line)" stroke-width="1"/>
   <text x="500" y="550" font-size="12.5" fill="currentColor" text-anchor="middle" font-weight="600">TOOLS &mdash; nine today, exposed as an MCP server on trigger</text>
-  <text x="500" y="568" font-size="11" fill="var(--muted)" text-anchor="middle" font-family="JetBrains Mono, monospace">search_clients &middot; client_360 &middot; knowledge_search &middot; expiring_services &middot; &hellip;</text>
+  <text x="500" y="568" font-size="11" fill="var(--muted)" text-anchor="middle">every one named, with what it answers, in the table below</text>
 
   <line x1="500" y1="580" x2="500" y2="596" stroke="var(--muted)" stroke-width="1.2" marker-end="url(#ar)"/>
 
@@ -338,6 +338,27 @@
       <div class="pipe-step"><b>5 &middot; Tools</b><span>Reads the Company Brain. Median 1.3s across all tools &mdash; the database is 6.6% of the wait.</span></div>
       <div class="pipe-step gate"><b>6 &middot; Redaction</b><span>Money fields stripped at any depth for anyone without the capability. This walks the result rather than naming keys, because a key list goes stale the moment the response shape grows.</span></div>
       <div class="pipe-step"><b>7 &middot; Answer</b><span>Written back to the channel, and the whole path lands in <code>tool_calls</code> &mdash; which tool, what arguments, how many rows, how long.</span></div>
+    </div>
+
+    <div class="sec-head col" style="margin-top:1rem">
+      <h3>The nine tools</h3>
+      <p>Everything the agent can do. Each is defined in <code>lib/brain/tools.ts</code>, dispatched in <code>executeBrainTool</code>, and has its own case in <code>summariseToolResult</code> &mdash; a tool without the third goes a year with traces that say nothing.</p>
+    </div>
+    <div class="scroll">
+      <table>
+        <thead><tr><th>Tool</th><th>Answers</th><th>Worth knowing</th></tr></thead>
+        <tbody>
+          <tr><td><code>search_clients</code></td><td>find a client</td><td>every result carries <code>lifecycle</code> &mdash; maintained, infrastructure, lapsed, no_dated_records. <b>There is deliberately no status field on a client</b></td></tr>
+          <tr><td><code>find_client</code></td><td>one named client</td><td>the preferred entry point when the question names somebody</td></tr>
+          <tr><td><code>client_360</code></td><td>everything about one client</td><td>contacts, sites, contracts with credit hours and paid/free, service lines, tickets</td></tr>
+          <tr><td><code>website_360</code></td><td>everything about one <em>domain</em></td><td>&ldquo;is <em>this</em> site covered&rdquo; is not the same question as &ldquo;what does this company have&rdquo; &mdash; <b>178 clients hold more than one site</b></td></tr>
+          <tr><td><code>knowledge_search</code></td><td>SOPs and policy</td><td>process questions, never client data</td></tr>
+          <tr><td><code>expiring_services</code></td><td>domains, hosting, SSL, CDN expiring</td><td>across the whole book, in a window</td></tr>
+          <tr><td><code>expiring_maintenance</code></td><td>contracts ending</td><td>with credits used and remaining, and whether they were paid for or included</td></tr>
+          <tr><td><code>portfolio_summary</code></td><td>counts across the book</td><td>how many on Shopify, how many on Business 40</td></tr>
+          <tr><td><code>live_site_check</code></td><td>the site <em>right now</em></td><td>the certificate the server actually presents, rather than what our records claim. This is the tool the truth hierarchy's rank 1 runs on</td></tr>
+        </tbody>
+      </table>
     </div>
 
     <div class="sec-head col" style="margin-top:1rem">
