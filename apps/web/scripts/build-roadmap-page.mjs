@@ -141,9 +141,46 @@ ${withIds}
 </div>
 `;
 
-fs.mkdirSync(path.dirname(OUT), { recursive: true });
-fs.writeFileSync(OUT, html);
-console.log(
+const summary =
   `roadmap page: ${(html.length / 1024).toFixed(0)} KB · ${sections} sections · ` +
-    `${toc.length} headings · ${openItems.length} open items · from ${sourceLines} lines`
-);
+  `${toc.length} headings · ${openItems.length} open items · from ${sourceLines} lines`;
+
+/**
+ * `--check` renders without writing and fails if the committed page differs.
+ *
+ * WHY THIS IS A HARD GATE WHERE `architecture:check` IS ONLY A REPORT. That
+ * one compares a hand-written summary against a document it is allowed to be
+ * shorter than, so it can never be satisfied exactly. This one compares a file
+ * against its own generator: the output is deterministic, so any difference
+ * means somebody edited ROADMAP.md and did not regenerate — which serves a
+ * stale page at `/admin/roadmap` while the markdown says otherwise, and there
+ * is nothing on the screen to say which is older.
+ *
+ * Rupash, 2026-08-21: *"always update these two - Roadmap and Company Brain
+ * Blueprint so that this is the main copy that we can trust and fully
+ * updated."* A rule nobody can forget beats a rule written down, and this repo
+ * has the scars: rule S5 was broken twice inside the file documenting it.
+ */
+if (process.argv.includes("--check")) {
+  let committed = null;
+  try {
+    committed = fs.readFileSync(OUT, "utf8");
+  } catch {
+    console.error("FAIL  content/roadmap.html does not exist. Run `npm run roadmap:build`.");
+    process.exit(1);
+  }
+  if (committed !== html) {
+    console.error(
+      "FAIL  content/roadmap.html is STALE — docs/ROADMAP.md has changed since it was generated.\n" +
+        "      /admin/roadmap is currently serving the older text.\n" +
+        "      Fix: npm run roadmap:build, then commit content/roadmap.html.\n" +
+        `      committed ${committed.length} bytes · regenerated ${html.length} bytes`
+    );
+    process.exit(1);
+  }
+  console.log(`ok    content/roadmap.html is current · ${summary}`);
+} else {
+  fs.mkdirSync(path.dirname(OUT), { recursive: true });
+  fs.writeFileSync(OUT, html);
+  console.log(summary);
+}

@@ -46,6 +46,25 @@ jobs:
       - name: Lint
         run: npm run lint
 
+      # Rupash, 2026-08-21: "always update these two - Roadmap and Company
+      # Brain Blueprint so that this is the main copy that we can trust and
+      # fully updated."
+      #
+      # content/roadmap.html is generated from docs/ROADMAP.md and SERVED at
+      # /admin/roadmap. Editing the markdown without regenerating leaves the
+      # console showing older text, with nothing on the screen to say which is
+      # older — the same silent-staleness shape as the screens that stated a
+      # rule the database had deleted.
+      #
+      # This is a hard gate because the output is deterministic: any difference
+      # means somebody edited the source and did not regenerate. It needs no
+      # credentials, so it belongs here rather than only in a local habit.
+      # `architecture:check` is deliberately NOT run here — it compares a
+      # hand-written summary against a document it is allowed to be shorter
+      # than, so it can never be satisfied exactly and would fail forever.
+      - name: Roadmap page is current
+        run: npm run roadmap:check
+
       # No .env is provided on purpose. The build must not require real
       # credentials; anything that reads Supabase/Dify config has to do it
       # at request time, not at module load. If this step ever fails for a

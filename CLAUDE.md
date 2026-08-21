@@ -62,6 +62,48 @@ rewritten, because the reasoning in it is what makes it worth keeping.
   four syncs (Laravel, Lark Base, Freshdesk, staff directory), live-site
   checks, the backup workflow, the reasoner, auth, and `eval:search` 23/23.
 
+## FINISH BY UPDATING THE TWO DOCUMENTS OF RECORD (2026-08-21)
+
+Rupash's standing instruction: *"whenever you finish the tasks or I ask you to
+update anything then always update these two - Roadmap and Company Brain
+Blueprint (if need to update) so that this is the main copy that we can trust
+and fully updated."*
+
+| Document | Source | Served at | Kept honest by |
+|---|---|---|---|
+| **Roadmap** | `docs/ROADMAP.md` | `/admin/roadmap` | **CI gate** — `npm run roadmap:check` |
+| **Blueprint** | `apps/web/content/architecture.html` | `/admin/architecture` | report — `npm run architecture:check` |
+
+**`npm run docs:check` runs both.** Do it before saying a task is done.
+
+Three things about this arrangement that are easy to get wrong:
+
+- **The roadmap page is GENERATED and the blueprint is HAND-AUTHORED**, and
+  they are guarded differently on purpose. `roadmap:check` is a hard gate in
+  CI because its output is deterministic — any difference means the markdown
+  was edited and the page not regenerated, so `/admin/roadmap` serves older
+  text with nothing on screen to say which is older. `architecture:check` is
+  only a REPORT, because the blueprint is deliberately a summary of
+  `docs/ARCHITECTURE_DECISION.md` and will always be shorter; a hard version
+  would either fail forever or be loosened until it never fired.
+- **`content/architecture.html` is ALSO what the published artifact deploys
+  from.** One file, two destinations, so the console page and the claude.ai
+  page are the same bytes. It is a FRAGMENT — it opens at `<title>` with no
+  `<html>`/`<body>`, because an artifact supplies that at publish time and the
+  route supplies it here. Do not add a doctype to it.
+- **`docs/ARCHITECTURE_DECISION.md` wins on any fact.** A designed page reads
+  as authoritative whether or not it still is. If the blueprint and the ADR
+  disagree, the blueprint is the one that is wrong.
+
+**Effort figures live in the ROADMAP, never in the ADR** — they change as items
+land and the ADR should not. `architecture:check` caught that exact drift on
+its first run: the 61–74 day estimate was on the page and nowhere in the ADR.
+
+**A rule written down is not a rule enforced** — this file has the scars, rule
+S5 having been broken twice inside the section documenting it. That is why the
+roadmap half is a CI gate and not a note, and it was proven by breaking it:
+editing `docs/ROADMAP.md` without regenerating exits 1 and names the fix.
+
 ## TWO SESSIONS, ONE WORKING TREE — read this before your first edit (2026-08-17)
 
 Rupash runs more than one Claude Code session against this repo, and on
