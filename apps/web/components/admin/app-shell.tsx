@@ -215,8 +215,10 @@ export function AppShell({
         >
           {open ? <X className="size-5" /> : <Menu className="size-5" />}
         </button>
+        {/* Logo only. "Company Brain" beside it measured 350px of content
+            against 296px available at a 320px viewport, and the wordmark
+            already identifies the product. */}
         <VerzLogo width={80} />
-        <span className="font-display text-sm font-semibold border-l pl-2.5">Company Brain</span>
         <span className="ml-auto flex items-center gap-2">
           <CommandPalette />
           <ThemeToggle />
@@ -255,10 +257,15 @@ export function AppShell({
             {/* The real wordmark, not a two-letter stand-in. It was "CB" in a
                 brand-orange square because there was no logo file in the repo;
                 there is now. */}
-            <VerzLogo width={96} />
+            {/* Desktop only. The mobile drawer also carries a close button, which
+                leaves 188px against the 214px the mark plus the name needs, and the
+                name would clip to "Company Br…". On mobile the wordmark is already
+                in the top bar; here the name is what the drawer is for. twMerge lets
+                "hidden" beat the component's own "inline-flex". */}
+            <VerzLogo width={84} className="hidden lg:inline-flex" />
             <div className="min-w-0 border-l pl-2.5">
-              <div className="font-display text-sm font-semibold leading-tight">Company Brain</div>
-              <div className="text-[11px] leading-tight text-muted-foreground">admin console</div>
+              <div className="truncate font-display text-sm font-semibold leading-tight">Company Brain</div>
+              <div className="truncate text-[11px] leading-tight text-muted-foreground">admin console</div>
             </div>
             <button
               type="button"

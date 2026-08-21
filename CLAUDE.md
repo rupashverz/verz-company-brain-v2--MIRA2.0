@@ -48,6 +48,15 @@ rewritten, because the reasoning in it is what makes it worth keeping.
     Read-only comparison against v1 is fine and often necessary. Writing is not.
   - Vercel: this tree's `.vercel` points at v2, but `--cwd ../verz-company-brain`
     would target v1's project. Never pass it.
+  - **THE DEV SERVER DEFAULTED TO v1 AND IT COST A VERIFICATION PASS
+    (2026-08-21).** The workspace `.claude/launch.json` had ONE configuration,
+    named "brain", running `--prefix verz-company-brain/apps/web` — v1. A
+    plain `preview_start` therefore served v1's pages on :3000, and a check of
+    freshly-edited v2 login markup came back showing the OLD page, which reads
+    exactly like an edit that did not apply. Nothing was written, so no damage;
+    the cost is that you disbelieve your own correct work. It is now
+    **`brain-v2` on :3001, listed FIRST**, and v1's entry is renamed
+    `brain-v1-DO-NOT-USE`. Check the port before trusting what you see.
 - **All five cron schedules are commented out**, `workflow_dispatch` only.
   Re-enable nothing without checking what the secrets point at.
 - **MIRA still belongs to v1.** v2 holds v1's `LARK_APP_ID`/`LARK_APP_SECRET`,
