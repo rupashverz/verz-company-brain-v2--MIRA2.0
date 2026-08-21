@@ -345,6 +345,9 @@ footer {
       <a class="t3" href="#deferred-with-the-stated-trigger-do-not-build-ahead-of-these">Deferred, with the stated trigger — do not build ahead of these</a>
       <a class="t3" href="#what-not-to-build-carried-forward-from-the-review">What NOT to build, carried forward from the review</a>
       <a class="t2 s-open" href="#16-the-company-brain-platform-speed-learning-and-the-seams-a">16. The Company Brain platform — speed, learning, and the seams — ADR approved by Rupash 2026-08-20</a>
+      <a class="t3" href="#where-each-architecture-layer-lands">Where each architecture layer lands</a>
+      <a class="t3" href="#what-it-costs-to-build-if-you-say-go">What it costs to build, if you say go</a>
+      <a class="t3" href="#what-you-have-to-supply">What you have to supply</a>
       <a class="t3" href="#phase-0-15-39-s-live-defects-and-wiring-absorbed-4-days">Phase 0 — §15's live defects and wiring (absorbed, ~4 days)</a>
       <a class="t3" href="#phase-a-speed-the-risk-that-matters">Phase A — speed (the risk that matters)</a>
       <a class="t3" href="#phase-b-security-the-only-untested-hole">Phase B — security (the only untested hole)</a>
@@ -368,9 +371,9 @@ footer {
       </p>
       <div class="counts">
         <div class="count"><b>22</b><span>sections</span></div>
-        <div class="count"><b>121</b><span>headings</span></div>
-        <div class="count is-you"><b>16</b><span>waiting on you</span></div>
-        <div class="count"><b>3,187</b><span>lines in the source</span></div>
+        <div class="count"><b>124</b><span>headings</span></div>
+        <div class="count is-you"><b>21</b><span>waiting on you</span></div>
+        <div class="count"><b>3,282</b><span>lines in the source</span></div>
       </div>
     </header>
 
@@ -681,9 +684,39 @@ for the record, struck through.</p>
 <td>—</td>
 <td>✅</td>
 </tr>
+<tr>
+<td>R42</td>
+<td><strong>Half a day confirming the golden corpus.</strong> 141 distinct real questions already sit in <code>ai_conversations</code>; promoting them into a regression corpus needs a human to say what the right answer is. <strong>Nothing in Phase A can be certified without it</strong> — a reasoner swap with no corpus is a change nobody can prove is safe</td>
+<td>a review session</td>
+<td>16.A.1, and through it every swap in Phases A/C</td>
+</tr>
+<tr>
+<td>R43</td>
+<td><strong>A second model provider key</strong> — Anthropic, OpenAI or DeepSeek. Failover today moves between <em>tiers of one provider</em>, so a Moonshot outage is a total outage</td>
+<td>provider console</td>
+<td>16.D.1</td>
+</tr>
+<tr>
+<td>R44</td>
+<td><strong>Langfuse: self-hosted on the R5 droplet, or Langfuse Cloud.</strong> A decision, not a purchase — self-hosting is $0 on a droplet that exists anyway, and keeps trace data inside your own infrastructure</td>
+<td>a decision</td>
+<td>16.D.3</td>
+</tr>
+<tr>
+<td>R45</td>
+<td><strong>Which department is second</strong> — Sales, Web or Digital Marketing. §9 holds what each would need to know; the choice decides which one gets built as proof that a third is configuration</td>
+<td>a decision</td>
+<td>16.F.5</td>
+</tr>
+<tr>
+<td>R46</td>
+<td><strong>Does any client contract forbid external processing?</strong> If yes, local models stop being a Phase G trigger and become a Phase D requirement, which changes the VPS spec from 2 GB to a GPU host. Asked now because it is the one answer that would reshape the plan</td>
+<td>a decision</td>
+<td>ADR §12, Phase G</td>
+</tr>
 </tbody></table></div>
-<p><strong>Sixteen open</strong> — R5, R8, R12, R16, R21, R23, R24, R25, R30, R35, R36, R37,
-R38, R39, R40, R41. <strong>Recount this line when adding a row; it said &quot;five open&quot;
+<p><strong>Twenty-one open</strong> — R5, R8, R12, R16, R21, R23, R24, R25, R30, R35, R36, R37,
+R38, R39, R40, R41, R42, R43, R44, R45, R46. <strong>Recount this line when adding a row; it said &quot;five open&quot;
 for three days after R35–R41 were added</strong>, which is the same failure as a
 struck-through item still reading OPEN (see R28): a stale summary costs the
 same attention as a real one, and this one pointed the wrong way — it made a
@@ -4030,6 +4063,301 @@ which becomes a prerequisite for departments rather than build-ahead.</p>
 <p><strong>What changed against §15.</strong> §15 remains correct as <em>wiring</em> work and its Phase 0/1 defects still need fixing. What this section supersedes: §3.3.3&#39;s assumption that Dify is the reasoner (it is the task-lane orchestrator only), and §15 Phase 3&#39;s position in the order (it becomes a prerequisite for departments, not build-ahead). §15 Phase 4&#39;s Reasoner seam survives unchanged and is the hinge everything else hangs on.</p>
 <p><strong>Ordered by risk, not by architecture diagram.</strong> 28.3s median is what stops people using it; an unused system&#39;s architecture does not matter. Security second, because the injection path is the only untested hole. The corpus third, because it is simultaneously the accuracy fix and the gate that makes every later swap boring.</p>
 <p><strong>Measured baseline, 2026-08-20, so progress is checkable:</strong> median 28.3s · p90 49.1s · 93% model time · 12,857 input tokens/call at 48% cached · 472 questions, 141 distinct (3.3× repeat) · 0 of 472 ever rated · zero streaming anywhere in the provider layer.</p>
+<h3 id="where-each-architecture-layer-lands">Where each architecture layer lands</h3>
+<p><code>docs/ARCHITECTURE_DECISION.md</code> §7 lists twenty layers and what each costs to
+replace. Read as a build list it looks like twenty things to construct.
+<strong>Eight already exist</strong>, and this table says which — the remaining twelve name
+the item that introduces them.</p>
+<div class="tscroll"><table>
+<thead>
+<tr>
+<th>Layer</th>
+<th>Today</th>
+<th>Introduced or hardened by</th>
+<th>Phase</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>Gateway — identity, redaction</td>
+<td><strong>built</strong> — <code>lib/brain/access.ts</code> + <code>stripDeep</code></td>
+<td>hardened by 16.B.1, 16.B.3, 16.B.8</td>
+<td>B</td>
+</tr>
+<tr>
+<td>Model</td>
+<td><strong>built</strong> — Kimi K2.6 / K3</td>
+<td>no new item; swapping one is gated by 16.A.1 + 16.C.1</td>
+<td>A, C</td>
+</tr>
+<tr>
+<td>Model gateway</td>
+<td>absent</td>
+<td><strong>16.D.1</strong> LiteLLM</td>
+<td>D</td>
+</tr>
+<tr>
+<td>Guardrail</td>
+<td><strong>absent — the untested hole</strong></td>
+<td><strong>16.B.1</strong> LLM Guard at the gateway, before the cache</td>
+<td>B</td>
+</tr>
+<tr>
+<td>Answer cache</td>
+<td>absent</td>
+<td><strong>16.A.5</strong> capability-keyed cache; LiteLLM&#39;s own follows at 16.D.1</td>
+<td>A</td>
+</tr>
+<tr>
+<td>Vector index</td>
+<td>lexical only</td>
+<td><strong>Phase G</strong> — trigger: corpus over ~5 MB. It is 127 kB. Also §5.7</td>
+<td>G</td>
+</tr>
+<tr>
+<td>Document parsing</td>
+<td>absent</td>
+<td><strong>Phase G</strong> — trigger: real documents arrive</td>
+<td>G</td>
+</tr>
+<tr>
+<td>Prompt store</td>
+<td><strong>built</strong> — <code>assistant_prompt_versions</code></td>
+<td>widened to whole-agent config by <strong>16.E.12</strong></td>
+<td>E</td>
+</tr>
+<tr>
+<td>Tool protocol</td>
+<td>9 tools, in-process</td>
+<td><strong>16.D.2</strong> MCP server over the same nine</td>
+<td>D</td>
+</tr>
+<tr>
+<td>Reasoner</td>
+<td>hand-written loop</td>
+<td><strong>16.0.3</strong> the interface, then <strong>16.A.3</strong> the AI SDK swap and streaming together</td>
+<td>0, A</td>
+</tr>
+<tr>
+<td>Observability</td>
+<td><strong>built</strong> — <code>tool_calls</code></td>
+<td><strong>16.D.3</strong> Langfuse as a viewer; <code>tool_calls</code> stays system of record</td>
+<td>D</td>
+</tr>
+<tr>
+<td>Channel adapter</td>
+<td>Lark + web, hardcoded</td>
+<td><strong>16.0.5</strong> channel from the table · <strong>16.A.4</strong> streaming · <strong>16.D.4</strong> per-channel identity · LangBot at Phase G</td>
+<td>0, A, D, G</td>
+</tr>
+<tr>
+<td>Supervisor / router</td>
+<td>cheap classifier only</td>
+<td><strong>16.F.4</strong> deterministic supervisor, with <strong>16.A.6</strong>&#39;s fast path in front of it</td>
+<td>A, F</td>
+</tr>
+<tr>
+<td>Eval harness</td>
+<td>23-case search suite</td>
+<td><strong>16.A.1</strong> golden corpus · <strong>16.C.2</strong> conformance suite</td>
+<td>A, C</td>
+</tr>
+<tr>
+<td>Async queue</td>
+<td>absent</td>
+<td><strong>16.D.5</strong> Postgres table plus an always-on worker</td>
+<td>D</td>
+</tr>
+<tr>
+<td>Sync / ingestion</td>
+<td><strong>built</strong> — scripts on Actions, 19 integrity checks</td>
+<td>no item. n8n retired, §3.4</td>
+<td>—</td>
+</tr>
+<tr>
+<td>App hosting</td>
+<td><strong>built</strong> — Vercel</td>
+<td>the exit opens at 16.D.5, which moves long work off it</td>
+<td>D</td>
+</tr>
+<tr>
+<td>Task orchestrator</td>
+<td>absent</td>
+<td><strong>Phase G</strong> — trigger: a department has a genuinely multi-step workflow</td>
+<td>G</td>
+</tr>
+<tr>
+<td>Auth</td>
+<td><strong>built</strong> — Supabase Auth</td>
+<td>no replacement planned; see &quot;Not built&quot;</td>
+<td>—</td>
+</tr>
+<tr>
+<td>Database</td>
+<td><strong>built</strong> — Supabase Postgres</td>
+<td>the one accepted lock-in. No exit item, deliberately</td>
+<td>—</td>
+</tr>
+</tbody></table></div>
+<hr>
+<h3 id="what-it-costs-to-build-if-you-say-go">What it costs to build, if you say go</h3>
+<p><strong>Working days of build time, not calendar days</strong>, and the basis is stated per
+phase because a number with no basis is a guess wearing a suit. What is <em>not</em>
+in these figures: your review time, waiting on Lark scope approvals, and
+anything in Phase G.</p>
+<div class="tscroll"><table>
+<thead>
+<tr>
+<th>Phase</th>
+<th>Items</th>
+<th>Days</th>
+<th>Cumulative</th>
+<th>What the estimate rests on</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>0</td>
+<td>5</td>
+<td>~4</td>
+<td>4</td>
+<td>Already scoped in §15. Every defect is enumerated and located</td>
+</tr>
+<tr>
+<td>A — speed</td>
+<td>8</td>
+<td>10–12</td>
+<td>~16</td>
+<td>16.A.3 is the big one at ~3d: loop, interface and streaming in one change so the corpus only has to certify once</td>
+</tr>
+<tr>
+<td>B — security</td>
+<td>8</td>
+<td>11–13</td>
+<td>~28</td>
+<td>Four new tables — policy, provenance, citation, simulation — each shipping with its reader, per §13&#39;s discipline</td>
+</tr>
+<tr>
+<td>C — safety net</td>
+<td>3</td>
+<td>4–6</td>
+<td>~33</td>
+<td>Shadow runner ~2d; the other two ride on 16.A.1&#39;s corpus</td>
+</tr>
+<tr>
+<td>D — the seams</td>
+<td>5</td>
+<td>9–11</td>
+<td>~43</td>
+<td>16.D.5 carries VPS provisioning and moving the Laravel sync onto it, ~3d of the total</td>
+</tr>
+<tr>
+<td>E — learning</td>
+<td>12</td>
+<td>19–22</td>
+<td>~64</td>
+<td>The largest phase. 16.E.6 (30,107 tickets into knowledge) and 16.E.9 (teaching interface) are ~3d each</td>
+</tr>
+<tr>
+<td>F — departments</td>
+<td>5</td>
+<td>9–11</td>
+<td>~74</td>
+<td>16.F.5, the second department, is ~4d and is the proof that everything before it worked</td>
+</tr>
+<tr>
+<td>G</td>
+<td>on trigger</td>
+<td>—</td>
+<td>—</td>
+<td>Not scheduled. Each row has a named trigger</td>
+</tr>
+</tbody></table></div>
+<p><strong>Phases 0 through F: 70 to 79 working days.</strong></p>
+<p><strong>Three earlier stopping points, each leaving the system coherent</strong> rather than
+half-migrated. This is the more useful way to read the number above:</p>
+<div class="tscroll"><table>
+<thead>
+<tr>
+<th>Stop after</th>
+<th>Days</th>
+<th>What you have</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><strong>Phase 0</strong></td>
+<td>~4</td>
+<td>The live defects fixed and the Reasoner seam in place. Nothing user-visible changes</td>
+</tr>
+<tr>
+<td><strong>Phase 0 + A</strong></td>
+<td>~16</td>
+<td>Answers stream, and land in seconds rather than the measured 36.1s average</td>
+</tr>
+<tr>
+<td><strong>Phase 0 + A + B</strong></td>
+<td>~28</td>
+<td>The above, plus the injection hole closed and truth and policy actually enforced</td>
+</tr>
+</tbody></table></div>
+<p>Phase B is the one worth not skipping. It is the only layer in the entire ADR
+that is both <strong>absent and untested</strong>: MIRA reads ticket text written by people
+outside Verz, and nothing inspects it before it reaches the model.</p>
+<hr>
+<h3 id="what-you-have-to-supply">What you have to supply</h3>
+<p>Six things, and only one of them is money worth discussing. Tracked as R42–R46
+in the requirements table; <strong>R5 already covers the droplet</strong> and is not
+duplicated here.</p>
+<div class="tscroll"><table>
+<thead>
+<tr>
+<th>Needed</th>
+<th>For</th>
+<th>When</th>
+<th>Cost</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><strong>Half a day of your time</strong> confirming right answers for the 141 distinct real questions</td>
+<td>16.A.1 golden corpus</td>
+<td>before Phase A</td>
+<td>your time</td>
+</tr>
+<tr>
+<td><strong>VPS</strong> — the R5 droplet, 2 GB</td>
+<td>16.D.5 worker · 16.D.1 LiteLLM · optionally 16.D.3 Langfuse</td>
+<td>Phase D</td>
+<td>~$12–24/mo</td>
+</tr>
+<tr>
+<td><strong>A second model provider key</strong> — Anthropic, OpenAI or DeepSeek</td>
+<td>16.D.1 failover across providers rather than tiers</td>
+<td>Phase D</td>
+<td>pay per use</td>
+</tr>
+<tr>
+<td><strong>Langfuse: self-host or cloud</strong> — a decision, not a purchase</td>
+<td>16.D.3</td>
+<td>Phase D</td>
+<td>$0 self-hosted on the R5 droplet</td>
+</tr>
+<tr>
+<td><strong>Which department is second</strong></td>
+<td>16.F.5</td>
+<td>before Phase F</td>
+<td>decision only</td>
+</tr>
+<tr>
+<td><strong>Whether any client contract forbids external processing</strong></td>
+<td>Phase G local models</td>
+<td>any time</td>
+<td>decision only</td>
+</tr>
+</tbody></table></div>
+<p><strong>Running cost at the design point</strong> (~2,500 questions/day): the ADR puts model
+spend at $400–1,500/month. Infrastructure on top is ~$35–45/month — droplet,
+Vercel Pro, Supabase. Today the whole system has cost <strong>$5.54 in total</strong>, so
+this is a projection at 37x current volume, not a bill.</p>
+<p><strong>One thing you do NOT need</strong>, contrary to how the stack reads: a Kubernetes
+cluster, a Python rewrite, or a second database. See &quot;Not built, and why&quot;.</p>
 <h3 id="phase-0-15-39-s-live-defects-and-wiring-absorbed-4-days">Phase 0 — §15&#39;s live defects and wiring (absorbed, ~4 days)</h3>
 <p>Not new work — §15&#39;s 25 steps, tracked here so there is one plan. Ship these
 alongside Phase A; most touch nothing Phase A touches.</p>

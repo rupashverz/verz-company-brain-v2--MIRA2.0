@@ -104,9 +104,14 @@ for the record, struck through.
 | ~~R17~~ | ~~Four client merges queued~~ — **APPLIED 2026-08-17 on Rupash's go-ahead.** 4 merged, clients 3,547 → 3,543, domains spanning more than one client **14 → 10**, 15/15 integrity checks passing. The 9 held groups keep their named checkpoint and stay held. Original note: **Four client merges are queued and need one command.** Two rows both named "Almarc Engineering Pte Ltd", plus three companies filed under a contact person ("Jayden" on tchub.sg, "Loh Zhi Xin" on aveson.com.sg, "Carina" on seedslearning.com.sg). All four are identical-name or person-into-company, the bar you set. Nine more are held with a reason each — including PSC Corporation vs Hanwell, which I think is a parent company rather than a duplicate, and Terumo Philippines vs Terumo Indonesia, which is the sister-company shape you already ruled on | run `npm run merge:clients -- --apply` from apps/web | §4.7 — the duplicates are visible to MIRA today, so a client can be found twice |
 | ~~R18~~ | ~~MIRA returned one contact email where Lark shows two~~ — **FIXED 2026-08-16, Rupash found it.** Not one record: the sync kept only the first email in the cell AND only the first row of each Lark family, so **1,050 contacts were missing across 682 clients**. Different people, not aliases of one. Contacts 4,124 -> 5,174; searching the second address used to return nothing. Fixing it also exposed 138 service lines the sync was pulling back onto bundle-split parents, now fixed in the sync rather than in a repair script | — | ✅ |
 | ~~R19~~ | ~~MIRA reacted to a group message she was not asked~~ — **FIXED 2026-08-17, Rupash found it.** There was no @-mention check at all: every text message in an approved group was treated as a question, reacted to, sent to the model and billed. Maria writing to Poonam became "the question". Now gated on MIRA's own account id (not her name), placed before the group-approval check so an unapproved group does not get a refusal reply to every message, and failing closed. Guarded by `npm run eval:mention-gate` — the first version refused *everything including MIRA*, which both "correctly ignored" cases passed happily | — | ✅ |
+| R42 | **Half a day confirming the golden corpus.** 141 distinct real questions already sit in `ai_conversations`; promoting them into a regression corpus needs a human to say what the right answer is. **Nothing in Phase A can be certified without it** — a reasoner swap with no corpus is a change nobody can prove is safe | a review session | 16.A.1, and through it every swap in Phases A/C |
+| R43 | **A second model provider key** — Anthropic, OpenAI or DeepSeek. Failover today moves between *tiers of one provider*, so a Moonshot outage is a total outage | provider console | 16.D.1 |
+| R44 | **Langfuse: self-hosted on the R5 droplet, or Langfuse Cloud.** A decision, not a purchase — self-hosting is $0 on a droplet that exists anyway, and keeps trace data inside your own infrastructure | a decision | 16.D.3 |
+| R45 | **Which department is second** — Sales, Web or Digital Marketing. §9 holds what each would need to know; the choice decides which one gets built as proof that a third is configuration | a decision | 16.F.5 |
+| R46 | **Does any client contract forbid external processing?** If yes, local models stop being a Phase G trigger and become a Phase D requirement, which changes the VPS spec from 2 GB to a GPU host. Asked now because it is the one answer that would reshape the plan | a decision | ADR §12, Phase G |
 
-**Sixteen open** — R5, R8, R12, R16, R21, R23, R24, R25, R30, R35, R36, R37,
-R38, R39, R40, R41. **Recount this line when adding a row; it said "five open"
+**Twenty-one open** — R5, R8, R12, R16, R21, R23, R24, R25, R30, R35, R36, R37,
+R38, R39, R40, R41, R42, R43, R44, R45, R46. **Recount this line when adding a row; it said "five open"
 for three days after R35–R41 were added**, which is the same failure as a
 struck-through item still reading OPEN (see R28): a stale summary costs the
 same attention as a real one, and this one pointed the wrong way — it made a
@@ -3088,6 +3093,96 @@ A reasoners table with a settings blob before Phase 4's interface exists; the ch
 **Ordered by risk, not by architecture diagram.** 28.3s median is what stops people using it; an unused system's architecture does not matter. Security second, because the injection path is the only untested hole. The corpus third, because it is simultaneously the accuracy fix and the gate that makes every later swap boring.
 
 **Measured baseline, 2026-08-20, so progress is checkable:** median 28.3s · p90 49.1s · 93% model time · 12,857 input tokens/call at 48% cached · 472 questions, 141 distinct (3.3× repeat) · 0 of 472 ever rated · zero streaming anywhere in the provider layer.
+
+### Where each architecture layer lands
+
+`docs/ARCHITECTURE_DECISION.md` §7 lists twenty layers and what each costs to
+replace. Read as a build list it looks like twenty things to construct.
+**Eight already exist**, and this table says which — the remaining twelve name
+the item that introduces them.
+
+| Layer | Today | Introduced or hardened by | Phase |
+|---|---|---|---|
+| Gateway — identity, redaction | **built** — `lib/brain/access.ts` + `stripDeep` | hardened by 16.B.1, 16.B.3, 16.B.8 | B |
+| Model | **built** — Kimi K2.6 / K3 | no new item; swapping one is gated by 16.A.1 + 16.C.1 | A, C |
+| Model gateway | absent | **16.D.1** LiteLLM | D |
+| Guardrail | **absent — the untested hole** | **16.B.1** LLM Guard at the gateway, before the cache | B |
+| Answer cache | absent | **16.A.5** capability-keyed cache; LiteLLM's own follows at 16.D.1 | A |
+| Vector index | lexical only | **Phase G** — trigger: corpus over ~5 MB. It is 127 kB. Also §5.7 | G |
+| Document parsing | absent | **Phase G** — trigger: real documents arrive | G |
+| Prompt store | **built** — `assistant_prompt_versions` | widened to whole-agent config by **16.E.12** | E |
+| Tool protocol | 9 tools, in-process | **16.D.2** MCP server over the same nine | D |
+| Reasoner | hand-written loop | **16.0.3** the interface, then **16.A.3** the AI SDK swap and streaming together | 0, A |
+| Observability | **built** — `tool_calls` | **16.D.3** Langfuse as a viewer; `tool_calls` stays system of record | D |
+| Channel adapter | Lark + web, hardcoded | **16.0.5** channel from the table · **16.A.4** streaming · **16.D.4** per-channel identity · LangBot at Phase G | 0, A, D, G |
+| Supervisor / router | cheap classifier only | **16.F.4** deterministic supervisor, with **16.A.6**'s fast path in front of it | A, F |
+| Eval harness | 23-case search suite | **16.A.1** golden corpus · **16.C.2** conformance suite | A, C |
+| Async queue | absent | **16.D.5** Postgres table plus an always-on worker | D |
+| Sync / ingestion | **built** — scripts on Actions, 19 integrity checks | no item. n8n retired, §3.4 | — |
+| App hosting | **built** — Vercel | the exit opens at 16.D.5, which moves long work off it | D |
+| Task orchestrator | absent | **Phase G** — trigger: a department has a genuinely multi-step workflow | G |
+| Auth | **built** — Supabase Auth | no replacement planned; see "Not built" | — |
+| Database | **built** — Supabase Postgres | the one accepted lock-in. No exit item, deliberately | — |
+
+---
+
+### What it costs to build, if you say go
+
+**Working days of build time, not calendar days**, and the basis is stated per
+phase because a number with no basis is a guess wearing a suit. What is *not*
+in these figures: your review time, waiting on Lark scope approvals, and
+anything in Phase G.
+
+| Phase | Items | Days | Cumulative | What the estimate rests on |
+|---|---|---|---|---|
+| 0 | 5 | ~4 | 4 | Already scoped in §15. Every defect is enumerated and located |
+| A — speed | 8 | 10–12 | ~16 | 16.A.3 is the big one at ~3d: loop, interface and streaming in one change so the corpus only has to certify once |
+| B — security | 8 | 11–13 | ~28 | Four new tables — policy, provenance, citation, simulation — each shipping with its reader, per §13's discipline |
+| C — safety net | 3 | 4–6 | ~33 | Shadow runner ~2d; the other two ride on 16.A.1's corpus |
+| D — the seams | 5 | 9–11 | ~43 | 16.D.5 carries VPS provisioning and moving the Laravel sync onto it, ~3d of the total |
+| E — learning | 12 | 19–22 | ~64 | The largest phase. 16.E.6 (30,107 tickets into knowledge) and 16.E.9 (teaching interface) are ~3d each |
+| F — departments | 5 | 9–11 | ~74 | 16.F.5, the second department, is ~4d and is the proof that everything before it worked |
+| G | on trigger | — | — | Not scheduled. Each row has a named trigger |
+
+**Phases 0 through F: 70 to 79 working days.**
+
+**Three earlier stopping points, each leaving the system coherent** rather than
+half-migrated. This is the more useful way to read the number above:
+
+| Stop after | Days | What you have |
+|---|---|---|
+| **Phase 0** | ~4 | The live defects fixed and the Reasoner seam in place. Nothing user-visible changes |
+| **Phase 0 + A** | ~16 | Answers stream, and land in seconds rather than the measured 36.1s average |
+| **Phase 0 + A + B** | ~28 | The above, plus the injection hole closed and truth and policy actually enforced |
+
+Phase B is the one worth not skipping. It is the only layer in the entire ADR
+that is both **absent and untested**: MIRA reads ticket text written by people
+outside Verz, and nothing inspects it before it reaches the model.
+
+---
+
+### What you have to supply
+
+Six things, and only one of them is money worth discussing. Tracked as R42–R46
+in the requirements table; **R5 already covers the droplet** and is not
+duplicated here.
+
+| Needed | For | When | Cost |
+|---|---|---|---|
+| **Half a day of your time** confirming right answers for the 141 distinct real questions | 16.A.1 golden corpus | before Phase A | your time |
+| **VPS** — the R5 droplet, 2 GB | 16.D.5 worker · 16.D.1 LiteLLM · optionally 16.D.3 Langfuse | Phase D | ~$12–24/mo |
+| **A second model provider key** — Anthropic, OpenAI or DeepSeek | 16.D.1 failover across providers rather than tiers | Phase D | pay per use |
+| **Langfuse: self-host or cloud** — a decision, not a purchase | 16.D.3 | Phase D | $0 self-hosted on the R5 droplet |
+| **Which department is second** | 16.F.5 | before Phase F | decision only |
+| **Whether any client contract forbids external processing** | Phase G local models | any time | decision only |
+
+**Running cost at the design point** (~2,500 questions/day): the ADR puts model
+spend at $400–1,500/month. Infrastructure on top is ~$35–45/month — droplet,
+Vercel Pro, Supabase. Today the whole system has cost **$5.54 in total**, so
+this is a projection at 37x current volume, not a bill.
+
+**One thing you do NOT need**, contrary to how the stack reads: a Kubernetes
+cluster, a Python rewrite, or a second database. See "Not built, and why".
 
 ### Phase 0 — §15's live defects and wiring (absorbed, ~4 days)
 
