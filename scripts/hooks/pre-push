@@ -1,0 +1,89 @@
+#!/bin/sh
+#
+# pre-push — two refusals, in order: never push to v1, never push stale docs.
+#
+# VERSIONED COPY. `.git/hooks` is not tracked by git, so a fresh clone starts
+# with NO protection at all and nothing on screen says so. Install with:
+#
+#     scripts/hooks/install.sh
+#
+# ── 1. NEVER v1 ─────────────────────────────────────────────────────────────
+#
+# Belt to the braces already in place: `upstream`'s push URL is set to a
+# deliberately invalid string, so `git push upstream` fails on DNS. That guard
+# is one `git remote set-url` away from being undone, silently. This one checks
+# the URL at the moment of the push instead, so it holds even if the remote is
+# re-pointed.
+#
+# Deliberately NOT a check on the remote NAME: a remote called "origin" can be
+# re-pointed at v1 in one command, and then the name proves nothing. The URL is
+# what decides where the commits land, so the URL is what is checked.
+#
+# ── 2. NEVER A STALE DOCUMENT OF RECORD (added 2026-08-21) ──────────────────
+#
+# Commit 73702fe pushed an edited `docs/ROADMAP.md` without regenerating
+# `content/roadmap.html`, so `/admin/roadmap` served older text with nothing on
+# screen to say which was older. CI caught it and went red — and nobody looked
+# for twelve minutes, until the NEXT commit happened to regenerate the page and
+# turned it green again by accident.
+#
+# CLAUDE.md already carries a section titled "Five commits merged to main with
+# CI red and nobody noticed". The gate was never the weak part; the habit of
+# reading CI after pushing is. So the check moves to BEFORE the push, where a
+# failure blocks instead of notifies.
+#
+# Runs exactly what CI runs, via one npm script both call, so the two cannot
+# drift apart. No network and no credentials: both checks read local files.
+# `--no-verify` remains the deliberate escape.
+
+remote_url="$2"
+
+case "$remote_url" in
+  *verz-company-brain-v2*)
+    : # allowed target - fall through to the docs gate below
+    ;;
+  *verz-company-brain*)
+    echo "" >&2
+    echo "REFUSED: this is the v2 working tree and that URL is v1." >&2
+    echo "  target: $remote_url" >&2
+    echo "" >&2
+    echo "v1 is production. Fixes travel v1 -> v2 by fetching upstream and" >&2
+    echo "merging, never the other way. If a change genuinely belongs in v1," >&2
+    echo "make it in v1's own checkout so it gets v1's review and CI." >&2
+    echo "" >&2
+    exit 1
+    ;;
+  *)
+    # Some other remote entirely. Not obviously wrong, but not obviously right
+    # either, and this hook exists precisely so surprises are loud.
+    echo "REFUSED: unrecognised push target for the v2 tree: $remote_url" >&2
+    echo "Only the verz-company-brain-v2 repository is allowed from here." >&2
+    exit 1
+    ;;
+esac
+
+# Only reached for a v2 URL.
+repo_root=$(git rev-parse --show-toplevel)
+if [ -d "$repo_root/apps/web/node_modules" ]; then
+  if ! npm --prefix "$repo_root/apps/web" run --silent docs:gate; then
+    echo "" >&2
+    echo "REFUSED: a document of record is stale, and CI would go red." >&2
+    echo "" >&2
+    echo "This is the check that commit 73702fe failed on 2026-08-21 - an" >&2
+    echo "edited docs/ROADMAP.md pushed without regenerating the page, so" >&2
+    echo "/admin/roadmap served older text with nothing on screen to say so." >&2
+    echo "" >&2
+    echo "  npm --prefix apps/web run roadmap:build   # then commit the page" >&2
+    echo "" >&2
+    echo "Same checks CI runs, via the same npm script, so they cannot drift." >&2
+    echo "" >&2
+    exit 1
+  fi
+else
+  # A clone that has not run `npm install` cannot run the gate. Say so rather
+  # than passing silently - a check that quietly does nothing is worse than one
+  # that is absent, because its presence is taken as coverage.
+  echo "pre-push: apps/web/node_modules missing, docs gate SKIPPED (not verified)." >&2
+fi
+
+exit 0

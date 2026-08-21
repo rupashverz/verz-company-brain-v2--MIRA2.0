@@ -664,6 +664,27 @@ it ran at BUILD time and threw when there were no credentials. `useMemo` would
 not have helped; it runs in that same render. Construct the client inside the
 handler or effect that uses it.
 
+**A STALE DOCUMENT OF RECORD CANNOT BE PUSHED FROM HERE ANY MORE (2026-08-21).**
+`73702fe` edited `docs/ROADMAP.md` and pushed without regenerating
+`content/roadmap.html`. CI went red. **Nobody looked for twelve minutes**, and
+the next commit turned it green *by accident* by regenerating the page as part
+of unrelated work. The section above already warned about exactly this, which is
+the point: **the gate was never the weak part — reading CI after pushing is.**
+
+- **`.git/hooks/pre-push` now runs `npm run docs:gate`** after its v1-URL
+  refusal. A failure blocks the push instead of notifying afterwards. No network
+  and no credentials; both checks read local files. `--no-verify` is the escape.
+- **`docs:gate` is one npm script, called by CI *and* the hook**, so they cannot
+  drift into checking different things — the failure this whole session has been
+  about, applied to the checkers themselves.
+- **The hook is VERSIONED at `scripts/hooks/pre-push`, install with
+  `scripts/hooks/install.sh`.** `.git/hooks` is untracked, so a fresh clone had
+  neither protection and nothing said so — including the v1-push refusal this
+  file describes as enforced.
+- **Testing a hook: `echo x | hook | grep` reports the exit of the `echo`.**
+  The first run of these tests showed all six cases green when none of them had
+  been read, with the refusal text visibly on screen.
+
 **`npm run verify` runs what CI runs** (typecheck, lint, build). To reproduce
 CI exactly, move the env file aside first:
 
