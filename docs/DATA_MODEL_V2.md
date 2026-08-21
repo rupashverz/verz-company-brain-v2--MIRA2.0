@@ -240,7 +240,26 @@ one look identical from the answer, and that is what it exists to separate.
 
 ---
 
-## 5. Migration numbering — the hazard this repo already hit
+## 5. Applied so far
+
+| Migration | What | Status |
+|---|---|---|
+| **0086** | drop 5 never-populated, never-read columns | **applied 2026-08-21, verified against the live DB** |
+| **0087** | `models` unique on `(provider_key, model_id)` — §15.5.1 | **applied, and the constraint proven by a refused insert** |
+
+Row counts unchanged either side: clients 3,485 · websites 3,607 ·
+ai_conversations 473 · models 2. Nothing else in the list below has been
+written.
+
+**Two things caught in the doing, both by checking rather than assuming.** The
+§15 item says "provider plus model id" and the column is `provider_key` — the
+migration would have failed on deploy. And the first duplicate-insert test
+"passed" because a *different* constraint refused it; a test that passes for
+the wrong reason has not run.
+
+---
+
+## 6. Migration numbering — the hazard this repo already hit
 
 Latest is **0085**. This work adds roughly fifteen migrations, and CLAUDE.md
 records what happened last time two lines of work numbered at once:
@@ -260,7 +279,7 @@ migration whose whole job was to revoke a privilege.
 
 ---
 
-## 6. Order, and what actually blocks what
+## 7. Order, and what actually blocks what
 
 ```
 departments + role_departments   ─┬─► 16.B.11 user→department, user→agent

@@ -3063,7 +3063,7 @@ Everything downstream is measured from here. Ship before anything that changes b
 
 ### Phase 5 — provider separation, executed (about 2.5 days)
 
-- 15.5.1 ⬜ A uniqueness constraint on provider plus model id. Safe today, two rows, no collisions
+- ~~15.5.1~~ ✅ **DONE 2026-08-21 — migration 0087.** A unique index on `(provider_key, model_id)`. **The item said "provider" and the column is `provider_key`** — checked against the live table before applying, which is the difference between a migration and a failed deploy. Proving it works took three attempts: the first two duplicate-inserts were refused by `idx_models_tier_order` and `models_status_check` firing first, so they proved nothing about the new index. **A test that passes for the wrong reason is a test that has not run**
 - 15.5.2 ⬜ Provider key starts choosing the adapter. This is the armed one: the registry already loads provider key on every request and the current adapter already discards it, so a row keyed to a different provider today gets sent to the wrong vendor's endpoint. Fix: the caller resolves the adapter from the model's own provider
 - 15.5.3 ⬜ Two model capabilities, each shipped with its reader in the same commit: whether a model supports tool calling, refuse a tools-required route to one that does not, and its reasoning style, which sizes the classifier's token cap, today a hardcoded number for one specific model's behaviour. Discipline: a capability column ships in the same commit as the code that refuses a request because of it — this is why vision, structured output and streaming are explicitly deferred, not added speculatively
 
