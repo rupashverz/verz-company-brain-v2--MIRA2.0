@@ -39,6 +39,7 @@ import { createClient } from "@supabase/supabase-js";
 import { writeAuditLog } from "./audit-log.mjs";
 import { verifySync } from "./sync-verify.mjs";
 import { recordRun, statusFromVerdict } from "./record-run.mjs";
+import { classifyTicket } from '../lib/tickets/classify.ts';
 import { canonicalDomain } from "./canonical-domain.mjs";
 import { fetchAllOrdered } from "./paginate.mjs";
 
@@ -232,6 +233,10 @@ async function main() {
       client_id: website?.client_id ?? null,
       website_id: website?.id ?? null,
       subject: t.subject || `(no subject — ticket ${t.id})`,
+      // 16.0.7. Classified on arrival, or the backfill decays from the day it
+      // runs. Same function the webhook calls, so a synced ticket and a
+      // pushed one cannot disagree about what they are.
+      ...(() => { const c = classifyTicket(t.subject); return { source_class: c.sourceClass, source_class_rule: c.rule }; })(),
       status: STATUS_MAP[t.status] ?? null,
       priority: PRIORITY_MAP[t.priority] ?? null,
       category: t.type ?? null,

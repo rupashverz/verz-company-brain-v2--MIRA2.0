@@ -3324,15 +3324,15 @@ decomposed when the one before it completes.**
 
 #### 16.0.7 — classify machine tickets · ~1d · *must precede 16.E.6*
 
-- 16.0.7.1 ⬜ **Confirm the population before changing anything**
-  - 16.0.7.1.1 ⬜ Count tickets whose requester domain is the monitoring vendor: expected **4,493**
-  - 16.0.7.1.2 ⬜ Confirm they resolved via the **subject line**, not the requester — `INFRA_DOMAINS` already excludes the vendor as requester, so the fallback path is what let them through
-  - 16.0.7.1.3 ⬜ Check whether any OTHER machine sender is in there. **One vendor found is not one vendor present**
-- 16.0.7.2 ⬜ **Add the marker, with its reader in the same commit**
-  - 16.0.7.2.1 ⬜ Migration: `tickets.source_class` — `'human' | 'machine'`, **default `'human'`** so a row that says nothing is treated as real work
+- ~~16.0.7.1~~ ✅ **DONE — and the number was wrong by a factor of nearly three.**
+  - ~~16.0.7.1.1~~ ✅ **9,426 from that vendor, across 78 clients** — not 4,493 under one. The original figure was the biggest cluster, found by looking at the heaviest client. A spotlight, not a sweep
+  - ~~16.0.7.1.2~~ ✅ Confirmed. And the vendor list would not have been enough anyway: **site-lockout notices arrive from 20 different senders, most of them the client own domain**
+  - ~~16.0.7.1.3~~ ✅ **The step that paid for itself.** Eleven automated shapes, not one: monitor up/down, site lockout, security digest, WP updates digest, package update, scan report, two OTP kinds, comment moderation, listing notification. **12,229 of 30,240 tickets — 40.4%, not 14.9%.** My first detector ranked SENDERS by repetitiveness and would have missed the largest: the vendor sends 68 different shapes, scoring 39%
+- ~~16.0.7.2~~ ✅ **DONE — migration 0088.**
+  - ~~16.0.7.2.1~~ ✅ `source_class` **and** `source_class_rule` — the answer and why. A classification with no reason is un-auditable, and the rule name makes a bad rule one query from its blast radius
   - 16.0.7.2.2 ⬜ The reader: ticket analytics and the per-client counts exclude `machine`
-  - 16.0.7.2.3 ⬜ The sync and the webhook both set it on arrival, or tomorrow's alerts land unclassified
-- 16.0.7.3 ⬜ Backfill the 4,493, and re-run the heaviest-clients query to confirm the ranking changes
+  - ~~16.0.7.2.3~~ ✅ Both wired to **one** `lib/tickets/classify.ts`, imported by raw Node and by TypeScript — the `eval-suite.ts` arrangement. Two copies would let a synced ticket and a pushed one disagree
+- ~~16.0.7.3~~ ✅ **16,636 rows written, and idempotent — a second run reports 0.** Heaviest clients: Nan Nan 4,506 → 13 · Garibaldi 926 → 4 · Grace Wong 541 → 13 · Melody Lim 501 → 6 · VERZ DESIGN 686 → 686, genuinely human
 - 16.0.7.4 ⬜ Exclude `machine` from 16.E.6's corpus **at the query, not by remembering**
 - 16.0.7.5 ⬜ **Do not discard them.** 4,493 downtime alerts on one domain is an operational fact nobody is reading. Surface as an uptime series on that client
 

@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { supabaseService } from "@/lib/supabase";
 import { writeAuditLog } from "@/lib/audit";
 import { safeCompare } from "@/lib/auth";
+import { classifyTicket } from "@/lib/tickets/classify";
 
 // See app/api/brain/client/[id]/route.ts for why this matters — this route's
 // clients lookup by laravel_client_id must never serve a stale fetch-cached
@@ -141,6 +142,10 @@ export async function POST(req: NextRequest) {
         client_id: clientId,
         website_id: websiteId,
         subject: payload.subject,
+        // 16.0.7. The same classifier the nightly sync uses. A ticket that
+        // arrives by push and the same ticket seen by the sync must land in
+        // the same class, or the counts depend on which door it came in.
+        ...(() => { const c = classifyTicket(payload.subject); return { source_class: c.sourceClass, source_class_rule: c.rule }; })(),
         status: normalizeStatusOrPriority(payload.status, STATUS_MAP) ?? "open",
         priority: normalizeStatusOrPriority(payload.priority, PRIORITY_MAP) ?? "medium",
         category: payload.type ?? null,
