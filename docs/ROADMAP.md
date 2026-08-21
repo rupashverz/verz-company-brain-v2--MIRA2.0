@@ -3374,11 +3374,11 @@ decomposed when the one before it completes.**
 
 #### 16.0.6 — a ranked candidate list for the watchlist · ~0.5d · *nothing blocks it*
 
-- 16.0.6.1 ⬜ **Build the candidate query**
-  - 16.0.6.1.1 ⬜ Every non-deleted `service_line` with a future `expires_at`, resolved to its website's canonical domain
-  - 16.0.6.1.2 ⬜ Rank by `contract_value` where known — 261 of 4,544 plans have one, so most will rank on the fallback
-  - 16.0.6.1.3 ⬜ Fallback rank: ticket count, then service-line count. **Say which rank each row got**, or a list ordered by an invisible rule is one nobody trusts
-  - 16.0.6.1.4 ⬜ Flag any domain the on-demand sweep has ever seen fail — that is the strongest single reason to watch a site
+- ~~16.0.6.1~~ ✅ **DONE — `v_watchlist_candidates`, migrations 0090 and 0091.** 1,401 candidates.
+  - ~~16.0.6.1.1~~ ✅ 1,401 websites carry a live service line, excluding already-watched domains — the join cuts at the first slash, because `site_watchlist` holds `wp.verzinc.com/live_beacons` and `websites.domain` is the bare host
+  - ~~16.0.6.1.2~~ ✅ **And contract value turned out to be the WRONG primary rank.** 758 sites had one, and **709 of those values were ZERO** — ranked above the bottom tier on the strength of a number that says nothing (fixed in 0091; 49 are genuine). Recent failure is the better signal and is now tier 1
+  - ~~16.0.6.1.3~~ ✅ `rank_reason` names it on every row: `failed_recently` 41 · `failed_before` 10 · `contract_value` 49 · `has_live_services` 1,301. A list ordered by an invisible rule is one nobody trusts
+  - ~~16.0.6.1.4~~ ✅ Better than planned. This said *flag anything the sweep has seen fail*; 0089 gave the monitor own history, so the top of the list is **sabahtradetourism.com.sg with 34 down-alerts in 90 days**, not a flag
 - 16.0.6.2 ⬜ **Put it where he decides**
   - 16.0.6.2.1 ⬜ Platform → Site health gains a *Suggested* list beside the watchlist
   - 16.0.6.2.2 ⬜ One click writes one `site_watchlist` row. **No bulk-add button** — bulk is how 2,900 sites get enrolled by accident, which is the thing being corrected
