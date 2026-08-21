@@ -51,6 +51,24 @@ streaming       none anywhere in the provider layer
 ```
 
 Round count is already low — 220 of 232 conversations use 1 or 2 tool rounds.
+**Coverage of the inputs, measured 2026-08-21.** The figures above are about
+how the system answers. These are about what it answers *from*, and they were
+not in the first draft of this document:
+
+```
+site verification        4 of 3,583 websites      built, scheduled, 0.2% covered
+service lines priced   700 of 2,920  (24%)        renewal revenue 76% invisible
+contract values        261 of 4,544  (6%)         per-client profitability unanswerable
+hours logged           977 of 3,220  (30%)        service-credit answers rest on absent data
+machine tickets      4,493 of 30,216 (14.9%)      one domain's uptime alerts, filed as client tickets
+ticket AI summaries      2 of 30,216              the column exists and is empty
+contactable clients    398 of 400    (99.5%)      NOT a problem — measured expecting a gap
+```
+
+**These bind before latency does.** A faster, safer, self-learning system built
+on 24% price coverage is a faster, safer, self-learning way to be confidently
+wrong. Tracked as ROADMAP 16.0.6, 16.0.7, 16.0.8, 16.A.9 and 16.A.10.
+
 "Shorten the loop" is the wrong fix. **Each individual call is slow**, split
 between processing a 12,857-token prompt and generating ~500 tokens.
 
@@ -234,6 +252,7 @@ one-command rebuild.
 | Eval harness | golden corpus (owned) | Promptfoo · DeepEval · Ragas | **days** | corpus is yours; only the runner changes |
 | Async queue | Postgres + worker | pgmq · BullMQ · Temporal | **days** | jobs are rows; the consumer is small |
 | Sync / ingestion | scripts + GH Actions | n8n · Temporal · Airbyte | **days** | the 19 integrity checks are the contract |
+| **Verification** *(added 2026-08-21)* | owned code — **built and idle, 4 of 3,583** | WHOIS/TLS vendors · uptime services | **hours** | `check-live-vs-records.mjs` already does it. **This table listed twenty layers and omitted the one that makes rank 1 of §15's truth hierarchy reachable** |
 | App hosting | Vercel | Fly · Railway · Render · Docker | **days** | only `waitUntil` × 3 is Vercel-specific |
 | Task orchestrator | Dify | LangGraph · CrewAI | **weeks** | only if the YAML DSL is in git; canvas-only is months |
 | Auth | Supabase Auth | Clerk · Auth0 · Keycloak | **weeks** | live sessions must migrate |
@@ -262,6 +281,15 @@ Two lanes removes most of what the single-stack design carried.
 ## 9. The learning loop
 
 **The loop already exists. A human is the entire middle of it.**
+
+> **Precondition, added 2026-08-21.** Everything below is sound and almost none
+> of it can start yet. **472 questions total, 0 ever rated, ~67 a day** —
+> clustering at that volume produces clusters of one. Signal capture ships
+> immediately because nothing else can begin without it; the machinery built on
+> top of it is **trigger-gated on 50+ distinct clusters or 1,000 questions**,
+> not scheduled. Nine of the twelve roadmap items in this phase moved behind
+> that trigger. **A learning loop with nothing to learn from is a scheduled
+> disappointment.**
 
 Every improvement this system has had followed the same four steps:
 
@@ -501,6 +529,14 @@ structured-output or streaming *capability columns* before a caller refuses a
 request because of them. Per-agent model binding before two agents genuinely
 need different models.
 
+**This rule caught two violations in the plan built on top of it, 2026-08-21.**
+Worth recording, because a discipline nobody has ever been inconvenienced by is
+usually not being applied. **16.B.6 simulation-before-action** builds a
+simulator for a system that takes no actions, and **16.D.2 MCP** builds a
+protocol surface whose only consumers are themselves deferred. Both are now
+Phase G with named triggers. Neither was cut for being difficult; both were cut
+for having no caller.
+
 **Discipline:** a capability column ships in the same commit as the code that
 refuses a request because of it.
 
@@ -616,13 +652,28 @@ sharpens §14.1's cross-source verification from "say they disagree" into
 something operable. Declare precedence once:
 
 ```
-1  primary system of record   Laravel for contracts · Lark Base for renewals
+1  primary system of record   Laravel for contracts
+                             REGISTRAR + CERTIFICATE for domain/SSL expiry
 2  our synced database        Supabase, with synced_at
 3  approved document          an SOP in knowledge_documents
 4  agent-generated knowledge   a synthesised ticket entry
 5  learned experience          "in 17 cases, PM contact worked better"
 6  model inference             anything the model concluded unaided
 ```
+
+**Corrected 2026-08-21, and the correction matters more than the original.**
+This block first named *"Lark Base for renewals"* as rank 1. It is not. The
+Lark Base is a **human-maintained copy** of what the registrar and the
+certificate say — rank 2 by this hierarchy's own definition, sitting in the
+rank 1 slot. Which means the highest-value data class in the business was
+declared authoritative while being hearsay.
+
+The real rank 1 is reachable, cheap and already built: `check-live-vs-records.mjs`
+reads reachability and TLS expiry nightly. It covers **4 domains of 3,583**.
+So the system reads rank 2 on 99.8% of the estate, and the hierarchy that was
+supposed to prevent exactly this named the copy as the source. ROADMAP 16.0.6
+closes it. **A declared hierarchy is only worth what its rank 1 is actually
+pointed at.**
 
 Then Lark saying 21 credits against Laravel's 23 has a defined answer: Laravel
 wins *for contract facts*, and the disagreement is still surfaced. Where two

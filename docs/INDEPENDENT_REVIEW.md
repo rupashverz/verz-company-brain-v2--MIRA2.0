@@ -236,9 +236,16 @@ so rather than quoting a full allowance.
 These are arguments against my own plan. Each names what would have to become
 true for the work to be justified.
 
-### R1. Phase E: 12 items down to 2 — frees ~15 days
-Keep **16.E.1** (signal capture, which must ship immediately and is cheap) and
-**16.E.6** (ticket synthesis, after A3). Move the other ten behind a trigger.
+### R1. Phase E: 12 items down to 3 — frees ~15 days
+Keep **16.E.1** (signal capture, which must ship immediately and is cheap),
+**16.E.6** (ticket synthesis, after A3) and **16.E.7**. Move the other nine
+behind a trigger.
+
+*Corrected while applying: this first said "down to 2", gating 16.E.7 with the
+rest. That was wrong. 16.E.7 is knowledge audience scoping and says explicitly
+that it happens* before *the next ingest — and 16.E.6* is *that ingest. Gating
+one while shipping the other recreates the exact ordering error E.7 exists to
+prevent.*
 
 The plan asks for `learning_candidates`, clustering, five separated stores, a
 human teaching interface, agent versioning, fast and slow loops. All are sound
@@ -283,7 +290,11 @@ different depths. Two items means two schemas and two surfaces for one idea.
 | §16 Phases 0–F as written | 70–79 |
 | less R1–R4 | −20 |
 | plus A1–A5 | +9 |
-| **Revised** | **59–68** |
+| **Revised** | **54–64**, midpoint 59 |
+
+*The 59–68 first published here was arithmetic on the old phase midpoints. The
+figure above is recomputed from the phase table as actually applied — Phase 0
+at ~7 days, A at 14–16, B at 8–10, C at 4–6, D at 7–9, E at ~5, F at 9–11.*
 
 **The plan gets about two weeks shorter and materially more valuable**, because
 the removals are work that cannot pay off yet and the additions are work whose
