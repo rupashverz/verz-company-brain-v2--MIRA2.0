@@ -450,10 +450,10 @@ tr.d3 .tl-tx, tr.d4 .tl-tx { color: var(--muted, #6B6663); }
       </p>
       <div class="progress">
         <div class="progress-head">
-          <span class="progress-pct">42%</span>
-          <span class="progress-say"><b>218</b> done of <b>517</b> tracked tasks &middot; <b>299</b> to go (21 part done)</span>
+          <span class="progress-pct">43%</span>
+          <span class="progress-say"><b>224</b> done of <b>517</b> tracked tasks &middot; <b>293</b> to go (22 part done)</span>
         </div>
-        <div class="bar"><i style="width:42%"></i></div>
+        <div class="bar"><i style="width:43%"></i></div>
         <p class="progress-note">
           <b>13</b> gated (designed, waiting on a named trigger) and
           <b>5</b> retired are counted but not divided by &mdash; cancelling work
@@ -473,7 +473,7 @@ tr.d3 .tl-tx, tr.d4 .tl-tx { color: var(--muted, #6B6663); }
         <div class="count"><b>13</b><span>gated on a trigger</span></div>
       </div>
 
-      <p class="doingnow idle"><b>Nothing in hand right now.</b> Next up: <code>16.0.3.1</code> Extract from the one working implementation**, not from a blank page</p>
+      <p class="doingnow idle"><b>Nothing in hand right now.</b> Next up: <code>16.0.3.4</code> Seed 16.C.2's conformance suite with the five guarantees, so a second reasoner is testable the day it exists</p>
 
       <details class="tasklist" open>
         <summary>Every task, 546 of them</summary>
@@ -2784,33 +2784,33 @@ tr.d3 .tl-tx, tr.d4 .tl-tx { color: var(--muted, #6B6663); }
                 </tbody>
               </table>
             </details><details class="tl-sec" open>
-              <summary>16.0.3 — the Reasoner interface · ~1.5d · 16.A.3 cannot land without it <span class="tl-count">0/7</span></summary>
+              <summary>16.0.3 — the Reasoner interface · ~1.5d · 16.A.3 cannot land without it <span class="tl-count">6/7</span></summary>
               <table class="tl">
                 <tbody>
                 <tr class="d4">
                   <td class="tl-id"><code>16.0.3.1</code></td>
-                  <td class="tl-st"><span class="st-open">Not started</span></td>
-                  <td class="tl-tx">Extract from the one working implementation**, not from a blank page</td>
+                  <td class="tl-st"><span class="st-done">Done</span></td>
+                  <td class="tl-tx">DONE — lib/brain/reasoner-interface.ts. Extracted from answerQuestion, which takes seven positional parameters** — four optional,…</td>
                 </tr><tr class="d4">
                   <td class="tl-id"><code>16.0.3.1.1</code></td>
-                  <td class="tl-st"><span class="st-open">Not started</span></td>
-                  <td class="tl-tx">A key</td>
+                  <td class="tl-st"><span class="st-done">Done</span></td>
+                  <td class="tl-tx">key, matching settings.BRAIN_REASONER.allowed_values</td>
                 </tr><tr class="d4">
                   <td class="tl-id"><code>16.0.3.1.2</code></td>
-                  <td class="tl-st"><span class="st-open">Not started</span></td>
-                  <td class="tl-tx">Guarantees: tools honoured · redaction applied · trace emitted · usage accounted · prompt version recorded</td>
+                  <td class="tl-st"><span class="st-done">Done</span></td>
+                  <td class="tl-tx">All five written down, each with the reason it is separate. Trace must survive a FAILED run — a call that dies on round four…</td>
                 </tr><tr class="d4">
                   <td class="tl-id"><code>16.0.3.1.3</code></td>
-                  <td class="tl-st"><span class="st-open">Not started</span></td>
-                  <td class="tl-tx">One run method, taking the options object from 15.3.1 rather than seven positional parameters</td>
+                  <td class="tl-st"><span class="st-done">Done</span></td>
+                  <td class="tl-tx">run(req: ReasonerRequest)</td>
                 </tr><tr class="d4">
                   <td class="tl-id"><code>16.0.3.2</code></td>
-                  <td class="tl-st"><span class="st-open">Not started</span></td>
-                  <td class="tl-tx">Registry, and the allowed-values list that names what may be selected</td>
+                  <td class="tl-st"><span class="st-done">Done</span></td>
+                  <td class="tl-tx">lib/brain/reasoners.ts. An in-process map, NOT a reasoners table — §13: a registry row before the interface has a second…</td>
                 </tr><tr class="d4">
                   <td class="tl-id"><code>16.0.3.3</code></td>
-                  <td class="tl-st"><span class="st-open">Not started</span></td>
-                  <td class="tl-tx">15.4.2 — CI assertion two, both directions.* Every allowed value resolves to a registered reasoner, and every registered reasoner…</td>
+                  <td class="tl-st"><span class="st-done">Done</span></td>
+                  <td class="tl-tx">DONE — npm run check:reasoners, and PROVEN TO FAIL.* Both directions agree today. Tested by registering a ghost reasoner and…</td>
                 </tr><tr class="d4">
                   <td class="tl-id"><code>16.0.3.4</code></td>
                   <td class="tl-st"><span class="st-open">Not started</span></td>
@@ -2952,7 +2952,7 @@ tr.d3 .tl-tx, tr.d4 .tl-tx { color: var(--muted, #6B6663); }
                   <td class="tl-tx">§15 Phase 1 — the ledger migration, both CI assertions, website_360 made reachable, access_refusals, and the two screens that…</td>
                 </tr><tr class="d3">
                   <td class="tl-id"><code>16.0.3</code></td>
-                  <td class="tl-st"><span class="st-open">Not started</span></td>
+                  <td class="tl-st"><span class="st-part">Part done</span></td>
                   <td class="tl-tx">15.4.1 — the Reasoner interface. A key, guarantees covering tools, redaction, trace, usage and prompt versions, and a run method.…</td>
                 </tr><tr class="d3">
                   <td class="tl-id"><code>16.0.4</code></td>
@@ -3235,7 +3235,7 @@ tr.d3 .tl-tx, tr.d4 .tl-tx { color: var(--muted, #6B6663); }
         <table>
           <thead><tr><th>Section</th><th>Done</th><th>Open</th><th></th></tr></thead>
           <tbody>
-          <tr><td>1. Access & identity</td><td class="n">36</td><td class="n">4</td><td class="pcell"><span class="minibar"><i style="width:90%"></i></span> 90%</td></tr><tr><td>2. Admin Console</td><td class="n">61</td><td class="n">40</td><td class="pcell"><span class="minibar"><i style="width:60%"></i></span> 60%</td></tr><tr><td>2.9 Model benchmarking</td><td class="n">4</td><td class="n">1</td><td class="pcell"><span class="minibar"><i style="width:80%"></i></span> 80%</td></tr><tr><td>2.10 Admin console v2 — 🔨 *raised by Rupash 2026-08-17*</td><td class="n">20</td><td class="n">14</td><td class="pcell"><span class="minibar"><i style="width:59%"></i></span> 59%</td></tr><tr><td>2.11 Enterprise-grade sweep</td><td class="n">11</td><td class="n">10</td><td class="pcell"><span class="minibar"><i style="width:52%"></i></span> 52%</td></tr><tr><td>3. Infrastructure</td><td class="n">8</td><td class="n">16</td><td class="pcell"><span class="minibar"><i style="width:33%"></i></span> 33%</td></tr><tr><td>4. Data quality</td><td class="n">6</td><td class="n">3</td><td class="pcell"><span class="minibar"><i style="width:67%"></i></span> 67%</td></tr><tr><td>5. Knowledge — *Plan Phase 3, "ongoing"*</td><td class="n">2</td><td class="n">5</td><td class="pcell"><span class="minibar"><i style="width:29%"></i></span> 29%</td></tr><tr><td>6. MIRA's capability ladder — *Plan Phases 2, 6, 7, 8, 9, 10*</td><td class="n">26</td><td class="n">60</td><td class="pcell"><span class="minibar"><i style="width:30%"></i></span> 30%</td></tr><tr><td>7. Freshdesk AI assistant</td><td class="n">1</td><td class="n">6</td><td class="pcell"><span class="minibar"><i style="width:14%"></i></span> 14%</td></tr><tr><td>8. Commercial / Xero</td><td class="n">0</td><td class="n">6</td><td class="pcell"><span class="minibar"><i style="width:0%"></i></span> 0%</td></tr><tr><td>9. The other Brains</td><td class="n">4</td><td class="n">17</td><td class="pcell"><span class="minibar"><i style="width:19%"></i></span> 19%</td></tr><tr><td>10. Cost staging — *Plan §9*</td><td class="n">1</td><td class="n">6</td><td class="pcell"><span class="minibar"><i style="width:14%"></i></span> 14%</td></tr><tr><td>11. Adoption — *plan §10's third role*</td><td class="n">1</td><td class="n">4</td><td class="pcell"><span class="minibar"><i style="width:20%"></i></span> 20%</td></tr><tr><td>12. The role only Verz can fill — *Plan §10*</td><td class="n">0</td><td class="n">5</td><td class="pcell"><span class="minibar"><i style="width:0%"></i></span> 0%</td></tr><tr><td>13. Money redaction leaked through the byType buckets</td><td class="n">6</td><td class="n">2</td><td class="pcell"><span class="minibar"><i style="width:75%"></i></span> 75%</td></tr><tr><td>15. Platform architecture — Agent / Channel / Reasoner / Model separation</td><td class="n">3</td><td class="n">24</td><td class="pcell"><span class="minibar"><i style="width:11%"></i></span> 11%</td></tr><tr><td>16. The Company Brain platform — speed, learning, and the seams</td><td class="n">28</td><td class="n">76</td><td class="pcell"><span class="minibar"><i style="width:27%"></i></span> 27%</td></tr>
+          <tr><td>1. Access & identity</td><td class="n">36</td><td class="n">4</td><td class="pcell"><span class="minibar"><i style="width:90%"></i></span> 90%</td></tr><tr><td>2. Admin Console</td><td class="n">61</td><td class="n">40</td><td class="pcell"><span class="minibar"><i style="width:60%"></i></span> 60%</td></tr><tr><td>2.9 Model benchmarking</td><td class="n">4</td><td class="n">1</td><td class="pcell"><span class="minibar"><i style="width:80%"></i></span> 80%</td></tr><tr><td>2.10 Admin console v2 — 🔨 *raised by Rupash 2026-08-17*</td><td class="n">20</td><td class="n">14</td><td class="pcell"><span class="minibar"><i style="width:59%"></i></span> 59%</td></tr><tr><td>2.11 Enterprise-grade sweep</td><td class="n">11</td><td class="n">10</td><td class="pcell"><span class="minibar"><i style="width:52%"></i></span> 52%</td></tr><tr><td>3. Infrastructure</td><td class="n">8</td><td class="n">16</td><td class="pcell"><span class="minibar"><i style="width:33%"></i></span> 33%</td></tr><tr><td>4. Data quality</td><td class="n">6</td><td class="n">3</td><td class="pcell"><span class="minibar"><i style="width:67%"></i></span> 67%</td></tr><tr><td>5. Knowledge — *Plan Phase 3, "ongoing"*</td><td class="n">2</td><td class="n">5</td><td class="pcell"><span class="minibar"><i style="width:29%"></i></span> 29%</td></tr><tr><td>6. MIRA's capability ladder — *Plan Phases 2, 6, 7, 8, 9, 10*</td><td class="n">26</td><td class="n">60</td><td class="pcell"><span class="minibar"><i style="width:30%"></i></span> 30%</td></tr><tr><td>7. Freshdesk AI assistant</td><td class="n">1</td><td class="n">6</td><td class="pcell"><span class="minibar"><i style="width:14%"></i></span> 14%</td></tr><tr><td>8. Commercial / Xero</td><td class="n">0</td><td class="n">6</td><td class="pcell"><span class="minibar"><i style="width:0%"></i></span> 0%</td></tr><tr><td>9. The other Brains</td><td class="n">4</td><td class="n">17</td><td class="pcell"><span class="minibar"><i style="width:19%"></i></span> 19%</td></tr><tr><td>10. Cost staging — *Plan §9*</td><td class="n">1</td><td class="n">6</td><td class="pcell"><span class="minibar"><i style="width:14%"></i></span> 14%</td></tr><tr><td>11. Adoption — *plan §10's third role*</td><td class="n">1</td><td class="n">4</td><td class="pcell"><span class="minibar"><i style="width:20%"></i></span> 20%</td></tr><tr><td>12. The role only Verz can fill — *Plan §10*</td><td class="n">0</td><td class="n">5</td><td class="pcell"><span class="minibar"><i style="width:0%"></i></span> 0%</td></tr><tr><td>13. Money redaction leaked through the byType buckets</td><td class="n">6</td><td class="n">2</td><td class="pcell"><span class="minibar"><i style="width:75%"></i></span> 75%</td></tr><tr><td>15. Platform architecture — Agent / Channel / Reasoner / Model separation</td><td class="n">3</td><td class="n">24</td><td class="pcell"><span class="minibar"><i style="width:11%"></i></span> 11%</td></tr><tr><td>16. The Company Brain platform — speed, learning, and the seams</td><td class="n">34</td><td class="n">70</td><td class="pcell"><span class="minibar"><i style="width:33%"></i></span> 33%</td></tr>
           </tbody>
         </table>
       </details>
@@ -7628,14 +7628,14 @@ decomposed when the one before it completes.</strong></p>
 <hr>
 <h4>16.0.3 — the Reasoner interface · ~1.5d · <em>16.A.3 cannot land without it</em></h4>
 <ul>
-<li>16.0.3.1 ⬜ <strong>Extract from the one working implementation</strong>, not from a blank page<ul>
-<li>16.0.3.1.1 ⬜ A key</li>
-<li>16.0.3.1.2 ⬜ Guarantees: tools honoured · redaction applied · trace emitted · usage accounted · prompt version recorded</li>
-<li>16.0.3.1.3 ⬜ One <code>run</code> method, taking the options object from 15.3.1 rather than seven positional parameters</li>
+<li><del>16.0.3.1</del> ✅ <strong>DONE — <code>lib/brain/reasoner-interface.ts</code>.</strong> Extracted from <code>answerQuestion</code>, which takes <strong>seven positional parameters</strong> — four optional, three of them sets or strings, so a caller passing <code>capabilities</code> where <code>allowedTools</code> belonged would type-check cleanly and gate on the wrong thing<ul>
+<li><del>16.0.3.1.1</del> ✅ <code>key</code>, matching <code>settings.BRAIN_REASONER.allowed_values</code></li>
+<li><del>16.0.3.1.2</del> ✅ All five written down, each with the reason it is separate. <strong>Trace must survive a FAILED run</strong> — a call that dies on round four after three tool calls is the most diagnostic thing here and used to leave nothing. <strong>Usage is the whole run, not the last round</strong> — cost figures were once 34% overstated for a related reason</li>
+<li><del>16.0.3.1.3</del> ✅ <code>run(req: ReasonerRequest)</code></li>
 </ul>
 </li>
-<li>16.0.3.2 ⬜ Registry, and the allowed-values list that names what may be selected</li>
-<li>16.0.3.3 ⬜ <strong>15.4.2 — CI assertion two, both directions.</strong> Every allowed value resolves to a registered reasoner, and every registered reasoner appears in the list. <em>One direction is how <code>website_360</code> stayed unreachable</em></li>
+<li><del>16.0.3.2</del> ✅ <code>lib/brain/reasoners.ts</code>. <strong>An in-process map, NOT a <code>reasoners</code> table</strong> — §13: a registry row before the interface has a second implementation is a column describing an intention. It becomes a table at 15.4.3, when something configures it per agent. <strong><code>dify</code> is registered and described honestly as a HANDOFF, not a guaranteeing reasoner</strong> — it is a live selectable value with a real branch in the ask route, and flattening the two would let a caller assume redaction had run when the question had gone to somebody else service</li>
+<li><del>16.0.3.3</del> ✅ <strong>DONE — <code>npm run check:reasoners</code>, and PROVEN TO FAIL.</strong> Both directions agree today. Tested by registering a ghost reasoner and watching it report <em>REGISTERED BUT UNSELECTABLE</em>, then reverting — <strong>a check nobody has seen fail is a check nobody has tested</strong>, which this repo learned when a duplicate-insert test passed because a different constraint refused it first</li>
 <li>16.0.3.4 ⬜ Seed 16.C.2&#39;s conformance suite with the five guarantees, so a second reasoner is testable the day it exists</li>
 </ul>
 <hr>
@@ -7694,7 +7694,7 @@ alongside Phase A; most touch nothing Phase A touches.</p>
 <ul>
 <li>16.0.1 ⬜ §15 Phase 0 in full — eight corrections that are wrong today: one feedback window, answered-vs-attempted delivery counting, the provider cache honouring its own promise, no model reported that never answered, three screens stating a deleted rule, the DM policy screen showing what is actually enforced, and one exported set of refusal words</li>
 <li>16.0.2 ⬜ §15 Phase 1 — the ledger migration, both CI assertions, <code>website_360</code> made reachable, <code>access_refusals</code>, and the two screens that report the wrong numbers. <strong>The ledger is a prerequisite for Phase F</strong>: without <code>assistant_key</code> and <code>channel_key</code> on conversations there is no per-agent attribution</li>
-<li>16.0.3 ⬜ <strong>15.4.1 — the Reasoner interface.</strong> A key, guarantees covering tools, redaction, trace, usage and prompt versions, and a run method. <strong>16.A.3 cannot land without this</strong>; it is the seam the AI SDK plugs into</li>
+<li>16.0.3 🔨 <strong>15.4.1 — the Reasoner interface.</strong> A key, guarantees covering tools, redaction, trace, usage and prompt versions, and a run method. <strong>16.A.3 cannot land without this</strong>; it is the seam the AI SDK plugs into</li>
 <li>16.0.4 ⬜ <strong>15.5.2 — provider key chooses the adapter.</strong> Armed today: the registry loads provider key on every request and the adapter discards it, so a row keyed to a different vendor goes to the wrong endpoint</li>
 <li>16.0.5 ⬜ §15 Phase 2 — channel resolved from the table by key and kind, the three seeded <code>channels.config</code> keys given readers, formatting made channel-owned. <strong>And the correction that goes with it: A CHANNEL IS NOT AN AGENT.</strong> Rupash, 2026-08-21: <em>&quot;Channel is the door that user/staff will be using and may call the agents (multiple agents) based on the tasks. Don&#39;t treat MIRA as an agent — it is just a door inside the channel.&quot;</em> Everything written before that calls MIRA &quot;the assistant&quot;, true while one Lark app fronted one agent and false the moment 16.F.9 lands. <strong><code>channels</code> and <code>assistants</code> must stop being read as the same object</strong>, or 16.0.2&#39;s per-agent ledger records the door instead of the agent and <em>&quot;which agent answered&quot;</em> stays unanswerable</li>
 </ul>

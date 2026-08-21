@@ -37,7 +37,8 @@
     "docs:check": "npm run roadmap:check && npm run roadmap:consistent && npm run architecture:check",
     "check:tools": "node scripts/check-tool-reachability.mjs",
     "check:parallel": "node scripts/check-parallel-safety.mjs",
-    "roadmap:consistent": "node scripts/check-roadmap-consistency.mjs"
+    "roadmap:consistent": "node scripts/check-roadmap-consistency.mjs",
+    "check:reasoners": "node scripts/check-reasoners.mjs"
   },
   "dependencies": {
     "@radix-ui/react-dialog": "^1.1.23",

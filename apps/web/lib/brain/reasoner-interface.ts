@@ -1,0 +1,127 @@
+/**
+ * The Reasoner seam — ROADMAP 16.0.3 / §15.4.1.
+ *
+ * WHY THIS EXISTS AND WHY IT IS SMALL. 16.A.3 replaces the hand-written tool
+ * loop with the Vercel AI SDK. That swap is only safe if there is a named
+ * boundary with stated guarantees on both sides of it, because the thing being
+ * replaced is the code that decides what MIRA is allowed to see. Without a
+ * seam, "swap the reasoner" means "rewrite the middle of the request path and
+ * hope".
+ *
+ * EXTRACTED FROM THE ONE WORKING IMPLEMENTATION, not designed on a blank page.
+ * Every field below already exists as a positional parameter of
+ * `answerQuestion`, which today takes SEVEN of them. Nothing here is
+ * speculative: an options object is §15.3.1, and the guarantees are what the
+ * existing loop already does.
+ *
+ * ── THE FIVE GUARANTEES ─────────────────────────────────────────────────────
+ *
+ * Any implementation registered here MUST, and 16.C.2's conformance suite is
+ * what will hold it to them:
+ *
+ *   1. TOOLS HONOURED. Only tools in `allowedTools` are offered to the model.
+ *      The model is not told about the rest — it cannot call what it never
+ *      saw, so someone without a capability gets an answer that simply does
+ *      not mention it, rather than a refusal mid-sentence that reads like a
+ *      malfunction.
+ *
+ *   2. REDACTION APPLIED. Field-level gating runs on every tool result before
+ *      it reaches the model, driven by `capabilities`. This is check ⑤, and it
+ *      is separate from guarantee 1 because a capability that maps onto a few
+ *      FIELDS cannot be enforced by withholding the whole tool: hiding
+ *      `client_360` to conceal a contract value would take contacts, websites
+ *      and ticket history with it.
+ *
+ *   3. TRACE EMITTED. One entry per tool invocation, returned rather than
+ *      written, so the reasoner keeps no opinion about persistence. **A run
+ *      that FAILS must still surrender the trace it had built** — a model call
+ *      that dies on round four after three tool calls is the most diagnostic
+ *      thing this system produces, and it used to leave nothing behind.
+ *
+ *   4. USAGE ACCOUNTED. Input and output tokens summed across every round,
+ *      including cached input. Not the last round's usage — the whole run's,
+ *      or the spend cap counts a fraction of what was spent. Cost figures were
+ *      once 34% overstated for a related reason.
+ *
+ *   5. PROMPT VERSION RECORDED. Whichever prompt actually ran comes back on
+ *      the result. A verdict recorded against the wrong version is worse than
+ *      no verdict, and the eval gate exists to attach one.
+ *
+ * ── WHAT THIS DELIBERATELY IS NOT ───────────────────────────────────────────
+ *
+ * There is no `reasoners` TABLE, and §13 says why: a registry row before the
+ * interface has a second implementation is a column describing an intention.
+ * This is a plain in-process map, and it becomes a table when something needs
+ * to configure it per agent — which is 15.4.3, not today.
+ *
+ * Plain types, no path aliases, nothing non-erasable: raw Node loads this file
+ * directly from the eval runner, the same arrangement as `lib/brain/eval-suite.ts`.
+ */
+import type { SupabaseClient } from "@supabase/supabase-js";
+import type { LlmUsage } from "@/lib/brain/llm/types";
+import type { ToolTrace } from "@/lib/brain/trace";
+
+export type ReasonerTier = "cheap" | "medium" | "strong";
+
+/**
+ * One options object rather than seven positional parameters (§15.3.1).
+ *
+ * The old signature was `(supabase, question, clientIdHint, allowedTools,
+ * systemPrompt, capabilities, tier)`. Four of those are optional and three are
+ * sets or strings, so a caller that passed `capabilities` where `allowedTools`
+ * belonged would type-check cleanly and silently gate on the wrong thing.
+ */
+export interface ReasonerRequest {
+  supabase: SupabaseClient;
+  question: string;
+  /** The client the asker is currently looking at, if any. Context, not a filter. */
+  clientIdHint?: string;
+  /** Tools this asker may use. Undefined means no filtering — machine callers. */
+  allowedTools?: Set<string>;
+  /** The live system prompt, resolved by the caller. Undefined means the built-in. */
+  systemPrompt?: string;
+  /** The asker's capabilities, for FIELD-level gating inside a tool result. */
+  capabilities?: Set<string>;
+  /** Which tier answers. Fixed for the whole run, never re-decided per round. */
+  tier?: ReasonerTier;
+  /** The prompt version being exercised, so the result can carry it back. */
+  promptVersionId?: string | null;
+}
+
+export interface ReasonerResult {
+  answer: string;
+  model: string;
+  usage: LlmUsage;
+  trace: ToolTrace[];
+  /** Guarantee 5. Echoed back so a verdict cannot land on the wrong version. */
+  promptVersionId?: string | null;
+}
+
+export interface Reasoner {
+  /**
+   * Matches a value in `settings.BRAIN_REASONER.allowed_values`. The CI
+   * assertion in `check-reasoners.mjs` compares the two sets in BOTH
+   * directions — a registered reasoner nobody can select is as broken as a
+   * selectable value that resolves to nothing, and one-directional checking is
+   * exactly how `website_360` stayed unreachable for weeks.
+   */
+  key: string;
+  /** One line, shown wherever the choice is offered. */
+  description: string;
+  run(req: ReasonerRequest): Promise<ReasonerResult>;
+}
+
+const registry = new Map<string, Reasoner>();
+
+export function registerReasoner(r: Reasoner): void {
+  if (registry.has(r.key)) throw new Error(`Reasoner "${r.key}" is already registered`);
+  registry.set(r.key, r);
+}
+
+export function getReasoner(key: string): Reasoner | undefined {
+  return registry.get(key);
+}
+
+export function registeredReasonerKeys(): string[] {
+  return [...registry.keys()].sort();
+}

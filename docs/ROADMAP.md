@@ -3421,12 +3421,12 @@ decomposed when the one before it completes.**
 
 #### 16.0.3 — the Reasoner interface · ~1.5d · *16.A.3 cannot land without it*
 
-- 16.0.3.1 ⬜ **Extract from the one working implementation**, not from a blank page
-  - 16.0.3.1.1 ⬜ A key
-  - 16.0.3.1.2 ⬜ Guarantees: tools honoured · redaction applied · trace emitted · usage accounted · prompt version recorded
-  - 16.0.3.1.3 ⬜ One `run` method, taking the options object from 15.3.1 rather than seven positional parameters
-- 16.0.3.2 ⬜ Registry, and the allowed-values list that names what may be selected
-- 16.0.3.3 ⬜ **15.4.2 — CI assertion two, both directions.** Every allowed value resolves to a registered reasoner, and every registered reasoner appears in the list. *One direction is how `website_360` stayed unreachable*
+- ~~16.0.3.1~~ ✅ **DONE — `lib/brain/reasoner-interface.ts`.** Extracted from `answerQuestion`, which takes **seven positional parameters** — four optional, three of them sets or strings, so a caller passing `capabilities` where `allowedTools` belonged would type-check cleanly and gate on the wrong thing
+  - ~~16.0.3.1.1~~ ✅ `key`, matching `settings.BRAIN_REASONER.allowed_values`
+  - ~~16.0.3.1.2~~ ✅ All five written down, each with the reason it is separate. **Trace must survive a FAILED run** — a call that dies on round four after three tool calls is the most diagnostic thing here and used to leave nothing. **Usage is the whole run, not the last round** — cost figures were once 34% overstated for a related reason
+  - ~~16.0.3.1.3~~ ✅ `run(req: ReasonerRequest)`
+- ~~16.0.3.2~~ ✅ `lib/brain/reasoners.ts`. **An in-process map, NOT a `reasoners` table** — §13: a registry row before the interface has a second implementation is a column describing an intention. It becomes a table at 15.4.3, when something configures it per agent. **`dify` is registered and described honestly as a HANDOFF, not a guaranteeing reasoner** — it is a live selectable value with a real branch in the ask route, and flattening the two would let a caller assume redaction had run when the question had gone to somebody else service
+- ~~16.0.3.3~~ ✅ **DONE — `npm run check:reasoners`, and PROVEN TO FAIL.** Both directions agree today. Tested by registering a ghost reasoner and watching it report *REGISTERED BUT UNSELECTABLE*, then reverting — **a check nobody has seen fail is a check nobody has tested**, which this repo learned when a duplicate-insert test passed because a different constraint refused it first
 - 16.0.3.4 ⬜ Seed 16.C.2's conformance suite with the five guarantees, so a second reasoner is testable the day it exists
 
 ---
@@ -3488,7 +3488,7 @@ alongside Phase A; most touch nothing Phase A touches.
 
 - 16.0.1 ⬜ §15 Phase 0 in full — eight corrections that are wrong today: one feedback window, answered-vs-attempted delivery counting, the provider cache honouring its own promise, no model reported that never answered, three screens stating a deleted rule, the DM policy screen showing what is actually enforced, and one exported set of refusal words
 - 16.0.2 ⬜ §15 Phase 1 — the ledger migration, both CI assertions, `website_360` made reachable, `access_refusals`, and the two screens that report the wrong numbers. **The ledger is a prerequisite for Phase F**: without `assistant_key` and `channel_key` on conversations there is no per-agent attribution
-- 16.0.3 ⬜ **15.4.1 — the Reasoner interface.** A key, guarantees covering tools, redaction, trace, usage and prompt versions, and a run method. **16.A.3 cannot land without this**; it is the seam the AI SDK plugs into
+- 16.0.3 🔨 **15.4.1 — the Reasoner interface.** A key, guarantees covering tools, redaction, trace, usage and prompt versions, and a run method. **16.A.3 cannot land without this**; it is the seam the AI SDK plugs into
 - 16.0.4 ⬜ **15.5.2 — provider key chooses the adapter.** Armed today: the registry loads provider key on every request and the adapter discards it, so a row keyed to a different vendor goes to the wrong endpoint
 - 16.0.5 ⬜ §15 Phase 2 — channel resolved from the table by key and kind, the three seeded `channels.config` keys given readers, formatting made channel-owned. **And the correction that goes with it: A CHANNEL IS NOT AN AGENT.** Rupash, 2026-08-21: *"Channel is the door that user/staff will be using and may call the agents (multiple agents) based on the tasks. Don't treat MIRA as an agent — it is just a door inside the channel."* Everything written before that calls MIRA "the assistant", true while one Lark app fronted one agent and false the moment 16.F.9 lands. **`channels` and `assistants` must stop being read as the same object**, or 16.0.2's per-agent ledger records the door instead of the agent and *"which agent answered"* stays unanswerable
 
