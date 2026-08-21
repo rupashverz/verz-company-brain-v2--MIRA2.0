@@ -3094,6 +3094,59 @@ A reasoners table with a settings blob before Phase 4's interface exists; the ch
 
 **Measured baseline, 2026-08-20, so progress is checkable:** median 28.3s · p90 49.1s · 93% model time · 12,857 input tokens/call at 48% cached · 472 questions, 141 distinct (3.3× repeat) · 0 of 472 ever rated · zero streaming anywhere in the provider layer.
 
+### Every layer, and the items that build it
+
+The map in `docs/ARCHITECTURE_DECISION.md` §4.0 has nineteen bands. This is
+each one against its items, so a gap shows up as an empty cell rather than
+having to be inferred. **Audited 2026-08-21; it found two.**
+
+| Layer | Items | |
+|---|---|---|
+| **People / permissions** | 16.B.11 | user→department, user→agent |
+| **Channels** *(the door)* | 16.0.5 · 16.A.4 · 16.D.4 · Phase G | resolution + channel≠agent · streaming · per-channel identity · LangBot |
+| **Gateway** | 16.B.1 · 16.A.5 · 16.B.3 · 16.B.8 · 16.B.12 · 16.B.13 | guard · cache · risk tiers · policy table · agent→data · agent→agent |
+| **Router** | 16.A.6 · 16.A.7 · 16.F.4 | fast path · pre-emptive lookup · deterministic supervisor |
+| **Reasoner** | 16.0.3 · 16.A.3 · 16.C.2 | the interface · the AI SDK swap · conformance suite |
+| **Orchestrator** | Phase G | Dify, on a real multi-step workflow |
+| **Agents** | 16.F.2 · 16.F.3 · **16.F.9** · 16.E.12 | agent as parameter · registry columns · **the specialised agents** · versioning |
+| **Model gateway** | 16.D.1 | LiteLLM |
+| **Models** | 16.A.1 · 16.C.1 | golden corpus · shadow runner. Both gate a swap |
+| **Tool protocol** | 16.D.2 | MCP over the nine |
+| **Check ⑤ redaction** | *built* · 16.B.5 | field level; provenance rides on it |
+| **Retrieval** | **16.B.10** · §5.7 · Phase G | **scoped retrieval — `search_knowledge()` gains the caller's departments** · pgvector on the corpus trigger · Qdrant after |
+| **Database** | 16.0.2 · 16.B.4 · 16.B.9 · 16.E.4 | the ledger · truth hierarchy · department scoping · five stores |
+| **Sync** | *built* · 16.0.7 · 16.0.8 · 16.F.6 | machine tickets · the hours gap · source registry |
+| **Queue** | 16.D.5 | Postgres + always-on worker |
+| **Verification** | **16.0.6** | derive the watchlist. Built and idle at 4 of 3,583 |
+| **Parsing** | Phase G | Docling, when real documents arrive |
+| **Observability** | 16.A.2 · 16.D.3 · 16.E.1 | replayable traces · Langfuse viewer · signal capture |
+| **Sources** | 16.F.6 | the registry that replaces a hardcoded base token |
+
+**Cross-cutting — real work that does not sit in one layer.** Listed so the
+table above is a complete account rather than a partial one.
+
+| Concern | Items | |
+|---|---|---|
+| **Learning** *(spans every layer)* | 16.E.1 · 16.E.6 · 16.E.7 · 16.E.9 · 16.E.10 · 16.E.13 · 16.E.14 | signal · ticket synthesis · audience scoping · teaching · outcomes · episodes · mistakes |
+| **Learning, gated** | 16.E.2 · 16.E.3 · 16.E.4 · 16.E.5 · 16.E.8 · 16.E.11 · 16.E.12 · 16.E.15 · 16.E.16 | candidates · clustering · five stores · fast/slow · policy outranks · uncertainty · versioning · procedures · synthesis |
+| **Data quality** | 16.0.7 · 16.0.8 · 16.A.9 · 16.A.10 · 16.B.2 | machine tickets · the hours gap · coverage with every total · renewal outcomes · PII on ingest |
+| **Speed** | 16.A.8 | one cacheable prompt prefix |
+| **Departments as a mechanism** | 16.F.1 · 16.F.5 · 16.F.7 · 16.F.8 | router-bound channels · the second department · cross-department capability · fan-out without merged rights |
+| **Safety net** | 16.C.3 | cross-source verification |
+| **§15 wiring** | 16.0.1 · 16.0.4 | the eight live defects · provider key chooses the adapter |
+| **Deferred to Phase G** | 16.B.6 · 16.D.2 | simulation · MCP. Both have named triggers |
+
+**Every item in §16 now appears in one of these two tables.** Checked both
+directions: every id cited exists, and every item is cited.
+
+**The two gaps this audit found**, both now items. **16.F.9** — the
+architecture says a department holds seven agents and nothing in the plan built
+a second one; 16.F.2 and 16.F.3 prepare for it and stop short. **16.0.5** — a
+channel was never distinguished from an agent, which is fine with one of each
+and breaks per-agent attribution the moment it is not.
+
+---
+
 ### Where each architecture layer lands
 
 `docs/ARCHITECTURE_DECISION.md` §7 lists twenty layers and what each costs to
@@ -3145,10 +3198,10 @@ Phase E items gated, two deferred to Phase G, one merged.
 | C — safety net | 3 | 4–6 | ~45 | Shadow runner ~2d; the other two ride on 16.A.1's corpus |
 | D — the seams | **4** | **7–9** | ~53 | Was 5. 16.D.2 gated. 16.D.5 still carries VPS provisioning, ~3d of the total |
 | E — learning | **7** | **12–15** | ~66 | **Grew 2026-08-21** on Rupash's apprenticeship requirement. Was 3 items at ~5 days. 16.E.9 and 16.E.10 un-paused because they learn from *work*, not from ratings; 16.E.13 (episodes) and 16.E.14 (mistakes) added. Nine still gated |
-| F — departments | **8** | **15–18** | ~84 | 16.F.5, the second department, is ~4d and is the proof that everything before it worked |
+| F — departments | **9** | **18–22** | ~88 | 16.F.5, the second department, is ~4d and is the proof that everything before it worked |
 | G | on trigger | — | — | Not scheduled. Now carries the eleven gated items too |
 
-**Phases 0 through F: 76 to 92 working days**, midpoint ~84.
+**Phases 0 through F: 79 to 96 working days**, midpoint ~88.
 
 **The number moved twice on 2026-08-21 and both moves were honest:**
 
@@ -3159,6 +3212,7 @@ Phase E items gated, two deferred to Phase G, one merged.
 | **After Rupash's apprenticeship requirement** | **61–74** | four learning items added and two un-paused, because *learning from work done* needs no ratings and was never designed |
 | **After the department-boundary question** | **67–82** | four more. Nothing scoped a department's own Lark base, wiki or documents — no column on `knowledge_documents`, no scope parameter on `search_knowledge()`, no department logic in `access.ts`, and `BASE_TOKEN` a hardcoded string — so a second department would have mixed them with no way back |
 | **After the five-level permission spec** | **76–92** | agent-level access. `role_assistants` and `assistant_sources` both exist, are both editable in the console, and neither is read by the answering path — plus user→department and agent→agent, which have no mechanism at all |
+| **After auditing §16 against the layer stack** | **79–96** | one gap. The architecture says a department holds seven agents and **nothing in the plan built a second one** — 16.F.2 and 16.F.3 prepare for it and stop short |
 
 The second move is not the first one being undone. The gated nine still cluster
 **ratings**, which do not exist. The six now shipping capture **work**, which
@@ -3225,7 +3279,7 @@ alongside Phase A; most touch nothing Phase A touches.
 - 16.0.2 ⬜ §15 Phase 1 — the ledger migration, both CI assertions, `website_360` made reachable, `access_refusals`, and the two screens that report the wrong numbers. **The ledger is a prerequisite for Phase F**: without `assistant_key` and `channel_key` on conversations there is no per-agent attribution
 - 16.0.3 ⬜ **15.4.1 — the Reasoner interface.** A key, guarantees covering tools, redaction, trace, usage and prompt versions, and a run method. **16.A.3 cannot land without this**; it is the seam the AI SDK plugs into
 - 16.0.4 ⬜ **15.5.2 — provider key chooses the adapter.** Armed today: the registry loads provider key on every request and the adapter discards it, so a row keyed to a different vendor goes to the wrong endpoint
-- 16.0.5 ⬜ §15 Phase 2 — channel resolved from the table by key and kind, the three seeded `channels.config` keys given readers, formatting made channel-owned
+- 16.0.5 ⬜ §15 Phase 2 — channel resolved from the table by key and kind, the three seeded `channels.config` keys given readers, formatting made channel-owned. **And the correction that goes with it: A CHANNEL IS NOT AN AGENT.** Rupash, 2026-08-21: *"Channel is the door that user/staff will be using and may call the agents (multiple agents) based on the tasks. Don't treat MIRA as an agent — it is just a door inside the channel."* Everything written before that calls MIRA "the assistant", true while one Lark app fronted one agent and false the moment 16.F.9 lands. **`channels` and `assistants` must stop being read as the same object**, or 16.0.2's per-agent ledger records the door instead of the agent and *"which agent answered"* stays unanswerable
 
 
 
@@ -3347,6 +3401,7 @@ alongside Phase A; most touch nothing Phase A touches.
 - 16.F.6 ⬜ **Source registry — retire the hardcoded `BASE_TOKEN`.** `sync-lark.mjs` holds `BASE_TOKEN` and `TABLE_ID` as string constants, so a second department's Lark base means a second hardcoded script and a third means a third. A table instead: which base or wiki space, which table, **which department owns it**, which sync reads it, when it last ran. This is what makes 16.B.9's ownership automatic rather than remembered, and it is the difference between a department being configuration and being a project
 - 16.F.7 ⬜ **Cross-department access as a capability, granted and logged.** *"Which maintenance clients has Sales quoted?"* is a real question, not an edge case, and it spans two departments. Default is **shared + own**; anything wider is an explicit grant through the existing resolver (role capabilities ∪ grants − denies, deny wins) and lands in `audit_logs`. **Without this the boundary is either useless or absolute**, and both are wrong
 - 16.F.8 ⬜ **Multi-department requests fan out; rights never merge.** Rupash's rule: a question needing Maintenance and Web calls **each agent separately, each inside its own scope**, and the results are combined. Two things this must get right, and both are failure modes this repo already knows. **(a) The combiner runs with the USER's rights, not the union of the agents'** — otherwise fan-out is a privilege-escalation machine, where two individually-permitted results are assembled into something neither agent could have returned. **(b) A refused sub-agent is SAID, never silently dropped.** If the asker may call Maintenance but not Web, the answer states that; a half-answer that reads as complete is the same defect as a total computed over only the populated rows (16.A.9), and it is worse here because the missing half is a permission decision the person needs to know about
+- 16.F.9 ⬜ **Specialised agents INSIDE a department — nothing builds one today.** 16.F.2 makes the agent a parameter and 16.F.3 adds registry columns, and neither creates a second agent. The architecture says Maintenance holds seven — records, tickets, renewals, hosting, domains, SSL, troubleshooting — each with its own prompt, tool set, capabilities and model tier. **Splitting the current single agent is the proof that an agent is a ROW rather than a deployment**, and it has to happen before 16.F.5: a second *department* built on a model that has never held two *agents* would be proving the wrong thing. It is also what makes 16.B.11's user→agent check meaningful, since a check with one possible answer is not a check
 - 16.F.5 ⬜ Second department, as proof that a third is configuration rather than a project
 
 ### Phase G — on trigger only, never ahead
