@@ -63,7 +63,11 @@ never committed to this repo.
 
 ## Design principle to preserve as this grows
 
-Dify, n8n, Claude, MiniMax, Vercel and Supabase are all replaceable. This
+The reasoner, the orchestrator, the model, Vercel and Supabase are all
+replaceable, and `docs/ARCHITECTURE_DECISION.md` §7 prices each swap in hours,
+days, weeks or months. *(This line used to name "Dify, n8n, Claude, MiniMax".
+n8n is retired, MiniMax was never used, and the reasoner turned out not to be
+Dify — which is the argument for naming roles rather than products.)* This
 repo's data model (`supabase/migrations`), API layer (`apps/web/app/api`),
 and audit trail (`ai_actions`/`audit_logs`) are what actually belong to
 Verz — see `docs/ARCHITECTURE.md` for the integration rule that keeps it

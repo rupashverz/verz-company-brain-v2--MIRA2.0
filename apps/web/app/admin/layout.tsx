@@ -41,8 +41,13 @@ export default async function AdminLayout({ children }: { children: React.ReactN
             <p className="mt-2 text-xs text-muted-foreground">
               If that looks wrong, whoever holds Administration can grant it under People.
             </p>
+            {/* This one STAYS. The sidebar link was removed as redundant,
+                but this page is a dead end -- no nav, no console -- so it needs
+                exactly one way out. Renamed from "MIRA-Web", an internal
+                codename, on the one screen where the reader is already unsure
+                what went wrong. */}
             <Link href="/" className="mt-3 inline-block text-sm text-brand hover:underline">
-              ← Back to MIRA-Web
+              ← Go to the assistant
             </Link>
           </div>
         </div>

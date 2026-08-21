@@ -3,6 +3,8 @@
 import { Suspense, useEffect, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { supabaseBrowser } from "@/lib/supabase";
+import { AuthShell, AuthNote } from "@/components/auth/auth-shell";
+import { Button } from "@/components/ui/button";
 
 /**
  * The second factor, asked for after a magic link has been accepted.
@@ -80,50 +82,47 @@ function MfaChallenge() {
   }
 
   return (
-    <main className="mx-auto max-w-sm px-4 py-24">
-      <h1 className="font-display text-lg font-semibold">Two-factor check</h1>
-      <p className="mt-1 text-sm leading-relaxed text-muted-foreground">
-        Enter the six-digit code from your authenticator app.
-      </p>
-
+    <AuthShell
+      title="Two-factor check"
+      subtitle="Enter the six-digit code from your authenticator app."
+      footer="Lost your authenticator? An administrator can reset it for you."
+    >
       {checking ? (
-        <p className="mt-4 text-sm text-muted-foreground">Checking…</p>
+        <p className="text-sm text-muted-foreground">Checking…</p>
       ) : (
-        <form onSubmit={submit} className="mt-4 flex flex-col gap-3">
+        <form onSubmit={submit} className="flex flex-col gap-4">
+          {/* Full width and large, unlike the 32-unit box this replaced. A
+              six-digit code is the whole task on this screen; sizing it as a
+              minor field made it look optional. */}
           <input
             autoFocus
             value={code}
             onChange={(e) => setCode(e.target.value)}
-            placeholder="123456"
+            placeholder="000000"
             inputMode="numeric"
+            maxLength={6}
             autoComplete="one-time-code"
             aria-label="Six-digit code"
-            className="h-10 w-32 rounded-md border border-input bg-card px-3 text-center text-lg tracking-widest"
+            className="h-14 w-full rounded-md border border-input bg-background text-center font-display text-2xl tracking-[0.4em] outline-none transition-colors placeholder:text-muted-foreground/40 focus-visible:border-brand focus-visible:ring-2 focus-visible:ring-brand/25"
           />
-          <div className="flex items-center gap-2">
-            <button
-              type="submit"
-              disabled={busy || code.trim().length < 6}
-              className="h-9 rounded-md bg-brand px-4 text-sm font-medium text-brand-foreground disabled:opacity-50"
-            >
-              {busy ? "Checking…" : "Continue"}
-            </button>
-            <button
-              type="button"
-              onClick={async () => {
-                await client().auth.signOut();
-                window.location.href = "/login";
-              }}
-              className="text-sm text-muted-foreground hover:underline"
-            >
-              Sign out instead
-            </button>
-          </div>
+          <Button type="submit" disabled={busy || code.trim().length < 6}>
+            {busy ? "Checking…" : "Continue"}
+          </Button>
+          <button
+            type="button"
+            onClick={async () => {
+              await client().auth.signOut();
+              window.location.href = "/login";
+            }}
+            className="text-sm text-muted-foreground underline-offset-4 hover:text-foreground hover:underline"
+          >
+            Sign out instead
+          </button>
+
+          {error && <AuthNote tone="danger">{error}</AuthNote>}
         </form>
       )}
-
-      {error && <p className="mt-3 text-sm text-danger">{error}</p>}
-    </main>
+    </AuthShell>
   );
 }
 

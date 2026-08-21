@@ -25,11 +25,11 @@ import {
   X,
   Moon,
   Sun,
-  ArrowLeft,
   Network,
   ListChecks,
 } from "lucide-react";
 import { cn } from "@/lib/ui";
+import { VerzLogo } from "@/components/brand/verz-logo";
 import { ToastProvider } from "@/components/ui/toast";
 import { CommandPalette } from "@/components/admin/command-palette";
 import { ConfirmProvider } from "@/components/ui/confirm";
@@ -215,7 +215,8 @@ export function AppShell({
         >
           {open ? <X className="size-5" /> : <Menu className="size-5" />}
         </button>
-        <span className="font-display text-sm font-semibold">Company Brain</span>
+        <VerzLogo width={80} />
+        <span className="font-display text-sm font-semibold border-l pl-2.5">Company Brain</span>
         <span className="ml-auto flex items-center gap-2">
           <CommandPalette />
           <ThemeToggle />
@@ -251,10 +252,11 @@ export function AppShell({
           aria-label="Admin sections"
         >
           <div className="flex h-14 items-center gap-2 border-b px-4">
-            <div className="flex size-7 items-center justify-center rounded-md bg-brand text-xs font-bold text-brand-foreground">
-              CB
-            </div>
-            <div className="min-w-0">
+            {/* The real wordmark, not a two-letter stand-in. It was "CB" in a
+                brand-orange square because there was no logo file in the repo;
+                there is now. */}
+            <VerzLogo width={96} />
+            <div className="min-w-0 border-l pl-2.5">
               <div className="font-display text-sm font-semibold leading-tight">Company Brain</div>
               <div className="text-[11px] leading-tight text-muted-foreground">admin console</div>
             </div>
@@ -290,14 +292,12 @@ export function AppShell({
           </div>
 
           <div className="border-t p-3">
-            <Link
-              href="/"
-              className="flex items-center gap-2 rounded-md px-2.5 py-1.5 text-xs text-muted-foreground hover:bg-muted hover:text-foreground"
-            >
-              <ArrowLeft className="size-3.5" />
-              Back to MIRA-Web
-            </Link>
-            <div className="mt-2 flex items-center gap-2 px-2.5">
+            {/* "Back to MIRA-Web" lived here and was removed 2026-08-21 on
+                Rupash's note that it is redundant. It is: the console is not a
+                sub-area of the chat, both are top-level, and the sidebar
+                already lists every place worth going. A footer link out of the
+                product is the shape you use when a page is a dead end. */}
+            <div className="flex items-center gap-2 px-2.5">
               <div className="min-w-0 flex-1 truncate text-[11px] text-muted-foreground" title={email ?? ""}>
                 {email}
               </div>

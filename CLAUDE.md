@@ -1931,7 +1931,14 @@ move to Lark/Freshdesk automation (Phase 4–5). Building AI actions (Phase
   be serverless, and the two things that must be true before first start
 - `docs/DIFY_SETUP.md` — wiring Dify to the Brain's own retrieval endpoint,
   and the score_threshold that must be 0
-- `docs/ARCHITECTURE.md` — component map, request flow, deployment topology
+- `docs/ARCHITECTURE.md` — **mostly SUPERSEDED 2026-08-21.** One commit, day
+  one, never updated, and it named Dify as the reasoner and n8n as the
+  automation layer — both now wrong. Only "the one rule that matters most"
+  survives, and it is quoted above. **For the current picture read
+  `docs/ARCHITECTURE_DECISION.md` §4.0 or `/admin/architecture`**
+- `docs/ARCHITECTURE_DECISION.md` — the current architecture: the system map
+  (§4.0), two lanes, the reasoner, replacement cost per layer, the learning
+  loop. Served as a designed page at `/admin/architecture`
 - `docs/ARCHITECTURE_REVIEW.md` — the 2026-08-19 platform review (Agent /
   Channel / Reasoner / Model separation), 81 findings, deliverables A–K.
   Roadmap §15 is this review turned into 25 trackable steps

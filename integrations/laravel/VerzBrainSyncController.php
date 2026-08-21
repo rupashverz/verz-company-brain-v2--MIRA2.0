@@ -7,6 +7,37 @@ use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
 
 /**
+ * ============================================================================
+ * DEAD. DO NOT INSTALL THIS. The endpoint it posts to no longer exists.
+ * ============================================================================
+ *
+ * Written 2026-08-14 as part of the Phase 1 scaffold and never changed since.
+ * It POSTs to `/api/integrations/laravel/sync`, which was **DELETED** in
+ * migration 0010, for two reasons that are both still true:
+ *
+ *   1. It upserted on `clients.laravel_client_id` and
+ *      `websites.laravel_project_id`. Those columns were structurally
+ *      impossible to populate — Laravel has **no clients table** and no
+ *      project id column, only `client_name`/`client_email` denormalised onto
+ *      every `maintenances` row — so they were 0% populated and were dropped.
+ *   2. It swallowed every write error silently.
+ *
+ * **THE DIRECTION WAS ALSO WRONG.** The architecture settled on Laravel being
+ * PULLED from, not pushing: `apps/web/scripts/sync-laravel.mjs` reads over a
+ * cPanel-granted SELECT-only MySQL user. That was deliberate, and the reason
+ * is this file — a push design means deploying code into the live Laravel app
+ * and needing a Laravel developer for every future schema change. The pull
+ * needs neither.
+ *
+ * Installing this on the Laravel side would POST client data into a 404, log a
+ * warning, and look like it was working.
+ *
+ * Kept rather than deleted so nobody re-derives the idea, the same convention
+ * as `docs/ARCHITECTURE.md` and the superseded SLA document. Delete it freely
+ * — nothing references it.
+ *
+ * ---- original header, for the record ----
+ *
  * Stub controller for Laravel -> Company Brain sync (see README.md in this
  * folder for the design). Wire this up to `App\Models\Client` and
  * `App\Models\Website` (or your actual model names) and either:
