@@ -1,5 +1,5 @@
 {
-  "taken_at": "2026-08-21T17:31:58.834Z",
+  "taken_at": "2026-08-22T17:23:35.339Z",
   "supabase_url": "https://jevlmkmfchxuwpuehmgy.supabase.co",
   "git_commit": "5f2ac94b579e8422548fc27727b2197da1fd0888",
   "git_tag": null,
@@ -88,10 +88,10 @@
     {
       "table": "audit_logs",
       "orderBy": "id",
-      "expected": 1640,
-      "written": 1640,
+      "expected": 1650,
+      "written": 1650,
       "complete": true,
-      "bytes": 1288075
+      "bytes": 1295394
     },
     {
       "table": "capabilities",
@@ -128,10 +128,10 @@
     {
       "table": "connection_runs",
       "orderBy": "id",
-      "expected": 34,
-      "written": 34,
+      "expected": 38,
+      "written": 38,
       "complete": true,
-      "bytes": 8771
+      "bytes": 9764
     },
     {
       "table": "connections",
@@ -139,7 +139,7 @@
       "expected": 5,
       "written": 5,
       "complete": true,
-      "bytes": 1960
+      "bytes": 1961
     },
     {
       "table": "contacts",
@@ -184,10 +184,10 @@
     {
       "table": "form_check_runs",
       "orderBy": "id",
-      "expected": 12,
-      "written": 12,
+      "expected": 15,
+      "written": 15,
       "complete": true,
-      "bytes": 6540
+      "bytes": 8194
     },
     {
       "table": "hosting_types",
@@ -331,7 +331,7 @@
       "expected": 6219,
       "written": 6219,
       "complete": true,
-      "bytes": 6078486
+      "bytes": 6078397
     },
     {
       "table": "settings",
@@ -344,10 +344,10 @@
     {
       "table": "site_check_runs",
       "orderBy": "id",
-      "expected": 11,
-      "written": 11,
+      "expected": 13,
+      "written": 13,
       "complete": true,
-      "bytes": 10011
+      "bytes": 12047
     },
     {
       "table": "site_checks",
@@ -355,7 +355,7 @@
       "expected": 4,
       "written": 4,
       "complete": true,
-      "bytes": 3985
+      "bytes": 3984
     },
     {
       "table": "site_watchlist",
@@ -392,10 +392,10 @@
     {
       "table": "tickets",
       "orderBy": "id",
-      "expected": 30263,
-      "written": 30263,
+      "expected": 30274,
+      "written": 30274,
       "complete": true,
-      "bytes": 18038907
+      "bytes": 18047586
     },
     {
       "table": "tool_calls",
@@ -414,6 +414,6 @@
       "bytes": 1173791
     }
   ],
-  "total_rows": 57015,
+  "total_rows": 57045,
   "complete": true
 }
