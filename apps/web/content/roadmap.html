@@ -452,7 +452,7 @@ tr.d3 .tl-tx, tr.d4 .tl-tx { color: var(--muted, #6B6663); }
       <div class="progress">
         <div class="progress-head">
           <span class="progress-pct">59%</span>
-          <span class="progress-say"><b>432</b> done of <b>736</b> tracked tasks &middot; <b>298</b> to go (21 part done)</span>
+          <span class="progress-say"><b>439</b> done of <b>745</b> tracked tasks &middot; <b>299</b> to go (21 part done)</span>
         </div>
         <div class="bar"><i style="width:59%"></i></div>
         <p class="progress-note">
@@ -477,10 +477,10 @@ tr.d3 .tl-tx, tr.d4 .tl-tx { color: var(--muted, #6B6663); }
         <div class="count"><b>16</b><span>gated on a trigger</span></div>
       </div>
 
-      <p class="doingnow idle"><b>Nothing in hand right now.</b> Next up: <code>16.0.8.4</code> Now unblocked — it was a business finding, so §2's paid-vs-free section is where it goes. And the segmentation gives it something…</p>
+      <p class="doingnow"><b>In hand right now:</b> <code>16.A.1</code> PART BUILT 2026-08-24 — schema, catalogue, seeder and runner exist; the seeding run has not been verified. Migration 0105 is…</p>
 
       <details class="tasklist" open>
-        <summary>Every task, 757 of them</summary>
+        <summary>Every task, 766 of them</summary>
         <p class="tl-note">
           Generated from the same lines the bar counts, so the two cannot disagree.
           <b>Part done</b> means started and unfinished — it does <em>not</em> mean somebody is
@@ -2761,7 +2761,7 @@ tr.d3 .tl-tx, tr.d4 .tl-tx { color: var(--muted, #6B6663); }
                 </tbody>
               </table>
             </details><details class="tl-sec">
-              <summary>Phase 4 — the Reasoner seam (about 3 days) — hard deadline: before §3.3.3 <span class="tl-count">6/7</span></summary>
+              <summary>Phase 4 — the Reasoner seam (about 3 days) — hard deadline: before §3.3.3 <span class="tl-count">11/11</span></summary>
               <table class="tl">
                 <tbody>
                 <tr class="d3">
@@ -2786,8 +2786,24 @@ tr.d3 .tl-tx, tr.d4 .tl-tx { color: var(--muted, #6B6663); }
                   <td class="tl-tx">Proved it can still FAIL, on a copy with the code-side registry poisoned. A seeded ghost_reasoner produces REGISTERED BUT…</td>
                 </tr><tr class="d3">
                   <td class="tl-id"><code>15.4.3</code></td>
-                  <td class="tl-st"><span class="st-open">Not started</span></td>
-                  <td class="tl-tx">Reasoner choice becomes per-agent, nullable meaning platform default, with the global setting kept as the deployment-wide…</td>
+                  <td class="tl-st"><span class="st-done">Done</span></td>
+                  <td class="tl-tx">DONE 2026-08-24, both halves.** Per-agent reasoner (0110) and a per-request deadline on every provider call</td>
+                </tr><tr class="d4">
+                  <td class="tl-id"><code>15.4.3.1</code></td>
+                  <td class="tl-st"><span class="st-done">Done</span></td>
+                  <td class="tl-tx">assistants.reasoner_key, nullable, null on every row — so it changed nothing on the day it landed. settings.BRAIN_REASONER is…</td>
+                </tr><tr class="d4">
+                  <td class="tl-id"><code>15.4.3.2</code></td>
+                  <td class="tl-st"><span class="st-done">Done</span></td>
+                  <td class="tl-tx">No CHECK constraint, for 0013's reason, and the checker is what makes that honest. The valid set lives in lib/brain/reasoners.ts,…</td>
+                </tr><tr class="d4">
+                  <td class="tl-id"><code>15.4.3.3</code></td>
+                  <td class="tl-st"><span class="st-done">Done</span></td>
+                  <td class="tl-tx">THE SECOND HALF WAS THE SERIOUS ONE: every outbound model call was unbounded. Measured — grep for AbortController/AbortSignal…</td>
+                </tr><tr class="d4">
+                  <td class="tl-id"><code>15.4.3.4</code></td>
+                  <td class="tl-st"><span class="st-done">Done</span></td>
+                  <td class="tl-tx">The cost is not slowness, it is the evidence. When Vercel kills the function mid-fetch nothing throws, so ReasonerError is never…</td>
                 </tr><tr class="d3">
                   <td class="tl-id"><code>15.4.4</code></td>
                   <td class="tl-st"><span class="st-done">Done</span></td>
@@ -3609,13 +3625,25 @@ tr.d3 .tl-tx, tr.d4 .tl-tx { color: var(--muted, #6B6663); }
                 </tbody>
               </table>
             </details><details class="tl-sec">
-              <summary>Phase A — speed (the risk that matters) <span class="tl-count">7/26</span></summary>
+              <summary>Phase A — speed (the risk that matters) <span class="tl-count">9/31</span></summary>
               <table class="tl">
                 <tbody>
                 <tr class="d3">
                   <td class="tl-id"><code>16.A.1</code></td>
+                  <td class="tl-st"><span class="st-doing">Doing now</span></td>
+                  <td class="tl-tx">PART BUILT 2026-08-24 — schema, catalogue, seeder and runner exist; the seeding run has not been verified. Migration 0105 is…</td>
+                </tr><tr class="d4">
+                  <td class="tl-id"><code>16.A.1.1</code></td>
+                  <td class="tl-st"><span class="st-done">Done</span></td>
+                  <td class="tl-tx">The item's own premise is wrong, and the real numbers change the design.* It says 141 distinct real questions. Measured: 722…</td>
+                </tr><tr class="d4">
+                  <td class="tl-id"><code>16.A.1.3</code></td>
                   <td class="tl-st"><span class="st-open">Not started</span></td>
-                  <td class="tl-tx">Golden corpus, before anything else changes.** Promote the 141 distinct real questions in ai_conversations into a graded set with…</td>
+                  <td class="tl-tx">Verify the seed, then verify the RLS. corpus:seed has not been run and the four tables are empty — which also means the RLS check…</td>
+                </tr><tr class="d4">
+                  <td class="tl-id"><code>16.A.1.4</code></td>
+                  <td class="tl-st"><span class="st-done">Done</span></td>
+                  <td class="tl-tx">The write surface was checked before committing code nobody watched being written. The seeder touches only corpus_questions and…</td>
                 </tr><tr class="d3">
                   <td class="tl-id"><code>16.A.2</code></td>
                   <td class="tl-st"><span class="st-open">Not started</span></td>
@@ -3695,7 +3723,15 @@ tr.d3 .tl-tx, tr.d4 .tl-tx { color: var(--muted, #6B6663); }
                 </tr><tr class="d3">
                   <td class="tl-id"><code>16.A.10</code></td>
                   <td class="tl-st"><span class="st-open">Not started</span></td>
-                  <td class="tl-tx">A renewal queue with state, not a digest. The morning digest says what expires; nothing records whether anyone acted. 70 lines…</td>
+                  <td class="tl-tx">PREMISE CORRECTED 2026-08-24 BEFORE ANYTHING WAS BUILT — Verz DOES record renewal outcomes, and the item said it does not.* The…</td>
+                </tr><tr class="d4">
+                  <td class="tl-id"><code>16.A.10.2</code></td>
+                  <td class="tl-st"><span class="st-open">Not started</span></td>
+                  <td class="tl-tx">What the item still gets right, and it is the valuable half. A state a person types into a free-text column cannot be counted on,…</td>
+                </tr><tr class="d4">
+                  <td class="tl-id"><code>16.A.10.3</code></td>
+                  <td class="tl-st"><span class="st-open">Not started</span></td>
+                  <td class="tl-tx">The constraint that shapes the design: service_lines is synced from Lark and must not be written to. Rules S6 and S7 — a one-off…</td>
                 </tr><tr class="d3">
                   <td class="tl-id"><code>16.A.8</code></td>
                   <td class="tl-st"><span class="st-open">Not started</span></td>
@@ -4090,7 +4126,7 @@ tr.d3 .tl-tx, tr.d4 .tl-tx { color: var(--muted, #6B6663); }
         <table>
           <thead><tr><th>Section</th><th>Done</th><th>Open</th><th></th></tr></thead>
           <tbody>
-          <tr><td>1. Access & identity</td><td class="n">36</td><td class="n">4</td><td class="pcell"><span class="minibar"><i style="width:90%"></i></span> 90%</td></tr><tr><td>2. Admin Console</td><td class="n">61</td><td class="n">40</td><td class="pcell"><span class="minibar"><i style="width:60%"></i></span> 60%</td></tr><tr><td>2.9 Model benchmarking</td><td class="n">4</td><td class="n">1</td><td class="pcell"><span class="minibar"><i style="width:80%"></i></span> 80%</td></tr><tr><td>2.10 Admin console v2 — 🔨 *raised by Rupash 2026-08-17*</td><td class="n">20</td><td class="n">14</td><td class="pcell"><span class="minibar"><i style="width:59%"></i></span> 59%</td></tr><tr><td>2.11 Enterprise-grade sweep</td><td class="n">11</td><td class="n">10</td><td class="pcell"><span class="minibar"><i style="width:52%"></i></span> 52%</td></tr><tr><td>3. Infrastructure</td><td class="n">8</td><td class="n">16</td><td class="pcell"><span class="minibar"><i style="width:33%"></i></span> 33%</td></tr><tr><td>4. Data quality</td><td class="n">6</td><td class="n">3</td><td class="pcell"><span class="minibar"><i style="width:67%"></i></span> 67%</td></tr><tr><td>5. Knowledge — *Plan Phase 3, "ongoing"*</td><td class="n">2</td><td class="n">5</td><td class="pcell"><span class="minibar"><i style="width:29%"></i></span> 29%</td></tr><tr><td>6. MIRA's capability ladder — *Plan Phases 2, 6, 7, 8, 9, 10*</td><td class="n">26</td><td class="n">60</td><td class="pcell"><span class="minibar"><i style="width:30%"></i></span> 30%</td></tr><tr><td>7. Freshdesk AI assistant</td><td class="n">1</td><td class="n">6</td><td class="pcell"><span class="minibar"><i style="width:14%"></i></span> 14%</td></tr><tr><td>8. Commercial / Xero</td><td class="n">0</td><td class="n">6</td><td class="pcell"><span class="minibar"><i style="width:0%"></i></span> 0%</td></tr><tr><td>9. The other Brains</td><td class="n">4</td><td class="n">17</td><td class="pcell"><span class="minibar"><i style="width:19%"></i></span> 19%</td></tr><tr><td>10. Cost staging — *Plan §9*</td><td class="n">1</td><td class="n">6</td><td class="pcell"><span class="minibar"><i style="width:14%"></i></span> 14%</td></tr><tr><td>11. Adoption — *plan §10's third role*</td><td class="n">1</td><td class="n">4</td><td class="pcell"><span class="minibar"><i style="width:20%"></i></span> 20%</td></tr><tr><td>12. The role only Verz can fill — *Plan §10*</td><td class="n">0</td><td class="n">5</td><td class="pcell"><span class="minibar"><i style="width:0%"></i></span> 0%</td></tr><tr><td>13. Money redaction leaked through the byType buckets</td><td class="n">6</td><td class="n">2</td><td class="pcell"><span class="minibar"><i style="width:75%"></i></span> 75%</td></tr><tr><td>15. Platform architecture — Agent / Channel / Reasoner / Model separation</td><td class="n">66</td><td class="n">3</td><td class="pcell"><span class="minibar"><i style="width:96%"></i></span> 96%</td></tr><tr><td>16. The Company Brain platform — speed, learning, and the seams</td><td class="n">179</td><td class="n">96</td><td class="pcell"><span class="minibar"><i style="width:65%"></i></span> 65%</td></tr>
+          <tr><td>1. Access & identity</td><td class="n">36</td><td class="n">4</td><td class="pcell"><span class="minibar"><i style="width:90%"></i></span> 90%</td></tr><tr><td>2. Admin Console</td><td class="n">61</td><td class="n">40</td><td class="pcell"><span class="minibar"><i style="width:60%"></i></span> 60%</td></tr><tr><td>2.9 Model benchmarking</td><td class="n">4</td><td class="n">1</td><td class="pcell"><span class="minibar"><i style="width:80%"></i></span> 80%</td></tr><tr><td>2.10 Admin console v2 — 🔨 *raised by Rupash 2026-08-17*</td><td class="n">20</td><td class="n">14</td><td class="pcell"><span class="minibar"><i style="width:59%"></i></span> 59%</td></tr><tr><td>2.11 Enterprise-grade sweep</td><td class="n">11</td><td class="n">10</td><td class="pcell"><span class="minibar"><i style="width:52%"></i></span> 52%</td></tr><tr><td>3. Infrastructure</td><td class="n">8</td><td class="n">16</td><td class="pcell"><span class="minibar"><i style="width:33%"></i></span> 33%</td></tr><tr><td>4. Data quality</td><td class="n">6</td><td class="n">3</td><td class="pcell"><span class="minibar"><i style="width:67%"></i></span> 67%</td></tr><tr><td>5. Knowledge — *Plan Phase 3, "ongoing"*</td><td class="n">2</td><td class="n">5</td><td class="pcell"><span class="minibar"><i style="width:29%"></i></span> 29%</td></tr><tr><td>6. MIRA's capability ladder — *Plan Phases 2, 6, 7, 8, 9, 10*</td><td class="n">26</td><td class="n">60</td><td class="pcell"><span class="minibar"><i style="width:30%"></i></span> 30%</td></tr><tr><td>7. Freshdesk AI assistant</td><td class="n">1</td><td class="n">6</td><td class="pcell"><span class="minibar"><i style="width:14%"></i></span> 14%</td></tr><tr><td>8. Commercial / Xero</td><td class="n">0</td><td class="n">6</td><td class="pcell"><span class="minibar"><i style="width:0%"></i></span> 0%</td></tr><tr><td>9. The other Brains</td><td class="n">4</td><td class="n">17</td><td class="pcell"><span class="minibar"><i style="width:19%"></i></span> 19%</td></tr><tr><td>10. Cost staging — *Plan §9*</td><td class="n">1</td><td class="n">6</td><td class="pcell"><span class="minibar"><i style="width:14%"></i></span> 14%</td></tr><tr><td>11. Adoption — *plan §10's third role*</td><td class="n">1</td><td class="n">4</td><td class="pcell"><span class="minibar"><i style="width:20%"></i></span> 20%</td></tr><tr><td>12. The role only Verz can fill — *Plan §10*</td><td class="n">0</td><td class="n">5</td><td class="pcell"><span class="minibar"><i style="width:0%"></i></span> 0%</td></tr><tr><td>13. Money redaction leaked through the byType buckets</td><td class="n">6</td><td class="n">2</td><td class="pcell"><span class="minibar"><i style="width:75%"></i></span> 75%</td></tr><tr><td>15. Platform architecture — Agent / Channel / Reasoner / Model separation</td><td class="n">71</td><td class="n">2</td><td class="pcell"><span class="minibar"><i style="width:97%"></i></span> 97%</td></tr><tr><td>16. The Company Brain platform — speed, learning, and the seams</td><td class="n">181</td><td class="n">98</td><td class="pcell"><span class="minibar"><i style="width:65%"></i></span> 65%</td></tr>
           </tbody>
         </table>
       </details>
@@ -7822,7 +7858,14 @@ which becomes a prerequisite for departments rather than build-ahead.</p>
 <li><del>15.4.2.3</del> ✅ <strong>Proved it can still FAIL, on a copy with the code-side registry poisoned.</strong> A seeded <code>ghost_reasoner</code> produces <code>REGISTERED BUT UNSELECTABLE</code> and <strong>exit 1</strong>. Testing only the passing path is how the mention gate shipped refusing everything while looking correct — and an <code>exitCode</code> change is exactly the kind that can turn a real failure into a silent 0. Every value in the reasoner allowed-values list must resolve to a registered reasoner, and vice versa. Both directions of drift</li>
 </ul>
 </li>
-<li>15.4.3 ⬜ Reasoner choice becomes per-agent, nullable meaning platform default, with the global setting kept as the deployment-wide rollback lever. Separately, a per-request deadline on every provider call — today a question can issue up to eighteen unbounded requests under one hundred and twenty second platform kill, with zero abort-controller usage anywhere in the codebase</li>
+<li><del>15.4.3</del> ✅ <strong>DONE 2026-08-24, both halves.</strong> Per-agent reasoner (0110) and a per-request deadline on every provider call<ul>
+<li><del>15.4.3.1</del> ✅ <strong><code>assistants.reasoner_key</code>, nullable, null on every row — so it changed nothing on the day it landed.</strong> <code>settings.BRAIN_REASONER</code> is deliberately KEPT rather than migrated away: it becomes the <strong>deployment-wide rollback lever</strong>, so a misbehaving reasoner is undone by one setting instead of by editing rows one at a time under pressure. A per-agent override and a global floor are two controls with different jobs, not two copies of one. Free — it rides on the <code>assistants</code> embed <code>resolveChannel</code> already makes</li>
+<li><del>15.4.3.2</del> ✅ <strong>No CHECK constraint, for 0013&#39;s reason, and the checker is what makes that honest.</strong> The valid set lives in <code>lib/brain/reasoners.ts</code>, so a CHECK here would be a <strong>third copy</strong> written in a migration and updated by whoever remembers. <code>check-reasoners.mjs</code> — in the gate since 15.4.2 — now validates this column too. <strong>A value no reasoner answers to is worse than an unselectable setting</strong>: the agent looks configured, the console shows the choice, and every question to it fails at request time. No overrides exist, so that branch is <strong>NOT EXERCISED</strong> live; proved by injecting a row into a copy — exit 1, named agent and value</li>
+<li><del>15.4.3.3</del> ✅ <strong>THE SECOND HALF WAS THE SERIOUS ONE: every outbound model call was unbounded.</strong> Measured — <code>grep</code> for <code>AbortController</code>/<code>AbortSignal</code> across <code>lib/</code> and <code>app/</code> returned <strong>a comment saying one would be the right thing</strong> and a field called <code>uptime_signal</code>. <code>MAX_TOOL_ROUNDS = 6</code> × <code>MAX_ATTEMPTS = 3</code> means one question could issue <strong>eighteen unbounded fetches</strong> under a 120s platform kill, and <code>WALL_CLOCK_BUDGET_MS</code> is checked BETWEEN rounds — which bounds how many rounds START and nothing about how long one takes</li>
+<li><del>15.4.3.4</del> ✅ <strong>The cost is not slowness, it is the evidence.</strong> When Vercel kills the function mid-fetch <strong>nothing throws</strong>, so <code>ReasonerError</code> is never constructed and <code>writeTrace</code> never runs — and 0049&#39;s own header says the trace of a question that died mid-loop is the most diagnostic thing this system produces. <code>deadlineAt</code> is an <strong>absolute instant, not a duration</strong>: a duration gets re-based by every layer that passes it on, so three retries of <em>thirty seconds</em> is ninety seconds and each layer believes it honoured the budget. The classifier gets its own, because it runs BEFORE the loop and is outside the budget entirely</li>
+<li><del>15.4.3.5</del> ⚠️ <strong>THE EVAL CAUGHT TWO DEFECTS IN MY OWN FIX, BEFORE IT SHIPPED.</strong> It stands up a listener that accepts and never answers, because asserting that <code>deadlineAt - Date.now()</code> computes the expected number proves the arithmetic and <strong>nothing about whether the socket closes</strong>. (1) The spent-budget refusal threw INSIDE the try, so the network-error catch rewrapped and <strong>RETRIED</strong> it — 3.3 seconds to report there was no time left, which is the exact <em>a timeout must not be retried</em> failure committed inside the code guarding against it. (2) Fixing that, I referenced <code>budget</code> out of scope; the <strong>ReferenceError replaced the real error and two assertions passed on it</strong>, because <code>budget is not defined</code> contains the word the assertion was grepping for. Both fixed; the eval now requires an <code>LlmError</code> with a boolean <code>retryable</code> and a message naming a real number. 9 assertions, in the gate, no credentials</li>
+</ul>
+</li>
 <li><del>15.4.4</del> ✅ <strong>DONE 2026-08-24 — verified live, all five guarantees held afterwards.</strong> The ask route calls <code>direct.run(req)</code>; the registry has an importer for the first time since 15.4.1 built it, so <code>check:reasoners</code> now guards something production executes. The dify branch stayed where it is, deliberately. <strong>Struck late</strong> — it shipped in <code>1fffb0c</code> and sat open in this document for several hours, which is the same stale-mirror defect this session opened by finding ten of. <em>Original:</em> <strong>The direct path goes THROUGH the seam.</strong> Found under 15.3.1: <code>lib/brain/reasoners.ts</code> is imported by nothing, so <code>direct.run()</code> is dead code while the ask route calls <code>answerQuestion</code> inline. <strong>Only the direct path</strong> — dify stays where it is, deliberately, because it is a different request shape and routing it through the seam would imply guarantees it does not honour. This is what makes 16.A.3&#39;s swap to the AI SDK a change behind the seam rather than a rewrite of the route, and it is what gives <code>check:reasoners</code> something production actually executes</li>
 </ul>
 <h3 id="phase-5-provider-separation-executed-about-2-5-days">Phase 5 — provider separation, executed (about 2.5 days)</h3>
@@ -9022,7 +9065,13 @@ alongside Phase A; most touch nothing Phase A touches.</p>
 </ul>
 <h3 id="phase-a-speed-the-risk-that-matters">Phase A — speed (the risk that matters)</h3>
 <ul>
-<li><p>16.A.1 ⬜ <strong>Golden corpus, before anything else changes.</strong> Promote the 141 distinct real questions in <code>ai_conversations</code> into a graded set with expected answers. Nothing below is provable without it, and it is the gate for every future component swap</p>
+<li><p>16.A.1 ▶ <strong>PART BUILT 2026-08-24 — schema, catalogue, seeder and runner exist; the seeding run has not been verified.</strong> Migration 0105 is <strong>applied</strong> (four tables, RLS enabled on all four with a policy) and ~2,300 lines of catalogue, expectations, measurement, seeder and runner are committed. The worker was killed by a session limit before reporting, so this is marked part-done rather than done: <strong>what I verified myself is the measurement, not the seed</strong></p>
+<ul>
+<li><del>16.A.1.1</del> ✅ <strong>The item&#39;s own premise is wrong, and the real numbers change the design.</strong> It says <em>141 distinct real questions</em>. Measured: <strong>722 rows, 160 distinct exact, 155 normalised, a 4.66x repeat factor</strong> — and only <strong>40 distinct questions have even one human ask</strong>, because <strong>74.7% of traffic is machine and 16.5% is eval runs</strong>. A corpus built from <em>all</em> distinct questions would be three-quarters our own infrastructure talking to itself</li>
+<li><del>16.A.1.2</del> ⚠️ <strong>ZERO conversations are rated. There is no grading signal at all.</strong> 16.A.1 asks for <em>a graded set with expected answers</em> and <code>rating</code> is null on <strong>all 722 rows</strong>, so a corpus built honestly here is <strong>mostly ungraded</strong> — which is far more useful than 155 confident guesses, and is exactly the shape 16.A.1&#39;s own gating role requires. <strong>This is the number to know before anything is built on top of it</strong></li>
+<li>16.A.1.3 ⬜ <strong>Verify the seed, then verify the RLS.</strong> <code>corpus:seed</code> has not been run and the four tables are empty — which also means the RLS check is <strong>NOT EXERCISED</strong>: an RLS-protected table and an empty table both answer <code>[]</code> with <code>error: null</code> to the anon key, so nothing has yet proved the policy blocks anything. Re-check after seeding</li>
+<li><del>16.A.1.4</del> ✅ <strong>The write surface was checked before committing code nobody watched being written.</strong> The seeder touches only <code>corpus_questions</code> and <code>corpus_expectations</code>, never a business table, and the v2 refusal is centralised in <code>v2Client()</code> — <strong>one implementation that every writer imports, carrying the <code>no-store</code> fetch too</strong>, rather than the string copied into three files. I first recorded it as MISSING that assertion; a grep for the literal missed the helper</li>
+</ul>
 </li>
 <li><p>16.A.2 ⬜ Sampled replayable traces. <code>tool_calls</code> stores <code>resultSummary</code>, never payloads — correct for volume, but it means no past question can be re-run against a candidate. Capture full payloads on ~5% and on every rated conversation</p>
 </li>
@@ -9056,7 +9105,12 @@ alongside Phase A; most touch nothing Phase A touches.</p>
 </li>
 <li><p>16.A.12 ⬜ <strong><code>website_360</code> is the one money-bearing shape with no covered total.</strong> Split out of 16.A.9.7 rather than left holding that item open. Nothing is uncovered there <strong>today</strong> — it returns rows and computes no aggregate, so there is no total travelling without its denominator — but it is the remaining surface where adding one would reintroduce the gap, and <code>website360.ts</code> already carries the <code>hoursTracking</code> fix as precedent for the shape</p>
 </li>
-<li><p>16.A.10 ⬜ <strong>A renewal queue with state, not a digest.</strong> The morning digest says what expires; nothing records whether anyone acted. <strong>70 lines lapsed in the last 90 days with no renewal note, and 143 renew_notes say &quot;no reply&quot;</strong> — a churn signal already collected, in plain text, that nothing reads. A renewal is a small workflow (noticed → contacted → replied → renewed or lost), and <strong>the outcome column is what makes 16.E.10 possible later</strong>; without it there is no ground truth to learn from</p>
+<li><p>16.A.10 ⬜ <strong>PREMISE CORRECTED 2026-08-24 BEFORE ANYTHING WAS BUILT — Verz DOES record renewal outcomes, and the item said it does not.</strong> The original text opened <em>“the morning digest says what expires; nothing records whether anyone acted”</em>. Measured against live: <code>renew_note</code> carries <strong>18 distinct values over 4,636 live lines</strong> — <strong>1,603 <code>renewed</code></strong>, 223 <code>reply no renew</code>, 211 <code>to renew</code>, 168 <code>let expire</code>, 143 <code>no reply</code>, 100 <code>migrating out</code>, 25 <code>downgraded</code>. <strong>The signal exists in plain text; what is missing is structure, not the recording.</strong> That is a materially different item, and a much smaller one</p>
+<ul>
+<li><del>16.A.10.1</del> ⚠️ <strong>The headline figure was wrong by a factor of seventy.</strong> The item says <em>“70 lines lapsed in the last 90 days with no renewal note”</em>. Measured over the same window: <strong>113 lines lapsed and exactly ONE has no note.</strong> The second figure holds exactly — <strong>143</strong> live rows saying <code>no reply</code>. <strong>Two figures from one review, one exact and one off by 70x</strong> — the second time in two days a quoted number has failed to reproduce, after 16.A.9&#39;s 30-day total. <strong>Re-measure a quoted figure before designing against it</strong></li>
+<li>16.A.10.2 ⬜ <strong>What the item still gets right, and it is the valuable half.</strong> A state a person types into a free-text column cannot be counted on, joined against, or learned from — <strong>18 values is a vocabulary, not a schema</strong>, and <code>reply no renew</code>, <code>let expire</code> and <code>moved out from verz</code> are three spellings of one outcome. The queue should FOLLOW that vocabulary rather than invent one, and the <strong>outcome column is what makes 16.E.10 possible</strong> — without it there is no ground truth to learn from</li>
+<li>16.A.10.3 ⬜ <strong>The constraint that shapes the design: <code>service_lines</code> is synced from Lark and must not be written to.</strong> Rules S6 and S7 — a one-off fix the sync undoes is not a fix, and the sync is upsert-plus-tombstone. So the queue is a SEPARATE table keyed to the line, and the open question is what happens to an open queue row when its line is tombstoned (<code>source_deleted_at</code>): <strong>1,583 lines already are</strong></li>
+</ul>
 </li>
 <li><p>16.A.8 ⬜ Restructure the prompt so the stable part is one cacheable prefix. 12,857 tokens at 48% cached is paid in time-to-first-token on every call</p>
 </li>
