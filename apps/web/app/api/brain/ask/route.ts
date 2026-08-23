@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { refusalMessage, recordRefusal } from "@/lib/brain/refusals";
+import { resolveChannel, channelRefusalMessage, CHANNEL_KINDS, type ChannelKind } from "@/lib/brain/channels";
 import { settingOrEnv } from "@/lib/settings";
 import { supabaseService } from "@/lib/supabase";
 import { answerQuestion } from "@/lib/brain/reasoner";
@@ -99,7 +100,46 @@ export async function POST(req: NextRequest) {
   // In allow_all mode (the default until the Lark directory is populated)
   // this resolves everyone to full capabilities and changes nothing. Flipping
   // BRAIN_ACCESS_MODE=whitelist is what turns it on.
-  const channelKey = body.channel === "lark" ? "mira-lark" : body.channel === "web_ui" ? "mira-web" : null;
+  // WHICH DOOR THIS CAME THROUGH, resolved from the table (15.2.1).
+  //
+  // This was a ternary comparing `body.channel` against "lark" and **"web_ui"**
+  // — a value nothing sends; the web console sends "web". So `channelKey` was
+  // null for every web and API request since 0029, and it feeds
+  // `resolve_capabilities(p_channel_key)`, where the grant AND deny arms both
+  // read `(a.channel_key is null or a.channel_key = p_channel_key)`. A
+  // channel-scoped grant then failed closed (harmless); a channel-scoped DENY
+  // failed OPEN. Measured before believing it: `employee_adjustments` holds 0
+  // rows, so nothing was affected — latent, not live, and it stops being latent
+  // the first time somebody uses the deny control the console already offers.
+  const kind = (body.channel ?? "api") as ChannelKind;
+  if (!CHANNEL_KINDS.includes(kind)) {
+    // An unknown kind is a caller bug, not a permission problem, and it must
+    // not fall through to a default: that is how "lark " with a trailing space
+    // would have become a channel nobody could ever filter for again.
+    return NextResponse.json(
+      { error: `Unknown channel "${body.channel}". Expected one of: ${CHANNEL_KINDS.join(", ")}.` },
+      { status: 400 }
+    );
+  }
+
+  const channelResolution = await resolveChannel(supabase, "mira", kind);
+  if (!channelResolution.ok) {
+    // Distinct reasons, as 15.2.1 asks. "Access denied" for an unregistered
+    // door sends somebody hunting a permission that was never the problem.
+    await recordRefusal(supabase, {
+      channel: kind,
+      reason: channelResolution.reason,
+      identityHint: body.employeeExternalId ?? null,
+      question: body.question,
+      detail: channelResolution.detail,
+    });
+    return NextResponse.json(
+      { error: channelRefusalMessage(channelResolution.reason), reason: channelResolution.reason },
+      { status: 403 }
+    );
+  }
+  const channel = channelResolution.channel;
+  const channelKey = channel.key;
   // THE RAW CREDENTIAL, kept separate from what `resolveIdentity` makes of it.
   //
   // `identity.isServiceCaller` is NOT this. It is this AND "names nobody",
@@ -476,7 +516,11 @@ export async function POST(req: NextRequest) {
       // 15.1.3. Recorded as they were at the time; no FK on the text keys, so
       // "mira answered this in August" survives mira being renamed or retired.
       assistant_key: "mira",
-      channel_key: body.channel ?? "api",
+      // The real `channels.key` (0099). This held the KIND until now, which
+      // duplicated `channel` in a column named as though it referenced
+      // channels.key — and a column that reads like a foreign key gets joined
+      // on eventually.
+      channel_key: channel.key,
       tier: tierUsed,
       reasoner_key: reasoner,
       provider_key: providerKey,

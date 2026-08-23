@@ -46,8 +46,21 @@ export interface BrainIdentity {
    *
    * `no_channel_access` was removed 2026-08-21 (15.0.8). It had sat here since
    * 0029, produced by nothing and switched on by nothing — a reason a reader
-   * would handle because the type said it existed. §16.0.5 makes channel access
-   * real and adds it back WITH its producer, per §13.
+   * would handle because the type said it existed. §16.0.5 made channel access real on
+   * 2026-08-23 — and it did NOT come back here.
+   *
+   * It came back as FOUR reasons in `channels.ts` (`channel_unknown`,
+   * `channel_paused`, `assistant_paused`, `assistant_retired`), because those
+   * need different ACTIONS: a missing row is a bug, a paused channel is a
+   * decision, a paused assistant is a wider decision, a retired one is
+   * permanent. One `no_channel_access` would have told an operator none of
+   * that, and "access denied" for a typo sends somebody hunting a permission
+   * that was never the problem.
+   *
+   * Recorded rather than quietly tidied: the promise was to add the member
+   * back, and what happened instead was better. A note that says "done" when
+   * something else was done is how a reader ends up looking for a member that
+   * is not here.
    */
   reason?: "unknown_person" | "suspended";
 }

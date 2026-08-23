@@ -450,10 +450,10 @@ tr.d3 .tl-tx, tr.d4 .tl-tx { color: var(--muted, #6B6663); }
       </p>
       <div class="progress">
         <div class="progress-head">
-          <span class="progress-pct">55%</span>
-          <span class="progress-say"><b>328</b> done of <b>596</b> tracked tasks &middot; <b>268</b> to go (21 part done)</span>
+          <span class="progress-pct">56%</span>
+          <span class="progress-say"><b>336</b> done of <b>603</b> tracked tasks &middot; <b>267</b> to go (21 part done)</span>
         </div>
-        <div class="bar"><i style="width:55%"></i></div>
+        <div class="bar"><i style="width:56%"></i></div>
         <p class="progress-note">
           <b>18</b> gated (designed, waiting on a named trigger) and
           <b>5</b> retired are counted but not divided by &mdash; cancelling work
@@ -473,10 +473,10 @@ tr.d3 .tl-tx, tr.d4 .tl-tx { color: var(--muted, #6B6663); }
         <div class="count"><b>18</b><span>gated on a trigger</span></div>
       </div>
 
-      <p class="doingnow idle"><b>Nothing in hand right now.</b> Next up: <code>16.0.5.1</code> 15.2.1 channel resolved from the table by key and kind, kind supplied by the entry point</p>
+      <p class="doingnow idle"><b>Nothing in hand right now.</b> Next up: <code>16.0.5.2</code> 15.2.2 the three seeded channels.config keys get readers</p>
 
       <details class="tasklist" open>
-        <summary>Every task, 627 of them</summary>
+        <summary>Every task, 634 of them</summary>
         <p class="tl-note">
           Generated from the same lines the bar counts, so the two cannot disagree.
           <b>Part done</b> means started and unfinished — it does <em>not</em> mean somebody is
@@ -3227,13 +3227,41 @@ tr.d3 .tl-tx, tr.d4 .tl-tx { color: var(--muted, #6B6663); }
                 </tbody>
               </table>
             </details><details class="tl-sec" open>
-              <summary>16.0.5 — §15 Phase 2, and channel ≠ agent · ~2d <span class="tl-count">0/4</span></summary>
+              <summary>16.0.5 — §15 Phase 2, and channel ≠ agent · ~2d <span class="tl-count">8/11</span></summary>
               <table class="tl">
                 <tbody>
                 <tr class="d4">
                   <td class="tl-id"><code>16.0.5.1</code></td>
-                  <td class="tl-st"><span class="st-open">Not started</span></td>
-                  <td class="tl-tx">15.2.1 channel resolved from the table by key and kind, kind supplied by the entry point</td>
+                  <td class="tl-st"><span class="st-done">Done</span></td>
+                  <td class="tl-tx">DONE 2026-08-23 — migration 0099 plus lib/brain/channels.ts, and the ternary was hiding a latent fail-open.**</td>
+                </tr><tr class="d4">
+                  <td class="tl-id"><code>16.0.5.1.1</code></td>
+                  <td class="tl-st"><span class="st-done">Done</span></td>
+                  <td class="tl-tx">The api door is a row now. channels.kind has allowed 'api' since 0029 and no row ever existed, while 522 of 586 conversations…</td>
+                </tr><tr class="d4">
+                  <td class="tl-id"><code>16.0.5.1.2</code></td>
+                  <td class="tl-st"><span class="st-done">Done</span></td>
+                  <td class="tl-tx">THE TERNARY COMPARED AGAINST A VALUE NOTHING SENDS. body.channel === "web_ui" ? "mira-web" : null — the web console sends "web".…</td>
+                </tr><tr class="d4">
+                  <td class="tl-id"><code>16.0.5.1.3</code></td>
+                  <td class="tl-st"><span class="st-done">Done</span></td>
+                  <td class="tl-tx">Measured before reporting it: employee_adjustments holds 0 rows*, so nothing was affected and this was LATENT, not live. It stops…</td>
+                </tr><tr class="d4">
+                  <td class="tl-id"><code>16.0.5.1.4</code></td>
+                  <td class="tl-st"><span class="st-done">Done</span></td>
+                  <td class="tl-tx">Four distinct refusal reasons, not one.* channel_unknown (a bug, the fix is a row) · channel_paused (a decision) ·…</td>
+                </tr><tr class="d4">
+                  <td class="tl-id"><code>16.0.5.1.5</code></td>
+                  <td class="tl-st"><span class="st-done">Done</span></td>
+                  <td class="tl-tx">Fails closed, with one deliberate exception. An unresolvable channel refuses; a database ERROR does not. A lookup that could not…</td>
+                </tr><tr class="d4">
+                  <td class="tl-id"><code>16.0.5.1.6</code></td>
+                  <td class="tl-st"><span class="st-done">Done</span></td>
+                  <td class="tl-tx">ai_conversations.channel_key starts meaning what its name says. Measured: of the rows carrying a value, every one duplicated…</td>
+                </tr><tr class="d4">
+                  <td class="tl-id"><code>16.0.5.1.7</code></td>
+                  <td class="tl-st"><span class="st-done">Done</span></td>
+                  <td class="tl-tx">npm run probe:channel-resolver — nine checks, all four refusal reasons exercised for real. It pauses a channel and an assistant…</td>
                 </tr><tr class="d4">
                   <td class="tl-id"><code>16.0.5.2</code></td>
                   <td class="tl-st"><span class="st-open">Not started</span></td>
@@ -3566,7 +3594,7 @@ tr.d3 .tl-tx, tr.d4 .tl-tx { color: var(--muted, #6B6663); }
         <table>
           <thead><tr><th>Section</th><th>Done</th><th>Open</th><th></th></tr></thead>
           <tbody>
-          <tr><td>1. Access & identity</td><td class="n">36</td><td class="n">4</td><td class="pcell"><span class="minibar"><i style="width:90%"></i></span> 90%</td></tr><tr><td>2. Admin Console</td><td class="n">61</td><td class="n">40</td><td class="pcell"><span class="minibar"><i style="width:60%"></i></span> 60%</td></tr><tr><td>2.9 Model benchmarking</td><td class="n">4</td><td class="n">1</td><td class="pcell"><span class="minibar"><i style="width:80%"></i></span> 80%</td></tr><tr><td>2.10 Admin console v2 — 🔨 *raised by Rupash 2026-08-17*</td><td class="n">20</td><td class="n">14</td><td class="pcell"><span class="minibar"><i style="width:59%"></i></span> 59%</td></tr><tr><td>2.11 Enterprise-grade sweep</td><td class="n">11</td><td class="n">10</td><td class="pcell"><span class="minibar"><i style="width:52%"></i></span> 52%</td></tr><tr><td>3. Infrastructure</td><td class="n">8</td><td class="n">16</td><td class="pcell"><span class="minibar"><i style="width:33%"></i></span> 33%</td></tr><tr><td>4. Data quality</td><td class="n">6</td><td class="n">3</td><td class="pcell"><span class="minibar"><i style="width:67%"></i></span> 67%</td></tr><tr><td>5. Knowledge — *Plan Phase 3, "ongoing"*</td><td class="n">2</td><td class="n">5</td><td class="pcell"><span class="minibar"><i style="width:29%"></i></span> 29%</td></tr><tr><td>6. MIRA's capability ladder — *Plan Phases 2, 6, 7, 8, 9, 10*</td><td class="n">26</td><td class="n">60</td><td class="pcell"><span class="minibar"><i style="width:30%"></i></span> 30%</td></tr><tr><td>7. Freshdesk AI assistant</td><td class="n">1</td><td class="n">6</td><td class="pcell"><span class="minibar"><i style="width:14%"></i></span> 14%</td></tr><tr><td>8. Commercial / Xero</td><td class="n">0</td><td class="n">6</td><td class="pcell"><span class="minibar"><i style="width:0%"></i></span> 0%</td></tr><tr><td>9. The other Brains</td><td class="n">4</td><td class="n">17</td><td class="pcell"><span class="minibar"><i style="width:19%"></i></span> 19%</td></tr><tr><td>10. Cost staging — *Plan §9*</td><td class="n">1</td><td class="n">6</td><td class="pcell"><span class="minibar"><i style="width:14%"></i></span> 14%</td></tr><tr><td>11. Adoption — *plan §10's third role*</td><td class="n">1</td><td class="n">4</td><td class="pcell"><span class="minibar"><i style="width:20%"></i></span> 20%</td></tr><tr><td>12. The role only Verz can fill — *Plan §10*</td><td class="n">0</td><td class="n">5</td><td class="pcell"><span class="minibar"><i style="width:0%"></i></span> 0%</td></tr><tr><td>13. Money redaction leaked through the byType buckets</td><td class="n">6</td><td class="n">2</td><td class="pcell"><span class="minibar"><i style="width:75%"></i></span> 75%</td></tr><tr><td>15. Platform architecture — Agent / Channel / Reasoner / Model separation</td><td class="n">28</td><td class="n">17</td><td class="pcell"><span class="minibar"><i style="width:62%"></i></span> 62%</td></tr><tr><td>16. The Company Brain platform — speed, learning, and the seams</td><td class="n">113</td><td class="n">52</td><td class="pcell"><span class="minibar"><i style="width:68%"></i></span> 68%</td></tr>
+          <tr><td>1. Access & identity</td><td class="n">36</td><td class="n">4</td><td class="pcell"><span class="minibar"><i style="width:90%"></i></span> 90%</td></tr><tr><td>2. Admin Console</td><td class="n">61</td><td class="n">40</td><td class="pcell"><span class="minibar"><i style="width:60%"></i></span> 60%</td></tr><tr><td>2.9 Model benchmarking</td><td class="n">4</td><td class="n">1</td><td class="pcell"><span class="minibar"><i style="width:80%"></i></span> 80%</td></tr><tr><td>2.10 Admin console v2 — 🔨 *raised by Rupash 2026-08-17*</td><td class="n">20</td><td class="n">14</td><td class="pcell"><span class="minibar"><i style="width:59%"></i></span> 59%</td></tr><tr><td>2.11 Enterprise-grade sweep</td><td class="n">11</td><td class="n">10</td><td class="pcell"><span class="minibar"><i style="width:52%"></i></span> 52%</td></tr><tr><td>3. Infrastructure</td><td class="n">8</td><td class="n">16</td><td class="pcell"><span class="minibar"><i style="width:33%"></i></span> 33%</td></tr><tr><td>4. Data quality</td><td class="n">6</td><td class="n">3</td><td class="pcell"><span class="minibar"><i style="width:67%"></i></span> 67%</td></tr><tr><td>5. Knowledge — *Plan Phase 3, "ongoing"*</td><td class="n">2</td><td class="n">5</td><td class="pcell"><span class="minibar"><i style="width:29%"></i></span> 29%</td></tr><tr><td>6. MIRA's capability ladder — *Plan Phases 2, 6, 7, 8, 9, 10*</td><td class="n">26</td><td class="n">60</td><td class="pcell"><span class="minibar"><i style="width:30%"></i></span> 30%</td></tr><tr><td>7. Freshdesk AI assistant</td><td class="n">1</td><td class="n">6</td><td class="pcell"><span class="minibar"><i style="width:14%"></i></span> 14%</td></tr><tr><td>8. Commercial / Xero</td><td class="n">0</td><td class="n">6</td><td class="pcell"><span class="minibar"><i style="width:0%"></i></span> 0%</td></tr><tr><td>9. The other Brains</td><td class="n">4</td><td class="n">17</td><td class="pcell"><span class="minibar"><i style="width:19%"></i></span> 19%</td></tr><tr><td>10. Cost staging — *Plan §9*</td><td class="n">1</td><td class="n">6</td><td class="pcell"><span class="minibar"><i style="width:14%"></i></span> 14%</td></tr><tr><td>11. Adoption — *plan §10's third role*</td><td class="n">1</td><td class="n">4</td><td class="pcell"><span class="minibar"><i style="width:20%"></i></span> 20%</td></tr><tr><td>12. The role only Verz can fill — *Plan §10*</td><td class="n">0</td><td class="n">5</td><td class="pcell"><span class="minibar"><i style="width:0%"></i></span> 0%</td></tr><tr><td>13. Money redaction leaked through the byType buckets</td><td class="n">6</td><td class="n">2</td><td class="pcell"><span class="minibar"><i style="width:75%"></i></span> 75%</td></tr><tr><td>15. Platform architecture — Agent / Channel / Reasoner / Model separation</td><td class="n">28</td><td class="n">17</td><td class="pcell"><span class="minibar"><i style="width:62%"></i></span> 62%</td></tr><tr><td>16. The Company Brain platform — speed, learning, and the seams</td><td class="n">121</td><td class="n">51</td><td class="pcell"><span class="minibar"><i style="width:70%"></i></span> 70%</td></tr>
           </tbody>
         </table>
       </details>
@@ -8163,7 +8191,16 @@ the same page say the same thing again.</p>
 <hr>
 <h4>16.0.5 — §15 Phase 2, and channel ≠ agent · ~2d</h4>
 <ul>
-<li>16.0.5.1 ⬜ 15.2.1 channel resolved from the table by key and kind, kind supplied by the entry point</li>
+<li><del>16.0.5.1</del> ✅ <strong>DONE 2026-08-23 — migration 0099 plus <code>lib/brain/channels.ts</code>, and the ternary was hiding a latent fail-open.</strong><ul>
+<li><del>16.0.5.1.1</del> ✅ <strong>The <code>api</code> door is a row now.</strong> <code>channels.kind</code> has allowed <code>&#39;api&#39;</code> since 0029 and no row ever existed, while <strong>522 of 586 conversations arrive that way</strong>. So the busiest door was the one the table did not know about — which is why the per-agent screen could scope on <code>channels.kind</code> and silently drop 89% of turns. Seeded <strong>active</strong>, because the row describes what is already happening; <code>paused</code> would not be a safe default, it would start refusing live traffic while claiming to describe it</li>
+<li><del>16.0.5.1.2</del> ✅ <strong>THE TERNARY COMPARED AGAINST A VALUE NOTHING SENDS.</strong> <code>body.channel === &quot;web_ui&quot; ? &quot;mira-web&quot; : null</code> — the web console sends <code>&quot;web&quot;</code>. So <code>channelKey</code> has been <strong>null for every web and API request since 0029</strong>, and it feeds <code>resolve_capabilities(p_channel_key)</code>, where the grant AND deny arms both read <code>(a.channel_key is null or a.channel_key = p_channel_key)</code>. A channel-scoped grant then failed CLOSED, harmlessly — <strong>and a channel-scoped DENY failed OPEN</strong></li>
+<li><del>16.0.5.1.3</del> ✅ <strong>Measured before reporting it: <code>employee_adjustments</code> holds 0 rows</strong>, so nothing was affected and this was LATENT, not live. It stops being latent the first time somebody uses the per-channel deny control the console already offers. Same family as the per-agent page&#39;s own <code>web_ui</code> bug — a string matching nothing, failing silently, where silence reads as <em>no rules apply</em></li>
+<li><del>16.0.5.1.4</del> ✅ <strong>Four distinct refusal reasons, not one.</strong> <code>channel_unknown</code> (a bug, the fix is a row) · <code>channel_paused</code> (a decision) · <code>assistant_paused</code> (a wider decision) · <code>assistant_retired</code> (permanent). <em>&quot;Access denied&quot;</em> for an unregistered door sends somebody hunting a permission that was never the problem. <strong>This also closes the promise 15.0.8 left</strong> — and closes it differently: the note said <code>no_channel_access</code> would come back to <code>AccessDecision</code>, and it came back as four reasons elsewhere instead. Recorded in <code>access.ts</code> rather than tidied, because a note saying <em>done</em> when something else was done is how a reader ends up hunting a member that is not there</li>
+<li><del>16.0.5.1.5</del> ✅ <strong>Fails closed, with one deliberate exception.</strong> An unresolvable channel refuses; a database ERROR does not. A lookup that could not run has not discovered a decision — it has failed — and refusing every question because the channels table blinked would turn a read blip into an outage. <strong>The opposite of <code>access.ts</code>, where a resolver error DENIES</strong>, and the difference is what is at stake: there a wrong answer leaks a contract value, here it serves a question through a door that is almost certainly fine</li>
+<li><del>16.0.5.1.6</del> ✅ <strong><code>ai_conversations.channel_key</code> starts meaning what its name says.</strong> Measured: of the rows carrying a value, <strong>every one duplicated <code>channel</code></strong> — the KIND — in a column named as though it referenced <code>channels.key</code>. That is <code>laravel_client_id</code> again, and a column reading like a foreign key gets joined on eventually. Backfilled where unambiguous (one assistant, one row per kind); a second assistant would have made it a guess, and it would have been left alone</li>
+<li><del>16.0.5.1.7</del> ✅ <strong><code>npm run probe:channel-resolver</code> — nine checks, all four refusal reasons exercised for real.</strong> It pauses a channel and an assistant against the live database and restores both in a <code>finally</code>, re-reading to confirm. Includes the check that matters most after adding a per-channel switch: <strong>pausing one door leaves the others open</strong></li>
+</ul>
+</li>
 <li>16.0.5.2 ⬜ 15.2.2 the three seeded <code>channels.config</code> keys get readers</li>
 <li>16.0.5.3 ⬜ 15.2.3 formatting becomes channel-owned, renderer first</li>
 <li>16.0.5.4 ⬜ <strong>A channel is not an agent.</strong> <code>channels</code> and <code>assistants</code> stop being read as one object, or 16.0.2&#39;s per-agent ledger records the door rather than the agent</li>
