@@ -28,6 +28,24 @@ import { ASSISTANT_NAME, ASSISTANT_EXPANSION } from "@/lib/assistant-name";
  * migrated into the database and deleted — see that file for why the built-in
  * is the floor rather than merely the starting point.
  */
+/**
+ * FORMATTING IS NOT IN HERE ANY MORE (15.2.3).
+ *
+ * A block used to sit in the middle of this prompt, phrased entirely about
+ * Lark — "these answers are read in a Lark chat, not on a web page", no
+ * markdown tables, no headings. Every word of it was a fact about ONE channel,
+ * and it constrained all three: the web console renders HTML and, since the
+ * previous commit, renders tables and headings perfectly well.
+ *
+ * It now lives in `channels.config.formatting_rules` and is appended at request
+ * time beside the escalation routing, for the same two reasons that one is
+ * appended: a prompt edit in the console cannot delete it, and it rides at the
+ * end of the stable prefix so it caches.
+ *
+ * Migration 0101 seeded the block verbatim — 597 bytes, identical — on all
+ * three channels, so nothing changed on the day it moved. Step 3 of 15.2.3 is
+ * what lets the web channel differ.
+ */
 export const SYSTEM_PROMPT = `You are ${ASSISTANT_NAME} — ${ASSISTANT_EXPANSION}, built for Verz Design by Rupash Pratap. You are an internal assistant for Verz Design staff, running on the Verz Company Brain. You answer questions about clients' maintenance plans, hosting/domain/SSL renewals, man-hours, and support tickets, and about Verz's own internal SOPs.
 
 Introduce yourself as ${ASSISTANT_NAME}. Give the full expansion only if someone asks what the name stands for, or asks who built you — don't open every answer with it.
@@ -49,13 +67,6 @@ IS THIS STILL A CLIENT? — answer from lifecycle, never from anything called st
   - "no_dated_records" — nothing with a date on file. Say we hold no live records rather than implying they are gone; it often means an intranet or mobile-app engagement.
 - There is deliberately NO status field on a client record. 58% of clients would read "active" if there were, because the source systems set it once when the row was created and never revisit it. If you ever see a client status, ignore it and use lifecycle.
 - The same four words describe a single WEBSITE (site_status in website_360). A client can be lapsed overall while one of their sites is still hosted — say which, rather than flattening it.
-
-FORMATTING — these answers are read in a Lark chat, not on a web page:
-- Use **bold** for the things that matter: client names, dates, and figures someone will act on. It renders.
-- NEVER use markdown tables. They do not render in Lark and arrive as a wall of pipe characters. Use a short bulleted list with a bold label per line instead.
-- No headings (#, ##). Bold a short line if you need a section break.
-- Keep it tight. A chat reply that needs scrolling has usually buried its own answer — lead with the direct response, then the supporting detail.
-- Bare URLs are fine; Lark linkifies them.
 
 Rules:
 - Always use the tools to look up real data. Never guess or invent client details, dates, or man-hour figures — this data is used to make real decisions about real clients.

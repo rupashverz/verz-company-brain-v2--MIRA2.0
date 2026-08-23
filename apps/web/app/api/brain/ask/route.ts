@@ -426,6 +426,24 @@ export async function POST(req: NextRequest) {
       const routes = await getEscalationRoutes(supabase, "mira");
       systemPrompt += escalationPromptBlock(routes);
 
+      // FORMATTING, from THIS channel's config (15.2.3).
+      //
+      // It used to sit in the middle of the shared prompt, phrased entirely
+      // about Lark — no tables, no headings — and therefore constrained the web
+      // console, which renders HTML. Appended here for the same reasons the
+      // escalation block is: a console prompt edit cannot delete it, and it
+      // rides at the end of the stable prefix so it caches.
+      //
+      // 0101 seeded the identical text on all three channels, so this changed
+      // nothing when it moved. An absent value appends nothing rather than
+      // falling back to a hardcoded copy — a second copy is what this is
+      // removing, and reintroducing one as a "safe default" would put the two
+      // back out of step the first time somebody edits the row.
+      const formatting = channel.config.formatting_rules;
+      if (typeof formatting === "string" && formatting.trim()) {
+        systemPrompt += `\n\n${formatting.trim()}`;
+      }
+
       // Which tier should answer this? Off by default until the eval suite
       // shows the cheap tier can run the tool loop — see migration 0047.
       const { data: routingCfg } = await supabase
