@@ -1434,9 +1434,16 @@ end to end.
   `0001` was already live, so they needed a real migration rather than an
   in-place edit (applied + verified against the live DB). `status` was wrongly
   declared `text`; Laravel's `maintenances.status` is `tinyint`, renamed to
-  `status_raw int` (one observed value, `2` = "Ongoing"-looking rows, is not a
-  confirmed full mapping). `maintenance_types` is now a **real, confirmed
-  25-row lookup** (id 21 = "WP Maintenance (Basic)", 15 = "Shopify
+  `status_raw int`. **CORRECTED 2026-08-24: `1` = active, `2` = ENDED.** This
+  line used to read `2` = "Ongoing"-looking rows, which is backwards, and it
+  was hedged as "not a confirmed full mapping" — so it read as a cautious guess
+  rather than a wrong one. Settled against `end_date`, paginated over all
+  4,544 rows: **605 of 609** status-1 rows have a FUTURE end date, **3,840 of
+  3,848** status-2 rows a past one. `0001_core_entities.sql` still carries the
+  old reading in its comment (roadmap 16.0.8.6). `maintenance_types` is a
+  **real, confirmed 23-row lookup** — *also corrected 2026-08-24, this said 25;
+  Supabase matches Laravel exactly, so it was stale documentation and never
+  sync loss* — (id 21 = "WP Maintenance (Basic)", 15 = "Shopify
   Maintenance (Turquoise)", full list in `docs/DATA_SOURCES.md`) —
   `laravel_type_id` added alongside the denormalized `plan_type` title.
   **`type_of_hosting`/`type_of_projects` are still genuinely unresolved**:
