@@ -99,8 +99,17 @@ export function providerFor(providerKey: string): LlmProvider {
  * off. In that state the adapter's own `TIER_MODELS` floor is what will answer,
  * so something has to decide whose floor it is.
  */
-export async function resolveProviderForTier(tier: Tier): Promise<LlmProvider> {
-  const picked = await pickModel(tier);
+export async function resolveProviderForTier(
+  tier: Tier,
+  /**
+   * Whether the request will carry tools (16.0.4.3). Passed through so the
+   * adapter chosen here is one that can serve the request that follows —
+   * otherwise this could resolve to a vendor whose only model in the tier is
+   * about to be filtered out inside `chat()`.
+   */
+  opts: { needsTools?: boolean } = {}
+): Promise<LlmProvider> {
+  const picked = await pickModel(tier, { needsTools: opts.needsTools });
   if (picked?.providerKey) return providerFor(picked.providerKey);
 
   const fallback = (settingOrEnv("BRAIN_LLM_PROVIDER") || "moonshot").toLowerCase();

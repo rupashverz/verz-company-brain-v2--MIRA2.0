@@ -199,6 +199,12 @@ export async function POST(req: NextRequest) {
           key, provider_key: body.providerKey, model_id: modelId,
           name: (body.name ?? "").trim() || modelId,
           tier: null, input_cost_per_mtok: inCost, output_cost_per_mtok: outCost,
+          // FALSE on creation (0093), for the same reason `tier` is null: an
+          // unbenchmarked model should claim nothing. The failure this avoids
+          // is not an API error but a model that ACCEPTS tool definitions,
+          // ignores them, and answers fluently from no data at all.
+          // Turned on from the console once someone has checked.
+          supports_tools: false,
         },
         p_actor_type: "employee",
         p_actor_id: actorId,
@@ -242,6 +248,71 @@ export async function POST(req: NextRequest) {
       }
       invalidateTierModels();
       return NextResponse.json({ ok: true });
+    }
+
+    case "set_capability": {
+      const { modelKey, field } = body;
+      if (!modelKey || !field) {
+        return NextResponse.json({ error: "modelKey and field are required" }, { status: 400 });
+      }
+      if (!["supports_tools", "min_completion_tokens"].includes(field)) {
+        return NextResponse.json({ error: `Cannot set "${field}"` }, { status: 400 });
+      }
+
+      let value: boolean | number | null = null;
+      // Captured in the branch that knows it. Re-testing `field` at the return
+      // does not re-narrow `value`, and TS is right to complain about that.
+      let toolsTurnedOff = false;
+      if (field === "supports_tools") {
+        // NOT NULL in the schema, so there is no "unset" — the question always
+        // has an answer and the console must give one.
+        if (typeof body.value !== "boolean") {
+          return NextResponse.json({ error: "supports_tools must be true or false." }, { status: 400 });
+        }
+        value = body.value;
+        toolsTurnedOff = body.value === false;
+      } else {
+        const raw = body.value === "" ? null : body.value;
+        if (raw != null) {
+          const n = Number(raw);
+          if (!Number.isFinite(n) || n <= 0) {
+            return NextResponse.json(
+              { error: "The floor must be a positive number of tokens, or blank if unknown." },
+              { status: 400 }
+            );
+          }
+          value = n;
+        }
+      }
+
+      const { data: before } = await supabase
+        .from("models")
+        .select("supports_tools, min_completion_tokens")
+        .eq("key", modelKey)
+        .maybeSingle();
+
+      const { error } = await audited(
+        "models", { key: modelKey }, { [field]: value, updated_at: new Date().toISOString() },
+        modelKey, "update", { [field]: value }, before
+      );
+      if (error) return NextResponse.json({ error: error.message }, { status: 400 });
+
+      // Both capabilities change WHICH MODEL ANSWERS: `supports_tools` filters
+      // the pick for any request carrying tools, and the token floor is applied
+      // from the picked row. Same reasoning as a quota change, and unlike a
+      // price change, which affects only reporting.
+      invalidateTierModels();
+
+      return NextResponse.json({
+        ok: true,
+        ...(toolsTurnedOff
+          ? {
+              note:
+                "This model will no longer be offered for any request carrying tools — " +
+                "which is every real question. It can still serve the complexity classifier.",
+            }
+          : {}),
+      });
     }
 
     case "set_quota": {

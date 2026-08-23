@@ -178,7 +178,9 @@ export async function answerQuestion(
   // once per question rather than per round — a mid-question vendor switch
   // would carry one model's tool calls into another's context, which is the
   // same reason the tier is fixed for the whole loop.
-  const provider = await resolveProviderForTier(tier);
+  // The reasoner ALWAYS sends tools — that is what it is. So the adapter is
+  // resolved for a tools-capable model, not merely for the tier.
+  const provider = await resolveProviderForTier(tier, { needsTools: true });
   const tools = allowedTools ? brainTools.filter((t) => allowedTools.has(t.name)) : brainTools;
 
   const messages: LlmMessage[] = [

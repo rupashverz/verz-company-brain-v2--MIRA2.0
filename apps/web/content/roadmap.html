@@ -451,11 +451,11 @@ tr.d3 .tl-tx, tr.d4 .tl-tx { color: var(--muted, #6B6663); }
       <div class="progress">
         <div class="progress-head">
           <span class="progress-pct">48%</span>
-          <span class="progress-say"><b>262</b> done of <b>551</b> tracked tasks &middot; <b>289</b> to go (21 part done)</span>
+          <span class="progress-say"><b>269</b> done of <b>556</b> tracked tasks &middot; <b>287</b> to go (21 part done)</span>
         </div>
         <div class="bar"><i style="width:48%"></i></div>
         <p class="progress-note">
-          <b>14</b> gated (designed, waiting on a named trigger) and
+          <b>15</b> gated (designed, waiting on a named trigger) and
           <b>5</b> retired are counted but not divided by &mdash; cancelling work
           must not be able to raise this number, and work that is complete for every
           trigger that has fired must not read as unfinished.
@@ -470,13 +470,13 @@ tr.d3 .tl-tx, tr.d4 .tl-tx { color: var(--muted, #6B6663); }
         <div class="count"><b>22</b><span>sections</span></div>
         <div class="count"><b>128</b><span>headings</span></div>
         <div class="count is-you"><b>21</b><span>waiting on you</span></div>
-        <div class="count"><b>14</b><span>gated on a trigger</span></div>
+        <div class="count"><b>15</b><span>gated on a trigger</span></div>
       </div>
 
       <p class="doingnow idle"><b>Nothing in hand right now.</b> Next up: <code>16.0.4.3</code> 15.5.3 — two model capabilities, each with its reader in the same commit**</p>
 
       <details class="tasklist" open>
-        <summary>Every task, 581 of them</summary>
+        <summary>Every task, 586 of them</summary>
         <p class="tl-note">
           Generated from the same lines the bar counts, so the two cannot disagree.
           <b>Part done</b> means started and unfinished — it does <em>not</em> mean somebody is
@@ -2918,7 +2918,7 @@ tr.d3 .tl-tx, tr.d4 .tl-tx { color: var(--muted, #6B6663); }
                 </tbody>
               </table>
             </details><details class="tl-sec" open>
-              <summary>16.0.4 — provider key chooses the adapter · ~1d · .1 .2 .4 done; .3 open <span class="tl-count">11/16</span></summary>
+              <summary>16.0.4 — provider key chooses the adapter · ~1d · COMPLETE <span class="tl-count">18/21</span></summary>
               <table class="tl">
                 <tbody>
                 <tr class="d4">
@@ -2943,8 +2943,20 @@ tr.d3 .tl-tx, tr.d4 .tl-tx { color: var(--muted, #6B6663); }
                   <td class="tl-tx">The adapter list is deliberately NOT mirrored into the registry.* That would need registry → adapters → moonshot → registry, a…</td>
                 </tr><tr class="d4">
                   <td class="tl-id"><code>16.0.4.3</code></td>
-                  <td class="tl-st"><span class="st-open">Not started</span></td>
-                  <td class="tl-tx">15.5.3 — two model capabilities, each with its reader in the same commit**</td>
+                  <td class="tl-st"><span class="st-done">Done</span></td>
+                  <td class="tl-tx">DONE 2026-08-21 — migration 0093, both readers and both writers in the same commit.** §13: a capability column with no reader…</td>
+                </tr><tr class="d4">
+                  <td class="tl-id"><code>16.0.4.3.1</code></td>
+                  <td class="tl-st"><span class="st-done">Done</span></td>
+                  <td class="tl-tx">supports_tools, and pickModel({ needsTools }) that refuses. NOT NULL with no default** — a default of true fails open and every…</td>
+                </tr><tr class="d4">
+                  <td class="tl-id"><code>16.0.4.3.2</code></td>
+                  <td class="tl-st"><span class="st-done">Done</span></td>
+                  <td class="tl-tx">min_completion_tokens, read by the ADAPTER, not the classifier. 512 was hardcoded in router.ts — one model's measured behaviour…</td>
+                </tr><tr class="d4">
+                  <td class="tl-id"><code>16.0.4.3.3</code></td>
+                  <td class="tl-st"><span class="st-done">Done</span></td>
+                  <td class="tl-tx">A column the console can read and not write is the same defect as one nothing reads.* add_model sets supports_tools = false —…</td>
                 </tr><tr class="d4">
                   <td class="tl-id"><code>16.0.4.3</code></td>
                   <td class="tl-st"><span class="st-open">Not started</span></td>
@@ -2967,8 +2979,16 @@ tr.d3 .tl-tx, tr.d4 .tl-tx { color: var(--muted, #6B6663); }
                   <td class="tl-tx">Check 6 reports itself NOT EXERCISED, rather than passing.* No active model names an inactive provider, so the provider-status…</td>
                 </tr><tr class="d4">
                   <td class="tl-id"><code>16.0.4.4.2</code></td>
-                  <td class="tl-st"><span class="st-open">Not started</span></td>
-                  <td class="tl-tx">Exercise it for real after this deploys, by adding an active anthropic model row, running the eval, and removing it. Deliberately…</td>
+                  <td class="tl-st"><span class="st-done">Done</span></td>
+                  <td class="tl-tx">DONE, after 8ed19f3 deployed green — npm run probe:provider-guard. Two scenarios, each creating a row and removing it, each…</td>
+                </tr><tr class="d4">
+                  <td class="tl-id"><code>16.0.4.4.2.1</code></td>
+                  <td class="tl-st"><span class="st-done">Done</span></td>
+                  <td class="tl-tx">The first version of the probe passed while blind, and I nearly reported it.** It read .env.local into a local object and never…</td>
+                </tr><tr class="d4">
+                  <td class="tl-id"><code>16.0.4.4.2.2</code></td>
+                  <td class="tl-st"><span class="st-done">Done</span></td>
+                  <td class="tl-tx">The NOT NULL caught the probe's own insert** before it caught anything else — scenario A omitted supports_tools and was refused.…</td>
                 </tr><tr class="d4">
                   <td class="tl-id"><code>16.0.4.5</code></td>
                   <td class="tl-st"><span class="st-done">Done</span></td>
@@ -3382,7 +3402,7 @@ tr.d3 .tl-tx, tr.d4 .tl-tx { color: var(--muted, #6B6663); }
         <table>
           <thead><tr><th>Section</th><th>Done</th><th>Open</th><th></th></tr></thead>
           <tbody>
-          <tr><td>1. Access & identity</td><td class="n">36</td><td class="n">4</td><td class="pcell"><span class="minibar"><i style="width:90%"></i></span> 90%</td></tr><tr><td>2. Admin Console</td><td class="n">61</td><td class="n">40</td><td class="pcell"><span class="minibar"><i style="width:60%"></i></span> 60%</td></tr><tr><td>2.9 Model benchmarking</td><td class="n">4</td><td class="n">1</td><td class="pcell"><span class="minibar"><i style="width:80%"></i></span> 80%</td></tr><tr><td>2.10 Admin console v2 — 🔨 *raised by Rupash 2026-08-17*</td><td class="n">20</td><td class="n">14</td><td class="pcell"><span class="minibar"><i style="width:59%"></i></span> 59%</td></tr><tr><td>2.11 Enterprise-grade sweep</td><td class="n">11</td><td class="n">10</td><td class="pcell"><span class="minibar"><i style="width:52%"></i></span> 52%</td></tr><tr><td>3. Infrastructure</td><td class="n">8</td><td class="n">16</td><td class="pcell"><span class="minibar"><i style="width:33%"></i></span> 33%</td></tr><tr><td>4. Data quality</td><td class="n">6</td><td class="n">3</td><td class="pcell"><span class="minibar"><i style="width:67%"></i></span> 67%</td></tr><tr><td>5. Knowledge — *Plan Phase 3, "ongoing"*</td><td class="n">2</td><td class="n">5</td><td class="pcell"><span class="minibar"><i style="width:29%"></i></span> 29%</td></tr><tr><td>6. MIRA's capability ladder — *Plan Phases 2, 6, 7, 8, 9, 10*</td><td class="n">26</td><td class="n">60</td><td class="pcell"><span class="minibar"><i style="width:30%"></i></span> 30%</td></tr><tr><td>7. Freshdesk AI assistant</td><td class="n">1</td><td class="n">6</td><td class="pcell"><span class="minibar"><i style="width:14%"></i></span> 14%</td></tr><tr><td>8. Commercial / Xero</td><td class="n">0</td><td class="n">6</td><td class="pcell"><span class="minibar"><i style="width:0%"></i></span> 0%</td></tr><tr><td>9. The other Brains</td><td class="n">4</td><td class="n">17</td><td class="pcell"><span class="minibar"><i style="width:19%"></i></span> 19%</td></tr><tr><td>10. Cost staging — *Plan §9*</td><td class="n">1</td><td class="n">6</td><td class="pcell"><span class="minibar"><i style="width:14%"></i></span> 14%</td></tr><tr><td>11. Adoption — *plan §10's third role*</td><td class="n">1</td><td class="n">4</td><td class="pcell"><span class="minibar"><i style="width:20%"></i></span> 20%</td></tr><tr><td>12. The role only Verz can fill — *Plan §10*</td><td class="n">0</td><td class="n">5</td><td class="pcell"><span class="minibar"><i style="width:0%"></i></span> 0%</td></tr><tr><td>13. Money redaction leaked through the byType buckets</td><td class="n">6</td><td class="n">2</td><td class="pcell"><span class="minibar"><i style="width:75%"></i></span> 75%</td></tr><tr><td>15. Platform architecture — Agent / Channel / Reasoner / Model separation</td><td class="n">4</td><td class="n">23</td><td class="pcell"><span class="minibar"><i style="width:15%"></i></span> 15%</td></tr><tr><td>16. The Company Brain platform — speed, learning, and the seams</td><td class="n">71</td><td class="n">67</td><td class="pcell"><span class="minibar"><i style="width:51%"></i></span> 51%</td></tr>
+          <tr><td>1. Access & identity</td><td class="n">36</td><td class="n">4</td><td class="pcell"><span class="minibar"><i style="width:90%"></i></span> 90%</td></tr><tr><td>2. Admin Console</td><td class="n">61</td><td class="n">40</td><td class="pcell"><span class="minibar"><i style="width:60%"></i></span> 60%</td></tr><tr><td>2.9 Model benchmarking</td><td class="n">4</td><td class="n">1</td><td class="pcell"><span class="minibar"><i style="width:80%"></i></span> 80%</td></tr><tr><td>2.10 Admin console v2 — 🔨 *raised by Rupash 2026-08-17*</td><td class="n">20</td><td class="n">14</td><td class="pcell"><span class="minibar"><i style="width:59%"></i></span> 59%</td></tr><tr><td>2.11 Enterprise-grade sweep</td><td class="n">11</td><td class="n">10</td><td class="pcell"><span class="minibar"><i style="width:52%"></i></span> 52%</td></tr><tr><td>3. Infrastructure</td><td class="n">8</td><td class="n">16</td><td class="pcell"><span class="minibar"><i style="width:33%"></i></span> 33%</td></tr><tr><td>4. Data quality</td><td class="n">6</td><td class="n">3</td><td class="pcell"><span class="minibar"><i style="width:67%"></i></span> 67%</td></tr><tr><td>5. Knowledge — *Plan Phase 3, "ongoing"*</td><td class="n">2</td><td class="n">5</td><td class="pcell"><span class="minibar"><i style="width:29%"></i></span> 29%</td></tr><tr><td>6. MIRA's capability ladder — *Plan Phases 2, 6, 7, 8, 9, 10*</td><td class="n">26</td><td class="n">60</td><td class="pcell"><span class="minibar"><i style="width:30%"></i></span> 30%</td></tr><tr><td>7. Freshdesk AI assistant</td><td class="n">1</td><td class="n">6</td><td class="pcell"><span class="minibar"><i style="width:14%"></i></span> 14%</td></tr><tr><td>8. Commercial / Xero</td><td class="n">0</td><td class="n">6</td><td class="pcell"><span class="minibar"><i style="width:0%"></i></span> 0%</td></tr><tr><td>9. The other Brains</td><td class="n">4</td><td class="n">17</td><td class="pcell"><span class="minibar"><i style="width:19%"></i></span> 19%</td></tr><tr><td>10. Cost staging — *Plan §9*</td><td class="n">1</td><td class="n">6</td><td class="pcell"><span class="minibar"><i style="width:14%"></i></span> 14%</td></tr><tr><td>11. Adoption — *plan §10's third role*</td><td class="n">1</td><td class="n">4</td><td class="pcell"><span class="minibar"><i style="width:20%"></i></span> 20%</td></tr><tr><td>12. The role only Verz can fill — *Plan §10*</td><td class="n">0</td><td class="n">5</td><td class="pcell"><span class="minibar"><i style="width:0%"></i></span> 0%</td></tr><tr><td>13. Money redaction leaked through the byType buckets</td><td class="n">6</td><td class="n">2</td><td class="pcell"><span class="minibar"><i style="width:75%"></i></span> 75%</td></tr><tr><td>15. Platform architecture — Agent / Channel / Reasoner / Model separation</td><td class="n">4</td><td class="n">23</td><td class="pcell"><span class="minibar"><i style="width:15%"></i></span> 15%</td></tr><tr><td>16. The Company Brain platform — speed, learning, and the seams</td><td class="n">78</td><td class="n">65</td><td class="pcell"><span class="minibar"><i style="width:55%"></i></span> 55%</td></tr>
           </tbody>
         </table>
       </details>
@@ -7833,7 +7853,7 @@ the same page say the same thing again.</p>
 <li><del>16.0.3.4</del> ✅ <strong>DONE — <code>npm run eval:reasoner</code>.</strong> Four of five guarantees verified END TO END through the deployed API with real model calls: the contract value 200,599 absent from the answer, only permitted tools called, trace persisted in <code>tool_calls</code>, 26,855 input tokens and /usr/bin/bash.04 recorded. <strong>It asserts what was PERSISTED, not what was returned</strong> — a guarantee that holds in memory and never reaches the table is one nobody can audit later. Guarantee 5 reports <strong>PEND, not pass</strong>: <code>ai_conversations</code> has no prompt-version column, so it exits non-zero and names 16.0.2.3 as what turns it green</li>
 </ul>
 <hr>
-<h4>16.0.4 — provider key chooses the adapter · ~1d · <em>.1 .2 .4 done; .3 open</em></h4>
+<h4>16.0.4 — provider key chooses the adapter · ~1d · <strong>COMPLETE</strong></h4>
 <ul>
 <li><del>16.0.4.1</del> ✅ <strong>DONE 2026-08-21 — armed, and worse than the item said.</strong> Measured against live: <code>models</code> holds <code>kimi-k2.6</code> and <code>kimi-k3</code>, both <code>provider_key=moonshot</code>; <code>model_providers</code> holds <code>moonshot=active</code> and <code>anthropic=INACTIVE</code>. So nothing is misrouted today. <strong>Two independent faults made it one console click away:</strong><ul>
 <li><del>16.0.4.1.1</del> ✅ <code>moonshot.ts</code> took <code>pickModel(tier)?.modelId</code> at <strong>two</strong> sites and discarded <code>.providerKey</code> — the second being the FAILOVER re-pick, which runs mid-request under load on the path least likely to be watched</li>
@@ -7844,7 +7864,13 @@ the same page say the same thing again.</p>
 <li><del>16.0.4.2.1</del> ✅ <strong>The adapter list is deliberately NOT mirrored into the registry.</strong> That would need registry → adapters → moonshot → registry, a cycle, and two lists that can disagree. <code>model_providers.status</code> means <em>&quot;may this vendor serve traffic&quot;</em> and a human sets it; <code>ADAPTERS</code> means <em>&quot;have we written the code&quot;</em>. Different questions, one place each</li>
 </ul>
 </li>
-<li>16.0.4.3 ⬜ <strong>15.5.3 — two model capabilities, each with its reader in the same commit</strong></li>
+<li><del>16.0.4.3</del> ✅ <strong>DONE 2026-08-21 — migration 0093, both readers and both writers in the same commit.</strong> §13: a capability column with no reader describes an intention. <code>client.money</code> was one for two days; <code>laravel_client_id</code> was called &quot;the join key&quot; in two documents at 0% populated<ul>
+<li><del>16.0.4.3.1</del> ✅ <strong><code>supports_tools</code>, and <code>pickModel({ needsTools })</code> that refuses.</strong> <strong>NOT NULL with no default</strong> — a default of <code>true</code> fails open and every future model silently claims a capability nobody checked. The failure being avoided is not an API error but a model that ACCEPTS tool definitions, ignores them, and answers fluently from nothing, which is indistinguishable from a real answer to whoever reads it. Filtered at SELECTION, so the tier&#39;s next model answers instead of the question failing — and a tools-incapable model can still serve the complexity classifier, which sends none</li>
+<li><del>16.0.4.3.2</del> ✅ <strong><code>min_completion_tokens</code>, read by the ADAPTER, not the classifier.</strong> 512 was hardcoded in <code>router.ts</code> — one model&#39;s measured behaviour written as a constant in the single caller that happened to hit it. The adapter now raises ANY caller&#39;s <code>maxTokens</code> to the picked model&#39;s floor, so it fixes the class rather than the one instance. 512 is <strong>measured</strong> for kimi-k2.6 (8 and 64 both returned empty content, silently, on every call) and <strong>inferred</strong> for kimi-k3 — the difference is stated in the migration rather than hidden, the same way 0013 carries a <code>confidence</code> column</li>
+<li><del>16.0.4.3.3</del> ✅ <strong>A column the console can read and not write is the same defect as one nothing reads.</strong> <code>add_model</code> sets <code>supports_tools = false</code> — matching the choice already made beside it, that a new model is <em>not routed</em> until benchmarked — and <code>set_capability</code> plus two cells in the models table make it settable. One narrow cell each, because this console&#39;s own lesson is that density is a feature of a data table</li>
+<li>⏸ 16.0.4.3.4 <strong>The token floor&#39;s EFFECT is not separately observable today</strong>, and saying so beats claiming it. The only floor recorded is 512 and the only caller that sets a tight cap asks for 512, so the <code>Math.max</code> cannot change an outcome until a second model or a second caller disagrees. The code path is one line at one site; what is unproven is that it <em>bites</em></li>
+</ul>
+</li>
 <li>16.0.4.3 ⬜ <strong>15.5.3 — two model capabilities, each with its reader in the same commit</strong><ul>
 <li>16.0.4.3.1 ⬜ Tool-calling support, and the code that refuses a tools-required route to a model without it</li>
 <li>16.0.4.3.2 ⬜ Reasoning style, and the classifier&#39;s token cap sized from it rather than a hardcoded number for one model&#39;s behaviour</li>
@@ -7852,7 +7878,11 @@ the same page say the same thing again.</p>
 </li>
 <li><del>16.0.4.4</del> ✅ <strong>DONE — <code>npm run eval:providers</code>, and PROVEN TO FAIL.</strong> <em>&quot;A real request per provider&quot;</em> is not available and saying so is the honest version: one adapter exists, and 16.A.1&#39;s golden corpus is what gates the second. What IS provable, and now is: the model&#39;s provider selects the adapter, an unbuilt provider throws before a request is built, and <strong><code>pickModel(tier, &quot;anthropic&quot;)</code> returns nothing</strong>. That last one cannot pass against the old code — the old <code>pickModel</code> took one argument, so the same call returned <code>kimi-k2.6</code>, <code>kimi-k3</code>, <code>kimi-k3</code>. Reverted the signature and watched it report <code>LEAKED</code> on all three tiers<ul>
 <li><del>16.0.4.4.1</del> ✅ <strong>Check 6 reports itself NOT EXERCISED, rather than passing.</strong> No active model names an inactive provider, so the provider-status filter has nothing to exclude and the check is vacuous. CP8 — <em>an empty row cannot corroborate</em>. Printing it as a pass is how <code>eval:money</code> would have gone green against a client with no priced line</li>
-<li>16.0.4.4.2 ⬜ Exercise it for real <strong>after this deploys</strong>, by adding an active <code>anthropic</code> model row, running the eval, and removing it. <strong>Deliberately not done before the fix ships</strong>: production still runs the old code, so that row would arm the live misroute rather than test the guard against it</li>
+<li><del>16.0.4.4.2</del> ✅ <strong>DONE, after 8ed19f3 deployed green — <code>npm run probe:provider-guard</code>.</strong> Two scenarios, each creating a row and removing it, each proving it can SEE before trusting an absence. <strong>(A)</strong> an active <code>anthropic</code> model, <code>supports_tools = true</code> so nothing <em>else</em> could exclude it: the registry logged <code>skipping … provider &quot;anthropic&quot; is not active</code> and strong fell back to kimi-k3. <strong>(B)</strong> an active MOONSHOT model with <code>supports_tools = false</code> — it had to be moonshot, or the provider filter would have dropped it first and the run would have been green while proving nothing. Visible without tools, absent with them<ul>
+<li><del>16.0.4.4.2.1</del> ✅ <strong>The first version of the probe passed while blind, and I nearly reported it.</strong> It read <code>.env.local</code> into a local object and never set <code>process.env</code>, which is where <code>supabaseService()</code> looks — so <code>loadChains()</code> threw, returned <code>{}</code> by design, every tier answered <code>(none)</code>, and three lines printed <code>correct</code>. That is the merge detector reading &quot;0 candidates&quot; as success, again. Both scenarios now assert sight FIRST, the same reason <code>eval:money</code> checks the unredacted record carries money before checking the redacted one does not</li>
+<li><del>16.0.4.4.2.2</del> ✅ <strong>The NOT NULL caught the probe&#39;s own insert</strong> before it caught anything else — scenario A omitted <code>supports_tools</code> and was refused. Unplanned, and the cleanest possible evidence the constraint is real</li>
+</ul>
+</li>
 </ul>
 </li>
 <li><del>16.0.4.5</del> ✅ <strong>Not in the plan — <code>lib/brain/llm/</code> could not be tested at all, and nobody had noticed.</strong> Writing the eval was blocked three times over: <code>registry.ts</code> imported <code>@/lib/supabase</code> (a path alias), local imports carried no <code>.ts</code>, and <code>types.ts</code> declared <code>LlmError</code> with constructor PARAMETER PROPERTIES — non-erasable syntax Node cannot strip. CLAUDE.md names this hazard for <code>eval-suite.ts</code>; it applied to the entire model layer and went unseen because <strong>nothing there had a test, so nothing had ever tried to import it</strong><ul>

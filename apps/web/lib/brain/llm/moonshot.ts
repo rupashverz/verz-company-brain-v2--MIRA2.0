@@ -154,7 +154,13 @@ export function createMoonshotProvider(): LlmProvider {
       // POST it to api.moonshot.ai — the 16.0.4 defect. The registry already
       // drops models whose provider is inactive; this stops a second ACTIVE
       // provider's models from crossing into the wrong adapter.
-      let model = (await pickModel(tier, "moonshot"))?.modelId ?? TIER_MODELS[tier];
+      // `needsTools` is derived from the REQUEST, not assumed. The complexity
+      // classifier sends no tools, so a tools-incapable model can still serve
+      // it — filtering unconditionally would take a usable model out of a tier
+      // for a request that never needed the capability.
+      const wantsTools = !!options.tools?.length;
+      let picked = await pickModel(tier, { providerKey: "moonshot", needsTools: wantsTools });
+      let model = picked?.modelId ?? TIER_MODELS[tier];
 
       // Rebuilt per attempt, because the model can change between attempts —
       // that is the difference between "retry the busy model" and "try a
@@ -174,7 +180,16 @@ export function createMoonshotProvider(): LlmProvider {
               })),
             }
           : {}),
-        max_tokens: options.maxTokens ?? 4096,
+        // THE FLOOR, not the ceiling (0093). A reasoning model spends its
+        // first output tokens thinking in a separate channel, so a cap tight
+        // enough to truncate that returns EMPTY CONTENT — the classifier at 8
+        // and at 64 did exactly that on every call, and routing silently fell
+        // back to medium while looking enabled.
+        //
+        // Applied HERE rather than in the classifier because it is a property
+        // of the model, not of that one caller. Any caller with too tight a cap
+        // is protected, and a model with no floor recorded is charged nothing.
+        max_tokens: Math.max(options.maxTokens ?? 4096, picked?.minCompletionTokens ?? 0),
       });
 
       // RETRY ON OVERLOAD.
@@ -240,7 +255,8 @@ export function createMoonshotProvider(): LlmProvider {
         // more urgently: failover re-picks MID-REQUEST, under load, on the
         // path least likely to be watched. A cross-vendor model arriving here
         // would look like the provider having a bad day.
-        const next = (await pickModel(tier, "moonshot"))?.modelId ?? TIER_MODELS[tier];
+        picked = await pickModel(tier, { providerKey: "moonshot", needsTools: wantsTools });
+        const next = picked?.modelId ?? TIER_MODELS[tier];
 
         // Honour Retry-After when the provider sends one — guessing shorter
         // than we were told is how a rate limit becomes a ban. But if we have

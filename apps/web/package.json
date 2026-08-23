@@ -36,6 +36,7 @@
     "architecture:claims": "node scripts/check-architecture-page.mjs --claims-only",
     "gate": "npm run roadmap:check && npm run architecture:claims && npm run check:eval-imports",
     "eval:providers": "node evals/provider-routing.mjs",
+    "probe:provider-guard": "node scripts/probe-provider-guard.mjs",
     "check:eval-imports": "node scripts/check-eval-imports.mjs",
     "roadmap:check": "node scripts/build-roadmap-page.mjs --check",
     "docs:check": "npm run roadmap:check && npm run roadmap:consistent && npm run architecture:check",

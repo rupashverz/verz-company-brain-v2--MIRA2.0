@@ -203,11 +203,11 @@ console.log("\n5. pickModel refuses to hand an adapter another vendor's model");
 
   let crossed = [];
   for (const tier of TIERS) {
-    const picked = await pickModel(tier, absent);
+    const picked = await pickModel(tier, { providerKey: absent });
     if (picked) crossed.push(`${tier} -> ${picked.modelId} (${picked.providerKey})`);
   }
   check(
-    `pickModel(tier, "${absent}") returns nothing for every tier`,
+    `pickModel(tier, { providerKey }) returns nothing for every tier`,
     crossed.length === 0,
     crossed.length ? `LEAKED: ${crossed.join("; ")}` : "no model configured for it, correctly none returned"
   );
@@ -215,7 +215,7 @@ console.log("\n5. pickModel refuses to hand an adapter another vendor's model");
   // And the filter must not be so blunt that it breaks the ordinary path.
   const stillWorks = [];
   for (const tier of TIERS) {
-    const picked = await pickModel(tier, "moonshot");
+    const picked = await pickModel(tier, { providerKey: "moonshot" });
     if (picked) stillWorks.push(`${tier}=${picked.modelId}`);
   }
   check(
@@ -239,7 +239,8 @@ console.log("\n6. a model whose provider is switched off is not selectable");
     vacuous(
       "models under an inactive provider are excluded",
       `no active model names an inactive provider (inactive: ${inactiveProviders.join(", ") || "none"}). ` +
-        `The filter is in loadChains() and has nothing to exclude today.`
+        `The filter is in loadChains() and has nothing to exclude today. ` +
+        `Exercise it for real with: npm run probe:provider-guard`
     );
   } else {
     const offered = new Set();
@@ -253,6 +254,70 @@ console.log("\n6. a model whose provider is switched off is not selectable");
       leaked.length === 0,
       leaked.length ? `LEAKED: ${leaked.map((m) => m.model_id).join(", ")}` : ""
     );
+  }
+}
+
+// ── 7. the two capabilities (0093) ──────────────────────────────────────────
+console.log("\n7. model capabilities");
+{
+  const { data: caps, error: capErr } = await db
+    .from("models")
+    .select("model_id, status, supports_tools, min_completion_tokens");
+
+  if (capErr) {
+    check("read the capability columns", false, capErr.message);
+  } else {
+    // NOT NULL in the schema. A null here would mean the constraint is gone.
+    const nullTools = caps.filter((m) => m.supports_tools === null);
+    check(
+      "every model states whether it supports tools",
+      nullTools.length === 0,
+      nullTools.length ? `null on: ${nullTools.map((m) => m.model_id).join(", ")}` : `${caps.length} models`
+    );
+
+    // The floor is nullable on purpose — null means "nobody has probed it".
+    // Reporting how many are unknown keeps that from looking like zero.
+    const noFloor = caps.filter((m) => m.min_completion_tokens == null);
+    console.log(
+      `        floors: ${caps
+        .map((m) => `${m.model_id}=${m.min_completion_tokens ?? "unknown"}`)
+        .join(", ")}`
+    );
+    if (noFloor.length) {
+      console.log(
+        `        ${noFloor.length} model(s) have no floor recorded — treated as zero, which is\n` +
+          "        correct for a non-reasoning model and wrong for a reasoning one."
+      );
+    }
+
+    // Anything the registry offers for a tools request must actually take tools.
+    let bad = 0;
+    for (const tier of TIERS) {
+      const picked = await pickModel(tier, { needsTools: true });
+      if (picked && !picked.supportsTools) bad++;
+    }
+    check("no tools-incapable model is offered for a tools request", bad === 0);
+
+    // CP8 again: with every model tools-capable, the filter has nothing to do.
+    const incapable = caps.filter((m) => m.status === "active" && m.supports_tools === false);
+    if (incapable.length === 0) {
+      vacuous(
+        "the needsTools filter excludes a tools-incapable model",
+        "every active model supports tools, so the filter has nothing to exclude. " +
+          "Exercise it for real with: npm run probe:provider-guard"
+      );
+    } else {
+      const offered = [];
+      for (const tier of TIERS) {
+        const p = await pickModel(tier, { needsTools: true });
+        if (p && incapable.some((m) => m.model_id === p.modelId)) offered.push(`${tier}=${p.modelId}`);
+      }
+      check(
+        `${incapable.length} tools-incapable model(s) stay out of tool requests`,
+        offered.length === 0,
+        offered.length ? `LEAKED: ${offered.join(", ")}` : ""
+      );
+    }
   }
 }
 

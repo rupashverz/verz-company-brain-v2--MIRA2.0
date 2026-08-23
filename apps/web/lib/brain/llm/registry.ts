@@ -37,6 +37,13 @@ export type Tier = "cheap" | "medium" | "strong";
 interface Entry {
   modelId: string;
   providerKey: string;
+  /** 0093. False means: never send this model tool definitions. */
+  supportsTools: boolean;
+  /**
+   * 0093. Smallest completion budget at which this model answers at all.
+   * Null when nobody has probed it; the adapter treats that as no floor.
+   */
+  minCompletionTokens: number | null;
   /** Present when the model carries a quota and we could measure it. */
   usedPct?: number;
   exhausted: boolean;
@@ -127,7 +134,10 @@ async function loadChains(): Promise<Partial<Record<Tier, Entry[]>>> {
 
   const { data: models, error } = await supabase
     .from("models")
-    .select("model_id, provider_key, tier, fallback_order, quota_amount, quota_unit, quota_warn_pct")
+    // ONE STRING LITERAL, not a concatenation. supabase-js parses this select
+    // STATICALLY to type the result; split across a `+` it cannot, and every
+    // field access below degrades to GenericStringError. Long line, real reason.
+    .select("model_id, provider_key, tier, fallback_order, quota_amount, quota_unit, quota_warn_pct, supports_tools, min_completion_tokens")
     .eq("status", "active")
     .not("tier", "is", null)
     .not("fallback_order", "is", null)
@@ -171,6 +181,8 @@ async function loadChains(): Promise<Partial<Record<Tier, Entry[]>>> {
     (chains[m.tier as Tier] ??= []).push({
       modelId: m.model_id,
       providerKey: m.provider_key,
+      supportsTools: m.supports_tools,
+      minCompletionTokens: m.min_completion_tokens ?? null,
       usedPct,
       exhausted,
     });
@@ -205,25 +217,38 @@ export async function tierChains(): Promise<Partial<Record<Tier, Entry[]>>> {
  * Returns undefined when the tier has no configured chain, which the provider
  * reads as "use the built-in constant".
  */
-export async function pickModel(
-  tier: Tier,
+export interface PickOptions {
   /**
    * Restrict the pick to one provider's models (16.0.4).
    *
-   * An adapter passes its own key here. Without it, this function can hand the
-   * Moonshot adapter a model belonging to some other vendor — including during
-   * FAILOVER, which re-picks mid-request and is the path least likely to be
-   * noticed. The registry already excludes inactive providers; this stops a
-   * SECOND active provider's models from crossing into the wrong adapter.
+   * An adapter passes its own key. Without it, this returns the best model in
+   * the tier REGARDLESS OF VENDOR — including during FAILOVER, which re-picks
+   * mid-request on the path least likely to be watched.
    */
-  providerKey?: string
-): Promise<Entry | undefined> {
+  providerKey?: string;
+  /**
+   * The request carries tool definitions (16.0.4.3).
+   *
+   * A model with `supports_tools = false` is not offered for it. The failure
+   * being avoided is not an API error — it is a model that ACCEPTS the request,
+   * ignores the tools, and answers from nothing, which is fluent, confident and
+   * sourceless. Filtering at selection means the tier's next model answers
+   * rather than the question failing.
+   */
+  needsTools?: boolean;
+}
+
+export async function pickModel(tier: Tier, opts: PickOptions = {}): Promise<Entry | undefined> {
   const all = await snapshot();
-  const chains: Partial<Record<Tier, Entry[]>> = providerKey
-    ? Object.fromEntries(
-        Object.entries(all).map(([t, list]) => [t, list.filter((e) => e.providerKey === providerKey)])
-      )
-    : all;
+  const { providerKey, needsTools } = opts;
+
+  const usable = (e: Entry) =>
+    (!providerKey || e.providerKey === providerKey) && (!needsTools || e.supportsTools);
+
+  const chains: Partial<Record<Tier, Entry[]>> =
+    providerKey || needsTools
+      ? Object.fromEntries(Object.entries(all).map(([t, list]) => [t, list.filter(usable)]))
+      : all;
 
   // 1. Within the requested tier: first model that is neither out of quota nor
   //    currently busy. This is the ordinary path and the common case.

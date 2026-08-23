@@ -35,6 +35,8 @@ interface Model {
   quota_amount: string | number | null;
   quota_unit: string | null;
   quota_window: string | null;
+  supports_tools: boolean;
+  min_completion_tokens: number | null;
 }
 
 type Usage = Record<string, { calls: number; cost: number; unpriced: number; inTok: number; outTok: number }>;
@@ -206,7 +208,7 @@ export function ModelsTable({
         <Table>
           <THead>
             <tr>
-              {["Model", "Tier", "Order", "Quota", "Used", "$/Mtok in", "$/Mtok out", "Calls", "Cost", ""].map(
+              {["Model", "Tier", "Order", "Tools", "Min out", "Quota", "Used", "$/Mtok in", "$/Mtok out", "Calls", "Cost", ""].map(
                 (h, i) => (
                   <TH key={i}>{h}</TH>
                 )
@@ -269,6 +271,49 @@ export function ModelsTable({
                       }}
                       title="Position in this tier's failover chain. Blank means never auto-selected."
                       className="w-12 text-center"
+                    />
+                  </TD>
+
+
+                  <TD>
+                    <Select
+                      value={m.supports_tools ? "yes" : "no"}
+                      disabled={busy === m.key}
+                      aria-label={`Tool support for ${m.name ?? m.key}`}
+                      title="Can this model be given tool definitions? A model that cannot is never offered for a request carrying them - which is every real question. It can still serve the complexity classifier, which sends none."
+                      onChange={(e) =>
+                        send(
+                          { action: "set_capability", modelKey: m.key, field: "supports_tools", value: e.target.value === "yes" },
+                          m.key,
+                          e.target.value === "yes"
+                            ? `${m.name ?? m.key} may now be given tools`
+                            : `${m.name ?? m.key} will no longer answer questions`
+                        )
+                      }
+                      className="w-16"
+                    >
+                      <option value="yes">yes</option>
+                      <option value="no">no</option>
+                    </Select>
+                  </TD>
+
+                  <TD>
+                    <Input
+                      defaultValue={m.min_completion_tokens ?? ""}
+                      placeholder="—"
+                      disabled={busy === m.key}
+                      aria-label={`Minimum completion tokens for ${m.name ?? m.key}`}
+                      title="Smallest completion budget at which this model answers at all. A reasoning model spends its first output tokens thinking, so a tighter cap returns EMPTY content - the classifier at 8 and at 64 did exactly that, silently, on every call. Any caller's cap is raised to this floor. Blank means unknown."
+                      onBlur={(e) => {
+                        const v = e.target.value.trim();
+                        if (v !== String(m.min_completion_tokens ?? "")) {
+                          send(
+                            { action: "set_capability", modelKey: m.key, field: "min_completion_tokens", value: v || "" },
+                            m.key
+                          );
+                        }
+                      }}
+                      className="w-16 text-center"
                     />
                   </TD>
 
