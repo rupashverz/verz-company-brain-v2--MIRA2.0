@@ -8,6 +8,7 @@
 {"table_name":"assistant_chats","column_name":"note"}
 {"table_name":"assistant_chats","column_name":"status"}
 {"table_name":"assistant_prompt_versions","column_name":"eval_detail"}
+{"table_name":"assistant_prompt_versions","column_name":"eval_prompt_digest"}
 {"table_name":"assistant_prompt_versions","column_name":"eval_ran_at"}
 {"table_name":"assistant_prompt_versions","column_name":"eval_score"}
 {"table_name":"assistant_prompt_versions","column_name":"eval_status"}
