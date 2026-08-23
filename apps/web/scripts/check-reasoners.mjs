@@ -111,4 +111,13 @@ if (unselectable.length) {
 }
 
 if (!failed) console.log(`\nok    ${registered.length} reasoners, both directions agree`);
-process.exit(failed ? 1 : 0);
+/* `process.exit()` HERE ABORTS THE PROCESS ON WINDOWS, after printing `ok`.
+   Node 24 + libuv: exiting while supabase-js still holds an undici keep-alive
+   socket trips `!(handle->flags & UV_HANDLE_CLOSING)` in win/async.c and the
+   process dies 0xC0000409 having just said it passed. Reproduced 3/3, and it
+   is why this check could never be wired into anything: the pre-push hook runs
+   WITH credentials, so it would have blocked every push while printing ok.
+   The credential-free `process.exit(0)` further up is fine — at that point no
+   client exists. Setting exitCode instead lets Node close the socket and
+   leave on its own terms. */
+process.exitCode = failed ? 1 : 0;
