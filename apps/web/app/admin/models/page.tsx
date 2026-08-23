@@ -40,7 +40,7 @@ export default async function ModelsPage() {
         .not("model_used", "is", null)
         .order("created_at", { ascending: false })
         .limit(1000),
-      supabase.from("assistants").select("key, name, model_profile, spend_cap_usd, rate_limit_per_hour, spend_cap_action"),
+      supabase.from("assistants").select("key, name, spend_cap_usd, rate_limit_per_hour, spend_cap_action"),
     ]);
 
   // Measured speed, cost and CORRECTNESS per model (0059). Read here rather

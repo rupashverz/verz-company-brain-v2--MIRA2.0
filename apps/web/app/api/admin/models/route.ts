@@ -100,7 +100,7 @@ export async function POST(req: NextRequest) {
       if (!body.modelKey) return NextResponse.json({ error: "modelKey is required" }, { status: 400 });
       const { data: m } = await supabase
         .from("models")
-        .select("status, tier")
+        .select("status, tier, fallback_order")
         .eq("key", body.modelKey)
         .maybeSingle();
       if (!m) return NextResponse.json({ error: "No such model" }, { status: 404 });
@@ -111,11 +111,19 @@ export async function POST(req: NextRequest) {
         body.modelKey, "update", { status: next }, { status: m.status }
       );
       if (error) {
-        // 23505 here means re-enabling would collide with the model already
-        // holding that tier. Say so — "duplicate key" is not an explanation.
+        // 23505 here is `idx_models_tier_order`: re-enabling would put two
+        // active models at the SAME POSITION in the same tier. Not "the tier is
+        // taken" — 0045 dropped that rule when failover chains arrived, and a
+        // tier is meant to hold several. Naming the wrong constraint sent
+        // people to dismantle a working chain.
         if (error.code === "23505") {
           return NextResponse.json(
-            { error: `Another active model already serves the "${m.tier}" tier. Move that one off it first.` },
+            {
+              error:
+                `Another active model already sits at position ${m.fallback_order ?? "?"} in the "${m.tier}" tier. ` +
+                `Give this one a different order, or move the other one — a tier can hold several models, ` +
+                `but only one at each position.`,
+            },
             { status: 409 }
           );
         }
@@ -142,8 +150,9 @@ export async function POST(req: NextRequest) {
           return NextResponse.json(
             {
               error:
-                `Another active model already serves "${tier}". Set that one to "not routed" first — ` +
-                `two models on one tier would make which answers a question depend on row order.`,
+                `Another active model already sits at this one's position in the "${tier}" tier. ` +
+                `Give this model a different order — a tier holds an ordered CHAIN, so several models ` +
+                `may serve it, but only one at each position.`,
             },
             { status: 409 }
           );

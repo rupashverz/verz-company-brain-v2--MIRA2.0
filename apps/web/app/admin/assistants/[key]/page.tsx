@@ -42,7 +42,7 @@ export default async function AssistantPage({ params }: { params: { key: string 
 
   const { data: assistant } = await supabase
     .from("assistants")
-    .select("key, name, description, status, introduction, model_profile, spend_cap_usd, live_prompt_version_id")
+    .select("key, name, description, status, introduction, spend_cap_usd, live_prompt_version_id")
     .eq("key", key)
     .maybeSingle();
 
@@ -390,7 +390,6 @@ export default async function AssistantPage({ params }: { params: { key: string 
         <Link href="/admin/roles" className="text-brand hover:underline">
           Roles
         </Link>{" "}
-        · model profile <code>{assistant.model_profile ?? "default"}</code>
         {assistant.spend_cap_usd ? ` · spend cap $${assistant.spend_cap_usd}` : ""}
       </p>
     </>

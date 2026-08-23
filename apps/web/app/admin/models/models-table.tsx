@@ -60,7 +60,6 @@ export function ModelsTable({
   assistants: {
     key: string;
     name: string;
-    model_profile: string | null;
     spend_cap_usd: number | null;
     rate_limit_per_hour: number | null;
     spend_cap_action: string | null;
@@ -202,7 +201,7 @@ export function ModelsTable({
         className="mt-4"
         title="Models"
         count={models.length}
-        description="A tier is how work is routed: cheap for classification, medium for the question loop, strong for multi-step investigation. Only one active model may hold a tier, enforced by the database. Order is the failover chain; a model with no order is never auto-selected, which is what registering one to benchmark should look like."
+        description="A tier is how work is routed: cheap for classification, medium for the question loop, strong for multi-step investigation. A tier holds an ORDERED CHAIN, not one model: order 1 answers, and the rest are what failover reaches for. What the database enforces is that no two active models share a tier AND a position, because that would make which one answers depend on row order. A model with no order is never auto-selected, which is what registering one to benchmark should look like."
       >
         <TableWrap flush>
         <Table>
