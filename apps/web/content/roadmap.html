@@ -450,10 +450,10 @@ tr.d3 .tl-tx, tr.d4 .tl-tx { color: var(--muted, #6B6663); }
       </p>
       <div class="progress">
         <div class="progress-head">
-          <span class="progress-pct">54%</span>
-          <span class="progress-say"><b>321</b> done of <b>591</b> tracked tasks &middot; <b>270</b> to go (21 part done)</span>
+          <span class="progress-pct">55%</span>
+          <span class="progress-say"><b>328</b> done of <b>596</b> tracked tasks &middot; <b>268</b> to go (21 part done)</span>
         </div>
-        <div class="bar"><i style="width:54%"></i></div>
+        <div class="bar"><i style="width:55%"></i></div>
         <p class="progress-note">
           <b>18</b> gated (designed, waiting on a named trigger) and
           <b>5</b> retired are counted but not divided by &mdash; cancelling work
@@ -473,10 +473,10 @@ tr.d3 .tl-tx, tr.d4 .tl-tx { color: var(--muted, #6B6663); }
         <div class="count"><b>18</b><span>gated on a trigger</span></div>
       </div>
 
-      <p class="doingnow idle"><b>Nothing in hand right now.</b> Next up: <code>16.0.2.7</code> 15.1.7 stamp eval runs so their cost reaches the cap without polluting adoption</p>
+      <p class="doingnow idle"><b>Nothing in hand right now.</b> Next up: <code>16.0.5.1</code> 15.2.1 channel resolved from the table by key and kind, kind supplied by the entry point</p>
 
       <details class="tasklist" open>
-        <summary>Every task, 622 of them</summary>
+        <summary>Every task, 627 of them</summary>
         <p class="tl-note">
           Generated from the same lines the bar counts, so the two cannot disagree.
           <b>Part done</b> means started and unfinished — it does <em>not</em> mean somebody is
@@ -3100,7 +3100,7 @@ tr.d3 .tl-tx, tr.d4 .tl-tx { color: var(--muted, #6B6663); }
                 </tbody>
               </table>
             </details><details class="tl-sec" open>
-              <summary>16.0.2 — §15 Phase 1 · ~2d · 2 of 7 already done <span class="tl-count">24/25</span></summary>
+              <summary>16.0.2 — §15 Phase 1 · ~2d · 2 of 7 already done <span class="tl-count">30/30</span></summary>
               <table class="tl">
                 <tbody>
                 <tr class="d4">
@@ -3201,8 +3201,28 @@ tr.d3 .tl-tx, tr.d4 .tl-tx { color: var(--muted, #6B6663); }
                   <td class="tl-tx">The defect had no test, because fixing the fixture removed the only thing exercising it.* The conformance suite found this by…</td>
                 </tr><tr class="d4">
                   <td class="tl-id"><code>16.0.2.7</code></td>
-                  <td class="tl-st"><span class="st-open">Not started</span></td>
-                  <td class="tl-tx">15.1.7 stamp eval runs so their cost reaches the cap without polluting adoption</td>
+                  <td class="tl-st"><span class="st-done">Done</span></td>
+                  <td class="tl-tx">DONE 2026-08-23 — migration 0098. Half of this was already right and stays untouched: the spend cap sums cost_usd across every…</td>
+                </tr><tr class="d4">
+                  <td class="tl-id"><code>16.0.2.7.1</code></td>
+                  <td class="tl-st"><span class="st-done">Done</span></td>
+                  <td class="tl-tx">What was inferred: adoption separated people from machines with channel !== "api". A good call originally — the first version…</td>
+                </tr><tr class="d4">
+                  <td class="tl-id"><code>16.0.2.7.2</code></td>
+                  <td class="tl-st"><span class="st-done">Done</span></td>
+                  <td class="tl-tx">Three values, not two.* eval and machine are kept apart rather than lumped as not human*, because they answer different…</td>
+                </tr><tr class="d4">
+                  <td class="tl-id"><code>16.0.2.7.3</code></td>
+                  <td class="tl-st"><span class="st-done">Done</span></td>
+                  <td class="tl-tx">The default is NOT keyed off the service token*, and that is the whole care in this item. CLAUDE.md: "A service token attests…</td>
+                </tr><tr class="d4">
+                  <td class="tl-id"><code>16.0.2.7.4</code></td>
+                  <td class="tl-st"><span class="st-done">Done</span></td>
+                  <td class="tl-tx">NOT NULL with no default, and the fail direction is the point.** A default of human fails OPEN: any future insert that forgets a…</td>
+                </tr><tr class="d4">
+                  <td class="tl-id"><code>16.0.2.7.5</code></td>
+                  <td class="tl-st"><span class="st-done">Done</span></td>
+                  <td class="tl-tx">The backfill is an inference and says so. An api turn from 2026-08-18 might have been the suite or a verification call and…</td>
                 </tr>
                 </tbody>
               </table>
@@ -3230,7 +3250,7 @@ tr.d3 .tl-tx, tr.d4 .tl-tx { color: var(--muted, #6B6663); }
                 </tbody>
               </table>
             </details><details class="tl-sec">
-              <summary>Phase 0 — §15's live defects, wiring, and the idle capability (~7 days) <span class="tl-count">6/10</span></summary>
+              <summary>Phase 0 — §15's live defects, wiring, and the idle capability (~7 days) <span class="tl-count">7/10</span></summary>
               <table class="tl">
                 <tbody>
                 <tr class="d3">
@@ -3259,8 +3279,8 @@ tr.d3 .tl-tx, tr.d4 .tl-tx { color: var(--muted, #6B6663); }
                   <td class="tl-tx">DONE 2026-08-23 — seven fixed, one paused with its reasoning. 15.0.1 one feedback window · 15.0.2 answered deliveries not…</td>
                 </tr><tr class="d3">
                   <td class="tl-id"><code>16.0.2</code></td>
-                  <td class="tl-st"><span class="st-open">Not started</span></td>
-                  <td class="tl-tx">§15 Phase 1 — the ledger migration, both CI assertions, website_360 made reachable, access_refusals, and the two screens that…</td>
+                  <td class="tl-st"><span class="st-done">Done</span></td>
+                  <td class="tl-tx">DONE 2026-08-23 — §15 Phase 1 complete. The ledger (0092) · the routing label and a retried write that reports failure (0096) ·…</td>
                 </tr><tr class="d3">
                   <td class="tl-id"><code>16.0.3</code></td>
                   <td class="tl-st"><span class="st-done">Done</span></td>
@@ -3546,7 +3566,7 @@ tr.d3 .tl-tx, tr.d4 .tl-tx { color: var(--muted, #6B6663); }
         <table>
           <thead><tr><th>Section</th><th>Done</th><th>Open</th><th></th></tr></thead>
           <tbody>
-          <tr><td>1. Access & identity</td><td class="n">36</td><td class="n">4</td><td class="pcell"><span class="minibar"><i style="width:90%"></i></span> 90%</td></tr><tr><td>2. Admin Console</td><td class="n">61</td><td class="n">40</td><td class="pcell"><span class="minibar"><i style="width:60%"></i></span> 60%</td></tr><tr><td>2.9 Model benchmarking</td><td class="n">4</td><td class="n">1</td><td class="pcell"><span class="minibar"><i style="width:80%"></i></span> 80%</td></tr><tr><td>2.10 Admin console v2 — 🔨 *raised by Rupash 2026-08-17*</td><td class="n">20</td><td class="n">14</td><td class="pcell"><span class="minibar"><i style="width:59%"></i></span> 59%</td></tr><tr><td>2.11 Enterprise-grade sweep</td><td class="n">11</td><td class="n">10</td><td class="pcell"><span class="minibar"><i style="width:52%"></i></span> 52%</td></tr><tr><td>3. Infrastructure</td><td class="n">8</td><td class="n">16</td><td class="pcell"><span class="minibar"><i style="width:33%"></i></span> 33%</td></tr><tr><td>4. Data quality</td><td class="n">6</td><td class="n">3</td><td class="pcell"><span class="minibar"><i style="width:67%"></i></span> 67%</td></tr><tr><td>5. Knowledge — *Plan Phase 3, "ongoing"*</td><td class="n">2</td><td class="n">5</td><td class="pcell"><span class="minibar"><i style="width:29%"></i></span> 29%</td></tr><tr><td>6. MIRA's capability ladder — *Plan Phases 2, 6, 7, 8, 9, 10*</td><td class="n">26</td><td class="n">60</td><td class="pcell"><span class="minibar"><i style="width:30%"></i></span> 30%</td></tr><tr><td>7. Freshdesk AI assistant</td><td class="n">1</td><td class="n">6</td><td class="pcell"><span class="minibar"><i style="width:14%"></i></span> 14%</td></tr><tr><td>8. Commercial / Xero</td><td class="n">0</td><td class="n">6</td><td class="pcell"><span class="minibar"><i style="width:0%"></i></span> 0%</td></tr><tr><td>9. The other Brains</td><td class="n">4</td><td class="n">17</td><td class="pcell"><span class="minibar"><i style="width:19%"></i></span> 19%</td></tr><tr><td>10. Cost staging — *Plan §9*</td><td class="n">1</td><td class="n">6</td><td class="pcell"><span class="minibar"><i style="width:14%"></i></span> 14%</td></tr><tr><td>11. Adoption — *plan §10's third role*</td><td class="n">1</td><td class="n">4</td><td class="pcell"><span class="minibar"><i style="width:20%"></i></span> 20%</td></tr><tr><td>12. The role only Verz can fill — *Plan §10*</td><td class="n">0</td><td class="n">5</td><td class="pcell"><span class="minibar"><i style="width:0%"></i></span> 0%</td></tr><tr><td>13. Money redaction leaked through the byType buckets</td><td class="n">6</td><td class="n">2</td><td class="pcell"><span class="minibar"><i style="width:75%"></i></span> 75%</td></tr><tr><td>15. Platform architecture — Agent / Channel / Reasoner / Model separation</td><td class="n">28</td><td class="n">17</td><td class="pcell"><span class="minibar"><i style="width:62%"></i></span> 62%</td></tr><tr><td>16. The Company Brain platform — speed, learning, and the seams</td><td class="n">106</td><td class="n">54</td><td class="pcell"><span class="minibar"><i style="width:66%"></i></span> 66%</td></tr>
+          <tr><td>1. Access & identity</td><td class="n">36</td><td class="n">4</td><td class="pcell"><span class="minibar"><i style="width:90%"></i></span> 90%</td></tr><tr><td>2. Admin Console</td><td class="n">61</td><td class="n">40</td><td class="pcell"><span class="minibar"><i style="width:60%"></i></span> 60%</td></tr><tr><td>2.9 Model benchmarking</td><td class="n">4</td><td class="n">1</td><td class="pcell"><span class="minibar"><i style="width:80%"></i></span> 80%</td></tr><tr><td>2.10 Admin console v2 — 🔨 *raised by Rupash 2026-08-17*</td><td class="n">20</td><td class="n">14</td><td class="pcell"><span class="minibar"><i style="width:59%"></i></span> 59%</td></tr><tr><td>2.11 Enterprise-grade sweep</td><td class="n">11</td><td class="n">10</td><td class="pcell"><span class="minibar"><i style="width:52%"></i></span> 52%</td></tr><tr><td>3. Infrastructure</td><td class="n">8</td><td class="n">16</td><td class="pcell"><span class="minibar"><i style="width:33%"></i></span> 33%</td></tr><tr><td>4. Data quality</td><td class="n">6</td><td class="n">3</td><td class="pcell"><span class="minibar"><i style="width:67%"></i></span> 67%</td></tr><tr><td>5. Knowledge — *Plan Phase 3, "ongoing"*</td><td class="n">2</td><td class="n">5</td><td class="pcell"><span class="minibar"><i style="width:29%"></i></span> 29%</td></tr><tr><td>6. MIRA's capability ladder — *Plan Phases 2, 6, 7, 8, 9, 10*</td><td class="n">26</td><td class="n">60</td><td class="pcell"><span class="minibar"><i style="width:30%"></i></span> 30%</td></tr><tr><td>7. Freshdesk AI assistant</td><td class="n">1</td><td class="n">6</td><td class="pcell"><span class="minibar"><i style="width:14%"></i></span> 14%</td></tr><tr><td>8. Commercial / Xero</td><td class="n">0</td><td class="n">6</td><td class="pcell"><span class="minibar"><i style="width:0%"></i></span> 0%</td></tr><tr><td>9. The other Brains</td><td class="n">4</td><td class="n">17</td><td class="pcell"><span class="minibar"><i style="width:19%"></i></span> 19%</td></tr><tr><td>10. Cost staging — *Plan §9*</td><td class="n">1</td><td class="n">6</td><td class="pcell"><span class="minibar"><i style="width:14%"></i></span> 14%</td></tr><tr><td>11. Adoption — *plan §10's third role*</td><td class="n">1</td><td class="n">4</td><td class="pcell"><span class="minibar"><i style="width:20%"></i></span> 20%</td></tr><tr><td>12. The role only Verz can fill — *Plan §10*</td><td class="n">0</td><td class="n">5</td><td class="pcell"><span class="minibar"><i style="width:0%"></i></span> 0%</td></tr><tr><td>13. Money redaction leaked through the byType buckets</td><td class="n">6</td><td class="n">2</td><td class="pcell"><span class="minibar"><i style="width:75%"></i></span> 75%</td></tr><tr><td>15. Platform architecture — Agent / Channel / Reasoner / Model separation</td><td class="n">28</td><td class="n">17</td><td class="pcell"><span class="minibar"><i style="width:62%"></i></span> 62%</td></tr><tr><td>16. The Company Brain platform — speed, learning, and the seams</td><td class="n">113</td><td class="n">52</td><td class="pcell"><span class="minibar"><i style="width:68%"></i></span> 68%</td></tr>
           </tbody>
         </table>
       </details>
@@ -8131,7 +8151,14 @@ the same page say the same thing again.</p>
 <li><del>16.0.2.8.3</del> ✅ <strong>The defect had no test, because fixing the fixture removed the only thing exercising it.</strong> The conformance suite found this by accident: guarantee 5 originally asked <em>&quot;Introduce yourself&quot;</em> with a pinned version and got a null <code>prompt_version_id</code>. Correcting that fixture to a real question was right — and it left the path it had exposed with no coverage at all. A case now pins a version, asks an identity question, and asserts the flag, the note, and a null ledger entry. <strong>Plus the inverse:</strong> an ordinary turn must NOT carry the flag, or the assertion would pass for a route that always reports non-application</li>
 </ul>
 </li>
-<li>16.0.2.7 ⬜ 15.1.7 stamp eval runs so their cost reaches the cap without polluting adoption</li>
+<li><del>16.0.2.7</del> ✅ <strong>DONE 2026-08-23 — migration 0098.</strong> Half of this was already right and stays untouched: the spend cap sums <code>cost_usd</code> across every conversation in the day with no filter, so <strong>eval cost already reaches the cap</strong>. It should — an eval spends real money at a real provider, and a cap that ignored it is one you walk past by running the suite<ul>
+<li><del>16.0.2.7.1</del> ✅ <strong>What was inferred: adoption separated people from machines with <code>channel !== &quot;api&quot;</code>.</strong> A good call originally — the first version reported 289 questions against 37 real ones — but the door is a PROXY, and it comes apart <strong>both ways</strong>: a future integration serving real staff over the API counts as a machine, and an eval pointed at the web channel counts as a person, <em>in the flattering direction, on the one figure the programme plan says decides whether this project succeeded</em>. <strong>522 of 586 rows rest on that inference</strong></li>
+<li><del>16.0.2.7.2</del> ✅ <strong>Three values, not two.</strong> <code>eval</code> and <code>machine</code> are kept apart rather than lumped as <em>not human</em>, because they answer different questions: eval spend is a development cost that should FALL as suites are tuned, machine spend is a running cost that should SCALE with the business. One number for both hides whichever is growing</li>
+<li><del>16.0.2.7.3</del> ✅ <strong>The default is NOT keyed off the service token</strong>, and that is the whole care in this item. CLAUDE.md: <em>&quot;A service token attests &#39;this came from our own infrastructure&#39;, NOT &#39;this is on nobody&#39;s behalf&#39;.&quot;</em> The Lark webhook carries that token and asks for a real person — keying <code>machine</code> off it would erase most genuine adoption, <strong>the identical mistake that once let every Lark question skip the whitelist</strong>. Keyed off whether an EMPLOYEE was resolved, which is the actual question. <code>source: &quot;eval&quot;</code> is explicit and service-callers-only, like <code>promptVersionId</code>: it changes what the reporting says</li>
+<li><del>16.0.2.7.4</del> ✅ <strong>NOT NULL with no default, and the fail direction is the point.</strong> A default of <code>human</code> fails OPEN: any future insert that forgets a source silently becomes adoption and the headline overstates itself again, invisibly. Unstamped now fails loudly at write time — verified by attempting one</li>
+<li><del>16.0.2.7.5</del> ✅ <strong>The backfill is an inference and says so.</strong> An <code>api</code> turn from 2026-08-18 might have been the suite or a verification call and nothing distinguishes them now, so rows are backfilled from EXACTLY the proxy the dashboard already used. Verified: <strong>64 human / 530 machine / 0 null</strong>, and <code>channel != api</code> returns the same 64 — <strong>so the numbers do not jump on the day this lands.</strong> What changes is that every row from here states its own answer</li>
+</ul>
+</li>
 </ul>
 <hr>
 <h4>16.0.5 — §15 Phase 2, and channel ≠ agent · ~2d</h4>
@@ -8159,7 +8186,7 @@ highest value-per-day item in the whole programme.</p>
 alongside Phase A; most touch nothing Phase A touches.</p>
 <ul>
 <li><del>16.0.1</del> ✅ <strong>DONE 2026-08-23 — seven fixed, one paused with its reasoning.</strong> 15.0.1 one feedback window · 15.0.2 answered deliveries not deliveries · 15.0.3 already fixed as a side effect of 16.0.4, marked so it is not done twice · <strong>15.0.4 ⏸ traced and it does not reproduce</strong> — the seed is dead on every reachable path, and 16.A.5&#39;s answer cache is the change that makes it live · 15.0.5 four screens stating a rule 0045 deleted, one contradicting itself in a single sentence · 15.0.6 the <code>model_profile</code> render · 15.0.7 the DM policy screen · 15.0.8 one set of refusal words, plus a reason code nothing could produce. <strong>Two of the eight turned out not to be what the review said they were</strong>, which is the argument for tracing each rather than working the list</li>
-<li>16.0.2 ⬜ §15 Phase 1 — the ledger migration, both CI assertions, <code>website_360</code> made reachable, <code>access_refusals</code>, and the two screens that report the wrong numbers. <strong>The ledger is a prerequisite for Phase F</strong>: without <code>assistant_key</code> and <code>channel_key</code> on conversations there is no per-agent attribution</li>
+<li><del>16.0.2</del> ✅ <strong>DONE 2026-08-23 — §15 Phase 1 complete.</strong> The ledger (0092) · the routing label and a retried write that reports failure (0096) · the two screens reporting wrong numbers · <code>access_refusals</code> with <code>v_refusals</code> (0097) · the eval stamp (0098) · and the <code>promptVersionId</code> fast-path defect. <strong>Four defects surfaced that the review had not named:</strong> a spend-cap refusal reported as a rate limit, <code>tool_calls.assistant_key</code> populated 0 of 494 one day after its migration, the per-agent page showing 64 of 586 conversations, and an authorisation check skipped on one path</li>
 <li><del>16.0.3</del> ✅ <strong>DONE 2026-08-21.</strong> <strong>15.4.1 — the Reasoner interface.</strong> A key, guarantees covering tools, redaction, trace, usage and prompt versions, and a run method. <strong>16.A.3 cannot land without this</strong>; it is the seam the AI SDK plugs into</li>
 <li><del>16.0.4</del> ✅ <strong>DONE 2026-08-21.</strong> <strong>15.5.2 — provider key chooses the adapter.</strong> It was armed: the registry loaded provider key on every request and the adapter discarded it, so a row keyed to a different vendor would have gone to the wrong endpoint. <code>providerFor()</code> now selects the adapter from the picked model, and <code>model_providers.status</code> gates selection - a second fault the item did not name. Proven by <code>npm run eval:providers</code> and <code>npm run probe:provider-guard</code></li>
 <li>16.0.5 ⬜ §15 Phase 2 — channel resolved from the table by key and kind, the three seeded <code>channels.config</code> keys given readers, formatting made channel-owned. <strong>And the correction that goes with it: A CHANNEL IS NOT AN AGENT.</strong> Rupash, 2026-08-21: <em>&quot;Channel is the door that user/staff will be using and may call the agents (multiple agents) based on the tasks. Don&#39;t treat MIRA as an agent — it is just a door inside the channel.&quot;</em> Everything written before that calls MIRA &quot;the assistant&quot;, true while one Lark app fronted one agent and false the moment 16.F.9 lands. <strong><code>channels</code> and <code>assistants</code> must stop being read as the same object</strong>, or 16.0.2&#39;s per-agent ledger records the door instead of the agent and <em>&quot;which agent answered&quot;</em> stays unanswerable</li>

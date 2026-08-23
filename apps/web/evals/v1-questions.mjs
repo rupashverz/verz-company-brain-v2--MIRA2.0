@@ -160,6 +160,9 @@ async function main() {
         body: JSON.stringify({
           question: q.question,
           channel: "api",
+          // 15.1.7: cost still reaches the spend cap; adoption stops counting
+          // this as somebody using MIRA.
+          source: "eval",
           clientId: EVAL_CLIENT_ID,
           ...(env.BRAIN_EVAL_TIER ? { tier: env.BRAIN_EVAL_TIER } : {}),
           ...(promptVersionId ? { promptVersionId } : {}),

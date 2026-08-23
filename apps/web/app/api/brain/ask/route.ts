@@ -60,6 +60,14 @@ interface AskRequestBody {
    * here would make this endpoint execute a caller-supplied system prompt.
    */
   promptVersionId?: string;
+  /**
+   * Mark this turn as a test run (15.1.7). Service callers only.
+   *
+   * Privileged for the same reason `promptVersionId` is: it changes what the
+   * adoption figures say, and an ordinary signed-in person should not be able
+   * to mark their own questions as tests.
+   */
+  source?: "eval";
 }
 
 export async function POST(req: NextRequest) {
@@ -255,6 +263,33 @@ export async function POST(req: NextRequest) {
     pinnedPrompt = version.systemPrompt;
   }
 
+  // WHAT THIS TURN IS (15.1.7). Decided once, here, beside the other
+  // privileged parameter.
+  //
+  // NOT keyed off the service token. CLAUDE.md: "A service token attests 'this
+  // came from our own infrastructure', NOT 'this is on nobody's behalf'." The
+  // Lark webhook carries that token and asks for a real person, so keying
+  // `machine` off it would erase most genuine adoption — the identical mistake
+  // that once let every Lark question skip the whitelist entirely.
+  //
+  // Keyed off whether a PERSON was resolved, which is the actual question.
+  if (body.source && body.source !== "eval") {
+    return NextResponse.json({ error: `Unknown source "${body.source}"` }, { status: 400 });
+  }
+  if (body.source === "eval" && !identity.isServiceCaller) {
+    await recordRefusal(supabase, {
+      channel: body.channel ?? "api",
+      reason: "privileged_parameter",
+      employeeId: employee?.id ?? null,
+      identityHint: employee?.email ?? body.employeeExternalId ?? null,
+      question: body.question,
+      detail: "source=eval",
+    });
+    return NextResponse.json({ error: "source is not available to this caller" }, { status: 403 });
+  }
+  const turnSource: "human" | "eval" | "machine" =
+    body.source === "eval" ? "eval" : employee ? "human" : "machine";
+
   // Whether a pinned version will actually reach a model. The identity fast
   // path answers from a stored string, so it cannot — and the caller has to be
   // told, or it counts a canned answer as a passing test of the prompt.
@@ -438,6 +473,9 @@ export async function POST(req: NextRequest) {
       // joined against anything. "routing-off" and "standard" both land on
       // medium and have opposite causes.
       routing_label: routingLabel,
+    // 15.1.7. What this turn WAS. Adoption counts `human` only; the spend cap
+    // counts every row regardless, because an eval spends real money.
+    source: turnSource,
   };
 
   // RETRY ONCE, THEN SAY SO (15.1.4).

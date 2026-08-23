@@ -76,7 +76,7 @@ const ask = async (question, extra = {}) => {
   const res = await fetch(`${baseUrl}/api/brain/ask`, {
     method: "POST",
     headers: { "content-type": "application/json", "x-brain-service-token": token },
-    body: JSON.stringify({ question, channel: "api", ...extra }),
+    body: JSON.stringify({ question, channel: "api", source: "eval", ...extra }),
   });
   const json = await res.json();
   if (!res.ok) throw new Error(`ask failed ${res.status}: ${json?.error ?? ""}`);

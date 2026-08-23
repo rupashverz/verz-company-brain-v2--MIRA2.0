@@ -60,14 +60,14 @@ export default async function AdminOverview() {
   ] = await Promise.all([
     supabase
       .from("ai_conversations")
-      .select("id, requested_by_employee_id, channel, cost_usd, rating, created_at, model_used, input_tokens")
+      .select("id, requested_by_employee_id, channel, source, cost_usd, rating, created_at, model_used, input_tokens")
       .gte("created_at", since7),
     // The week before, so "is it growing" is a comparison rather than a feeling.
     // `created_at` is selected here as well as in the block above because the
     // chart plots fourteen days, not seven.
     supabase
       .from("ai_conversations")
-      .select("id, requested_by_employee_id, channel, created_at")
+      .select("id, requested_by_employee_id, channel, source, created_at")
       .gte("created_at", since14)
       .lt("created_at", since7),
     supabase.from("employees").select("id, active, role_key, is_super_admin"),
@@ -116,11 +116,22 @@ export default async function AdminOverview() {
   // project succeeded.
   //
   // A dashboard that overstates its own success is worse than no dashboard.
+  // 15.1.7: filtered on what the turn WAS, not which door it used.
+  //
+  // This was `channel !== "api"`, a proxy that came apart in both directions —
+  // a future integration serving real staff over the API would be counted as a
+  // machine, and an eval pointed at the web channel would be counted as a
+  // person, in the flattering direction, on the one figure the programme plan
+  // says decides whether this project succeeded.
+  //
+  // Rows before migration 0098 were backfilled from exactly that proxy, so
+  // these numbers do not move on the day it lands. What changes is that every
+  // row from now on states its own answer.
   const everything = recent ?? [];
-  const asked = everything.filter((c) => c.channel !== "api");
+  const asked = everything.filter((c) => c.source === "human");
   const machine = everything.length - asked.length;
   const askers = new Set(asked.map((c) => c.requested_by_employee_id).filter(Boolean));
-  const previousHuman = (previous ?? []).filter((c) => c.channel !== "api");
+  const previousHuman = (previous ?? []).filter((c) => c.source === "human");
   const prevAskers = new Set(previousHuman.map((c) => c.requested_by_employee_id).filter(Boolean));
   const activeStaff = (people ?? []).filter((p) => p.active).length;
   const weekOnWeek = previousHuman.length

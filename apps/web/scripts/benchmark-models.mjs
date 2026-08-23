@@ -132,7 +132,7 @@ async function main() {
           const res = await fetch(`${baseUrl}/api/brain/ask`, {
             method: "POST",
             headers: { "Content-Type": "application/json", "x-brain-service-token": serviceToken },
-            body: JSON.stringify({ question: q.question, channel: "api", clientId: EVAL_CLIENT_ID, tier }),
+            body: JSON.stringify({ question: q.question, channel: "api", source: "eval", clientId: EVAL_CLIENT_ID, tier }),
           });
           if (!res.ok) throw new Error(`HTTP ${res.status}: ${(await res.text()).slice(0, 200)}`);
           const data = await res.json();

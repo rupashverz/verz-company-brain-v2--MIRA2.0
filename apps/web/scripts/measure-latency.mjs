@@ -47,7 +47,7 @@ for (const q of QUESTIONS) {
     const res = await fetch(`${BASE}/api/brain/ask`, {
       method: "POST",
       headers: { "Content-Type": "application/json", "x-brain-service-token": env.BRAIN_SERVICE_TOKEN },
-      body: JSON.stringify({ question: q, channel: "api" }),
+      body: JSON.stringify({ question: q, channel: "api", source: "eval" }),
     });
     const j = await res.json();
     model = j.model_used ?? j.model ?? "?";

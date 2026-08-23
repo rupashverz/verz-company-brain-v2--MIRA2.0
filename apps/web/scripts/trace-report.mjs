@@ -200,7 +200,7 @@ async function ask(question) {
   const res = await fetch(`${API_BASE}/api/brain/ask`, {
     method: "POST",
     headers: { "Content-Type": "application/json", "x-brain-service-token": token },
-    body: JSON.stringify({ question, channel: "api" }),
+    body: JSON.stringify({ question, channel: "api", source: "eval" }),
   });
   const json = await res.json();
   console.log(`HTTP ${res.status} in ${Date.now() - t0}ms`);
