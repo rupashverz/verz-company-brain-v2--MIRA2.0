@@ -62,10 +62,24 @@ export const CHANNEL_KINDS: ChannelKind[] = ["lark", "web", "api"];
  * question from the web console returned 400 for about two hours** until this
  * landed.
  *
- * An ALIAS rather than a loosened check: the strictness is worth keeping, since
- * a genuine typo like `"lark "` must still be refused rather than quietly
- * becoming a channel nobody can filter for. What was wrong was treating one of
- * our own historical spellings as a typo.
+ * An ALIAS rather than a loosened check. What is and is not accepted, TESTED
+ * against production rather than described:
+ *
+ *     slack, teams, web_v2, ""   refused, 400
+ *     web_ui                     accepted, mapped to web
+ *     "lark " (trailing space)   accepted, TRIMMED to lark
+ *
+ * That last one is deliberate, and an earlier version of this comment claimed
+ * the opposite. **Whitespace is trimmed on purpose**: `BRAIN_ACCESS_MODE` once
+ * sat at `"whitelist\r"` because PowerShell appends a carriage return when it
+ * pipes, `"whitelist\r" === "whitelist"` is false, and access control was
+ * switched off while every listing showed it on. A channel kind arriving with
+ * stray whitespace from a config file or a shell is that hazard again, and
+ * refusing it would be the same mistake aimed at a different value.
+ *
+ * The strictness that matters is that an UNKNOWN kind is refused, so a new door
+ * cannot appear by typo and become a channel nobody can filter for. What was
+ * wrong was treating one of our own historical spellings as a typo.
  *
  * Temporary by intent. `chat.tsx` now sends `web`; this exists so that a
  * browser tab loaded before that deploy keeps working, and can go once no
