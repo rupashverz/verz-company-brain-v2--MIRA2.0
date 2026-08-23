@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { Markdown } from "@/components/markdown";
 
 /**
  * MIRA-Web — the same assistant as MIRA in Lark, in a browser.
@@ -261,33 +262,3 @@ export function Chat({ email }: { email: string | null }) {
   );
 }
 
-/**
- * The small subset of markdown MIRA actually emits.
- *
- * The system prompt tells it to use **bold**, bullets and no tables, because
- * that is what renders in a Lark chat — so the web only has to handle the
- * same subset. Pulling in a markdown library to render four constructs would
- * be more dependency than the problem deserves, and the prompt is the thing
- * that keeps the two surfaces consistent.
- */
-function Markdown({ text }: { text: string }) {
-  return (
-    <>
-      {text.split("\n").map((line, i) => {
-        const bullet = /^\s*[-•*]\s+/.test(line);
-        const content = bullet ? line.replace(/^\s*[-•*]\s+/, "") : line;
-        const parts = content.split(/(\*\*[^*]+\*\*)/g);
-        const rendered = parts.map((p, j) =>
-          p.startsWith("**") && p.endsWith("**") ? <strong key={j}>{p.slice(2, -2)}</strong> : p
-        );
-        if (!line.trim()) return <div key={i} style={{ height: 8 }} />;
-        return (
-          <div key={i} style={bullet ? { paddingLeft: 16, textIndent: -10 } : undefined}>
-            {bullet ? "• " : ""}
-            {rendered}
-          </div>
-        );
-      })}
-    </>
-  );
-}
