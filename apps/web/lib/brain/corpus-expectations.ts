@@ -210,6 +210,15 @@ export const ABSENCE_PHRASES = [
   "no result",
   "didn't find",
   "did not find",
+  // Added 2026-08-24 from the ONE failing result in the first baseline run,
+  // and the failure was in the CHECK, not the answer. MIRA replied "I don't find
+  // any website record for kumon.com.sg" — correct, and refused by a list that
+  // held "don't have" and "didn't find" but not this. CLAUDE.md records that a
+  // failing check on a factually correct answer has meant a wrong check three
+  // times in this suite's history; this is the fourth, and it is why the
+  // baseline was run before anything was built on top of it.
+  "don't find",
+  "do not find",
   // Observed verbatim on live runs of the kumon.com.sg item, 2026-08-24.
   // Added because they were SEEN, not because they seemed likely — a phrase
   // list written from imagination is how an absence check quietly starts
