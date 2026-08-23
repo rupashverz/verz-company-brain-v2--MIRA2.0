@@ -66,16 +66,31 @@ export type PlaceRefusal = "group_not_approved" | "dm_not_allowed";
  *             point is *which identity was checked*; omit it in a chat, where
  *             the person already knows who they are.
  */
-export function refusalMessage(reason: RefusalReason, who?: string | null): string {
+export function refusalMessage(
+  reason: RefusalReason,
+  who?: string | null,
+  /**
+   * The agent being refused FOR — 15.3.2. Defaults to MIRA's name because that
+   * is what this sentence said before the parameter existed, and a default that
+   * changes behaviour is a behaviour change wearing a refactor's clothes.
+   *
+   * It appears twice below, and the second is the one that matters: "the same
+   * list controls MIRA in Lark" is a claim about which system a person's access
+   * governs. Said about the wrong agent it sends them to the wrong
+   * administrator for the wrong list.
+   */
+  agentName: string = "MIRA"
+): string {
   const subject = who?.trim() ? `${who.trim()} is` : "You are";
+  const agent = agentName.trim() || "the assistant";
 
   switch (reason) {
     case "unknown_person":
       // Names the fix and the person to ask. "You don't have access" would send
       // somebody who is simply not in the directory yet to the wrong place.
       return (
-        `${subject} not on the Verz staff list, so MIRA can't answer. ` +
-        `Ask Rupash to add you — the same list controls MIRA in Lark, so this is not a separate request.`
+        `${subject} not on the Verz staff list, so ${agent} can't answer. ` +
+        `Ask Rupash to add you — the same list controls ${agent} in Lark, so this is not a separate request.`
       );
 
     case "suspended":

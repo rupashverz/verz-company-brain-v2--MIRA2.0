@@ -224,6 +224,23 @@ export interface ResolvedChannel {
    * the field means something weaker than everywhere else.
    */
   agentKey: AgentKey;
+  /**
+   * The agent's DISPLAY name — "MIRA 2.0" — for text a person reads.
+   *
+   * Free: it rides on the `assistants` embed this query already makes, so no
+   * extra round trip, which matters because 16.B.16 measured one at 301ms and
+   * this sits on the pre-model path of every question.
+   *
+   * Distinct from `name`, which is the DOOR's name, and from `agentKey`, which
+   * is an identifier and not something to show anybody. Three names on one
+   * object is a lot; two of them being interchangeable is how a refusal ends up
+   * naming the wrong agent, which is exactly what step 2's probe caught.
+   *
+   * Falls back to the key when the row has no name, and on the error branch
+   * there is no row at all — so it names the agent that was ASKED FOR, which is
+   * the honest answer to "who is refusing you".
+   */
+  agentName: string;
 }
 
 export type ChannelResolution =
@@ -265,7 +282,7 @@ export async function resolveChannel(
 ): Promise<ChannelResolution> {
   const { data, error } = await supabase
     .from("channels")
-    .select("key, kind, name, status, config, assistant_key, assistants(status)")
+    .select("key, kind, name, status, config, assistant_key, assistants(name, status)")
     .eq("assistant_key", assistantKey)
     .eq("kind", kind)
     .maybeSingle();
@@ -299,6 +316,10 @@ export async function resolveChannel(
         kind,
         name: assistantKey,
         config: {},
+        // No row was read, so there is no display name to report. Naming the
+        // agent that was ASKED FOR is the honest answer to "who is refusing
+        // you" — inventing a friendly name here would assert a row we did not get.
+        agentName: assistantKey,
         agentKey: asAgentKey(assistantKey),
       },
     };
@@ -342,6 +363,13 @@ export async function resolveChannel(
       kind: data.kind as ChannelKind,
       name: data.name as string,
       config: (data.config ?? {}) as Record<string, unknown>,
+      // PostgREST returns an embedded row as an object or an array depending on
+      // how it reads the relationship — the same guard used a few lines below.
+      agentName:
+        ((Array.isArray(data.assistants) ? data.assistants[0] : data.assistants) as
+          | { name?: string }
+          | null
+          | undefined)?.name?.trim() || (data.assistant_key as string),
       // From the ROW, not echoed back from the argument. Identical today; the
       // difference is that this line keeps being correct when it stops being.
       agentKey: asAgentKey(data.assistant_key as string),

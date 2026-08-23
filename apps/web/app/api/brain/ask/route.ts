@@ -178,7 +178,7 @@ export async function POST(req: NextRequest) {
       detail: channelResolution.detail,
     });
     return NextResponse.json(
-      { error: channelRefusalMessage(channelResolution.reason), reason: channelResolution.reason },
+      { error: channelRefusalMessage(channelResolution.reason, assistantKey), reason: channelResolution.reason },
       { status: 403 }
     );
   }
@@ -214,7 +214,10 @@ export async function POST(req: NextRequest) {
     // No `who`: in a chat the asker knows who they are. The web page passes the
     // signed-in address, because there the useful fact is WHICH identity was
     // checked.
-    const message = refusalMessage(identity.reason ?? "suspended");
+    // 15.3.2: the agent that was asked for, not a constant. Step 2's probe
+    // refused `no-such-agent` with "MIRA is not set up to answer here yet" —
+    // the wrong agent named in the one sentence whose job is to say which.
+    const message = refusalMessage(identity.reason ?? "suspended", null, channel.agentName);
 
     // 15.1.6. WHO: the access rules said no. Awaited, not floated — a promise
     // left running after the response may never complete on a serverless
