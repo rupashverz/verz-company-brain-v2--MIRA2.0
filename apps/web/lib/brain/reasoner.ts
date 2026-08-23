@@ -140,6 +140,23 @@ export interface ReasonResult {
    * about tracing simply ignores it.
    */
   trace: ToolTrace[];
+  /**
+   * The vendor that actually served this answer, from the adapter resolved for
+   * the model — not from BRAIN_LLM_PROVIDER.
+   *
+   * `LlmProvider.name` has always been documented as "stable identifier
+   * written to ai_conversations" and was never written there: the ask route
+   * recorded `process.env.BRAIN_LLM_PROVIDER` instead, under a comment saying
+   * it read the registry. Right today only because exactly one provider is
+   * active and the env var happens to name it — measured, 127 conversations,
+   * all moonshot. The first active Claude row in any tier would have the ledger
+   * reporting moonshot for a Claude answer, which is 15.5.2's misroute
+   * surviving as a recording error after the routing itself was fixed.
+   *
+   * Resolved ONCE per question, like the tier, so this is the whole loop's
+   * answer and not the last round's.
+   */
+  providerKey: string;
 }
 
 /**
@@ -209,6 +226,7 @@ export async function answerQuestion(
             "This is taking longer than usual to answer — likely a slow moment for the AI model. " +
             "Please try again in a minute, or narrow the question to one client.",
           model: lastModel,
+          providerKey: provider.name,
           usage: totalUsage,
           trace,
         };
@@ -270,12 +288,19 @@ export async function answerQuestion(
         return {
           answer: "The answer was cut off before it finished — try asking a narrower question.",
           model: response.model,
+          providerKey: provider.name,
           usage: totalUsage,
           trace,
         };
       }
 
-      return { answer: response.content, model: response.model, usage: totalUsage, trace };
+      return {
+        answer: response.content,
+        model: response.model,
+        providerKey: provider.name,
+        usage: totalUsage,
+        trace,
+      };
     }
   } catch (e) {
     // Rethrown with the trace attached; the caller records it against the
@@ -287,6 +312,7 @@ export async function answerQuestion(
     answer:
       "I wasn't able to settle on an answer after several tool calls — try rephrasing the question or narrowing it to one client.",
     model: lastModel,
+    providerKey: provider.name,
     usage: totalUsage,
     trace,
   };

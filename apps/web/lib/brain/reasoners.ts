@@ -39,6 +39,7 @@ const direct: Reasoner = {
       model: r.model,
       usage: r.usage,
       trace: r.trace,
+      providerKey: r.providerKey,
       // Guarantee 5. `answerQuestion` does not read the prompt version — the
       // caller resolves it and passes the resulting prompt — so the seam
       // carries it back rather than inventing a lookup the loop does not do.

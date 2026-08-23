@@ -11,6 +11,7 @@ import { computeCost } from "@/lib/brain/cost";
 import { checkLimits } from "@/lib/brain/limits";
 import { routeQuestion } from "@/lib/brain/router";
 import { ReasonerError, writeTrace, type ToolTrace } from "@/lib/brain/trace";
+import { direct } from "@/lib/brain/reasoners";
 import type { LlmUsage } from "@/lib/brain/llm/types";
 import { resolveIdentity, allowedToolNames, touchEmployee } from "@/lib/brain/access";
 import { hasValidServiceToken } from "@/lib/auth";
@@ -479,7 +480,20 @@ export async function POST(req: NextRequest) {
       tierUsed = tier;
       console.log(`[brain/ask] tier=${tier} (${routingLabel})`);
 
-      const result = await answerQuestion({
+      // 15.4.4 — THROUGH THE SEAM, not around it.
+      //
+      // This called `answerQuestion` directly, which left `direct.run()` in
+      // lib/brain/reasoners.ts as dead code: the whole Reasoner registry —
+      // the five guarantees, GUARANTEEING_REASONERS, all of 15.4.1 — had no
+      // importer anywhere in the repo. Both files say the seam exists so that
+      // "switching reasoners is a config change, not a rewrite", and that was
+      // not true of a route calling the implementation directly.
+      //
+      // ONLY the direct path moves. The dify branch above stays where it is,
+      // deliberately: it is a different request shape end to end, and routing
+      // it through here would imply the guarantees hold — which is the one
+      // claim that must not be made about a handoff.
+      const result = await direct.run({
         supabase,
         question: body.question,
         clientIdHint: body.clientId,
@@ -488,6 +502,7 @@ export async function POST(req: NextRequest) {
         // Undefined for service callers, so nothing changes for n8n or Dify.
         capabilities: identity.isServiceCaller ? undefined : identity.capabilities,
         tier,
+        promptVersionId: promptVersionUsed,
       });
       answer = result.answer;
       modelUsed = result.model;
@@ -496,10 +511,14 @@ export async function POST(req: NextRequest) {
       // `assistants.spend_cap_usd` unenforceable.
       usage = result.usage;
       trace = result.trace;
-      // The provider that actually served it, read from the same registry the
-      // adapter was chosen from rather than from the env var, which 15.5.2 is
-      // about to stop being the source of truth.
-      providerKey = process.env.BRAIN_LLM_PROVIDER ?? null;
+      // The provider that actually served it, from the adapter the model
+      // resolved to — which is what this comment claimed since 15.5.2 and what
+      // the line underneath it did not do. It read process.env.BRAIN_LLM_PROVIDER,
+      // so the ledger recorded the env var rather than the vendor. Correct today
+      // only because one provider is active and the env var names it; measured
+      // across 127 conversations, all moonshot. The first active Claude row in
+      // any tier would have had this reporting moonshot for a Claude answer.
+      providerKey = result.providerKey ?? null;
     } catch (e) {
       // Record the path before returning the failure. This is the branch the
       // trace table exists for: no `ai_conversations` row is written here, so

@@ -139,6 +139,12 @@ export interface ReasonerResult {
   trace: ToolTrace[];
   /** Guarantee 5. Echoed back so a verdict cannot land on the wrong version. */
   promptVersionId?: string | null;
+  /**
+   * The vendor that served it. Optional on this interface because a handoff
+   * reasoner genuinely does not know — Dify picks its own model, which is the
+   * same reason it does not honour the trace or usage guarantees.
+   */
+  providerKey?: string;
 }
 
 export interface Reasoner {
