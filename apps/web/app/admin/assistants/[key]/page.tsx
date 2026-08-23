@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { refreshSettings, settingOrEnv, settingSource } from "@/lib/settings";
 import { notFound } from "next/navigation";
 import { CheckCircle2, AlertTriangle } from "lucide-react";
 import { cn, when, whenDate } from "@/lib/ui";
@@ -153,14 +154,35 @@ export default async function AssistantPage({ params }: { params: { key: string 
     : { data: [] };
   const versionAuthors = Object.fromEntries((authors ?? []).map((a) => [a.id, a.full_name]));
 
-  // Read the DM policy where it actually lives, rather than describing what it
-  // is supposed to be. An env var that was never set would otherwise render as
-  // "restricted" on a screen while the bot answered everyone.
-  const dmAllowed = (process.env.MIRA_DM_ALLOWED_OPEN_IDS ?? "")
+  // Read the DM policy THROUGH THE SAME RESOLVER THE WEBHOOK USES, and show
+  // where the answer came from (15.0.7).
+  //
+  // This used to read `process.env` directly, to stop an unset env var
+  // rendering as "restricted" while the bot answered everyone. That guarded the
+  // right thing, and then 0061 opened the other direction: enforcement is
+  // `settingOrEnv`, which reads the SETTINGS TABLE first, so a list configured
+  // there left this screen showing a red "open" badge while the allowlist was
+  // live and refusing people.
+  //
+  // Worse than the bug it replaced, because of what it invites: somebody acting
+  // on that badge sets `MIRA_DM_ALLOWED_OPEN_IDS` in Vercel, enforcement keeps
+  // reading the table, and now there are two allowlists with one of them inert.
+  //
+  // `refreshSettings` primes the cache the resolver reads, the same way the
+  // platform settings screen and the webhook both do.
+  await refreshSettings(true);
+  const dmAllowed = settingOrEnv("MIRA_DM_ALLOWED_OPEN_IDS")
     .split(",")
     .map((s) => s.trim())
     .filter(Boolean);
-  const dmPolicy = { mode: dmAllowed.length ? "allowlist" : "open", allowed: dmAllowed };
+  const dmPolicy = {
+    mode: dmAllowed.length ? "allowlist" : "open",
+    allowed: dmAllowed,
+    // "database" | "environment" | "default" — the provenance 15.0.7 asks for.
+    // Without it, "restricted" is a claim with no way to check it, and the next
+    // person to change the list has to guess which of the two places wins.
+    source: settingSource("MIRA_DM_ALLOWED_OPEN_IDS"),
+  };
 
   return (
     <>
@@ -289,7 +311,11 @@ export default async function AssistantPage({ params }: { params: { key: string 
                 </TD>
                 <TD className="text-xs text-muted-foreground">
                   {c.kind === "lark"
-                    ? "Direct messages restricted to Rupash; groups need approval below."
+                    ? `${
+                        dmPolicy.mode === "allowlist"
+                          ? `Direct messages restricted to ${dmPolicy.allowed.length} person${dmPolicy.allowed.length === 1 ? "" : "s"}`
+                          : "Direct messages are OPEN to the whole tenant"
+                      }; groups need approval below.`
                     : "Web sign-in, same roles and capabilities."}
                 </TD>
               </TR>

@@ -84,7 +84,7 @@ export function ConfigEditor({
   introductionSource: "database" | "built-in";
   tools: Tool[];
   versions: PromptVersion[];
-  dmPolicy: { mode: string; allowed: string[] };
+  dmPolicy: { mode: string; allowed: string[]; source: "database" | "environment" | "default" };
 }) {
   const router = useRouter();
   const [busy, setBusy] = useState<string | null>(null);
@@ -576,8 +576,20 @@ export function ConfigEditor({
           )}
         </p>
         <p className="mt-2 max-w-[72ch] text-xs leading-relaxed text-muted-foreground">
-          Set by <code>MIRA_DM_ALLOWED_OPEN_IDS</code> in Vercel, not from this screen —
-          deliberately. The list is Lark <code>open_id</code>s, which are scoped per app and cannot be
+          <b>
+            {dmPolicy.source === "database"
+              ? "Currently set in the settings table"
+              : dmPolicy.source === "environment"
+                ? "Currently set by the environment"
+                : "Not set anywhere"}
+            .
+          </b>{" "}
+          Both places are read — the settings table first, the environment second — so a value in
+          the table WINS over one in Vercel. This line exists because the screen used to read only
+          the environment: with the list in the table it showed a red &ldquo;open&rdquo; badge while
+          the allowlist was live, and the obvious fix — set it in Vercel — would have been silently
+          ignored by the half that decides.{" "}
+          <code>MIRA_DM_ALLOWED_OPEN_IDS</code> is not editable from this screen, deliberately. The list is Lark <code>open_id</code>s, which are scoped per app and cannot be
           typed from memory: the id on file for Rupash from a different app matches nobody here, so a
           text box would mostly be a way to lock yourself out of your own DMs. It moves here once the
           directory sync can offer real people to pick from, which needs the contacts data range

@@ -450,12 +450,12 @@ tr.d3 .tl-tx, tr.d4 .tl-tx { color: var(--muted, #6B6663); }
       </p>
       <div class="progress">
         <div class="progress-head">
-          <span class="progress-pct">50%</span>
-          <span class="progress-say"><b>287</b> done of <b>569</b> tracked tasks &middot; <b>282</b> to go (21 part done)</span>
+          <span class="progress-pct">51%</span>
+          <span class="progress-say"><b>293</b> done of <b>573</b> tracked tasks &middot; <b>280</b> to go (21 part done)</span>
         </div>
-        <div class="bar"><i style="width:50%"></i></div>
+        <div class="bar"><i style="width:51%"></i></div>
         <p class="progress-note">
-          <b>16</b> gated (designed, waiting on a named trigger) and
+          <b>17</b> gated (designed, waiting on a named trigger) and
           <b>5</b> retired are counted but not divided by &mdash; cancelling work
           must not be able to raise this number, and work that is complete for every
           trigger that has fired must not read as unfinished.
@@ -470,13 +470,13 @@ tr.d3 .tl-tx, tr.d4 .tl-tx { color: var(--muted, #6B6663); }
         <div class="count"><b>22</b><span>sections</span></div>
         <div class="count"><b>128</b><span>headings</span></div>
         <div class="count is-you"><b>21</b><span>waiting on you</span></div>
-        <div class="count"><b>16</b><span>gated on a trigger</span></div>
+        <div class="count"><b>17</b><span>gated on a trigger</span></div>
       </div>
 
       <p class="doingnow idle"><b>Nothing in hand right now.</b> Next up: <code>16.0.4.3</code> 15.5.3 — two model capabilities, each with its reader in the same commit**</p>
 
       <details class="tasklist" open>
-        <summary>Every task, 600 of them</summary>
+        <summary>Every task, 604 of them</summary>
         <p class="tl-note">
           Generated from the same lines the bar counts, so the two cannot disagree.
           <b>Part done</b> means started and unfinished — it does <em>not</em> mean somebody is
@@ -2485,7 +2485,7 @@ tr.d3 .tl-tx, tr.d4 .tl-tx { color: var(--muted, #6B6663); }
                 </tbody>
               </table>
             </details><details class="tl-sec">
-              <summary>Phase 0 — corrections that are wrong today, with one assistant (about 1.5 days) <span class="tl-count">15/19</span></summary>
+              <summary>Phase 0 — corrections that are wrong today, with one assistant (about 1.5 days) <span class="tl-count">20/23</span></summary>
               <table class="tl">
                 <tbody>
                 <tr class="d4">
@@ -2554,8 +2554,24 @@ tr.d3 .tl-tx, tr.d4 .tl-tx { color: var(--muted, #6B6663); }
                   <td class="tl-tx">Migration 0095 leaves the marker in the SCHEMA, not only here.** Removing the render removes the misleading screen and leaves the…</td>
                 </tr><tr class="d3">
                   <td class="tl-id"><code>15.0.7</code></td>
-                  <td class="tl-st"><span class="st-open">Not started</span></td>
-                  <td class="tl-tx">The DM policy screen reads what the app actually enforces, with provenance shown. Since migration 0061 it can show open while an…</td>
+                  <td class="tl-st"><span class="st-done">Done</span></td>
+                  <td class="tl-tx">DONE 2026-08-23. Enforcement is settingOrEnv("MIRA_DM_ALLOWED_OPEN_IDS") — settings table first, environment second. The screen…</td>
+                </tr><tr class="d4">
+                  <td class="tl-id"><code>15.0.7.1</code></td>
+                  <td class="tl-st"><span class="st-done">Done</span></td>
+                  <td class="tl-tx">Why false-OPEN beats false-restricted here, which is not the usual way round.* The old line was written to stop an unset env var…</td>
+                </tr><tr class="d4">
+                  <td class="tl-id"><code>15.0.7.2</code></td>
+                  <td class="tl-st"><span class="st-done">Done</span></td>
+                  <td class="tl-tx">Provenance shown, using machinery that already existed. settingSource() returns database | environment | default and the platform…</td>
+                </tr><tr class="d4">
+                  <td class="tl-id"><code>15.0.7.3</code></td>
+                  <td class="tl-st"><span class="st-done">Done</span></td>
+                  <td class="tl-tx">A third statement of the policy, hardcoded in prose, also fixed.* The channels table said "Direct messages restricted to Rupash"*…</td>
+                </tr><tr class="d4">
+                  <td class="tl-id"><code>15.0.7.4</code></td>
+                  <td class="tl-st"><span class="st-done">Done</span></td>
+                  <td class="tl-tx">Measured, and the bug was LATENT rather than active.** The list currently lives in the environment (settingSource = environment),…</td>
                 </tr><tr class="d3">
                   <td class="tl-id"><code>15.0.8</code></td>
                   <td class="tl-st"><span class="st-done">Done</span></td>
@@ -3142,7 +3158,7 @@ tr.d3 .tl-tx, tr.d4 .tl-tx { color: var(--muted, #6B6663); }
                 </tbody>
               </table>
             </details><details class="tl-sec">
-              <summary>Phase 0 — §15's live defects, wiring, and the idle capability (~7 days) <span class="tl-count">4/10</span></summary>
+              <summary>Phase 0 — §15's live defects, wiring, and the idle capability (~7 days) <span class="tl-count">5/10</span></summary>
               <table class="tl">
                 <tbody>
                 <tr class="d3">
@@ -3167,8 +3183,8 @@ tr.d3 .tl-tx, tr.d4 .tl-tx { color: var(--muted, #6B6663); }
                   <td class="tl-tx">DONE 2026-08-21 — the blueprint stops claiming tools we do not run. Rupash read the two tables side by side and found them…</td>
                 </tr><tr class="d3">
                   <td class="tl-id"><code>16.0.1</code></td>
-                  <td class="tl-st"><span class="st-open">Not started</span></td>
-                  <td class="tl-tx">§15 Phase 0 in full — eight corrections that are wrong today: one feedback window, answered-vs-attempted delivery counting, the…</td>
+                  <td class="tl-st"><span class="st-done">Done</span></td>
+                  <td class="tl-tx">DONE 2026-08-23 — seven fixed, one paused with its reasoning. 15.0.1 one feedback window · 15.0.2 answered deliveries not…</td>
                 </tr><tr class="d3">
                   <td class="tl-id"><code>16.0.2</code></td>
                   <td class="tl-st"><span class="st-open">Not started</span></td>
@@ -3458,7 +3474,7 @@ tr.d3 .tl-tx, tr.d4 .tl-tx { color: var(--muted, #6B6663); }
         <table>
           <thead><tr><th>Section</th><th>Done</th><th>Open</th><th></th></tr></thead>
           <tbody>
-          <tr><td>1. Access & identity</td><td class="n">36</td><td class="n">4</td><td class="pcell"><span class="minibar"><i style="width:90%"></i></span> 90%</td></tr><tr><td>2. Admin Console</td><td class="n">61</td><td class="n">40</td><td class="pcell"><span class="minibar"><i style="width:60%"></i></span> 60%</td></tr><tr><td>2.9 Model benchmarking</td><td class="n">4</td><td class="n">1</td><td class="pcell"><span class="minibar"><i style="width:80%"></i></span> 80%</td></tr><tr><td>2.10 Admin console v2 — 🔨 *raised by Rupash 2026-08-17*</td><td class="n">20</td><td class="n">14</td><td class="pcell"><span class="minibar"><i style="width:59%"></i></span> 59%</td></tr><tr><td>2.11 Enterprise-grade sweep</td><td class="n">11</td><td class="n">10</td><td class="pcell"><span class="minibar"><i style="width:52%"></i></span> 52%</td></tr><tr><td>3. Infrastructure</td><td class="n">8</td><td class="n">16</td><td class="pcell"><span class="minibar"><i style="width:33%"></i></span> 33%</td></tr><tr><td>4. Data quality</td><td class="n">6</td><td class="n">3</td><td class="pcell"><span class="minibar"><i style="width:67%"></i></span> 67%</td></tr><tr><td>5. Knowledge — *Plan Phase 3, "ongoing"*</td><td class="n">2</td><td class="n">5</td><td class="pcell"><span class="minibar"><i style="width:29%"></i></span> 29%</td></tr><tr><td>6. MIRA's capability ladder — *Plan Phases 2, 6, 7, 8, 9, 10*</td><td class="n">26</td><td class="n">60</td><td class="pcell"><span class="minibar"><i style="width:30%"></i></span> 30%</td></tr><tr><td>7. Freshdesk AI assistant</td><td class="n">1</td><td class="n">6</td><td class="pcell"><span class="minibar"><i style="width:14%"></i></span> 14%</td></tr><tr><td>8. Commercial / Xero</td><td class="n">0</td><td class="n">6</td><td class="pcell"><span class="minibar"><i style="width:0%"></i></span> 0%</td></tr><tr><td>9. The other Brains</td><td class="n">4</td><td class="n">17</td><td class="pcell"><span class="minibar"><i style="width:19%"></i></span> 19%</td></tr><tr><td>10. Cost staging — *Plan §9*</td><td class="n">1</td><td class="n">6</td><td class="pcell"><span class="minibar"><i style="width:14%"></i></span> 14%</td></tr><tr><td>11. Adoption — *plan §10's third role*</td><td class="n">1</td><td class="n">4</td><td class="pcell"><span class="minibar"><i style="width:20%"></i></span> 20%</td></tr><tr><td>12. The role only Verz can fill — *Plan §10*</td><td class="n">0</td><td class="n">5</td><td class="pcell"><span class="minibar"><i style="width:0%"></i></span> 0%</td></tr><tr><td>13. Money redaction leaked through the byType buckets</td><td class="n">6</td><td class="n">2</td><td class="pcell"><span class="minibar"><i style="width:75%"></i></span> 75%</td></tr><tr><td>15. Platform architecture — Agent / Channel / Reasoner / Model separation</td><td class="n">19</td><td class="n">18</td><td class="pcell"><span class="minibar"><i style="width:51%"></i></span> 51%</td></tr><tr><td>16. The Company Brain platform — speed, learning, and the seams</td><td class="n">81</td><td class="n">65</td><td class="pcell"><span class="minibar"><i style="width:55%"></i></span> 55%</td></tr>
+          <tr><td>1. Access & identity</td><td class="n">36</td><td class="n">4</td><td class="pcell"><span class="minibar"><i style="width:90%"></i></span> 90%</td></tr><tr><td>2. Admin Console</td><td class="n">61</td><td class="n">40</td><td class="pcell"><span class="minibar"><i style="width:60%"></i></span> 60%</td></tr><tr><td>2.9 Model benchmarking</td><td class="n">4</td><td class="n">1</td><td class="pcell"><span class="minibar"><i style="width:80%"></i></span> 80%</td></tr><tr><td>2.10 Admin console v2 — 🔨 *raised by Rupash 2026-08-17*</td><td class="n">20</td><td class="n">14</td><td class="pcell"><span class="minibar"><i style="width:59%"></i></span> 59%</td></tr><tr><td>2.11 Enterprise-grade sweep</td><td class="n">11</td><td class="n">10</td><td class="pcell"><span class="minibar"><i style="width:52%"></i></span> 52%</td></tr><tr><td>3. Infrastructure</td><td class="n">8</td><td class="n">16</td><td class="pcell"><span class="minibar"><i style="width:33%"></i></span> 33%</td></tr><tr><td>4. Data quality</td><td class="n">6</td><td class="n">3</td><td class="pcell"><span class="minibar"><i style="width:67%"></i></span> 67%</td></tr><tr><td>5. Knowledge — *Plan Phase 3, "ongoing"*</td><td class="n">2</td><td class="n">5</td><td class="pcell"><span class="minibar"><i style="width:29%"></i></span> 29%</td></tr><tr><td>6. MIRA's capability ladder — *Plan Phases 2, 6, 7, 8, 9, 10*</td><td class="n">26</td><td class="n">60</td><td class="pcell"><span class="minibar"><i style="width:30%"></i></span> 30%</td></tr><tr><td>7. Freshdesk AI assistant</td><td class="n">1</td><td class="n">6</td><td class="pcell"><span class="minibar"><i style="width:14%"></i></span> 14%</td></tr><tr><td>8. Commercial / Xero</td><td class="n">0</td><td class="n">6</td><td class="pcell"><span class="minibar"><i style="width:0%"></i></span> 0%</td></tr><tr><td>9. The other Brains</td><td class="n">4</td><td class="n">17</td><td class="pcell"><span class="minibar"><i style="width:19%"></i></span> 19%</td></tr><tr><td>10. Cost staging — *Plan §9*</td><td class="n">1</td><td class="n">6</td><td class="pcell"><span class="minibar"><i style="width:14%"></i></span> 14%</td></tr><tr><td>11. Adoption — *plan §10's third role*</td><td class="n">1</td><td class="n">4</td><td class="pcell"><span class="minibar"><i style="width:20%"></i></span> 20%</td></tr><tr><td>12. The role only Verz can fill — *Plan §10*</td><td class="n">0</td><td class="n">5</td><td class="pcell"><span class="minibar"><i style="width:0%"></i></span> 0%</td></tr><tr><td>13. Money redaction leaked through the byType buckets</td><td class="n">6</td><td class="n">2</td><td class="pcell"><span class="minibar"><i style="width:75%"></i></span> 75%</td></tr><tr><td>15. Platform architecture — Agent / Channel / Reasoner / Model separation</td><td class="n">24</td><td class="n">17</td><td class="pcell"><span class="minibar"><i style="width:59%"></i></span> 59%</td></tr><tr><td>16. The Company Brain platform — speed, learning, and the seams</td><td class="n">82</td><td class="n">64</td><td class="pcell"><span class="minibar"><i style="width:56%"></i></span> 56%</td></tr>
           </tbody>
         </table>
       </details>
@@ -7104,7 +7120,13 @@ which becomes a prerequisite for departments rather than build-ahead.</p>
 <li><del>15.0.6.2</del> ✅ <strong>Migration 0095 leaves the marker in the SCHEMA, not only here.</strong> Removing the render removes the misleading screen and leaves the more dangerous half — a plausible column name with nothing to warn a reader. That is <code>laravel_client_id</code> again, called &quot;the join key&quot; in two documents at 0% populated while two code paths came to depend on it. A <code>comment on column</code> is where the next person actually looks</li>
 </ul>
 </li>
-<li><p>15.0.7 ⬜ The DM policy screen reads what the app actually enforces, with provenance shown. Since migration 0061 it can show open while an allowlist is live, which is more dangerous than the reverse it was built to prevent</p>
+<li><p><del>15.0.7</del> ✅ <strong>DONE 2026-08-23.</strong> Enforcement is <code>settingOrEnv(&quot;MIRA_DM_ALLOWED_OPEN_IDS&quot;)</code> — settings table first, environment second. The screen read <code>process.env</code> <strong>only</strong>. So the moment the list lives in the table, the screen renders a red <strong>open</strong> badge saying <em>&quot;Anyone in the tenant can DM MIRA privately&quot;</em> while the allowlist is live and refusing people</p>
+<ul>
+<li><del>15.0.7.1</del> ✅ <strong>Why false-OPEN beats false-restricted here, which is not the usual way round.</strong> The old line was written to stop an unset env var rendering as <em>restricted</em> while the bot answered everyone — the classic dangerous direction, and a fair guard. False-open is worse in THIS screen because of what it invites: somebody acting on the badge does what the footnote told them to and sets the env var in Vercel, enforcement keeps reading the table, and now there are <strong>two allowlists with one of them inert</strong>. A false alarm that leads you to a second source of truth is not cosmetic. And a red badge that is wrong often enough stops being read, which is how the genuinely-open case gets missed</li>
+<li><del>15.0.7.2</del> ✅ <strong>Provenance shown, using machinery that already existed.</strong> <code>settingSource()</code> returns <code>database | environment | default</code> and the platform settings screen already used it; this one never did. The panel now says which of the two places the value came from and that <strong>the table wins over Vercel</strong> — the fact the old footnote&#39;s advice depended on and never stated</li>
+<li><del>15.0.7.3</del> ✅ <strong>A third statement of the policy, hardcoded in prose, also fixed.</strong> The channels table said <em>&quot;Direct messages restricted to Rupash&quot;</em> as a literal, regardless of the actual list</li>
+<li><del>15.0.7.4</del> ✅ <strong>Measured, and the bug was LATENT rather than active.</strong> The list currently lives in the environment (<code>settingSource</code> = <code>environment</code>), so the old screen happened to be right. Production has the var set too — Vercel lists it as Sensitive — so DMs are restricted there. Recorded because &quot;we fixed it&quot; and &quot;it was misreporting in production&quot; are different claims</li>
+</ul>
 </li>
 <li><p><del>15.0.8</del> ✅ <strong>DONE 2026-08-23 — <code>lib/brain/refusals.ts</code>.</strong> Two states were worded three ways depending on the door, and <strong>the web page&#39;s suspended line named no next step at all</strong> — two people in the identical state told different things, one of them nothing useful. Still code and not a table, deliberately: a refusal is the one output no model produces and no administrator should edit live, since it is what a person reads at the moment the system says no and it names who to ask. The signed-in address survives as an optional subject (<code>aseem@… is not on the staff list</code>) rather than a second sentence — knowing WHICH identity was checked is the one thing worth keeping from the divergence</p>
 <ul>
@@ -8038,7 +8060,7 @@ highest value-per-day item in the whole programme.</p>
 <p>Not new work — §15&#39;s 25 steps, tracked here so there is one plan. Ship these
 alongside Phase A; most touch nothing Phase A touches.</p>
 <ul>
-<li>16.0.1 ⬜ §15 Phase 0 in full — eight corrections that are wrong today: one feedback window, answered-vs-attempted delivery counting, the provider cache honouring its own promise, no model reported that never answered, three screens stating a deleted rule, the DM policy screen showing what is actually enforced, and one exported set of refusal words</li>
+<li><del>16.0.1</del> ✅ <strong>DONE 2026-08-23 — seven fixed, one paused with its reasoning.</strong> 15.0.1 one feedback window · 15.0.2 answered deliveries not deliveries · 15.0.3 already fixed as a side effect of 16.0.4, marked so it is not done twice · <strong>15.0.4 ⏸ traced and it does not reproduce</strong> — the seed is dead on every reachable path, and 16.A.5&#39;s answer cache is the change that makes it live · 15.0.5 four screens stating a rule 0045 deleted, one contradicting itself in a single sentence · 15.0.6 the <code>model_profile</code> render · 15.0.7 the DM policy screen · 15.0.8 one set of refusal words, plus a reason code nothing could produce. <strong>Two of the eight turned out not to be what the review said they were</strong>, which is the argument for tracing each rather than working the list</li>
 <li>16.0.2 ⬜ §15 Phase 1 — the ledger migration, both CI assertions, <code>website_360</code> made reachable, <code>access_refusals</code>, and the two screens that report the wrong numbers. <strong>The ledger is a prerequisite for Phase F</strong>: without <code>assistant_key</code> and <code>channel_key</code> on conversations there is no per-agent attribution</li>
 <li><del>16.0.3</del> ✅ <strong>DONE 2026-08-21.</strong> <strong>15.4.1 — the Reasoner interface.</strong> A key, guarantees covering tools, redaction, trace, usage and prompt versions, and a run method. <strong>16.A.3 cannot land without this</strong>; it is the seam the AI SDK plugs into</li>
 <li>16.0.4 ⬜ <strong>15.5.2 — provider key chooses the adapter.</strong> Armed today: the registry loads provider key on every request and the adapter discards it, so a row keyed to a different vendor goes to the wrong endpoint</li>
