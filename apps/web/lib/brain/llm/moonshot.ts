@@ -211,8 +211,50 @@ export function createMoonshotProvider(): LlmProvider {
       const MAX_ATTEMPTS = 3;
       let res!: Response;
 
+      // 15.4.3. Until this existed, none of the up-to-eighteen fetches a single
+      // question can issue had any timeout at all — the wall-clock budget in
+      // reasoner.ts is checked BETWEEN rounds, which bounds how many rounds
+      // start and bounds nothing about how long one takes.
+      //
+      // Two limits, and both are needed:
+      //
+      //   PER_CALL_MS  no single attempt may eat the whole budget, or the
+      //                first hung call leaves nothing for the retry that would
+      //                have succeeded.
+      //   deadlineAt   the caller's absolute instant. Retries are inside it,
+      //                not on top of it — "three attempts of thirty seconds"
+      //                is ninety seconds of a budget nobody agreed to.
+      //
+      // The remaining time is recomputed per attempt, so backoff sleeps come
+      // out of the budget rather than being added to it.
+      const PER_CALL_MS = 45_000;
+      const msLeft = () =>
+        options.deadlineAt === undefined
+          ? PER_CALL_MS
+          : Math.min(PER_CALL_MS, options.deadlineAt - Date.now());
+
       for (let attempt = 1; ; attempt++) {
+        // Declared out here because the catch reports it. Scoped inside the try,
+        // referencing it from the catch is a ReferenceError that REPLACES the
+        // real error — and the first version of this did exactly that, passing
+        // its own eval because the crash message happened to contain the word
+        // the assertion was grepping for.
+        let budget = 0;
         try {
+          // Refuse rather than start a request that cannot finish. A doomed
+          // fetch still occupies the socket and still delays the failure the
+          // caller is waiting for, and its own abort would arrive as a network
+          // error indistinguishable from the provider dropping the connection.
+          budget = msLeft();
+          if (budget <= 0) {
+            throw new LlmError(
+              "moonshot",
+              `deadline exceeded before attempt ${attempt} — no time left in the request budget`,
+              undefined,
+              false
+            );
+          }
+
           res = await fetch(`${baseUrl}/chat/completions`, {
             method: "POST",
             headers: {
@@ -220,8 +262,36 @@ export function createMoonshotProvider(): LlmProvider {
               "Content-Type": "application/json",
             },
             body: buildPayload(model),
+            // The whole point. Without this the call runs until Vercel kills
+            // the function, and a kill mid-fetch never throws — so
+            // ReasonerError is never constructed and writeTrace never runs.
+            // The trace of a question that died mid-loop is the most
+            // diagnostic thing this system produces (0049).
+            signal: AbortSignal.timeout(budget),
           });
         } catch (netErr) {
+          // 15.4.3, and the eval caught this before it shipped: a deliberate
+          // LlmError thrown INSIDE this try — the spent-budget refusal below —
+          // was landing in this catch, being rewrapped as "network error", and
+          // then RETRIED. Three attempts and 3.3 seconds to report that there
+          // was no time left. A decided outcome is not a blip; rethrow it.
+          if (netErr instanceof LlmError) throw netErr;
+
+          // An abort is NOT a dropped connection, and retrying it is
+          // how a timeout becomes three timeouts. `AbortSignal.timeout` rejects
+          // with a TimeoutError; distinguish it before the retryable branch.
+          const aborted =
+            netErr instanceof Error &&
+            (netErr.name === "TimeoutError" || netErr.name === "AbortError");
+          if (aborted && (options.deadlineAt === undefined || msLeft() <= 0)) {
+            throw new LlmError(
+              "moonshot",
+              `timed out after ${budget}ms on attempt ${attempt} — the request budget is spent`,
+              undefined,
+              false
+            );
+          }
+
           // A dropped connection is as retryable as a 503 and arrives as a
           // thrown TypeError rather than a status.
           if (attempt >= MAX_ATTEMPTS) {

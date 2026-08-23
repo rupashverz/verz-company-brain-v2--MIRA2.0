@@ -231,7 +231,18 @@ export async function answerQuestion(
           trace,
         };
       }
-      const response = await provider.chat({ messages, tools, tier });
+      // 15.4.3. The deadline the loop has ALWAYS computed, now handed to the
+      // thing that can act on it. WALL_CLOCK_BUDGET_MS was checked between
+      // rounds, which bounds how many rounds START and says nothing about how
+      // long one takes — so a hung call ran until Vercel killed the function,
+      // and a kill mid-fetch never throws, so ReasonerError was never built and
+      // the trace of the question that died was never written.
+      const response = await provider.chat({
+        messages,
+        tools,
+        tier,
+        deadlineAt: loopStartedAt + WALL_CLOCK_BUDGET_MS,
+      });
       lastModel = response.model;
       totalUsage.inputTokens += response.usage.inputTokens;
       totalUsage.outputTokens += response.usage.outputTokens;

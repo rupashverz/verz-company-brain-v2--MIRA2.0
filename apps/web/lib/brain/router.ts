@@ -124,6 +124,15 @@ export async function routeQuestion(question: string, enabled: boolean): Promise
         { role: "user", content: question },
       ],
       tier: "cheap",
+      // 15.4.3. Its OWN deadline, because this runs BEFORE the reasoner loop and
+      // is therefore outside the wall-clock budget entirely — a hang here stalls
+      // the question before any deadline exists to stop it. Short on purpose:
+      // this call sends a tiny prompt and returns one word, and CLAUDE.md
+      // measures the whole routed question at a 28.2s median. A classifier
+      // still thinking after twenty seconds has already failed; falling back to
+      // medium is exactly what routeQuestion does with any error, so the cost of
+      // giving up is a correct answer on a stronger model.
+      deadlineAt: Date.now() + 20_000,
       // 512, and the number matters more than it looks.
       //
       // This was 8 ("it only needs one word"), then 64. Both produced EMPTY

@@ -83,6 +83,19 @@ export interface LlmChatOptions {
    *   strong root-cause work, high-risk client communication
    */
   tier?: "cheap" | "medium" | "strong";
+  /**
+   * ABSOLUTE epoch-ms deadline for this whole call, retries included — 15.4.3.
+   *
+   * An absolute instant rather than a duration, deliberately. A duration gets
+   * re-based by every layer that passes it on, so three retries of "30 seconds"
+   * is ninety seconds and each layer believes it honoured the budget. An
+   * instant cannot be re-based: whoever holds it agrees about when time is up.
+   *
+   * Omitted means no deadline, which is what every caller did before this
+   * existed. The reasoner always passes one; a script calling an adapter
+   * directly may not, and should not be forced to invent one.
+   */
+  deadlineAt?: number;
 }
 
 export interface LlmProvider {
