@@ -2,6 +2,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { SYSTEM_PROMPT } from "./reasoner";
 import { MIRA_INTRODUCTION } from "./introduction";
 import { promptDigest, promptVerdict, type PromptVerdict } from "./prompt-digest";
+import { floorPrompt, floorIntroduction } from "./assistant-floor";
 
 /**
  * What an assistant currently says, and where that came from.
@@ -34,6 +35,28 @@ export interface AssistantConfig {
   introductionSource: "database" | "built-in";
 }
 
+/**
+ * THE AGENT THE BUILT-IN CONSTANTS ARE ABOUT (15.3.2).
+ *
+ * `SYSTEM_PROMPT` and `MIRA_INTRODUCTION` are not generic defaults. They name
+ * MIRA, describe her remit, and speak in her voice. Until this constant existed
+ * they were handed to ANY key with a null config row, so the second agent Verz
+ * ever creates — a sales agent, a web agent — would have introduced itself as
+ * MIRA and answered under her instructions, on a row an administrator had left
+ * blank because blank is the documented way to say "use the default".
+ *
+ * That is the failure this file's own header invites: it argues, correctly, that
+ * the built-in is a floor so a truncated paste cannot leave an assistant with no
+ * prompt at all. The argument holds; it just silently assumed one agent.
+ *
+ * One literal, in one place, declaring what is true — rather than fifteen copies
+ * assuming it. When MIRA's constants stop being MIRA's, this is the line that
+ * changes.
+ */
+export const BUILT_IN_ASSISTANT_KEY = "mira";
+
+export { floorPrompt, floorIntroduction };
+
 /** Whitespace-only is not an override — it is an empty textarea that got saved. */
 function storedOrBuiltIn(stored: string | null | undefined, fallback: string) {
   const trimmed = (stored ?? "").trim();
@@ -48,7 +71,7 @@ export async function getAssistantConfig(
 ): Promise<AssistantConfig> {
   const { data, error } = await supabase
     .from("assistants")
-    .select("system_prompt, introduction")
+    .select("system_prompt, introduction, name, description")
     .eq("key", assistantKey)
     .maybeSingle();
 
@@ -56,8 +79,28 @@ export async function getAssistantConfig(
   // built-in is a correct answer to "what should it say", not a degraded one.
   if (error) console.error(`[assistant-config] falling back to built-ins for ${assistantKey}`, error);
 
-  const prompt = storedOrBuiltIn(data?.system_prompt, SYSTEM_PROMPT);
-  const intro = storedOrBuiltIn(data?.introduction, MIRA_INTRODUCTION);
+  // 15.3.2. WHICH floor, not merely whether to use one.
+  //
+  // MIRA's key gets MIRA's constants — behaviour-preserving, which is the rule
+  // adopted with 15.2.2: wire a fallback to what the code did YESTERDAY, never
+  // to what seems safest. Any OTHER key gets a floor built from its own name and
+  // description, because handing it SYSTEM_PROMPT would have it answer as MIRA on
+  // a row somebody left blank on purpose.
+  //
+  // The error branch above is the case worth thinking about: when the read fails
+  // there is no name to build a floor from, so a non-default agent falls back to a
+  // floor naming nobody rather than to MIRA's identity. Vague and honest beats
+  // fluent and wrong about who is speaking.
+  const isBuiltInAgent = assistantKey === BUILT_IN_ASSISTANT_KEY;
+  const promptFloor = isBuiltInAgent
+    ? SYSTEM_PROMPT
+    : floorPrompt(data?.name ?? "", data?.description ?? null);
+  const introFloor = isBuiltInAgent
+    ? MIRA_INTRODUCTION
+    : floorIntroduction(data?.name ?? "", data?.description ?? null);
+
+  const prompt = storedOrBuiltIn(data?.system_prompt, promptFloor);
+  const intro = storedOrBuiltIn(data?.introduction, introFloor);
 
   return {
     systemPrompt: prompt.value,
