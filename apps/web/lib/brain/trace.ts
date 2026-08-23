@@ -248,13 +248,23 @@ export class ReasonerError extends Error {
 export async function writeTrace(
   supabase: SupabaseClient,
   conversationId: string,
-  trace: ToolTrace[]
+  trace: ToolTrace[],
+  /**
+   * Which agent produced these calls (0092, populated from 15.1.5).
+   *
+   * The column existed for a day with 0 of 494 rows set, because the migration
+   * added it and this function never did — so the per-agent screen had nothing
+   * to scope on and rendered the whole deployment's traces as one agent's.
+   * Recorded as it was AT THE TIME, no FK, same as on the conversation.
+   */
+  assistantKey?: string | null
 ): Promise<void> {
   if (!trace.length) return;
   try {
     const { error } = await supabase.from("tool_calls").insert(
       trace.map((t) => ({
         conversation_id: conversationId,
+        assistant_key: assistantKey ?? null,
         seq: t.seq,
         round: t.round,
         tool_name: t.toolName,

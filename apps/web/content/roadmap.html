@@ -451,7 +451,7 @@ tr.d3 .tl-tx, tr.d4 .tl-tx { color: var(--muted, #6B6663); }
       <div class="progress">
         <div class="progress-head">
           <span class="progress-pct">53%</span>
-          <span class="progress-say"><b>306</b> done of <b>579</b> tracked tasks &middot; <b>273</b> to go (21 part done)</span>
+          <span class="progress-say"><b>311</b> done of <b>583</b> tracked tasks &middot; <b>272</b> to go (21 part done)</span>
         </div>
         <div class="bar"><i style="width:53%"></i></div>
         <p class="progress-note">
@@ -473,10 +473,10 @@ tr.d3 .tl-tx, tr.d4 .tl-tx { color: var(--muted, #6B6663); }
         <div class="count"><b>18</b><span>gated on a trigger</span></div>
       </div>
 
-      <p class="doingnow idle"><b>Nothing in hand right now.</b> Next up: <code>16.0.2.5</code> 15.1.5 the two screens reporting wrong numbers</p>
+      <p class="doingnow idle"><b>Nothing in hand right now.</b> Next up: <code>16.0.2.6</code> 15.1.6 access_refusals, written at all three refusal returns</p>
 
       <details class="tasklist" open>
-        <summary>Every task, 610 of them</summary>
+        <summary>Every task, 614 of them</summary>
         <p class="tl-note">
           Generated from the same lines the bar counts, so the two cannot disagree.
           <b>Part done</b> means started and unfinished — it does <em>not</em> mean somebody is
@@ -3100,7 +3100,7 @@ tr.d3 .tl-tx, tr.d4 .tl-tx { color: var(--muted, #6B6663); }
                 </tbody>
               </table>
             </details><details class="tl-sec" open>
-              <summary>16.0.2 — §15 Phase 1 · ~2d · 2 of 7 already done <span class="tl-count">9/13</span></summary>
+              <summary>16.0.2 — §15 Phase 1 · ~2d · 2 of 7 already done <span class="tl-count">14/17</span></summary>
               <table class="tl">
                 <tbody>
                 <tr class="d4">
@@ -3141,8 +3141,24 @@ tr.d3 .tl-tx, tr.d4 .tl-tx { color: var(--muted, #6B6663); }
                   <td class="tl-tx">recorded: false is returned, and the ANSWER still is too.** The model was paid for and somebody asked a real question —…</td>
                 </tr><tr class="d4">
                   <td class="tl-id"><code>16.0.2.5</code></td>
-                  <td class="tl-st"><span class="st-open">Not started</span></td>
-                  <td class="tl-tx">15.1.5 the two screens reporting wrong numbers</td>
+                  <td class="tl-st"><span class="st-done">Done</span></td>
+                  <td class="tl-tx">DONE 2026-08-23 — 15.1.5, both measured against live before touching anything.**</td>
+                </tr><tr class="d4">
+                  <td class="tl-id"><code>16.0.2.5.1</code></td>
+                  <td class="tl-st"><span class="st-done">Done</span></td>
+                  <td class="tl-tx">The per-agent page was showing 64 of 586 conversations. It scoped .in("channel", channels.kind), and channels holds only lark and…</td>
+                </tr><tr class="d4">
+                  <td class="tl-id"><code>16.0.2.5.2</code></td>
+                  <td class="tl-st"><span class="st-done">Done</span></td>
+                  <td class="tl-tx">The old choice was RIGHT for its time, and 0092 ended its premise.* It argued for the door because the table recorded which door…</td>
+                </tr><tr class="d4">
+                  <td class="tl-id"><code>16.0.2.5.3</code></td>
+                  <td class="tl-st"><span class="st-done">Done</span></td>
+                  <td class="tl-tx">tool_calls was not scoped AT ALL — no assistant filter, so the page rendered the whole deployment's traces as this agent's. 0092…</td>
+                </tr><tr class="d4">
+                  <td class="tl-id"><code>16.0.2.5.4</code></td>
+                  <td class="tl-st"><span class="st-done">Done</span></td>
+                  <td class="tl-tx">And the page SAYS what it is not showing. 104 of 586 rows carry an agent; the other 482 predate 0092 by a day. Scoping by agent…</td>
                 </tr><tr class="d4">
                   <td class="tl-id"><code>16.0.2.6</code></td>
                   <td class="tl-st"><span class="st-open">Not started</span></td>
@@ -3498,7 +3514,7 @@ tr.d3 .tl-tx, tr.d4 .tl-tx { color: var(--muted, #6B6663); }
         <table>
           <thead><tr><th>Section</th><th>Done</th><th>Open</th><th></th></tr></thead>
           <tbody>
-          <tr><td>1. Access & identity</td><td class="n">36</td><td class="n">4</td><td class="pcell"><span class="minibar"><i style="width:90%"></i></span> 90%</td></tr><tr><td>2. Admin Console</td><td class="n">61</td><td class="n">40</td><td class="pcell"><span class="minibar"><i style="width:60%"></i></span> 60%</td></tr><tr><td>2.9 Model benchmarking</td><td class="n">4</td><td class="n">1</td><td class="pcell"><span class="minibar"><i style="width:80%"></i></span> 80%</td></tr><tr><td>2.10 Admin console v2 — 🔨 *raised by Rupash 2026-08-17*</td><td class="n">20</td><td class="n">14</td><td class="pcell"><span class="minibar"><i style="width:59%"></i></span> 59%</td></tr><tr><td>2.11 Enterprise-grade sweep</td><td class="n">11</td><td class="n">10</td><td class="pcell"><span class="minibar"><i style="width:52%"></i></span> 52%</td></tr><tr><td>3. Infrastructure</td><td class="n">8</td><td class="n">16</td><td class="pcell"><span class="minibar"><i style="width:33%"></i></span> 33%</td></tr><tr><td>4. Data quality</td><td class="n">6</td><td class="n">3</td><td class="pcell"><span class="minibar"><i style="width:67%"></i></span> 67%</td></tr><tr><td>5. Knowledge — *Plan Phase 3, "ongoing"*</td><td class="n">2</td><td class="n">5</td><td class="pcell"><span class="minibar"><i style="width:29%"></i></span> 29%</td></tr><tr><td>6. MIRA's capability ladder — *Plan Phases 2, 6, 7, 8, 9, 10*</td><td class="n">26</td><td class="n">60</td><td class="pcell"><span class="minibar"><i style="width:30%"></i></span> 30%</td></tr><tr><td>7. Freshdesk AI assistant</td><td class="n">1</td><td class="n">6</td><td class="pcell"><span class="minibar"><i style="width:14%"></i></span> 14%</td></tr><tr><td>8. Commercial / Xero</td><td class="n">0</td><td class="n">6</td><td class="pcell"><span class="minibar"><i style="width:0%"></i></span> 0%</td></tr><tr><td>9. The other Brains</td><td class="n">4</td><td class="n">17</td><td class="pcell"><span class="minibar"><i style="width:19%"></i></span> 19%</td></tr><tr><td>10. Cost staging — *Plan §9*</td><td class="n">1</td><td class="n">6</td><td class="pcell"><span class="minibar"><i style="width:14%"></i></span> 14%</td></tr><tr><td>11. Adoption — *plan §10's third role*</td><td class="n">1</td><td class="n">4</td><td class="pcell"><span class="minibar"><i style="width:20%"></i></span> 20%</td></tr><tr><td>12. The role only Verz can fill — *Plan §10*</td><td class="n">0</td><td class="n">5</td><td class="pcell"><span class="minibar"><i style="width:0%"></i></span> 0%</td></tr><tr><td>13. Money redaction leaked through the byType buckets</td><td class="n">6</td><td class="n">2</td><td class="pcell"><span class="minibar"><i style="width:75%"></i></span> 75%</td></tr><tr><td>15. Platform architecture — Agent / Channel / Reasoner / Model separation</td><td class="n">28</td><td class="n">17</td><td class="pcell"><span class="minibar"><i style="width:62%"></i></span> 62%</td></tr><tr><td>16. The Company Brain platform — speed, learning, and the seams</td><td class="n">91</td><td class="n">57</td><td class="pcell"><span class="minibar"><i style="width:61%"></i></span> 61%</td></tr>
+          <tr><td>1. Access & identity</td><td class="n">36</td><td class="n">4</td><td class="pcell"><span class="minibar"><i style="width:90%"></i></span> 90%</td></tr><tr><td>2. Admin Console</td><td class="n">61</td><td class="n">40</td><td class="pcell"><span class="minibar"><i style="width:60%"></i></span> 60%</td></tr><tr><td>2.9 Model benchmarking</td><td class="n">4</td><td class="n">1</td><td class="pcell"><span class="minibar"><i style="width:80%"></i></span> 80%</td></tr><tr><td>2.10 Admin console v2 — 🔨 *raised by Rupash 2026-08-17*</td><td class="n">20</td><td class="n">14</td><td class="pcell"><span class="minibar"><i style="width:59%"></i></span> 59%</td></tr><tr><td>2.11 Enterprise-grade sweep</td><td class="n">11</td><td class="n">10</td><td class="pcell"><span class="minibar"><i style="width:52%"></i></span> 52%</td></tr><tr><td>3. Infrastructure</td><td class="n">8</td><td class="n">16</td><td class="pcell"><span class="minibar"><i style="width:33%"></i></span> 33%</td></tr><tr><td>4. Data quality</td><td class="n">6</td><td class="n">3</td><td class="pcell"><span class="minibar"><i style="width:67%"></i></span> 67%</td></tr><tr><td>5. Knowledge — *Plan Phase 3, "ongoing"*</td><td class="n">2</td><td class="n">5</td><td class="pcell"><span class="minibar"><i style="width:29%"></i></span> 29%</td></tr><tr><td>6. MIRA's capability ladder — *Plan Phases 2, 6, 7, 8, 9, 10*</td><td class="n">26</td><td class="n">60</td><td class="pcell"><span class="minibar"><i style="width:30%"></i></span> 30%</td></tr><tr><td>7. Freshdesk AI assistant</td><td class="n">1</td><td class="n">6</td><td class="pcell"><span class="minibar"><i style="width:14%"></i></span> 14%</td></tr><tr><td>8. Commercial / Xero</td><td class="n">0</td><td class="n">6</td><td class="pcell"><span class="minibar"><i style="width:0%"></i></span> 0%</td></tr><tr><td>9. The other Brains</td><td class="n">4</td><td class="n">17</td><td class="pcell"><span class="minibar"><i style="width:19%"></i></span> 19%</td></tr><tr><td>10. Cost staging — *Plan §9*</td><td class="n">1</td><td class="n">6</td><td class="pcell"><span class="minibar"><i style="width:14%"></i></span> 14%</td></tr><tr><td>11. Adoption — *plan §10's third role*</td><td class="n">1</td><td class="n">4</td><td class="pcell"><span class="minibar"><i style="width:20%"></i></span> 20%</td></tr><tr><td>12. The role only Verz can fill — *Plan §10*</td><td class="n">0</td><td class="n">5</td><td class="pcell"><span class="minibar"><i style="width:0%"></i></span> 0%</td></tr><tr><td>13. Money redaction leaked through the byType buckets</td><td class="n">6</td><td class="n">2</td><td class="pcell"><span class="minibar"><i style="width:75%"></i></span> 75%</td></tr><tr><td>15. Platform architecture — Agent / Channel / Reasoner / Model separation</td><td class="n">28</td><td class="n">17</td><td class="pcell"><span class="minibar"><i style="width:62%"></i></span> 62%</td></tr><tr><td>16. The Company Brain platform — speed, learning, and the seams</td><td class="n">96</td><td class="n">56</td><td class="pcell"><span class="minibar"><i style="width:63%"></i></span> 63%</td></tr>
           </tbody>
         </table>
       </details>
@@ -8062,7 +8078,13 @@ the same page say the same thing again.</p>
 <li><del>16.0.2.4.5</del> ✅ <strong><code>recorded: false</code> is returned, and the ANSWER still is too.</strong> The model was paid for and somebody asked a real question — withholding it would turn a bookkeeping failure into a service failure. The flag is present only when the write failed, so an ordinary response is unchanged and nothing has to start reading a new field</li>
 </ul>
 </li>
-<li>16.0.2.5 ⬜ 15.1.5 the two screens reporting wrong numbers</li>
+<li><del>16.0.2.5</del> ✅ <strong>DONE 2026-08-23 — 15.1.5, both measured against live before touching anything.</strong><ul>
+<li><del>16.0.2.5.1</del> ✅ <strong>The per-agent page was showing 64 of 586 conversations.</strong> It scoped <code>.in(&quot;channel&quot;, channels.kind)</code>, and <code>channels</code> holds only <code>lark</code> and <code>web</code>. Actual distribution: <strong>api 522 · lark 60 · web 4</strong> — so 89% were silently dropped, including every eval and machine-caller turn. The comment beside it asserted <code>channels.kind</code> <em>&quot;already holds exactly the values <code>ai_conversations.channel</code> uses&quot;</em>; <code>api</code> grew after that was written</li>
+<li><del>16.0.2.5.2</del> ✅ <strong>The old choice was RIGHT for its time, and 0092 ended its premise.</strong> It argued for the door because the table recorded which door a question came in by <em>&quot;and not which assistant answered it … so the day it stops being true, this reports nothing rather than reporting another assistant&#39;s numbers as this one&#39;s.&quot;</em> Sound reasoning. <code>assistant_key</code> now records the agent directly, so the proxy is no longer needed — scoped on the fact instead</li>
+<li><del>16.0.2.5.3</del> ✅ <strong><code>tool_calls</code> was not scoped AT ALL</strong> — no assistant filter, so the page rendered the whole deployment&#39;s traces as this agent&#39;s. 0092 added the column for exactly this and <code>writeTrace</code> never set it: <strong>0 of 494 rows populated</strong>, one day after the migration. Another column describing an intention; now written at both call sites, including the error path where the trace matters most</li>
+<li><del>16.0.2.5.4</del> ✅ <strong>And the page SAYS what it is not showing.</strong> 104 of 586 rows carry an agent; the other 482 predate 0092 by a day. Scoping by agent and staying quiet would have swapped one wrong number for another, so the count of unattributable turns is <strong>rendered, not merely computed</strong> — a count that lives in the code and not on the screen is the same defect as a column nothing reads. <strong>Unattributable is a third thing and must not read as zero</strong>, the same rule that stops unrated feedback being folded into neutral</li>
+</ul>
+</li>
 <li>16.0.2.6 ⬜ 15.1.6 <code>access_refusals</code>, written at all three refusal returns</li>
 <li>16.0.2.8 ⬜ <strong><code>promptVersionId</code> is accepted and silently ignored on the identity fast path.</strong> <code>isIdentityQuestion()</code> short-circuits to the canned introduction before the prompt is resolved, so a caller pinning a version to test it gets a canned answer, no prompt applied, and <strong>a verdict about a prompt that never ran</strong> — which the eval gate exists to prevent. Found by the conformance suite 2026-08-21. Either refuse the combination or record that it did not apply; <strong>silently accepting is the one option that is wrong</strong>, and it is the same shape as the gate that says &quot;safe&quot; without looking</li>
 <li>16.0.2.7 ⬜ 15.1.7 stamp eval runs so their cost reaches the cap without polluting adoption</li>

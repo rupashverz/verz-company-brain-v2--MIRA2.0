@@ -96,18 +96,49 @@ export default async function AssistantPage({ params }: { params: { key: string 
   // dropped and this page reported $0.00 against 33 questions while the
   // Overview showed $1.93. Caught by reading the rendered page and noticing the
   // two disagreed, not by anything failing.
-  const channelKeys = (channels ?? []).map((c) => c.kind);
   const since7 = new Date(Date.now() - 7 * 86_400_000).toISOString();
   const since30 = new Date(Date.now() - 30 * 86_400_000).toISOString();
 
-  const [{ data: convos }, { data: traces }] = await Promise.all([
+  // SCOPED BY AGENT, NOT BY DOOR (15.1.5).
+  //
+  // This used to filter `.in("channel", channels.kind)`. Measured against live
+  // on 2026-08-23: api 522, lark 60, web 4 — and no `channels` row has kind
+  // 'api', so 522 of 586 conversations were silently dropped and this page
+  // reported on 64. The comment beside it claimed `channels.kind` "already
+  // holds exactly the values `ai_conversations.channel` uses"; `api` grew
+  // afterwards, from evals and machine callers.
+  //
+  // The old reasoning was right for its time: the table recorded which DOOR a
+  // question came in by and not which agent answered, so the door was the only
+  // available proxy. 0092 ended that — `assistant_key` records the agent
+  // directly, which is what this page is actually asking about.
+  const [{ data: convos }, { data: traces }, { data: unattributed }] = await Promise.all([
     supabase
       .from("ai_conversations")
       .select("id, model_used, cost_usd, latency_ms, rating, requested_by_employee_id, created_at")
-      .in("channel", channelKeys.length ? channelKeys : ["__none__"])
+      .eq("assistant_key", key)
       .gte("created_at", since30),
-    supabase.from("tool_calls").select("tool_name, ok, result_rows, duration_ms").gte("created_at", since30),
+    // Was completely unscoped, so it rendered the WHOLE DEPLOYMENT's tool calls
+    // as this agent's. 0092 added the column for exactly this and `writeTrace`
+    // never set it — 0 of 494 rows — so it is populated from this commit on.
+    supabase
+      .from("tool_calls")
+      .select("tool_name, ok, result_rows, duration_ms")
+      .eq("assistant_key", key)
+      .gte("created_at", since30),
+    // Rows in the window carrying NO agent at all: everything written before
+    // 0092, one day ago. Counted so the page can say how much it is not
+    // showing. Hiding 482 rows silently is a different wrong number from
+    // showing 64 — "unattributable" is not "zero", the same rule that stops
+    // unrated feedback being folded into neutral.
+    supabase
+      .from("ai_conversations")
+      .select("id")
+      .is("assistant_key", null)
+      .gte("created_at", since30),
   ]);
+
+  const unattributedCount = (unattributed ?? []).length;
 
   const week = (convos ?? []).filter((c) => c.created_at >= since7);
   const weekCost = week.reduce((n, c) => n + Number(c.cost_usd ?? 0), 0);
@@ -221,6 +252,24 @@ export default async function AssistantPage({ params }: { params: { key: string 
           tone={unhappy ? "danger" : "neutral"}
         />
       </StatRow>
+
+      {/* WHAT THIS PAGE IS NOT SHOWING (15.1.5).
+          Rendered rather than merely computed — a count that exists in the code
+          and not on the screen is the same defect as a column nothing reads.
+          These are turns in the window with no `assistant_key`: everything
+          written before migration 0092. They are not this agent's and not
+          anyone else's; they are unattributable, which is a third thing and
+          must not read as zero. */}
+      {unattributedCount > 0 && (
+        <p className="mt-2 max-w-[78ch] text-xs leading-relaxed text-muted-foreground">
+          <b>{unattributedCount}</b> further turn{unattributedCount === 1 ? "" : "s"} in the last 30
+          days {unattributedCount === 1 ? "is" : "are"} not counted above. They predate per-agent
+          attribution (migration 0092, 2026-08-21) and carry no agent, so they cannot be assigned to
+          this one or to any other. This page used to scope by CHANNEL instead, which silently
+          dropped every <code>api</code> turn — 522 of 586 — and reported on the rest without saying
+          so.
+        </p>
+      )}
 
       {/* The live prompt's test result, right at the top. It is the single
           thing most worth knowing about an assistant whose prompt is editable:

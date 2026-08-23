@@ -323,7 +323,7 @@ export async function POST(req: NextRequest) {
       // trace table exists for: no `ai_conversations` row is written here, so
       // without this a failed answer leaves nothing at all behind and the only
       // evidence is a line in the Vercel log that scrolls away in a week.
-      if (e instanceof ReasonerError) await writeTrace(supabase, conversationId, e.trace);
+      if (e instanceof ReasonerError) await writeTrace(supabase, conversationId, e.trace, "mira");
       return NextResponse.json(
         { error: `Reasoner failed: ${e instanceof Error ? e.message : String(e)}` },
         { status: 502 }
@@ -413,7 +413,7 @@ export async function POST(req: NextRequest) {
   // platform — the function can be frozen the moment the response is sent —
   // and this is one insert of at most six rows against a request that has
   // already spent 20-40 seconds in the model.
-  await writeTrace(supabase, conversationId, trace);
+  await writeTrace(supabase, conversationId, trace, "mira");
 
   return NextResponse.json({
     answer,
