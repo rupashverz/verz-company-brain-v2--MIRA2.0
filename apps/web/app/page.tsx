@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { refusalMessage } from "@/lib/brain/refusals";
 import { getAdminSession } from "@/lib/admin/guard";
 import { Chat } from "./chat";
 import { SignOut } from "./sign-out";
@@ -32,14 +33,14 @@ export default async function MiraWeb() {
     return (
       <main style={{ maxWidth: 640, margin: "80px auto", padding: "0 16px", fontFamily: "system-ui, sans-serif" }}>
         <h1 style={{ fontSize: 20 }}>MIRA-Web</h1>
+        {/* 15.0.8: one set of words, shared with the ask route and the Lark
+            webhook. `email` is passed because HERE the useful fact is which
+            identity was checked — someone signed in as the wrong account sees
+            their own address in the sentence. The follow-up paragraph that used
+            to sit below this is now part of the shared sentence, so the
+            suspended case stops being the one refusal with no next step. */}
         <p style={{ color: "#555", lineHeight: 1.7, fontSize: 14 }}>
-          {identity.reason === "unknown_person"
-            ? `${email ?? "You"} isn't on the Verz staff list, so MIRA can't answer here.`
-            : "Your access to the Brain is currently suspended."}
-        </p>
-        <p style={{ color: "#777", fontSize: 13, lineHeight: 1.7 }}>
-          Ask Rupash to add you — the same list controls MIRA in Lark, so this isn&apos;t a
-          separate request.
+          {refusalMessage(identity.reason ?? "suspended", email)}
         </p>
         <SignOut />
       </main>

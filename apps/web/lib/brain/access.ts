@@ -41,7 +41,15 @@ export interface BrainIdentity {
   /** May this caller use the Brain at all? */
   allowed: boolean;
   /** Set when `allowed` is false, so a refusal can say something useful. */
-  reason?: "unknown_person" | "suspended" | "no_channel_access";
+  /**
+   * Why, when `allowed` is false. See `refusals.ts` for the wording.
+   *
+   * `no_channel_access` was removed 2026-08-21 (15.0.8). It had sat here since
+   * 0029, produced by nothing and switched on by nothing — a reason a reader
+   * would handle because the type said it existed. §16.0.5 makes channel access
+   * real and adds it back WITH its producer, per §13.
+   */
+  reason?: "unknown_person" | "suspended";
 }
 
 /**

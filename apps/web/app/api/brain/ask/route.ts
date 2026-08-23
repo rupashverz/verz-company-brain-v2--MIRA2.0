@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { refusalMessage } from "@/lib/brain/refusals";
 import { settingOrEnv } from "@/lib/settings";
 import { supabaseService } from "@/lib/supabase";
 import { answerQuestion } from "@/lib/brain/reasoner";
@@ -99,12 +100,15 @@ export async function POST(req: NextRequest) {
   });
 
   if (!identity.allowed) {
-    // Say which of the two it is. "You don't have access" when someone is
-    // simply not in the directory yet sends them to the wrong person.
-    const message =
-      identity.reason === "unknown_person"
-        ? "I don't have you on the Verz staff list yet, so I can't answer. Ask Rupash to add you."
-        : "Your access to the Brain is currently suspended. Ask Rupash if you think that's wrong.";
+    // 15.0.8: the words live in `refusals.ts`, shared with the web page and the
+    // Lark webhook. They used to be written out here AND there, differently, so
+    // two people in the identical state were told different things — and the
+    // web page's suspended line named no next step at all.
+    //
+    // No `who`: in a chat the asker knows who they are. The web page passes the
+    // signed-in address, because there the useful fact is WHICH identity was
+    // checked.
+    const message = refusalMessage(identity.reason ?? "suspended");
     return NextResponse.json({ error: message, reason: identity.reason }, { status: 403 });
   }
 

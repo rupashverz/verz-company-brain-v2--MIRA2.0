@@ -14,7 +14,21 @@ import type { SupabaseClient } from "@supabase/supabase-js";
  */
 
 /** How long after an answer a bare "wrong" is still read as feedback on it. */
-const FEEDBACK_WINDOW_MINUTES = 30;
+export const FEEDBACK_WINDOW_MINUTES = 30;
+
+/**
+ * The earliest `created_at` still inside the feedback window, as an ISO string.
+ *
+ * A FUNCTION rather than the exported constant, because both callers do the
+ * same arithmetic on it — `Date.now() - N * 60_000` then `.toISOString()` — and
+ * exporting only the number leaves two copies of the sum to drift. The Lark
+ * webhook used to write `30 * 60_000` inline under a comment saying it matched
+ * "the same 30 minutes the rating window already uses", which is the drift
+ * already half-happened: the intent was recorded and the link was not.
+ */
+export function feedbackWindowStart(): string {
+  return new Date(Date.now() - FEEDBACK_WINDOW_MINUTES * 60_000).toISOString();
+}
 
 /**
  * Recognise a message that is ONLY feedback, and nothing else.
@@ -81,7 +95,7 @@ export async function findRateableConversation(
   channel: string
 ): Promise<{ id: string; question: string } | null> {
   if (!employeeId) return null;
-  const since = new Date(Date.now() - FEEDBACK_WINDOW_MINUTES * 60_000).toISOString();
+  const since = feedbackWindowStart();
 
   const { data } = await supabase
     .from("ai_conversations")

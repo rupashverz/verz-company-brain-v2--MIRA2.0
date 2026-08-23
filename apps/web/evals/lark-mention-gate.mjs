@@ -43,8 +43,57 @@ if (!TOKEN) {
   process.exit(1);
 }
 
-/** MIRA's own bot open_id, from /open-apis/bot/v3/info on the live tenant. */
-const MIRA_OPEN_ID = "ou_828764e88e6eccc1633458d7e3925009";
+/**
+ * MIRA's own bot open_id, resolved from the SAME endpoint the gate reads.
+ *
+ * This used to be a hardcoded string, captured from the live tenant when the
+ * gate was built. It went stale when the Lark app changed — the tenant now
+ * answers with a different id, for an app named "MIRA 2.0" — and case 3 began
+ * failing, which reads exactly like MIRA having gone silent in every group.
+ * She had not. The fixture was mentioning a bot that is not this tenant's bot,
+ * and the gate did precisely what it should.
+ *
+ * Two sources of truth for "who is MIRA" is the same failure as two copies of
+ * "what date is correct". So it asks.
+ */
+async function resolveBotOpenId() {
+  const appId = env.LARK_APP_ID;
+  const appSecret = env.LARK_APP_SECRET;
+  if (!appId || !appSecret) {
+    console.error("LARK_APP_ID and LARK_APP_SECRET are required — the bot's own open_id is read live.");
+    process.exit(1);
+  }
+
+  const tokenRes = await fetch(
+    "https://open.larksuite.com/open-apis/auth/v3/tenant_access_token/internal",
+    {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ app_id: appId, app_secret: appSecret }),
+    }
+  ).then((r) => r.json());
+  if (tokenRes.code !== 0) {
+    console.error("could not mint a tenant token: " + JSON.stringify(tokenRes));
+    process.exit(1);
+  }
+
+  // NOTE: /open-apis/bot/v3/info answers {code, msg, bot:{…}} with NO `data`
+  // wrapper — the trap that once made the gate refuse everything, including
+  // MIRA herself. Read `bot`, not `data.bot`.
+  const info = await fetch("https://open.larksuite.com/open-apis/bot/v3/info", {
+    headers: { authorization: `Bearer ${tokenRes.tenant_access_token}` },
+  }).then((r) => r.json());
+
+  const openId = info?.bot?.open_id;
+  if (!openId) {
+    console.error("bot/v3/info returned no open_id: " + JSON.stringify(info));
+    process.exit(1);
+  }
+  console.log(`  bot: ${info.bot.app_name ?? "(unnamed)"} · ${appId} · ${openId}`);
+  return openId;
+}
+
+const MIRA_OPEN_ID = await resolveBotOpenId();
 
 async function post(label, mentions) {
   const body = {

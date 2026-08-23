@@ -19,7 +19,7 @@ rewritten, because the reasoning in it is what makes it worth keeping.
 | Supabase | `ykrlztftkfzpgulyulgk` | **`jevlmkmfchxuwpuehmgy`** |
 | Vercel | verz-company-brain.vercel.app | **verz-company-brain-v2.vercel.app** |
 | GitHub | rupashverz/verz-company-brain | **rupashverz/verz-company-brain-v2** |
-| Lark app | MIRA, `cli_aaf5e328dc389ee6` | **none yet — see below** |
+| Lark app | MIRA, `cli_aaf5e328dc389ee6` | **MIRA 2.0, `cli_aa0cc727d379ded2`** |
 
 - **NOTHING IN THIS TREE MAY WRITE TO v1. Fixes travel v1 → v2 only.**
   Rupash, 2026-08-20: *"this session is for v2 only so should never go and push
@@ -64,11 +64,45 @@ rewritten, because the reasoning in it is what makes it worth keeping.
   since 2026-08-20. A stale claim here is worse than no claim: it would have a
   future session believe nothing runs unattended and reason from that.
   `grep -c '^\s*- cron:' .github/workflows/*.yml` is the check.
-- **MIRA still belongs to v1.** v2 holds v1's `LARK_APP_ID`/`LARK_APP_SECRET`,
-  so code run from here can post as the REAL MIRA. `npm run lark:doctor`
-  passes in this checkout and is validating v1's app, not a v2 one. Until a
+- **v2 HAS ITS OWN LARK APP NOW — "MIRA 2.0", `cli_aa0cc727d379ded2`.**
+  *(Corrected 2026-08-23. This bullet said "MIRA still belongs to v1 … until a
   second Lark app exists, treat every Lark write path here as pointed at
-  production.
+  production." All of that is false, and it is the dangerous kind of false: it
+  makes a future session either avoid testing Lark from v2 for a reason that no
+  longer applies, or believe a `lark:doctor` run said something about v1.)*
+
+  Verified three ways rather than from config alone: `/open-apis/bot/v3/info`
+  under this checkout's credentials answers `app_name: "MIRA 2.0"`,
+  `cli_aa0cc727d379ded2`; `npm run lark:doctor` passes end to end against it;
+  and `npm run eval:mention-gate` — which posts to the **deployed** webhook —
+  only passes when the mention carries that app's `open_id`, so Vercel is
+  authenticating as MIRA 2.0 too.
+
+  **What actually needs care is no longer "which app", it is "which chat".**
+  MIRA 2.0 is a real app in the real Verz tenant, so a message it sends reaches
+  real colleagues. The DM allowlist and `assistant_chats` are what stand
+  between a test and somebody's afternoon, not the app boundary.
+
+  **How this was found, because the shape recurs.**
+  `eval:mention-gate` hardcoded v1 MIRA's `open_id` while the gate reads
+  `/open-apis/bot/v3/info` live. When the app changed the two diverged, and the
+  one case CLAUDE.md singles out as proving the gate WORKS — rather than merely
+  refusing everything — started failing. That reads exactly like MIRA having
+  gone silent in every group. She had not: the fixture was mentioning a bot that
+  is not this tenant's bot. **A test that fails for the wrong reason is worse
+  than one that fails for the right one.** The eval now resolves the id from the
+  same endpoint the gate does.
+
+  **And one alarm that did NOT survive checking, recorded so nobody re-raises
+  it.** `lark:doctor` reports "7 users, 5 departments visible" where the
+  directory holds 126, which looks like a scope that would make
+  `sync-lark-users.mjs` deactivate 119 people — its floor,
+  `MIN_USERS_TO_TRUST_DEACTIVATION`, is 5 and would not have fired. It is not a
+  shortfall: the doctor counts INDIVIDUALLY granted `user_ids` plus
+  `department_ids`, and the sync expands those 5 departments into the same 126
+  people. Confirmed by dry-running the sync — "the app is authorised to see 126
+  user(s), fetched 126, 0 no longer in Lark". Two numbers measuring different
+  things, which is why the check was to run it rather than to reason about it.
 - **Scripts under `evals/` and `scripts/` default to v1's URL.** `BRAIN_URL`,
   `BRAIN_BASE_URL` and `BRAIN_API_BASE_URL` are set in `.env.local` to keep
   them on v2; unset them and the suites measure production while passing.

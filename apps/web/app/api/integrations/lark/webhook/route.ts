@@ -18,7 +18,9 @@ import {
   findRateableConversation,
   recordFeedback,
   feedbackAcknowledgement,
+  feedbackWindowStart,
 } from "@/lib/brain/feedback";
+import { placeRefusalMessage } from "@/lib/brain/refusals";
 import { safeCompare } from "@/lib/auth";
 
 export const dynamic = "force-dynamic";
@@ -355,8 +357,8 @@ export async function POST(req: NextRequest) {
       //   - the whole message is a feedback token (detectFeedback, unchanged)
       //   - it is a threaded reply, so root_id exists
       //   - that root is a question WE answered, in THIS chat
-      //   - by the SAME person, within the same 30 minutes the rating window
-      //     already uses
+      //   - by the SAME person, within the same window the rating lookup uses
+      //     — `feedbackWindowStart()`, shared, not a second copy of 30
       //
       // Nothing new is stored and no migration is needed: lark_events already
       // holds message_id, chat_id and sender_id per question. The lookup is
@@ -364,7 +366,10 @@ export async function POST(req: NextRequest) {
       const threadRoot = message.root_id ?? message.parent_id ?? null;
       const feedbackShaped = detectFeedback(question);
       if (feedbackShaped && threadRoot && chatId && senderId) {
-        const windowStart = new Date(Date.now() - 30 * 60_000).toISOString();
+        // 15.0.1: the SAME window the rating lookup uses, imported rather than
+        // restated. The comment above used to say "the same 30 minutes" beside
+        // a second copy of the number, which is the drift already half done.
+        const windowStart = feedbackWindowStart();
         const { data: parentEvent } = await supabase
           .from("lark_events")
           .select("event_id")
@@ -490,6 +495,11 @@ export async function POST(req: NextRequest) {
   // Reads `status = 'approved'` rather than "not blocked", so a group nobody
   // has a row for is refused. Absence means undecided, and undecided must not
   // read as yes.
+  // Set when the group branch clears its approval check, and read AFTER the
+  // event claim wins (15.0.2). It cannot simply be `chatId`: a chat id is
+  // present for unapproved groups and for DMs too.
+  let approvedGroupChatId: string | null = null;
+
   if (message.chat_type === "group" && chatId) {
     const { data: chat, error: chatError } = await supabase
       .from("assistant_chats")
@@ -526,19 +536,20 @@ export async function POST(req: NextRequest) {
       if (messageId) {
         await replyToMessage(
           messageId,
-          "I'm not set up to work in this group yet. Ask Rupash to approve it, then I'll answer here.",
+          // 15.0.8: shared, so the group refusal cannot drift away from the
+          // person refusals it sits beside.
+          placeRefusalMessage("group_not_approved"),
           inThread
         ).catch((err) => console.error("[lark/webhook] could not send group refusal", err));
       }
       return NextResponse.json({ ok: true, refused: "chat_not_approved" });
     }
 
-    // Usage, for the console: which groups actually use MIRA, and when last.
-    void supabase
-      .rpc("touch_assistant_chat", { p_assistant_key: "mira", p_chat_id: chatId })
-      .then(({ error }) => {
-        if (error) console.error("[lark/webhook] touch_assistant_chat failed", error);
-      });
+    // Approved. The usage counter used to fire HERE, above the event claim, so
+    // a Lark redelivery counted again while only one delivery was ever
+    // answered — the console's "which groups actually use MIRA" inflated by the
+    // transport. Recorded now, counted after the claim wins (15.0.2).
+    approvedGroupChatId = chatId;
   }
 
   // ---- Claim the event ---------------------------------------------------
@@ -562,6 +573,23 @@ export async function POST(req: NextRequest) {
     }
     console.error("[lark/webhook] could not claim event", claimError);
     return NextResponse.json({ ok: true, error: "claim failed" });
+  }
+
+  // ---- Usage, now that this delivery is the one being answered -----------
+  //
+  // Below the claim on purpose (15.0.2). Everything above returned early: a
+  // duplicate at the 23505 branch, an unapproved group in its own branch with
+  // its own claim. Reaching this line means exactly one delivery of this event
+  // got here, and it is about to produce an answer.
+  //
+  // Still fire-and-forget — a usage stamp is not worth delaying a reply for,
+  // and a failure is logged rather than surfaced.
+  if (approvedGroupChatId) {
+    void supabase
+      .rpc("touch_assistant_chat", { p_assistant_key: "mira", p_chat_id: approvedGroupChatId })
+      .then(({ error }) => {
+        if (error) console.error("[lark/webhook] touch_assistant_chat failed", error);
+      });
   }
 
   // ---- Is this a rating rather than a question? --------------------------
