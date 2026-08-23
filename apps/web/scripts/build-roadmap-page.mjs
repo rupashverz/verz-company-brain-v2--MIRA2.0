@@ -97,18 +97,43 @@ const sections = toc.filter((t) => t.tag === "h2").length;
 /* PROGRESS. Only lines that are actually tasks — a bullet carrying a status
    marker. Prose that mentions ✅ is not a task, and the table rows in the
    requirements list are counted separately as "waiting on you". */
+/* Hoisted above the progress counters, which now share this exact test. */
+const TASK_ID = /^\s*[-*]\s+(~~)?(\d+(?:\.[0-9A-Za-z]+)+)(~~)?[\s*—-]/;
+const TASK_MARK = /[✅▶⬜⛔⏸❌]|🔨/u;   // 🔨 is U+1F528, outside the BMP: inside a plain [] it matches a lone surrogate and renders as a replacement char
 const taskLines = md.split(/\r?\n/).filter((l) => /^\s*[-*] /.test(l));
-const mark = (m) => taskLines.filter((l) => l.includes(m)).length;
+/* ONE RULE FOR BOTH COUNTERS (2026-08-24). This was `l.includes(m)`, which
+   counted a marker anywhere on the line — so `~~16.0.1~~ ✅ … 15.0.4 ⏸ traced
+   and it does not reproduce …` was counted once as done and once as gated,
+   and the page reported 18 gated against the 16 that exist. The comment above
+   already said prose mentioning a marker is not a task; it was not enforced.
+   Now: the FIRST marker, on a line that also carries a task id — the same
+   test the index below uses, so the bar and the list cannot disagree. */
+const ownMark = (l) => (TASK_ID.test(l) ? (l.match(TASK_MARK) || [])[0] ?? null : null);
+const mark = (m) => taskLines.filter((l) => ownMark(l) === m).length;
 const done = mark("✅");
 const open = mark("⬜");
 const gated = mark("⏸");
 const retired = mark("❌");
+const blocked = mark("⛔");
 const going = mark("🔨");   /* PART DONE: started, not finished. Not "being built now". */
 const doing = mark("▶");    /* DOING NOW: actively in hand. At most one, enforced by roadmap:consistent. */
 /* Retired is excluded so that cancelling a task cannot raise the percentage,
    and gated is excluded so a system complete for every fired trigger does not
-   read as unfinished. */
-const tracked = done + open + going + doing;
+   read as unfinished.
+
+   BLOCKED IS INCLUDED, corrected 2026-08-24. It was in neither the numerator
+   nor the denominator, and was not named in the note under the bar either, so
+   six real tasks — the Laravel cron waiting on the droplet IP, two Dify steps,
+   the VPS, a knowledge screen, and one waiting on Rupash — were invisible to
+   the accounting while appearing in the full list below it. Rupash found it by
+   reading the bar against the list: 700 against 725, with nothing on the page
+   to explain the difference.
+
+   The reason it belongs in the denominator is the same sentence that excludes
+   retired: BLOCKING a task must not be able to raise the percentage either. A
+   blocked task is work that still has to happen; a gated one waits on a trigger
+   that may never fire, and a retired one is not happening at all. */
+const tracked = done + open + going + doing + blocked;
 const pct = tracked ? Math.round((done / tracked) * 100) : 0;
 
 /* THE FULL TASK LIST. Rupash: "I am still not clear on the specific items you
@@ -129,8 +154,6 @@ const STATUS = {
 };
 /* Letters too: `16.A.1`, `16.B.9`, `16.E.2`. A digits-only pattern made all 56
    Phase A–G tasks invisible while the index still printed a confident total. */
-const TASK_ID = /^\s*[-*]\s+(~~)?(\d+(?:\.[0-9A-Za-z]+)+)(~~)?[\s*—-]/;
-const TASK_MARK = /[✅▶⬜⛔⏸❌]|🔨/u;   // 🔨 is U+1F528, outside the BMP: inside a plain [] it matches a lone surrogate and renders as a replacement char
 const taskIndex = [];
 {
   let sec = "";
@@ -206,6 +229,9 @@ ${tocHtml}
         </div>
         <div class="bar"><i style="width:${pct}%"></i></div>
         <p class="progress-note">
+          <b>${blocked}</b> blocked (real work, waiting on something outside this repo)
+          ARE divided by, for the same reason retired is not: blocking a task must not
+          be able to raise this number either.
           <b>${gated}</b> gated (designed, waiting on a named trigger) and
           <b>${retired}</b> retired are counted but not divided by &mdash; cancelling work
           must not be able to raise this number, and work that is complete for every
