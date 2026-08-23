@@ -5,7 +5,11 @@ import { settingOrEnv } from "@/lib/settings";
 import { supabaseService } from "@/lib/supabase";
 import { answerQuestion } from "@/lib/brain/reasoner";
 import { isIdentityQuestion } from "@/lib/brain/introduction";
-import { getAssistantConfig, getPromptVersion } from "@/lib/brain/assistant-config";
+import {
+  getAssistantConfig,
+  getPromptVersion,
+  BUILT_IN_ASSISTANT_KEY,
+} from "@/lib/brain/assistant-config";
 import { getEscalationRoutes, escalationPromptBlock } from "@/lib/brain/escalation";
 import { computeCost } from "@/lib/brain/cost";
 import { checkLimits } from "@/lib/brain/limits";
@@ -70,6 +74,20 @@ interface AskRequestBody {
    * to mark their own questions as tests.
    */
   source?: "eval";
+  /**
+   * Which AGENT answers — 15.3.2. Absent means the built-in one, which is what
+   * every caller does today, so nothing changes for any of them.
+   *
+   * NOT privileged, unlike `promptVersionId` and `source`, and that is a
+   * decision rather than an oversight: naming an agent is what makes a
+   * multi-agent system usable from a channel, and the thing that must be gated
+   * is whether this ASKER may use that AGENT — `role_assistants`, which is
+   * 15.3.3. Gating it on service-caller here would be security theatre that
+   * blocks the feature; gating it on nothing forever would be the real hole.
+   * Until 15.3.3 lands, an unknown key is refused and there is exactly one
+   * known key, so the surface is a single value.
+   */
+  assistantKey?: string;
 }
 
 export async function POST(req: NextRequest) {
@@ -131,7 +149,24 @@ export async function POST(req: NextRequest) {
     );
   }
 
-  const channelResolution = await resolveChannel(supabase, "mira", kind);
+  // 15.3.2. Which agent, resolved once and threaded from here.
+  //
+  // STRICT ON A PRESENT VALUE, DEFAULTING ON AN ABSENT ONE. That split is the
+  // lesson from 16.0.5.1: strict validation of a caller-supplied value needs
+  // the callers enumerated first, and replacing a ternary with a hard check
+  // without doing that took the web console down for two hours. Grepped before
+  // writing this — NOTHING sends assistantKey to /api/brain/ask today — so an
+  // absent value cannot break a caller, and a present one can only come from a
+  // caller written after this line existed.
+  //
+  // Trimmed, for the same reason BRAIN_ACCESS_MODE is: "mira " with a trailing
+  // carriage return is the same agent, and PowerShell adds one when piping.
+  const assistantKey = (body.assistantKey ?? BUILT_IN_ASSISTANT_KEY).trim();
+  if (!assistantKey) {
+    return NextResponse.json({ error: "assistantKey cannot be blank." }, { status: 400 });
+  }
+
+  const channelResolution = await resolveChannel(supabase, assistantKey, kind);
   if (!channelResolution.ok) {
     // Distinct reasons, as 15.2.1 asks. "Access denied" for an unregistered
     // door sends somebody hunting a permission that was never the problem.
@@ -218,7 +253,7 @@ export async function POST(req: NextRequest) {
   // still be told what has happened rather than getting a cheerful
   // introduction.
   const limits = await checkLimits(supabase, {
-    assistantKey: "mira",
+    assistantKey,
     employeeId: employee?.id ?? null,
     isServiceCaller: identity.isServiceCaller,
     isSuperAdmin: Boolean(employee?.is_super_admin),
@@ -313,13 +348,13 @@ export async function POST(req: NextRequest) {
       });
       return NextResponse.json({ error: "promptVersionId is not available to this caller" }, { status: 403 });
     }
-    const version = await getPromptVersion(supabase, "mira", body.promptVersionId);
+    const version = await getPromptVersion(supabase, assistantKey, body.promptVersionId);
     if (!version) {
       // A hard failure, not a fall-through to the live prompt: an eval that
       // quietly tests the wrong prompt reports a green run for a change it
       // never exercised — a gate that says "safe" without looking.
       return NextResponse.json(
-        { error: `No prompt version ${body.promptVersionId} for mira` },
+        { error: `No prompt version ${body.promptVersionId} for ${assistantKey}` },
         { status: 404 }
       );
     }
@@ -361,7 +396,7 @@ export async function POST(req: NextRequest) {
   if (isIdentityQuestion(body.question)) {
     // Read from the assistant record so an edit in the console takes effect,
     // falling back to the built-in constant when nobody has overridden it.
-    answer = (await getAssistantConfig(supabase, "mira")).introduction;
+    answer = (await getAssistantConfig(supabase, assistantKey)).introduction;
     modelUsed = "static:introduction";
   } else if (reasoner === "dify") {
     const difyBaseUrl = process.env.DIFY_API_BASE_URL;
@@ -415,8 +450,8 @@ export async function POST(req: NextRequest) {
       // an answer that omits that ground rather than a mid-sentence refusal.
       const tools = identity.isServiceCaller
         ? undefined
-        : await allowedToolNames(supabase, "mira", identity);
-      let { systemPrompt } = await getAssistantConfig(supabase, "mira");
+        : await allowedToolNames(supabase, assistantKey, identity);
+      let { systemPrompt } = await getAssistantConfig(supabase, assistantKey);
 
       // Pin a candidate prompt. Validated ABOVE this branch (16.0.2.8); by the
       // time we are here it has already resolved, so this is the application.
@@ -432,7 +467,7 @@ export async function POST(req: NextRequest) {
       // stored in the prompt itself so an edit in the console cannot delete it,
       // and so a person changing roles is a database change rather than a
       // deploy. It sits at the end of the stable prefix, so it caches.
-      const routes = await getEscalationRoutes(supabase, "mira");
+      const routes = await getEscalationRoutes(supabase, assistantKey);
       systemPrompt += escalationPromptBlock(routes);
 
       // FORMATTING, from THIS channel's config (15.2.3).
@@ -458,7 +493,7 @@ export async function POST(req: NextRequest) {
       const { data: routingCfg } = await supabase
         .from("assistants")
         .select("model_routing")
-        .eq("key", "mira")
+        .eq("key", assistantKey)
         .maybeSingle();
       const routed = await routeQuestion(body.question, Boolean(routingCfg?.model_routing));
       if (routed.fallbackReason) {

@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { ASSISTANT_NAME } from "@/lib/assistant-name";
+import { BUILT_IN_ASSISTANT_KEY } from "@/lib/brain/assistant-config";
 import { settingOrEnv, refreshSettings } from "@/lib/settings";
 import { waitUntil } from "@vercel/functions";
 import { supabaseService } from "@/lib/supabase";
@@ -445,7 +446,16 @@ export async function POST(req: NextRequest) {
   //
   // The rule adopted with this change: a key enters config ONLY in the change
   // that adds its reader. §13, applied to configuration.
-  const larkChannel = await resolveChannel(supabase, "mira", "lark");
+  // 15.3.2 / 16.0.5.4. This webhook IS a door, so the agent comes from the door
+  // rather than from a constant repeated seven times below.
+  //
+  // The literal that remains is the one 16.0.5.4.6 deliberately left standing:
+  // finding the door still requires naming the agent, which is the inverted
+  // direction. It needs a routing decision — WHICH agent a Lark message should
+  // reach — and inventing one here would be building the answer into the
+  // plumbing. One literal, in one place, is the honest interim.
+  const larkChannel = await resolveChannel(supabase, BUILT_IN_ASSISTANT_KEY, "lark");
+  const larkAgentKey = larkChannel.ok ? larkChannel.channel.agentKey : BUILT_IN_ASSISTANT_KEY;
   const chConfig = larkChannelConfig(larkChannel.ok ? larkChannel.channel.config : {});
 
   // Threads are a group construct. In a one-to-one chat the whole conversation
@@ -544,7 +554,7 @@ export async function POST(req: NextRequest) {
     const { data: chat, error: chatError } = await supabase
       .from("assistant_chats")
       .select("status")
-      .eq("assistant_key", "mira")
+      .eq("assistant_key", larkAgentKey)
       .eq("chat_id", chatId)
       .maybeSingle();
 
@@ -626,7 +636,7 @@ export async function POST(req: NextRequest) {
   // and a failure is logged rather than surfaced.
   if (approvedGroupChatId) {
     void supabase
-      .rpc("touch_assistant_chat", { p_assistant_key: "mira", p_chat_id: approvedGroupChatId })
+      .rpc("touch_assistant_chat", { p_assistant_key: larkAgentKey, p_chat_id: approvedGroupChatId })
       .then(({ error }) => {
         if (error) console.error("[lark/webhook] touch_assistant_chat failed", error);
       });
@@ -809,11 +819,24 @@ export async function POST(req: NextRequest) {
 async function handleBotAddedToChat(chatId: string, operatorOpenId: string | null): Promise<void> {
   const supabase = supabaseService();
 
+  // 15.3.2. This handler resolves the door ITSELF rather than taking the agent
+  // as a parameter, because it runs on a different path: the bot-added event is
+  // handled early, before the message path resolves the channel, so there is
+  // nothing in scope to pass. One extra round trip is the right trade here —
+  // 16.B.16 measured a production round trip at 301ms and this fires when
+  // somebody adds the bot to a chat, not on every question.
+  //
+  // Falls back to the built-in key rather than refusing: this function EXISTS to
+  // eject the bot from an unauthorised chat, and failing closed on a read blip
+  // would mean staying in a chat it was never allowed to join.
+  const door = await resolveChannel(supabase, BUILT_IN_ASSISTANT_KEY, "lark");
+  const larkAgentKey = door.ok ? door.channel.agentKey : BUILT_IN_ASSISTANT_KEY;
+
   try {
     const { data: existing } = await supabase
       .from("assistant_chats")
       .select("status")
-      .eq("assistant_key", "mira")
+      .eq("assistant_key", larkAgentKey)
       .eq("chat_id", chatId)
       .maybeSingle();
 
@@ -823,7 +846,7 @@ async function handleBotAddedToChat(chatId: string, operatorOpenId: string | nul
       await supabase
         .from("assistant_chats")
         .update({ name, added_by_open_id: operatorOpenId })
-        .eq("assistant_key", "mira")
+        .eq("assistant_key", larkAgentKey)
         .eq("chat_id", chatId);
       await sendMessage(
         chatId,
@@ -840,7 +863,7 @@ async function handleBotAddedToChat(chatId: string, operatorOpenId: string | nul
 
     await supabase.from("assistant_chats").upsert(
       {
-        assistant_key: "mira",
+        assistant_key: larkAgentKey,
         chat_id: chatId,
         name,
         status: authorised ? "approved" : "blocked",
@@ -881,7 +904,7 @@ async function handleBotAddedToChat(chatId: string, operatorOpenId: string | nul
       await supabase
         .from("assistant_chats")
         .update({ note: "Refused, but could not leave the chat — still blocked, so no question here is answered. Remove MIRA manually." })
-        .eq("assistant_key", "mira")
+        .eq("assistant_key", larkAgentKey)
         .eq("chat_id", chatId);
     }
   } catch (err) {
