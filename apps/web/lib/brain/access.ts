@@ -62,7 +62,7 @@ export interface BrainIdentity {
    * something else was done is how a reader ends up looking for a member that
    * is not here.
    */
-  reason?: "unknown_person" | "suspended";
+  reason?: "unknown_person" | "suspended" | "agent_not_permitted";
 }
 
 /**
@@ -108,6 +108,14 @@ export async function resolveIdentity(
     email?: string | null;
     /** e.g. "mira-lark" — scopes channel-specific adjustments. */
     channelKey?: string | null;
+    /**
+     * Which AGENT is being asked for — 15.3.3.
+     *
+     * Omitted means "do not check", which is what every caller did before this
+     * existed and is what keeps the eval suites and machine callers behaving
+     * exactly as they did. The ask route passes it; nothing else does yet.
+     */
+    assistantKey?: string | null;
     isServiceCaller?: boolean;
   }
 ): Promise<BrainIdentity> {
@@ -189,10 +197,34 @@ export async function resolveIdentity(
     };
   }
 
-  const { data: rows, error } = await supabase.rpc("employee_capabilities", {
-    p_employee_id: employee.id,
-    p_channel_key: opts.channelKey ?? null,
-  });
+  // 15.3.3. Two questions, ONE round trip's worth of latency.
+  //
+  // `role_assistants` has held 8 rows since 0029 and gated nothing: every
+  // reader was an admin screen, so the table said which roles reach which
+  // agents, the console let somebody toggle it, and the request path never
+  // looked. Same object as `client.money` gating nothing and the three unread
+  // `channels.config` keys.
+  //
+  // Run CONCURRENTLY rather than folded into `employee_capabilities`, and both
+  // halves of that are deliberate. Concurrent, because 16.B.16 measured a
+  // production round trip at 301ms and the pre-model path already makes four —
+  // a fifth in series is 301ms on every question, a fifth in parallel is
+  // roughly free. Not folded, because "your role does not reach this agent"
+  // arriving as "you have no capabilities" would be reported as `suspended`,
+  // and somebody would spend an afternoon looking for a suspension nobody set.
+  const [capsResult, reachResult] = await Promise.all([
+    supabase.rpc("employee_capabilities", {
+      p_employee_id: employee.id,
+      p_channel_key: opts.channelKey ?? null,
+    }),
+    opts.assistantKey
+      ? supabase.rpc("employee_reaches_assistant", {
+          p_employee_id: employee.id,
+          p_assistant_key: opts.assistantKey,
+        })
+      : Promise.resolve({ data: true, error: null }),
+  ]);
+  const { data: rows, error } = capsResult;
 
   if (error) {
     // Fail CLOSED on a resolver error. An access check that silently returns
@@ -211,6 +243,33 @@ export async function resolveIdentity(
   const capabilities = new Set<Capability>(
     ((rows ?? []) as { capability_key: Capability }[]).map((r) => r.capability_key)
   );
+
+  // 15.3.3. Checked AFTER the capability error branch above and BEFORE the
+  // empty-capabilities branch below, and that ordering is load-bearing.
+  //
+  // A suspended person's role reaches no agent, so without this ordering they
+  // would be told "your role does not reach this agent" — technically true and
+  // useless. Suspension is the more actionable answer and keeps priority.
+  // Measured before switching this on: the ONLY role with no grant is
+  // `suspended`, whose five holders the whitelist already refuses, so this
+  // refuses nobody new today.
+  //
+  // Fails CLOSED on a resolver error, for the reason given above: a refusal is
+  // visible and gets fixed; a silent grant is not.
+  if (opts.assistantKey && capabilities.size > 0) {
+    if (reachResult.error) {
+      console.error("[access] employee_reaches_assistant failed", reachResult.error);
+    }
+    if (reachResult.error || reachResult.data !== true) {
+      return {
+        employee,
+        capabilities,
+        isServiceCaller: false,
+        allowed: false,
+        reason: "agent_not_permitted",
+      };
+    }
+  }
 
   return {
     employee,

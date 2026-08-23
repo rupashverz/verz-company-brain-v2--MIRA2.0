@@ -54,7 +54,16 @@ import type { SupabaseClient } from "@supabase/supabase-js";
  * commit as the code that produces it**, which is §13's rule and the whole
  * reason this one is gone rather than left "for later".
  */
-export type RefusalReason = "unknown_person" | "suspended";
+export type RefusalReason =
+  | "unknown_person"
+  | "suspended"
+  /**
+   * 15.3.3. They work here, they are not suspended, and their ROLE does not
+   * route to the agent they asked for. A third state, not a variant of the
+   * other two — the fix is one setting on a role, and neither of the other
+   * sentences would send anybody there.
+   */
+  | "agent_not_permitted";
 
 /** Refusals that are about WHERE, not WHO. Separate because they are. */
 export type PlaceRefusal = "group_not_approved" | "dm_not_allowed";
@@ -91,6 +100,18 @@ export function refusalMessage(
       return (
         `${subject} not on the Verz staff list, so ${agent} can't answer. ` +
         `Ask Rupash to add you — the same list controls ${agent} in Lark, so this is not a separate request.`
+      );
+
+    case "agent_not_permitted":
+      // Deliberately a THIRD sentence, not a variant of the other two.
+      // "Not on the staff list" sends somebody to be added; "suspended" sends
+      // them to ask why; this one is neither — they work here, they are not
+      // suspended, and their ROLE does not route to this agent. That is an
+      // administrator changing one row, and naming the agent is what makes the
+      // request specific enough to act on.
+      return (
+        `${subject} not set up to use ${agent}. Your role does not reach this assistant — ` +
+        `ask Rupash to grant it, which is one setting on the role.`
       );
 
     case "suspended":

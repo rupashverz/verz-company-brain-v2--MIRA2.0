@@ -202,6 +202,9 @@ export async function POST(req: NextRequest) {
     larkOpenId: body.employeeExternalId ?? null,
     email: body.employeeEmail ?? null,
     channelKey,
+    // 15.3.3: which agent this person is asking for, so role_assistants can
+    // refuse a route their role does not have.
+    assistantKey,
     isServiceCaller: fromOurInfrastructure,
   });
 
