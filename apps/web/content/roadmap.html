@@ -451,10 +451,10 @@ tr.d3 .tl-tx, tr.d4 .tl-tx { color: var(--muted, #6B6663); }
       </p>
       <div class="progress">
         <div class="progress-head">
-          <span class="progress-pct">59%</span>
-          <span class="progress-say"><b>445</b> done of <b>751</b> tracked tasks &middot; <b>300</b> to go (21 part done)</span>
+          <span class="progress-pct">60%</span>
+          <span class="progress-say"><b>455</b> done of <b>757</b> tracked tasks &middot; <b>296</b> to go (21 part done)</span>
         </div>
-        <div class="bar"><i style="width:59%"></i></div>
+        <div class="bar"><i style="width:60%"></i></div>
         <p class="progress-note">
           <b>6</b> blocked (real work, waiting on something outside this repo)
           ARE divided by, for the same reason retired is not: blocking a task must not
@@ -480,7 +480,7 @@ tr.d3 .tl-tx, tr.d4 .tl-tx { color: var(--muted, #6B6663); }
       <p class="doingnow idle"><b>Nothing in hand right now.</b> Next up: <code>16.0.8.4</code> Now unblocked — it was a business finding, so §2's paid-vs-free section is where it goes. And the segmentation gives it something…</p>
 
       <details class="tasklist" open>
-        <summary>Every task, 772 of them</summary>
+        <summary>Every task, 778 of them</summary>
         <p class="tl-note">
           Generated from the same lines the bar counts, so the two cannot disagree.
           <b>Part done</b> means started and unfinished — it does <em>not</em> mean somebody is
@@ -3625,7 +3625,7 @@ tr.d3 .tl-tx, tr.d4 .tl-tx { color: var(--muted, #6B6663); }
                 </tbody>
               </table>
             </details><details class="tl-sec">
-              <summary>Phase A — speed (the risk that matters) <span class="tl-count">15/37</span></summary>
+              <summary>Phase A — speed (the risk that matters) <span class="tl-count">25/43</span></summary>
               <table class="tl">
                 <tbody>
                 <tr class="d3">
@@ -3654,8 +3654,24 @@ tr.d3 .tl-tx, tr.d4 .tl-tx { color: var(--muted, #6B6663); }
                   <td class="tl-tx">The write surface was checked before committing code nobody watched being written. The seeder touches only corpus_questions and…</td>
                 </tr><tr class="d3">
                   <td class="tl-id"><code>16.A.2</code></td>
-                  <td class="tl-st"><span class="st-open">Not started</span></td>
-                  <td class="tl-tx">Sampled replayable traces. tool_calls stores resultSummary, never payloads — correct for volume, but it means no past question…</td>
+                  <td class="tl-st"><span class="st-done">Done</span></td>
+                  <td class="tl-tx">DONE 2026-08-24 — and BOTH of the item's premises moved under measurement. 0114 adds tool_calls.result_payload. It exists because…</td>
+                </tr><tr class="d4">
+                  <td class="tl-id"><code>16.A.2.1</code></td>
+                  <td class="tl-st"><span class="st-done">Done</span></td>
+                  <td class="tl-tx">The volume argument does not survive measurement.* 0049 says storing payloads “would make this table larger than every business…</td>
+                </tr><tr class="d4">
+                  <td class="tl-id"><code>16.A.2.2</code></td>
+                  <td class="tl-st"><span class="st-done">Done</span></td>
+                  <td class="tl-tx">THE REAL CONSTRAINT IS DISCLOSURE, NOT SIZE. A raw client_360 payload for a priced client carries all four MONEY_FIELDS with…</td>
+                </tr><tr class="d4">
+                  <td class="tl-id"><code>16.A.2.3</code></td>
+                  <td class="tl-st"><span class="st-done">Done</span></td>
+                  <td class="tl-tx">Sampling is per CONVERSATION, not per call, and the item's “~5%” hides that. Five percent of CALLS gives a fraction of the calls…</td>
+                </tr><tr class="d4">
+                  <td class="tl-id"><code>16.A.2.4</code></td>
+                  <td class="tl-st"><span class="st-done">Done</span></td>
+                  <td class="tl-tx">“And on every rated conversation” captures nothing today — 0 of 751 have a rating. Correct and currently inert, and it cannot…</td>
                 </tr><tr class="d3">
                   <td class="tl-id"><code>16.A.3</code></td>
                   <td class="tl-st"><span class="st-open">Not started</span></td>
@@ -3746,16 +3762,24 @@ tr.d3 .tl-tx, tr.d4 .tl-tx { color: var(--muted, #6B6663); }
                   <td class="tl-tx">website_360 is the one money-bearing shape with no covered total. Split out of 16.A.9.7 rather than left holding that item open.…</td>
                 </tr><tr class="d3">
                   <td class="tl-id"><code>16.A.10</code></td>
-                  <td class="tl-st"><span class="st-open">Not started</span></td>
-                  <td class="tl-tx">PREMISE CORRECTED 2026-08-24 BEFORE ANYTHING WAS BUILT — Verz DOES record renewal outcomes, and the item said it does not.* The…</td>
+                  <td class="tl-st"><span class="st-done">Done</span></td>
+                  <td class="tl-tx">DONE 2026-08-24 — the queue is a CYCLE, not a line, because renew_note has no cycle. 0112 keys renewal_queue on (service_line_id,…</td>
+                </tr><tr class="d4">
+                  <td class="tl-id"><code>16.A.10.1</code></td>
+                  <td class="tl-st"><span class="st-done">Done</span></td>
+                  <td class="tl-tx">Eighteen words → eight outcomes and four statuses, following the vocabulary rather than inventing one.…</td>
                 </tr><tr class="d4">
                   <td class="tl-id"><code>16.A.10.2</code></td>
-                  <td class="tl-st"><span class="st-open">Not started</span></td>
-                  <td class="tl-tx">What the item still gets right, and it is the valuable half. A state a person types into a free-text column cannot be counted on,…</td>
+                  <td class="tl-st"><span class="st-done">Done</span></td>
+                  <td class="tl-tx">outcome_at is nullable and 0 of 94 seeded outcomes carry one, which is the honest answer. service_lines.last_purchased_at is…</td>
                 </tr><tr class="d4">
                   <td class="tl-id"><code>16.A.10.3</code></td>
-                  <td class="tl-st"><span class="st-open">Not started</span></td>
-                  <td class="tl-tx">The constraint that shapes the design: service_lines is synced from Lark and must not be written to. Rules S6 and S7 — a one-off…</td>
+                  <td class="tl-st"><span class="st-done">Done</span></td>
+                  <td class="tl-tx">The tombstone is source_removed_at, NOT a status (S6/S7). An open row whose line leaves the Base keeps its status and gets no…</td>
+                </tr><tr class="d4">
+                  <td class="tl-id"><code>16.A.10.4</code></td>
+                  <td class="tl-st"><span class="st-done">Done</span></td>
+                  <td class="tl-tx">Live: 615 cycles — 504 open, 16 awaiting client, 1 blocked, 94 closed with real outcomes (declined 36, lapsed 32, left 16,…</td>
                 </tr><tr class="d3">
                   <td class="tl-id"><code>16.A.8</code></td>
                   <td class="tl-st"><span class="st-open">Not started</span></td>
@@ -4150,7 +4174,7 @@ tr.d3 .tl-tx, tr.d4 .tl-tx { color: var(--muted, #6B6663); }
         <table>
           <thead><tr><th>Section</th><th>Done</th><th>Open</th><th></th></tr></thead>
           <tbody>
-          <tr><td>1. Access & identity</td><td class="n">36</td><td class="n">4</td><td class="pcell"><span class="minibar"><i style="width:90%"></i></span> 90%</td></tr><tr><td>2. Admin Console</td><td class="n">61</td><td class="n">40</td><td class="pcell"><span class="minibar"><i style="width:60%"></i></span> 60%</td></tr><tr><td>2.9 Model benchmarking</td><td class="n">4</td><td class="n">1</td><td class="pcell"><span class="minibar"><i style="width:80%"></i></span> 80%</td></tr><tr><td>2.10 Admin console v2 — 🔨 *raised by Rupash 2026-08-17*</td><td class="n">20</td><td class="n">14</td><td class="pcell"><span class="minibar"><i style="width:59%"></i></span> 59%</td></tr><tr><td>2.11 Enterprise-grade sweep</td><td class="n">11</td><td class="n">10</td><td class="pcell"><span class="minibar"><i style="width:52%"></i></span> 52%</td></tr><tr><td>3. Infrastructure</td><td class="n">8</td><td class="n">16</td><td class="pcell"><span class="minibar"><i style="width:33%"></i></span> 33%</td></tr><tr><td>4. Data quality</td><td class="n">6</td><td class="n">3</td><td class="pcell"><span class="minibar"><i style="width:67%"></i></span> 67%</td></tr><tr><td>5. Knowledge — *Plan Phase 3, "ongoing"*</td><td class="n">2</td><td class="n">5</td><td class="pcell"><span class="minibar"><i style="width:29%"></i></span> 29%</td></tr><tr><td>6. MIRA's capability ladder — *Plan Phases 2, 6, 7, 8, 9, 10*</td><td class="n">26</td><td class="n">60</td><td class="pcell"><span class="minibar"><i style="width:30%"></i></span> 30%</td></tr><tr><td>7. Freshdesk AI assistant</td><td class="n">1</td><td class="n">6</td><td class="pcell"><span class="minibar"><i style="width:14%"></i></span> 14%</td></tr><tr><td>8. Commercial / Xero</td><td class="n">0</td><td class="n">6</td><td class="pcell"><span class="minibar"><i style="width:0%"></i></span> 0%</td></tr><tr><td>9. The other Brains</td><td class="n">4</td><td class="n">17</td><td class="pcell"><span class="minibar"><i style="width:19%"></i></span> 19%</td></tr><tr><td>10. Cost staging — *Plan §9*</td><td class="n">1</td><td class="n">6</td><td class="pcell"><span class="minibar"><i style="width:14%"></i></span> 14%</td></tr><tr><td>11. Adoption — *plan §10's third role*</td><td class="n">1</td><td class="n">4</td><td class="pcell"><span class="minibar"><i style="width:20%"></i></span> 20%</td></tr><tr><td>12. The role only Verz can fill — *Plan §10*</td><td class="n">0</td><td class="n">5</td><td class="pcell"><span class="minibar"><i style="width:0%"></i></span> 0%</td></tr><tr><td>13. Money redaction leaked through the byType buckets</td><td class="n">6</td><td class="n">2</td><td class="pcell"><span class="minibar"><i style="width:75%"></i></span> 75%</td></tr><tr><td>15. Platform architecture — Agent / Channel / Reasoner / Model separation</td><td class="n">71</td><td class="n">2</td><td class="pcell"><span class="minibar"><i style="width:97%"></i></span> 97%</td></tr><tr><td>16. The Company Brain platform — speed, learning, and the seams</td><td class="n">187</td><td class="n">99</td><td class="pcell"><span class="minibar"><i style="width:65%"></i></span> 65%</td></tr>
+          <tr><td>1. Access & identity</td><td class="n">36</td><td class="n">4</td><td class="pcell"><span class="minibar"><i style="width:90%"></i></span> 90%</td></tr><tr><td>2. Admin Console</td><td class="n">61</td><td class="n">40</td><td class="pcell"><span class="minibar"><i style="width:60%"></i></span> 60%</td></tr><tr><td>2.9 Model benchmarking</td><td class="n">4</td><td class="n">1</td><td class="pcell"><span class="minibar"><i style="width:80%"></i></span> 80%</td></tr><tr><td>2.10 Admin console v2 — 🔨 *raised by Rupash 2026-08-17*</td><td class="n">20</td><td class="n">14</td><td class="pcell"><span class="minibar"><i style="width:59%"></i></span> 59%</td></tr><tr><td>2.11 Enterprise-grade sweep</td><td class="n">11</td><td class="n">10</td><td class="pcell"><span class="minibar"><i style="width:52%"></i></span> 52%</td></tr><tr><td>3. Infrastructure</td><td class="n">8</td><td class="n">16</td><td class="pcell"><span class="minibar"><i style="width:33%"></i></span> 33%</td></tr><tr><td>4. Data quality</td><td class="n">6</td><td class="n">3</td><td class="pcell"><span class="minibar"><i style="width:67%"></i></span> 67%</td></tr><tr><td>5. Knowledge — *Plan Phase 3, "ongoing"*</td><td class="n">2</td><td class="n">5</td><td class="pcell"><span class="minibar"><i style="width:29%"></i></span> 29%</td></tr><tr><td>6. MIRA's capability ladder — *Plan Phases 2, 6, 7, 8, 9, 10*</td><td class="n">26</td><td class="n">60</td><td class="pcell"><span class="minibar"><i style="width:30%"></i></span> 30%</td></tr><tr><td>7. Freshdesk AI assistant</td><td class="n">1</td><td class="n">6</td><td class="pcell"><span class="minibar"><i style="width:14%"></i></span> 14%</td></tr><tr><td>8. Commercial / Xero</td><td class="n">0</td><td class="n">6</td><td class="pcell"><span class="minibar"><i style="width:0%"></i></span> 0%</td></tr><tr><td>9. The other Brains</td><td class="n">4</td><td class="n">17</td><td class="pcell"><span class="minibar"><i style="width:19%"></i></span> 19%</td></tr><tr><td>10. Cost staging — *Plan §9*</td><td class="n">1</td><td class="n">6</td><td class="pcell"><span class="minibar"><i style="width:14%"></i></span> 14%</td></tr><tr><td>11. Adoption — *plan §10's third role*</td><td class="n">1</td><td class="n">4</td><td class="pcell"><span class="minibar"><i style="width:20%"></i></span> 20%</td></tr><tr><td>12. The role only Verz can fill — *Plan §10*</td><td class="n">0</td><td class="n">5</td><td class="pcell"><span class="minibar"><i style="width:0%"></i></span> 0%</td></tr><tr><td>13. Money redaction leaked through the byType buckets</td><td class="n">6</td><td class="n">2</td><td class="pcell"><span class="minibar"><i style="width:75%"></i></span> 75%</td></tr><tr><td>15. Platform architecture — Agent / Channel / Reasoner / Model separation</td><td class="n">71</td><td class="n">2</td><td class="pcell"><span class="minibar"><i style="width:97%"></i></span> 97%</td></tr><tr><td>16. The Company Brain platform — speed, learning, and the seams</td><td class="n">197</td><td class="n">95</td><td class="pcell"><span class="minibar"><i style="width:67%"></i></span> 67%</td></tr>
           </tbody>
         </table>
       </details>
@@ -9099,7 +9123,13 @@ alongside Phase A; most touch nothing Phase A touches.</p>
 <li><del>16.A.1.4</del> ✅ <strong>The write surface was checked before committing code nobody watched being written.</strong> The seeder touches only <code>corpus_questions</code> and <code>corpus_expectations</code>, never a business table, and the v2 refusal is centralised in <code>v2Client()</code> — <strong>one implementation that every writer imports, carrying the <code>no-store</code> fetch too</strong>, rather than the string copied into three files. I first recorded it as MISSING that assertion; a grep for the literal missed the helper</li>
 </ul>
 </li>
-<li><p>16.A.2 ⬜ Sampled replayable traces. <code>tool_calls</code> stores <code>resultSummary</code>, never payloads — correct for volume, but it means no past question can be re-run against a candidate. Capture full payloads on ~5% and on every rated conversation</p>
+<li><p><del>16.A.2</del> ✅ <strong>DONE 2026-08-24 — and BOTH of the item&#39;s premises moved under measurement.</strong> 0114 adds <code>tool_calls.result_payload</code>. It exists because 16.A.1&#39;s corpus can now certify a component swap but cannot replay one against the data the first run saw — so a corpus run measures the model AND whatever the database held that morning, and <strong>a renewal processed overnight reads as a regression</strong></p>
+<ul>
+<li><del>16.A.2.1</del> ✅ <strong>The volume argument does not survive measurement.</strong> 0049 says storing payloads <em>“would make this table larger than every business table combined”</em>. Actual traffic: <strong>683 tool calls over 7 days = 98/day</strong>, one <code>client_360</code> payload <strong>5,634 bytes</strong> (9,783 priced) — so <strong>100% capture is ~0.19 GB/year</strong> and 5% is ~10 MB. Recorded because the claim is still in the code and a future reader would inherit a constraint the numbers do not support</li>
+<li><del>16.A.2.2</del> ✅ <strong>THE REAL CONSTRAINT IS DISCLOSURE, NOT SIZE.</strong> A raw <code>client_360</code> payload for a priced client carries <strong>all four <code>MONEY_FIELDS</code> with numeric values</strong> — verified, not assumed. Raw storage would put commercial data in a table with <strong>no redaction of its own</strong>, which is the 2026-08-18 <code>hosting</code> leak with a longer memory. So what is stored is the payload <strong>AS THE MODEL RECEIVED IT</strong>, already redacted for that asker — not a compromise between replay and safety, but what replay actually wants: the first model never saw the unredacted rows either</li>
+<li><del>16.A.2.3</del> ✅ <strong>Sampling is per CONVERSATION, not per call, and the item&#39;s “~5%” hides that.</strong> Five percent of CALLS gives a fraction of the calls in many conversations and <strong>a complete chain for none</strong> — and round 3 depends on what round 2 returned, so half a trace is not half a replay, it is none. Deterministic on the conversation id rather than <code>Math.random()</code> so every call in one chain agrees and the sample can be reasoned about afterwards. Measured: <strong>5.13% over 20,000 uuids</strong>, stable across 50 calls on the same id, exact at 0% and 100%</li>
+<li><del>16.A.2.4</del> ✅ <strong>“And on every rated conversation” captures nothing today — 0 of 751 have a rating.</strong> Correct and currently inert, and it <strong>cannot retroactively capture a payload that was never stored</strong>, which is itself the argument for the sampling floor: by the time somebody presses a thumb, the only payloads that exist are the ones the sample already kept</li>
+</ul>
 </li>
 <li><p>16.A.3 ⬜ <strong>Swap the loop to the AI SDK and add streaming in the same change.</strong> Gated on 16.A.1. Replaces <code>MAX_TOOL_ROUNDS</code>, the manual <code>WALL_CLOCK_BUDGET_MS</code> check and <code>lib/brain/llm/</code>; keeps <code>SYSTEM_PROMPT</code>, the nine tools, redaction and capability filtering. <em>Verify Moonshot&#39;s <code>reasoning_content</code> / <code>reasoning_tokens</code> survive the abstraction, or cost accounting loses reasoning visibility</em></p>
 </li>
@@ -9138,11 +9168,13 @@ alongside Phase A; most touch nothing Phase A touches.</p>
 </li>
 <li><p>16.A.12 ⬜ <strong><code>website_360</code> is the one money-bearing shape with no covered total.</strong> Split out of 16.A.9.7 rather than left holding that item open. Nothing is uncovered there <strong>today</strong> — it returns rows and computes no aggregate, so there is no total travelling without its denominator — but it is the remaining surface where adding one would reintroduce the gap, and <code>website360.ts</code> already carries the <code>hoursTracking</code> fix as precedent for the shape</p>
 </li>
-<li><p>16.A.10 ⬜ <strong>PREMISE CORRECTED 2026-08-24 BEFORE ANYTHING WAS BUILT — Verz DOES record renewal outcomes, and the item said it does not.</strong> The original text opened <em>“the morning digest says what expires; nothing records whether anyone acted”</em>. Measured against live: <code>renew_note</code> carries <strong>18 distinct values over 4,636 live lines</strong> — <strong>1,603 <code>renewed</code></strong>, 223 <code>reply no renew</code>, 211 <code>to renew</code>, 168 <code>let expire</code>, 143 <code>no reply</code>, 100 <code>migrating out</code>, 25 <code>downgraded</code>. <strong>The signal exists in plain text; what is missing is structure, not the recording.</strong> That is a materially different item, and a much smaller one</p>
+<li><p><del>16.A.10</del> ✅ <strong>DONE 2026-08-24 — the queue is a CYCLE, not a line, because <code>renew_note</code> has no cycle.</strong> 0112 keys <code>renewal_queue</code> on <code>(service_line_id, due_on)</code>. Measured: <strong>1,587 of the 1,607 lines marked <code>renewed</code> have a FUTURE expiry</strong>, 50 of them falling due within 30 days — <strong>the word describes the renewal that pushed the expiry out</strong> and then sits there while the line comes round again. So a note may only close a cycle that has already come due, which defers <strong>263 of 615</strong> cycles: 237 future renewals that would otherwise have been marked done before anybody touched them</p>
 <ul>
-<li><del>16.A.10.1</del> ⚠️ <strong>The headline figure was wrong by a factor of seventy.</strong> The item says <em>“70 lines lapsed in the last 90 days with no renewal note”</em>. Measured over the same window: <strong>113 lines lapsed and exactly ONE has no note.</strong> The second figure holds exactly — <strong>143</strong> live rows saying <code>no reply</code>. <strong>Two figures from one review, one exact and one off by 70x</strong> — the second time in two days a quoted number has failed to reproduce, after 16.A.9&#39;s 30-day total. <strong>Re-measure a quoted figure before designing against it</strong></li>
-<li>16.A.10.2 ⬜ <strong>What the item still gets right, and it is the valuable half.</strong> A state a person types into a free-text column cannot be counted on, joined against, or learned from — <strong>18 values is a vocabulary, not a schema</strong>, and <code>reply no renew</code>, <code>let expire</code> and <code>moved out from verz</code> are three spellings of one outcome. The queue should FOLLOW that vocabulary rather than invent one, and the <strong>outcome column is what makes 16.E.10 possible</strong> — without it there is no ground truth to learn from</li>
-<li>16.A.10.3 ⬜ <strong>The constraint that shapes the design: <code>service_lines</code> is synced from Lark and must not be written to.</strong> Rules S6 and S7 — a one-off fix the sync undoes is not a fix, and the sync is upsert-plus-tombstone. So the queue is a SEPARATE table keyed to the line, and the open question is what happens to an open queue row when its line is tombstoned (<code>source_deleted_at</code>): <strong>1,583 lines already are</strong></li>
+<li><del>16.A.10.1</del> ✅ <strong>Eighteen words → eight outcomes and four statuses, following the vocabulary rather than inventing one.</strong> <code>declined</code>/<code>lapsed</code>/<code>left</code>/<code>ceased</code> stay apart because each supports a different next action; the four departure spellings collapse to <code>left</code> (what differs between them is the MIGRATION&#39;s progress, a different workstream). <strong>Six words are not outcomes at all</strong> — <code>no reply</code> is <strong>143 live rows</strong>, and <strong>silence is not a decision</strong>. The verbatim note rides on every row, so the collapse can be argued with</li>
+<li><del>16.A.10.2</del> ✅ <strong><code>outcome_at</code> is nullable and 0 of 94 seeded outcomes carry one, which is the honest answer.</strong> <code>service_lines.last_purchased_at</code> is populated on <strong>0 of 6,219 rows</strong> and <code>renew_note</code> is a bare word, so <strong>nothing in the source dates a renewal</strong>. <code>outcome_recorded_at</code> is kept separate so a backfill cannot read as five hundred renewals that all happened this morning. <code>kept</code> is GENERATED — true/false/<strong>NULL</strong> — so a cycle nobody has looked at is never counted as a loss</li>
+<li><del>16.A.10.3</del> ✅ <strong>The tombstone is <code>source_removed_at</code>, NOT a status (S6/S7).</strong> An open row whose line leaves the Base keeps its status and gets <strong>no outcome</strong>: a record vanishing is not an observation, and 0067&#39;s own warning is that a false tombstone hides a live renewal. <strong>Reversible by construction</strong> — the line reappears, the flag clears, and an <code>awaiting_client</code> row resumes as <code>awaiting_client</code> rather than being restarted from a memory nothing stored</li>
+<li><del>16.A.10.4</del> ✅ <strong>Live: 615 cycles — 504 open, 16 awaiting client, 1 blocked, 94 closed</strong> with real outcomes (declined 36, lapsed 32, left 16, renewed 6, downgraded 4), <strong>0 unrecognised note values</strong>. RLS verified WITH ROWS rather than assumed: anon reads <strong>0 of 615</strong>. <code>eval:renewals</code> <strong>182/182</strong>, in the gate. And it immediately surfaced something worth acting on: <strong>19 open cycles are already past their due date</strong></li>
+<li><del>16.A.10.5</del> ⚠️ <strong>Three things went wrong, two caught by the lane&#39;s own tests.</strong> <code>movedOn</code> — <em>somebody renewed and never recorded it</em> — was computed from the classification loop, so a renewal pushing the expiry a year out took the line OUT of the window: <strong>empty by construction for exactly the renewals it existed to catch</strong>. <code>process.exit()</code> after a PostgREST read <strong>aborted libuv on Windows and turned 177/177 passed into exit 127</strong> — the same defect 15.4.2 hit, in a second file. And the missing-table check knew only Postgres&#39;s <code>42P01</code>, while PostgREST never reaches the database and answers <code>PGRST205</code></li>
 </ul>
 </li>
 <li><p>16.A.8 ⬜ Restructure the prompt so the stable part is one cacheable prefix. 12,857 tokens at 48% cached is paid in time-to-first-token on every call</p>
