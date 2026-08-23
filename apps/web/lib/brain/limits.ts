@@ -30,6 +30,15 @@ export interface LimitVerdict {
   message?: string;
   /** Logged regardless of whether the request was allowed. */
   warning?: string;
+  /**
+   * WHICH refusal this is, when `allowed` is false (15.1.6).
+   *
+   * Added because the ask route hardcoded `rate_limited` for both branches —
+   * it had a message and nothing machine-readable to key on — so a spend-cap
+   * refusal was reported as a rate limit everywhere. They need opposite
+   * responses: raise the budget, or find the retry loop hammering the API.
+   */
+  reason?: "rate_limited" | "spend_capped";
 }
 
 const HOUR_MS = 60 * 60 * 1000;
@@ -67,6 +76,7 @@ export async function checkLimits(
     if ((count ?? 0) >= limit) {
       return {
         allowed: false,
+        reason: "rate_limited",
         message:
           `That's ${count} questions in the last hour, which is past the limit of ${limit}. ` +
           `If you're not doing this deliberately, something is probably retrying — worth telling Rupash. ` +
@@ -99,8 +109,9 @@ export async function checkLimits(
       if (assistant.spend_cap_action === "refuse") {
         return {
           allowed: false,
+          reason: "spend_capped",
           message:
-            `${ASSISTANT_NAME} has reached today's spending limit of $${cap.toFixed(2)}. ` +
+            `${ASSISTANT_NAME} has reached today's spending limit of ${cap.toFixed(2)}. ` +
             `It will start answering again after midnight, or Rupash can raise the limit in the admin console.`,
           warning: detail,
         };

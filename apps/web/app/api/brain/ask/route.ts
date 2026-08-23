@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { refusalMessage } from "@/lib/brain/refusals";
+import { refusalMessage, recordRefusal } from "@/lib/brain/refusals";
 import { settingOrEnv } from "@/lib/settings";
 import { supabaseService } from "@/lib/supabase";
 import { answerQuestion } from "@/lib/brain/reasoner";
@@ -109,6 +109,22 @@ export async function POST(req: NextRequest) {
     // signed-in address, because there the useful fact is WHICH identity was
     // checked.
     const message = refusalMessage(identity.reason ?? "suspended");
+
+    // 15.1.6. WHO: the access rules said no. Awaited, not floated — a promise
+    // left running after the response may never complete on a serverless
+    // platform, and an unrecorded refusal is exactly the one somebody is
+    // looking for when they check whether a colleague is being blocked.
+    //
+    // `employee` is null for unknown_person, which is the common case and the
+    // point: the identity HINT is then the only trace of who tried.
+    await recordRefusal(supabase, {
+      channel: body.channel ?? "api",
+      reason: identity.reason ?? "suspended",
+      employeeId: identity.employee?.id ?? null,
+      identityHint: identity.employee?.email ?? body.employeeExternalId ?? null,
+      question: body.question,
+    });
+
     return NextResponse.json({ error: message, reason: identity.reason }, { status: 403 });
   }
 
@@ -138,7 +154,24 @@ export async function POST(req: NextRequest) {
   });
   if (limits.warning) console.warn(`[brain/ask] ${limits.warning}`);
   if (!limits.allowed) {
-    return NextResponse.json({ error: limits.message, reason: "rate_limited" }, { status: 429 });
+    // 15.1.6. HOW MUCH. `limits.reason` distinguishes the rate limit from the
+    // spend cap — this line used to hardcode "rate_limited" for both, so a
+    // spend-cap refusal was reported as a rate limit to the asker and in every
+    // log. They need opposite responses: raise the budget, or find the retry
+    // loop hammering the API.
+    const limitReason = limits.reason ?? "rate_limited";
+    await recordRefusal(supabase, {
+      channel: body.channel ?? "api",
+      reason: limitReason,
+      employeeId: employee?.id ?? null,
+      identityHint: employee?.email ?? body.employeeExternalId ?? null,
+      question: body.question,
+      // The operator-facing figures. The asker's message deliberately never
+      // carries them: it says what THEY can do, not what our thresholds are.
+      detail: limits.warning ?? null,
+    });
+
+    return NextResponse.json({ error: limits.message, reason: limitReason }, { status: 429 });
   }
 
   // Settings table first, environment second (0061). resolveIdentity has
@@ -194,6 +227,19 @@ export async function POST(req: NextRequest) {
 
   if (body.promptVersionId) {
     if (!identity.isServiceCaller) {
+      // 15.1.6. WHAT: a privileged parameter from a caller who may not use it.
+      // Worth recording precisely because it should be rare — a signed-in
+      // person sending `promptVersionId` is either a misconfigured harness or
+      // somebody exploring the API, and both are things to notice rather than
+      // merely count.
+      await recordRefusal(supabase, {
+        channel: body.channel ?? "api",
+        reason: "privileged_parameter",
+        employeeId: employee?.id ?? null,
+        identityHint: employee?.email ?? body.employeeExternalId ?? null,
+        question: body.question,
+        detail: `promptVersionId=${body.promptVersionId}`,
+      });
       return NextResponse.json({ error: "promptVersionId is not available to this caller" }, { status: 403 });
     }
     const version = await getPromptVersion(supabase, "mira", body.promptVersionId);

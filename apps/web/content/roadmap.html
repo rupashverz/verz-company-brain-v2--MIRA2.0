@@ -451,7 +451,7 @@ tr.d3 .tl-tx, tr.d4 .tl-tx { color: var(--muted, #6B6663); }
       <div class="progress">
         <div class="progress-head">
           <span class="progress-pct">54%</span>
-          <span class="progress-say"><b>315</b> done of <b>586</b> tracked tasks &middot; <b>271</b> to go (21 part done)</span>
+          <span class="progress-say"><b>321</b> done of <b>591</b> tracked tasks &middot; <b>270</b> to go (21 part done)</span>
         </div>
         <div class="bar"><i style="width:54%"></i></div>
         <p class="progress-note">
@@ -473,10 +473,10 @@ tr.d3 .tl-tx, tr.d4 .tl-tx { color: var(--muted, #6B6663); }
         <div class="count"><b>18</b><span>gated on a trigger</span></div>
       </div>
 
-      <p class="doingnow idle"><b>Nothing in hand right now.</b> Next up: <code>16.0.2.6</code> 15.1.6 access_refusals, written at all three refusal returns</p>
+      <p class="doingnow idle"><b>Nothing in hand right now.</b> Next up: <code>16.0.2.7</code> 15.1.7 stamp eval runs so their cost reaches the cap without polluting adoption</p>
 
       <details class="tasklist" open>
-        <summary>Every task, 617 of them</summary>
+        <summary>Every task, 622 of them</summary>
         <p class="tl-note">
           Generated from the same lines the bar counts, so the two cannot disagree.
           <b>Part done</b> means started and unfinished — it does <em>not</em> mean somebody is
@@ -3100,7 +3100,7 @@ tr.d3 .tl-tx, tr.d4 .tl-tx { color: var(--muted, #6B6663); }
                 </tbody>
               </table>
             </details><details class="tl-sec" open>
-              <summary>16.0.2 — §15 Phase 1 · ~2d · 2 of 7 already done <span class="tl-count">18/20</span></summary>
+              <summary>16.0.2 — §15 Phase 1 · ~2d · 2 of 7 already done <span class="tl-count">24/25</span></summary>
               <table class="tl">
                 <tbody>
                 <tr class="d4">
@@ -3161,8 +3161,28 @@ tr.d3 .tl-tx, tr.d4 .tl-tx { color: var(--muted, #6B6663); }
                   <td class="tl-tx">And the page SAYS what it is not showing. 104 of 586 rows carry an agent; the other 482 predate 0092 by a day. Scoping by agent…</td>
                 </tr><tr class="d4">
                   <td class="tl-id"><code>16.0.2.6</code></td>
-                  <td class="tl-st"><span class="st-open">Not started</span></td>
-                  <td class="tl-tx">15.1.6 access_refusals, written at all three refusal returns</td>
+                  <td class="tl-st"><span class="st-done">Done</span></td>
+                  <td class="tl-tx">DONE 2026-08-23 — migration 0097, plus a defect found while wiring it.* The screen at /admin/activity/refusals is headed "Every…</td>
+                </tr><tr class="d4">
+                  <td class="tl-id"><code>16.0.2.6.1</code></td>
+                  <td class="tl-st"><span class="st-done">Done</span></td>
+                  <td class="tl-tx">All three returns write to it, and they are three different kinds of no: WHO (identity), HOW MUCH (a limit), WHAT (a privileged…</td>
+                </tr><tr class="d4">
+                  <td class="tl-id"><code>16.0.2.6.2</code></td>
+                  <td class="tl-st"><span class="st-done">Done</span></td>
+                  <td class="tl-tx">A SPEND-CAP REFUSAL HAS ALWAYS BEEN REPORTED AS A RATE LIMIT.* The route hardcoded reason: "rate_limited" for both limit…</td>
+                </tr><tr class="d4">
+                  <td class="tl-id"><code>16.0.2.6.3</code></td>
+                  <td class="tl-st"><span class="st-done">Done</span></td>
+                  <td class="tl-tx">Two sources, one view. access_refusals covers the ask route; lark_events covers refusals the webhook makes before calling…</td>
+                </tr><tr class="d4">
+                  <td class="tl-id"><code>16.0.2.6.4</code></td>
+                  <td class="tl-st"><span class="st-done">Done</span></td>
+                  <td class="tl-tx">Lark rows are NOT parsed into a reason category.* lark_events.error is free text, and deriving a category from it with LIKE…</td>
+                </tr><tr class="d4">
+                  <td class="tl-id"><code>16.0.2.6.5</code></td>
+                  <td class="tl-st"><span class="st-done">Done</span></td>
+                  <td class="tl-tx">RLS on, with the house policy shape, checked against 0004/0029/0080 rather than assumed. 0080 exists because seven tables shipped…</td>
                 </tr><tr class="d4">
                   <td class="tl-id"><code>16.0.2.8</code></td>
                   <td class="tl-st"><span class="st-done">Done</span></td>
@@ -3526,7 +3546,7 @@ tr.d3 .tl-tx, tr.d4 .tl-tx { color: var(--muted, #6B6663); }
         <table>
           <thead><tr><th>Section</th><th>Done</th><th>Open</th><th></th></tr></thead>
           <tbody>
-          <tr><td>1. Access & identity</td><td class="n">36</td><td class="n">4</td><td class="pcell"><span class="minibar"><i style="width:90%"></i></span> 90%</td></tr><tr><td>2. Admin Console</td><td class="n">61</td><td class="n">40</td><td class="pcell"><span class="minibar"><i style="width:60%"></i></span> 60%</td></tr><tr><td>2.9 Model benchmarking</td><td class="n">4</td><td class="n">1</td><td class="pcell"><span class="minibar"><i style="width:80%"></i></span> 80%</td></tr><tr><td>2.10 Admin console v2 — 🔨 *raised by Rupash 2026-08-17*</td><td class="n">20</td><td class="n">14</td><td class="pcell"><span class="minibar"><i style="width:59%"></i></span> 59%</td></tr><tr><td>2.11 Enterprise-grade sweep</td><td class="n">11</td><td class="n">10</td><td class="pcell"><span class="minibar"><i style="width:52%"></i></span> 52%</td></tr><tr><td>3. Infrastructure</td><td class="n">8</td><td class="n">16</td><td class="pcell"><span class="minibar"><i style="width:33%"></i></span> 33%</td></tr><tr><td>4. Data quality</td><td class="n">6</td><td class="n">3</td><td class="pcell"><span class="minibar"><i style="width:67%"></i></span> 67%</td></tr><tr><td>5. Knowledge — *Plan Phase 3, "ongoing"*</td><td class="n">2</td><td class="n">5</td><td class="pcell"><span class="minibar"><i style="width:29%"></i></span> 29%</td></tr><tr><td>6. MIRA's capability ladder — *Plan Phases 2, 6, 7, 8, 9, 10*</td><td class="n">26</td><td class="n">60</td><td class="pcell"><span class="minibar"><i style="width:30%"></i></span> 30%</td></tr><tr><td>7. Freshdesk AI assistant</td><td class="n">1</td><td class="n">6</td><td class="pcell"><span class="minibar"><i style="width:14%"></i></span> 14%</td></tr><tr><td>8. Commercial / Xero</td><td class="n">0</td><td class="n">6</td><td class="pcell"><span class="minibar"><i style="width:0%"></i></span> 0%</td></tr><tr><td>9. The other Brains</td><td class="n">4</td><td class="n">17</td><td class="pcell"><span class="minibar"><i style="width:19%"></i></span> 19%</td></tr><tr><td>10. Cost staging — *Plan §9*</td><td class="n">1</td><td class="n">6</td><td class="pcell"><span class="minibar"><i style="width:14%"></i></span> 14%</td></tr><tr><td>11. Adoption — *plan §10's third role*</td><td class="n">1</td><td class="n">4</td><td class="pcell"><span class="minibar"><i style="width:20%"></i></span> 20%</td></tr><tr><td>12. The role only Verz can fill — *Plan §10*</td><td class="n">0</td><td class="n">5</td><td class="pcell"><span class="minibar"><i style="width:0%"></i></span> 0%</td></tr><tr><td>13. Money redaction leaked through the byType buckets</td><td class="n">6</td><td class="n">2</td><td class="pcell"><span class="minibar"><i style="width:75%"></i></span> 75%</td></tr><tr><td>15. Platform architecture — Agent / Channel / Reasoner / Model separation</td><td class="n">28</td><td class="n">17</td><td class="pcell"><span class="minibar"><i style="width:62%"></i></span> 62%</td></tr><tr><td>16. The Company Brain platform — speed, learning, and the seams</td><td class="n">100</td><td class="n">55</td><td class="pcell"><span class="minibar"><i style="width:65%"></i></span> 65%</td></tr>
+          <tr><td>1. Access & identity</td><td class="n">36</td><td class="n">4</td><td class="pcell"><span class="minibar"><i style="width:90%"></i></span> 90%</td></tr><tr><td>2. Admin Console</td><td class="n">61</td><td class="n">40</td><td class="pcell"><span class="minibar"><i style="width:60%"></i></span> 60%</td></tr><tr><td>2.9 Model benchmarking</td><td class="n">4</td><td class="n">1</td><td class="pcell"><span class="minibar"><i style="width:80%"></i></span> 80%</td></tr><tr><td>2.10 Admin console v2 — 🔨 *raised by Rupash 2026-08-17*</td><td class="n">20</td><td class="n">14</td><td class="pcell"><span class="minibar"><i style="width:59%"></i></span> 59%</td></tr><tr><td>2.11 Enterprise-grade sweep</td><td class="n">11</td><td class="n">10</td><td class="pcell"><span class="minibar"><i style="width:52%"></i></span> 52%</td></tr><tr><td>3. Infrastructure</td><td class="n">8</td><td class="n">16</td><td class="pcell"><span class="minibar"><i style="width:33%"></i></span> 33%</td></tr><tr><td>4. Data quality</td><td class="n">6</td><td class="n">3</td><td class="pcell"><span class="minibar"><i style="width:67%"></i></span> 67%</td></tr><tr><td>5. Knowledge — *Plan Phase 3, "ongoing"*</td><td class="n">2</td><td class="n">5</td><td class="pcell"><span class="minibar"><i style="width:29%"></i></span> 29%</td></tr><tr><td>6. MIRA's capability ladder — *Plan Phases 2, 6, 7, 8, 9, 10*</td><td class="n">26</td><td class="n">60</td><td class="pcell"><span class="minibar"><i style="width:30%"></i></span> 30%</td></tr><tr><td>7. Freshdesk AI assistant</td><td class="n">1</td><td class="n">6</td><td class="pcell"><span class="minibar"><i style="width:14%"></i></span> 14%</td></tr><tr><td>8. Commercial / Xero</td><td class="n">0</td><td class="n">6</td><td class="pcell"><span class="minibar"><i style="width:0%"></i></span> 0%</td></tr><tr><td>9. The other Brains</td><td class="n">4</td><td class="n">17</td><td class="pcell"><span class="minibar"><i style="width:19%"></i></span> 19%</td></tr><tr><td>10. Cost staging — *Plan §9*</td><td class="n">1</td><td class="n">6</td><td class="pcell"><span class="minibar"><i style="width:14%"></i></span> 14%</td></tr><tr><td>11. Adoption — *plan §10's third role*</td><td class="n">1</td><td class="n">4</td><td class="pcell"><span class="minibar"><i style="width:20%"></i></span> 20%</td></tr><tr><td>12. The role only Verz can fill — *Plan §10*</td><td class="n">0</td><td class="n">5</td><td class="pcell"><span class="minibar"><i style="width:0%"></i></span> 0%</td></tr><tr><td>13. Money redaction leaked through the byType buckets</td><td class="n">6</td><td class="n">2</td><td class="pcell"><span class="minibar"><i style="width:75%"></i></span> 75%</td></tr><tr><td>15. Platform architecture — Agent / Channel / Reasoner / Model separation</td><td class="n">28</td><td class="n">17</td><td class="pcell"><span class="minibar"><i style="width:62%"></i></span> 62%</td></tr><tr><td>16. The Company Brain platform — speed, learning, and the seams</td><td class="n">106</td><td class="n">54</td><td class="pcell"><span class="minibar"><i style="width:66%"></i></span> 66%</td></tr>
           </tbody>
         </table>
       </details>
@@ -8097,7 +8117,14 @@ the same page say the same thing again.</p>
 <li><del>16.0.2.5.4</del> ✅ <strong>And the page SAYS what it is not showing.</strong> 104 of 586 rows carry an agent; the other 482 predate 0092 by a day. Scoping by agent and staying quiet would have swapped one wrong number for another, so the count of unattributable turns is <strong>rendered, not merely computed</strong> — a count that lives in the code and not on the screen is the same defect as a column nothing reads. <strong>Unattributable is a third thing and must not read as zero</strong>, the same rule that stops unrated feedback being folded into neutral</li>
 </ul>
 </li>
-<li>16.0.2.6 ⬜ 15.1.6 <code>access_refusals</code>, written at all three refusal returns</li>
+<li><del>16.0.2.6</del> ✅ <strong>DONE 2026-08-23 — migration 0097, plus a defect found while wiring it.</strong> The screen at <code>/admin/activity/refusals</code> is headed <em>&quot;Every request the access rules turned away&quot;</em> and read <code>lark_events</code> — the Lark webhook&#39;s own delivery ledger. So it showed Lark and was blind to the web console and to API callers, two of the three doors, <strong>while stating a total.</strong> A screen that says <em>every</em> and means <em>one third</em> is worse than one that says nothing, because it is the screen somebody checks before concluding nobody is being blocked<ul>
+<li><del>16.0.2.6.1</del> ✅ <strong>All three returns write to it</strong>, and they are three different kinds of no: WHO (identity), HOW MUCH (a limit), WHAT (a privileged parameter). Each write is <strong>awaited</strong> — a promise left floating after the response may never complete on a serverless platform, and an unrecorded refusal is precisely the one being looked for. It never throws: a logging failure must not turn a clean 403 into a 500, which would show an outage where the truth is <em>&quot;you are not allowed&quot;</em> — the two things this screen exists to tell apart</li>
+<li><del>16.0.2.6.2</del> ✅ <strong>A SPEND-CAP REFUSAL HAS ALWAYS BEEN REPORTED AS A RATE LIMIT.</strong> The route hardcoded <code>reason: &quot;rate_limited&quot;</code> for both limit branches, because <code>LimitVerdict</code> carried a message and nothing machine-readable. So the asker, and every log line, said <em>rate limit</em> when the cause was the daily spend cap. <strong>Opposite responses</strong> — raise the budget, or find the retry loop hammering the API. <code>LimitVerdict</code> now carries a reason and both branches set it</li>
+<li><del>16.0.2.6.3</del> ✅ <strong>Two sources, one view.</strong> <code>access_refusals</code> covers the ask route; <code>lark_events</code> covers refusals the webhook makes <strong>before calling anything</strong> — the mention gate, group approval, the DM allowlist. Complementary, not duplicates, so a screen reading either alone is wrong whichever it picks. The union lives in <code>v_refusals</code> for the reason <code>v_service_expiry</code> does: two callers building it separately eventually build two different ones</li>
+<li><del>16.0.2.6.4</del> ✅ <strong>Lark rows are NOT parsed into a reason category.</strong> <code>lark_events.error</code> is free text, and deriving a category from it with LIKE patterns is the shape that turned <em>&quot;Released Live app in App Store&quot;</em> into a domain called <code>released</code>. The reason is recorded as what it truthfully is — a transport-level refusal — and the original text rides in <code>detail</code>, which is what the screen shows anyway</li>
+<li><del>16.0.2.6.5</del> ✅ <strong>RLS on, with the house policy shape</strong>, checked against 0004/0029/0080 rather than assumed. 0080 exists because seven tables shipped without it and sat readable through the anon key — and the failure hides itself: RLS on with <strong>no</strong> policy returns <code>[]</code> with <code>error: null</code>, which reads as an empty table rather than a refusal</li>
+</ul>
+</li>
 <li><del>16.0.2.8</del> ✅ <strong>DONE 2026-08-23.</strong> <code>isIdentityQuestion()</code> short-circuits to a canned introduction, and the whole <code>promptVersionId</code> block sat below it inside the reasoner branch. So pinning a version and asking <em>&quot;who are you&quot;</em> returned a canned answer no prompt produced, a null <code>prompt_version_id</code>, and a <strong>200 with nothing saying the version did not apply</strong> — then a harness recorded a verdict about a prompt that never ran. <strong>That is the exact failure the eval gate exists to prevent</strong>, which is why the 404 two lines below it is a hard failure rather than a fall-through. The fast path walked around it<ul>
 <li><del>16.0.2.8.1</del> ✅ <strong>A second, quieter problem in the same place.</strong> The <code>!identity.isServiceCaller</code> 403 lived inside that block too, so on the identity path an unauthorised caller sending <code>promptVersionId</code> was not refused. Nothing was granted — no prompt applied either — but <strong>an authorisation check that silently does not run is not one you can reason about</strong>, and the next person to move code past it inherits the hole. Validation now sits ABOVE the branch, where the input arrives, rather than inside one of the two things that might happen next</li>
 <li><del>16.0.2.8.2</del> ✅ <strong>Answered, not refused — and the item offered both.</strong> Refusing breaks the realistic caller: a harness sends a batch under one pinned version, and if one question happens to be an identity question, refusing fails the batch over a turn that was never going to exercise the prompt. It now returns <code>promptVersionApplied: false</code> with a reason, so the harness reports <em>&quot;N of M turns actually exercised the prompt&quot;</em> instead of counting a canned string as a pass — the same discipline as never folding unrated feedback into neutral</li>

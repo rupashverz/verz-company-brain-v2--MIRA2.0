@@ -1,3 +1,5 @@
+import type { SupabaseClient } from "@supabase/supabase-js";
+
 /**
  * Every sentence this system uses to refuse somebody, in one place.
  *
@@ -94,5 +96,44 @@ export function placeRefusalMessage(reason: PlaceRefusal): string {
       return "I'm not set up to work in this group yet. Ask Rupash to approve it, then I'll answer here.";
     case "dm_not_allowed":
       return "I'm not set up for direct messages yet. Ask me in an approved group instead.";
+  }
+}
+
+
+/**
+ * Write a refusal to `access_refusals` (15.1.6, migration 0097).
+ *
+ * FIRE AND FORGET, AWAITED. Awaited because a floating promise after the
+ * response has no guarantee of completing on a serverless platform — the same
+ * reason `writeTrace` is awaited. It is one insert against a request that is
+ * already being refused, so it costs nothing anyone will feel.
+ *
+ * NEVER THROWS. A logging failure must not convert a clean 403 into a 500: the
+ * caller would then see an outage where the truth is "you are not allowed", and
+ * those are exactly the two things the refusals screen exists to tell apart.
+ */
+export async function recordRefusal(
+  supabase: SupabaseClient,
+  row: {
+    channel: string;
+    reason: string;
+    employeeId?: string | null;
+    identityHint?: string | null;
+    question?: string | null;
+    detail?: string | null;
+  }
+): Promise<void> {
+  try {
+    const { error } = await supabase.from("access_refusals").insert({
+      channel: row.channel,
+      reason: row.reason,
+      employee_id: row.employeeId ?? null,
+      identity_hint: row.identityHint ?? null,
+      question: row.question ?? null,
+      detail: row.detail ?? null,
+    });
+    if (error) console.warn("[refusals] could not record:", error);
+  } catch (err) {
+    console.warn("[refusals] could not record:", String(err));
   }
 }
