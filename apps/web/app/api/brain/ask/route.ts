@@ -342,9 +342,8 @@ export async function POST(req: NextRequest) {
     console.warn(`[brain/ask] not priced — ${costReason}`);
   }
 
-  const { data: conversation, error: insertError } = await supabase
-    .from("ai_conversations")
-    .insert({
+  // Built once, attempted twice. See the retry below.
+  const conversationRow = {
       id: conversationId,
       channel: body.channel ?? "api",
       requested_by_employee_id: employee?.id ?? null,
@@ -366,12 +365,47 @@ export async function POST(req: NextRequest) {
       reasoner_key: reasoner,
       provider_key: providerKey,
       prompt_version_id: promptVersionUsed,
-    })
-    .select()
-    .single();
+      // 15.1.4 / 0096. WHY this tier was chosen, not only which one answered.
+      // Computed a hundred lines above and, until now, only console.logged —
+      // so it survived exactly as long as a serverless log, which cannot be
+      // joined against anything. "routing-off" and "standard" both land on
+      // medium and have opposite causes.
+      routing_label: routingLabel,
+  };
+
+  // RETRY ONCE, THEN SAY SO (15.1.4).
+  //
+  // This row carries `cost_usd`, and the spend cap is computed from these
+  // rows. A failed insert therefore means the request cost nothing as far as
+  // the cap is concerned — one failure is a rounding error, a persistent one
+  // means the cap silently stops capping while every response still looks
+  // successful.
+  //
+  // One retry, not three: the realistic causes are a transient blip, which a
+  // second attempt fixes, or a schema or constraint problem, which no number of
+  // attempts fixes. A third would only add latency to the case already lost.
+  let conversation: { id: string } | null = null;
+  let insertError: { message: string; code?: string } | null = null;
+
+  for (let attempt = 0; attempt < 2; attempt++) {
+    const res = await supabase.from("ai_conversations").insert(conversationRow).select().single();
+    if (!res.error) {
+      conversation = res.data;
+      insertError = null;
+      break;
+    }
+    insertError = res.error;
+    if (attempt === 0) {
+      console.warn("[brain/ask] conversation insert failed, retrying once", res.error.message);
+    }
+  }
 
   if (insertError) {
-    console.error("[brain/ask] failed to log conversation", insertError);
+    console.error(
+      "[brain/ask] failed to log conversation after a retry — this turn's cost " +
+        "will NOT reach the spend cap",
+      insertError
+    );
   }
 
   // Awaited, not fired and forgotten. A promise left floating after the
@@ -388,5 +422,21 @@ export async function POST(req: NextRequest) {
     // follow-up at, and saying otherwise would be a lie the client acts on.
     conversationId: conversation?.id ?? null,
     latencyMs,
+    // 15.1.4. Present ONLY when the turn was not recorded, so an ordinary
+    // response is unchanged and nothing has to start reading a new field.
+    //
+    // The answer is still returned. The model was paid for and somebody asked
+    // a real question; withholding it would turn a bookkeeping failure into a
+    // service failure. What the caller gets is the knowledge that this turn is
+    // absent from cost, adoption and quality reporting — and that no rating can
+    // be attached to it, because there is no row to attach one to.
+    ...(insertError
+      ? {
+          recorded: false,
+          recordedError:
+            "This answer was not written to the conversation log, so it is missing from " +
+            "cost and usage reporting and cannot be rated. The answer itself is unaffected.",
+        }
+      : {}),
   });
 }
