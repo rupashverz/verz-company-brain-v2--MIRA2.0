@@ -49,6 +49,7 @@ import { readFileSync } from "node:fs";
 import { createClient } from "@supabase/supabase-js";
 import { coveredTotal, redactMoney, MONEY_FIELDS } from "../lib/brain/redact.ts";
 import { getClient360 } from "../lib/brain/client360.ts";
+import { getWebsite360 } from "../lib/brain/website360.ts";
 import { summariseToolResult } from "../lib/brain/trace.ts";
 
 const SEED = (process.argv.find((a) => a.startsWith("--seed=")) ?? "").slice(7);
@@ -547,6 +548,52 @@ async function main() {
     unknownTool.summary
   );
 
+  console.log("\nwebsite_360 — the other money-bearing shape (16.A.12)\n");
+  {
+    /* Pick a website belonging to the same fixture client, so the money in it is
+       the money we already proved exists. A website with no priced line would
+       pass this vacuously. */
+    const { data: sites, error: siteErr } = await supabase
+      .from("websites")
+      .select("id")
+      .eq("client_id", clientId)
+      .order("id")
+      .limit(1);
+    if (siteErr) throw new Error("websites: " + siteErr.message);
+
+    if (!sites || sites.length === 0) {
+      console.log("  NOT EXERCISED — the fixture client has no website row, so nothing was checked here.");
+    } else {
+      const site = await getWebsite360(supabase, sites[0].id);
+      if (!site) {
+        console.log("  NOT EXERCISED — website_360 returned nothing for " + sites[0].id + ".");
+      } else {
+        if (SEED === "bare-total") site.total_price = 17264;
+
+        for (const canSee of [true, false]) {
+          const shown = redactMoney(site, canSee);
+          const bare = findBareTotals(shown.data);
+          check(
+            "website_360 carries no bare total (" + (canSee ? "money-capable" : "no money") + ")",
+            bare.length === 0,
+            bare.join(", ")
+          );
+          /* If it ever GROWS an aggregate, that aggregate must be well-formed —
+             the same rule client_360 is held to, asserted here before there is
+             anything to assert it about, so the day it appears is not the day
+             somebody has to remember this rule. */
+          for (const { path, agg } of findAggregates(shown.data)) {
+            check(
+              "website_360 aggregate " + path + " states its denominator",
+              typeof agg.rows === "number" && typeof agg.with_value === "number",
+              JSON.stringify(agg)
+            );
+          }
+        }
+        console.log("  website_360 checked for both asker types; it computes no aggregate today, which is why there is nothing uncovered to find.");
+      }
+    }
+  }
   console.log("\n" + passed + " passed, " + failed + " failed\n");
   process.exit(failed ? 1 : 0);
 }
