@@ -67,12 +67,19 @@ jobs:
       # cannot check something different from CI. Each script names its own
       # failure, so neither caller has to guess which one fired.
       #
+      # `roadmap:consistent` joined it on 2026-08-23, after it found FIVE
+      # contradictions in one afternoon - three ids defined twice and a parent
+      # ticked over an open child - all introduced while editing the roadmap by
+      # script. It already existed; it was simply not in the gate, and stopped
+      # being run when `docs:gate` was renamed. Deterministic: duplicate ids and
+      # done-over-open are facts, not judgements.
+      #
       # `check:eval-imports` joined it on 2026-08-21. It asserts something
       # `npm run build` structurally CANNOT see: the bundler resolves path
       # aliases and missing extensions that raw Node does not, so every eval
       # can be broken while the build is green. Not hypothetical — that is
       # what happened to eval:money for two commits.
-      - name: Deterministic gate — docs current, no false tool claims, evals loadable
+      - name: Deterministic gate — docs current and self-consistent, no false tool claims, evals loadable
         run: npm run gate
 
       # Added 2026-08-21, after Rupash read the blueprint's two tables side by
