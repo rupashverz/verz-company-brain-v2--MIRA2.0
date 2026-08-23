@@ -451,10 +451,10 @@ tr.d3 .tl-tx, tr.d4 .tl-tx { color: var(--muted, #6B6663); }
       </p>
       <div class="progress">
         <div class="progress-head">
-          <span class="progress-pct">56%</span>
-          <span class="progress-say"><b>397</b> done of <b>706</b> tracked tasks &middot; <b>303</b> to go (21 part done)</span>
+          <span class="progress-pct">57%</span>
+          <span class="progress-say"><b>409</b> done of <b>717</b> tracked tasks &middot; <b>302</b> to go (21 part done)</span>
         </div>
-        <div class="bar"><i style="width:56%"></i></div>
+        <div class="bar"><i style="width:57%"></i></div>
         <p class="progress-note">
           <b>6</b> blocked (real work, waiting on something outside this repo)
           ARE divided by, for the same reason retired is not: blocking a task must not
@@ -480,7 +480,7 @@ tr.d3 .tl-tx, tr.d4 .tl-tx { color: var(--muted, #6B6663); }
       <p class="doingnow idle"><b>Nothing in hand right now.</b> Next up: <code>16.0.8.4</code> Now unblocked — it was a business finding, so §2's paid-vs-free section is where it goes. And the segmentation gives it something…</p>
 
       <details class="tasklist" open>
-        <summary>Every task, 727 of them</summary>
+        <summary>Every task, 738 of them</summary>
         <p class="tl-note">
           Generated from the same lines the bar counts, so the two cannot disagree.
           <b>Part done</b> means started and unfinished — it does <em>not</em> mean somebody is
@@ -2662,7 +2662,7 @@ tr.d3 .tl-tx, tr.d4 .tl-tx { color: var(--muted, #6B6663); }
                 </tbody>
               </table>
             </details><details class="tl-sec">
-              <summary>Phase 3 — addressability (about 3.5 days, do not start before Phase 2) <span class="tl-count">4/6</span></summary>
+              <summary>Phase 3 — addressability (about 3.5 days, do not start before Phase 2) <span class="tl-count">16/17</span></summary>
               <table class="tl">
                 <tbody>
                 <tr class="d3">
@@ -2683,8 +2683,52 @@ tr.d3 .tl-tx, tr.d4 .tl-tx { color: var(--muted, #6B6663); }
                   <td class="tl-tx">Verified by running, not by compiling. typecheck, lint and npm run build green, deployed, then npm run eval:reasoner against the…</td>
                 </tr><tr class="d3">
                   <td class="tl-id"><code>15.3.2</code></td>
-                  <td class="tl-st"><span class="st-open">Not started</span></td>
-                  <td class="tl-tx">The agent becomes a parameter. Assistant key on the request, defaulting to mira, threaded through all sixteen hardcoded literals,…</td>
+                  <td class="tl-st"><span class="st-done">Done</span></td>
+                  <td class="tl-tx">DONE 2026-08-24, in three steps. The agent is a parameter: 14 hardcoded mira literals to zero** across the ask route and the Lark…</td>
+                </tr><tr class="d4">
+                  <td class="tl-id"><code>15.3.2.1</code></td>
+                  <td class="tl-st"><span class="st-done">Done</span></td>
+                  <td class="tl-tx">Step 1 — the safety half, and it was the real one.* assistants.system_prompt is nullable and NULL is the documented way to say…</td>
+                </tr><tr class="d4">
+                  <td class="tl-id"><code>15.3.2.2</code></td>
+                  <td class="tl-st"><span class="st-done">Done</span></td>
+                  <td class="tl-tx">The floor says outright that no prompt has been written for it. A fluent default is worse than an obviously empty one — it is how…</td>
+                </tr><tr class="d4">
+                  <td class="tl-id"><code>15.3.2.3</code></td>
+                  <td class="tl-st"><span class="st-done">Done</span></td>
+                  <td class="tl-tx">floorPrompt/floorIntroduction live in their own module, and the reason is testability not tidiness. assistant-config.ts imports…</td>
+                </tr><tr class="d4">
+                  <td class="tl-id"><code>15.3.2.4</code></td>
+                  <td class="tl-st"><span class="st-done">Done</span></td>
+                  <td class="tl-tx">There is one agent in the database, so the case that matters is a row that does not exist yet. That is precisely why the decision…</td>
+                </tr><tr class="d4">
+                  <td class="tl-id"><code>15.3.2.5</code></td>
+                  <td class="tl-st"><span class="st-done">Done</span></td>
+                  <td class="tl-tx">Step 2 — and the two halves take their agent from DIFFERENT places, which is the architecture rather than an inconsistency. The…</td>
+                </tr><tr class="d4">
+                  <td class="tl-id"><code>15.3.2.6</code></td>
+                  <td class="tl-st"><span class="st-done">Done</span></td>
+                  <td class="tl-tx">STRICT ON A PRESENT VALUE, DEFAULTING ON AN ABSENT ONE — the 16.0.5.1 lesson applied deliberately this time. Strict validation of…</td>
+                </tr><tr class="d4">
+                  <td class="tl-id"><code>15.3.2.7</code></td>
+                  <td class="tl-st"><span class="st-done">Done</span></td>
+                  <td class="tl-tx">assistantKey is deliberately NOT service-caller-only, unlike promptVersionId and source. Naming an agent is what makes a…</td>
+                </tr><tr class="d4">
+                  <td class="tl-id"><code>15.3.2.8</code></td>
+                  <td class="tl-st"><span class="st-done">Done</span></td>
+                  <td class="tl-tx">Step 3 was found by the step-2 PROBE, not by reading.* Asking as no-such-agent was correctly refused — and the refusal read “MIRA…</td>
+                </tr><tr class="d4">
+                  <td class="tl-id"><code>15.3.2.9</code></td>
+                  <td class="tl-st"><span class="st-done">Done</span></td>
+                  <td class="tl-tx">ResolvedChannel.agentName, free on the embed the query already makes. No extra round trip, which matters because 16.B.16 measured…</td>
+                </tr><tr class="d4">
+                  <td class="tl-id"><code>15.3.2.10</code></td>
+                  <td class="tl-st"><span class="st-done">Done</span></td>
+                  <td class="tl-tx">The roadmap's own count was 16 and the truth was 23, of which 18 were targets. Recorded under 15.3.1.5 and settled here: 14 were…</td>
+                </tr><tr class="d4">
+                  <td class="tl-id"><code>15.3.2.11</code></td>
+                  <td class="tl-st"><span class="st-done">Done</span></td>
+                  <td class="tl-tx">npm run probe:agent-parameter is committed rather than thrown away — 7 assertions against the DEPLOYED api. It asks an identity…</td>
                 </tr><tr class="d3">
                   <td class="tl-id"><code>15.3.3</code></td>
                   <td class="tl-st"><span class="st-open">Not started</span></td>
@@ -3970,7 +4014,7 @@ tr.d3 .tl-tx, tr.d4 .tl-tx { color: var(--muted, #6B6663); }
         <table>
           <thead><tr><th>Section</th><th>Done</th><th>Open</th><th></th></tr></thead>
           <tbody>
-          <tr><td>1. Access & identity</td><td class="n">36</td><td class="n">4</td><td class="pcell"><span class="minibar"><i style="width:90%"></i></span> 90%</td></tr><tr><td>2. Admin Console</td><td class="n">61</td><td class="n">40</td><td class="pcell"><span class="minibar"><i style="width:60%"></i></span> 60%</td></tr><tr><td>2.9 Model benchmarking</td><td class="n">4</td><td class="n">1</td><td class="pcell"><span class="minibar"><i style="width:80%"></i></span> 80%</td></tr><tr><td>2.10 Admin console v2 — 🔨 *raised by Rupash 2026-08-17*</td><td class="n">20</td><td class="n">14</td><td class="pcell"><span class="minibar"><i style="width:59%"></i></span> 59%</td></tr><tr><td>2.11 Enterprise-grade sweep</td><td class="n">11</td><td class="n">10</td><td class="pcell"><span class="minibar"><i style="width:52%"></i></span> 52%</td></tr><tr><td>3. Infrastructure</td><td class="n">8</td><td class="n">16</td><td class="pcell"><span class="minibar"><i style="width:33%"></i></span> 33%</td></tr><tr><td>4. Data quality</td><td class="n">6</td><td class="n">3</td><td class="pcell"><span class="minibar"><i style="width:67%"></i></span> 67%</td></tr><tr><td>5. Knowledge — *Plan Phase 3, "ongoing"*</td><td class="n">2</td><td class="n">5</td><td class="pcell"><span class="minibar"><i style="width:29%"></i></span> 29%</td></tr><tr><td>6. MIRA's capability ladder — *Plan Phases 2, 6, 7, 8, 9, 10*</td><td class="n">26</td><td class="n">60</td><td class="pcell"><span class="minibar"><i style="width:30%"></i></span> 30%</td></tr><tr><td>7. Freshdesk AI assistant</td><td class="n">1</td><td class="n">6</td><td class="pcell"><span class="minibar"><i style="width:14%"></i></span> 14%</td></tr><tr><td>8. Commercial / Xero</td><td class="n">0</td><td class="n">6</td><td class="pcell"><span class="minibar"><i style="width:0%"></i></span> 0%</td></tr><tr><td>9. The other Brains</td><td class="n">4</td><td class="n">17</td><td class="pcell"><span class="minibar"><i style="width:19%"></i></span> 19%</td></tr><tr><td>10. Cost staging — *Plan §9*</td><td class="n">1</td><td class="n">6</td><td class="pcell"><span class="minibar"><i style="width:14%"></i></span> 14%</td></tr><tr><td>11. Adoption — *plan §10's third role*</td><td class="n">1</td><td class="n">4</td><td class="pcell"><span class="minibar"><i style="width:20%"></i></span> 20%</td></tr><tr><td>12. The role only Verz can fill — *Plan §10*</td><td class="n">0</td><td class="n">5</td><td class="pcell"><span class="minibar"><i style="width:0%"></i></span> 0%</td></tr><tr><td>13. Money redaction leaked through the byType buckets</td><td class="n">6</td><td class="n">2</td><td class="pcell"><span class="minibar"><i style="width:75%"></i></span> 75%</td></tr><tr><td>15. Platform architecture — Agent / Channel / Reasoner / Model separation</td><td class="n">46</td><td class="n">6</td><td class="pcell"><span class="minibar"><i style="width:88%"></i></span> 88%</td></tr><tr><td>16. The Company Brain platform — speed, learning, and the seams</td><td class="n">164</td><td class="n">98</td><td class="pcell"><span class="minibar"><i style="width:63%"></i></span> 63%</td></tr>
+          <tr><td>1. Access & identity</td><td class="n">36</td><td class="n">4</td><td class="pcell"><span class="minibar"><i style="width:90%"></i></span> 90%</td></tr><tr><td>2. Admin Console</td><td class="n">61</td><td class="n">40</td><td class="pcell"><span class="minibar"><i style="width:60%"></i></span> 60%</td></tr><tr><td>2.9 Model benchmarking</td><td class="n">4</td><td class="n">1</td><td class="pcell"><span class="minibar"><i style="width:80%"></i></span> 80%</td></tr><tr><td>2.10 Admin console v2 — 🔨 *raised by Rupash 2026-08-17*</td><td class="n">20</td><td class="n">14</td><td class="pcell"><span class="minibar"><i style="width:59%"></i></span> 59%</td></tr><tr><td>2.11 Enterprise-grade sweep</td><td class="n">11</td><td class="n">10</td><td class="pcell"><span class="minibar"><i style="width:52%"></i></span> 52%</td></tr><tr><td>3. Infrastructure</td><td class="n">8</td><td class="n">16</td><td class="pcell"><span class="minibar"><i style="width:33%"></i></span> 33%</td></tr><tr><td>4. Data quality</td><td class="n">6</td><td class="n">3</td><td class="pcell"><span class="minibar"><i style="width:67%"></i></span> 67%</td></tr><tr><td>5. Knowledge — *Plan Phase 3, "ongoing"*</td><td class="n">2</td><td class="n">5</td><td class="pcell"><span class="minibar"><i style="width:29%"></i></span> 29%</td></tr><tr><td>6. MIRA's capability ladder — *Plan Phases 2, 6, 7, 8, 9, 10*</td><td class="n">26</td><td class="n">60</td><td class="pcell"><span class="minibar"><i style="width:30%"></i></span> 30%</td></tr><tr><td>7. Freshdesk AI assistant</td><td class="n">1</td><td class="n">6</td><td class="pcell"><span class="minibar"><i style="width:14%"></i></span> 14%</td></tr><tr><td>8. Commercial / Xero</td><td class="n">0</td><td class="n">6</td><td class="pcell"><span class="minibar"><i style="width:0%"></i></span> 0%</td></tr><tr><td>9. The other Brains</td><td class="n">4</td><td class="n">17</td><td class="pcell"><span class="minibar"><i style="width:19%"></i></span> 19%</td></tr><tr><td>10. Cost staging — *Plan §9*</td><td class="n">1</td><td class="n">6</td><td class="pcell"><span class="minibar"><i style="width:14%"></i></span> 14%</td></tr><tr><td>11. Adoption — *plan §10's third role*</td><td class="n">1</td><td class="n">4</td><td class="pcell"><span class="minibar"><i style="width:20%"></i></span> 20%</td></tr><tr><td>12. The role only Verz can fill — *Plan §10*</td><td class="n">0</td><td class="n">5</td><td class="pcell"><span class="minibar"><i style="width:0%"></i></span> 0%</td></tr><tr><td>13. Money redaction leaked through the byType buckets</td><td class="n">6</td><td class="n">2</td><td class="pcell"><span class="minibar"><i style="width:75%"></i></span> 75%</td></tr><tr><td>15. Platform architecture — Agent / Channel / Reasoner / Model separation</td><td class="n">58</td><td class="n">5</td><td class="pcell"><span class="minibar"><i style="width:92%"></i></span> 92%</td></tr><tr><td>16. The Company Brain platform — speed, learning, and the seams</td><td class="n">164</td><td class="n">98</td><td class="pcell"><span class="minibar"><i style="width:63%"></i></span> 63%</td></tr>
           </tbody>
         </table>
       </details>
@@ -7669,7 +7713,20 @@ which becomes a prerequisite for departments rather than build-ahead.</p>
 <li>15.3.1.5 ⚠️ <strong>15.3.2&#39;s own count is stale: 23 hardcoded <code>&quot;mira&quot;</code> literals, not 16.</strong> The item says <em>&quot;nine in the ask route and seven in the Lark webhook&quot;</em>. Measured today: <strong>11 in the ask route</strong> (it grew by two during 15.2.x, including <code>resolveChannel(supabase, &quot;mira&quot;, kind)</code>), 7 in the Lark webhook, <strong>plus 5 the item never counted</strong>. Of those 5, four in <code>chat.tsx</code> are a UI bubble-role discriminant (<code>role: &quot;you&quot; | &quot;mira&quot;</code>) — a DIFFERENT defect, since a bubble labelled <em>mira</em> lies once a second agent answers — and one in <code>new-assistant.tsx</code> is a deliberate <em>copy tools from MIRA</em> template. <strong>18 genuine targets. An item that names a count ages, and this one aged against my own edits</strong></li>
 </ul>
 </li>
-<li>15.3.2 ⬜ The agent becomes a parameter. Assistant key on the request, defaulting to mira, threaded through all sixteen hardcoded literals, nine in the ask route and seven in the Lark webhook. The system prompt becomes a built floor prompt from name and description, so a null config row cannot hand a second agent MIRA&#39;s identity. Identity-pattern matching and rate-limit messaging built from the resolved agent&#39;s name</li>
+<li><del>15.3.2</del> ✅ <strong>DONE 2026-08-24, in three steps.</strong> The agent is a parameter: <strong>14 hardcoded <code>mira</code> literals to zero</strong> across the ask route and the Lark webhook, a floor prompt so a blank row cannot hand a second agent MIRA&#39;s identity, and user-facing text that names the agent asked for. Each step deployed and verified against live before the next<ul>
+<li><del>15.3.2.1</del> ✅ <strong>Step 1 — the safety half, and it was the real one.</strong> <code>assistants.system_prompt</code> is nullable and NULL is the documented way to say <em>use the default</em> — and the default was MIRA&#39;s prompt AND MIRA&#39;s introduction, <strong>for every key</strong>. So the second agent Verz creates would have introduced itself as the maintenance assistant and answered under her instructions, on a row somebody left blank on purpose, <strong>with nothing erroring</strong>. <code>BUILT_IN_ASSISTANT_KEY</code> declares in one place what fifteen call sites were assuming; any other key gets a floor built from its own <code>name</code> and <code>description</code></li>
+<li><del>15.3.2.2</del> ✅ <strong>The floor says outright that no prompt has been written for it.</strong> A fluent default is worse than an obviously empty one — it is how an agent nobody configured goes unnoticed for a month. And the error branch is the case worth thinking about: a failed read leaves no name to build a floor from, so a non-default agent falls back to a floor naming <strong>nobody</strong> rather than to MIRA&#39;s identity. <strong>Vague and honest beats fluent and wrong about who is speaking</strong></li>
+<li><del>15.3.2.3</del> ✅ <strong><code>floorPrompt</code>/<code>floorIntroduction</code> live in their own module, and the reason is testability not tidiness.</strong> <code>assistant-config.ts</code> imports <code>./reasoner</code>, which pulls in <code>@/lib/brain/llm</code> and the whole provider stack, so <strong>raw Node cannot load it and no eval could reach anything defined there</strong>. Same move as <code>prompt-digest.ts</code> and <code>lib/ui/markdown-blocks.ts</code>. <code>npm run eval:floor</code>, <strong>12 assertions, in the gate</strong> — and proved it FAILS: seeding the old behaviour breaks 4 of 12, exit 1</li>
+<li><del>15.3.2.4</del> ✅ <strong>There is one agent in the database, so the case that matters is a row that does not exist yet.</strong> That is precisely why the decision became a pure function — testable <strong>now</strong>, rather than discovered by the first person to create a second agent. CP8 the other way round: an empty table cannot corroborate, so do not wait for it to</li>
+<li><del>15.3.2.5</del> ✅ <strong>Step 2 — and the two halves take their agent from DIFFERENT places, which is the architecture rather than an inconsistency.</strong> The ask route is called by something that may name an agent, so it takes <code>assistantKey</code> on the body. <strong>The Lark webhook IS a door</strong>, and a door names the agent behind it, so it reads <code>larkChannel.agentKey</code> from the row it already resolves — 16.0.5.4&#39;s direction</li>
+<li><del>15.3.2.6</del> ✅ <strong>STRICT ON A PRESENT VALUE, DEFAULTING ON AN ABSENT ONE — the 16.0.5.1 lesson applied deliberately this time.</strong> Strict validation of a caller-supplied value needs the callers enumerated first; not doing that took the web console down for two hours. <strong>Grepped before writing the line</strong>: nothing sends <code>assistantKey</code> today, so an absent value cannot break a caller and a present one can only come from a caller written after the line existed. Trimmed, because <code>mira </code> with a trailing carriage return is the same agent</li>
+<li><del>15.3.2.7</del> ✅ <strong><code>assistantKey</code> is deliberately NOT service-caller-only</strong>, unlike <code>promptVersionId</code> and <code>source</code>. Naming an agent is what makes a multi-agent system usable from a channel; what must be gated is whether this ASKER may use that AGENT — <code>role_assistants</code>, which is <strong>15.3.3</strong>. Gating it here would be theatre that blocks the feature; gating it nowhere forever would be the real hole</li>
+<li><del>15.3.2.8</del> ✅ <strong>Step 3 was found by the step-2 PROBE, not by reading.</strong> Asking as <code>no-such-agent</code> was correctly refused — and the refusal read <em>“MIRA is not set up to answer here yet”</em>. <strong>The wrong agent named in the one sentence whose entire job is to say which agent.</strong> <code>channelRefusalMessage</code> already took a name, defaulted to <code>&quot;MIRA&quot;</code>, and <strong>no caller ever passed one</strong> — a parameter that exists and is never used. Now: <code>no-such-agent is not set up to answer here yet</code>, verified live</li>
+<li><del>15.3.2.9</del> ✅ <strong><code>ResolvedChannel.agentName</code>, free on the embed the query already makes.</strong> No extra round trip, which matters because 16.B.16 measured one at <strong>301ms on the pre-model path of every question</strong>. It is a THIRD name on an object that already had two — <code>name</code> is the DOOR&#39;s, <code>agentKey</code> is an identifier nobody should be shown — and two of them being interchangeable is exactly how the refusal named the wrong agent. Both fallback paths name the agent <strong>asked for</strong>, because no row was read and asserting a friendly name would claim a row we did not get</li>
+<li><del>15.3.2.10</del> ✅ <strong>The roadmap&#39;s own count was 16 and the truth was 23, of which 18 were targets.</strong> Recorded under 15.3.1.5 and settled here: 14 were real and are gone, one remains in the Lark webhook (16.0.5.4.6 — finding the door still requires naming the agent, which needs a routing decision), four in <code>chat.tsx</code> are a UI bubble-role discriminant and a <strong>different</strong> defect, and one in <code>new-assistant.tsx</code> is a deliberate <em>copy tools from MIRA</em> template</li>
+<li><del>15.3.2.11</del> ✅ <strong><code>npm run probe:agent-parameter</code> is committed rather than thrown away</strong> — 7 assertions against the DEPLOYED api. It asks an <strong>identity question</strong>, answered from a stored string with no model call, so it threads the parameter through channel resolution, config lookup and the ledger <strong>without spending anything</strong>. The cost of a probe decides whether anybody runs it</li>
+</ul>
+</li>
 <li>15.3.3 ⬜ <code>role_assistants</code> starts gating. A real SQL function call from identity resolution, the already-declared no-channel-access reason wired up, and the auto-grant on role creation deleted in favour of an explicit choice on the role form</li>
 </ul>
 <h3 id="phase-4-the-reasoner-seam-about-3-days-hard-deadline-before-">Phase 4 — the Reasoner seam (about 3 days) — hard deadline: before §3.3.3</h3>
