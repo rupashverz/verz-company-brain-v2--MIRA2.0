@@ -100,11 +100,25 @@ export async function POST(req: NextRequest) {
   // this resolves everyone to full capabilities and changes nothing. Flipping
   // BRAIN_ACCESS_MODE=whitelist is what turns it on.
   const channelKey = body.channel === "lark" ? "mira-lark" : body.channel === "web_ui" ? "mira-web" : null;
+  // THE RAW CREDENTIAL, kept separate from what `resolveIdentity` makes of it.
+  //
+  // `identity.isServiceCaller` is NOT this. It is this AND "names nobody",
+  // because a trusted caller that names a person is asking on that person's
+  // behalf and the whitelist is about them. Correct for access, wrong for
+  // deciding whether a caller may use a test parameter — the conformance suite
+  // asks AS a real staff member on purpose, to prove redaction applies, so it
+  // carries the token and is not a "service caller".
+  //
+  // Two questions, two names.
+  const fromOurInfrastructure = await hasValidServiceToken(
+    req.headers.get("x-brain-service-token")
+  );
+
   const identity = await resolveIdentity(supabase, {
     larkOpenId: body.employeeExternalId ?? null,
     email: body.employeeEmail ?? null,
     channelKey,
-    isServiceCaller: await hasValidServiceToken(req.headers.get("x-brain-service-token")),
+    isServiceCaller: fromOurInfrastructure,
   });
 
   if (!identity.allowed) {
@@ -234,7 +248,7 @@ export async function POST(req: NextRequest) {
   let pinnedPrompt: string | null = null;
 
   if (body.promptVersionId) {
-    if (!identity.isServiceCaller) {
+    if (!fromOurInfrastructure) {
       // 15.1.6. WHAT: a privileged parameter from a caller who may not use it.
       // Worth recording precisely because it should be rare — a signed-in
       // person sending `promptVersionId` is either a misconfigured harness or
@@ -276,7 +290,7 @@ export async function POST(req: NextRequest) {
   if (body.source && body.source !== "eval") {
     return NextResponse.json({ error: `Unknown source "${body.source}"` }, { status: 400 });
   }
-  if (body.source === "eval" && !identity.isServiceCaller) {
+  if (body.source === "eval" && !fromOurInfrastructure) {
     await recordRefusal(supabase, {
       channel: body.channel ?? "api",
       reason: "privileged_parameter",
