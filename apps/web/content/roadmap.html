@@ -451,10 +451,10 @@ tr.d3 .tl-tx, tr.d4 .tl-tx { color: var(--muted, #6B6663); }
       </p>
       <div class="progress">
         <div class="progress-head">
-          <span class="progress-pct">58%</span>
-          <span class="progress-say"><b>421</b> done of <b>729</b> tracked tasks &middot; <b>302</b> to go (21 part done)</span>
+          <span class="progress-pct">59%</span>
+          <span class="progress-say"><b>431</b> done of <b>736</b> tracked tasks &middot; <b>299</b> to go (21 part done)</span>
         </div>
-        <div class="bar"><i style="width:58%"></i></div>
+        <div class="bar"><i style="width:59%"></i></div>
         <p class="progress-note">
           <b>6</b> blocked (real work, waiting on something outside this repo)
           ARE divided by, for the same reason retired is not: blocking a task must not
@@ -480,7 +480,7 @@ tr.d3 .tl-tx, tr.d4 .tl-tx { color: var(--muted, #6B6663); }
       <p class="doingnow idle"><b>Nothing in hand right now.</b> Next up: <code>16.0.8.4</code> Now unblocked — it was a business finding, so §2's paid-vs-free section is where it goes. And the segmentation gives it something…</p>
 
       <details class="tasklist" open>
-        <summary>Every task, 750 of them</summary>
+        <summary>Every task, 757 of them</summary>
         <p class="tl-note">
           Generated from the same lines the bar counts, so the two cannot disagree.
           <b>Part done</b> means started and unfinished — it does <em>not</em> mean somebody is
@@ -2662,7 +2662,7 @@ tr.d3 .tl-tx, tr.d4 .tl-tx { color: var(--muted, #6B6663); }
                 </tbody>
               </table>
             </details><details class="tl-sec">
-              <summary>Phase 3 — addressability (about 3.5 days, do not start before Phase 2) <span class="tl-count">16/17</span></summary>
+              <summary>Phase 3 — addressability (about 3.5 days, do not start before Phase 2) <span class="tl-count">23/23</span></summary>
               <table class="tl">
                 <tbody>
                 <tr class="d3">
@@ -2731,8 +2731,32 @@ tr.d3 .tl-tx, tr.d4 .tl-tx { color: var(--muted, #6B6663); }
                   <td class="tl-tx">npm run probe:agent-parameter is committed rather than thrown away — 7 assertions against the DEPLOYED api. It asks an identity…</td>
                 </tr><tr class="d3">
                   <td class="tl-id"><code>15.3.3</code></td>
-                  <td class="tl-st"><span class="st-open">Not started</span></td>
-                  <td class="tl-tx">role_assistants starts gating. A real SQL function call from identity resolution, the already-declared no-channel-access reason…</td>
+                  <td class="tl-st"><span class="st-done">Done</span></td>
+                  <td class="tl-tx">DONE 2026-08-24 — role_assistants gates, and it refuses nobody who works here today. The table has held 8 rows since 0029 and…</td>
+                </tr><tr class="d4">
+                  <td class="tl-id"><code>15.3.3.1</code></td>
+                  <td class="tl-st"><span class="st-done">Done</span></td>
+                  <td class="tl-tx">MEASURED BEFORE SWITCHING IT ON, because this refuses real people. 9 roles, 8 grants, 126 active employees. The only role…</td>
+                </tr><tr class="d4">
+                  <td class="tl-id"><code>15.3.3.2</code></td>
+                  <td class="tl-st"><span class="st-done">Done</span></td>
+                  <td class="tl-tx">Two round trips, one round trip's worth of latency. Run CONCURRENTLY rather than folded into employee_capabilities, and both…</td>
+                </tr><tr class="d4">
+                  <td class="tl-id"><code>15.3.3.3</code></td>
+                  <td class="tl-st"><span class="st-done">Done</span></td>
+                  <td class="tl-tx">The ordering is load-bearing. Checked AFTER the capability-error branch and BEFORE the empty-capabilities branch, so a suspended…</td>
+                </tr><tr class="d4">
+                  <td class="tl-id"><code>15.3.3.4</code></td>
+                  <td class="tl-st"><span class="st-done">Done</span></td>
+                  <td class="tl-tx">Part three, migration 0109: creating a role stops silently granting an agent. admin_roles_create inserted a role_assistants row…</td>
+                </tr><tr class="d4">
+                  <td class="tl-id"><code>15.3.3.5</code></td>
+                  <td class="tl-st"><span class="st-done">Done</span></td>
+                  <td class="tl-tx">And it is only safe in this order. Removing the auto-grant BEFORE 0108 would have produced a role whose holders could ask…</td>
+                </tr><tr class="d4">
+                  <td class="tl-id"><code>15.3.3.6</code></td>
+                  <td class="tl-st"><span class="st-done">Done</span></td>
+                  <td class="tl-tx">Verified against live rather than reasoned about*: staff, maintenance and super_admin reach mira; suspended is refused; an…</td>
                 </tr>
                 </tbody>
               </table>
@@ -3486,7 +3510,7 @@ tr.d3 .tl-tx, tr.d4 .tl-tx { color: var(--muted, #6B6663); }
                 </tbody>
               </table>
             </details><details class="tl-sec">
-              <summary>Phase 0 — §15's live defects, wiring, and the idle capability (~7 days) <span class="tl-count">18/23</span></summary>
+              <summary>Phase 0 — §15's live defects, wiring, and the idle capability (~7 days) <span class="tl-count">20/23</span></summary>
               <table class="tl">
                 <tbody>
                 <tr class="d3">
@@ -3539,12 +3563,12 @@ tr.d3 .tl-tx, tr.d4 .tl-tx { color: var(--muted, #6B6663); }
                   <td class="tl-tx">Two things closed that nobody should re-derive. unknown is NOT EXERCISED — every undated plan also has a zero balance, so nothing…</td>
                 </tr><tr class="d4">
                   <td class="tl-id"><code>16.0.8.5.4</code></td>
-                  <td class="tl-st"><span class="st-open">Not started</span></td>
-                  <td class="tl-tx">Three rows of genuine drift are left unhandled, on purpose. Fixwerks (24.5/0.5/0), Ledgen (22/3/0), Love for Craft (18/7/0) have…</td>
+                  <td class="tl-st"><span class="st-done">Done</span></td>
+                  <td class="tl-tx">DECIDED AGAINST — three rows of genuine drift stay unhandled, on purpose. Fixwerks (24.5/0.5/0), Ledgen (22/3/0), Love for Craft…</td>
                 </tr><tr class="d4">
                   <td class="tl-id"><code>16.0.8.5.5</code></td>
-                  <td class="tl-st"><span class="st-open">Not started</span></td>
-                  <td class="tl-tx">client360.ts still does not pass the balance, so it emits unverified_balance on every zero-used plan today. website360.ts has the…</td>
+                  <td class="tl-st"><span class="st-done">Done</span></td>
+                  <td class="tl-tx">CLOSED the same day, once the file was free. client360.ts now passes the balance through. It was held for a few hours because a…</td>
                 </tr><tr class="d4">
                   <td class="tl-id"><code>16.0.8.6</code></td>
                   <td class="tl-st"><span class="st-done">Done</span></td>
@@ -3585,7 +3609,7 @@ tr.d3 .tl-tx, tr.d4 .tl-tx { color: var(--muted, #6B6663); }
                 </tbody>
               </table>
             </details><details class="tl-sec">
-              <summary>Phase A — speed (the risk that matters) <span class="tl-count">6/25</span></summary>
+              <summary>Phase A — speed (the risk that matters) <span class="tl-count">7/26</span></summary>
               <table class="tl">
                 <tbody>
                 <tr class="d3">
@@ -3662,8 +3686,12 @@ tr.d3 .tl-tx, tr.d4 .tl-tx { color: var(--muted, #6B6663); }
                   <td class="tl-tx">evals/coverage-denominators.mjs — 38 checks, two walks, watched failing three ways. Neither walk enumerates what exists:…</td>
                 </tr><tr class="d4">
                   <td class="tl-id"><code>16.A.9.7</code></td>
+                  <td class="tl-st"><span class="st-done">Done</span></td>
+                  <td class="tl-tx">Two things went wrong while building it, recorded because both shapes recur. The first date-offset sweep was sign-inverted* —…</td>
+                </tr><tr class="d3">
+                  <td class="tl-id"><code>16.A.12</code></td>
                   <td class="tl-st"><span class="st-open">Not started</span></td>
-                  <td class="tl-tx">What this does NOT reach, said out loud. website_360 has no covered total yet — it returns rows, so nothing is uncovered there…</td>
+                  <td class="tl-tx">website_360 is the one money-bearing shape with no covered total. Split out of 16.A.9.7 rather than left holding that item open.…</td>
                 </tr><tr class="d3">
                   <td class="tl-id"><code>16.A.10</code></td>
                   <td class="tl-st"><span class="st-open">Not started</span></td>
@@ -4062,7 +4090,7 @@ tr.d3 .tl-tx, tr.d4 .tl-tx { color: var(--muted, #6B6663); }
         <table>
           <thead><tr><th>Section</th><th>Done</th><th>Open</th><th></th></tr></thead>
           <tbody>
-          <tr><td>1. Access & identity</td><td class="n">36</td><td class="n">4</td><td class="pcell"><span class="minibar"><i style="width:90%"></i></span> 90%</td></tr><tr><td>2. Admin Console</td><td class="n">61</td><td class="n">40</td><td class="pcell"><span class="minibar"><i style="width:60%"></i></span> 60%</td></tr><tr><td>2.9 Model benchmarking</td><td class="n">4</td><td class="n">1</td><td class="pcell"><span class="minibar"><i style="width:80%"></i></span> 80%</td></tr><tr><td>2.10 Admin console v2 — 🔨 *raised by Rupash 2026-08-17*</td><td class="n">20</td><td class="n">14</td><td class="pcell"><span class="minibar"><i style="width:59%"></i></span> 59%</td></tr><tr><td>2.11 Enterprise-grade sweep</td><td class="n">11</td><td class="n">10</td><td class="pcell"><span class="minibar"><i style="width:52%"></i></span> 52%</td></tr><tr><td>3. Infrastructure</td><td class="n">8</td><td class="n">16</td><td class="pcell"><span class="minibar"><i style="width:33%"></i></span> 33%</td></tr><tr><td>4. Data quality</td><td class="n">6</td><td class="n">3</td><td class="pcell"><span class="minibar"><i style="width:67%"></i></span> 67%</td></tr><tr><td>5. Knowledge — *Plan Phase 3, "ongoing"*</td><td class="n">2</td><td class="n">5</td><td class="pcell"><span class="minibar"><i style="width:29%"></i></span> 29%</td></tr><tr><td>6. MIRA's capability ladder — *Plan Phases 2, 6, 7, 8, 9, 10*</td><td class="n">26</td><td class="n">60</td><td class="pcell"><span class="minibar"><i style="width:30%"></i></span> 30%</td></tr><tr><td>7. Freshdesk AI assistant</td><td class="n">1</td><td class="n">6</td><td class="pcell"><span class="minibar"><i style="width:14%"></i></span> 14%</td></tr><tr><td>8. Commercial / Xero</td><td class="n">0</td><td class="n">6</td><td class="pcell"><span class="minibar"><i style="width:0%"></i></span> 0%</td></tr><tr><td>9. The other Brains</td><td class="n">4</td><td class="n">17</td><td class="pcell"><span class="minibar"><i style="width:19%"></i></span> 19%</td></tr><tr><td>10. Cost staging — *Plan §9*</td><td class="n">1</td><td class="n">6</td><td class="pcell"><span class="minibar"><i style="width:14%"></i></span> 14%</td></tr><tr><td>11. Adoption — *plan §10's third role*</td><td class="n">1</td><td class="n">4</td><td class="pcell"><span class="minibar"><i style="width:20%"></i></span> 20%</td></tr><tr><td>12. The role only Verz can fill — *Plan §10*</td><td class="n">0</td><td class="n">5</td><td class="pcell"><span class="minibar"><i style="width:0%"></i></span> 0%</td></tr><tr><td>13. Money redaction leaked through the byType buckets</td><td class="n">6</td><td class="n">2</td><td class="pcell"><span class="minibar"><i style="width:75%"></i></span> 75%</td></tr><tr><td>15. Platform architecture — Agent / Channel / Reasoner / Model separation</td><td class="n">58</td><td class="n">5</td><td class="pcell"><span class="minibar"><i style="width:92%"></i></span> 92%</td></tr><tr><td>16. The Company Brain platform — speed, learning, and the seams</td><td class="n">176</td><td class="n">98</td><td class="pcell"><span class="minibar"><i style="width:64%"></i></span> 64%</td></tr>
+          <tr><td>1. Access & identity</td><td class="n">36</td><td class="n">4</td><td class="pcell"><span class="minibar"><i style="width:90%"></i></span> 90%</td></tr><tr><td>2. Admin Console</td><td class="n">61</td><td class="n">40</td><td class="pcell"><span class="minibar"><i style="width:60%"></i></span> 60%</td></tr><tr><td>2.9 Model benchmarking</td><td class="n">4</td><td class="n">1</td><td class="pcell"><span class="minibar"><i style="width:80%"></i></span> 80%</td></tr><tr><td>2.10 Admin console v2 — 🔨 *raised by Rupash 2026-08-17*</td><td class="n">20</td><td class="n">14</td><td class="pcell"><span class="minibar"><i style="width:59%"></i></span> 59%</td></tr><tr><td>2.11 Enterprise-grade sweep</td><td class="n">11</td><td class="n">10</td><td class="pcell"><span class="minibar"><i style="width:52%"></i></span> 52%</td></tr><tr><td>3. Infrastructure</td><td class="n">8</td><td class="n">16</td><td class="pcell"><span class="minibar"><i style="width:33%"></i></span> 33%</td></tr><tr><td>4. Data quality</td><td class="n">6</td><td class="n">3</td><td class="pcell"><span class="minibar"><i style="width:67%"></i></span> 67%</td></tr><tr><td>5. Knowledge — *Plan Phase 3, "ongoing"*</td><td class="n">2</td><td class="n">5</td><td class="pcell"><span class="minibar"><i style="width:29%"></i></span> 29%</td></tr><tr><td>6. MIRA's capability ladder — *Plan Phases 2, 6, 7, 8, 9, 10*</td><td class="n">26</td><td class="n">60</td><td class="pcell"><span class="minibar"><i style="width:30%"></i></span> 30%</td></tr><tr><td>7. Freshdesk AI assistant</td><td class="n">1</td><td class="n">6</td><td class="pcell"><span class="minibar"><i style="width:14%"></i></span> 14%</td></tr><tr><td>8. Commercial / Xero</td><td class="n">0</td><td class="n">6</td><td class="pcell"><span class="minibar"><i style="width:0%"></i></span> 0%</td></tr><tr><td>9. The other Brains</td><td class="n">4</td><td class="n">17</td><td class="pcell"><span class="minibar"><i style="width:19%"></i></span> 19%</td></tr><tr><td>10. Cost staging — *Plan §9*</td><td class="n">1</td><td class="n">6</td><td class="pcell"><span class="minibar"><i style="width:14%"></i></span> 14%</td></tr><tr><td>11. Adoption — *plan §10's third role*</td><td class="n">1</td><td class="n">4</td><td class="pcell"><span class="minibar"><i style="width:20%"></i></span> 20%</td></tr><tr><td>12. The role only Verz can fill — *Plan §10*</td><td class="n">0</td><td class="n">5</td><td class="pcell"><span class="minibar"><i style="width:0%"></i></span> 0%</td></tr><tr><td>13. Money redaction leaked through the byType buckets</td><td class="n">6</td><td class="n">2</td><td class="pcell"><span class="minibar"><i style="width:75%"></i></span> 75%</td></tr><tr><td>15. Platform architecture — Agent / Channel / Reasoner / Model separation</td><td class="n">65</td><td class="n">4</td><td class="pcell"><span class="minibar"><i style="width:94%"></i></span> 94%</td></tr><tr><td>16. The Company Brain platform — speed, learning, and the seams</td><td class="n">179</td><td class="n">96</td><td class="pcell"><span class="minibar"><i style="width:65%"></i></span> 65%</td></tr>
           </tbody>
         </table>
       </details>
@@ -7775,7 +7803,15 @@ which becomes a prerequisite for departments rather than build-ahead.</p>
 <li><del>15.3.2.11</del> ✅ <strong><code>npm run probe:agent-parameter</code> is committed rather than thrown away</strong> — 7 assertions against the DEPLOYED api. It asks an <strong>identity question</strong>, answered from a stored string with no model call, so it threads the parameter through channel resolution, config lookup and the ledger <strong>without spending anything</strong>. The cost of a probe decides whether anybody runs it</li>
 </ul>
 </li>
-<li>15.3.3 ⬜ <code>role_assistants</code> starts gating. A real SQL function call from identity resolution, the already-declared no-channel-access reason wired up, and the auto-grant on role creation deleted in favour of an explicit choice on the role form</li>
+<li><del>15.3.3</del> ✅ <strong>DONE 2026-08-24 — <code>role_assistants</code> gates, and it refuses nobody who works here today.</strong> The table has held 8 rows since 0029 and <strong>every reader was an admin screen</strong>: it said which roles reach which agents, the console let an administrator toggle it, and <code>/api/brain/ask</code> never looked. Same object as <code>client.money</code> gating nothing for two days and the three unread <code>channels.config</code> keys — <strong>a control that looks configured and is not, which is worse than an absent one because somebody reads it and believes the system does what it says</strong><ul>
+<li><del>15.3.3.1</del> ✅ <strong>MEASURED BEFORE SWITCHING IT ON, because this refuses real people.</strong> 9 roles, 8 grants, 126 active employees. <strong>The only role reaching no agent is <code>suspended</code></strong>, whose five holders are the external contractors the whitelist already refuses. So the gate refuses exactly the people who are already refused — <strong>it changes nothing today, which is the condition under which a fail-closed control is safe to switch on</strong>. Had one active staff role lacked a grant this would have been a lockout for that team on the next question, with the console showing a perfectly reasonable roles table throughout</li>
+<li><del>15.3.3.2</del> ✅ <strong>Two round trips, one round trip&#39;s worth of latency.</strong> Run CONCURRENTLY rather than folded into <code>employee_capabilities</code>, and both halves are deliberate. <strong>Concurrent</strong>, because 16.B.16 measured a production round trip at 301ms and the pre-model path already makes four — a fifth in series costs 301ms on every question, a fifth in parallel is roughly free. <strong>Not folded</strong>, because <em>your role does not reach this agent</em> arriving as <em>you have no capabilities</em> is reported as <code>suspended</code>, and somebody would spend an afternoon looking for a suspension nobody set</li>
+<li><del>15.3.3.3</del> ✅ <strong>The ordering is load-bearing.</strong> Checked AFTER the capability-error branch and BEFORE the empty-capabilities branch, so a suspended person is still told they are suspended rather than told something technically true and useless. <code>agent_not_permitted</code> is a <strong>third sentence, not a variant</strong>: they work here, they are not suspended, and the fix is one setting on a role — neither of the other two sentences would send anybody there</li>
+<li><del>15.3.3.4</del> ✅ <strong>Part three, migration 0109: creating a role stops silently granting an agent.</strong> <code>admin_roles_create</code> inserted a <code>role_assistants</code> row for <code>mira</code> on every new role, and <strong>that was correct while the table gated nothing</strong> — the row was documentation, and the console&#39;s own note argued for it. 0108 made it enforcement, and an auto-grant on a control that gates means <strong>per-role agent access is decided by whatever the create function hardcoded</strong>, which is the whole point of Phase F thrown away by a literal</li>
+<li><del>15.3.3.5</del> ✅ <strong>And it is only safe in this order.</strong> Removing the auto-grant BEFORE 0108 would have produced a role whose holders could ask anything while the console showed no agent — wrong in the quiet direction. After 0108 it produces a refusal that <strong>names its own fix</strong>. The eight existing grants are untouched: <strong>this changes the default, not anybody&#39;s access</strong>, and a migration that silently revoked from 126 people while claiming to change a default would be the worst kind of tidy</li>
+<li><del>15.3.3.6</del> ✅ <strong>Verified against live rather than reasoned about</strong>: <code>staff</code>, <code>maintenance</code> and <code>super_admin</code> reach <code>mira</code>; <code>suspended</code> is refused; an unknown agent is refused. The one thing 15.3.3 named that did NOT come back is the <em>already-declared no-channel-access reason</em> — §16.0.5 made channel access real on 2026-08-23 as <strong>four</strong> reasons in <code>channels.ts</code> needing four different actions, and folding them back into one here would undo that</li>
+</ul>
+</li>
 </ul>
 <h3 id="phase-4-the-reasoner-seam-about-3-days-hard-deadline-before-">Phase 4 — the Reasoner seam (about 3 days) — hard deadline: before §3.3.3</h3>
 <ul>
@@ -8176,7 +8212,7 @@ Phase E items gated, two deferred to Phase G, one merged.</p>
 </tr>
 <tr>
 <td>A — speed</td>
-<td><strong>11</strong></td>
+<td><strong>12</strong></td>
 <td><strong>15–17</strong></td>
 <td>~23</td>
 <td>16.A.3 is ~3d: loop, interface and streaming in one change so the corpus certifies once. Plus coverage (16.A.9) and the renewal queue (16.A.10)</td>
@@ -8964,8 +9000,8 @@ highest value-per-day item in the whole programme.</p>
 <li><del>16.0.8.5.1</del> ✅ <strong>The ordering IS the fix: the shape check now runs before the age check.</strong> <em>“This contract has ended, so the allowance shown is not available”</em> is a sentence about a figure that exists, and on 1,070 ended plans <strong>there is no figure to qualify</strong>. At the reader — the 551 active plans — <code>none_logged</code> went 315 → 136 and <code>no_contracted_hours</code> 0 → 242</li>
 <li><del>16.0.8.5.2</del> ✅ <strong><code>evals/hours-caveats.mjs</code> asserts the CLAIM, not the return value.</strong> For each state it checks the sentence against the plan&#39;s own columns over every live row — because the old defect <strong>passed typecheck, lint, build and every eval</strong>: the code behaved correctly and the sentence did not match the row. <strong>Proven able to fail twice</strong>: the pre-fix function is a permanent negative control that must keep failing (2,476 rows), and the shipped fix was deliberately tampered with, seen red, and restored. 22 assertions</li>
 <li><del>16.0.8.5.3</del> ✅ <strong>Two things closed that nobody should re-derive.</strong> <code>unknown</code> is <strong>NOT EXERCISED</strong> — every undated plan also has a zero balance, so nothing reaches it and its wording is unverified; reported as such, never as a pass. And <strong>the 1,154 headline rows never reached a reader</strong>, because both consumers only qualify <code>contract_status === &quot;active&quot;</code> and all 1,154 are ended or undated. <strong>That is luck about today&#39;s filter, not a property of the code</strong> — at the reader the old sentence was false on <strong>179 of 551 (32.5%)</strong></li>
-<li>16.0.8.5.4 ⬜ <strong>Three rows of genuine drift are left unhandled, on purpose.</strong> Fixwerks (24.5/0.5/0), Ledgen (22/3/0), Love for Craft (18/7/0) have <code>used &gt; 0</code> and <code>bal = 0</code>, so they return <code>tracked</code> and get <strong>no</strong> caveat — nothing false is said, but a <em>0 remaining</em> that contradicts <code>contracted − used</code> is quoted as measured. A sixth state for three rows was judged not worth the surface; <strong>recorded so it is a decision rather than an oversight</strong></li>
-<li>16.0.8.5.5 ⬜ <strong><code>client360.ts</code> still does not pass the balance, so it emits <code>unverified_balance</code> on every zero-used plan today.</strong> <code>website360.ts</code> has the two-line fix; <code>client360.ts</code> was held because a <strong>parallel worker was mid-edit in it</strong> and a read-modify-write there loses their work. <code>HoursInput</code> takes the fields as <strong>optional</strong> deliberately — required would have red-lit typecheck in a file that session did not own, and <strong>a degraded caveat that is TRUE beats a precise one that is wrong</strong></li>
+<li><del>16.0.8.5.4</del> ✅ <strong>DECIDED AGAINST — three rows of genuine drift stay unhandled, on purpose.</strong> Fixwerks (24.5/0.5/0), Ledgen (22/3/0), Love for Craft (18/7/0) have <code>used &gt; 0</code> and <code>bal = 0</code>, so they return <code>tracked</code> and get <strong>no</strong> caveat — nothing false is said, but a <em>0 remaining</em> that contradicts <code>contracted − used</code> is quoted as measured. A sixth state for three rows was judged not worth the surface; <strong>recorded so it is a decision rather than an oversight</strong></li>
+<li><del>16.0.8.5.5</del> ✅ <strong>CLOSED the same day, once the file was free.</strong> <code>client360.ts</code> now passes the balance through. It was held for a few hours because a parallel worker was mid-edit in that file and a read-modify-write there loses their work — <strong>the one genuine cost of running four lanes in one tree, paid deliberately rather than by overwriting somebody</strong>. Original: <code>client360.ts</code> still does not pass the balance, so it emits <code>unverified_balance</code> on every zero-used plan today.** <code>website360.ts</code> has the two-line fix; <code>client360.ts</code> was held because a <strong>parallel worker was mid-edit in it</strong> and a read-modify-write there loses their work. <code>HoursInput</code> takes the fields as <strong>optional</strong> deliberately — required would have red-lit typecheck in a file that session did not own, and <strong>a degraded caveat that is TRUE beats a precise one that is wrong</strong></li>
 <li><del>16.0.8.6</del> ✅ <strong>DONE 2026-08-24 — 0026&#39;s header stops blaming drift for emptiness.</strong> Counted independently: <strong>1,154 of 1,157</strong> non-reconciling rows are <code>used=0 AND bal=0</code> (99.74%), and drift is <strong>3 rows, all three nameable</strong>. The item&#39;s own figures were off by one each — the table grew 4,537 → 4,544 — <strong>and its “0.09%” is 3/3,220 quoted under a sentence whose denominator is 1,156</strong>, where the honest pair is <em>0.3% of the gap, 0.09% of all contracted rows</em>. <strong>Quoting a percentage without its denominator is 16.A.9&#39;s defect, committed inside the item that fixes it</strong></li>
 <li><del>16.0.8.6.1</del> ✅ <strong><code>CLAUDE.md</code> corrected at the same time</strong>, because it carried the same sentence and is loaded into every future session — a wrong fact there propagates. The old text called the ~36% <em>“Laravel&#39;s own drift — the four columns are independently editable running totals”</em>, which is <strong>true of three rows and false of 1,154</strong></li>
 <li><del>16.0.8.7</del> ✅ <strong>Two stale facts in the documents of record, both verified independently before being recorded.</strong> <code>status_raw</code> is <strong>1 = active, 2 = ended</strong> — my own paginated count: 605 of 609 status-1 rows have a FUTURE end date, 3,840 of 3,848 status-2 rows a past one. <code>0001_core_entities.sql</code> says <em>“2 … Ongoing-looking”</em>, the opposite. And <code>maintenance_types</code> is <strong>23 rows</strong>, not the 25 in <code>0006</code> and <code>CLAUDE.md</code>; Supabase matches Laravel exactly, so this is stale documentation and not sync loss. <strong>Checked rather than accepted</strong> — a reported finding that contradicts a document of record is exactly the one to re-measure</li>
@@ -9015,8 +9051,10 @@ alongside Phase A; most touch nothing Phase A touches.</p>
 <li><del>16.A.9.4</del> ✅ <strong>Why the coverage survives redaction, argued rather than assumed.</strong> Existence is not magnitude, and <code>redactMoney</code>&#39;s own note already discloses that such values exist and were removed; no differencing of counts produces an amount. And withholding it <strong>recreates the defect through a person</strong>: a support agent told only <em>“values removed”</em> asks a colleague for <em>“the renewal total”</em> and gets a number computed over 29% of the rows — propagating it somewhere nothing can test it. The one real disclosure is that <code>with_value: 1</code> on a single-row aggregate says a price exists, which is strictly better than the <em>“no price on file”</em> misreading 0046&#39;s note exists to prevent</li>
 <li><del>16.A.9.5</del> ⚠️ <strong>Two of the three quoted figures held; the headline did not, and it is recorded rather than quietly restated.</strong> Prices on <strong>700 of 2,920</strong> dated live service lines (24.0%) and a non-zero contract value on <strong>261 of 4,544</strong> plans reproduce exactly — the second <strong>only because it counts non-zero</strong>: <code>contract_value</code> is non-null on <strong>3,292</strong> rows of which <strong>3,031 are literally <code>0</code></strong>, which is this item&#39;s own defect one level down. But the 30-day window measures <strong>15,533.24 across 49 of 153</strong>, not 17,264 across 51 of 176, and <strong>no date offset from 0 to 4 days reproduces it</strong> — not tombstones, not maintenance rows folded in, and the data has not moved since the 08-22 sync. The shape holds (68% unpriced); the numbers were most likely measured against <strong>v1</strong>, which could not be checked from here for want of credentials</li>
 <li><del>16.A.9.6</del> ✅ <strong><code>evals/coverage-denominators.mjs</code> — 38 checks, two walks, watched failing three ways.</strong> Neither walk enumerates what exists: aggregates are found by discriminator, and bare totals by names <strong>derived from <code>MONEY_FIELDS</code></strong>, so a new money column brings its own forbidden totals. <strong>Both walks would pass on a denominator equal to the priced subset</strong> — internally consistent and exactly wrong — so the fixture client is first PROVED from the raw tables to hold both priced and unpriced rows (CP8), picked deterministically rather than by an unordered <code>.limit(1)</code>. <code>--seed=bare-total</code>, <code>--seed=subset-denominator</code> and <code>--seed=leaky-redaction</code> each exit 1, and <strong>the subset seed trips none of the well-formedness checks</strong>, which is the whole argument for the third assertion</li>
-<li>16.A.9.7 ⬜ <strong>What this does NOT reach, said out loud.</strong> <code>website_360</code> has no covered total yet — it returns rows, so nothing is uncovered there today, but it is the one remaining money-bearing shape without one. And two things went wrong while building it: the first date-offset sweep was <strong>sign-inverted</strong>, replaying the window a day into the FUTURE and briefly making the renewal figure look reproducible; and appending the trace suffix inside <code>summariseToolResult</code> <strong>double-stamped it</strong> via <code>find_client</code>&#39;s delegation, fixed by splitting <code>summariseCore</code> and now asserted</li>
+<li><del>16.A.9.7</del> ✅ <strong>Two things went wrong while building it, recorded because both shapes recur.</strong> The first date-offset sweep was <strong>sign-inverted</strong> — replaying the window a day into the FUTURE rather than the past — and briefly made the unreproducible renewal figure look reproducible. <em>A sweep that finds what you expected is the one to re-read.</em> And appending the trace suffix inside <code>summariseToolResult</code> <strong>double-stamped it</strong> via <code>find_client</code>&#39;s delegation to another summariser; fixed by splitting <code>summariseCore</code> so the public boundary stamps exactly once, and now asserted</li>
 </ul>
+</li>
+<li><p>16.A.12 ⬜ <strong><code>website_360</code> is the one money-bearing shape with no covered total.</strong> Split out of 16.A.9.7 rather than left holding that item open. Nothing is uncovered there <strong>today</strong> — it returns rows and computes no aggregate, so there is no total travelling without its denominator — but it is the remaining surface where adding one would reintroduce the gap, and <code>website360.ts</code> already carries the <code>hoursTracking</code> fix as precedent for the shape</p>
 </li>
 <li><p>16.A.10 ⬜ <strong>A renewal queue with state, not a digest.</strong> The morning digest says what expires; nothing records whether anyone acted. <strong>70 lines lapsed in the last 90 days with no renewal note, and 143 renew_notes say &quot;no reply&quot;</strong> — a churn signal already collected, in plain text, that nothing reads. A renewal is a small workflow (noticed → contacted → replied → renewed or lost), and <strong>the outcome column is what makes 16.E.10 possible later</strong>; without it there is no ground truth to learn from</p>
 </li>
