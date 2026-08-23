@@ -131,7 +131,12 @@ const NOT_YET_RUNNING = [
   ["LangBot", "Phase G"],
   ["Dify", "Phase G"],
   ["AI SDK", "16.A.3"],
-  ["golden corpus", "16.A.1"],
+  // "golden corpus" REMOVED 2026-08-24: 16.A.1 landed. The tables are applied
+  // and seeded (155 questions, 23 with resolved ground truth) and a clean
+  // baseline of 23/23 is recorded, so naming it on the page is now a true
+  // statement about a thing that runs. This list is what is NOT running yet;
+  // leaving it here would force the page to keep marking it pending, which is
+  // the too-modest direction this checker also guards.
 ];
 
 // Words that frame a name as a CHOICE rather than a running component. Kept

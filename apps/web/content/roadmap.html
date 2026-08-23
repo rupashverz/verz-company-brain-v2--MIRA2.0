@@ -452,7 +452,7 @@ tr.d3 .tl-tx, tr.d4 .tl-tx { color: var(--muted, #6B6663); }
       <div class="progress">
         <div class="progress-head">
           <span class="progress-pct">59%</span>
-          <span class="progress-say"><b>439</b> done of <b>745</b> tracked tasks &middot; <b>299</b> to go (21 part done)</span>
+          <span class="progress-say"><b>443</b> done of <b>748</b> tracked tasks &middot; <b>299</b> to go (21 part done)</span>
         </div>
         <div class="bar"><i style="width:59%"></i></div>
         <p class="progress-note">
@@ -477,10 +477,10 @@ tr.d3 .tl-tx, tr.d4 .tl-tx { color: var(--muted, #6B6663); }
         <div class="count"><b>16</b><span>gated on a trigger</span></div>
       </div>
 
-      <p class="doingnow"><b>In hand right now:</b> <code>16.A.1</code> PART BUILT 2026-08-24 — schema, catalogue, seeder and runner exist; the seeding run has not been verified. Migration 0105 is…</p>
+      <p class="doingnow idle"><b>Nothing in hand right now.</b> Next up: <code>16.0.8.4</code> Now unblocked — it was a business finding, so §2's paid-vs-free section is where it goes. And the segmentation gives it something…</p>
 
       <details class="tasklist" open>
-        <summary>Every task, 766 of them</summary>
+        <summary>Every task, 769 of them</summary>
         <p class="tl-note">
           Generated from the same lines the bar counts, so the two cannot disagree.
           <b>Part done</b> means started and unfinished — it does <em>not</em> mean somebody is
@@ -3625,21 +3625,29 @@ tr.d3 .tl-tx, tr.d4 .tl-tx { color: var(--muted, #6B6663); }
                 </tbody>
               </table>
             </details><details class="tl-sec">
-              <summary>Phase A — speed (the risk that matters) <span class="tl-count">9/31</span></summary>
+              <summary>Phase A — speed (the risk that matters) <span class="tl-count">13/34</span></summary>
               <table class="tl">
                 <tbody>
                 <tr class="d3">
                   <td class="tl-id"><code>16.A.1</code></td>
-                  <td class="tl-st"><span class="st-doing">Doing now</span></td>
-                  <td class="tl-tx">PART BUILT 2026-08-24 — schema, catalogue, seeder and runner exist; the seeding run has not been verified. Migration 0105 is…</td>
+                  <td class="tl-st"><span class="st-done">Done</span></td>
+                  <td class="tl-tx">DONE 2026-08-24 — seeded, RLS verified, and a clean baseline recorded: 23 of 23. Migration 0105 (four tables, RLS on all four), a…</td>
                 </tr><tr class="d4">
                   <td class="tl-id"><code>16.A.1.1</code></td>
                   <td class="tl-st"><span class="st-done">Done</span></td>
                   <td class="tl-tx">The item's own premise is wrong, and the real numbers change the design.* It says 141 distinct real questions. Measured: 722…</td>
                 </tr><tr class="d4">
                   <td class="tl-id"><code>16.A.1.3</code></td>
-                  <td class="tl-st"><span class="st-open">Not started</span></td>
-                  <td class="tl-tx">Verify the seed, then verify the RLS. corpus:seed has not been run and the four tables are empty — which also means the RLS check…</td>
+                  <td class="tl-st"><span class="st-done">Done</span></td>
+                  <td class="tl-tx">RLS is verified rather than assumed, and the seeding is what made it verifiable. An RLS-protected table and an EMPTY table both…</td>
+                </tr><tr class="d4">
+                  <td class="tl-id"><code>16.A.1.5</code></td>
+                  <td class="tl-st"><span class="st-done">Done</span></td>
+                  <td class="tl-tx">THE FIRST BASELINE FAILED, AND THE FAILURE WAS IN THE CHECK.* 23 gradeable, 22 passed, 1 failed — and MIRA had answered “I don't…</td>
+                </tr><tr class="d4">
+                  <td class="tl-id"><code>16.A.1.6</code></td>
+                  <td class="tl-st"><span class="st-done">Done</span></td>
+                  <td class="tl-tx">Two phrases added from the answer that was OBSERVED, not from imagination — the list's own comment already insists on that,…</td>
                 </tr><tr class="d4">
                   <td class="tl-id"><code>16.A.1.4</code></td>
                   <td class="tl-st"><span class="st-done">Done</span></td>
@@ -3716,6 +3724,10 @@ tr.d3 .tl-tx, tr.d4 .tl-tx { color: var(--muted, #6B6663); }
                   <td class="tl-id"><code>16.A.9.7</code></td>
                   <td class="tl-st"><span class="st-done">Done</span></td>
                   <td class="tl-tx">Two things went wrong while building it, recorded because both shapes recur. The first date-offset sweep was sign-inverted* —…</td>
+                </tr><tr class="d3">
+                  <td class="tl-id"><code>16.A.13</code></td>
+                  <td class="tl-st"><span class="st-open">Not started</span></td>
+                  <td class="tl-tx">A corpus question took 79 seconds, against an 85-second wall-clock budget.* “The hosting for undergroundwines.com.sg is set to…</td>
                 </tr><tr class="d3">
                   <td class="tl-id"><code>16.A.12</code></td>
                   <td class="tl-st"><span class="st-open">Not started</span></td>
@@ -4126,7 +4138,7 @@ tr.d3 .tl-tx, tr.d4 .tl-tx { color: var(--muted, #6B6663); }
         <table>
           <thead><tr><th>Section</th><th>Done</th><th>Open</th><th></th></tr></thead>
           <tbody>
-          <tr><td>1. Access & identity</td><td class="n">36</td><td class="n">4</td><td class="pcell"><span class="minibar"><i style="width:90%"></i></span> 90%</td></tr><tr><td>2. Admin Console</td><td class="n">61</td><td class="n">40</td><td class="pcell"><span class="minibar"><i style="width:60%"></i></span> 60%</td></tr><tr><td>2.9 Model benchmarking</td><td class="n">4</td><td class="n">1</td><td class="pcell"><span class="minibar"><i style="width:80%"></i></span> 80%</td></tr><tr><td>2.10 Admin console v2 — 🔨 *raised by Rupash 2026-08-17*</td><td class="n">20</td><td class="n">14</td><td class="pcell"><span class="minibar"><i style="width:59%"></i></span> 59%</td></tr><tr><td>2.11 Enterprise-grade sweep</td><td class="n">11</td><td class="n">10</td><td class="pcell"><span class="minibar"><i style="width:52%"></i></span> 52%</td></tr><tr><td>3. Infrastructure</td><td class="n">8</td><td class="n">16</td><td class="pcell"><span class="minibar"><i style="width:33%"></i></span> 33%</td></tr><tr><td>4. Data quality</td><td class="n">6</td><td class="n">3</td><td class="pcell"><span class="minibar"><i style="width:67%"></i></span> 67%</td></tr><tr><td>5. Knowledge — *Plan Phase 3, "ongoing"*</td><td class="n">2</td><td class="n">5</td><td class="pcell"><span class="minibar"><i style="width:29%"></i></span> 29%</td></tr><tr><td>6. MIRA's capability ladder — *Plan Phases 2, 6, 7, 8, 9, 10*</td><td class="n">26</td><td class="n">60</td><td class="pcell"><span class="minibar"><i style="width:30%"></i></span> 30%</td></tr><tr><td>7. Freshdesk AI assistant</td><td class="n">1</td><td class="n">6</td><td class="pcell"><span class="minibar"><i style="width:14%"></i></span> 14%</td></tr><tr><td>8. Commercial / Xero</td><td class="n">0</td><td class="n">6</td><td class="pcell"><span class="minibar"><i style="width:0%"></i></span> 0%</td></tr><tr><td>9. The other Brains</td><td class="n">4</td><td class="n">17</td><td class="pcell"><span class="minibar"><i style="width:19%"></i></span> 19%</td></tr><tr><td>10. Cost staging — *Plan §9*</td><td class="n">1</td><td class="n">6</td><td class="pcell"><span class="minibar"><i style="width:14%"></i></span> 14%</td></tr><tr><td>11. Adoption — *plan §10's third role*</td><td class="n">1</td><td class="n">4</td><td class="pcell"><span class="minibar"><i style="width:20%"></i></span> 20%</td></tr><tr><td>12. The role only Verz can fill — *Plan §10*</td><td class="n">0</td><td class="n">5</td><td class="pcell"><span class="minibar"><i style="width:0%"></i></span> 0%</td></tr><tr><td>13. Money redaction leaked through the byType buckets</td><td class="n">6</td><td class="n">2</td><td class="pcell"><span class="minibar"><i style="width:75%"></i></span> 75%</td></tr><tr><td>15. Platform architecture — Agent / Channel / Reasoner / Model separation</td><td class="n">71</td><td class="n">2</td><td class="pcell"><span class="minibar"><i style="width:97%"></i></span> 97%</td></tr><tr><td>16. The Company Brain platform — speed, learning, and the seams</td><td class="n">181</td><td class="n">98</td><td class="pcell"><span class="minibar"><i style="width:65%"></i></span> 65%</td></tr>
+          <tr><td>1. Access & identity</td><td class="n">36</td><td class="n">4</td><td class="pcell"><span class="minibar"><i style="width:90%"></i></span> 90%</td></tr><tr><td>2. Admin Console</td><td class="n">61</td><td class="n">40</td><td class="pcell"><span class="minibar"><i style="width:60%"></i></span> 60%</td></tr><tr><td>2.9 Model benchmarking</td><td class="n">4</td><td class="n">1</td><td class="pcell"><span class="minibar"><i style="width:80%"></i></span> 80%</td></tr><tr><td>2.10 Admin console v2 — 🔨 *raised by Rupash 2026-08-17*</td><td class="n">20</td><td class="n">14</td><td class="pcell"><span class="minibar"><i style="width:59%"></i></span> 59%</td></tr><tr><td>2.11 Enterprise-grade sweep</td><td class="n">11</td><td class="n">10</td><td class="pcell"><span class="minibar"><i style="width:52%"></i></span> 52%</td></tr><tr><td>3. Infrastructure</td><td class="n">8</td><td class="n">16</td><td class="pcell"><span class="minibar"><i style="width:33%"></i></span> 33%</td></tr><tr><td>4. Data quality</td><td class="n">6</td><td class="n">3</td><td class="pcell"><span class="minibar"><i style="width:67%"></i></span> 67%</td></tr><tr><td>5. Knowledge — *Plan Phase 3, "ongoing"*</td><td class="n">2</td><td class="n">5</td><td class="pcell"><span class="minibar"><i style="width:29%"></i></span> 29%</td></tr><tr><td>6. MIRA's capability ladder — *Plan Phases 2, 6, 7, 8, 9, 10*</td><td class="n">26</td><td class="n">60</td><td class="pcell"><span class="minibar"><i style="width:30%"></i></span> 30%</td></tr><tr><td>7. Freshdesk AI assistant</td><td class="n">1</td><td class="n">6</td><td class="pcell"><span class="minibar"><i style="width:14%"></i></span> 14%</td></tr><tr><td>8. Commercial / Xero</td><td class="n">0</td><td class="n">6</td><td class="pcell"><span class="minibar"><i style="width:0%"></i></span> 0%</td></tr><tr><td>9. The other Brains</td><td class="n">4</td><td class="n">17</td><td class="pcell"><span class="minibar"><i style="width:19%"></i></span> 19%</td></tr><tr><td>10. Cost staging — *Plan §9*</td><td class="n">1</td><td class="n">6</td><td class="pcell"><span class="minibar"><i style="width:14%"></i></span> 14%</td></tr><tr><td>11. Adoption — *plan §10's third role*</td><td class="n">1</td><td class="n">4</td><td class="pcell"><span class="minibar"><i style="width:20%"></i></span> 20%</td></tr><tr><td>12. The role only Verz can fill — *Plan §10*</td><td class="n">0</td><td class="n">5</td><td class="pcell"><span class="minibar"><i style="width:0%"></i></span> 0%</td></tr><tr><td>13. Money redaction leaked through the byType buckets</td><td class="n">6</td><td class="n">2</td><td class="pcell"><span class="minibar"><i style="width:75%"></i></span> 75%</td></tr><tr><td>15. Platform architecture — Agent / Channel / Reasoner / Model separation</td><td class="n">71</td><td class="n">2</td><td class="pcell"><span class="minibar"><i style="width:97%"></i></span> 97%</td></tr><tr><td>16. The Company Brain platform — speed, learning, and the seams</td><td class="n">185</td><td class="n">98</td><td class="pcell"><span class="minibar"><i style="width:65%"></i></span> 65%</td></tr>
           </tbody>
         </table>
       </details>
@@ -8255,7 +8267,7 @@ Phase E items gated, two deferred to Phase G, one merged.</p>
 </tr>
 <tr>
 <td>A — speed</td>
-<td><strong>12</strong></td>
+<td><strong>13</strong></td>
 <td><strong>15–17</strong></td>
 <td>~23</td>
 <td>16.A.3 is ~3d: loop, interface and streaming in one change so the corpus certifies once. Plus coverage (16.A.9) and the renewal queue (16.A.10)</td>
@@ -9065,11 +9077,13 @@ alongside Phase A; most touch nothing Phase A touches.</p>
 </ul>
 <h3 id="phase-a-speed-the-risk-that-matters">Phase A — speed (the risk that matters)</h3>
 <ul>
-<li><p>16.A.1 ▶ <strong>PART BUILT 2026-08-24 — schema, catalogue, seeder and runner exist; the seeding run has not been verified.</strong> Migration 0105 is <strong>applied</strong> (four tables, RLS enabled on all four with a policy) and ~2,300 lines of catalogue, expectations, measurement, seeder and runner are committed. The worker was killed by a session limit before reporting, so this is marked part-done rather than done: <strong>what I verified myself is the measurement, not the seed</strong></p>
+<li><p><del>16.A.1</del> ✅ <strong>DONE 2026-08-24 — seeded, RLS verified, and a clean baseline recorded: 23 of 23.</strong> Migration 0105 (four tables, RLS on all four), a catalogue, expectations, a seeder and a runner. <code>corpus_questions</code> holds <strong>155</strong>, <code>corpus_expectations</code> <strong>94</strong>, of which <strong>23 are ground truth</strong> (human or derived — the only rows that can produce a pass). <strong>This is the gate 16.A.3 needs</strong>: run with <code>--label baseline</code>, swap the component, run again, compare two rows in <code>corpus_runs</code></p>
 <ul>
 <li><del>16.A.1.1</del> ✅ <strong>The item&#39;s own premise is wrong, and the real numbers change the design.</strong> It says <em>141 distinct real questions</em>. Measured: <strong>722 rows, 160 distinct exact, 155 normalised, a 4.66x repeat factor</strong> — and only <strong>40 distinct questions have even one human ask</strong>, because <strong>74.7% of traffic is machine and 16.5% is eval runs</strong>. A corpus built from <em>all</em> distinct questions would be three-quarters our own infrastructure talking to itself</li>
 <li><del>16.A.1.2</del> ⚠️ <strong>ZERO conversations are rated. There is no grading signal at all.</strong> 16.A.1 asks for <em>a graded set with expected answers</em> and <code>rating</code> is null on <strong>all 722 rows</strong>, so a corpus built honestly here is <strong>mostly ungraded</strong> — which is far more useful than 155 confident guesses, and is exactly the shape 16.A.1&#39;s own gating role requires. <strong>This is the number to know before anything is built on top of it</strong></li>
-<li>16.A.1.3 ⬜ <strong>Verify the seed, then verify the RLS.</strong> <code>corpus:seed</code> has not been run and the four tables are empty — which also means the RLS check is <strong>NOT EXERCISED</strong>: an RLS-protected table and an empty table both answer <code>[]</code> with <code>error: null</code> to the anon key, so nothing has yet proved the policy blocks anything. Re-check after seeding</li>
+<li><del>16.A.1.3</del> ✅ <strong>RLS is verified rather than assumed, and the seeding is what made it verifiable.</strong> An RLS-protected table and an EMPTY table both answer <code>[]</code> with <code>error: null</code> to the anon key, so before seeding nothing had been proved — reported then as <strong>NOT EXERCISED</strong>, not as a pass. With <strong>155 / 94 / 3 / 25</strong> rows in the four tables an anon read returning zero is unambiguous, and all four block. The seeder also <strong>refused to grade 4 catalogue entries</strong> whose expected value could not be resolved: they stay ungraded rather than becoming a check that can never pass</li>
+<li><del>16.A.1.5</del> ✅ <strong>THE FIRST BASELINE FAILED, AND THE FAILURE WAS IN THE CHECK.</strong> 23 gradeable, 22 passed, 1 failed — and MIRA had answered <em>“I don&#39;t find any website record for kumon.com.sg”</em>, which is <strong>exactly right</strong>: there is no such domain, the Kumon records are <code>kumonasiaoceania.com</code>. The absence-phrase list held <code>don&#39;t have</code> and <code>didn&#39;t find</code> and not <code>don&#39;t find</code>. <strong>CLAUDE.md records that a failing check on a factually correct answer has meant a wrong CHECK three times in this suite&#39;s history; this is the fourth</strong> — and it is the whole argument for running a baseline BEFORE building on it, since a corpus meant to certify component swaps would have certified a regression as a fix</li>
+<li><del>16.A.1.6</del> ✅ <strong>Two phrases added from the answer that was OBSERVED, not from imagination</strong> — the list&#39;s own comment already insists on that, because a phrase list written from guesses is how an absence check starts accepting a politely worded hallucination. Re-run: <strong>23 of 23, VERDICT PASS</strong>, recorded as a comparable row in <code>corpus_runs</code></li>
 <li><del>16.A.1.4</del> ✅ <strong>The write surface was checked before committing code nobody watched being written.</strong> The seeder touches only <code>corpus_questions</code> and <code>corpus_expectations</code>, never a business table, and the v2 refusal is centralised in <code>v2Client()</code> — <strong>one implementation that every writer imports, carrying the <code>no-store</code> fetch too</strong>, rather than the string copied into three files. I first recorded it as MISSING that assertion; a grep for the literal missed the helper</li>
 </ul>
 </li>
@@ -9102,6 +9116,8 @@ alongside Phase A; most touch nothing Phase A touches.</p>
 <li><del>16.A.9.6</del> ✅ <strong><code>evals/coverage-denominators.mjs</code> — 38 checks, two walks, watched failing three ways.</strong> Neither walk enumerates what exists: aggregates are found by discriminator, and bare totals by names <strong>derived from <code>MONEY_FIELDS</code></strong>, so a new money column brings its own forbidden totals. <strong>Both walks would pass on a denominator equal to the priced subset</strong> — internally consistent and exactly wrong — so the fixture client is first PROVED from the raw tables to hold both priced and unpriced rows (CP8), picked deterministically rather than by an unordered <code>.limit(1)</code>. <code>--seed=bare-total</code>, <code>--seed=subset-denominator</code> and <code>--seed=leaky-redaction</code> each exit 1, and <strong>the subset seed trips none of the well-formedness checks</strong>, which is the whole argument for the third assertion</li>
 <li><del>16.A.9.7</del> ✅ <strong>Two things went wrong while building it, recorded because both shapes recur.</strong> The first date-offset sweep was <strong>sign-inverted</strong> — replaying the window a day into the FUTURE rather than the past — and briefly made the unreproducible renewal figure look reproducible. <em>A sweep that finds what you expected is the one to re-read.</em> And appending the trace suffix inside <code>summariseToolResult</code> <strong>double-stamped it</strong> via <code>find_client</code>&#39;s delegation to another summariser; fixed by splitting <code>summariseCore</code> so the public boundary stamps exactly once, and now asserted</li>
 </ul>
+</li>
+<li><p>16.A.13 ⬜ <strong>A corpus question took 79 seconds, against an 85-second wall-clock budget.</strong> <em>“The hosting for undergroundwines.com.sg is set to expire tomorrow…”</em> — a multi-part question that ran the tool loop hard. It passed, and it came within six seconds of the budget 15.4.3 just made enforceable. <strong>Worth a look before it becomes a timeout somebody reports as MIRA being broken</strong></p>
 </li>
 <li><p>16.A.12 ⬜ <strong><code>website_360</code> is the one money-bearing shape with no covered total.</strong> Split out of 16.A.9.7 rather than left holding that item open. Nothing is uncovered there <strong>today</strong> — it returns rows and computes no aggregate, so there is no total travelling without its denominator — but it is the remaining surface where adding one would reintroduce the gap, and <code>website360.ts</code> already carries the <code>hoursTracking</code> fix as precedent for the shape</p>
 </li>
