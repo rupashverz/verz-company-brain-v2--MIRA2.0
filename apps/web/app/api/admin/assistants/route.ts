@@ -200,15 +200,17 @@ export async function POST(req: NextRequest) {
       // TIER IS PINNED. Letting the router pick would mean version A scored on
       // the cheap model and version B on the strong one, and the comparison
       // between them — the entire point — would be meaningless.
-      const result = await answerQuestion(
+      // 15.3.1: this call site is the argument for the options object. It used
+      // to read `undefined, version.systemPrompt, undefined, "medium"` — two
+      // placeholders existing only to reach the argument after them, and an
+      // unlabelled "medium" whose meaning depended on counting commas.
+      const result = await answerQuestion({
         supabase,
-        question.question,
-        EVAL_CLIENT_ID,
-        undefined,
-        version.systemPrompt,
-        undefined,
-        "medium"
-      );
+        question: question.question,
+        clientIdHint: EVAL_CLIENT_ID,
+        systemPrompt: version.systemPrompt,
+        tier: "medium",
+      });
       answer = result.answer;
     } catch (e) {
       error = e instanceof Error ? e.message : String(e);

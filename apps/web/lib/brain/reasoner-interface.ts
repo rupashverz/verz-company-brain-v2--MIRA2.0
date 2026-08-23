@@ -76,17 +76,61 @@ export interface ReasonerRequest {
   question: string;
   /** The client the asker is currently looking at, if any. Context, not a filter. */
   clientIdHint?: string;
-  /** Tools this asker may use. Undefined means no filtering — machine callers. */
+  /**
+   * Which tools this asker may use, from lib/brain/access.ts. Undefined means
+   * "no filtering" — the v1 behaviour, kept so the eval suite and any machine
+   * caller behave exactly as before.
+   *
+   * The model is only SHOWN the permitted tools. It cannot call what it never
+   * saw, so someone without the Money capability gets an answer that simply
+   * does not mention prices, rather than a refusal mid-sentence that reads
+   * like a malfunction.
+   */
   allowedTools?: Set<string>;
-  /** The live system prompt, resolved by the caller. Undefined means the built-in. */
+  /**
+   * The live system prompt, resolved by the caller via getAssistantConfig().
+   *
+   * Passed in rather than read here, so the loop stays pure with no opinion
+   * about where configuration lives — and so the eval suite can pin a prompt
+   * instead of racing whatever is currently in the database. Omitted means the
+   * built-in, which is what every existing caller gets.
+   */
   systemPrompt?: string;
-  /** The asker's capabilities, for FIELD-level gating inside a tool result. */
+  /**
+   * The asker's capabilities, for FIELD-level gating inside a tool result.
+   *
+   * Separate from `allowedTools` because they solve different halves of the
+   * same problem. A capability that maps onto a whole tool is enforced by not
+   * showing the tool. Money maps onto a few FIELDS inside client_360, so it
+   * has to be enforced inside the result — hiding the tool entirely to conceal
+   * a contract value would take contacts, websites and ticket history with it.
+   */
   capabilities?: Set<string>;
-  /** Which tier answers. Fixed for the whole run, never re-decided per round. */
+  /**
+   * Which tier answers this question, from lib/brain/router.ts.
+   *
+   * Decided by the caller and fixed for the whole loop, not re-decided per
+   * round. Switching model mid-conversation would mean a second model
+   * inheriting the first one's tool calls and partial reasoning, which is a
+   * different and worse behaviour than either model on its own.
+   */
   tier?: ReasonerTier;
   /** The prompt version being exercised, so the result can carry it back. */
   promptVersionId?: string | null;
 }
+
+/**
+ * What `answerQuestion` takes — 15.3.1, replacing seven positional parameters.
+ *
+ * Deliberately `Omit`ted from ReasonerRequest rather than declared separately.
+ * The two are the same argument list and a second declaration would drift; the
+ * repo has paid for that shape more than once. The one field removed is
+ * `promptVersionId`, and its absence here is load-bearing documentation:
+ * guarantee 5 says the loop does NOT read the prompt version — the caller
+ * resolves it into `systemPrompt` and the seam echoes the id back — so a type
+ * that accepted it would be advertising a lookup that does not happen.
+ */
+export type AnswerQuestionOptions = Omit<ReasonerRequest, "promptVersionId">;
 
 export interface ReasonerResult {
   answer: string;

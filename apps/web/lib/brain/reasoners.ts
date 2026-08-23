@@ -28,15 +28,12 @@ const direct: Reasoner = {
   key: "direct",
   description: "In-process tool loop. Honours all five guarantees.",
   async run(req: ReasonerRequest): Promise<ReasonerResult> {
-    const r = await answerQuestion(
-      req.supabase,
-      req.question,
-      req.clientIdHint,
-      req.allowedTools,
-      req.systemPrompt,
-      req.capabilities,
-      req.tier ?? "medium"
-    );
+    // 15.3.1: passed straight through. This used to unpack seven fields out of
+    // `req` and hand them over positionally, which is the same object being
+    // taken apart and rebuilt across one function boundary. `promptVersionId`
+    // is the one field `AnswerQuestionOptions` does not carry, and guarantee 5
+    // below is why.
+    const r = await answerQuestion(req);
     return {
       answer: r.answer,
       model: r.model,

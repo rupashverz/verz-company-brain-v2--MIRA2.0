@@ -479,16 +479,16 @@ export async function POST(req: NextRequest) {
       tierUsed = tier;
       console.log(`[brain/ask] tier=${tier} (${routingLabel})`);
 
-      const result = await answerQuestion(
+      const result = await answerQuestion({
         supabase,
-        body.question,
-        body.clientId,
-        tools,
+        question: body.question,
+        clientIdHint: body.clientId,
+        allowedTools: tools,
         systemPrompt,
         // Undefined for service callers, so nothing changes for n8n or Dify.
-        identity.isServiceCaller ? undefined : identity.capabilities,
-        tier
-      );
+        capabilities: identity.isServiceCaller ? undefined : identity.capabilities,
+        tier,
+      });
       answer = result.answer;
       modelUsed = result.model;
       // The reasoner has always returned this and the route has always thrown

@@ -2,6 +2,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { resolveProviderForTier } from "@/lib/brain/llm";
 import { brainTools, executeBrainTool } from "@/lib/brain/tools";
 import type { LlmMessage, LlmUsage } from "@/lib/brain/llm/types";
+import type { AnswerQuestionOptions } from "@/lib/brain/reasoner-interface";
 import { ReasonerError, summariseToolResult, type ToolTrace } from "@/lib/brain/trace";
 import { ASSISTANT_NAME, ASSISTANT_EXPANSION } from "@/lib/assistant-name";
 
@@ -141,50 +142,33 @@ export interface ReasonResult {
   trace: ToolTrace[];
 }
 
+/**
+ * 15.3.1 — ONE OPTIONS OBJECT, not seven positional parameters.
+ *
+ * The old signature was `(supabase, question, clientIdHint, allowedTools,
+ * systemPrompt, capabilities, tier)`, and the cost of that shape was visible
+ * at its call sites: the console's prompt tester passed
+ * `undefined, version.systemPrompt, undefined, "medium"` — two placeholders
+ * whose only job was to reach the argument after them. Adding an eighth
+ * parameter (15.3.2's assistant key) would have added a third.
+ *
+ * The type is `AnswerQuestionOptions`, which is `ReasonerRequest` minus
+ * `promptVersionId` — the shape the seam in reasoners.ts was already building
+ * and then taking apart again to call this.
+ */
 export async function answerQuestion(
-  supabase: SupabaseClient,
-  question: string,
-  clientIdHint?: string,
-  /**
-   * Which tools this asker may use, from lib/brain/access.ts. Undefined means
-   * "no filtering" — the v1 behaviour, kept so the eval suite and any
-   * machine caller behave exactly as before.
-   *
-   * The model is only SHOWN the permitted tools. It cannot call what it never
-   * saw, so someone without the Money capability gets an answer that simply
-   * does not mention prices, rather than a refusal mid-sentence that reads
-   * like a malfunction.
-   */
-  allowedTools?: Set<string>,
-  /**
-   * The live system prompt, resolved by the caller via getAssistantConfig().
-   *
-   * Passed in rather than read here, so this stays a pure reasoning loop with
-   * no opinion about where configuration lives — and so the eval suite can pin
-   * a prompt instead of racing whatever is currently in the database. Omitted
-   * means the built-in, which is what every existing caller gets.
-   */
-  systemPrompt?: string,
-  /**
-   * The asker's capabilities, for FIELD-level gating inside a tool result.
-   *
-   * Separate from `allowedTools` because they solve different halves of the
-   * same problem. A capability that maps onto a whole tool is enforced by not
-   * showing the tool. Money maps onto a few FIELDS inside client_360, so it has
-   * to be enforced inside the result — hiding the tool entirely to conceal a
-   * contract value would take contacts, websites and ticket history with it.
-   */
-  capabilities?: Set<string>,
-  /**
-   * Which tier answers this question, from lib/brain/router.ts.
-   *
-   * Decided by the caller and fixed for the whole loop, not re-decided per
-   * round. Switching model mid-conversation would mean a second model
-   * inheriting the first one's tool calls and partial reasoning, which is a
-   * different and worse behaviour than either model on its own.
-   */
-  tier: "cheap" | "medium" | "strong" = "medium"
+  opts: AnswerQuestionOptions
 ): Promise<ReasonResult> {
+  const {
+    supabase,
+    question,
+    clientIdHint,
+    allowedTools,
+    systemPrompt,
+    capabilities,
+    tier = "medium",
+  } = opts;
+
   // 16.0.4: the MODEL decides the adapter, not BRAIN_LLM_PROVIDER. Resolved
   // once per question rather than per round — a mid-question vendor switch
   // would carry one model's tool calls into another's context, which is the
