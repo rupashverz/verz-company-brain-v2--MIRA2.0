@@ -244,6 +244,60 @@ console.log("\n5. prompt version recorded");
         : Object.entries(ledger).map(([k, v]) => `${k}=${v}`).join(" · "));
   }
 }
+// ── 6. A PINNED VERSION THAT CANNOT APPLY SAYS SO (16.0.2.8) ────────────────
+console.log("\n6. a pinned prompt version that cannot be exercised");
+{
+  const { data: versions } = await db
+    .from("assistant_prompt_versions")
+    .select("id")
+    .eq("assistant_key", "mira")
+    .order("changed_at", { ascending: false })
+    .limit(1);
+  const versionId = versions?.[0]?.id;
+
+  if (!versionId) {
+    pendingOn("a version that cannot apply is reported, not silently ignored",
+      "a prompt version existing",
+      "assistant_prompt_versions has no row for mira");
+  } else {
+    // The identity fast path answers from a stored string without calling a
+    // model, so no prompt runs. Before 16.0.2.8 this returned a plain 200 and
+    // a null prompt_version_id, and a harness counted the canned introduction
+    // as a passing test of a prompt that never ran — the exact thing the eval
+    // gate exists to prevent.
+    const r = await ask("Introduce yourself.", { promptVersionId: versionId });
+
+    check("the route reports that the pinned version did not apply",
+      r.promptVersionApplied === false,
+      r.promptVersionApplied === false
+        ? "promptVersionApplied: false"
+        : `no flag returned — keys: ${Object.keys(r).join(", ")}`);
+
+    check("and says why, so a harness can exclude the turn",
+      typeof r.promptVersionNote === "string" && /not exercised|Exclude/.test(r.promptVersionNote),
+      r.promptVersionNote ? "note present" : "no note");
+
+    // The ledger must NOT claim the version ran.
+    const { data: conv } = await db
+      .from("ai_conversations")
+      .select("prompt_version_id, model_used")
+      .eq("id", r.conversationId)
+      .maybeSingle();
+    check("the ledger records no version for a turn no prompt served",
+      conv?.prompt_version_id == null,
+      `prompt_version_id=${conv?.prompt_version_id ?? "null"} · model=${conv?.model_used ?? "?"}`);
+
+    // And an ordinary turn must NOT carry the flag — otherwise the check above
+    // passes for a route that always reports non-application.
+    const ordinary = await ask("How many websites do we have in total?", { promptVersionId: versionId });
+    check("an ordinary turn does not carry the flag",
+      ordinary.promptVersionApplied === undefined,
+      ordinary.promptVersionApplied === undefined
+        ? "absent, as it should be"
+        : `flag present on a turn that DID apply the prompt`);
+  }
+}
+
 const floor =
   "      A floor, not a proof: four questions cannot establish a guarantee, only break one.";
 

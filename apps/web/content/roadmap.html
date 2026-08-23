@@ -450,10 +450,10 @@ tr.d3 .tl-tx, tr.d4 .tl-tx { color: var(--muted, #6B6663); }
       </p>
       <div class="progress">
         <div class="progress-head">
-          <span class="progress-pct">53%</span>
-          <span class="progress-say"><b>311</b> done of <b>583</b> tracked tasks &middot; <b>272</b> to go (21 part done)</span>
+          <span class="progress-pct">54%</span>
+          <span class="progress-say"><b>315</b> done of <b>586</b> tracked tasks &middot; <b>271</b> to go (21 part done)</span>
         </div>
-        <div class="bar"><i style="width:53%"></i></div>
+        <div class="bar"><i style="width:54%"></i></div>
         <p class="progress-note">
           <b>18</b> gated (designed, waiting on a named trigger) and
           <b>5</b> retired are counted but not divided by &mdash; cancelling work
@@ -476,7 +476,7 @@ tr.d3 .tl-tx, tr.d4 .tl-tx { color: var(--muted, #6B6663); }
       <p class="doingnow idle"><b>Nothing in hand right now.</b> Next up: <code>16.0.2.6</code> 15.1.6 access_refusals, written at all three refusal returns</p>
 
       <details class="tasklist" open>
-        <summary>Every task, 614 of them</summary>
+        <summary>Every task, 617 of them</summary>
         <p class="tl-note">
           Generated from the same lines the bar counts, so the two cannot disagree.
           <b>Part done</b> means started and unfinished — it does <em>not</em> mean somebody is
@@ -3100,7 +3100,7 @@ tr.d3 .tl-tx, tr.d4 .tl-tx { color: var(--muted, #6B6663); }
                 </tbody>
               </table>
             </details><details class="tl-sec" open>
-              <summary>16.0.2 — §15 Phase 1 · ~2d · 2 of 7 already done <span class="tl-count">14/17</span></summary>
+              <summary>16.0.2 — §15 Phase 1 · ~2d · 2 of 7 already done <span class="tl-count">18/20</span></summary>
               <table class="tl">
                 <tbody>
                 <tr class="d4">
@@ -3165,8 +3165,20 @@ tr.d3 .tl-tx, tr.d4 .tl-tx { color: var(--muted, #6B6663); }
                   <td class="tl-tx">15.1.6 access_refusals, written at all three refusal returns</td>
                 </tr><tr class="d4">
                   <td class="tl-id"><code>16.0.2.8</code></td>
-                  <td class="tl-st"><span class="st-open">Not started</span></td>
-                  <td class="tl-tx">promptVersionId is accepted and silently ignored on the identity fast path. isIdentityQuestion() short-circuits to the canned…</td>
+                  <td class="tl-st"><span class="st-done">Done</span></td>
+                  <td class="tl-tx">DONE 2026-08-23.* isIdentityQuestion() short-circuits to a canned introduction, and the whole promptVersionId block sat below it…</td>
+                </tr><tr class="d4">
+                  <td class="tl-id"><code>16.0.2.8.1</code></td>
+                  <td class="tl-st"><span class="st-done">Done</span></td>
+                  <td class="tl-tx">A second, quieter problem in the same place. The !identity.isServiceCaller 403 lived inside that block too, so on the identity…</td>
+                </tr><tr class="d4">
+                  <td class="tl-id"><code>16.0.2.8.2</code></td>
+                  <td class="tl-st"><span class="st-done">Done</span></td>
+                  <td class="tl-tx">Answered, not refused — and the item offered both.* Refusing breaks the realistic caller: a harness sends a batch under one…</td>
+                </tr><tr class="d4">
+                  <td class="tl-id"><code>16.0.2.8.3</code></td>
+                  <td class="tl-st"><span class="st-done">Done</span></td>
+                  <td class="tl-tx">The defect had no test, because fixing the fixture removed the only thing exercising it.* The conformance suite found this by…</td>
                 </tr><tr class="d4">
                   <td class="tl-id"><code>16.0.2.7</code></td>
                   <td class="tl-st"><span class="st-open">Not started</span></td>
@@ -3514,7 +3526,7 @@ tr.d3 .tl-tx, tr.d4 .tl-tx { color: var(--muted, #6B6663); }
         <table>
           <thead><tr><th>Section</th><th>Done</th><th>Open</th><th></th></tr></thead>
           <tbody>
-          <tr><td>1. Access & identity</td><td class="n">36</td><td class="n">4</td><td class="pcell"><span class="minibar"><i style="width:90%"></i></span> 90%</td></tr><tr><td>2. Admin Console</td><td class="n">61</td><td class="n">40</td><td class="pcell"><span class="minibar"><i style="width:60%"></i></span> 60%</td></tr><tr><td>2.9 Model benchmarking</td><td class="n">4</td><td class="n">1</td><td class="pcell"><span class="minibar"><i style="width:80%"></i></span> 80%</td></tr><tr><td>2.10 Admin console v2 — 🔨 *raised by Rupash 2026-08-17*</td><td class="n">20</td><td class="n">14</td><td class="pcell"><span class="minibar"><i style="width:59%"></i></span> 59%</td></tr><tr><td>2.11 Enterprise-grade sweep</td><td class="n">11</td><td class="n">10</td><td class="pcell"><span class="minibar"><i style="width:52%"></i></span> 52%</td></tr><tr><td>3. Infrastructure</td><td class="n">8</td><td class="n">16</td><td class="pcell"><span class="minibar"><i style="width:33%"></i></span> 33%</td></tr><tr><td>4. Data quality</td><td class="n">6</td><td class="n">3</td><td class="pcell"><span class="minibar"><i style="width:67%"></i></span> 67%</td></tr><tr><td>5. Knowledge — *Plan Phase 3, "ongoing"*</td><td class="n">2</td><td class="n">5</td><td class="pcell"><span class="minibar"><i style="width:29%"></i></span> 29%</td></tr><tr><td>6. MIRA's capability ladder — *Plan Phases 2, 6, 7, 8, 9, 10*</td><td class="n">26</td><td class="n">60</td><td class="pcell"><span class="minibar"><i style="width:30%"></i></span> 30%</td></tr><tr><td>7. Freshdesk AI assistant</td><td class="n">1</td><td class="n">6</td><td class="pcell"><span class="minibar"><i style="width:14%"></i></span> 14%</td></tr><tr><td>8. Commercial / Xero</td><td class="n">0</td><td class="n">6</td><td class="pcell"><span class="minibar"><i style="width:0%"></i></span> 0%</td></tr><tr><td>9. The other Brains</td><td class="n">4</td><td class="n">17</td><td class="pcell"><span class="minibar"><i style="width:19%"></i></span> 19%</td></tr><tr><td>10. Cost staging — *Plan §9*</td><td class="n">1</td><td class="n">6</td><td class="pcell"><span class="minibar"><i style="width:14%"></i></span> 14%</td></tr><tr><td>11. Adoption — *plan §10's third role*</td><td class="n">1</td><td class="n">4</td><td class="pcell"><span class="minibar"><i style="width:20%"></i></span> 20%</td></tr><tr><td>12. The role only Verz can fill — *Plan §10*</td><td class="n">0</td><td class="n">5</td><td class="pcell"><span class="minibar"><i style="width:0%"></i></span> 0%</td></tr><tr><td>13. Money redaction leaked through the byType buckets</td><td class="n">6</td><td class="n">2</td><td class="pcell"><span class="minibar"><i style="width:75%"></i></span> 75%</td></tr><tr><td>15. Platform architecture — Agent / Channel / Reasoner / Model separation</td><td class="n">28</td><td class="n">17</td><td class="pcell"><span class="minibar"><i style="width:62%"></i></span> 62%</td></tr><tr><td>16. The Company Brain platform — speed, learning, and the seams</td><td class="n">96</td><td class="n">56</td><td class="pcell"><span class="minibar"><i style="width:63%"></i></span> 63%</td></tr>
+          <tr><td>1. Access & identity</td><td class="n">36</td><td class="n">4</td><td class="pcell"><span class="minibar"><i style="width:90%"></i></span> 90%</td></tr><tr><td>2. Admin Console</td><td class="n">61</td><td class="n">40</td><td class="pcell"><span class="minibar"><i style="width:60%"></i></span> 60%</td></tr><tr><td>2.9 Model benchmarking</td><td class="n">4</td><td class="n">1</td><td class="pcell"><span class="minibar"><i style="width:80%"></i></span> 80%</td></tr><tr><td>2.10 Admin console v2 — 🔨 *raised by Rupash 2026-08-17*</td><td class="n">20</td><td class="n">14</td><td class="pcell"><span class="minibar"><i style="width:59%"></i></span> 59%</td></tr><tr><td>2.11 Enterprise-grade sweep</td><td class="n">11</td><td class="n">10</td><td class="pcell"><span class="minibar"><i style="width:52%"></i></span> 52%</td></tr><tr><td>3. Infrastructure</td><td class="n">8</td><td class="n">16</td><td class="pcell"><span class="minibar"><i style="width:33%"></i></span> 33%</td></tr><tr><td>4. Data quality</td><td class="n">6</td><td class="n">3</td><td class="pcell"><span class="minibar"><i style="width:67%"></i></span> 67%</td></tr><tr><td>5. Knowledge — *Plan Phase 3, "ongoing"*</td><td class="n">2</td><td class="n">5</td><td class="pcell"><span class="minibar"><i style="width:29%"></i></span> 29%</td></tr><tr><td>6. MIRA's capability ladder — *Plan Phases 2, 6, 7, 8, 9, 10*</td><td class="n">26</td><td class="n">60</td><td class="pcell"><span class="minibar"><i style="width:30%"></i></span> 30%</td></tr><tr><td>7. Freshdesk AI assistant</td><td class="n">1</td><td class="n">6</td><td class="pcell"><span class="minibar"><i style="width:14%"></i></span> 14%</td></tr><tr><td>8. Commercial / Xero</td><td class="n">0</td><td class="n">6</td><td class="pcell"><span class="minibar"><i style="width:0%"></i></span> 0%</td></tr><tr><td>9. The other Brains</td><td class="n">4</td><td class="n">17</td><td class="pcell"><span class="minibar"><i style="width:19%"></i></span> 19%</td></tr><tr><td>10. Cost staging — *Plan §9*</td><td class="n">1</td><td class="n">6</td><td class="pcell"><span class="minibar"><i style="width:14%"></i></span> 14%</td></tr><tr><td>11. Adoption — *plan §10's third role*</td><td class="n">1</td><td class="n">4</td><td class="pcell"><span class="minibar"><i style="width:20%"></i></span> 20%</td></tr><tr><td>12. The role only Verz can fill — *Plan §10*</td><td class="n">0</td><td class="n">5</td><td class="pcell"><span class="minibar"><i style="width:0%"></i></span> 0%</td></tr><tr><td>13. Money redaction leaked through the byType buckets</td><td class="n">6</td><td class="n">2</td><td class="pcell"><span class="minibar"><i style="width:75%"></i></span> 75%</td></tr><tr><td>15. Platform architecture — Agent / Channel / Reasoner / Model separation</td><td class="n">28</td><td class="n">17</td><td class="pcell"><span class="minibar"><i style="width:62%"></i></span> 62%</td></tr><tr><td>16. The Company Brain platform — speed, learning, and the seams</td><td class="n">100</td><td class="n">55</td><td class="pcell"><span class="minibar"><i style="width:65%"></i></span> 65%</td></tr>
           </tbody>
         </table>
       </details>
@@ -8086,7 +8098,12 @@ the same page say the same thing again.</p>
 </ul>
 </li>
 <li>16.0.2.6 ⬜ 15.1.6 <code>access_refusals</code>, written at all three refusal returns</li>
-<li>16.0.2.8 ⬜ <strong><code>promptVersionId</code> is accepted and silently ignored on the identity fast path.</strong> <code>isIdentityQuestion()</code> short-circuits to the canned introduction before the prompt is resolved, so a caller pinning a version to test it gets a canned answer, no prompt applied, and <strong>a verdict about a prompt that never ran</strong> — which the eval gate exists to prevent. Found by the conformance suite 2026-08-21. Either refuse the combination or record that it did not apply; <strong>silently accepting is the one option that is wrong</strong>, and it is the same shape as the gate that says &quot;safe&quot; without looking</li>
+<li><del>16.0.2.8</del> ✅ <strong>DONE 2026-08-23.</strong> <code>isIdentityQuestion()</code> short-circuits to a canned introduction, and the whole <code>promptVersionId</code> block sat below it inside the reasoner branch. So pinning a version and asking <em>&quot;who are you&quot;</em> returned a canned answer no prompt produced, a null <code>prompt_version_id</code>, and a <strong>200 with nothing saying the version did not apply</strong> — then a harness recorded a verdict about a prompt that never ran. <strong>That is the exact failure the eval gate exists to prevent</strong>, which is why the 404 two lines below it is a hard failure rather than a fall-through. The fast path walked around it<ul>
+<li><del>16.0.2.8.1</del> ✅ <strong>A second, quieter problem in the same place.</strong> The <code>!identity.isServiceCaller</code> 403 lived inside that block too, so on the identity path an unauthorised caller sending <code>promptVersionId</code> was not refused. Nothing was granted — no prompt applied either — but <strong>an authorisation check that silently does not run is not one you can reason about</strong>, and the next person to move code past it inherits the hole. Validation now sits ABOVE the branch, where the input arrives, rather than inside one of the two things that might happen next</li>
+<li><del>16.0.2.8.2</del> ✅ <strong>Answered, not refused — and the item offered both.</strong> Refusing breaks the realistic caller: a harness sends a batch under one pinned version, and if one question happens to be an identity question, refusing fails the batch over a turn that was never going to exercise the prompt. It now returns <code>promptVersionApplied: false</code> with a reason, so the harness reports <em>&quot;N of M turns actually exercised the prompt&quot;</em> instead of counting a canned string as a pass — the same discipline as never folding unrated feedback into neutral</li>
+<li><del>16.0.2.8.3</del> ✅ <strong>The defect had no test, because fixing the fixture removed the only thing exercising it.</strong> The conformance suite found this by accident: guarantee 5 originally asked <em>&quot;Introduce yourself&quot;</em> with a pinned version and got a null <code>prompt_version_id</code>. Correcting that fixture to a real question was right — and it left the path it had exposed with no coverage at all. A case now pins a version, asks an identity question, and asserts the flag, the note, and a null ledger entry. <strong>Plus the inverse:</strong> an ordinary turn must NOT carry the flag, or the assertion would pass for a route that always reports non-application</li>
+</ul>
+</li>
 <li>16.0.2.7 ⬜ 15.1.7 stamp eval runs so their cost reaches the cap without polluting adoption</li>
 </ul>
 <hr>

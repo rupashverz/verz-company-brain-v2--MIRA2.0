@@ -179,6 +179,41 @@ export async function POST(req: NextRequest) {
   // still logged to ai_conversations below like any other answer — an
   // introduction is a real interaction and should show up in the usage
   // figures, not vanish because it was cheap to produce.
+  // PROMPT VERSION: VALIDATED BEFORE ANYTHING BRANCHES (16.0.2.8).
+  //
+  // This used to sit inside the reasoner branch, below the identity fast path.
+  // So a caller pinning a version and asking "who are you" got a canned answer,
+  // a null `prompt_version_id`, and a 200 — then recorded a verdict about a
+  // prompt that never ran, which is the failure the gate exists to prevent. The
+  // 403 for a non-service caller was skipped on that path too: an authorisation
+  // check that silently does not run is not one you can reason about.
+  //
+  // An input check belongs where the input arrives, not inside one of the two
+  // things that might happen next.
+  let pinnedPrompt: string | null = null;
+
+  if (body.promptVersionId) {
+    if (!identity.isServiceCaller) {
+      return NextResponse.json({ error: "promptVersionId is not available to this caller" }, { status: 403 });
+    }
+    const version = await getPromptVersion(supabase, "mira", body.promptVersionId);
+    if (!version) {
+      // A hard failure, not a fall-through to the live prompt: an eval that
+      // quietly tests the wrong prompt reports a green run for a change it
+      // never exercised — a gate that says "safe" without looking.
+      return NextResponse.json(
+        { error: `No prompt version ${body.promptVersionId} for mira` },
+        { status: 404 }
+      );
+    }
+    pinnedPrompt = version.systemPrompt;
+  }
+
+  // Whether a pinned version will actually reach a model. The identity fast
+  // path answers from a stored string, so it cannot — and the caller has to be
+  // told, or it counts a canned answer as a passing test of the prompt.
+  const promptVersionApplies = !body.promptVersionId || !isIdentityQuestion(body.question);
+
   if (isIdentityQuestion(body.question)) {
     // Read from the assistant record so an edit in the console takes effect,
     // falling back to the built-in constant when nobody has overridden it.
@@ -239,28 +274,14 @@ export async function POST(req: NextRequest) {
         : await allowedToolNames(supabase, "mira", identity);
       let { systemPrompt } = await getAssistantConfig(supabase, "mira");
 
-      // Pin a candidate prompt, service callers only.
-      //
-      // A 404 here is a hard failure rather than a silent fall-through to the
-      // live prompt: an eval that quietly tests the wrong prompt reports a
-      // green run for a change it never exercised, which is worse than no eval
-      // at all — it is a gate that says "safe" without looking.
-      if (body.promptVersionId) {
-        if (!identity.isServiceCaller) {
-          return NextResponse.json({ error: "promptVersionId is not available to this caller" }, { status: 403 });
-        }
-        const version = await getPromptVersion(supabase, "mira", body.promptVersionId);
-        if (!version) {
-          return NextResponse.json(
-            { error: `No prompt version ${body.promptVersionId} for mira` },
-            { status: 404 }
-          );
-        }
-        systemPrompt = version.systemPrompt;
-        // 15.1.3, guarantee 5. Captured only after the version RESOLVED — a
-        // requested id that 404s above never reaches this line, so the ledger
-        // cannot record a version that did not actually run.
-        promptVersionUsed = body.promptVersionId;
+      // Pin a candidate prompt. Validated ABOVE this branch (16.0.2.8); by the
+      // time we are here it has already resolved, so this is the application.
+      if (pinnedPrompt) {
+        systemPrompt = pinnedPrompt;
+        // 15.1.3, guarantee 5. Set only where the prompt is actually APPLIED —
+        // the identity fast path never reaches this line, so the ledger cannot
+        // record a version that did not run.
+        promptVersionUsed = body.promptVersionId ?? null;
       }
 
       // Append the escalation routing (migration 0054). Appended rather than
@@ -430,6 +451,19 @@ export async function POST(req: NextRequest) {
     // service failure. What the caller gets is the knowledge that this turn is
     // absent from cost, adoption and quality reporting — and that no rating can
     // be attached to it, because there is no row to attach one to.
+    // 16.0.2.8. Present only when a version was pinned and could not be
+    // applied, so an ordinary response is unchanged. Without it a harness
+    // counts a canned introduction as a passing test of a prompt that never
+    // ran, and reports it green.
+    ...(promptVersionApplies
+      ? {}
+      : {
+          promptVersionApplied: false,
+          promptVersionNote:
+            "This question is answered from the assistant's stored introduction without calling a " +
+            "model, so the pinned prompt version was not exercised. Exclude this turn when scoring " +
+            "the version rather than counting it as a pass.",
+        }),
     ...(insertError
       ? {
           recorded: false,
