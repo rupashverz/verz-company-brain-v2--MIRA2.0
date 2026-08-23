@@ -145,6 +145,12 @@
     font-family: "JetBrains Mono", monospace; font-size: .82rem; line-height: 1.9;
     background: var(--surface-2); border: 1px solid var(--line); border-radius: 6px;
     padding: .9rem 1.1rem; overflow-x: auto;
+    /* WITHOUT THIS EVERY SIGNAL BLOCK ON THE PAGE COLLAPSED INTO A PARAGRAPH.
+       Five of them, including the latency breakdown that much of this page
+       argues from — measured 2026-08-23 as computed white-space: normal. The
+       `overflow-x: auto` above only makes sense beside `pre`, which is what
+       says it was intended and lost rather than never written. */
+    white-space: pre;
   }
   .signal b { color: var(--orange); }
 
@@ -166,6 +172,17 @@
     padding: .12rem .45rem; border-radius: 3px;
   }
   .lane-f .lane-tag { background: var(--fast-soft); color: var(--fast); }
+  .rv {
+    font-family: "JetBrains Mono", monospace; font-size: .66rem; letter-spacing: .06em;
+    text-transform: uppercase; font-weight: 600; white-space: nowrap;
+    padding: .14rem .42rem; border-radius: 3px; display: inline-block;
+  }
+  .rv-t { background: var(--surface-2); color: var(--muted); }
+  .rv-y { background: var(--teal-soft); color: var(--teal); }
+  .rv-a { background: var(--teal-soft); color: var(--teal); }
+  .rv-n { background: var(--orange-soft); color: var(--orange); }
+  .rv-p { background: var(--orange-soft); color: var(--orange); }
+  .rv-d { background: var(--fast-soft); color: var(--fast); }
   .lane-q .lane-tag { background: var(--teal-soft); color: var(--teal); }
   .lane-t .lane-tag { background: var(--orange-soft); color: var(--orange); }
   .lane-target {
@@ -617,7 +634,7 @@ repeat rate     605 questions, 149 distinct &mdash; 4.06x
 fast path       static:introduction answers in 1,069ms, no model call
 streaming       none anywhere in the provider layer
       </div>
-      <p><b>Round count is already low &mdash; 220 of 232 conversations use one or two tool rounds.</b> So &ldquo;shorten the loop&rdquo; is the wrong fix, and it is the fix everyone reaches for first. Each individual call is slow, split between processing a 12,857-token prompt and generating around 500 tokens.</p>
+      <p><b>Round count is already low &mdash; 354 of 361 conversations use one or two tool rounds.</b> So &ldquo;shorten the loop&rdquo; is the wrong fix, and it is the fix everyone reaches for first. Each individual call is slow, split between processing a 12,857-token prompt and generating around 500 tokens.</p>
       <p class="scope-note" style="margin-bottom:.5rem"><b>Measured against the live database, 2026-08-21.</b> The syncs run nightly, so the totals move &mdash; tickets and websites both grew while this page was being corrected. <b>Read the ratios, not the last digit</b>; the ratio is what any of these rows is claiming.</p>
 <div class="signal">
 site watchlist             <b>2 of 3,583</b> websites    DELIBERATE — depth over breadth
@@ -982,9 +999,65 @@ conversations             472
     <p class="col"><b>Two more, both half-built already.</b> <b>Citations</b> on factual claims &mdash; the tool trace already records how many rows each call returned, so the data exists; a wrong answer with citations is debuggable in minutes, without them it is a mystery. And <b>uncertainty escalation</b> &mdash; the escalation routes table holds 7 rows naming who handles what, while <b>there is no confidence signal at all</b> &mdash; <code>ai_conversations.confidence</code> was dropped by migration 0092 on 2026-08-21, after 473 rows and zero writers since 0003. One half exists; the other has to be <em>defined</em> before it can be built. &sect;16 owns saying what a confidence number would mean, on what scale, validated against what &mdash; <b>a confidence number with no definition is worse than no column</b>, because a reader will believe it.</p>
   </section>
 
+  <section>
+    <div class="sec-head col">
+      <p class="eyebrow">09 &middot; Reviewed</p>
+      <h2>An outside review, pointer by pointer</h2>
+      <p>On 23 August 2026 Rupash brought a ChatGPT review of this page and asked what would be adopted, what would not, and why. <b>Twenty-six pointers.</b> The table is the whole answer &mdash; including the three that needed no work, which is the part a review normally leaves unsaid.</p>
+    </div>
+
+    <div class="signal">
+12  already tracked   the roadmap owned it before the review
+ 3  already TRUE      built and enforced today, and this page did not say so
+10  NEW WORK          genuinely absent from every plan
+ 1  DECLINED          the mechanism only; the intent is adopted in full
+</div>
+
+    <p class="col"><b>What changed on this page as a result:</b> &sect;04 went from <b>two lanes to three</b> &middot; &sect;02 gained the callout saying <b>the model enforces nothing</b>, and the one saying there is <b>no object that carries a person&rsquo;s rights through a fan-out</b> &middot; &sect;02&rsquo;s check &#9314; now says <b>retrieval takes no scope</b> &middot; &sect;08 gained <b>three memory layers by lifetime</b> &middot; &sect;10 records the declined mechanism. Every figure on the page was re-measured the same day over all <b>605</b> conversations.</p>
+
+    <div class="scroll">
+      <table>
+        <thead><tr><th>#</th><th>What the review asked for</th><th>State</th><th>Where it lives, and what measuring found</th></tr></thead>
+        <tbody>
+          <tr><td class="num">1</td><td>Learning pipeline</td><td><span class="rv rv-t">tracked</span></td><td>Phase E &mdash; 18 items, 9 gated. Designed in more depth than the review asks for</td></tr>
+          <tr><td class="num">2</td><td>Memory in distinct types</td><td><span class="rv rv-p">part new</span></td><td>Learning memory is Phase E. <b>Session and persistent had no plan at all</b> &rarr; 16.E.17, 16.E.18</td></tr>
+          <tr><td class="num">3</td><td>Persistent memory specifically</td><td><span class="rv rv-n">NEW</span></td><td>16.E.18. <b>605 conversations, none read back.</b> A belief store, not a fact store</td></tr>
+          <tr><td class="num">4</td><td>Permission checks should be fast</td><td><span class="rv rv-y">already true</span></td><td>Measured: <code>employee_capabilities</code> <b>49ms median</b> against a <b>27.9s median answer &mdash; 0.15%</b> of the wait. 16.B.16 caps what Phase B adds</td></tr>
+          <tr><td class="num">5</td><td>Avoid unnecessary agent chains</td><td><span class="rv rv-n">NEW</span></td><td>16.F.13. <b>354 of 361</b> traced conversations answer in 1&ndash;2 tool rounds &mdash; most questions are not multi-step</td></tr>
+          <tr><td class="num">6</td><td>Three speed lanes</td><td><span class="rv rv-a">ADOPTED &mdash; architecture changed</span></td><td>&sect;04 above said <b>two</b> until 23 Aug. Now three. 16.A.11 makes the lane chosen and logged</td></tr>
+          <tr><td class="num">7</td><td>Do not use AI for every request</td><td><span class="rv rv-t">tracked</span></td><td>16.A.5 answer cache, 16.A.6 fast-path router. Repeat factor re-measured at <b>4.06x</b></td></tr>
+          <tr><td class="num">8</td><td>Gateway &rarr; identity &rarr; policy &rarr; permission context</td><td><span class="rv rv-p">part new</span></td><td>Gateway and identity are live; policy engine is 16.B.8. <b>The context object is new</b> &rarr; 16.F.10</td></tr>
+          <tr><td class="num">9</td><td>The AI model must never enforce permissions</td><td><span class="rv rv-y">already true</span></td><td>Three mechanisms, none of them the model &mdash; see the callout in &sect;02. <b>Now stated on this page, because a reader could not tell</b></td></tr>
+          <tr><td class="num">10</td><td>Improve the permission layer &mdash; five levels</td><td><span class="rv rv-t">tracked</span></td><td>16.B.11 (levels 1&ndash;2) &middot; 16.B.12 (3) &middot; 16.B.13 (4). Level 5 is live</td></tr>
+          <tr><td class="num">11</td><td>Cross-department requests, results combined</td><td><span class="rv rv-t">tracked</span></td><td>16.F.8 &mdash; and it came from Rupash's own instruction days earlier, not from the review</td></tr>
+          <tr><td class="num">12</td><td>A Cross-Department Orchestrator</td><td><span class="rv rv-t">tracked</span></td><td>16.F.4, the deterministic supervisor. Renamed in place to carry the review's term &mdash; two names for one component is how a duplicate gets built</td></tr>
+          <tr><td class="num">13</td><td>Department-private Lark bases and wikis, not merged</td><td><span class="rv rv-t">tracked</span></td><td>16.B.9 ownership at ingest &middot; 16.F.6 source registry</td></tr>
+          <tr><td class="num">14</td><td>Shared company data vs department-private</td><td><span class="rv rv-t">tracked</span></td><td>16.B.9. Two classes; the schema has one</td></tr>
+          <tr><td class="num">15</td><td>Private by default, shared by explicit publication</td><td><span class="rv rv-n">NEW</span></td><td>Into 16.B.9. <b>Sharing is an act with an author</b>; the Brain does not crawl and merge every wiki</td></tr>
+          <tr><td class="num">16</td><td>A separate ingestion pipeline per department</td><td><span class="rv rv-t">tracked</span></td><td>16.F.6 &mdash; a source declares its department and everything through it inherits that</td></tr>
+          <tr><td class="num">17</td><td>Separate schemas per department, or RLS</td><td><span class="rv rv-d">MECHANISM DECLINED</span></td><td>16.B.17. <code>client_360</code> spans shared and private in one answer, so a schema boundary cuts the most-used query in the system. <b>Intent adopted in full</b> &mdash; one schema, department column, RLS, filter inside the function</td></tr>
+          <tr><td class="num">18</td><td>Source registry with department, classification, sensitivity, allowed agents and roles</td><td><span class="rv rv-n">NEW</span></td><td>16.F.6.1&ndash;3. <code>connections</code> holds <b>5 rows and not one column</b> about who may read what it brings in</td></tr>
+          <tr><td class="num">19</td><td>Retrieval takes mandatory permission filters</td><td><span class="rv rv-t">tracked</span></td><td>16.B.10. <code>knowledge_documents</code> has <b>no department and no classification column</b>, so there is nothing to scope by yet</td></tr>
+          <tr><td class="num">20</td><td>A Security Context, derived by the system, never the model</td><td><span class="rv rv-n">NEW</span></td><td>16.F.10. <code>answerQuestion</code> takes <b>seven positional parameters</b> today, which is why check &#9315; cannot be built as a check</td></tr>
+          <tr><td class="num">21</td><td>Agent &rarr; agent as a capability call, permission propagated</td><td><span class="rv rv-p">part new</span></td><td>Whose rights apply is 16.B.13. <b>What the call looks like is new</b> &rarr; 16.B.15 &mdash; a free-text hop is a second injection surface</td></tr>
+          <tr><td class="num">22</td><td>A central agent registry</td><td><span class="rv rv-t">tracked</span></td><td>16.F.3, plus 16.F.3.1 mapping every column the review asks for onto the table that already holds it</td></tr>
+          <tr><td class="num">23</td><td>Policy engine: RBAC + ABAC + per-person overrides</td><td><span class="rv rv-p">part new</span></td><td>RBAC live (<code>role_capabilities</code>, 40 rows) &middot; overrides live (<code>employee_adjustments</code>, 0 rows) &middot; <b>ABAC genuinely absent</b> &rarr; 16.B.14</td></tr>
+          <tr><td class="num">24</td><td>Deny wins, default deny</td><td><span class="rv rv-y">already live</span></td><td>Migration 0029. Role &cup; grants &minus; denies, deny always wins, super admins exempt. <code>BRAIN_ACCESS_MODE=whitelist</code> is the default-deny half</td></tr>
+          <tr><td class="num">25</td><td>Per-agent model policy</td><td><span class="rv rv-t">tracked</span></td><td>16.F.12. <code>model_profile</code> and <code>model_routing</code> exist on <code>assistants</code> and <b>grep finds no reader for either</b></td></tr>
+          <tr><td class="num">26</td><td>Company Brain is not one giant brain</td><td><span class="rv rv-t">tracked</span></td><td>Phase F entire. 16.F.5 &mdash; the second department is the proof</td></tr>
+        </tbody>
+      </table>
+    </div>
+
+    <div class="callout col">
+      <span class="label">What the review got wrong about us &mdash; and it is this page&rsquo;s fault</span>
+      <p>It credited the system with <b>LiteLLM</b> and an <b>answer cache</b>. Both are marked <em>planned</em> right here (16.D.1 and 16.A.5), so its <em>&ldquo;you already have this&rdquo;</em> list is not evidence about what runs.</p>
+      <p><b>That is the same hazard the dashed marks exist for, seen from outside.</b> A designed page reads as a description <em>of</em> the system whether or not it still is &mdash; which is why <code>npm run architecture:claims</code> now fails CI when a tool is named here with nothing beside it to say it is not running yet.</p>
+    </div>
+  </section>
   <section data-scope="target">
     <div class="sec-head col">
-      <p class="eyebrow">09 &middot; Next</p>
+      <p class="eyebrow">10 &middot; Next</p>
       <p class="scope-note">Forward-looking by definition &mdash; everything named here is work not yet done.</p>
       <h2>What to improve, in order</h2>
       <p>Ordered by risk rather than by the diagram. Speed comes first because 28 seconds is what stops people using it, and an unused system's architecture does not matter.</p>
@@ -1025,7 +1098,7 @@ conversations             472
 
   <section>
     <div class="sec-head col">
-      <p class="eyebrow">10 &middot; Open</p>
+      <p class="eyebrow">11 &middot; Open</p>
       <h2>Three decisions still yours</h2>
     </div>
     <div class="scroll">
