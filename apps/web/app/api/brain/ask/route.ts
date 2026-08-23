@@ -288,7 +288,21 @@ export async function POST(req: NextRequest) {
 
   // Settings table first, environment second (0061). resolveIdentity has
   // already refreshed the cache by this point in the request.
-  const reasoner = settingOrEnv("BRAIN_REASONER") || "direct";
+  // 15.4.3. THE AGENT DECIDES FIRST, then the deployment-wide default.
+  //
+  // Null on every row today, so this changes nothing on the day it lands —
+  // the rule from 15.2.2: wire a fallback to what the code did YESTERDAY, not
+  // to what seems best. It costs no round trip; the value rides on the
+  // assistants embed that resolveChannel already makes.
+  //
+  // settings.BRAIN_REASONER is deliberately kept rather than migrated away. It
+  // becomes the DEPLOYMENT-WIDE ROLLBACK LEVER: if a new reasoner misbehaves
+  // across the board, one setting returns every agent whose own choice is null
+  // to the old path, without editing rows one at a time under pressure. A
+  // per-agent override and a global floor are two controls with different
+  // jobs, not two copies of one.
+  const reasoner =
+    channel.agentReasonerKey?.trim() || settingOrEnv("BRAIN_REASONER") || "direct";
   let answer: string;
   let modelUsed: string;
   // Undefined for the Dify branch and for the static introduction — neither

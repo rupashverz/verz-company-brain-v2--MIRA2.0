@@ -93,6 +93,39 @@ const unregistered = allowed.filter((a) => !registered.includes(a));
 const unselectable = registered.filter((r) => !allowed.includes(r));
 
 let failed = false;
+
+/* 0110 — the THIRD copy of "which reasoners exist", and the one most likely
+   to drift. `assistants.reasoner_key` is a per-agent override with NO check
+   constraint, deliberately: the valid set lives in lib/brain/reasoners.ts, and
+   a CHECK here would be a copy of it written in a migration and updated by
+   whoever remembers. This check is what makes that trade honest.
+
+   A value here that no reasoner answers to is worse than an unselectable
+   setting: the agent looks configured, the console shows the choice, and
+   every question routed to that agent fails at request time. */
+const { data: agents, error: agentErr } = await db
+  .from("assistants")
+  .select("key, reasoner_key")
+  .not("reasoner_key", "is", null);
+
+if (agentErr) {
+  console.error(`\nFAIL  could not read assistants.reasoner_key: ${agentErr.message}`);
+  failed = true;
+} else if (!agents.length) {
+  console.log("per-agent overrides : none — every agent uses the platform default");
+} else {
+  const bad = agents.filter((a) => !registered.includes(a.reasoner_key));
+  console.log(`per-agent overrides : ${agents.map((a) => `${a.key}=${a.reasoner_key}`).join(", ")}`);
+  if (bad.length) {
+    console.error(
+      `\nFAIL  AGENT POINTS AT AN UNREGISTERED REASONER: ${bad.map((a) => `${a.key} -> ${a.reasoner_key}`).join(", ")}` +
+        `\n      Worse than an unselectable setting: the agent looks configured,` +
+        `\n      the console shows the choice, and every question to it fails at` +
+        `\n      request time.`
+    );
+    failed = true;
+  }
+}
 if (unregistered.length) {
   console.error(
     `\nFAIL  SELECTABLE BUT UNREGISTERED: ${unregistered.join(", ")}\n` +

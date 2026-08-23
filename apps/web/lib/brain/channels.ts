@@ -241,6 +241,16 @@ export interface ResolvedChannel {
    * the honest answer to "who is refusing you".
    */
   agentName: string;
+  /**
+   * Which reasoner answers for this AGENT — 15.4.3. NULL means the platform
+   * default (settings.BRAIN_REASONER), which is what every row holds today.
+   *
+   * Free: it rides on the assistants embed this query already makes. 16.B.16
+   * measured a production round trip at 301ms on the pre-model path of every
+   * question, so a second query to learn one nullable string would cost more
+   * than the feature is worth.
+   */
+  agentReasonerKey: string | null;
 }
 
 export type ChannelResolution =
@@ -282,7 +292,7 @@ export async function resolveChannel(
 ): Promise<ChannelResolution> {
   const { data, error } = await supabase
     .from("channels")
-    .select("key, kind, name, status, config, assistant_key, assistants(name, status)")
+    .select("key, kind, name, status, config, assistant_key, assistants(name, status, reasoner_key)")
     .eq("assistant_key", assistantKey)
     .eq("kind", kind)
     .maybeSingle();
@@ -320,6 +330,9 @@ export async function resolveChannel(
         // agent that was ASKED FOR is the honest answer to "who is refusing
         // you" — inventing a friendly name here would assert a row we did not get.
         agentName: assistantKey,
+        // No row was read, so no per-agent choice is known. Null falls back to
+        // the platform default, which is the behaviour that existed before this.
+        agentReasonerKey: null,
         agentKey: asAgentKey(assistantKey),
       },
     };
@@ -370,6 +383,11 @@ export async function resolveChannel(
           | { name?: string }
           | null
           | undefined)?.name?.trim() || (data.assistant_key as string),
+      agentReasonerKey:
+        ((Array.isArray(data.assistants) ? data.assistants[0] : data.assistants) as
+          | { reasoner_key?: string | null }
+          | null
+          | undefined)?.reasoner_key ?? null,
       // From the ROW, not echoed back from the argument. Identical today; the
       // difference is that this line keeps being correct when it stops being.
       agentKey: asAgentKey(data.assistant_key as string),
