@@ -1066,6 +1066,44 @@ colleague as the primary.
 any collection whose source field can hold a list, and *count the multi-valued
 rows* before assuming there are none.
 
+## THE MIGRATE-BEFORE-DEPLOY WINDOW — rule S6 pointed the other way (2026-08-23)
+
+`supabase db push` is manual and lands immediately. Vercel builds and ships a
+minute or two later. **Every schema change with a matching code change has that
+gap, and anything arriving inside it is written by the OLD code against the NEW
+schema.**
+
+Found by checking a backfill rather than trusting it. 0099 rewrote
+`ai_conversations.channel_key` from the kind to the real `channels.key`, ran
+correctly, and the distribution afterwards read:
+
+```
+mira-api    535
+mira-lark    60
+mira-web      4
+api           2     <- still the old value
+```
+
+Two questions arrived in the ninety seconds between the migration and the
+deploy. Closed by 0100.
+
+- **This is rule S6 in mirror image.** There, a one-off fix ran and the SYNC put
+  the old values straight back. Here, the fix ran and the WRITER had not yet
+  stopped producing them. Same question either way: **what is still writing the
+  thing you just fixed?** — and one of the answers is "the previous deploy, for
+  another ninety seconds".
+- **Re-run the backfill after the deploy goes green, or write it as its own
+  migration.** A migration is better than a one-line UPDATE even for two rows:
+  it is how the next person learns the window exists, and it replays safely
+  against a restored snapshot.
+- **Do not "fix" it with a CHECK constraint.** Forbidding the old shape would
+  have REFUSED those two writes rather than mis-recording them — and a failed
+  insert on `ai_conversations` means that turn's cost never reaches the spend
+  cap (15.1.4). **A slightly wrong value beats a lost row on a logging table.**
+- The order cannot simply be reversed, either: deploying code that writes a
+  column before the column exists fails outright. Additive-migration-first is
+  correct, and the window is the price.
+
 ## A ONE-OFF DATA FIX THE SYNC WILL UNDO IS NOT A FIX — now rule S6
 
 The first run of the contact fix took integrity checks from 15/15 to 14/15:
