@@ -57,10 +57,10 @@ const sections = [...adr.matchAll(/^## (\d+(?:\.\d+)?)\. (.+)$/gm)].map((m) => (
 // Numbers are the part of a document that goes stale silently and the part a
 // reader will act on, so they are checked individually.
 const FACTS = [
-  ["36.1s", "average total latency"],
+  ["31.2s", "average total latency - re-measured 2026-08-23 over all 605"],
   ["12,857", "input tokens per call"],
-  ["220 of 232", "conversations using 1-2 tool rounds"],
-  ["472", "questions asked"],
+  ["354 of 361", "conversations using 1-2 tool rounds - re-measured 2026-08-23"],
+  ["605", "questions asked - re-measured 2026-08-23"],
   ["2 sites", "verification watchlist - curated, his 2026-08-18 call"],
   ["17,950", "16.E.6 ticket corpus - HUMAN-raised only, re-measured 2026-08-21"],
   ["12,230", "machine tickets excluded from that corpus"],

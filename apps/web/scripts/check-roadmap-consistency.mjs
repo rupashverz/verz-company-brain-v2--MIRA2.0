@@ -148,6 +148,91 @@ if (tasks.size < 100) {
   process.exit(1);
 }
 
+
+/* ── THE PHASE TABLE COUNTS ITSELF, AND HAD STOPPED ──────────────────────────
+   §16 opens with a table whose Items column is hand-maintained inside a
+   document that is otherwise generated. On 2026-08-23 four of its seven rows
+   were wrong — three because that day's work added items, one that had been
+   stale for longer — and nobody re-derives a number like that by reading.
+
+   Same defect as the blueprint's footer claiming "47 items" when §16 held 72,
+   found the same afternoon. The fix is the same: compute it, compare it, fail.
+
+   THE RULE, recovered by reproducing four of the seven rows exactly rather than
+   by deciding what it ought to be:
+
+       Items = distinct top-level ids in the phase - merged - gated
+
+   Gated work is excluded because it is not scheduled and the Days column beside
+   it does not cost it. A merged id is not work at all. Sub-items (16.B.9.1) are
+   not counted; the column has always been top-level items. */
+/* THE OPTIONAL LABEL MUST NOT SWALLOW THE COLUMN BREAK. The first version
+   ended the group with `)?\|` and no `\s*` between them, so it matched
+   `| A — speed |` and NEVER matched `| 0 | ` — with no label to consume,
+   the space before the pipe had nowhere to go. Phase 0 went unchecked while
+   this reported green, and the MISSING-ROW half below is what exposed it. */
+const PHASE_ROW = /^\|\s*(0|[A-G])(?:\s*—[^|]*)?\s*\|\s*\*{0,2}(\d+)\*{0,2}\s*\|/gm;
+const phaseIds = new Map();      // "phase|id" -> { merged, gated }
+for (const line of md.split(/\r?\n/)) {
+  const m = line.match(/^[ ]*[-*][ ]+(?:~~)?(16\.([0A-Z]+)\.[0-9]+)(?:~~)?(?![.0-9])/);
+  if (!m) continue;
+  const [, id, phase] = m;
+  const key = phase + "|" + id;
+  const prev = phaseIds.get(key) ?? { merged: false, gated: false };
+  /* An id appears twice — once in the phase summary list, once in the detail
+     section — and only one of the two carries the marker. Take the union, or a
+     gated item counts as scheduled because its summary line was terser. */
+  phaseIds.set(key, {
+    merged: prev.merged || line.includes("➡️"),
+    gated: prev.gated || line.includes("⏸"),
+  });
+}
+const perPhase = {};
+for (const [key, v] of phaseIds) {
+  const phase = key.split("|")[0];
+  perPhase[phase] ??= 0;
+  if (!v.merged && !v.gated) perPhase[phase]++;
+}
+let row;
+let rowsChecked = 0;
+while ((row = PHASE_ROW.exec(md))) {
+  const [, phase, claimed] = row;
+  const actual = perPhase[phase];
+  if (actual === undefined) continue;      // Phase G carries no numeric row
+  rowsChecked++;
+  if (Number(claimed) !== actual) {
+    problems.push(
+      `§16 phase table: row "${phase}" claims ${claimed} items; the document holds ${actual} ` +
+      `(top-level ids, minus merged, minus gated).\n` +
+      `        A hand-maintained count inside a generated document. Correct the table.`
+    );
+  }
+}
+/* AND A ROW THAT IS SIMPLY GONE. Proven by deleting one: the wrong-count case
+   failed correctly and the deleted-row case passed, because the other six rows
+   kept rowsChecked above zero. A phase holding scheduled work and carrying no
+   row is the table quietly under-reporting the programme, which is the exact
+   direction the 47-vs-72 footer was wrong in. */
+const rowPhases = new Set([...md.matchAll(PHASE_ROW)].map((m) => m[1]));
+for (const [phase, items] of Object.entries(perPhase)) {
+  if (items > 0 && !rowPhases.has(phase)) {
+    problems.push(
+      `§16 phase table: phase "${phase}" holds ${items} scheduled item(s) and has NO ROW in the table.
+` +
+      `        A missing row reads as a phase with no work in it.`
+    );
+  }
+}
+/* A table this check cannot read is a table it silently stops guarding — the
+   same hole as a FACTS row matching neither document and printing "agree". */
+if (!rowsChecked) {
+  problems.push(
+    "§16 phase table: no rows matched the pattern this check reads.\n" +
+    "        Either the table changed shape or it is gone. Fix the pattern or\n" +
+    "        delete the check; one that looks at nothing reports green forever."
+  );
+}
+
 if (!problems.length) {
   console.log("ok    no contradictions: every done parent has done children, no duplicate ids");
   process.exit(0);

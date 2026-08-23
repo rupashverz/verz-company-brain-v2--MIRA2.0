@@ -11,7 +11,7 @@ are live:
 | departments | 1 (Maintenance) | 4 — + Sales, Web, Marketing |
 | agents | 1 | 12+ |
 | channels | 2 (Lark, web) | 5+ — + Slack, WhatsApp, Telegram |
-| questions | 472 total · ~67/day | ~2,500/day · 75k/month |
+| questions | 605 total · ~67/day | ~2,500/day · 75k/month |
 | structured data | 52 MB · 30k tickets | GB-scale · hundreds of thousands of rows |
 | documents | 127 kB · 16 docs | thousands — proposals, contracts, transcripts |
 | spend | $5.54 total | $400–1,500/month |
@@ -40,17 +40,18 @@ answers safe to act on.
 ## 2. The measurements everything rests on
 
 ```
-avg total        36.1s
+avg total        31.2s   (median 27.9s, p90 49.9s)
   tool time       2.4s   (6.6%)   the database is not the problem
   model time     33.7s   (93%)
 per model call  11–16s            most questions make only 2–3 calls
 input per call  12,857 tokens, 48% cached
-repeat rate     472 questions, 141 distinct — 3.3x
+repeat rate     605 questions, 149 distinct — 4.06x
 fast path       static:introduction answers in 1,069ms, no model call
 streaming       none anywhere in the provider layer
 ```
 
-Round count is already low — 220 of 232 conversations use 1 or 2 tool rounds.
+Round count is already low — 354 of 361 conversations use 1 or 2 tool rounds
+(re-measured 2026-08-23; it was 220 of 232, and the share rose from 95% to 98%).
 "Shorten the loop" is the wrong fix. **Each individual call is slow**, split
 between processing a 12,857-token prompt and generating ~500 tokens.
 
@@ -74,7 +75,33 @@ wrong. Tracked as ROADMAP 16.0.6, 16.0.7, 16.0.8, 16.A.9 and 16.A.10.
 
 ---
 
-## 3. Two lanes — the central decision
+## 3. Three lanes — the central decision
+
+**Revised 2026-08-23 from two lanes to three, on an external review.** The
+third lane was always in the design and never in the diagram: a request that
+needs **no model at all**. `16.A.5` (answer cache) and `16.A.6` (fast-path
+router) build it, and one question shape is already answered in **1,069ms with
+no model call**. Naming it as a lane is the point — a lane is something the
+router chooses and something we measure; an optimisation is something a
+refactor removes.
+
+| Lane | Share | What it is | Budget |
+|---|---|---|---|
+| **Fast** | not yet measured | cache hit, or a question shape a rule answers. No model. | < 1.5s |
+| **Answer** | ~95% today | the reasoner loop over tools | first token 2–3s |
+| **Task** | ~5% | queued work, async, completion ping | minutes are fine |
+
+**The share column is deliberately empty for the fast lane.** Nothing records
+which lane a request took, so the honest answer is that we do not know — and
+`16.A.11.2` makes the lane a logged field for exactly that reason. What IS
+measured: **605 questions, 149 distinct, a 4.06x repeat factor**. Four in five
+questions have been asked before.
+
+**Every lane passes the same gate.** Skipping the model must never mean
+skipping the permission check — and there is nothing to save by it, because the
+check is **49ms against a 27.9s median answer, 0.15% of the wait** (measured
+2026-08-23). The cache key already includes the asker's capability set, so a
+redacted answer cannot be served to somebody with different rights.
 
 Not every request is the same kind of thing, and designing one path for both
 makes the fast thing pay for the slow thing's machinery.
@@ -90,7 +117,7 @@ The router picks the lane. Both reach data through the same Brain API, so
 redaction is enforced once regardless of route.
 
 **Why this matters more than it sounds.** Almost every risk in §8 came from
-putting an orchestrator in the path of *every* question. Two lanes removes
+putting an orchestrator in the path of *every* question. The lane split removes
 three risks entirely and confines the rest to a lane where slow and expensive
 are already expected.
 
@@ -372,7 +399,7 @@ the disagreement has nowhere to live, and the mismatch is caught mechanically by
 
 ## 8. Risks, and what contains them
 
-Two lanes removes most of what the single-stack design carried.
+The lane split removes most of what the single-stack design carried.
 
 | Risk | Lane | Containment |
 |---|---|---|

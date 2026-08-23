@@ -16,6 +16,8 @@
     --orange:    #D9631F;
     --orange-soft:#FBEBE0;
     --owned:     #0F8A80;
+    --fast:      #2A2827;
+    --fast-soft: #EDEAE7;
     --shadow:    0 1px 2px rgba(42,40,39,.05), 0 8px 24px -12px rgba(42,40,39,.16);
     --measure:   68ch;
   }
@@ -32,6 +34,8 @@
       --orange:    #F2894A;
       --orange-soft:#332115;
       --owned:     #3FC3B6;
+      --fast:      #EDE9E6;
+      --fast-soft: #302C2B;
       --shadow:    0 1px 2px rgba(0,0,0,.3), 0 8px 24px -12px rgba(0,0,0,.6);
     }
   }
@@ -47,6 +51,8 @@
     --orange:    #F2894A;
     --orange-soft:#332115;
     --owned:     #3FC3B6;
+    --fast:      #EDE9E6;
+    --fast-soft: #302C2B;
     --shadow:    0 1px 2px rgba(0,0,0,.3), 0 8px 24px -12px rgba(0,0,0,.6);
   }
 
@@ -148,6 +154,7 @@
     display: flex; flex-direction: column; gap: .5rem; box-shadow: var(--shadow);
     background: var(--surface);
   }
+  .lane-f { border-top: 3px solid var(--fast); }
   .lane-q { border-top: 3px solid var(--teal); }
   .lane-t { border-top: 3px solid var(--orange); }
   .lane h3 { font-size: 1.1rem; }
@@ -158,6 +165,7 @@
     text-transform: uppercase; font-weight: 500; align-self: flex-start;
     padding: .12rem .45rem; border-radius: 3px;
   }
+  .lane-f .lane-tag { background: var(--fast-soft); color: var(--fast); }
   .lane-q .lane-tag { background: var(--teal-soft); color: var(--teal); }
   .lane-t .lane-tag { background: var(--orange-soft); color: var(--orange); }
   .lane-target {
@@ -241,7 +249,7 @@
       <span><b>Status</b> proposed</span>
       <span><b>Date</b> 20 Aug 2026</span>
       <span><b>Source</b> docs/ARCHITECTURE_DECISION.md</span>
-      <span><b>Tasks</b> ROADMAP &sect;16 &mdash; 72 items</span>
+      <span><b>Tasks</b> ROADMAP &sect;16 &mdash; 79 items</span>
     </div>
   </header>
 
@@ -563,6 +571,13 @@
     </div>
 
     <div class="callout col">
+      <span class="label">Already true, and worth saying: the MODEL enforces nothing</span>
+      <p>The most common way an AI system leaks is that its permissions are <em>instructions</em> &mdash; a system prompt saying &ldquo;do not reveal salary data&rdquo;, and a model choosing whether to comply. <b>Nothing here works that way, and it is worth stating because a reader cannot tell an enforced rule from an intended one.</b></p>
+      <p><b>Three mechanisms, none of them the model.</b> The tool list is <em>filtered before the model sees it</em>, so a tool the asker may not use does not appear &mdash; it cannot be called because it was never offered. The executor <em>re-checks</em> on every call, so a model that invents a tool name is refused by code. And <code>stripDeep</code> removes money fields from the <em>result</em>, after the tool has run and before the model reads it. <b>The model is never asked to be trustworthy.</b></p>
+      <p><b>And the check is not what costs you the wait.</b> Measured 23 Aug 2026: <code>employee_capabilities</code> runs at a <b>49ms median</b> against a <b>27.9s median answer</b> &mdash; <b>0.15%</b>. Access control is not a latency problem here and never has been; the risk is what Phase B <em>adds</em>, which is why <b>16.B.16</b> puts a ceiling on it before the four new levels land.</p>
+    </div>
+
+    <div class="callout col">
       <span class="label">What is missing underneath all five: one object that carries the answer</span>
       <p>Every check above resolves a different thing &mdash; identity, capabilities, the channel, the tools &mdash; and each is passed onward as a loose argument. <code>answerQuestion</code> takes <b>seven positional parameters</b>. That is how a caller comes to pass <code>capabilities</code> where <code>allowedTools</code> belonged and gates on the wrong thing, and it is why check &#9315; cannot be built as a check at all: <b>there is nothing to hand one agent when another calls it.</b></p>
       <p><b>A security context, derived once at the gateway and never by the model.</b> User, department, agent, allowed tools, allowed sources, redaction level &mdash; one object, built where identity is already resolved. It arrives as a parameter and never as prompt text, for the same reason a prompt version is passed as an <em>ID</em>: <b>a value the model can influence is a value the model can widen.</b></p>
@@ -582,7 +597,7 @@
           <tr><td>Departments</td><td class="num">1 &mdash; Maintenance</td><td class="num">4 &mdash; + Sales, Web, Marketing</td></tr>
           <tr><td>Agents</td><td class="num">1</td><td class="num">12+</td></tr>
           <tr><td>Channels</td><td class="num">2 &mdash; Lark, web</td><td class="num">4+ &mdash; + Slack, WhatsApp, Telegram</td></tr>
-          <tr><td>Questions</td><td class="num">472 total &middot; ~67/day</td><td class="num">~2,500/day &middot; 75k/month</td></tr>
+          <tr><td>Questions</td><td class="num">605 total &middot; ~67/day</td><td class="num">~2,500/day &middot; 75k/month</td></tr>
           <tr><td>Structured data</td><td class="num">52 MB &middot; 30k tickets</td><td class="num">GB-scale &middot; hundreds of thousands of rows</td></tr>
           <tr><td>Documents</td><td class="num">127 kB &middot; 16 docs</td><td class="num">thousands &mdash; proposals, contracts, transcripts</td></tr>
           <tr><td>Spend</td><td class="num">$5.54 total</td><td class="num">$400&ndash;1,500/month</td></tr>
@@ -593,12 +608,12 @@
     <div class="callout col">
       <span class="label">The measurement that decided the shape &mdash; and it refuted the obvious fix</span>
       <div class="signal">
-avg total        36.1s
+avg total        31.2s   (median 27.9s, p90 49.9s)
   tool time       2.4s   (6.6%)   the database is not the problem
   model time     33.7s   (93%)
 per model call  11&ndash;16s            most questions make only 2&ndash;3 calls
 input per call  12,857 tokens, 48% cached
-repeat rate     472 questions, 141 distinct &mdash; 3.3x
+repeat rate     605 questions, 149 distinct &mdash; 4.06x
 fast path       static:introduction answers in 1,069ms, no model call
 streaming       none anywhere in the provider layer
       </div>
@@ -613,15 +628,16 @@ machine tickets     12,230 of 30,244 (40.4%)      eleven automated shapes, 78 cl
 contactable clients    398 of 400    (99.5%)      NOT a problem
       </div>
       <p><b>Coverage of the inputs, added 21 Aug 2026 &mdash; and it binds before latency does.</b> A faster, safer, self-learning system built on 24% price coverage is a faster, safer, self-learning way to be confidently wrong. ROADMAP 16.0.6&ndash;16.0.8 and 16.A.9&ndash;16.A.10.</p>
-      <p>Three consequences follow directly, and each is a decision elsewhere on this page. Cutting rounds buys almost nothing, so the work goes into <b>per-call cost and streaming</b>. A 3.3x repeat rate means a <b>cache</b> is worth real time. And a fast path already answers one question shape in 1,069ms with no model call at all &mdash; proof the mechanism works, on a sample size of one shape.</p>
+      <p>Three consequences follow directly, and each is a decision elsewhere on this page. Cutting rounds buys almost nothing &mdash; <b>354 of 361 traced conversations answer in one or two rounds</b> &mdash; so the work goes into <b>per-call cost and streaming</b>. A <b>4.06x</b> repeat rate means a <b>cache</b> is worth real time. And a fast path already answers one question shape in 1,069ms with no model call at all &mdash; proof the mechanism works, on a sample size of one shape.</p>
     </div>
   </section>
 
   <section>
     <div class="sec-head col">
       <p class="eyebrow">04 &middot; The stack</p>
-      <h2>Two lanes, and one layer that is ours</h2>
-      <p>Not every request is the same kind of thing. A question wants an answer now; a task wants work done and can take minutes. Designing one path for both makes the fast thing pay for the slow thing&rsquo;s machinery &mdash; which is where nearly every risk in section 04 came from.</p>
+      <h2>Three lanes, and one layer that is ours</h2>
+      <p>Not every request is the same kind of thing. Some need no model at all; a question wants an answer now; a task wants work done and can take minutes. Designing one path for all three makes the fast thing pay for the slow thing&rsquo;s machinery &mdash; which is where nearly every risk in section 04 came from.</p>
+      <p><b>Revised to three lanes on 23 Aug 2026, after an external review.</b> The fast lane was always in the design and never in the picture, which is how an optimisation gets removed during a refactor. <b>Naming it as a lane makes it something the router chooses and something we measure</b> &mdash; and nothing records the split today, so its share is honestly blank rather than estimated.</p>
     </div>
 
     <p class="col legend-note"><span class="soon">Dashed<i>item</i></span> means <b>designed, not yet built</b> &mdash; the roadmap item that builds it is on the mark. Everything undashed is running today. The picture is the target; the marks are where it is.</p>
@@ -640,10 +656,17 @@ contactable clients    398 of 400    (99.5%)      NOT a problem
         <span class="name">Router<span class="tag">OWNED</span></span>
         <span class="body">channel binding &rarr; rules &rarr; cheap classifier <em>(last resort)</em><br><em>Deterministic. Never a full model call just to pick a lane.</em></span>
       </div>
-      <div class="flowmark">&#9660; &nbsp; splits into two lanes</div>
+      <div class="flowmark">&#9660; &nbsp; splits into three lanes</div>
       <div class="lanes">
+        <div class="lane lane-f">
+          <span class="lane-tag">Fast lane &middot; share not yet measured</span>
+          <h3>The shelf</h3>
+          <p><em>&ldquo;What&rsquo;s your name?&rdquo; &middot; a question already asked this morning</em></p>
+          <p><b>No model call.</b> <span class="soon">answer cache<i>16.A.5</i></span> keyed on the question <em>and the asker&rsquo;s capabilities</em> &middot; <span class="soon">rule-based shapes<i>16.A.6</i></span> &middot; still permission-checked</p>
+          <p class="lane-target">Target: under 1.5s. One shape already answers in <b>1,069ms</b></p>
+        </div>
         <div class="lane lane-q">
-          <span class="lane-tag">Question lane &middot; ~95%</span>
+          <span class="lane-tag">Answer lane &middot; ~95% today</span>
           <h3>The counter</h3>
           <p><em>&ldquo;When does this client&rsquo;s hosting expire?&rdquo;</em></p>
           <p><b>Reasoner: in-process</b> &mdash; hand-written loop today, <span class="soon">AI SDK<i>16.A.3</i></span><br><span class="soon">streaming<i>16.A.4</i></span> &middot; tools filtered by capability &middot; abort-signal deadline</p>
@@ -657,7 +680,7 @@ contactable clients    398 of 400    (99.5%)      NOT a problem
           <p class="lane-target">Minutes are acceptable</p>
         </div>
       </div>
-      <div class="flowmark">&#9660; &nbsp; both lanes reach data the same way</div>
+      <div class="flowmark">&#9660; &nbsp; every lane reaches data the same way &mdash; and passes the same gate</div>
       <div class="layer owned">
         <span class="name">Brain API<span class="tag">OWNED</span></span>
         <span class="body">token &rarr; identity &rarr; run tool &rarr; <b>REDACT</b> &rarr; return<br><em>The only path to data. Nine tools over Postgres, to be served as an <span class="soon"><b>MCP server</b><i>Phase G</i></span> so any orchestrator consumes them under the same redaction.</em></span>
@@ -739,7 +762,7 @@ contactable clients    398 of 400    (99.5%)      NOT a problem
     <div class="sec-head col">
       <p class="eyebrow">06 &middot; Known costs</p>
       <p class="scope-note">Every risk below is a risk of the <b>target design</b> &mdash; the tools named in the containments are the ones chosen for each layer, not ones running today.</p>
-      <h2>What it costs &mdash; and what two lanes already removed</h2>
+      <h2>What it costs &mdash; and what the lane split already removed</h2>
       <p>Every decision has a downside. Splitting the lanes eliminated three of these outright and confined the rest to the lane where slow and expensive are already expected.</p>
     </div>
     <div class="risks">
@@ -769,14 +792,14 @@ contactable clients    398 of 400    (99.5%)      NOT a problem
         <span class="sev sev-low">Removed</span>
         <h3>Dify as a hard dependency</h3>
         <p>In a single-stack design, five containers you run sit in the path of every question.</p>
-        <p class="fix"><b>Removed by two lanes:</b> questions never touch Dify. If it is down you lose the workshop, not the counter.</p>
+        <p class="fix"><b>Removed by the lane split:</b> questions never touch Dify. If it is down you lose the workshop, not the counter.</p>
       </article>
 
       <article class="risk">
         <span class="sev sev-low">Removed</span>
         <h3>An extra hop on every tool call</h3>
         <p>Gateway &rarr; orchestrator &rarr; API &rarr; Postgres, on the one metric that matters most.</p>
-        <p class="fix"><b>Removed by two lanes:</b> the question lane runs in-process. Cache and fast path sit above it, so common questions reach no orchestrator at all.</p>
+        <p class="fix"><b>Removed by the lane split:</b> the answer lane runs in-process. Cache and fast path sit above it, so common questions reach no orchestrator at all.</p>
       </article>
 
       <article class="risk">
@@ -927,6 +950,22 @@ conversations             472
     </div>
     <p class="col"><b>A belief must never be stored or retrieved as a fact.</b> That is the difference between a system that is wrong occasionally and one that compounds its own inferences into a private version of reality.</p>
 
+    <div class="sec-head col" style="margin-top:1rem">
+      <h3>And three memory layers, which is a different cut</h3>
+      <p>The table above sorts memory by <em>kind</em>. This sorts it by <em>lifetime</em>, and the two are orthogonal &mdash; the page had only the first. Added 23 Aug 2026 from an external review, which was right that one of the three has no plan at all.</p>
+    </div>
+    <div class="scroll">
+      <table>
+        <thead><tr><th>Layer</th><th>Lives for</th><th>Example</th><th>State</th></tr></thead>
+        <tbody>
+          <tr><td><b>Session</b></td><td>one conversation</td><td><em>&ldquo;and the hosting?&rdquo;</em> resolving against the previous turn</td><td><b>does not exist</b> &mdash; every question is answered cold &middot; 16.E.17</td></tr>
+          <tr><td><b>Persistent</b></td><td>across conversations</td><td>this client&rsquo;s renewals are Janice&rsquo;s; this domain was escalated last week</td><td><b>does not exist</b> &mdash; 605 conversations, none read back &middot; 16.E.18</td></tr>
+          <tr><td><b>Learning</b></td><td>across everyone</td><td>unresolved tickets correlate with non-renewal</td><td>designed in depth, unstarted &middot; Phase E</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p class="col"><b>Session memory is the difference between a search box and an assistant</b>, and it is the cheapest of the three. <b>Persistent memory is a BELIEF store</b> &mdash; <em>&ldquo;prefers short answers&rdquo;</em> is an inference, <em>&ldquo;expires 26 Aug&rdquo;</em> is a fact with a source, and putting the first where the second lives is the failure the row above describes. <b>Both are scoped by the same permissions as everything else</b>: a follow-up must not resolve against a turn the asker would no longer be allowed to ask, because roles change and a remembered answer is still an answer.</p>
+
     <div class="pipe">
       <div class="pipe-step"><b>Read</b><span>answer automatically</span></div>
       <div class="pipe-step"><b>Recommend</b><span>agent proposes; a human decides</span></div>
@@ -980,6 +1019,7 @@ conversations             472
       <span class="label">Deliberately not built</span>
       <p>A reasoners table before the interface exists. A generic channel plugin framework before a second channel kind is chosen. A fourth model tier. Vision, structured-output or streaming <em>capability columns</em> before a caller refuses a request because of them. Per-agent model binding before two agents genuinely need different models.</p>
       <p><b>The discipline underneath all five:</b> a capability column ships in the same commit as the code that refuses a request because of it. Otherwise it is a column that describes an intention, and screens will believe it.</p>
+      <p><b>And one recommendation declined outright, recorded so it is not re-proposed:</b> a separate Postgres <em>schema</em> per department. <code>client_360</code> spans shared and private in a single answer &mdash; clients and websites are shared, tickets and renewals belong to Maintenance &mdash; so a schema boundary would cut through the most-used query in the system, and every cross-schema join would need grants maintained by hand. <b>The intent is adopted in full and only the mechanism is declined:</b> one schema, a department column written at ingest, RLS, and the filter inside the function rather than in each caller. If a department ever needs a genuinely separate blast radius &mdash; HR salary is the candidate &mdash; that argues for a separate <em>database</em>, not a second schema in this one. <b>16.B.17.</b></p>
     </div>
   </section>
 
@@ -1001,7 +1041,7 @@ conversations             472
   </section>
 
   <footer class="col">
-    Full reasoning and rejected options live in <code>docs/ARCHITECTURE_DECISION.md</code>; the trackable task list is <code>docs/ROADMAP.md</code> &sect;16, eight phases and 72 items, with &sect;15 absorbed as Phase 0.
+    Full reasoning and rejected options live in <code>docs/ARCHITECTURE_DECISION.md</code>; the trackable task list is <code>docs/ROADMAP.md</code> &sect;16, eight phases and 79 items, with &sect;15 absorbed as Phase 0.
     Measurements taken 20 August 2026 against the live v2 database.
   </footer>
 

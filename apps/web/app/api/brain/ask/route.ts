@@ -105,7 +105,11 @@ export async function POST(req: NextRequest) {
   // This was a ternary comparing `body.channel` against "lark" and **"web_ui"**
   // — a value nothing sends; the web console sends "web". So `channelKey` was
   // null for every web and API request since 0029, and it feeds
-  // `resolve_capabilities(p_channel_key)`, where the grant AND deny arms both
+  // `employee_capabilities(p_employee_id, p_channel_key)` — NAMED CORRECTLY as of
+  // 2026-08-23; this comment, the roadmap and three scripts all called it
+  // `resolve_capabilities`, which does not exist. A future session grepping for
+  // that name in `supabase/migrations/` finds nothing and concludes the resolver
+  // was removed. Where the grant AND deny arms both
   // read `(a.channel_key is null or a.channel_key = p_channel_key)`. A
   // channel-scoped grant then failed closed (harmless); a channel-scoped DENY
   // failed OPEN. Measured before believing it: `employee_adjustments` holds 0
