@@ -1861,9 +1861,25 @@ real data rather than by reading code (2026-08-15 night):**
   `(now() at time zone 'Asia/Singapore')::date`.
 - **`total_man_hours` is not the total.** The digest rendered "5/0h left".
   The sync is faithful (Laravel row 4087 matches exactly); the view read the
-  wrong column. `man_hours` is the contracted allowance — 3,216 of 4,537
-  rows populated, and `used + bal` reconciles to it on 2,060 —
-  while `total_man_hours` is populated on 75 and reconciles on 32. Migration
+  wrong column. `man_hours` is the contracted allowance — 3,220 of 4,544
+  rows populated, against `total_man_hours` at 75.
+
+  **BUT `used + bal = man_hours` IS AN EMPTINESS DETECTOR, NOT AN INTEGRITY
+  CHECK, and reading it as drift is what sent 16.0.8 hunting a sync fault in
+  data that is simply absent (corrected 2026-08-24).** It reconciles on 2,063;
+  of the 1,157 that do not, **1,154 (99.7%) are `used = 0 AND bal = 0`** and
+  genuine drift is **3 rows** — 0.3% of the gap, 0.09% of all contracted rows,
+  and worth quoting with the denominator attached because those two numbers
+  look like a disagreement and are the same fact. So *"2,063 of 3,220
+  reconcile"* means *"1,154 records hold no hours data at all"*. The three real
+  drift rows are nameable rather than a class: Fixwerks, Ledgen, Love for
+  Craft. This line previously said the ~36% were *"Laravel's own drift — the
+  four columns are independently editable running totals"*, which is true of
+  three rows and false of 1,154.
+
+  Downstream: a zero balance on those 1,154 plans means nothing was ever
+  logged, NOT that the allowance is spent — see `lib/brain/hours-tracking.ts`,
+  whose caveat used to assert the opposite. Migration
   0026 exposes it as `contracted_man_hours` and stops surfacing
   `total_man_hours` at all; `client360.ts` now returns hours_contracted /
   hours_used / hours_remaining together.

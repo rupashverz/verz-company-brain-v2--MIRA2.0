@@ -24,11 +24,46 @@
 -- Where both columns are populated they usually agree, so total_man_hours
 -- looks like a later addition that was never backfilled.
 --
--- The remaining ~36% that do not reconcile are Laravel's own drift — the
--- four columns are independently editable running totals, not a computed
--- relationship — so this view reports what is stored and does not
--- recalculate. bal_man_hours is what the team maintains and what a client
--- conversation should quote.
+-- THE REMAINING ~36% ARE NOT DRIFT. THEY ARE EMPTY.
+--
+-- **CORRECTED 2026-08-24, roadmap 16.0.8.6.** This paragraph used to read:
+-- "The remaining ~36% that do not reconcile are Laravel's own drift — the four
+-- columns are independently editable running totals, not a computed
+-- relationship". That is what sent the whole 16.0.8 investigation hunting a
+-- sync fault in data that is simply absent, and it is the more expensive kind
+-- of wrong: it describes a system that is working as one that is broken, so
+-- the search goes to the wrong place and finds nothing.
+--
+-- Re-measured over all 4,544 plans, paginated with .range() and checking
+-- `error` on every page rather than trusting a capped .select():
+--
+--   contracted rows (man_hours > 0)               3,220
+--     used + bal = man_hours                      2,063   64.1%
+--     does NOT reconcile                          1,157   35.9%
+--       of those, used = 0 AND bal = 0            1,154   99.7% of the gap
+--       genuine drift, used > 0 and bal = 0           3    0.3% of the gap
+--
+-- **The two denominators are both worth stating, because quoting one figure
+-- against the other is its own defect** (roadmap 16.A.7): those 3 rows are
+-- 0.3% of the non-reconciling gap and 0.09% of all contracted rows. They are
+-- Fixwerks/Shoppewerks (24.5 contracted, 0.5 used, 0 bal), Ledgen (22/3/0) and
+-- Love for Craft (18/7/0) — three records, nameable, not a class of fault.
+--
+-- So `used + bal = man_hours` is an **emptiness detector, not an integrity
+-- check**, and "2,063 of 3,220 reconcile" should be read as "1,154 records
+-- hold no hours data at all".
+--
+-- The counts higher up this header were taken at 4,537 rows and said 2,060 of
+-- 3,216; the table has since grown by 7. They are left as written — the
+-- conclusion they support, that man_hours is the allowance, is unchanged and
+-- still correct. Only the reading of the residual was wrong.
+--
+-- What that means downstream: bal_man_hours is still what the team maintains
+-- and what a client conversation should quote, and this view still reports
+-- what is stored rather than recalculating it. But on 1,154 contracted plans
+-- that balance is zero because nothing was ever logged, NOT because the
+-- allowance is spent, and `lib/brain/hours-tracking.ts` is what stops that
+-- zero being described to a reader as a full allowance (16.0.8.5).
 --
 -- total_man_hours is dropped from the view rather than renamed. Presenting a
 -- column that is empty on 98% of rows next to one that is populated invites

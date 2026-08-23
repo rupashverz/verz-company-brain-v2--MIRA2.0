@@ -150,7 +150,16 @@ export async function getWebsite360(supabase: SupabaseClient, websiteId: string)
     // 16.0.8.3 — see client360. Only when there is a plan to qualify.
     ...(currentPlan
       ? (() => {
-          const t = hoursTracking({ used_man_hours: currentPlan.used_man_hours, start_date: currentPlan.start_date, end_date: currentPlan.end_date });
+          // 16.0.8.5: the BALANCE decides whether the caveat is about an untouched
+          // allowance or about an absence. Without these two the function cannot
+          // tell them apart and correctly degrades to the weaker sentence.
+          const t = hoursTracking({
+            used_man_hours: currentPlan.used_man_hours,
+            start_date: currentPlan.start_date,
+            end_date: currentPlan.end_date,
+            bal_man_hours: currentPlan.bal_man_hours,
+            man_hours: currentPlan.man_hours,
+          });
           const c = hoursCaveat(t);
           return c ? { hours_tracking: t, hours_caveat: c } : { hours_tracking: t };
         })()
