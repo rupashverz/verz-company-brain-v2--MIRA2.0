@@ -31,7 +31,7 @@ if (url.match(/https:\/\/([a-z]+)\./)?.[1] !== "jevlmkmfchxuwpuehmgy") {
 }
 const db = createClient(url, env.SUPABASE_SERVICE_ROLE_KEY, { auth: { persistSession: false } });
 
-const { resolveChannel } = await import("../lib/brain/channels.ts");
+const { resolveChannel, larkChannelConfig, superAdminOpenIds } = await import("../lib/brain/channels.ts");
 
 let failures = 0;
 const check = (what, ok, detail = "") => {
@@ -116,6 +116,56 @@ try {
     } else {
       console.log("\ncleanup: channel and assistant statuses restored, confirmed by re-reading.");
     }
+  }
+}
+
+
+// ── 6. the three config keys (15.2.2) ───────────────────────────────────────
+console.log("\n3. the three seeded config keys have readers");
+{
+  // The defaults must reproduce YESTERDAY'S behaviour, not the "safest" one.
+  // A channel row with no config has to behave exactly as it did, or this is a
+  // behaviour change wearing a refactor's clothes.
+  const empty = larkChannelConfig({});
+  check("no config -> the pre-15.2.2 behaviour",
+    empty.dmPolicy === "allowlist" && empty.replyInThread === true && empty.acknowledgeReceipt === true,
+    JSON.stringify(empty));
+
+  // Explicit false must be honoured; only an ABSENT key falls back.
+  const off = larkChannelConfig({ reply_in_thread: false, acknowledge_receipt: false });
+  check("explicit false is honoured, not treated as absent",
+    off.replyInThread === false && off.acknowledgeReceipt === false,
+    JSON.stringify(off));
+
+  // An unrecognised policy must not silently become "open".
+  const nonsense = larkChannelConfig({ dm_policy: "everyone_please" });
+  check("an unknown dm_policy falls back to allowlist, never to open",
+    nonsense.dmPolicy === "allowlist", nonsense.dmPolicy);
+
+  const live = await resolveChannel(db, "mira", "lark");
+  const cfg = larkChannelConfig(live.ok ? live.channel.config : {});
+  check("the live mira-lark row reads as super_admin_only",
+    cfg.dmPolicy === "super_admin_only", cfg.dmPolicy);
+
+  // THE ONE THAT MATTERS: switching from the hand-maintained env var to a
+  // resolved lookup must not change who can DM. If these ever diverge, this
+  // check is the thing that says so before somebody is locked out.
+  const resolved = await superAdminOpenIds(db);
+  const fromEnv = (process.env.MIRA_DM_ALLOWED_OPEN_IDS ?? "")
+    .split(",").map((x) => x.trim()).filter(Boolean);
+  const same =
+    resolved.length === fromEnv.length && resolved.every((id) => fromEnv.includes(id));
+  check(
+    "super_admin_only resolves EXACTLY what the env allowlist holds",
+    same,
+    same ? `${resolved.length} id(s), identical` : `resolved [${resolved}] vs env [${fromEnv}]`
+  );
+  if (!same) {
+    console.log(
+      "        Not necessarily a bug — it means the two have diverged, which is\n" +
+      "        the whole reason for resolving instead of hand-maintaining. But\n" +
+      "        somebody should look before this ships."
+    );
   }
 }
 

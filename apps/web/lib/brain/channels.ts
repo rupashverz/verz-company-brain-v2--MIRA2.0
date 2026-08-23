@@ -162,3 +162,81 @@ export async function resolveChannel(
     },
   };
 }
+
+
+/**
+ * The three keys seeded on `mira-lark` in 0029, given readers in 15.2.2.
+ *
+ * Every one of them was hardcoded in the webhook, hundreds of lines apart,
+ * while the config row said otherwise and nothing compared the two. The rule
+ * adopted with this change: **a key enters config only in the change that adds
+ * its reader** — §13 for configuration rather than for columns.
+ */
+export interface LarkChannelConfig {
+  /**
+   * Who may DM the assistant.
+   *
+   *   super_admin_only  the open_ids of active super admins, resolved from
+   *                     `employees` — self-maintaining
+   *   allowlist         MIRA_DM_ALLOWED_OPEN_IDS, hand-maintained
+   *   open              anyone in the tenant
+   */
+  dmPolicy: "super_admin_only" | "allowlist" | "open";
+  /** Reply in a thread. Only ever meaningful in a group; see the reader. */
+  replyInThread: boolean;
+  /** Post "on it" before the 20-40 second wait. */
+  acknowledgeReceipt: boolean;
+}
+
+/**
+ * Read the three keys, with the pre-15.2.2 behaviour as the default.
+ *
+ * DEFAULTS ARE THE OLD HARDCODED VALUES, not the "safest" ones. A channel row
+ * with no config must behave exactly as it did yesterday, or this change is a
+ * behaviour change wearing a refactor's clothes. `allowlist` is the default
+ * policy because the env var is what governed before.
+ */
+export function larkChannelConfig(config: Record<string, unknown>): LarkChannelConfig {
+  const policy = config.dm_policy;
+  return {
+    dmPolicy:
+      policy === "super_admin_only" || policy === "open" || policy === "allowlist"
+        ? policy
+        : "allowlist",
+    replyInThread: config.reply_in_thread !== false,
+    acknowledgeReceipt: config.acknowledge_receipt !== false,
+  };
+}
+
+/**
+ * The open_ids a `super_admin_only` DM policy permits.
+ *
+ * Resolved from `employees` rather than typed into a setting. A Lark open_id
+ * is scoped PER APP, so a hand-maintained list stops matching the moment the
+ * app changes — which happened here: the id on file from lark-cli's app matched
+ * nobody under MIRA, and the same class of drift is why `eval:mention-gate`
+ * began failing when the tenant moved to MIRA 2.0.
+ *
+ * ACTIVE ONLY. Someone deactivated is "not here" — the resolver already refuses
+ * them everywhere else, and a DM policy that still admitted them would be the
+ * one door that disagreed.
+ */
+export async function superAdminOpenIds(supabase: SupabaseClient): Promise<string[]> {
+  const { data, error } = await supabase
+    .from("employees")
+    .select("lark_open_id")
+    .eq("is_super_admin", true)
+    .eq("active", true)
+    .not("lark_open_id", "is", null);
+
+  if (error) {
+    // Fails CLOSED, unlike `resolveChannel`. The difference is what is at
+    // stake: there, refusing costs a question through a door that is almost
+    // certainly fine; here, returning "everyone" on a lookup failure would open
+    // private DMs to the whole tenant. An empty list refuses every DM, which is
+    // loud and safe.
+    console.error("[channels] could not resolve super admins, refusing all DMs", error);
+    return [];
+  }
+  return (data ?? []).map((r) => r.lark_open_id as string).filter(Boolean);
+}

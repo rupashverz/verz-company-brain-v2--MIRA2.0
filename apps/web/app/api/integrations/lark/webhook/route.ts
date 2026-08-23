@@ -21,6 +21,7 @@ import {
   feedbackWindowStart,
 } from "@/lib/brain/feedback";
 import { placeRefusalMessage } from "@/lib/brain/refusals";
+import { resolveChannel, larkChannelConfig, superAdminOpenIds } from "@/lib/brain/channels";
 import { safeCompare } from "@/lib/auth";
 
 export const dynamic = "force-dynamic";
@@ -434,15 +435,54 @@ export async function POST(req: NextRequest) {
   // conversation is already the thread, and asking Lark to open one there is
   // at best a no-op. Decided once here and passed down, rather than each
   // reply site re-deriving it.
-  const inThread = message.chat_type === "group";
+  // THE THREE SEEDED CONFIG KEYS, READ AT LAST (15.2.2).
+  //
+  // `dm_policy`, `reply_in_thread` and `acknowledge_receipt` have sat on the
+  // `mira-lark` row since 0029 and nothing has ever read them, while all three
+  // behaviours were hardcoded hundreds of lines apart in this file. Same shape
+  // as `client.money` gating nothing: a control that looks configured and is
+  // not.
+  //
+  // The rule adopted with this change: a key enters config ONLY in the change
+  // that adds its reader. §13, applied to configuration.
+  const larkChannel = await resolveChannel(supabase, "mira", "lark");
+  const chConfig = larkChannelConfig(larkChannel.ok ? larkChannel.channel.config : {});
 
-  // Settings table first, environment second (0061).
-  const dmAllowlist = settingOrEnv("MIRA_DM_ALLOWED_OPEN_IDS")
-    .split(",")
-    .map((id) => id.trim())
-    .filter(Boolean);
+  // Threads are a group construct. In a one-to-one chat the whole conversation
+  // IS the thread and asking Lark to open one is at best a no-op — so config
+  // can turn threading off, and cannot turn it on where it means nothing.
+  const inThread = chConfig.replyInThread && message.chat_type === "group";
 
-  if (message.chat_type === "p2p" && dmAllowlist.length > 0) {
+  // WHO MAY DM.
+  //
+  // `super_admin_only` resolves open_ids from `employees` rather than reading a
+  // hand-maintained list. Measured before switching: the env var holds exactly
+  // the one id the lookup returns, so this changes nothing today — and it
+  // removes a value somebody has to keep in step by hand. Lark open_ids are
+  // scoped PER APP, and that list has already gone stale once, when the tenant
+  // moved to MIRA 2.0.
+  //
+  // The env var stays as the fallback for one release (15.2.2), which is what
+  // `allowlist` selects — and what an absent config defaults to.
+  const dmAllowlist =
+    chConfig.dmPolicy === "super_admin_only"
+      ? await superAdminOpenIds(supabase)
+      : chConfig.dmPolicy === "open"
+        ? []
+        : settingOrEnv("MIRA_DM_ALLOWED_OPEN_IDS")
+            .split(",")
+            .map((id) => id.trim())
+            .filter(Boolean);
+
+  // An EMPTY list means "no policy set" and preserves today's behaviour, which
+  // is why `open` produces one — the same reasoning the original comment gave
+  // for not locking out the person setting it up. `super_admin_only` returning
+  // empty is different and deliberate: `superAdminOpenIds` fails CLOSED, so a
+  // lookup failure refuses every DM rather than opening them to the tenant.
+  const dmRestricted =
+    chConfig.dmPolicy === "super_admin_only" || dmAllowlist.length > 0;
+
+  if (message.chat_type === "p2p" && dmRestricted) {
     if (!senderId || !dmAllowlist.includes(senderId)) {
       // CLAIM FIRST, THEN REPLY — the same insert-is-the-lock rule the answering
       // path uses further down, which this branch used to skip.
@@ -671,7 +711,11 @@ export async function POST(req: NextRequest) {
       //
       // Best-effort. Failing to say "on it" must never stop the actual answer —
       // that would trade a cosmetic problem for a real one.
-      if (messageId) {
+      // 15.2.2: `acknowledge_receipt`, read rather than assumed. Defaults to
+      // ON, which is what it has always done — the whole point of the line is
+      // removing ambiguity during the 20-40 second wait, and a channel that
+      // wants silence should have to say so.
+      if (messageId && chConfig.acknowledgeReceipt) {
         try {
           await replyToMessage(messageId, `🔎 ${ASSISTANT_NAME} is on it...`, inThread);
         } catch (ackErr) {

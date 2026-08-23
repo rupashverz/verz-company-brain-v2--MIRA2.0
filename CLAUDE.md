@@ -1066,6 +1066,40 @@ colleague as the primary.
 any collection whose source field can hold a list, and *count the multi-valued
 rows* before assuming there are none.
 
+## A CONFIG KEY ENTERS THE TABLE ONLY IN THE CHANGE THAT ADDS ITS READER (2026-08-23)
+
+§13 for columns, applied to configuration. Adopted with 15.2.2, which existed
+because three keys had been seeded on `channels.config` in migration 0029 and
+**not one of them was ever read**:
+
+| key | what actually decided it |
+|---|---|
+| `dm_policy: "super_admin_only"` | `MIRA_DM_ALLOWED_OPEN_IDS`, a hand-typed env var |
+| `reply_in_thread: true` | `chat_type === "group"`, hardcoded |
+| `acknowledge_receipt: true` | nothing — the line was unconditional |
+
+All three behaviours sat hundreds of lines apart in the Lark webhook while the
+row said otherwise and nothing compared the two. Same family as `client.money`
+gating nothing and `model_providers.status` changing nothing: **a control that
+looks configured and is not.** Worse than an absent setting, because somebody
+reads it and believes the system is doing what it says.
+
+- **When you wire a key, default to what the code did YESTERDAY**, not to what
+  is safest. A row with no config must behave exactly as it did, or the change
+  is a behaviour change wearing a refactor's clothes. That is why `dm_policy`
+  defaults to `allowlist` — the env var is what governed before — and not to
+  the stricter `super_admin_only`.
+- **An unrecognised value must fall back to the strict path, never the open
+  one.** `dm_policy: "everyone_please"` reads as `allowlist`, not as `open`.
+- **Resolve identity rather than storing it.** `super_admin_only` reads
+  open_ids from `employees`; a Lark open_id is scoped PER APP and a typed list
+  goes stale silently — which it has already done here once, when the tenant
+  moved to MIRA 2.0. Verified before switching: the env var held **exactly** the
+  id the lookup returns, so the change was provably behaviour-preserving.
+- `npm run probe:channel-resolver` asserts that equivalence on every run, so
+  the day they diverge is the day somebody is told, rather than the day a DM is
+  silently refused.
+
 ## THE MIGRATE-BEFORE-DEPLOY WINDOW — rule S6 pointed the other way (2026-08-23)
 
 `supabase db push` is manual and lands immediately. Vercel builds and ships a

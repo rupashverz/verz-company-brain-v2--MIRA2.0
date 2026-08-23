@@ -451,7 +451,7 @@ tr.d3 .tl-tx, tr.d4 .tl-tx { color: var(--muted, #6B6663); }
       <div class="progress">
         <div class="progress-head">
           <span class="progress-pct">56%</span>
-          <span class="progress-say"><b>339</b> done of <b>606</b> tracked tasks &middot; <b>267</b> to go (21 part done)</span>
+          <span class="progress-say"><b>345</b> done of <b>611</b> tracked tasks &middot; <b>266</b> to go (21 part done)</span>
         </div>
         <div class="bar"><i style="width:56%"></i></div>
         <p class="progress-note">
@@ -473,10 +473,10 @@ tr.d3 .tl-tx, tr.d4 .tl-tx { color: var(--muted, #6B6663); }
         <div class="count"><b>18</b><span>gated on a trigger</span></div>
       </div>
 
-      <p class="doingnow idle"><b>Nothing in hand right now.</b> Next up: <code>16.0.5.2</code> 15.2.2 the three seeded channels.config keys get readers</p>
+      <p class="doingnow idle"><b>Nothing in hand right now.</b> Next up: <code>16.0.5.3</code> 15.2.3 formatting becomes channel-owned, renderer first</p>
 
       <details class="tasklist" open>
-        <summary>Every task, 637 of them</summary>
+        <summary>Every task, 642 of them</summary>
         <p class="tl-note">
           Generated from the same lines the bar counts, so the two cannot disagree.
           <b>Part done</b> means started and unfinished — it does <em>not</em> mean somebody is
@@ -3227,7 +3227,7 @@ tr.d3 .tl-tx, tr.d4 .tl-tx { color: var(--muted, #6B6663); }
                 </tbody>
               </table>
             </details><details class="tl-sec" open>
-              <summary>16.0.5 — §15 Phase 2, and channel ≠ agent · ~2d <span class="tl-count">11/14</span></summary>
+              <summary>16.0.5 — §15 Phase 2, and channel ≠ agent · ~2d <span class="tl-count">17/19</span></summary>
               <table class="tl">
                 <tbody>
                 <tr class="d4">
@@ -3276,8 +3276,28 @@ tr.d3 .tl-tx, tr.d4 .tl-tx { color: var(--muted, #6B6663); }
                   <td class="tl-tx">Deliberately NOT a CHECK constraint. Forbidding the old shape would have REFUSED those two writes rather than mis-recording them…</td>
                 </tr><tr class="d4">
                   <td class="tl-id"><code>16.0.5.2</code></td>
-                  <td class="tl-st"><span class="st-open">Not started</span></td>
-                  <td class="tl-tx">15.2.2 the three seeded channels.config keys get readers</td>
+                  <td class="tl-st"><span class="st-done">Done</span></td>
+                  <td class="tl-tx">DONE 2026-08-23 — three keys seeded in 0029, and not one of them was ever read.**</td>
+                </tr><tr class="d4">
+                  <td class="tl-id"><code>16.0.5.2.1</code></td>
+                  <td class="tl-st"><span class="st-done">Done</span></td>
+                  <td class="tl-tx">What actually decided each behaviour: dm_policy lost to MIRA_DM_ALLOWED_OPEN_IDS, a hand-typed env var · reply_in_thread lost to…</td>
+                </tr><tr class="d4">
+                  <td class="tl-id"><code>16.0.5.2.2</code></td>
+                  <td class="tl-st"><span class="st-done">Done</span></td>
+                  <td class="tl-tx">Defaults reproduce YESTERDAY, not what is safest. A row with no config must behave exactly as it did or this is a behaviour…</td>
+                </tr><tr class="d4">
+                  <td class="tl-id"><code>16.0.5.2.3</code></td>
+                  <td class="tl-st"><span class="st-done">Done</span></td>
+                  <td class="tl-tx">super_admin_only RESOLVES identity instead of storing it. A Lark open_id is scoped PER APP and a typed list goes stale silently —…</td>
+                </tr><tr class="d4">
+                  <td class="tl-id"><code>16.0.5.2.4</code></td>
+                  <td class="tl-st"><span class="st-done">Done</span></td>
+                  <td class="tl-tx">superAdminOpenIds fails CLOSED, unlike resolveChannel.* A lookup failure returns an empty list and refuses every DM, rather than…</td>
+                </tr><tr class="d4">
+                  <td class="tl-id"><code>16.0.5.2.5</code></td>
+                  <td class="tl-st"><span class="st-done">Done</span></td>
+                  <td class="tl-tx">The rule adopted with it, now in CLAUDE.md: a key enters config ONLY in the change that adds its reader.** §13 for columns,…</td>
                 </tr><tr class="d4">
                   <td class="tl-id"><code>16.0.5.3</code></td>
                   <td class="tl-st"><span class="st-open">Not started</span></td>
@@ -3606,7 +3626,7 @@ tr.d3 .tl-tx, tr.d4 .tl-tx { color: var(--muted, #6B6663); }
         <table>
           <thead><tr><th>Section</th><th>Done</th><th>Open</th><th></th></tr></thead>
           <tbody>
-          <tr><td>1. Access & identity</td><td class="n">36</td><td class="n">4</td><td class="pcell"><span class="minibar"><i style="width:90%"></i></span> 90%</td></tr><tr><td>2. Admin Console</td><td class="n">61</td><td class="n">40</td><td class="pcell"><span class="minibar"><i style="width:60%"></i></span> 60%</td></tr><tr><td>2.9 Model benchmarking</td><td class="n">4</td><td class="n">1</td><td class="pcell"><span class="minibar"><i style="width:80%"></i></span> 80%</td></tr><tr><td>2.10 Admin console v2 — 🔨 *raised by Rupash 2026-08-17*</td><td class="n">20</td><td class="n">14</td><td class="pcell"><span class="minibar"><i style="width:59%"></i></span> 59%</td></tr><tr><td>2.11 Enterprise-grade sweep</td><td class="n">11</td><td class="n">10</td><td class="pcell"><span class="minibar"><i style="width:52%"></i></span> 52%</td></tr><tr><td>3. Infrastructure</td><td class="n">8</td><td class="n">16</td><td class="pcell"><span class="minibar"><i style="width:33%"></i></span> 33%</td></tr><tr><td>4. Data quality</td><td class="n">6</td><td class="n">3</td><td class="pcell"><span class="minibar"><i style="width:67%"></i></span> 67%</td></tr><tr><td>5. Knowledge — *Plan Phase 3, "ongoing"*</td><td class="n">2</td><td class="n">5</td><td class="pcell"><span class="minibar"><i style="width:29%"></i></span> 29%</td></tr><tr><td>6. MIRA's capability ladder — *Plan Phases 2, 6, 7, 8, 9, 10*</td><td class="n">26</td><td class="n">60</td><td class="pcell"><span class="minibar"><i style="width:30%"></i></span> 30%</td></tr><tr><td>7. Freshdesk AI assistant</td><td class="n">1</td><td class="n">6</td><td class="pcell"><span class="minibar"><i style="width:14%"></i></span> 14%</td></tr><tr><td>8. Commercial / Xero</td><td class="n">0</td><td class="n">6</td><td class="pcell"><span class="minibar"><i style="width:0%"></i></span> 0%</td></tr><tr><td>9. The other Brains</td><td class="n">4</td><td class="n">17</td><td class="pcell"><span class="minibar"><i style="width:19%"></i></span> 19%</td></tr><tr><td>10. Cost staging — *Plan §9*</td><td class="n">1</td><td class="n">6</td><td class="pcell"><span class="minibar"><i style="width:14%"></i></span> 14%</td></tr><tr><td>11. Adoption — *plan §10's third role*</td><td class="n">1</td><td class="n">4</td><td class="pcell"><span class="minibar"><i style="width:20%"></i></span> 20%</td></tr><tr><td>12. The role only Verz can fill — *Plan §10*</td><td class="n">0</td><td class="n">5</td><td class="pcell"><span class="minibar"><i style="width:0%"></i></span> 0%</td></tr><tr><td>13. Money redaction leaked through the byType buckets</td><td class="n">6</td><td class="n">2</td><td class="pcell"><span class="minibar"><i style="width:75%"></i></span> 75%</td></tr><tr><td>15. Platform architecture — Agent / Channel / Reasoner / Model separation</td><td class="n">28</td><td class="n">17</td><td class="pcell"><span class="minibar"><i style="width:62%"></i></span> 62%</td></tr><tr><td>16. The Company Brain platform — speed, learning, and the seams</td><td class="n">124</td><td class="n">51</td><td class="pcell"><span class="minibar"><i style="width:71%"></i></span> 71%</td></tr>
+          <tr><td>1. Access & identity</td><td class="n">36</td><td class="n">4</td><td class="pcell"><span class="minibar"><i style="width:90%"></i></span> 90%</td></tr><tr><td>2. Admin Console</td><td class="n">61</td><td class="n">40</td><td class="pcell"><span class="minibar"><i style="width:60%"></i></span> 60%</td></tr><tr><td>2.9 Model benchmarking</td><td class="n">4</td><td class="n">1</td><td class="pcell"><span class="minibar"><i style="width:80%"></i></span> 80%</td></tr><tr><td>2.10 Admin console v2 — 🔨 *raised by Rupash 2026-08-17*</td><td class="n">20</td><td class="n">14</td><td class="pcell"><span class="minibar"><i style="width:59%"></i></span> 59%</td></tr><tr><td>2.11 Enterprise-grade sweep</td><td class="n">11</td><td class="n">10</td><td class="pcell"><span class="minibar"><i style="width:52%"></i></span> 52%</td></tr><tr><td>3. Infrastructure</td><td class="n">8</td><td class="n">16</td><td class="pcell"><span class="minibar"><i style="width:33%"></i></span> 33%</td></tr><tr><td>4. Data quality</td><td class="n">6</td><td class="n">3</td><td class="pcell"><span class="minibar"><i style="width:67%"></i></span> 67%</td></tr><tr><td>5. Knowledge — *Plan Phase 3, "ongoing"*</td><td class="n">2</td><td class="n">5</td><td class="pcell"><span class="minibar"><i style="width:29%"></i></span> 29%</td></tr><tr><td>6. MIRA's capability ladder — *Plan Phases 2, 6, 7, 8, 9, 10*</td><td class="n">26</td><td class="n">60</td><td class="pcell"><span class="minibar"><i style="width:30%"></i></span> 30%</td></tr><tr><td>7. Freshdesk AI assistant</td><td class="n">1</td><td class="n">6</td><td class="pcell"><span class="minibar"><i style="width:14%"></i></span> 14%</td></tr><tr><td>8. Commercial / Xero</td><td class="n">0</td><td class="n">6</td><td class="pcell"><span class="minibar"><i style="width:0%"></i></span> 0%</td></tr><tr><td>9. The other Brains</td><td class="n">4</td><td class="n">17</td><td class="pcell"><span class="minibar"><i style="width:19%"></i></span> 19%</td></tr><tr><td>10. Cost staging — *Plan §9*</td><td class="n">1</td><td class="n">6</td><td class="pcell"><span class="minibar"><i style="width:14%"></i></span> 14%</td></tr><tr><td>11. Adoption — *plan §10's third role*</td><td class="n">1</td><td class="n">4</td><td class="pcell"><span class="minibar"><i style="width:20%"></i></span> 20%</td></tr><tr><td>12. The role only Verz can fill — *Plan §10*</td><td class="n">0</td><td class="n">5</td><td class="pcell"><span class="minibar"><i style="width:0%"></i></span> 0%</td></tr><tr><td>13. Money redaction leaked through the byType buckets</td><td class="n">6</td><td class="n">2</td><td class="pcell"><span class="minibar"><i style="width:75%"></i></span> 75%</td></tr><tr><td>15. Platform architecture — Agent / Channel / Reasoner / Model separation</td><td class="n">28</td><td class="n">17</td><td class="pcell"><span class="minibar"><i style="width:62%"></i></span> 62%</td></tr><tr><td>16. The Company Brain platform — speed, learning, and the seams</td><td class="n">130</td><td class="n">50</td><td class="pcell"><span class="minibar"><i style="width:72%"></i></span> 72%</td></tr>
           </tbody>
         </table>
       </details>
@@ -8218,7 +8238,14 @@ the same page say the same thing again.</p>
 </li>
 </ul>
 </li>
-<li>16.0.5.2 ⬜ 15.2.2 the three seeded <code>channels.config</code> keys get readers</li>
+<li><del>16.0.5.2</del> ✅ <strong>DONE 2026-08-23 — three keys seeded in 0029, and not one of them was ever read.</strong><ul>
+<li><del>16.0.5.2.1</del> ✅ <strong>What actually decided each behaviour:</strong> <code>dm_policy</code> lost to <code>MIRA_DM_ALLOWED_OPEN_IDS</code>, a hand-typed env var · <code>reply_in_thread</code> lost to a hardcoded <code>chat_type === &quot;group&quot;</code> · <code>acknowledge_receipt</code> lost to nothing at all, the line being unconditional. All three sat hundreds of lines apart in the webhook while the row said otherwise. <strong>A control that looks configured and is not is worse than an absent one</strong>, because somebody reads it and believes the system is doing what it says</li>
+<li><del>16.0.5.2.2</del> ✅ <strong>Defaults reproduce YESTERDAY, not what is safest.</strong> A row with no config must behave exactly as it did or this is a behaviour change wearing a refactor&#39;s clothes — so <code>dm_policy</code> defaults to <code>allowlist</code> (the env var, which governed before) rather than the stricter <code>super_admin_only</code>. An <strong>unrecognised</strong> value falls back to the strict path, never the open one: <code>dm_policy: &quot;everyone_please&quot;</code> reads as <code>allowlist</code>, and the probe asserts it</li>
+<li><del>16.0.5.2.3</del> ✅ <strong><code>super_admin_only</code> RESOLVES identity instead of storing it.</strong> A Lark open_id is scoped PER APP and a typed list goes stale silently — <strong>it already has here</strong>, when the tenant moved to MIRA 2.0. Measured before switching: 1 super admin, and the env var holds <strong>exactly</strong> the id the lookup returns, so the change is provably behaviour-preserving. The env var stays as the <code>allowlist</code> path for one release, as the item asks</li>
+<li><del>16.0.5.2.4</del> ✅ <strong><code>superAdminOpenIds</code> fails CLOSED, unlike <code>resolveChannel</code>.</strong> A lookup failure returns an empty list and refuses every DM, rather than returning <em>everyone</em>. The asymmetry is deliberate and stated in both places: refusing a question costs one question through a door that is probably fine; opening private DMs to the whole tenant on a read blip does not</li>
+<li><del>16.0.5.2.5</del> ✅ <strong>The rule adopted with it, now in CLAUDE.md: a key enters config ONLY in the change that adds its reader.</strong> §13 for columns, applied to configuration. And the probe asserts the env/lookup equivalence on every run, so the day they diverge is the day somebody is told — not the day a DM is silently refused</li>
+</ul>
+</li>
 <li>16.0.5.3 ⬜ 15.2.3 formatting becomes channel-owned, renderer first</li>
 <li>16.0.5.4 ⬜ <strong>A channel is not an agent.</strong> <code>channels</code> and <code>assistants</code> stop being read as one object, or 16.0.2&#39;s per-agent ledger records the door rather than the agent</li>
 </ul>
