@@ -70,7 +70,12 @@ export function Chat({ email }: { email: string | null }) {
       const res = await fetch("/api/brain/ask", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ question, channel: "web_ui", employeeEmail: email }),
+        // "web" since 2026-08-23. It sent "web_ui" for a year, which the route
+        // mapped with a ternary until 15.2.1 replaced that with strict
+        // validation and did not check what this file actually sends.
+        // `normaliseKind` still accepts the old spelling so a tab loaded
+        // before this deploy keeps working.
+        body: JSON.stringify({ question, channel: "web", employeeEmail: email }),
       });
       const json = await res.json();
       if (!res.ok || json.error) throw new Error(json.error ?? `HTTP ${res.status}`);

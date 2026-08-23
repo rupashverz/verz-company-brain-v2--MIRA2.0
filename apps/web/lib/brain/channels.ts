@@ -54,6 +54,35 @@ export type ChannelKind = "lark" | "web" | "api";
 
 export const CHANNEL_KINDS: ChannelKind[] = ["lark", "web", "api"];
 
+/**
+ * Old spellings of our own kinds.
+ *
+ * `web_ui` is what `chat.tsx` has always sent. When 15.2.1 replaced a mapping
+ * ternary with strict validation it stopped being accepted, and **every
+ * question from the web console returned 400 for about two hours** until this
+ * landed.
+ *
+ * An ALIAS rather than a loosened check: the strictness is worth keeping, since
+ * a genuine typo like `"lark "` must still be refused rather than quietly
+ * becoming a channel nobody can filter for. What was wrong was treating one of
+ * our own historical spellings as a typo.
+ *
+ * Temporary by intent. `chat.tsx` now sends `web`; this exists so that a
+ * browser tab loaded before that deploy keeps working, and can go once no
+ * `web_ui` has been seen for a release.
+ */
+const KIND_ALIASES: Record<string, ChannelKind> = {
+  web_ui: "web",
+};
+
+/** The kind a caller meant, or null if it is not one of ours. */
+export function normaliseKind(raw: string | null | undefined): ChannelKind | null {
+  const v = (raw ?? "").trim();
+  if (!v) return null;
+  if ((CHANNEL_KINDS as string[]).includes(v)) return v as ChannelKind;
+  return KIND_ALIASES[v] ?? null;
+}
+
 export type ChannelRefusal =
   | "channel_unknown"
   | "channel_paused"

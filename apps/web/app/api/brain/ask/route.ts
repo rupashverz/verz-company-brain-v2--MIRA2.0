@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { refusalMessage, recordRefusal } from "@/lib/brain/refusals";
-import { resolveChannel, channelRefusalMessage, CHANNEL_KINDS, type ChannelKind } from "@/lib/brain/channels";
+import { resolveChannel, channelRefusalMessage, normaliseKind, CHANNEL_KINDS } from "@/lib/brain/channels";
 import { settingOrEnv } from "@/lib/settings";
 import { supabaseService } from "@/lib/supabase";
 import { answerQuestion } from "@/lib/brain/reasoner";
@@ -111,8 +111,12 @@ export async function POST(req: NextRequest) {
   // failed OPEN. Measured before believing it: `employee_adjustments` holds 0
   // rows, so nothing was affected — latent, not live, and it stops being latent
   // the first time somebody uses the deny control the console already offers.
-  const kind = (body.channel ?? "api") as ChannelKind;
-  if (!CHANNEL_KINDS.includes(kind)) {
+  // `normaliseKind` maps our own old spellings (web_ui -> web) and refuses
+  // anything else. The strict check stays — a typo must not become a channel
+  // nobody can filter for — but an old spelling of one of our kinds is not a
+  // typo, and treating it as one took the web console down for two hours.
+  const kind = normaliseKind(body.channel ?? "api");
+  if (!kind) {
     // An unknown kind is a caller bug, not a permission problem, and it must
     // not fall through to a default: that is how "lark " with a trailing space
     // would have become a channel nobody could ever filter for again.
