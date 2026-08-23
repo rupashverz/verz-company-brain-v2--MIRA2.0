@@ -219,3 +219,62 @@ console.log("  " + numbered.length + " numbered items cross-checked against the 
 // Coverage is a judgement — the blueprint is a summary and is ALLOWED to be
 // shorter, so a hard gate there would be loosened until it never fired. Whether
 // a tool name carries its item is not a judgement; it is true or it is not.
+
+
+// ── THE PAGE STATES THE SIZE OF §16 IN TWO PLACES AND BOTH HAD GONE STALE ────
+// The header under the title and the footer both read "47 items" while §16 held
+// 72, and both would have read it forever: nobody re-counts a figure like that.
+// It is also exactly the figure a reader acts on — it says how much programme
+// is left.
+//
+// TWO OCCURRENCES, AND THE FIRST VERSION OF THIS CHECK ONLY READ ONE. It took
+// `page.lastIndexOf("<footer")`, passed green, and left the header wrong four
+// lines under the title. **One figure living in two places is the defect this
+// page was rebuilt to remove**, and I recreated it inside the check written to
+// prevent it. Found by rendering the page and looking at it, not by reasoning
+// about the file — which is the whole argument for looking.
+//
+// Deterministic, so it gates. Phases come from the `### Phase X` headings and
+// items from the top-level ids, both read from the document that generates
+// /admin/roadmap, so there is no second source of truth.
+const S16 = ROADMAP_DONE.slice(ROADMAP_DONE.indexOf(NL + "## 16. "));
+if (!S16) throw new Error("§16 not found in ROADMAP.md");
+
+const phases = new Set([...S16.matchAll(/^### Phase ([0-9A-Z]+)\b/gm)].map((m) => m[1]));
+const items = new Set(
+  [...S16.matchAll(/^[ ]*[-*][ ]+~?~?(16\.[0A-Z]+\.[0-9]+)(?![.0-9])/gm)].map((m) => m[1])
+);
+
+const WORDS = ["zero", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten"];
+// Both spellings the page uses: "§16 — 72 items" in the header, "§16, eight
+// phases and 72 items" in the footer. A shape this check cannot read is a
+// shape it silently stops guarding, so the miss is reported rather than passed.
+const stated = [...page.matchAll(/&sect;16\s*(?:&mdash;|,)\s*(?:([a-z]+)\s+phases and\s+)?(\d+)\s+items/gi)];
+
+console.log("\nEvery place the page states the size of §16, against ROADMAP.md\n");
+if (!stated.length) {
+  console.error("  The page no longer states an item count in a shape this check can read.");
+  console.error("  Restore it or delete this check — one that silently stops looking is worse than none.");
+  process.exit(1);
+}
+let sizeStale = 0;
+for (const m of stated) {
+  const line = page.slice(0, m.index).split(NL).length;
+  if (m[1] !== undefined) {
+    const ok = m[1].toLowerCase() === WORDS[phases.size];
+    if (!ok) sizeStale++;
+    console.log(`  ${ok ? "agree " : "STALE "} phases  line ${String(line).padStart(4)}  page says ${m[1]}, roadmap has ${phases.size} (${[...phases].join(", ")})`);
+  }
+  const ok = Number(m[2]) === items.size;
+  if (!ok) sizeStale++;
+  console.log(`  ${ok ? "agree " : "STALE "} items   line ${String(line).padStart(4)}  page says ${m[2]}, roadmap has ${items.size}`);
+}
+if (sizeStale) {
+  console.error("\nThe blueprint is stating the size of a programme it has stopped counting.");
+  process.exit(1);
+}
+
+// This half exits non-zero and the coverage half above does not, deliberately.
+// Coverage is a judgement — the blueprint is a summary and is ALLOWED to be
+// shorter, so a hard gate there would be loosened until it never fired. Whether
+// a tool name carries its item is not a judgement; it is true or it is not.

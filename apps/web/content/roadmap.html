@@ -450,10 +450,10 @@ tr.d3 .tl-tx, tr.d4 .tl-tx { color: var(--muted, #6B6663); }
       </p>
       <div class="progress">
         <div class="progress-head">
-          <span class="progress-pct">57%</span>
-          <span class="progress-say"><b>355</b> done of <b>625</b> tracked tasks &middot; <b>269</b> to go (21 part done)</span>
+          <span class="progress-pct">56%</span>
+          <span class="progress-say"><b>355</b> done of <b>639</b> tracked tasks &middot; <b>283</b> to go (21 part done)</span>
         </div>
-        <div class="bar"><i style="width:57%"></i></div>
+        <div class="bar"><i style="width:56%"></i></div>
         <p class="progress-note">
           <b>18</b> gated (designed, waiting on a named trigger) and
           <b>5</b> retired are counted but not divided by &mdash; cancelling work
@@ -476,7 +476,7 @@ tr.d3 .tl-tx, tr.d4 .tl-tx { color: var(--muted, #6B6663); }
       <p class="doingnow"><b>In hand right now:</b> <code>16.0.5.3</code> 15.2.3 — steps 1 and 2 done 2026-08-23, step 3 open. The item's ordering is the whole point and it is being followed: renderer…</p>
 
       <details class="tasklist" open>
-        <summary>Every task, 656 of them</summary>
+        <summary>Every task, 670 of them</summary>
         <p class="tl-note">
           Generated from the same lines the bar counts, so the two cannot disagree.
           <b>Part done</b> means started and unfinished — it does <em>not</em> mean somebody is
@@ -3366,7 +3366,7 @@ tr.d3 .tl-tx, tr.d4 .tl-tx { color: var(--muted, #6B6663); }
                 </tbody>
               </table>
             </details><details class="tl-sec">
-              <summary>Phase 0 — §15's live defects, wiring, and the idle capability (~7 days) <span class="tl-count">7/10</span></summary>
+              <summary>Phase 0 — §15's live defects, wiring, and the idle capability (~7 days) <span class="tl-count">7/15</span></summary>
               <table class="tl">
                 <tbody>
                 <tr class="d3">
@@ -3385,6 +3385,26 @@ tr.d3 .tl-tx, tr.d4 .tl-tx { color: var(--muted, #6B6663); }
                   <td class="tl-id"><code>16.0.8</code></td>
                   <td class="tl-st"><span class="st-open">Not started</span></td>
                   <td class="tl-tx">Diagnose the 70% zero-hours gap. Investigation, not code. 2,243 of 3,220 plans with contracted hours have never recorded an hour…</td>
+                </tr><tr class="d3">
+                  <td class="tl-id"><code>16.0.10</code></td>
+                  <td class="tl-st"><span class="st-open">Not started</span></td>
+                  <td class="tl-tx">USER → AGENT ACCESS IS NOT ENFORCED. role_assistants holds 8 rows and gates nothing. Grepped, not assumed: the table is written…</td>
+                </tr><tr class="d4">
+                  <td class="tl-id"><code>16.0.10.1</code></td>
+                  <td class="tl-st"><span class="st-open">Not started</span></td>
+                  <td class="tl-tx">The check belongs beside the existing capability resolution in access.ts, not in the route: one resolver, the way…</td>
+                </tr><tr class="d4">
+                  <td class="tl-id"><code>16.0.10.2</code></td>
+                  <td class="tl-st"><span class="st-open">Not started</span></td>
+                  <td class="tl-tx">Fails closed, and the eval proves the refusal AND the pass.** A gate that refuses everything is indistinguishable from one that…</td>
+                </tr><tr class="d3">
+                  <td class="tl-id"><code>16.0.11</code></td>
+                  <td class="tl-st"><span class="st-open">Not started</span></td>
+                  <td class="tl-tx">AGENT → SOURCE SCOPING IS NOT ENFORCED EITHER — and it is DISPLAYED, which is worse. assistant_sources holds 3 rows (mira →…</td>
+                </tr><tr class="d4">
+                  <td class="tl-id"><code>16.0.11.1</code></td>
+                  <td class="tl-st"><span class="st-open">Not started</span></td>
+                  <td class="tl-tx">Ingest nothing new until this lands.* The cheapest possible fix is ordering: the corpus is small and single-department today, and…</td>
                 </tr><tr class="d3">
                   <td class="tl-id"><code>16.0.9</code></td>
                   <td class="tl-st"><span class="st-done">Done</span></td>
@@ -3561,7 +3581,7 @@ tr.d3 .tl-tx, tr.d4 .tl-tx { color: var(--muted, #6B6663); }
                 </tbody>
               </table>
             </details><details class="tl-sec">
-              <summary>Phase E — learning (three items now, nine gated 2026-08-21) <span class="tl-count">0/16</span></summary>
+              <summary>Phase E — learning (three items now, nine gated 2026-08-21) <span class="tl-count">0/19</span></summary>
               <table class="tl">
                 <tbody>
                 <tr class="d3">
@@ -3625,6 +3645,18 @@ tr.d3 .tl-tx, tr.d4 .tl-tx { color: var(--muted, #6B6663); }
                   <td class="tl-st"><span class="st-open">Not started</span></td>
                   <td class="tl-tx">Ticket knowledge synthesis. 17,950 resolved HUMAN tickets against 16 knowledge documents — corrected 2026-08-21; it said 30,107,…</td>
                 </tr><tr class="d3">
+                  <td class="tl-id"><code>16.E.17</code></td>
+                  <td class="tl-st"><span class="st-open">Not started</span></td>
+                  <td class="tl-tx">Conversation memory — the one memory layer with no plan at all.* §16.E designs LEARNING memory (what the system knows) and the…</td>
+                </tr><tr class="d4">
+                  <td class="tl-id"><code>16.E.17.1</code></td>
+                  <td class="tl-st"><span class="st-open">Not started</span></td>
+                  <td class="tl-tx">It is OURS, not the model's.** Never the provider's chat history — that ties the memory to a vendor the architecture exists to…</td>
+                </tr><tr class="d4">
+                  <td class="tl-id"><code>16.E.17.2</code></td>
+                  <td class="tl-st"><span class="st-open">Not started</span></td>
+                  <td class="tl-tx">Scoped by the same permissions as everything else.** A follow-up must not resolve against a previous turn the asker would not be…</td>
+                </tr><tr class="d3">
                   <td class="tl-id"><code>16.E.7</code></td>
                   <td class="tl-st"><span class="st-open">Not started</span></td>
                   <td class="tl-tx">Knowledge audience scoping. §15's deferred list says before the next ingest, not after. 16.E.6 is that ingest</td>
@@ -3632,7 +3664,7 @@ tr.d3 .tl-tx, tr.d4 .tl-tx { color: var(--muted, #6B6663); }
                 </tbody>
               </table>
             </details><details class="tl-sec">
-              <summary>Phase F — departments <span class="tl-count">0/9</span></summary>
+              <summary>Phase F — departments <span class="tl-count">0/15</span></summary>
               <table class="tl">
                 <tbody>
                 <tr class="d3">
@@ -3668,6 +3700,30 @@ tr.d3 .tl-tx, tr.d4 .tl-tx { color: var(--muted, #6B6663); }
                   <td class="tl-st"><span class="st-open">Not started</span></td>
                   <td class="tl-tx">Specialised agents INSIDE a department — nothing builds one today. 16.F.2 makes the agent a parameter and 16.F.3 adds registry…</td>
                 </tr><tr class="d3">
+                  <td class="tl-id"><code>16.F.10</code></td>
+                  <td class="tl-st"><span class="st-open">Not started</span></td>
+                  <td class="tl-tx">A SECURITY CONTEXT, derived once and carried everywhere. The one genuinely new idea in the 2026-08-23 external review. Today…</td>
+                </tr><tr class="d4">
+                  <td class="tl-id"><code>16.F.10.1</code></td>
+                  <td class="tl-st"><span class="st-open">Not started</span></td>
+                  <td class="tl-tx">The model must not be able to widen it.** It arrives as a parameter, not as prompt text, for the same reason promptVersionId is…</td>
+                </tr><tr class="d4">
+                  <td class="tl-id"><code>16.F.10.2</code></td>
+                  <td class="tl-st"><span class="st-open">Not started</span></td>
+                  <td class="tl-tx">It propagates through agent→agent calls unchanged.** 16.F.8 stops rights MERGING across a fan-out; this stops them being LOST or…</td>
+                </tr><tr class="d3">
+                  <td class="tl-id"><code>16.F.11</code></td>
+                  <td class="tl-st"><span class="st-open">Not started</span></td>
+                  <td class="tl-tx">Retrieval takes a SCOPE, not just a query. search_knowledge(query) today receives one argument and searches everything. It should…</td>
+                </tr><tr class="d4">
+                  <td class="tl-id"><code>16.F.11.1</code></td>
+                  <td class="tl-st"><span class="st-open">Not started</span></td>
+                  <td class="tl-tx">Private by default, shared by explicit publication.** A document belongs to one department until somebody publishes it…</td>
+                </tr><tr class="d3">
+                  <td class="tl-id"><code>16.F.12</code></td>
+                  <td class="tl-st"><span class="st-open">Not started</span></td>
+                  <td class="tl-tx">Per-agent model policy. assistants carries model_profile and model_routing, and grep finds no reader for either — two more…</td>
+                </tr><tr class="d3">
                   <td class="tl-id"><code>16.F.5</code></td>
                   <td class="tl-st"><span class="st-open">Not started</span></td>
                   <td class="tl-tx">Second department, as proof that a third is configuration rather than a project</td>
@@ -3682,7 +3738,7 @@ tr.d3 .tl-tx, tr.d4 .tl-tx { color: var(--muted, #6B6663); }
         <table>
           <thead><tr><th>Section</th><th>Done</th><th>Open</th><th></th></tr></thead>
           <tbody>
-          <tr><td>1. Access & identity</td><td class="n">36</td><td class="n">4</td><td class="pcell"><span class="minibar"><i style="width:90%"></i></span> 90%</td></tr><tr><td>2. Admin Console</td><td class="n">61</td><td class="n">40</td><td class="pcell"><span class="minibar"><i style="width:60%"></i></span> 60%</td></tr><tr><td>2.9 Model benchmarking</td><td class="n">4</td><td class="n">1</td><td class="pcell"><span class="minibar"><i style="width:80%"></i></span> 80%</td></tr><tr><td>2.10 Admin console v2 — 🔨 *raised by Rupash 2026-08-17*</td><td class="n">20</td><td class="n">14</td><td class="pcell"><span class="minibar"><i style="width:59%"></i></span> 59%</td></tr><tr><td>2.11 Enterprise-grade sweep</td><td class="n">11</td><td class="n">10</td><td class="pcell"><span class="minibar"><i style="width:52%"></i></span> 52%</td></tr><tr><td>3. Infrastructure</td><td class="n">8</td><td class="n">16</td><td class="pcell"><span class="minibar"><i style="width:33%"></i></span> 33%</td></tr><tr><td>4. Data quality</td><td class="n">6</td><td class="n">3</td><td class="pcell"><span class="minibar"><i style="width:67%"></i></span> 67%</td></tr><tr><td>5. Knowledge — *Plan Phase 3, "ongoing"*</td><td class="n">2</td><td class="n">5</td><td class="pcell"><span class="minibar"><i style="width:29%"></i></span> 29%</td></tr><tr><td>6. MIRA's capability ladder — *Plan Phases 2, 6, 7, 8, 9, 10*</td><td class="n">26</td><td class="n">60</td><td class="pcell"><span class="minibar"><i style="width:30%"></i></span> 30%</td></tr><tr><td>7. Freshdesk AI assistant</td><td class="n">1</td><td class="n">6</td><td class="pcell"><span class="minibar"><i style="width:14%"></i></span> 14%</td></tr><tr><td>8. Commercial / Xero</td><td class="n">0</td><td class="n">6</td><td class="pcell"><span class="minibar"><i style="width:0%"></i></span> 0%</td></tr><tr><td>9. The other Brains</td><td class="n">4</td><td class="n">17</td><td class="pcell"><span class="minibar"><i style="width:19%"></i></span> 19%</td></tr><tr><td>10. Cost staging — *Plan §9*</td><td class="n">1</td><td class="n">6</td><td class="pcell"><span class="minibar"><i style="width:14%"></i></span> 14%</td></tr><tr><td>11. Adoption — *plan §10's third role*</td><td class="n">1</td><td class="n">4</td><td class="pcell"><span class="minibar"><i style="width:20%"></i></span> 20%</td></tr><tr><td>12. The role only Verz can fill — *Plan §10*</td><td class="n">0</td><td class="n">5</td><td class="pcell"><span class="minibar"><i style="width:0%"></i></span> 0%</td></tr><tr><td>13. Money redaction leaked through the byType buckets</td><td class="n">6</td><td class="n">2</td><td class="pcell"><span class="minibar"><i style="width:75%"></i></span> 75%</td></tr><tr><td>15. Platform architecture — Agent / Channel / Reasoner / Model separation</td><td class="n">28</td><td class="n">17</td><td class="pcell"><span class="minibar"><i style="width:62%"></i></span> 62%</td></tr><tr><td>16. The Company Brain platform — speed, learning, and the seams</td><td class="n">140</td><td class="n">53</td><td class="pcell"><span class="minibar"><i style="width:73%"></i></span> 73%</td></tr>
+          <tr><td>1. Access & identity</td><td class="n">36</td><td class="n">4</td><td class="pcell"><span class="minibar"><i style="width:90%"></i></span> 90%</td></tr><tr><td>2. Admin Console</td><td class="n">61</td><td class="n">40</td><td class="pcell"><span class="minibar"><i style="width:60%"></i></span> 60%</td></tr><tr><td>2.9 Model benchmarking</td><td class="n">4</td><td class="n">1</td><td class="pcell"><span class="minibar"><i style="width:80%"></i></span> 80%</td></tr><tr><td>2.10 Admin console v2 — 🔨 *raised by Rupash 2026-08-17*</td><td class="n">20</td><td class="n">14</td><td class="pcell"><span class="minibar"><i style="width:59%"></i></span> 59%</td></tr><tr><td>2.11 Enterprise-grade sweep</td><td class="n">11</td><td class="n">10</td><td class="pcell"><span class="minibar"><i style="width:52%"></i></span> 52%</td></tr><tr><td>3. Infrastructure</td><td class="n">8</td><td class="n">16</td><td class="pcell"><span class="minibar"><i style="width:33%"></i></span> 33%</td></tr><tr><td>4. Data quality</td><td class="n">6</td><td class="n">3</td><td class="pcell"><span class="minibar"><i style="width:67%"></i></span> 67%</td></tr><tr><td>5. Knowledge — *Plan Phase 3, "ongoing"*</td><td class="n">2</td><td class="n">5</td><td class="pcell"><span class="minibar"><i style="width:29%"></i></span> 29%</td></tr><tr><td>6. MIRA's capability ladder — *Plan Phases 2, 6, 7, 8, 9, 10*</td><td class="n">26</td><td class="n">60</td><td class="pcell"><span class="minibar"><i style="width:30%"></i></span> 30%</td></tr><tr><td>7. Freshdesk AI assistant</td><td class="n">1</td><td class="n">6</td><td class="pcell"><span class="minibar"><i style="width:14%"></i></span> 14%</td></tr><tr><td>8. Commercial / Xero</td><td class="n">0</td><td class="n">6</td><td class="pcell"><span class="minibar"><i style="width:0%"></i></span> 0%</td></tr><tr><td>9. The other Brains</td><td class="n">4</td><td class="n">17</td><td class="pcell"><span class="minibar"><i style="width:19%"></i></span> 19%</td></tr><tr><td>10. Cost staging — *Plan §9*</td><td class="n">1</td><td class="n">6</td><td class="pcell"><span class="minibar"><i style="width:14%"></i></span> 14%</td></tr><tr><td>11. Adoption — *plan §10's third role*</td><td class="n">1</td><td class="n">4</td><td class="pcell"><span class="minibar"><i style="width:20%"></i></span> 20%</td></tr><tr><td>12. The role only Verz can fill — *Plan §10*</td><td class="n">0</td><td class="n">5</td><td class="pcell"><span class="minibar"><i style="width:0%"></i></span> 0%</td></tr><tr><td>13. Money redaction leaked through the byType buckets</td><td class="n">6</td><td class="n">2</td><td class="pcell"><span class="minibar"><i style="width:75%"></i></span> 75%</td></tr><tr><td>15. Platform architecture — Agent / Channel / Reasoner / Model separation</td><td class="n">28</td><td class="n">17</td><td class="pcell"><span class="minibar"><i style="width:62%"></i></span> 62%</td></tr><tr><td>16. The Company Brain platform — speed, learning, and the seams</td><td class="n">140</td><td class="n">67</td><td class="pcell"><span class="minibar"><i style="width:68%"></i></span> 68%</td></tr>
           </tbody>
         </table>
       </details>
@@ -8340,6 +8396,15 @@ highest value-per-day item in the whole programme.</p>
 <li>16.0.6 ⬜ <strong>CORRECTED 2026-08-21 — help Rupash CHOOSE sites, do not auto-enrol them.</strong> <em>This item previously said &quot;derive the watchlist from every domain with a live service line (~2,900)&quot; and called it the highest value-per-day item in the programme. That was wrong, and it reversed a decision he had already made.</em> <strong>What is actually true:</strong> <code>check-watchlist.mjs</code> runs nightly over <code>site_watchlist</code>, which holds <strong>2 rows and is working</strong> — it ran 2026-08-20 21:52 and checked both. The &quot;4 of 3,583&quot; I measured was <code>site_checks</code>, the <strong>output</strong> table for two different scopes (2 manual, 2 nightly), not a coverage figure. And the broad sweep was never blocked: <code>check-live-vs-records.mjs</code> has <code>LIMIT = Infinity</code> and checks every domain on demand. <strong>Rupash, 2026-08-18:</strong> <em>&quot;we don&#39;t really need site health to run every website and should only do those websites that I will give the list from backend&quot;</em> — because the old sweep produced <strong>520 findings nobody worked through, 376 of them the same kind</strong>. Depth on a named list beats breadth on everything. <strong>So the real work is small:</strong> give him a <em>ranked candidate list</em> to pick from — domains with a live service line, ordered by contract value and by whether the broad sweep has ever seen them fail — so choosing is a review rather than a blank page. <strong>He decides what goes on the watchlist; nothing auto-enrols</strong></li>
 <li><del>16.0.7</del> ✅ <strong>DONE 2026-08-21.</strong> <strong>Classify machine tickets before Phase E ingests them.</strong> <strong>12,229 of 30,240 — 40.4%</strong>, eleven automated shapes across 78 clients (corrected from 4,493/14.9%, which measured one client). Uptime-monitor alerts for a single domain are filed as ordinary client tickets under one client — <strong>14.9% of all 30,216 tickets</strong>. <code>INFRA_DOMAINS</code> excludes the monitoring vendor as <em>requester</em>; these resolved on the <strong>subject line</strong>, which carries the client&#39;s domain. Mark them <code>machine</code> rather than delete, exclude that class from ticket analytics and from 16.E.6&#39;s corpus, and the alerts become an uptime series instead of noise. <strong>Before 16.E.6, not after</strong> — re-synthesising a corpus is expensive, filtering one is not</li>
 <li>16.0.8 ⬜ <strong>Diagnose the 70% zero-hours gap.</strong> Investigation, not code. <strong>2,243 of 3,220 plans with contracted hours have never recorded an hour used</strong>, and only 2,063 reconcile — so &quot;no plan is overburned&quot; does not mean work stays inside contract, it means consumption is largely untracked, and a reported balance is the full allowance read off a column nothing has decremented. Determine whether Laravel records it at all or the sync drops it. <strong>If the data genuinely does not exist that is a finding for the business, not a bug</strong> — and the answer must say so rather than quoting a full allowance</li>
+<li>16.0.10 ⬜ <strong>USER → AGENT ACCESS IS NOT ENFORCED. <code>role_assistants</code> holds 8 rows and gates nothing.</strong> Grepped, not assumed: the table is written by <code>/api/admin/assistants</code> and <code>/api/admin/roles</code> and <strong>read by neither the ask route nor <code>access.ts</code></strong>. So the second of Rupash&#39;s five permission levels — <em>&quot;even if a user has access to a department, they may not have access to every agent within it&quot;</em> — is a screen and a table with no enforcement behind them. Harmless while one agent exists; <strong>16.F.9 builds seven</strong>, and this must land before it, not after<ul>
+<li>16.0.10.1 ⬜ The check belongs beside the existing capability resolution in <code>access.ts</code>, not in the route: one resolver, the way <code>resolve_capabilities</code> is already the single definition. A second implementation is how two callers came to disagree about what a correct answer was</li>
+<li>16.0.10.2 ⬜ <strong>Fails closed, and the eval proves the refusal AND the pass.</strong> A gate that refuses everything is indistinguishable from one that works — the mention-gate lesson, which shipped refusing MIRA herself and looked correct</li>
+</ul>
+</li>
+<li>16.0.11 ⬜ <strong>AGENT → SOURCE SCOPING IS NOT ENFORCED EITHER — and it is DISPLAYED, which is worse.</strong> <code>assistant_sources</code> holds <strong>3 rows</strong> (<code>mira</code> → laravel, lark, freshdesk) and is read in exactly one place: <code>app/admin/assistants/[key]/page.tsx:61</code>, <strong>which renders them on screen</strong>. Nothing in the answering path consults it, so the console shows an agent&#39;s data sources as though they bounded it while every tool reaches every connection regardless. <em>(Corrected 2026-08-23: the first version of this entry said &quot;read by nothing at all&quot; and enumerated three places it is not read, none of which was the admin PAGE. Grepping the table name takes one command and I wrote the sentence instead — the same failure as the ternary and the trailing space, three days running.)</em> And <code>knowledge_documents</code> carries <strong>no department and no classification column</strong> — measured, its 13 columns are id, doc_type, title, source, source_url, content, tags, timestamps, search_vector and the soft-delete pair — so <code>search_knowledge()</code> searches the whole corpus for every asker. 16 documents Rupash chose, so nothing leaks today; the moment a second department&#39;s wiki is ingested it becomes the backdoor his requirement names explicitly<ul>
+<li>16.0.11.1 ⬜ <strong>Ingest nothing new until this lands.</strong> The cheapest possible fix is ordering: the corpus is small and single-department today, and it stops being either the day a second Lark wiki is synced. §15&#39;s deferred list already says <em>before the next ingest, not after</em> (16.E.7)</li>
+</ul>
+</li>
 <li><del>16.0.9</del> ✅ <strong>DONE 2026-08-21 — the blueprint stops claiming tools we do not run.</strong> Rupash read the two tables side by side and found them disagreeing on <strong>seven rows</strong>: one headed <em>Using</em> and filled with the tool CHOSEN for each layer, beside one correctly showing those layers empty. The same claim was in two further places nobody had compared — the stack diagram, and the SVG at the top of the page. Merged to one table, ADR corrected first since it wins on facts, twelve marks added, three sections given an explicit <code>data-scope</code>, and <strong><code>npm run architecture:claims</code> in CI, proven to fail three ways</strong>. It also closed a hole in the existing check, where a fact retracted from BOTH documents reported <code>agree</code></li>
 </ul>
 <p>Not new work — §15&#39;s 25 steps, tracked here so there is one plan. Ship these
@@ -8489,6 +8554,12 @@ distinct clusters</strong>, or <strong>1,000 questions</strong> accumulate.</p>
 </li>
 <li><p>16.E.6 ⬜ Ticket knowledge synthesis. <strong>17,950</strong> resolved HUMAN tickets against 16 knowledge documents — <em>corrected 2026-08-21; it said 30,107, which counted 12,229 pieces of automated mail.</em> <strong>Read <code>v_ticket_corpus</code>, never <code>tickets</code> directly.</strong> <strong>Two constraints:</strong> tickets carry no body text by design, so synthesis fetches from Freshdesk per selected ticket rather than bulk-storing 30,000 bodies; and <strong>synthesis must redact before it writes</strong> — an entry from a money-bearing ticket would otherwise carry contract values into a document anyone can read, bypassing field-level redaction entirely</p>
 </li>
+<li><p>16.E.17 ⬜ <strong>Conversation memory — the one memory layer with no plan at all.</strong> §16.E designs LEARNING memory (what the system knows) and the ledger records what was asked, but nothing resolves <em>&quot;what about the hosting?&quot;</em> against the previous turn. Every question is answered cold. The external review named this and it is a real hole: it is the difference between a search box and an assistant</p>
+<ul>
+<li>16.E.17.1 ⬜ <strong>It is OURS, not the model&#39;s.</strong> Never the provider&#39;s chat history — that ties the memory to a vendor the architecture exists to keep swappable, and 16.A.1&#39;s golden corpus is what gates swapping models in the first place</li>
+<li>16.E.17.2 ⬜ <strong>Scoped by the same permissions as everything else.</strong> A follow-up must not resolve against a previous turn the asker would not be allowed to ask today — roles change, and a remembered answer is still an answer</li>
+</ul>
+</li>
 <li><p>16.E.7 ⬜ Knowledge audience scoping. §15&#39;s deferred list says before the next ingest, not after. 16.E.6 <em>is</em> that ingest</p>
 </li>
 </ul>
@@ -8502,6 +8573,16 @@ distinct clusters</strong>, or <strong>1,000 questions</strong> accumulate.</p>
 <li>16.F.7 ⬜ <strong>Cross-department access as a capability, granted and logged.</strong> <em>&quot;Which maintenance clients has Sales quoted?&quot;</em> is a real question, not an edge case, and it spans two departments. Default is <strong>shared + own</strong>; anything wider is an explicit grant through the existing resolver (role capabilities ∪ grants − denies, deny wins) and lands in <code>audit_logs</code>. <strong>Without this the boundary is either useless or absolute</strong>, and both are wrong</li>
 <li>16.F.8 ⬜ <strong>Multi-department requests fan out; rights never merge.</strong> Rupash&#39;s rule: a question needing Maintenance and Web calls <strong>each agent separately, each inside its own scope</strong>, and the results are combined. Two things this must get right, and both are failure modes this repo already knows. <strong>(a) The combiner runs with the USER&#39;s rights, not the union of the agents&#39;</strong> — otherwise fan-out is a privilege-escalation machine, where two individually-permitted results are assembled into something neither agent could have returned. <strong>(b) A refused sub-agent is SAID, never silently dropped.</strong> If the asker may call Maintenance but not Web, the answer states that; a half-answer that reads as complete is the same defect as a total computed over only the populated rows (16.A.9), and it is worse here because the missing half is a permission decision the person needs to know about</li>
 <li>16.F.9 ⬜ <strong>Specialised agents INSIDE a department — nothing builds one today.</strong> 16.F.2 makes the agent a parameter and 16.F.3 adds registry columns, and neither creates a second agent. The architecture says Maintenance holds seven — records, tickets, renewals, hosting, domains, SSL, troubleshooting — each with its own prompt, tool set, capabilities and model tier. <strong>Splitting the current single agent is the proof that an agent is a ROW rather than a deployment</strong>, and it has to happen before 16.F.5: a second <em>department</em> built on a model that has never held two <em>agents</em> would be proving the wrong thing. It is also what makes 16.B.11&#39;s user→agent check meaningful, since a check with one possible answer is not a check</li>
+<li>16.F.10 ⬜ <strong>A SECURITY CONTEXT, derived once and carried everywhere.</strong> The one genuinely new idea in the 2026-08-23 external review. Today identity, capabilities and the channel are resolved separately and passed as loose arguments; <code>answerQuestion</code> already takes <strong>seven positional parameters</strong>, which is how a caller passes <code>capabilities</code> where <code>allowedTools</code> belonged and gates on the wrong thing. One object — user, department, agent, allowed tools, allowed sources, redaction level — built by the gateway and never by the model<ul>
+<li>16.F.10.1 ⬜ <strong>The model must not be able to widen it.</strong> It arrives as a parameter, not as prompt text, for the same reason <code>promptVersionId</code> is an ID and never prompt text: a value the model can influence is a value the model can widen</li>
+<li>16.F.10.2 ⬜ <strong>It propagates through agent→agent calls unchanged.</strong> 16.F.8 stops rights MERGING across a fan-out; this stops them being LOST or invented one hop down. The asker&#39;s context travels with the call, and the receiving agent re-checks it rather than trusting the caller</li>
+</ul>
+</li>
+<li>16.F.11 ⬜ <strong>Retrieval takes a SCOPE, not just a query.</strong> <code>search_knowledge(query)</code> today receives one argument and searches everything. It should require the security context — department, allowed sources, sensitivity ceiling — so that scoping is structurally impossible to forget rather than remembered at each call site. <strong>Same reasoning as the filter living in <code>v_service_expiry</code> rather than in each caller</strong>, and as <code>searchable_name()</code> being a generated column rather than a normalisation every read path must repeat<ul>
+<li>16.F.11.1 ⬜ <strong>Private by default, shared by explicit publication.</strong> A document belongs to one department until somebody publishes it company-wide. The Company Brain does not crawl and merge every Lark wiki; each department ingests its own, and sharing is an act rather than a default</li>
+</ul>
+</li>
+<li>16.F.12 ⬜ <strong>Per-agent model policy.</strong> <code>assistants</code> carries <strong><code>model_profile</code> and <code>model_routing</code>, and grep finds no reader for either</strong> — two more controls of the <code>client.money</code> family, configured and inert. <strong><code>spend_cap_usd</code> is different and the distinction matters:</strong> <code>lib/brain/limits.ts:90</code> genuinely enforces it, so it is a real CAP — what it is not is a routing INPUT. <em>(Corrected 2026-08-23: the first version of this entry said &quot;neither is read&quot; of a pair including <code>spend_cap_usd</code>, which would have had a future session go looking for an unenforced spend cap that is enforced.)</em> What is missing is the choice ABOVE the cap: a domain lookup does not need the strong tier, an investigation might. Preferred model, fallback, and a per-task ceiling, <strong>as data rather than as a branch in the router</strong></li>
 <li>16.F.5 ⬜ Second department, as proof that a third is configuration rather than a project</li>
 </ul>
 <h3 id="phase-g-on-trigger-only-never-ahead">Phase G — on trigger only, never ahead</h3>

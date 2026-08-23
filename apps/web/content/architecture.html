@@ -241,7 +241,7 @@
       <span><b>Status</b> proposed</span>
       <span><b>Date</b> 20 Aug 2026</span>
       <span><b>Source</b> docs/ARCHITECTURE_DECISION.md</span>
-      <span><b>Tasks</b> ROADMAP &sect;16 &mdash; 47 items</span>
+      <span><b>Tasks</b> ROADMAP &sect;16 &mdash; 72 items</span>
     </div>
   </header>
 
@@ -547,7 +547,7 @@
         <tbody>
           <tr><td><b>&#9312; User &rarr; Department</b></td><td><em>nothing</em></td><td>does not exist</td></tr>
           <tr><td><b>&#9313; User &rarr; Agent</b></td><td><code>role_assistants</code></td><td><b>table exists, gates nothing</b> &mdash; console only</td></tr>
-          <tr><td><b>&#9314; Agent &rarr; Data</b></td><td><code>assistant_tools</code> &middot; <code>assistant_sources</code></td><td>tools <b>enforced</b>; sources decorative</td></tr>
+          <tr><td><b>&#9314; Agent &rarr; Data</b></td><td><code>assistant_tools</code> &middot; <code>assistant_sources</code> &middot; <code>search_knowledge()</code></td><td>tools <b>enforced</b>; sources decorative; <b>retrieval takes no scope</b></td></tr>
           <tr><td><b>&#9315; Agent &rarr; Agent</b></td><td><em>nothing</em></td><td>does not exist</td></tr>
           <tr><td><b>&#9316; User &rarr; Sensitive</b></td><td>capabilities + <code>stripDeep</code></td><td><b>enforced</b></td></tr>
         </tbody>
@@ -558,7 +558,15 @@
       <span class="label">Two tables that render as though they mean something</span>
       <p><code>role_assistants</code> and <code>assistant_sources</code> are both editable in the console, both display as configuration, and <b>the answering path reads neither</b>. It reads <code>assistant_tools</code> and nothing else.</p>
       <p>That is <b><code>client.money</code> again</b> &mdash; a switch in the matrix, described as gating commercial data, gating nothing for two days. <b>Latent while there is one agent; a hole the moment there are two</b>, and Phase F builds the second. Which is why Phase B now lands before Phase F rather than merely before production.</p>
+      <p><b>And retrieval is the half that scales worst.</b> <code>search_knowledge(query)</code> takes one argument and searches all 16 documents for every asker &mdash; there is no department column on <code>knowledge_documents</code> and no classification column, so there is nothing to scope by even if a caller wanted to. Nothing leaks today because all 16 are documents Rupash chose for one department. <b>It stops being true on the day a second department&rsquo;s wiki is ingested</b>, which is why the ordering is <em>before the next ingest, not after</em>.</p>
       <p><b>What is already the right shape:</b> <code>allowedToolNames</code> computes <em>the agent's tools &cap; the asker's capabilities</em>, so a tool the agent has and the person does not is simply absent. Every level should be that same intersection rather than four different mechanisms. Tracked as 16.B.11&ndash;13 and 16.F.8.</p>
+    </div>
+
+    <div class="callout col">
+      <span class="label">What is missing underneath all five: one object that carries the answer</span>
+      <p>Every check above resolves a different thing &mdash; identity, capabilities, the channel, the tools &mdash; and each is passed onward as a loose argument. <code>answerQuestion</code> takes <b>seven positional parameters</b>. That is how a caller comes to pass <code>capabilities</code> where <code>allowedTools</code> belonged and gates on the wrong thing, and it is why check &#9315; cannot be built as a check at all: <b>there is nothing to hand one agent when another calls it.</b></p>
+      <p><b>A security context, derived once at the gateway and never by the model.</b> User, department, agent, allowed tools, allowed sources, redaction level &mdash; one object, built where identity is already resolved. It arrives as a parameter and never as prompt text, for the same reason a prompt version is passed as an <em>ID</em>: <b>a value the model can influence is a value the model can widen.</b></p>
+      <p><b>It travels through agent&rarr;agent calls unchanged, and the receiving agent re-checks it.</b> The rule above stops rights being <em>merged</em> across a fan-out; this stops them being <em>lost or invented</em> one hop down. Two different failures, and the second is the quiet one &mdash; a sub-agent that trusts its caller is a sub-agent with no permissions of its own.</p>
     </div>
   </section>
   <section>
@@ -993,7 +1001,7 @@ conversations             472
   </section>
 
   <footer class="col">
-    Full reasoning and rejected options live in <code>docs/ARCHITECTURE_DECISION.md</code>; the trackable task list is <code>docs/ROADMAP.md</code> &sect;16, eight phases and 47 items, with &sect;15 absorbed as Phase 0.
+    Full reasoning and rejected options live in <code>docs/ARCHITECTURE_DECISION.md</code>; the trackable task list is <code>docs/ROADMAP.md</code> &sect;16, eight phases and 72 items, with &sect;15 absorbed as Phase 0.
     Measurements taken 20 August 2026 against the live v2 database.
   </footer>
 
