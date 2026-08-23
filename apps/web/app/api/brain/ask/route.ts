@@ -558,6 +558,10 @@ export async function POST(req: NextRequest) {
         capabilities: identity.isServiceCaller ? undefined : identity.capabilities,
         tier,
         promptVersionId: promptVersionUsed,
+        // 16.A.2: generated above, before any of this started, so a question that
+        // dies mid-loop still has an id. Here it decides whether this
+        // conversation keeps its tool payloads for replay.
+        conversationId,
       });
       answer = result.answer;
       modelUsed = result.model;

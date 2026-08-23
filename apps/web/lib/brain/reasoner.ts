@@ -3,7 +3,12 @@ import { resolveProviderForTier } from "@/lib/brain/llm";
 import { brainTools, executeBrainTool } from "@/lib/brain/tools";
 import type { LlmMessage, LlmUsage } from "@/lib/brain/llm/types";
 import type { AnswerQuestionOptions } from "@/lib/brain/reasoner-interface";
-import { ReasonerError, summariseToolResult, type ToolTrace } from "@/lib/brain/trace";
+import {
+  ReasonerError,
+  summariseToolResult,
+  keepsPayloads,
+  type ToolTrace,
+} from "@/lib/brain/trace";
 import { ASSISTANT_NAME, ASSISTANT_EXPANSION } from "@/lib/assistant-name";
 
 /**
@@ -208,6 +213,11 @@ export async function answerQuestion(
   let lastModel = provider.modelFor(tier);
   const totalUsage: LlmUsage = { inputTokens: 0, outputTokens: 0 };
   const trace: ToolTrace[] = [];
+  // 16.A.2. ONE decision for the whole question. Taken here rather than per
+  // call so the chain is either complete or absent — a trace missing round 2
+  // cannot be replayed at all, so sampling per call would produce a table full
+  // of fragments that look useful and are not.
+  const keepPayloads = opts.conversationId ? keepsPayloads(opts.conversationId) : false;
   const loopStartedAt = Date.now();
 
   // Wrapped so a failure mid-loop still surrenders the path it had taken.
@@ -289,6 +299,12 @@ export async function answerQuestion(
             resultRows: rows,
             error,
             durationMs: Date.now() - startedAt,
+            // 16.A.2. `result` is post-redaction — `executeBrainTool` already
+            // applied the asker's capabilities — so what is kept is exactly what
+            // the model was given, which is both what a replay needs and what
+            // keeps commercial values out of a table that has no redaction of
+            // its own.
+            resultPayload: keepPayloads ? result : undefined,
           });
           messages.push({ role: "tool", content: JSON.stringify(result), toolCallId: call.id });
         }

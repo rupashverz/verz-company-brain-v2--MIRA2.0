@@ -18,6 +18,7 @@
  */
 import { pathToFileURL } from "node:url";
 import { loadEnvLocal, v2Client, selectAll } from "./corpus-measure.mjs";
+import { normaliseNote } from "../lib/brain/renewal-vocabulary.ts";
 
 /**
  * "Today" is Singapore's calendar day, not the machine's and not UTC's.
@@ -36,8 +37,13 @@ export function shiftDays(isoDate, days) {
  * The comparison key for a free-text-ish select field. Lark's `renew_note` is a
  * `select`, so the values are curated, but case and spacing still vary between
  * whoever configured the options — "No Reply" and "no reply" are one fact.
+ *
+ * DELEGATES to `lib/brain/renewal-vocabulary.ts` since 16.A.10 rather than
+ * keeping its own copy: the queue's translation table keys on this exact fold,
+ * and two implementations of "is this the same note" is how the measurement and
+ * the queue start disagreeing about what 143 counts.
  */
-export const noteKey = (v) => String(v ?? "").trim().toLowerCase().replace(/\s+/g, " ");
+export const noteKey = (v) => normaliseNote(v);
 export const hasNote = (r) => noteKey(r.renew_note) !== "";
 
 export const SERVICE_LINE_COLUMNS =

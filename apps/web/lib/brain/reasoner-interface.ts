@@ -115,6 +115,19 @@ export interface ReasonerRequest {
    * different and worse behaviour than either model on its own.
    */
   tier?: ReasonerTier;
+  /**
+   * The conversation this turn belongs to — 16.A.2.
+   *
+   * The caller generates it BEFORE the loop starts, precisely so a question
+   * that dies mid-loop still has an id to attach its trace to (0049). Passed in
+   * rather than generated here for the same reason the prompt is: the loop has
+   * no opinion about persistence, and the caller is the one that has to write
+   * the row.
+   *
+   * Used only to decide whether this conversation keeps its tool payloads, and
+   * that decision is deterministic on the id so every call in one chain agrees.
+   */
+  conversationId?: string | null;
   /** The prompt version being exercised, so the result can carry it back. */
   promptVersionId?: string | null;
 }

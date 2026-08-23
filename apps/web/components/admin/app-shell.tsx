@@ -4,6 +4,7 @@ import * as React from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
+  CalendarClock,
   LayoutDashboard,
   Building2,
   Globe,
@@ -84,6 +85,14 @@ const CLIENTS: NavItem = { href: "/admin/clients", label: "Clients", icon: Build
  * filter on the client list. Roadmap §14.
  */
 const WEBSITES: NavItem = { href: "/admin/websites", label: "Websites", icon: Globe, deep: true };
+
+/**
+ * 16.A.10. Beside Clients and Websites rather than under Configure, because a
+ * renewal is work somebody does, not a setting somebody changes. 615 cycles
+ * today, 19 of them already past their due date — which is the number this
+ * screen exists to stop being invisible.
+ */
+const RENEWALS: NavItem = { href: "/admin/renewals", label: "Renewals", icon: CalendarClock, deep: true };
 
 const GROUPS: { heading: string; items: NavItem[] }[] = [
   {
@@ -289,6 +298,7 @@ export function AppShell({
             {link(OVERVIEW)}
             {link(CLIENTS)}
             {link(WEBSITES)}
+            {link(RENEWALS)}
             {GROUPS.map((group) => (
               <div key={group.heading} className="mt-5">
                 <div className="px-2.5 pb-1 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground/70">

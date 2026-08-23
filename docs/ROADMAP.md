@@ -3421,7 +3421,7 @@ fails if anything is numbered outside one.
 
 <!-- MIGRATION-BLOCKS
   main    : 0088-0099
-  session2: 0100-0111
+  session2: 0100-0129
 -->
 
 **2. Two sessions can claim the same item.** Not a git conflict — two people

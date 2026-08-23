@@ -19,6 +19,36 @@ export interface ToolTrace {
   resultRows: number | null;
   error?: string;
   durationMs: number;
+  /**
+   * The result AS THE MODEL RECEIVED IT — 16.A.2, migration 0114.
+   *
+   * Undefined on most turns, and that is the design: sampled per CONVERSATION,
+   * because a partial chain cannot be replayed. Round 3 depends on what round 2
+   * returned, so half a trace is not half a replay — it is none.
+   *
+   * Already through `redactMoney` for this asker, because that is what the tool
+   * handed back. Not a compromise between replay and safety: replaying "what
+   * would another model have said" means giving it the input the first model
+   * had, and the first model never saw the unredacted rows.
+   */
+  resultPayload?: unknown;
+}
+
+/**
+ * Does this conversation keep its payloads? — 16.A.2.
+ *
+ * Deterministic on the conversation id rather than `Math.random()`, for two
+ * reasons. The decision is taken once per tool call and must agree with itself
+ * across all of them, or the chain comes out with holes in it. And a
+ * deterministic sample can be reasoned about afterwards: the same id always
+ * gives the same answer, so "why was this one kept" has a checkable answer.
+ *
+ * A uuid's last hex pair is uniformly distributed, which is all this needs.
+ */
+export function keepsPayloads(conversationId: string, percent = 5): boolean {
+  const tail = conversationId.replace(/[^0-9a-f]/gi, "").slice(-2);
+  if (tail.length < 2) return false;
+  return (parseInt(tail, 16) / 256) * 100 < percent;
 }
 
 /**
@@ -346,6 +376,9 @@ export async function writeTrace(
         arguments: t.arguments,
         ok: t.ok,
         result_summary: t.resultSummary,
+        // 0114. Undefined becomes NULL, which is what an unsampled turn should
+        // look like — the column means "kept", not "empty".
+        result_payload: t.resultPayload ?? null,
         result_rows: t.resultRows,
         error: t.error ?? null,
         duration_ms: t.durationMs,
