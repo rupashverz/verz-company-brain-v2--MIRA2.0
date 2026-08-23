@@ -48,11 +48,87 @@ import type { SupabaseClient } from "@supabase/supabase-js";
  * `access.ts`, where a resolver error DENIES, and the difference is what is at
  * stake: there, a wrong answer leaks somebody's contract value; here, it serves
  * a question through a door that is almost certainly fine.
+ *
+ * ── A DOOR IS NOT AN AGENT (16.0.5.4) ───────────────────────────────────────
+ *
+ * Rupash: *"Channel is the door that user/staff will be using and may call the
+ * agents (multiple agents) based on the tasks. Don't treat MIRA as an agent —
+ * it is just a door inside the channel."*
+ *
+ * Today there is one agent (`assistants` holds exactly one row, `mira`) behind
+ * three doors (`mira-lark`, `mira-web`, `mira-api`), so the two collapse into
+ * one object and nothing breaks. In Phase F, Maintenance alone holds seven
+ * specialised agents reachable through that same Lark door, and at that point
+ * "which agent answered?" is unanswerable if what was recorded was the door.
+ *
+ * MEASURED 2026-08-24 before changing anything, because the item allows for
+ * the possibility that the ledger was already right — and it mostly was:
+ *
+ *   ai_conversations   607 rows. `channel_key` 607/607, all three values real
+ *                      `channels.key`s, 0 disagreeing with the agent's own
+ *                      doors. `assistant_key` 125/607 — and 114 of 114 on the
+ *                      first full day after 0092 deployed. The ledger records
+ *                      BOTH, and the nulls are history, not a broken writer.
+ *   tool_calls         513 rows, `assistant_key` on 18. Same shape: 0 rows
+ *                      written after the writer shipped are null. 113 of the
+ *                      remaining 495 belong to a conversation that DOES carry
+ *                      an agent, so they are recoverable rather than lost.
+ *
+ * So this is not a rewrite of the ledger. What was missing is that the two
+ * concepts were **indistinguishable in the type system** — both `string`, both
+ * called "key", passed adjacently into the same insert — and that the only
+ * direction the code could travel was agent → door. `AgentKey`/`ChannelKey`
+ * and `agentsBehind()` below are the two halves of that.
+ *
+ * ── WHAT IS DELIBERATELY NOT CHANGED HERE ───────────────────────────────────
+ *
+ * `channels.assistant_key` stays NOT NULL and single-valued. Making a door
+ * reach many agents is a join table, and §13 says a column ships with its
+ * reader: nothing routes between agents yet, so a `channel_agents` table today
+ * would be seven rows nothing reads. `agentsBehind()` returns an ARRAY so that
+ * the day it becomes a join, the query changes and its callers do not.
  */
 
 export type ChannelKind = "lark" | "web" | "api";
 
 export const CHANNEL_KINDS: ChannelKind[] = ["lark", "web", "api"];
+
+/**
+ * The key of an AGENT — a row in `assistants`. The thing that answers.
+ *
+ * Branded, not a bare `string`, and the reason is one line in `/api/brain/ask`:
+ *
+ *     assistant_key: "mira",
+ *     channel_key:   channel.key,
+ *
+ * Two adjacent text columns whose values are both lowercase keys beginning
+ * "mira". Nothing in the type system objected to them being swapped, or to the
+ * door's key being written into the agent's column, and the ledger would have
+ * looked entirely plausible afterwards — the failure mode this repo keeps
+ * naming, a wrong value that arrives looking exactly like a right one.
+ */
+export type AgentKey = string & { readonly __keyOf: "assistants" };
+
+/**
+ * The key of a DOOR — a row in `channels`. The thing a person arrives through.
+ *
+ * NOT the same as `ChannelKind`. The kind is `lark`; the door is `mira-lark`.
+ * `ai_conversations` has one column of each and they held the same value until
+ * 0099, which is how a column named as though it referenced `channels.key`
+ * spent months holding a kind.
+ */
+export type ChannelKey = string & { readonly __keyOf: "channels" };
+
+/**
+ * Assert that a string is one kind of key or the other.
+ *
+ * These do not validate — a key's existence is a database question and these
+ * are compile-time labels. What they buy is that labelling has to be a
+ * deliberate act at the boundary, so `agentsBehind(db, "mira")` does not
+ * compile: `"mira"` is an agent and that argument wants a door.
+ */
+export const asAgentKey = (key: string): AgentKey => key as AgentKey;
+export const asChannelKey = (key: string): ChannelKey => key as ChannelKey;
 
 /**
  * Old spellings of our own kinds.
@@ -97,17 +173,57 @@ export function normaliseKind(raw: string | null | undefined): ChannelKind | nul
   return KIND_ALIASES[v] ?? null;
 }
 
-export type ChannelRefusal =
-  | "channel_unknown"
-  | "channel_paused"
-  | "assistant_paused"
-  | "assistant_retired";
+/**
+ * Something is wrong with the DOOR. The agent behind it is fine.
+ *
+ * Split from the agent reasons rather than left as one flat union, because the
+ * two send an operator to different screens: a door problem is fixed on the
+ * channel row, and pausing a second door would not have helped.
+ */
+export type DoorRefusal = "channel_unknown" | "channel_paused";
+
+/**
+ * Something is wrong with the AGENT. Every door onto it refuses, not just this
+ * one — which is precisely the sentence `channelRefusalMessage` has to produce
+ * so nobody goes looking for a channel setting that was never the problem.
+ */
+export type AgentRefusal = "assistant_paused" | "assistant_retired";
+
+/** Kept as one union for callers that only need "did this refuse". */
+export type ChannelRefusal = DoorRefusal | AgentRefusal;
+
+/**
+ * Which of the two a refusal is about.
+ *
+ * Its reader is `probe-channel-resolver.mjs`, and that is stated rather than
+ * glossed. What it buys is that a fifth reason cannot be added without landing
+ * in one half or the other: the union members are what make the classification
+ * total, and the probe is what notices when one drifts to the wrong side.
+ */
+export function refusalSubject(reason: ChannelRefusal): "door" | "agent" {
+  return reason === "channel_unknown" || reason === "channel_paused" ? "door" : "agent";
+}
 
 export interface ResolvedChannel {
-  key: string;
+  /** The door's own key — `mira-lark`, never `lark` and never `mira`. */
+  key: ChannelKey;
   kind: ChannelKind;
   name: string;
   config: Record<string, unknown>;
+  /**
+   * The agent standing behind this door, READ FROM THE ROW.
+   *
+   * The caller passed an agent key in, so today this is the same value it
+   * handed over and the distinction is invisible. It stops being invisible the
+   * moment a door fronts more than one agent, and it exists now so that
+   * `/api/brain/ask` can record `channel.agentKey` instead of the string
+   * literal `"mira"` it currently writes into the ledger.
+   *
+   * On the error fallback below this is the agent that was ASKED FOR rather
+   * than one read from a row. Said out loud because it is the one case where
+   * the field means something weaker than everywhere else.
+   */
+  agentKey: AgentKey;
 }
 
 export type ChannelResolution =
@@ -149,7 +265,7 @@ export async function resolveChannel(
 ): Promise<ChannelResolution> {
   const { data, error } = await supabase
     .from("channels")
-    .select("key, kind, name, status, config, assistants(status)")
+    .select("key, kind, name, status, config, assistant_key, assistants(status)")
     .eq("assistant_key", assistantKey)
     .eq("kind", kind)
     .maybeSingle();
@@ -157,10 +273,34 @@ export async function resolveChannel(
   if (error) {
     // See the header: a failed lookup has not discovered a decision. Logged
     // loudly, allowed through, because a read blip must not become an outage.
+    //
+    // THIS BRANCH ALSO CATCHES A NON-UNIQUE FILTER, which is not a blip.
+    // `.maybeSingle()` is a request for at most one row; two rows come back as
+    // PGRST116 with `data: null`, indistinguishable here from the database
+    // being unreachable. Reproduced read-only against live on 2026-08-24 by
+    // filtering on `assistant_key` alone, which matches all three doors:
+    //
+    //   {"code":"PGRST116","details":"Results contain 3 rows,
+    //     application/vnd.pgrst.object+json requires 1 row"}
+    //
+    // So a SECOND `(assistant_key, kind)` row would not refuse — it would be
+    // served by the fabricated channel below, whose `config` is EMPTY. That
+    // loses `formatting_rules`, and a Lark answer without them arrives as the
+    // wall of pipe characters 0101 exists to prevent; `dm_policy` falls back to
+    // `allowlist`; and the ledger records a `channel_key` that was never a row.
+    // Nothing stood between today and that except there happening to be one
+    // row per pair. **0104 makes that a unique index**, so the shape becomes an
+    // insert that fails loudly instead of a read that degrades quietly.
     console.error(`[channels] lookup failed for ${assistantKey}/${kind}, allowing through`, error);
     return {
       ok: true,
-      channel: { key: `${assistantKey}-${kind}`, kind, name: assistantKey, config: {} },
+      channel: {
+        key: asChannelKey(`${assistantKey}-${kind}`),
+        kind,
+        name: assistantKey,
+        config: {},
+        agentKey: asAgentKey(assistantKey),
+      },
     };
   }
 
@@ -198,12 +338,78 @@ export async function resolveChannel(
   return {
     ok: true,
     channel: {
-      key: data.key as string,
+      key: asChannelKey(data.key as string),
       kind: data.kind as ChannelKind,
       name: data.name as string,
       config: (data.config ?? {}) as Record<string, unknown>,
+      // From the ROW, not echoed back from the argument. Identical today; the
+      // difference is that this line keeps being correct when it stops being.
+      agentKey: asAgentKey(data.assistant_key as string),
     },
   };
+}
+
+/** One agent reachable through a door, with enough to render it. */
+export interface AgentBehindDoor {
+  key: AgentKey;
+  name: string;
+  status: string;
+}
+
+/**
+ * Which agents stand behind a door — the direction the code could not travel.
+ *
+ * `resolveChannel` goes agent → door, and every caller therefore has to know
+ * the agent BEFORE it can find the door. Both live call sites work around that
+ * by hardcoding the string `"mira"`: `/api/brain/ask` and the Lark webhook each
+ * ask for "mira's lark door". That is backwards for the thing being built. The
+ * Lark webhook genuinely knows which door it is; what it does not know, and in
+ * Phase F will have to choose, is which of the agents behind that door should
+ * take the question.
+ *
+ * RETURNS AN ARRAY on purpose, over a column that is `NOT NULL` and holds one
+ * value, so it is exactly one row today. When a door fronts seven agents, the
+ * query inside changes and no caller does. Building the join table now instead
+ * would put seven unread rows in the database, which is the defect this repo
+ * keeps finding.
+ *
+ * `null` MEANS "COULD NOT TELL", `[]` MEANS "NOBODY IS BEHIND THIS DOOR". They
+ * are different findings and a screen must not render them the same way: an
+ * unreachable database showing as "no agents" is the empty-table-reads-as-a-
+ * pass trap, the same one that makes an erroring tool look like an empty one.
+ */
+export async function agentsBehind(
+  supabase: SupabaseClient,
+  door: ChannelKey
+): Promise<AgentBehindDoor[] | null> {
+  const { data, error } = await supabase
+    .from("channels")
+    .select("assistant_key, assistants(key, name, status)")
+    .eq("key", door);
+
+  if (error) {
+    console.error(`[channels] could not resolve the agents behind "${door}"`, error);
+    return null;
+  }
+
+  return (data ?? []).flatMap((row) => {
+    // PostgREST returns an embedded row as an object or an array depending on
+    // how it reads the relationship, so both are handled rather than assumed —
+    // the same guard `resolveChannel` already carries a few lines above.
+    const embedded = (row as { assistants?: unknown }).assistants;
+    const agent = (Array.isArray(embedded) ? embedded[0] : embedded) as
+      | { key?: string; name?: string; status?: string }
+      | null
+      | undefined;
+    if (!agent?.key) return [];
+    return [
+      {
+        key: asAgentKey(agent.key),
+        name: agent.name ?? agent.key,
+        status: agent.status ?? "active",
+      },
+    ];
+  });
 }
 
 

@@ -524,7 +524,8 @@ export async function POST(req: NextRequest) {
       // trace table exists for: no `ai_conversations` row is written here, so
       // without this a failed answer leaves nothing at all behind and the only
       // evidence is a line in the Vercel log that scrolls away in a week.
-      if (e instanceof ReasonerError) await writeTrace(supabase, conversationId, e.trace, "mira");
+      if (e instanceof ReasonerError)
+        await writeTrace(supabase, conversationId, e.trace, channel.agentKey);
       return NextResponse.json(
         { error: `Reasoner failed: ${e instanceof Error ? e.message : String(e)}` },
         { status: 502 }
@@ -560,7 +561,9 @@ export async function POST(req: NextRequest) {
       cost_usd: costUsd,
       // 15.1.3. Recorded as they were at the time; no FK on the text keys, so
       // "mira answered this in August" survives mira being renamed or retired.
-      assistant_key: "mira",
+      // 16.0.5.4: read from the resolved door, not compiled in. A door names
+    // the agent behind it; the route does not get to decide which.
+    assistant_key: channel.agentKey,
       // The real `channels.key` (0099). This held the KIND until now, which
       // duplicated `channel` in a column named as though it referenced
       // channels.key — and a column that reads like a foreign key gets joined
@@ -621,7 +624,7 @@ export async function POST(req: NextRequest) {
   // platform — the function can be frozen the moment the response is sent —
   // and this is one insert of at most six rows against a request that has
   // already spent 20-40 seconds in the model.
-  await writeTrace(supabase, conversationId, trace, "mira");
+  await writeTrace(supabase, conversationId, trace, channel.agentKey);
 
   return NextResponse.json({
     answer,

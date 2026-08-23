@@ -1,6 +1,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { SYSTEM_PROMPT } from "./reasoner";
 import { MIRA_INTRODUCTION } from "./introduction";
+import { promptDigest, promptVerdict, type PromptVerdict } from "./prompt-digest";
 
 /**
  * What an assistant currently says, and where that came from.
@@ -86,7 +87,7 @@ export async function getPromptVersion(
   supabase: SupabaseClient,
   assistantKey: string,
   versionId: string
-): Promise<{ systemPrompt: string; source: "version" } | null> {
+): Promise<{ systemPrompt: string; source: "version"; digest: string } | null> {
   const { data, error } = await supabase
     .from("assistant_prompt_versions")
     .select("system_prompt")
@@ -95,5 +96,49 @@ export async function getPromptVersion(
     .maybeSingle();
 
   if (error || !data) return null;
-  return { systemPrompt: storedOrBuiltIn(data.system_prompt, SYSTEM_PROMPT).value, source: "version" };
+  const systemPrompt = storedOrBuiltIn(data.system_prompt, SYSTEM_PROMPT).value;
+  // `digest` is returned so the caller that RECORDS a verdict can store what it
+  // tested, rather than the verdict being a claim about nothing. Computed from
+  // the same resolution the caller is about to run, in the same call, so there
+  // is no window in which the two could disagree. See 0103.
+  return { systemPrompt, source: "version", digest: promptDigest(systemPrompt) };
+}
+
+/**
+ * The digest of what a version resolves to RIGHT NOW.
+ *
+ * The one place the built-in constant meets the digest function: `reasoner.ts`
+ * is not raw-node loadable, so `prompt-digest.ts` deliberately knows nothing
+ * about `SYSTEM_PROMPT` and everything above this line is what supplies it.
+ *
+ * Takes the row's stored value rather than a resolved string so it cannot be
+ * called with the wrong fallback — `storedOrBuiltIn` is the same function the
+ * request path uses, and "effective" has to mean exactly what the request path
+ * would send or the comparison is measuring a different prompt from the one
+ * that answers questions.
+ */
+export function effectivePromptDigest(storedPrompt: string | null | undefined): string {
+  return promptDigest(storedOrBuiltIn(storedPrompt, SYSTEM_PROMPT).value);
+}
+
+/**
+ * A version's verdict, checked against the prompt that would run today.
+ *
+ * THE READER THAT MAKES 0103's COLUMN WORTH ADDING (§13). A digest column that
+ * nothing compares is `client.money` again: a control that looks like it is
+ * doing something. The rules — including the fail direction when a row carries
+ * no digest, which is both rows today — live in `prompt-digest.ts` beside the
+ * type they produce, so the console and `npm run prompts` cannot drift into
+ * describing the same row differently.
+ */
+export function promptVersionVerdict(row: {
+  system_prompt: string | null;
+  eval_status: string | null;
+  eval_prompt_digest: string | null;
+}): PromptVerdict {
+  return promptVerdict({
+    evalStatus: row.eval_status,
+    recordedDigest: row.eval_prompt_digest,
+    effectiveDigest: effectivePromptDigest(row.system_prompt),
+  });
 }

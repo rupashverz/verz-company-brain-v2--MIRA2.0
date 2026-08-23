@@ -235,6 +235,16 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: "versionId and results are required" }, { status: 400 });
     }
     const score = results.filter((r) => r?.passed).length;
+
+    // 0103: record WHICH prompt this verdict is about, resolved through the
+    // same function the run itself used so the two cannot disagree. Without
+    // this the column stays null forever and every fresh verdict reads stale —
+    // a check that fires on everything is the same as one that fires on nothing.
+    const version = await getPromptVersion(supabase, assistantKey, versionId);
+    if (!version) {
+      return NextResponse.json({ error: `No prompt version ${versionId}` }, { status: 404 });
+    }
+
     const { error } = await supabase.rpc("admin_audited_write", {
       p_action: "update",
       p_table: "assistant_prompt_versions",
@@ -244,6 +254,7 @@ export async function POST(req: NextRequest) {
         eval_score: score,
         eval_total: results.length,
         eval_ran_at: new Date().toISOString(),
+        eval_prompt_digest: version.digest,
         // Answers kept, truncated. A failing check on a factually correct
         // answer means the CHECK is wrong — that has happened three times in
         // this suite's history — and without the answer there is no way to tell

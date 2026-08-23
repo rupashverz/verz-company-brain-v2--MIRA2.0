@@ -21,7 +21,12 @@ interface PromptVersion {
   changed_by_name: string | null;
   system_prompt: string | null;
   introduction: string | null;
-  eval_status: "untested" | "passed" | "failed";
+  // "stale" is COMPUTED in page.tsx, not stored: the recorded verdict is still
+  // on the row, but the prompt it scored has moved. `recorded` keeps the
+  // original, so a stale FAILURE keeps its red — softening that to amber would
+  // read as an improvement nobody earned.
+  eval_status: "untested" | "passed" | "failed" | "stale";
+  recorded?: "untested" | "passed" | "failed";
   eval_score: number | null;
   eval_total: number | null;
   eval_ran_at: string | null;
@@ -101,6 +106,11 @@ export function ConfigEditor({
   const liveVersion = versions.find((v) => v.is_live) ?? null;
   // The most recent version that actually passed, excluding the live one — the
   // thing to offer as a way back when the live prompt is failing or untested.
+  // Deliberately excludes stale. This button reads "Put back the version that
+  // passed", and revert_prompt copies target.system_prompt — which for a POINTER
+  // version is NULL, so the click changes not one character of the prompt and
+  // turns the banner green. Offering a version whose verdict cannot be tied to
+  // any text is how a badge gets earned by a prompt that has moved since.
   const lastGood = versions.find((v) => v.eval_status === "passed" && !v.is_live) ?? null;
 
   async function post(body: Record<string, unknown>) {
@@ -186,6 +196,12 @@ export function ConfigEditor({
       return (
         <Badge tone="danger">
           failed {v.eval_score}/{v.eval_total}
+        </Badge>
+      );
+    if (v.eval_status === "stale")
+      return (
+        <Badge tone={v.recorded === "failed" ? "danger" : "warning"}>
+          stale ({v.recorded ?? "recorded"} {v.eval_score}/{v.eval_total})
         </Badge>
       );
     return <Badge tone="neutral">untested</Badge>;

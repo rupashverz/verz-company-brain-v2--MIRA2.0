@@ -6,9 +6,12 @@ import { cn, when, whenDate } from "@/lib/ui";
 import { PageHeader, SectionHeader } from "@/components/ui/section";
 import { Stat, StatRow } from "@/components/ui/stat";
 import { Badge } from "@/components/ui/badge";
+import { Callout } from "@/components/ui/panel";
 import { TableWrap, Table, TBody, TR, TD } from "@/components/ui/table";
 import { supabaseService } from "@/lib/supabase";
-import { getAssistantConfig } from "@/lib/brain/assistant-config";
+import { getAssistantConfig, promptVersionVerdict } from "@/lib/brain/assistant-config";
+import { shortDigest } from "@/lib/brain/prompt-digest";
+import { agentsBehind, asChannelKey, type AgentBehindDoor } from "@/lib/brain/channels";
 import { GroupsTable } from "./groups-table";
 import { ConfigEditor } from "./config-editor";
 import { requireAdmin } from "@/lib/admin/guard";
@@ -27,10 +30,18 @@ export const dynamic = "force-dynamic";
  * is a row, not a new page — the moment a second assistant means copying a
  * file, the two drift and one of them silently stops being maintained.
  *
- * The sister arrangement is the Channels block: MIRA and MIRA-Web are one
- * assistant reached two ways, sharing a prompt, a toolset and a set of
- * permissions. Modelling them as two assistants would mean answering every
- * question about access twice and eventually differently.
+ * The sister arrangement is the Channels block: MIRA, MIRA-Web and MIRA-API
+ * are three DOORS onto one agent, sharing a prompt, a toolset and a set of
+ * permissions. Modelling them as three assistants would mean answering every
+ * question about access three times and eventually differently.
+ *
+ * **A DOOR IS NOT AN AGENT (16.0.5.4).** This paragraph used to say "two ways"
+ * and there have been three doors since 0099 — but the wrong number is the
+ * small half. Rupash: *"Channel is the door that user/staff will be using and
+ * may call the agents (multiple agents) based on the tasks."* So the direction
+ * matters: this is an AGENT's page, the Channels block lists DOORS, and the
+ * column showing which agent stands behind each one exists because in Phase F
+ * that answer stops being "the agent whose page you are on".
  */
 export default async function AssistantPage({ params }: { params: { key: string } }) {
   // Guarded here as well as in the layout: a shared layout is not
@@ -72,6 +83,29 @@ export default async function AssistantPage({ params }: { params: { key: string 
     : { data: [] };
   const nameByOpenId = Object.fromEntries((adders ?? []).map((a) => [a.lark_open_id, a.full_name]));
 
+  // WHICH AGENTS EACH DOOR REACHES (16.0.5.4).
+  //
+  // Resolved from the door, not assumed to be this page's agent. That is the
+  // whole distinction: this page is an AGENT's page, the block below lists
+  // DOORS, and "the door opens onto exactly the agent whose page you are on"
+  // is true today and is the assumption Phase F removes — Maintenance alone
+  // puts seven agents behind the Lark door.
+  //
+  // Costs one query per door (three) rather than a join, because the door →
+  // agent direction is about to stop being one-to-one and a hand-rolled join
+  // here would be the thing that has to be unpicked.
+  const agentsByDoor = new Map<string, AgentBehindDoor[] | null>(
+    await Promise.all(
+      (channels ?? []).map(
+        async (c) =>
+          [c.key, await agentsBehind(supabase, asChannelKey(c.key))] as [
+            string,
+            AgentBehindDoor[] | null,
+          ]
+      )
+    )
+  );
+
   // The prompt and introduction actually in force, and whether each is an
   // override or the built-in — resolved by the same function the reasoner uses,
   // so this screen cannot show something different from what MIRA is running.
@@ -84,18 +118,19 @@ export default async function AssistantPage({ params }: { params: { key: string 
   // thing doing"; this answers "how is THIS one doing", which is a different
   // question the moment there is more than one assistant.
   //
-  // Scoped by CHANNEL, not by assistant key, because `ai_conversations` records
-  // which door a question came in by and not which assistant answered it —
-  // today those are the same thing (MIRA is the only assistant) and one day
-  // they will not be. Written this way so the day it stops being true, this
-  // reports nothing rather than reporting another assistant's numbers as this
-  // one's. A wrong number is worse than a missing one.
-  // `channels.kind` already holds exactly the values `ai_conversations.channel`
-  // uses — 'lark' and 'web'. The first version mapped anything non-Lark to
-  // "web_ui", which matches nothing, so every web question was silently
-  // dropped and this page reported $0.00 against 33 questions while the
-  // Overview showed $1.93. Caught by reading the rendered page and noticing the
-  // two disagreed, not by anything failing.
+  // THIS PARAGRAPH USED TO SAY THE OPPOSITE OF THE ONE BELOW IT (16.0.5.4).
+  //
+  // It described the numbers as "scoped by CHANNEL, not by assistant key",
+  // which stopped being true when 15.1.5 rescoped them to the agent — and the
+  // block twelve lines down said so, so the file carried both claims at once
+  // about the same query. Two descriptions of one thing eventually disagree;
+  // here they already had, and the stale one read as the current design.
+  //
+  // Kept, because the history in it is the useful part: the first version
+  // mapped anything non-Lark to "web_ui", which matches nothing, so every web
+  // question was silently dropped and this page reported $0.00 against 33
+  // questions while the Overview showed $1.93. Caught by reading the rendered
+  // page and noticing the two disagreed, not by anything failing.
   const since7 = new Date(Date.now() - 7 * 86_400_000).toISOString();
   const since30 = new Date(Date.now() - 30 * 86_400_000).toISOString();
 
@@ -112,33 +147,46 @@ export default async function AssistantPage({ params }: { params: { key: string 
   // question came in by and not which agent answered, so the door was the only
   // available proxy. 0092 ended that — `assistant_key` records the agent
   // directly, which is what this page is actually asking about.
-  const [{ data: convos }, { data: traces }, { data: unattributed }] = await Promise.all([
-    supabase
-      .from("ai_conversations")
-      .select("id, model_used, cost_usd, latency_ms, rating, requested_by_employee_id, created_at")
-      .eq("assistant_key", key)
-      .gte("created_at", since30),
-    // Was completely unscoped, so it rendered the WHOLE DEPLOYMENT's tool calls
-    // as this agent's. 0092 added the column for exactly this and `writeTrace`
-    // never set it — 0 of 494 rows — so it is populated from this commit on.
-    supabase
-      .from("tool_calls")
-      .select("tool_name, ok, result_rows, duration_ms")
-      .eq("assistant_key", key)
-      .gte("created_at", since30),
-    // Rows in the window carrying NO agent at all: everything written before
-    // 0092, one day ago. Counted so the page can say how much it is not
-    // showing. Hiding 482 rows silently is a different wrong number from
-    // showing 64 — "unattributable" is not "zero", the same rule that stops
-    // unrated feedback being folded into neutral.
-    supabase
-      .from("ai_conversations")
-      .select("id")
-      .is("assistant_key", null)
-      .gte("created_at", since30),
-  ]);
+  const [{ data: convos }, { data: traces }, { data: unattributed }, { data: unattributedTools }] =
+    await Promise.all([
+      supabase
+        .from("ai_conversations")
+        .select("id, model_used, cost_usd, latency_ms, rating, requested_by_employee_id, created_at")
+        .eq("assistant_key", key)
+        .gte("created_at", since30),
+      // Was completely unscoped, so it rendered the WHOLE DEPLOYMENT's tool
+      // calls as this agent's. 0092 added the column for exactly this and
+      // `writeTrace` never set it — 0 of 494 rows — so it is populated from
+      // that commit on.
+      supabase
+        .from("tool_calls")
+        .select("tool_name, ok, result_rows, duration_ms")
+        .eq("assistant_key", key)
+        .gte("created_at", since30),
+      // Rows in the window carrying NO agent at all: everything written before
+      // 0092. Counted so the page can say how much it is not showing. Hiding
+      // 482 rows silently is a different wrong number from showing 64 —
+      // "unattributable" is not "zero", the same rule that stops unrated
+      // feedback being folded into neutral.
+      supabase
+        .from("ai_conversations")
+        .select("id")
+        .is("assistant_key", null)
+        .gte("created_at", since30),
+      // The same honesty for the TOOL panel, which did not have it (16.0.5.4).
+      // Measured 2026-08-24: 513 tool calls, 18 carrying an agent — so the
+      // panel beside this was quietly reporting on 18 while the conversations
+      // block above explained its own gap. One table's caveat is not the
+      // other's.
+      supabase
+        .from("tool_calls")
+        .select("id")
+        .is("assistant_key", null)
+        .gte("created_at", since30),
+    ]);
 
   const unattributedCount = (unattributed ?? []).length;
+  const unattributedTraceCount = (unattributedTools ?? []).length;
 
   const week = (convos ?? []).filter((c) => c.created_at >= since7);
   const weekCost = week.reduce((n, c) => n + Number(c.cost_usd ?? 0), 0);
@@ -158,26 +206,54 @@ export default async function AssistantPage({ params }: { params: { key: string 
     else if (t.result_rows === 0) s.empty++;
   }
 
-  // Which prompt is live, and was it ever tested? The single most useful thing
-  // to know about an assistant that has an editable prompt.
-  const livePrompt = assistant.live_prompt_version_id
-    ? (
-        await supabase
-          .from("assistant_prompt_versions")
-          .select("eval_status, eval_score, eval_total, eval_ran_at, changed_at")
-          .eq("id", assistant.live_prompt_version_id)
-          .maybeSingle()
-      ).data
-    : null;
+  // Which prompt is live, was it ever tested, and does that verdict still
+  // describe anything? The single most useful thing to know about an assistant
+  // whose prompt is editable — and until 0103 the last third of that question
+  // could not be asked.
+  //
+  // `system_prompt` and `eval_prompt_digest` are selected because the verdict
+  // is not readable without them: the first says whether this version is a
+  // snapshot or a POINTER to the built-in constant, and the second says which
+  // text the suite actually scored. Errors are destructured and logged rather
+  // than discarded — PostgREST fails the WHOLE select on a column it does not
+  // recognise, so a deploy that lands before migration 0103 renders this
+  // banner as absent rather than as broken, and absent reads as fine.
+  const liveVersionQuery = assistant.live_prompt_version_id
+    ? await supabase
+        .from("assistant_prompt_versions")
+        .select("eval_status, eval_score, eval_total, eval_ran_at, changed_at, system_prompt, eval_prompt_digest")
+        .eq("id", assistant.live_prompt_version_id)
+        .maybeSingle()
+    : { data: null, error: null };
+  if (liveVersionQuery.error) {
+    console.error("[assistant page] could not read the live prompt version", liveVersionQuery.error);
+  }
+  const livePrompt = liveVersionQuery.data;
 
-  const { data: versions } = await supabase
+  const { data: versions, error: versionsError } = await supabase
     .from("assistant_prompt_versions")
     .select(
-      "id, changed_at, changed_by, system_prompt, introduction, eval_status, eval_score, eval_total, eval_ran_at"
+      "id, changed_at, changed_by, system_prompt, introduction, eval_status, eval_score, eval_total, eval_ran_at, eval_prompt_digest"
     )
     .eq("assistant_key", key)
     .order("changed_at", { ascending: false })
     .limit(20);
+  if (versionsError) console.error("[assistant page] could not read prompt versions", versionsError);
+
+  // THE COMPARISON 0103's COLUMN EXISTS FOR (§13).
+  //
+  // Recomputes the digest of what each version resolves to RIGHT NOW and holds
+  // it against the digest recorded when the suite ran. A version whose
+  // `system_prompt` is NULL resolves to the built-in constant, so its effective
+  // text moves every time `reasoner.ts` is edited while its stored row does not
+  // change at all — which is how `8135afff` came to carry a green 9/9 for a
+  // prompt that has since changed eight times.
+  //
+  // Resolved through `promptVersionVerdict`, the same function the CLI reads,
+  // so `npm run prompts` and this screen cannot disagree about a row.
+  const livePromptVerdict = livePrompt ? promptVersionVerdict(livePrompt) : null;
+  const versionVerdicts = (versions ?? []).map((v) => ({ v, verdict: promptVersionVerdict(v) }));
+  const staleVerdicts = versionVerdicts.filter((x) => x.verdict.verdict === "stale");
 
   const authorIds = [...new Set((versions ?? []).map((v) => v.changed_by).filter(Boolean))];
   const { data: authors } = authorIds.length
@@ -273,35 +349,61 @@ export default async function AssistantPage({ params }: { params: { key: string 
 
       {/* The live prompt's test result, right at the top. It is the single
           thing most worth knowing about an assistant whose prompt is editable:
-          a bad edit does not throw, the answers just quietly get worse. */}
-      {livePrompt && (
+          a bad edit does not throw, the answers just quietly get worse.
+
+          FOUR STATES NOW, NOT THREE (16.0.5.5). "Stale" is its own state and
+          not a re-labelled "untested": untested means the suite never ran,
+          stale means it ran and cannot be tied to the text that would run
+          today. Both need a re-run, but only one of them is a verdict somebody
+          might otherwise act on.
+
+          A STALE PASS LOSES ITS GREEN. A STALE FAILURE KEEPS ITS RED. Softening
+          a red badge to amber because the prompt moved would read as an
+          improvement nobody earned — the recorded failure is still the last
+          thing anyone measured. So staleness changes the tone in one direction
+          only, and changes the WORDS in both. */}
+      {livePrompt && livePromptVerdict && (
         <div
           className={cn(
             "mt-4 flex max-w-4xl items-start gap-2 rounded-lg border px-3 py-2 text-[13px]",
-            livePrompt.eval_status === "passed"
+            livePromptVerdict.verdict === "passed"
               ? "border-success/30 bg-success-muted"
-              : livePrompt.eval_status === "failed"
+              : livePromptVerdict.recorded === "failed"
                 ? "border-danger/30 bg-danger-muted"
                 : "border-warning/40 bg-warning-muted"
           )}
         >
-          {livePrompt.eval_status === "passed" ? (
+          {livePromptVerdict.verdict === "passed" ? (
             <CheckCircle2 className="mt-0.5 size-4 shrink-0 text-success" />
           ) : (
             <AlertTriangle
               className={cn(
                 "mt-0.5 size-4 shrink-0",
-                livePrompt.eval_status === "failed" ? "text-danger" : "text-warning-foreground"
+                livePromptVerdict.recorded === "failed" ? "text-danger" : "text-warning-foreground"
               )}
             />
           )}
           <span>
             <strong>The live prompt</strong>{" "}
-            {livePrompt.eval_status === "passed"
-              ? `passed ${livePrompt.eval_score}/${livePrompt.eval_total} on ${whenDate(livePrompt.eval_ran_at)}.`
-              : livePrompt.eval_status === "failed"
-                ? `failed ${livePrompt.eval_score}/${livePrompt.eval_total} and is answering questions right now.`
-                : "has never been tested, and is answering questions right now."}
+            {livePromptVerdict.verdict === "passed" &&
+              `passed ${livePrompt.eval_score}/${livePrompt.eval_total} on ${whenDate(livePrompt.eval_ran_at)}, against the prompt that is still in force.`}
+            {livePromptVerdict.verdict === "failed" &&
+              `failed ${livePrompt.eval_score}/${livePrompt.eval_total} and is answering questions right now.`}
+            {livePromptVerdict.verdict === "untested" &&
+              "has never been tested, and is answering questions right now."}
+            {livePromptVerdict.verdict === "stale" && (
+              <>
+                was recorded as <strong>{livePromptVerdict.recorded}</strong> {livePrompt.eval_score}/
+                {livePrompt.eval_total} on {whenDate(livePrompt.eval_ran_at)}, and{" "}
+                <strong>that verdict no longer describes the prompt in force</strong>.{" "}
+                {livePromptVerdict.staleReason === "no-digest"
+                  ? "The run predates prompt digests (migration 0103), so nothing recorded which text it scored."
+                  : `It scored a prompt digesting to ${shortDigest(livePromptVerdict.recordedDigest)}; what is live now digests to ${shortDigest(livePromptVerdict.effectiveDigest)}.`}
+                {livePrompt.system_prompt === null &&
+                  " This version is a pointer to the built-in prompt in the code rather than a snapshot of it, so its text moves whenever the built-in does."}{" "}
+                Re-run the suite to get a verdict that can be checked.
+              </>
+            )}
           </span>
         </div>
       )}
@@ -340,23 +442,71 @@ export default async function AssistantPage({ params }: { params: { key: string 
               </div>
             ))}
           {toolStats.size === 0 && <div>nothing yet</div>}
+          {/* Rendered, not merely computed — the panel above it counts only
+              calls stamped with this agent, and 495 of 513 were written before
+              `writeTrace` learned to stamp them. Saying so is the difference
+              between a small number and a small number that reads as the
+              whole story. */}
+          {unattributedTraceCount > 0 && (
+            <div className="mt-1.5 border-t pt-1.5 text-[11px] leading-relaxed">
+              <b>{unattributedTraceCount}</b> further call
+              {unattributedTraceCount === 1 ? "" : "s"} in this window carr
+              {unattributedTraceCount === 1 ? "ies" : "y"} no agent and are not counted here. They
+              predate per-agent attribution on traces, so they belong to no agent rather than to
+              zero.
+            </div>
+          )}
         </div>
       </div>
 
-      {/* ---- Channels: the sister arrangement ---- */}
+      {/* ---- Channels: the doors, and who stands behind each ----
+
+          A CHANNEL IS A DOOR, NOT AN AGENT (16.0.5.4). Rupash: "Channel is the
+          door that user/staff will be using and may call the agents (multiple
+          agents) based on the tasks."
+
+          This header used to read "One assistant, reached two ways" and there
+          have been THREE doors since 0099 added `mira-api` — a sentence that
+          counted, and was wrong, on a screen listing the rows that disprove
+          it. The count is now read off the rows.
+
+          The last column used to be a two-branch ternary, lark-or-else, so the
+          api door was labelled "Web sign-in, same roles and capabilities."
+          Same defect in a different shape: a door described as a door it is
+          not. Every kind now answers for itself, and an unrecognised kind says
+          it is unrecognised rather than borrowing the web door's sentence. */}
       <SectionHeader
         title="Channels"
-        description="One assistant, reached two ways. Both share this page’s prompt, tools and permissions — a person’s access does not change with the door they came in by."
+        description={`${(channels ?? []).length} door${(channels ?? []).length === 1 ? "" : "s"} onto ${assistant.name}, sharing this page’s prompt, tools and permissions — a person’s access does not change with the door they came in by. The door is not the agent: today each one opens onto this agent alone, and the “agent behind it” column is where that stops being true.`}
       />
       <TableWrap className="max-w-3xl">
         <Table>
           <TBody>
-            {(channels ?? []).map((c) => (
+            {(channels ?? []).map((c) => {
+              // The map is built from this same list so a miss cannot happen,
+              // and it falls to `null` — "could not tell" — rather than to
+              // `[]`. If that ever stops being true, the screen says it does
+              // not know instead of asserting nobody is behind the door.
+              const behind = agentsByDoor.get(c.key) ?? null;
+              return (
               <TR key={c.key}>
                 <TD className="font-medium">{c.name}</TD>
                 <TD className="text-muted-foreground">{c.kind}</TD>
                 <TD>
                   <Badge tone={c.status === "active" ? "success" : "danger"}>{c.status}</Badge>
+                </TD>
+                <TD className="text-xs text-muted-foreground">
+                  {/* null is "could not read", [] is "nothing behind this
+                      door". Rendered apart, because an unreachable lookup
+                      showing as "no agents" is the same lie as an erroring
+                      tool looking like an empty one. */}
+                  {behind === null ? (
+                    <span className="text-warning-foreground">could not read the agents</span>
+                  ) : behind.length === 0 ? (
+                    <Badge tone="warning">no agent behind this door</Badge>
+                  ) : (
+                    behind.map((a) => a.name).join(", ")
+                  )}
                 </TD>
                 <TD className="text-xs text-muted-foreground">
                   {c.kind === "lark"
@@ -365,10 +515,15 @@ export default async function AssistantPage({ params }: { params: { key: string 
                           ? `Direct messages restricted to ${dmPolicy.allowed.length} person${dmPolicy.allowed.length === 1 ? "" : "s"}`
                           : "Direct messages are OPEN to the whole tenant"
                       }; groups need approval below.`
-                    : "Web sign-in, same roles and capabilities."}
+                    : c.kind === "web"
+                      ? "Web sign-in, same roles and capabilities."
+                      : c.kind === "api"
+                        ? "Machine callers with a service token: evals, scripts and the scheduled jobs. A person still has to be named for the whitelist to have anything to check."
+                        : `Unrecognised kind “${c.kind}” — no description, rather than another door’s.`}
                 </TD>
               </TR>
-            ))}
+              );
+            })}
           </TBody>
         </Table>
       </TableWrap>
@@ -433,6 +588,50 @@ export default async function AssistantPage({ params }: { params: { key: string 
         </Table>
       </TableWrap>
 
+      {/* ---- Verdicts that no longer describe a prompt (16.0.5.5) ----
+
+          Rendered rather than merely computed. The digest column would be
+          §13's own defect if the only thing consuming it were an if-statement.
+
+          An ALERT, not a second history table: it appears only when at least
+          one recorded verdict cannot be tied to the text it claims to have
+          tested, which is the actionable state. When every verdict checks out,
+          this is silent and the history below says everything there is to say.
+
+          The one that matters is not the live version — it is a version
+          somebody might REVERT to. The console offers "put back the version
+          that passed" in one click, and for a version whose `system_prompt` is
+          NULL that click changes no text at all: it repoints
+          `live_prompt_version_id` at a row carrying a green badge earned by a
+          prompt that has since moved. */}
+      {staleVerdicts.length > 0 && (
+        <Callout tone="warning" className="mt-8 max-w-4xl">
+          <p>
+            <strong>
+              {staleVerdicts.length} recorded verdict{staleVerdicts.length === 1 ? "" : "s"} below
+              cannot be tied to the prompt {staleVerdicts.length === 1 ? "it" : "they"} claim
+              {staleVerdicts.length === 1 ? "s" : ""} to have tested.
+            </strong>{" "}
+            A version with no stored text is a pointer to the built-in prompt in the code, so its
+            content moves every time that constant is edited while the row itself does not change.
+            Treat these as untested: reverting to one applies today&apos;s prompt, not the one that
+            was scored.
+          </p>
+          <ul className="mt-1.5 space-y-1">
+            {staleVerdicts.map(({ v, verdict }) => (
+              <li key={v.id}>
+                <code className="text-xs">{v.id.slice(0, 8)}</code> · saved {whenDate(v.changed_at)}{" "}
+                · recorded <strong>{verdict.recorded}</strong> {v.eval_score}/{v.eval_total} on{" "}
+                {whenDate(v.eval_ran_at)} —{" "}
+                {verdict.staleReason === "no-digest"
+                  ? "the run predates prompt digests (migration 0103), so nothing recorded which text it scored"
+                  : `scored ${shortDigest(verdict.recordedDigest)}, now resolves to ${shortDigest(verdict.effectiveDigest)}`}
+              </li>
+            ))}
+          </ul>
+        </Callout>
+      )}
+
       {/* ---- Prompt, introduction, tools, DM policy ---- */}
       <ConfigEditor
         assistantKey={key}
@@ -442,13 +641,21 @@ export default async function AssistantPage({ params }: { params: { key: string 
         promptSource={config.promptSource}
         introductionSource={config.introductionSource}
         tools={tools ?? []}
-        versions={(versions ?? []).map((v) => ({
+        versions={(versions ?? []).map((v, i) => ({
           id: v.id,
           changed_at: v.changed_at,
           changed_by_name: versionAuthors[v.changed_by ?? ""] ?? null,
           system_prompt: v.system_prompt,
           introduction: v.introduction,
-          eval_status: v.eval_status,
+          // The COMPUTED verdict, not the stored one. This passed
+          // `v.eval_status` straight through, so the row still said "passed"
+          // for a version whose prompt has moved — and the revert button, which
+          // picks the newest passing version, would still have offered it. The
+          // stale badge and the exclusion in `lastGood` are both downstream of
+          // this line: a widened type that nothing feeds is a badge that never
+          // renders.
+          eval_status: versionVerdicts[i].verdict.verdict,
+          recorded: v.eval_status,
           eval_score: v.eval_score,
           eval_total: v.eval_total,
           eval_ran_at: v.eval_ran_at,

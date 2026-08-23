@@ -1,0 +1,131 @@
+-- 0103 — 16.0.5.5. A verdict has to say WHICH prompt it is a verdict about.
+--
+-- ── THE DEFECT ──────────────────────────────────────────────────────────────
+--
+-- Both rows in `assistant_prompt_versions` have `system_prompt = null`. That is
+-- not missing data: it is the save that reverted to the built-in, and
+-- `getPromptVersion` resolves it to the `SYSTEM_PROMPT` constant in
+-- `lib/brain/reasoner.ts`. The row is a POINTER to the constant, not a snapshot
+-- of it, and the console already says so honestly — "built-in", "reverted to
+-- built-in". None of that is the problem.
+--
+-- The problem is the eval verdict sitting next to it. Version `8135afff`
+-- carries `eval_status = 'passed', 9/9`, recorded 2026-08-15. `reasoner.ts` has
+-- changed EIGHT times since — including the fix for "MIRA answered Yes to a
+-- question whose real answer was No". So the row shows a green tick for a
+-- prompt that no longer exists, and the console's one-click "put back the
+-- version that passed" repoints `live_prompt_version_id` at that row while
+-- applying TODAY's constant. Measured on 2026-08-24: the live version is
+-- `b3fe70e6` (untested) and reverting to `8135afff` changes not one character
+-- of the prompt — `system_prompt` is null in both — but turns the banner at the
+-- top of the assistant page from "has never been tested" into "passed 9/9".
+-- One click, a green badge, and nothing tested.
+--
+-- ── WHAT THIS MIGRATION DOES NOT DO ─────────────────────────────────────────
+--
+-- It does not copy the prompt into the version row. That is the obvious fix and
+-- it works: snapshot the text at save time and the verdict is forever attached
+-- to something real. It also puts a SECOND COPY OF THE PROMPT IN THE DATABASE,
+-- once per version, forever — which is the exact defect 15.2.3 spent a day
+-- removing, and it would undo the reason `system_prompt` is nullable at all:
+-- reverting is setting a column to NULL, not restoring from a backup.
+--
+-- A verdict is a claim about a specific piece of text. A hash proves that claim
+-- for 64 bytes instead of 5 331. So the row stores a DIGEST of the effective
+-- prompt — the row's own text, or the constant when the row is a pointer —
+-- taken at the moment the suite runs. Anything reading the verdict recomputes
+-- the digest and compares. Equal, the verdict still applies. Different, it is
+-- STALE, and the console says stale rather than passed.
+--
+-- It also does not touch `eval_status`. The recorded verdict is a fact about
+-- what happened and stays exactly as written; staleness is a SECOND fact,
+-- derived at read time, and overwriting the first with the second would lose
+-- the run. Nothing is backfilled either — there is no honest value to backfill
+-- WITH, because the whole point is that nobody recorded which prompt was tested
+-- and no later guess can invent that.
+--
+-- ── THE FAIL DIRECTION: NO DIGEST READS STALE, NEVER PASSED ─────────────────
+--
+-- Both existing rows predate this column, so this is not a hypothetical
+-- default — it is what is on Rupash's screen tomorrow.
+--
+-- A verdict's only job is to answer "is it safe to pin or revert to this".
+-- A verdict that cannot be tied to any particular text cannot answer that. And
+-- the row it demotes is the one that started the item: we are not suspecting
+-- that `8135afff` has drifted, we have measured that it must have.
+--
+--   wrong toward STALE   an amber label on a verdict that may still be fine.
+--                        Clearing it costs one eval re-run: six minutes, cents.
+--   wrong toward PASSED  a green tick on a prompt nobody tested — which is
+--                        exactly the state this migration exists to end.
+--
+-- Same rule 15.2.2 adopted for configuration, applied to a verdict: an absent
+-- or unrecognised value falls to the strict path, never the open one.
+--
+-- ── §13: THE COLUMN SHIPS WITH ITS READER, AND ITS WRITER ───────────────────
+--
+-- A column nothing reads is the defect this repo keeps finding. Landing in the
+-- same change:
+--
+--   reader   lib/brain/prompt-digest.ts        promptVerdict(), the comparison
+--            lib/brain/assistant-config.ts     effectivePromptDigest(),
+--                                              promptVersionVerdict()
+--            app/admin/assistants/[key]/       renders stale differently from
+--              page.tsx                        passed, failed and untested
+--            scripts/check-prompt-versions.mjs the same answer on the CLI
+--   writer   app/api/admin/assistants/route.ts `eval_record` stores
+--                                              getPromptVersion().digest
+--            evals/v1-questions.mjs            the same, for `npm run eval:v1`
+--
+-- ONE COLUMN, NOT TWO. A digest at SAVE time as well as at EVAL time was
+-- considered and dropped: it would let the console say "this version's content
+-- moved since it was saved" before any suite has run, and nothing asks that
+-- question today. A second column with no reader is the thing being fixed here.
+--
+-- ── DEPLOY THIS BEFORE THE CODE, NOT AFTER ──────────────────────────────────
+--
+-- The mirror image of the window at the top of 0100. There the schema moved
+-- first and the old code kept writing the old shape for ninety seconds; here
+-- the READS are what change, and PostgREST fails the entire select on an
+-- unknown column rather than returning a partial row. Ship the code first and
+-- the assistant page's version list comes back as an error the page renders as
+-- "no versions" — a screen that looks calm and is blind. Migration first.
+
+-- ---------------------------------------------------------------------------
+-- 1. The column
+-- ---------------------------------------------------------------------------
+alter table assistant_prompt_versions
+  -- sha256 of the effective prompt, lowercase hex, as
+  -- `createHash("sha256").update(prompt, "utf8").digest("hex")` produces it.
+  --
+  -- The CHECK is worth the one risk it carries. A malformed digest would never
+  -- match anything, so every verdict would read stale forever with no
+  -- indication why — a silent, permanent, wrong-looking-right answer, the
+  -- family this codebase keeps paying for. Failing the write instead makes it
+  -- loud. Unlike the CHECK deliberately NOT added in 0100, the value here is
+  -- produced by one line of our own code in a fixed format rather than supplied
+  -- by a caller, and the row being protected is a verdict, not a cost record
+  -- that must never be lost.
+  add column if not exists eval_prompt_digest text
+    check (eval_prompt_digest is null or eval_prompt_digest ~ '^[0-9a-f]{64}$');
+
+comment on column assistant_prompt_versions.eval_prompt_digest is
+  'sha256 (lowercase hex) of the EFFECTIVE system prompt at the moment the eval suite ran - the row''s own system_prompt, or lib/brain/reasoner.ts SYSTEM_PROMPT when that is NULL, because a NULL row is a pointer to the constant rather than a snapshot of it. Read back and re-computed by lib/brain/prompt-digest.ts: unequal means the verdict describes text that is no longer what would run, and the console shows STALE instead of passed. NULL means the run predates this column (0103), which also reads as stale - never as passed. Covers the version-resolved prompt only, NOT the per-channel formatting_rules (0101/0102) or the escalation block appended at request time.';
+
+-- ---------------------------------------------------------------------------
+-- 2. The allowlist, without which the writer would start failing
+-- ---------------------------------------------------------------------------
+--
+-- `admin_audited_write` validates every SET column against
+-- `admin_writable_fields` and RAISES on one it does not recognise (0076) --
+-- correctly, since it builds SQL from caller-supplied identifiers. So the
+-- console's `eval_record` action adding `eval_prompt_digest` to its p_set does
+-- not silently drop the value: it aborts the write, and a nine-question run
+-- that has just cost six minutes and a live model call for every question
+-- reports "not an allowed field" and loses its results.
+--
+-- This is the half of §13 that is easy to forget. The column is not usable
+-- because it exists; it is usable because the writer is permitted to write it.
+insert into public.admin_writable_fields (table_name, column_name) values
+  ('assistant_prompt_versions', 'eval_prompt_digest')
+on conflict do nothing;

@@ -451,10 +451,10 @@ tr.d3 .tl-tx, tr.d4 .tl-tx { color: var(--muted, #6B6663); }
       </p>
       <div class="progress">
         <div class="progress-head">
-          <span class="progress-pct">56%</span>
-          <span class="progress-say"><b>383</b> done of <b>684</b> tracked tasks &middot; <b>300</b> to go (21 part done)</span>
+          <span class="progress-pct">57%</span>
+          <span class="progress-say"><b>397</b> done of <b>700</b> tracked tasks &middot; <b>302</b> to go (21 part done)</span>
         </div>
-        <div class="bar"><i style="width:56%"></i></div>
+        <div class="bar"><i style="width:57%"></i></div>
         <p class="progress-note">
           <b>18</b> gated (designed, waiting on a named trigger) and
           <b>5</b> retired are counted but not divided by &mdash; cancelling work
@@ -477,7 +477,7 @@ tr.d3 .tl-tx, tr.d4 .tl-tx { color: var(--muted, #6B6663); }
       <p class="doingnow"><b>In hand right now:</b> <code>16.0.5</code> Steps 1-3 done 2026-08-23; .4 and .5 open. §15 Phase 2 — channel resolved from the table by key and kind, the three seeded…</p>
 
       <details class="tasklist" open>
-        <summary>Every task, 715 of them</summary>
+        <summary>Every task, 725 of them</summary>
         <p class="tl-note">
           Generated from the same lines the bar counts, so the two cannot disagree.
           <b>Part done</b> means started and unfinished — it does <em>not</em> mean somebody is
@@ -2850,41 +2850,37 @@ tr.d3 .tl-tx, tr.d4 .tl-tx { color: var(--muted, #6B6663); }
                 </tbody>
               </table>
             </details><details class="tl-sec" open>
-              <summary>16.0.8 — diagnose the 70% zero-hours gap · ~1d · investigation, not code <span class="tl-count">2/8</span></summary>
+              <summary>16.0.8 — diagnose the 70% zero-hours gap · ~1d · investigation, not code <span class="tl-count">6/7</span></summary>
               <table class="tl">
                 <tbody>
                 <tr class="d4">
                   <td class="tl-id"><code>16.0.8.1</code></td>
-                  <td class="tl-st"><span class="st-blocked">Blocked</span></td>
-                  <td class="tl-tx">BLOCKED ON R5, not on effort. ER_HOST_NOT_PRIVILEGED — Host 66.96.207.235 is not allowed to connect. That MySQL host whitelists…</td>
+                  <td class="tl-st"><span class="st-done">Done</span></td>
+                  <td class="tl-tx">UNBLOCKED AND ANSWERED 2026-08-24 — the droplet was never the only route. The 42MB mysqldump already on this machine holds the…</td>
                 </tr><tr class="d4">
                   <td class="tl-id"><code>16.0.8.1.1</code></td>
                   <td class="tl-st"><span class="st-done">Done</span></td>
                   <td class="tl-tx">Sample built — 20 plans spread across ten years by start date, not the first 20, because a contiguous slice is likely one import…</td>
                 </tr><tr class="d4">
                   <td class="tl-id"><code>16.0.8.1.2</code></td>
-                  <td class="tl-st"><span class="st-blocked">Blocked</span></td>
-                  <td class="tl-tx">Needs the droplet. See R5</td>
+                  <td class="tl-st"><span class="st-done">Done</span></td>
+                  <td class="tl-tx">Did not need the droplet.** Answered from the local dump — see 16.0.8.10</td>
                 </tr><tr class="d4">
                   <td class="tl-id"><code>16.0.8.2</code></td>
-                  <td class="tl-st"><span class="st-blocked">Blocked</span></td>
-                  <td class="tl-tx">Branch on the answer** — needs 16.0.8.1, which needs the droplet (R5). Not started is not the same as cannot start</td>
-                </tr><tr class="d4">
-                  <td class="tl-id"><code>16.0.8.2.1</code></td>
-                  <td class="tl-st"><span class="st-blocked">Blocked</span></td>
-                  <td class="tl-tx">If Laravel has the hours:* find where sync-laravel.mjs drops them, fix, re-run, reconcile</td>
+                  <td class="tl-st"><span class="st-done">Done</span></td>
+                  <td class="tl-tx">The branch resolved to 16.0.8.2.2: a business finding, not a bug. Laravel does NOT hold the hours — 34 tables, none a time log.…</td>
                 </tr><tr class="d4">
                   <td class="tl-id"><code>16.0.8.2.2</code></td>
-                  <td class="tl-st"><span class="st-blocked">Blocked</span></td>
-                  <td class="tl-tx">If Laravel does not:* this is a business finding, not a bug. Write it plainly — the hours are not being logged</td>
+                  <td class="tl-st"><span class="st-done">Done</span></td>
+                  <td class="tl-tx">THIS is the branch, and it is written plainly in 16.0.8 above.* If Laravel does not:* this is a business finding, not a bug.…</td>
                 </tr><tr class="d4">
                   <td class="tl-id"><code>16.0.8.3</code></td>
                   <td class="tl-st"><span class="st-done">Done</span></td>
                   <td class="tl-tx">DONE, and it did not need Laravel. lib/brain/hours-tracking.ts, wired into client_360 and website_360. 2,243 of 3,220 hours…</td>
                 </tr><tr class="d4">
                   <td class="tl-id"><code>16.0.8.4</code></td>
-                  <td class="tl-st"><span class="st-blocked">Blocked</span></td>
-                  <td class="tl-tx">Record which of the two it was in §2's paid-vs-free section, where the next person will look</td>
+                  <td class="tl-st"><span class="st-open">Not started</span></td>
+                  <td class="tl-tx">Now unblocked — it was a business finding, so §2's paid-vs-free section is where it goes. And the segmentation gives it something…</td>
                 </tr>
                 </tbody>
               </table>
@@ -3256,7 +3252,7 @@ tr.d3 .tl-tx, tr.d4 .tl-tx { color: var(--muted, #6B6663); }
                 </tbody>
               </table>
             </details><details class="tl-sec" open>
-              <summary>16.0.5 — §15 Phase 2, and channel ≠ agent · ~2d <span class="tl-count">31/35</span></summary>
+              <summary>16.0.5 — §15 Phase 2, and channel ≠ agent · ~2d <span class="tl-count">41/43</span></summary>
               <table class="tl">
                 <tbody>
                 <tr class="d4">
@@ -3385,25 +3381,57 @@ tr.d3 .tl-tx, tr.d4 .tl-tx { color: var(--muted, #6B6663); }
                   <td class="tl-tx">The ordering was the point, and the outage proved it from the other side.** Relaxing the channel before the renderer could…</td>
                 </tr><tr class="d4">
                   <td class="tl-id"><code>16.0.5.5</code></td>
-                  <td class="tl-st"><span class="st-open">Not started</span></td>
-                  <td class="tl-tx">A prompt VERSION with a null system_prompt is a pointer, not a snapshot — and one carries a recorded 9/9.* Found while checking…</td>
+                  <td class="tl-st"><span class="st-done">Done</span></td>
+                  <td class="tl-tx">DONE 2026-08-24 — the verdict now says WHICH prompt it is a verdict about. 0103 adds…</td>
                 </tr><tr class="d4">
                   <td class="tl-id"><code>16.0.5.5.1</code></td>
-                  <td class="tl-st"><span class="st-open">Not started</span></td>
-                  <td class="tl-tx">The fix is a hash, not a copy.** Store a digest of the EFFECTIVE prompt on the version row when the eval runs, and mark the…</td>
+                  <td class="tl-st"><span class="st-done">Done</span></td>
+                  <td class="tl-tx">The fail direction is STALE, and both existing rows exercise it.* Neither has a digest, so this is not a theoretical default — it…</td>
                 </tr><tr class="d4">
                   <td class="tl-id"><code>16.0.5.5.2</code></td>
-                  <td class="tl-st"><span class="st-open">Not started</span></td>
-                  <td class="tl-tx">Severity is low and worth stating: one super admin, two versions, and the console labels the null case correctly.* What it is NOT…</td>
+                  <td class="tl-st"><span class="st-done">Done</span></td>
+                  <td class="tl-tx">The item understated where the harm is. It is not the banner — it is the REVERT. The live version is untested and already amber,…</td>
+                </tr><tr class="d4">
+                  <td class="tl-id"><code>16.0.5.5.3</code></td>
+                  <td class="tl-st"><span class="st-done">Done</span></td>
+                  <td class="tl-tx">§13 both halves — and the second was nearly missed. admin_audited_write RAISES on an unrecognised SET column, so a digest column…</td>
+                </tr><tr class="d4">
+                  <td class="tl-id"><code>16.0.5.5.4</code></td>
+                  <td class="tl-st"><span class="st-done">Done</span></td>
+                  <td class="tl-tx">The badge would never have rendered: page.tsx passed the STORED status straight through.* The widened type, the stale Badge and…</td>
+                </tr><tr class="d4">
+                  <td class="tl-id"><code>16.0.5.5.5</code></td>
+                  <td class="tl-st"><span class="st-done">Done</span></td>
+                  <td class="tl-tx">What the digest deliberately does NOT cover, stated rather than left to be found. The version-resolved prompt only — not…</td>
                 </tr><tr class="d4">
                   <td class="tl-id"><code>16.0.5.4</code></td>
                   <td class="tl-st"><span class="st-open">Not started</span></td>
-                  <td class="tl-tx">A channel is not an agent.** channels and assistants stop being read as one object, or 16.0.2's per-agent ledger records the door…</td>
+                  <td class="tl-tx">Done 2026-08-24 except .6, which is deliberately left standing — and the ledger was already right, which is the larger half of…</td>
+                </tr><tr class="d4">
+                  <td class="tl-id"><code>16.0.5.4.1</code></td>
+                  <td class="tl-st"><span class="st-done">Done</span></td>
+                  <td class="tl-tx">What IS wrong: resolveChannel assumed a uniqueness the schema never declared, and FAILS OPEN.…</td>
+                </tr><tr class="d4">
+                  <td class="tl-id"><code>16.0.5.4.2</code></td>
+                  <td class="tl-st"><span class="st-done">Done</span></td>
+                  <td class="tl-tx">The distinction lives in types now, not in comments. Branded AgentKey/ChannelKey, ResolvedChannel.agentKey read from the ROW,…</td>
+                </tr><tr class="d4">
+                  <td class="tl-id"><code>16.0.5.4.3</code></td>
+                  <td class="tl-st"><span class="st-done">Done</span></td>
+                  <td class="tl-tx">113 traces could name their agent and did not; backfilled from the conversation they belong to. Same turn, same request, one copy…</td>
+                </tr><tr class="d4">
+                  <td class="tl-id"><code>16.0.5.4.4</code></td>
+                  <td class="tl-st"><span class="st-done">Done</span></td>
+                  <td class="tl-tx">The ask route stopped writing a constant where it means “which agent answered”.* Three mira literals replaced with…</td>
+                </tr><tr class="d4">
+                  <td class="tl-id"><code>16.0.5.4.6</code></td>
+                  <td class="tl-st"><span class="st-open">Not started</span></td>
+                  <td class="tl-tx">Left standing, named rather than smuggled in.* channels.assistant_key is still NOT NULL and single-valued — the structural half,…</td>
                 </tr>
                 </tbody>
               </table>
             </details><details class="tl-sec">
-              <summary>Phase 0 — §15's live defects, wiring, and the idle capability (~7 days) <span class="tl-count">13/17</span></summary>
+              <summary>Phase 0 — §15's live defects, wiring, and the idle capability (~7 days) <span class="tl-count">12/17</span></summary>
               <table class="tl">
                 <tbody>
                 <tr class="d3">
@@ -3420,22 +3448,22 @@ tr.d3 .tl-tx, tr.d4 .tl-tx { color: var(--muted, #6B6663); }
                   <td class="tl-tx">DONE 2026-08-21. Classify machine tickets before Phase E ingests them. 12,229 of 30,240 — 40.4%, eleven automated shapes across…</td>
                 </tr><tr class="d3">
                   <td class="tl-id"><code>16.0.8</code></td>
-                  <td class="tl-st"><span class="st-done">Done</span></td>
-                  <td class="tl-tx">DIAGNOSED 2026-08-24, and it never needed the droplet. The 42MB mysqldump already on this machine answered every question the…</td>
+                  <td class="tl-st"><span class="st-open">Not started</span></td>
+                  <td class="tl-tx">DIAGNOSED 2026-08-24 — the diagnosis is complete; .5 and .6 are the two defects it found, and it never needed the droplet. The…</td>
                 </tr><tr class="d4">
-                  <td class="tl-id"><code>16.0.8.1</code></td>
+                  <td class="tl-id"><code>16.0.8.10</code></td>
                   <td class="tl-st"><span class="st-done">Done</span></td>
                   <td class="tl-tx">All three “it is a bug” hypotheses closed, by aggregate rather than by example. Laravel holds no hours column or table the sync…</td>
                 </tr><tr class="d4">
-                  <td class="tl-id"><code>16.0.8.2</code></td>
+                  <td class="tl-id"><code>16.0.8.11</code></td>
                   <td class="tl-st"><span class="st-done">Done</span></td>
                   <td class="tl-tx">The largest block is the system's own genesis. Laravel's maintenances begins 2021-03, and 777 rows were created on 2021-03-24…</td>
                 </tr><tr class="d4">
-                  <td class="tl-id"><code>16.0.8.3</code></td>
+                  <td class="tl-id"><code>16.0.8.12</code></td>
                   <td class="tl-st"><span class="st-done">Done</span></td>
                   <td class="tl-tx">One plan type is 70% of the gap. Website Maintenance (Free) (laravel_type_id 7) holds 1,562 of the 2,243. And paid credits are…</td>
                 </tr><tr class="d4">
-                  <td class="tl-id"><code>16.0.8.4</code></td>
+                  <td class="tl-id"><code>16.0.8.9</code></td>
                   <td class="tl-st"><span class="st-done">Done</span></td>
                   <td class="tl-tx">What could NOT be determined, named rather than filled in. 346 plans (15.4% of the gap)* have no human ticket ever linked, and…</td>
                 </tr><tr class="d4">
@@ -3561,7 +3589,7 @@ tr.d3 .tl-tx, tr.d4 .tl-tx { color: var(--muted, #6B6663); }
                 </tbody>
               </table>
             </details><details class="tl-sec">
-              <summary>Phase B — security (now the largest phase, deliberately) <span class="tl-count">0/28</span></summary>
+              <summary>Phase B — security (now the largest phase, deliberately) <span class="tl-count">1/31</span></summary>
               <table class="tl">
                 <tbody>
                 <tr class="d3">
@@ -3635,15 +3663,27 @@ tr.d3 .tl-tx, tr.d4 .tl-tx { color: var(--muted, #6B6663); }
                 </tr><tr class="d3">
                   <td class="tl-id"><code>16.B.16</code></td>
                   <td class="tl-st"><span class="st-open">Not started</span></td>
-                  <td class="tl-tx">The permission budget: five checks must cost what one costs. Measured 2026-08-23 rather than assumed — employee_capabilities runs…</td>
+                  <td class="tl-tx">MEASURED 2026-08-24 — the measurement is complete; .4 to .6 are what it recommends, AND IT OVERTURNS THE NUMBER THIS ITEM WAS…</td>
                 </tr><tr class="d4">
-                  <td class="tl-id"><code>16.B.16.1</code></td>
-                  <td class="tl-st"><span class="st-open">Not started</span></td>
-                  <td class="tl-tx">The risk is what Phase B ADDS. Levels 1-4 turn one check into five, and the naive shape is five round trips. Re-measure after…</td>
+                  <td class="tl-id"><code>16.B.16.3</code></td>
+                  <td class="tl-st"><span class="st-done">Done</span></td>
+                  <td class="tl-tx">“Five checks must cost what one costs” is PROVEN, and the proof is that the WORK is free while the TRIPS are the price. Measured…</td>
                 </tr><tr class="d4">
-                  <td class="tl-id"><code>16.B.16.2</code></td>
+                  <td class="tl-id"><code>16.B.16.4</code></td>
                   <td class="tl-st"><span class="st-open">Not started</span></td>
-                  <td class="tl-tx">Resolve once per request, not once per check.** This is 16.F.10's security context seen from the cost side: one object built at…</td>
+                  <td class="tl-tx">THE MECHANISM: one SQL function, resolve_access_context(p_lark_open_id, p_email, p_assistant_key, p_channel_key) returning jsonb.…</td>
+                </tr><tr class="d4">
+                  <td class="tl-id"><code>16.B.16.5</code></td>
+                  <td class="tl-st"><span class="st-open">Not started</span></td>
+                  <td class="tl-tx">THE BUDGET: one round trip, 500ms p50, 900ms hard fail — plus 2% of the median answer as the ceiling that survives a topology…</td>
+                </tr><tr class="d4">
+                  <td class="tl-id"><code>16.B.16.6</code></td>
+                  <td class="tl-st"><span class="st-open">Not started</span></td>
+                  <td class="tl-tx">FOUND WHILE MEASURING, AND IT IS NOT THE PERMISSION LAYER: the functions run in iad1 (US East) while the database is in…</td>
+                </tr><tr class="d4">
+                  <td class="tl-id"><code>16.B.16.6.1</code></td>
+                  <td class="tl-st"><span class="st-open">Not started</span></td>
+                  <td class="tl-tx">RUPASH'S CALL, not mine, and deliberately left unchanged. Moving the function region is outward-facing, affects every request on…</td>
                 </tr><tr class="d3">
                   <td class="tl-id"><code>16.B.17</code></td>
                   <td class="tl-st"><span class="st-open">Not started</span></td>
@@ -3919,7 +3959,7 @@ tr.d3 .tl-tx, tr.d4 .tl-tx { color: var(--muted, #6B6663); }
         <table>
           <thead><tr><th>Section</th><th>Done</th><th>Open</th><th></th></tr></thead>
           <tbody>
-          <tr><td>1. Access & identity</td><td class="n">36</td><td class="n">4</td><td class="pcell"><span class="minibar"><i style="width:90%"></i></span> 90%</td></tr><tr><td>2. Admin Console</td><td class="n">61</td><td class="n">40</td><td class="pcell"><span class="minibar"><i style="width:60%"></i></span> 60%</td></tr><tr><td>2.9 Model benchmarking</td><td class="n">4</td><td class="n">1</td><td class="pcell"><span class="minibar"><i style="width:80%"></i></span> 80%</td></tr><tr><td>2.10 Admin console v2 — 🔨 *raised by Rupash 2026-08-17*</td><td class="n">20</td><td class="n">14</td><td class="pcell"><span class="minibar"><i style="width:59%"></i></span> 59%</td></tr><tr><td>2.11 Enterprise-grade sweep</td><td class="n">11</td><td class="n">10</td><td class="pcell"><span class="minibar"><i style="width:52%"></i></span> 52%</td></tr><tr><td>3. Infrastructure</td><td class="n">8</td><td class="n">16</td><td class="pcell"><span class="minibar"><i style="width:33%"></i></span> 33%</td></tr><tr><td>4. Data quality</td><td class="n">6</td><td class="n">3</td><td class="pcell"><span class="minibar"><i style="width:67%"></i></span> 67%</td></tr><tr><td>5. Knowledge — *Plan Phase 3, "ongoing"*</td><td class="n">2</td><td class="n">5</td><td class="pcell"><span class="minibar"><i style="width:29%"></i></span> 29%</td></tr><tr><td>6. MIRA's capability ladder — *Plan Phases 2, 6, 7, 8, 9, 10*</td><td class="n">26</td><td class="n">60</td><td class="pcell"><span class="minibar"><i style="width:30%"></i></span> 30%</td></tr><tr><td>7. Freshdesk AI assistant</td><td class="n">1</td><td class="n">6</td><td class="pcell"><span class="minibar"><i style="width:14%"></i></span> 14%</td></tr><tr><td>8. Commercial / Xero</td><td class="n">0</td><td class="n">6</td><td class="pcell"><span class="minibar"><i style="width:0%"></i></span> 0%</td></tr><tr><td>9. The other Brains</td><td class="n">4</td><td class="n">17</td><td class="pcell"><span class="minibar"><i style="width:19%"></i></span> 19%</td></tr><tr><td>10. Cost staging — *Plan §9*</td><td class="n">1</td><td class="n">6</td><td class="pcell"><span class="minibar"><i style="width:14%"></i></span> 14%</td></tr><tr><td>11. Adoption — *plan §10's third role*</td><td class="n">1</td><td class="n">4</td><td class="pcell"><span class="minibar"><i style="width:20%"></i></span> 20%</td></tr><tr><td>12. The role only Verz can fill — *Plan §10*</td><td class="n">0</td><td class="n">5</td><td class="pcell"><span class="minibar"><i style="width:0%"></i></span> 0%</td></tr><tr><td>13. Money redaction leaked through the byType buckets</td><td class="n">6</td><td class="n">2</td><td class="pcell"><span class="minibar"><i style="width:75%"></i></span> 75%</td></tr><tr><td>15. Platform architecture — Agent / Channel / Reasoner / Model separation</td><td class="n">46</td><td class="n">6</td><td class="pcell"><span class="minibar"><i style="width:88%"></i></span> 88%</td></tr><tr><td>16. The Company Brain platform — speed, learning, and the seams</td><td class="n">150</td><td class="n">95</td><td class="pcell"><span class="minibar"><i style="width:61%"></i></span> 61%</td></tr>
+          <tr><td>1. Access & identity</td><td class="n">36</td><td class="n">4</td><td class="pcell"><span class="minibar"><i style="width:90%"></i></span> 90%</td></tr><tr><td>2. Admin Console</td><td class="n">61</td><td class="n">40</td><td class="pcell"><span class="minibar"><i style="width:60%"></i></span> 60%</td></tr><tr><td>2.9 Model benchmarking</td><td class="n">4</td><td class="n">1</td><td class="pcell"><span class="minibar"><i style="width:80%"></i></span> 80%</td></tr><tr><td>2.10 Admin console v2 — 🔨 *raised by Rupash 2026-08-17*</td><td class="n">20</td><td class="n">14</td><td class="pcell"><span class="minibar"><i style="width:59%"></i></span> 59%</td></tr><tr><td>2.11 Enterprise-grade sweep</td><td class="n">11</td><td class="n">10</td><td class="pcell"><span class="minibar"><i style="width:52%"></i></span> 52%</td></tr><tr><td>3. Infrastructure</td><td class="n">8</td><td class="n">16</td><td class="pcell"><span class="minibar"><i style="width:33%"></i></span> 33%</td></tr><tr><td>4. Data quality</td><td class="n">6</td><td class="n">3</td><td class="pcell"><span class="minibar"><i style="width:67%"></i></span> 67%</td></tr><tr><td>5. Knowledge — *Plan Phase 3, "ongoing"*</td><td class="n">2</td><td class="n">5</td><td class="pcell"><span class="minibar"><i style="width:29%"></i></span> 29%</td></tr><tr><td>6. MIRA's capability ladder — *Plan Phases 2, 6, 7, 8, 9, 10*</td><td class="n">26</td><td class="n">60</td><td class="pcell"><span class="minibar"><i style="width:30%"></i></span> 30%</td></tr><tr><td>7. Freshdesk AI assistant</td><td class="n">1</td><td class="n">6</td><td class="pcell"><span class="minibar"><i style="width:14%"></i></span> 14%</td></tr><tr><td>8. Commercial / Xero</td><td class="n">0</td><td class="n">6</td><td class="pcell"><span class="minibar"><i style="width:0%"></i></span> 0%</td></tr><tr><td>9. The other Brains</td><td class="n">4</td><td class="n">17</td><td class="pcell"><span class="minibar"><i style="width:19%"></i></span> 19%</td></tr><tr><td>10. Cost staging — *Plan §9*</td><td class="n">1</td><td class="n">6</td><td class="pcell"><span class="minibar"><i style="width:14%"></i></span> 14%</td></tr><tr><td>11. Adoption — *plan §10's third role*</td><td class="n">1</td><td class="n">4</td><td class="pcell"><span class="minibar"><i style="width:20%"></i></span> 20%</td></tr><tr><td>12. The role only Verz can fill — *Plan §10*</td><td class="n">0</td><td class="n">5</td><td class="pcell"><span class="minibar"><i style="width:0%"></i></span> 0%</td></tr><tr><td>13. Money redaction leaked through the byType buckets</td><td class="n">6</td><td class="n">2</td><td class="pcell"><span class="minibar"><i style="width:75%"></i></span> 75%</td></tr><tr><td>15. Platform architecture — Agent / Channel / Reasoner / Model separation</td><td class="n">46</td><td class="n">6</td><td class="pcell"><span class="minibar"><i style="width:88%"></i></span> 88%</td></tr><tr><td>16. The Company Brain platform — speed, learning, and the seams</td><td class="n">164</td><td class="n">97</td><td class="pcell"><span class="minibar"><i style="width:63%"></i></span> 63%</td></tr>
           </tbody>
         </table>
       </details>
@@ -8552,18 +8592,18 @@ decomposed when the one before it completes.</strong></p>
 <hr>
 <h4>16.0.8 — diagnose the 70% zero-hours gap · ~1d · <em>investigation, not code</em></h4>
 <ul>
-<li>16.0.8.1 ⛔ <strong>BLOCKED ON R5, not on effort.</strong> <code>ER_HOST_NOT_PRIVILEGED — Host 66.96.207.235 is not allowed to connect</code>. That MySQL host whitelists source IPs, which is exactly what the droplet exists for. The probe is written and picks a 20-plan sample spread across 2016–2026 plus a <strong>control group of 5 plans that DO have hours here</strong> — if the control also reads zero in Laravel, the query is wrong rather than the data, and no conclusion may be drawn. It runs the day there is an IP<ul>
+<li><del>16.0.8.1</del> ✅ <strong>UNBLOCKED AND ANSWERED 2026-08-24 — the droplet was never the only route.</strong> The 42MB mysqldump already on this machine holds the same table, so the whole question was answerable at FULL population instead of the 20-plan sample below. <strong>An access blocker on one route is not a blocker on the question</strong>, and this sat blocked for days on that conflation. Original text: <strong>BLOCKED ON R5, not on effort.</strong> <code>ER_HOST_NOT_PRIVILEGED — Host 66.96.207.235 is not allowed to connect</code>. That MySQL host whitelists source IPs, which is exactly what the droplet exists for. The probe is written and picks a 20-plan sample spread across 2016–2026 plus a <strong>control group of 5 plans that DO have hours here</strong> — if the control also reads zero in Laravel, the query is wrong rather than the data, and no conclusion may be drawn. It runs the day there is an IP<ul>
 <li><del>16.0.8.1.1</del> ✅ Sample built — 20 plans spread across ten years by start date, not the first 20, because a contiguous slice is likely one import batch behaving one way</li>
-<li>16.0.8.1.2 ⛔ Needs the droplet. See R5</li>
+<li><del>16.0.8.1.2</del> ✅ <strong>Did not need the droplet.</strong> Answered from the local dump — see 16.0.8.10</li>
 </ul>
 </li>
-<li>16.0.8.2 ⛔ <strong>Branch on the answer</strong> — needs 16.0.8.1, which needs the droplet (R5). Not started is not the same as cannot start<ul>
-<li>16.0.8.2.1 ⛔ <em>If Laravel has the hours:</em> find where <code>sync-laravel.mjs</code> drops them, fix, re-run, reconcile</li>
-<li>16.0.8.2.2 ⛔ <em>If Laravel does not:</em> this is a business finding, not a bug. Write it plainly — the hours are not being logged</li>
+<li><del>16.0.8.2</del> ✅ <strong>The branch resolved to 16.0.8.2.2: a business finding, not a bug.</strong> Laravel does NOT hold the hours — 34 tables, none a time log. Original text: <strong>Branch on the answer</strong> — needs 16.0.8.1, which needs the droplet (R5). Not started is not the same as cannot start<ul>
+<li><del>16.0.8.2.1</del> ➡️ <strong>Not the branch taken.</strong> Laravel does not have the hours. <em>If Laravel has the hours:</em> find where <code>sync-laravel.mjs</code> drops them, fix, re-run, reconcile</li>
+<li><del>16.0.8.2.2</del> ✅ <strong>THIS is the branch, and it is written plainly in 16.0.8 above.</strong> <em>If Laravel does not:</em> this is a business finding, not a bug. Write it plainly — the hours are not being logged</li>
 </ul>
 </li>
 <li><del>16.0.8.3</del> ✅ <strong>DONE, and it did not need Laravel.</strong> <code>lib/brain/hours-tracking.ts</code>, wired into <code>client_360</code> and <code>website_360</code>. <strong>2,243 of 3,220 hours figures now carry a qualifier</strong> — and the decisive number is that <strong>1,973 plans ENDED with nothing logged</strong>. A finished contract has no hours &quot;remaining&quot; whatever the column says, and &quot;you have 10 hours left&quot; on a contract that ended in 2023 is the kind of wrong somebody acts on. Five states: <code>tracked</code> 977 · <code>ended_unlogged</code> 1,973 · <code>none_logged</code> 150 · <code>unknown</code> 70 · <code>too_early</code> 50. <strong>The cause is still unknown and this deliberately does not guess at it</strong> — it reports only what our own data can settle: whether anything was ever logged</li>
-<li>16.0.8.4 ⛔ Record which of the two it was in §2&#39;s paid-vs-free section, where the next person will look</li>
+<li>16.0.8.4 ⬜ <strong>Now unblocked — it was a business finding, so §2&#39;s paid-vs-free section is where it goes.</strong> And the segmentation gives it something worth writing: <strong>paid credits are tracked at 39.2% zero-used against free package hours at 63.2%</strong>. Record which of the two it was in §2&#39;s paid-vs-free section, where the next person will look</li>
 </ul>
 <hr>
 <h4>16.0.9 — the blueprint stops claiming tools we do not run · ~0.5d · <em>done</em></h4>
@@ -8767,13 +8807,25 @@ the same page say the same thing again.</p>
 <li><del>16.0.5.3.9</del> ✅ <strong>The ordering was the point, and the outage proved it from the other side.</strong> Relaxing the channel before the renderer could display a table would have produced a wall of pipe characters on the web — the exact Lark failure the original rule existed to prevent, reproduced on the surface meant to be fixed. What actually went wrong was unrelated to the ordering and is recorded at 16.0.5.1.3: a strict check added without enumerating its callers</li>
 </ul>
 </li>
-<li><p>16.0.5.5 ⬜ <strong>A prompt VERSION with a null <code>system_prompt</code> is a pointer, not a snapshot — and one carries a recorded 9/9.</strong> Found while checking whether editing <code>SYSTEM_PROMPT</code> was safe. Both rows in <code>assistant_prompt_versions</code> have <code>system_prompt = null</code>; the console renders that honestly as <em>&quot;reverted to built-in&quot;</em> and <code>getPromptVersion</code> falls back to the constant, which is a coherent design. <strong>The gap is the eval verdict.</strong> Version <code>8135afff</code> carries <code>eval_status: passed, 9/9</code> from 2026-08-15, and <code>reasoner.ts</code> has changed <strong>eight times since</strong> — including <em>&quot;MIRA answered Yes to a question whose real answer was No&quot;</em>. So the verdict describes a prompt that no longer exists, and pinning or reverting to that version applies TODAY&#39;s constant, never the one that scored 9/9</p>
+<li><p><del>16.0.5.5</del> ✅ <strong>DONE 2026-08-24 — the verdict now says WHICH prompt it is a verdict about.</strong> 0103 adds <code>assistant_prompt_versions.eval_prompt_digest</code>: sha256 of the EFFECTIVE prompt at the moment the suite ran — the row&#39;s own text, or the constant when it is NULL, because a NULL row is a <strong>pointer and not a snapshot</strong>. Recomputed at read time and compared. <strong>A hash, not a copy</strong>: 64 bytes instead of a second 5,331-character copy of the prompt on every version row, which is the defect 15.2.3 spent a day removing</p>
 <ul>
-<li>16.0.5.5.1 ⬜ <strong>The fix is a hash, not a copy.</strong> Store a digest of the EFFECTIVE prompt on the version row when the eval runs, and mark the verdict stale when it no longer matches. Copying the constant into every version row would work and would put a second copy of the prompt in the database, which is the defect this session has spent the day removing</li>
-<li>16.0.5.5.2 ⬜ <strong>Severity is low and worth stating: one super admin, two versions, and the console labels the null case correctly.</strong> What it is NOT is invisible-by-design — a green <em>passed</em> badge beside a version whose content moved is the same shape as a screen claiming to show every refusal while reading one of three doors</li>
+<li><del>16.0.5.5.1</del> ✅ <strong>The fail direction is STALE, and both existing rows exercise it.</strong> Neither has a digest, so this is not a theoretical default — it is the screen today. <code>8135afff</code> now reads <em>recorded as passed 9/9 on 2026-08-15… no digest recorded, so nothing says which prompt it scored</em> instead of a green tick; the live <code>b3fe70e6</code> is unchanged at untested. Wrong toward stale costs one re-run; wrong toward passed is the state this item exists to end — 15.2.2&#39;s rule applied to a verdict. <strong>Stale is not failed</strong>: a stale pass loses its green, a stale failure keeps its red, because softening red to amber reads as an improvement nobody earned</li>
+<li><del>16.0.5.5.2</del> ✅ <strong>The item understated where the harm is. It is not the banner — it is the REVERT.</strong> The live version is untested and already amber, so the banner was never the risk. <code>revert_prompt</code> copies <code>target.system_prompt</code>, which for <code>8135afff</code> is <strong>NULL</strong> — so one click on <em>Put back the version that passed</em> <strong>changes not one character of the prompt and turns the banner green</strong>, on a badge earned by a prompt <code>reasoner.ts</code> has moved eight times since</li>
+<li><del>16.0.5.5.3</del> ✅ <strong>§13 both halves — and the second was nearly missed.</strong> <code>admin_audited_write</code> <strong>RAISES</strong> on an unrecognised SET column, so a digest column without a row in <code>admin_writable_fields</code> would not have failed quietly: it would have aborted <code>eval_record</code> and lost a nine-question run that had just spent six minutes and nine live model calls. <strong>A column is not usable because it exists; it is usable because the writer is permitted to write it</strong></li>
+<li><del>16.0.5.5.4</del> ✅ <strong>The badge would never have rendered: <code>page.tsx</code> passed the STORED status straight through.</strong> The widened type, the stale <code>Badge</code> and the exclusion from <code>lastGood</code> all compiled cleanly while <code>eval_status: v.eval_status</code> kept handing the editor the row&#39;s own <em>passed</em>. <strong>A widened type nothing feeds is a badge that never renders</strong> — the same object as a capability that gates nothing, one layer up. Now <code>versionVerdicts[i].verdict.verdict</code>, with <code>recorded</code> carried alongside so a stale FAILURE keeps its red</li>
+<li><del>16.0.5.5.5</del> ✅ <strong>What the digest deliberately does NOT cover, stated rather than left to be found.</strong> The version-resolved prompt only — not <code>channels.config.formatting_rules</code> (0101/0102) or the escalation block appended at request time. Those differ per channel, so folding them in would give one version three digests and no answer. <strong>Editing a channel&#39;s formatting rules does not mark a verdict stale.</strong> And the migration ships BEFORE the code: PostgREST fails the whole select on an unknown column, so the reverse order renders the version list as <em>no versions</em> — a screen that looks calm and is blind</li>
+<li><del>16.0.5.5.6</del> ⚠️ <strong>Two verification gaps, named rather than papered over.</strong> The rendered page is <strong>NOT EXERCISED</strong> — the console sits behind a magic-link sign-in, so the stale badge was confirmed from the shipped CLI reader (<code>npm run prompts</code> prints <code>STALE</code> for <code>8135afff</code>) and from code, not from looking at it. And a harness I wrote to prove <code>lastGood</code> offers nothing got <code>promptVerdict</code>&#39;s argument shape wrong and returned <em>untested</em> where the real reader returns <em>stale</em> — <strong>the right conclusion through a wrong intermediate, which is a vacuous pass</strong>, so the recorded evidence is the CLI&#39;s</li>
 </ul>
 </li>
-<li><p>16.0.5.4 ⬜ <strong>A channel is not an agent.</strong> <code>channels</code> and <code>assistants</code> stop being read as one object, or 16.0.2&#39;s per-agent ledger records the door rather than the agent</p>
+<li><p>16.0.5.4 ⬜ <strong>Done 2026-08-24 except .6, which is deliberately left standing — and the ledger was already right, which is the larger half of the finding.</strong> Measured before changing anything: <code>ai_conversations</code> records <strong>both</strong>, <code>channel_key</code> <strong>607/607</strong> all real <code>channels.key</code> with <strong>0</strong> naming another agent&#39;s door, and <code>assistant_key</code> 125/607 but <strong>114 of 114</strong> on the first full day after 0092. <code>tool_calls</code> 23 of 518 — and <strong>0 rows written after the writer shipped are null</strong>. So <em>the ledger records the door rather than the agent</em> is not what was wrong</p>
+<ul>
+<li><del>16.0.5.4.1</del> ✅ <strong>What IS wrong: <code>resolveChannel</code> assumed a uniqueness the schema never declared, and FAILS OPEN.</strong> <code>.eq(assistant_key).eq(kind).maybeSingle()</code> since 0029, with no unique constraint on the pair. Reproduced read-only against live: two matching rows return <strong>PGRST116 with a null body</strong>, which that function treats as a read blip and <strong>allows through with an empty config</strong> — losing <code>formatting_rules</code> (0101&#39;s wall of pipe characters), falling back from <code>super_admin_only</code> to <code>allowlist</code>, and writing a <code>channel_key</code> that was never a row. <strong>Nothing stood between today and that except there happening to be one row per pair.</strong> 0104 makes it a unique index, dry-run verified: a second lark door is refused <code>23505 channels_one_door_per_kind</code></li>
+<li><del>16.0.5.4.2</del> ✅ <strong>The distinction lives in types now, not in comments.</strong> Branded <code>AgentKey</code>/<code>ChannelKey</code>, <code>ResolvedChannel.agentKey</code> read from the ROW, refusals split into <code>DoorRefusal</code>/<code>AgentRefusal</code>. And <strong><code>agentsBehind(door)</code> is the direction that did not exist</strong> — both live callers hardcode <code>mira</code> to find a door, which is backwards for Phase F. It returns an ARRAY over a <code>NOT NULL</code> single-valued column, so the join table changes the query and not its callers. <strong>Deliberately NOT a <code>channel_agents</code> table today</strong> — nothing routes between agents, so it would ship as rows nothing reads</li>
+<li><del>16.0.5.4.3</del> ✅ <strong>113 traces could name their agent and did not; backfilled from the conversation they belong to.</strong> Same turn, same request, one copy left blank. Verified after applying: <strong>141 of 523 attributed</strong> (the worker predicted 136, plus 5 from eval runs since), <strong>382 stay null</strong> — and they must: their conversation carries no agent either, and <em>unattributable</em> is a third thing beside this agent&#39;s and another&#39;s. The Tools panel now prints that remaining count, which it did not</li>
+<li><del>16.0.5.4.4</del> ✅ <strong>The ask route stopped writing a constant where it means “which agent answered”.</strong> Three <code>mira</code> literals replaced with <code>channel.agentKey</code>, read from the resolved door. One screen also said <em>One assistant, reached two ways</em> while listing <strong>three</strong> doors, and its lark-or-else ternary labelled the <strong>api</strong> door <em>Web sign-in, same roles and capabilities</em></li>
+<li><del>16.0.5.4.5</del> ⚠️ <strong>Two things got wrong on the way.</strong> (1) <code>tool_calls</code> 18-of-513 read as a broken writer and was nearly reported as one; measuring by HOUR rather than by day showed a deploy boundary — <strong>0 nulls after 12:57 UTC</strong>. <em>A ratio is not a diagnosis.</em> (2) <code>probe:channel-resolver</code> had been <strong>FAILING since 0101</strong> seeded <code>formatting_rules</code> on all three doors, and nobody ran it in the hours since. The data was right and the assertion stale</li>
+<li>16.0.5.4.6 ⬜ <strong>Left standing, named rather than smuggled in.</strong> <code>channels.assistant_key</code> is still <code>NOT NULL</code> and single-valued — the structural half, which needs a routing decision before a join table earns its rows. <code>access_refusals.channel</code> holds a KIND (<code>api</code>) where <code>ai_conversations.channel_key</code> holds a DOOR (<code>mira-api</code>) — two spellings of <em>which door</em> in one database. And <code>/admin</code>&#39;s <em>channels in use</em> counts <code>ai_conversations.channel</code>, giving <strong>5 values for 3 doors</strong> off the trailing-space <code>lark </code> and <code>web_ui</code> rows</li>
+</ul>
 </li>
 </ul>
 <hr>
@@ -8787,11 +8839,11 @@ highest value-per-day item in the whole programme.</p>
 <li><del>16.0.0</del> ✅ <strong>DONE 2026-08-21 — <code>docs/DATA_MODEL_V2.md</code>. Design the schema once, before sixteen items each invent their own.</strong> Rupash: <em>&quot;there seems a lot of database structure changes and it&#39;s major... don&#39;t you think you need to plan the database structure first?&quot;</em> <strong>The number that settles it: the word &quot;department&quot; appears in 13 separate items in this section.</strong> <strong>Covers §15 AND §16</strong> — §15 alone carries a new table (<code>access_refusals</code>), ten columns, two drops, a uniqueness constraint and a SQL function, and none of it was in the first pass. Thirteen items each inventing a department gives thirteen incompatible shapes, and this repo already has that scar — <code>laravel_client_id</code> was called &quot;the join key back to Laravel&quot; in two documents while being 0% populated and structurally impossible to fill, and two code paths came to depend on it. <strong>47 tables and 85 migrations today; the architecture implies ~10 new tables and ~7 altered.</strong> The document decides the four shared concepts — department, scope, the user/agent/channel triangle, and the episode — and fixes the migration order. <strong>It is NOT permission to build ahead of readers:</strong> §13 stands, a column ships with the code that refuses a request because of it. Per-table detail lands with each migration</li>
 <li>16.0.6 ⬜ <strong>CORRECTED 2026-08-21 — help Rupash CHOOSE sites, do not auto-enrol them.</strong> <em>This item previously said &quot;derive the watchlist from every domain with a live service line (~2,900)&quot; and called it the highest value-per-day item in the programme. That was wrong, and it reversed a decision he had already made.</em> <strong>What is actually true:</strong> <code>check-watchlist.mjs</code> runs nightly over <code>site_watchlist</code>, which holds <strong>2 rows and is working</strong> — it ran 2026-08-20 21:52 and checked both. The &quot;4 of 3,583&quot; I measured was <code>site_checks</code>, the <strong>output</strong> table for two different scopes (2 manual, 2 nightly), not a coverage figure. And the broad sweep was never blocked: <code>check-live-vs-records.mjs</code> has <code>LIMIT = Infinity</code> and checks every domain on demand. <strong>Rupash, 2026-08-18:</strong> <em>&quot;we don&#39;t really need site health to run every website and should only do those websites that I will give the list from backend&quot;</em> — because the old sweep produced <strong>520 findings nobody worked through, 376 of them the same kind</strong>. Depth on a named list beats breadth on everything. <strong>So the real work is small:</strong> give him a <em>ranked candidate list</em> to pick from — domains with a live service line, ordered by contract value and by whether the broad sweep has ever seen them fail — so choosing is a review rather than a blank page. <strong>He decides what goes on the watchlist; nothing auto-enrols</strong></li>
 <li><del>16.0.7</del> ✅ <strong>DONE 2026-08-21.</strong> <strong>Classify machine tickets before Phase E ingests them.</strong> <strong>12,229 of 30,240 — 40.4%</strong>, eleven automated shapes across 78 clients (corrected from 4,493/14.9%, which measured one client). Uptime-monitor alerts for a single domain are filed as ordinary client tickets under one client — <strong>14.9% of all 30,216 tickets</strong>. <code>INFRA_DOMAINS</code> excludes the monitoring vendor as <em>requester</em>; these resolved on the <strong>subject line</strong>, which carries the client&#39;s domain. Mark them <code>machine</code> rather than delete, exclude that class from ticket analytics and from 16.E.6&#39;s corpus, and the alerts become an uptime series instead of noise. <strong>Before 16.E.6, not after</strong> — re-synthesising a corpus is expensive, filtering one is not</li>
-<li><del>16.0.8</del> ✅ <strong>DIAGNOSED 2026-08-24, and it never needed the droplet.</strong> The 42MB mysqldump already on this machine answered every question the probe was written to ask, at <strong>full population instead of a 20-plan sample</strong>. <strong>The 70% is three different things wearing one number:</strong> 47.8% is plan-years that ended before the hours fields were in routine use, 21.0% is work that demonstrably happened and was never logged, 7.5% is a genuine zero, and <strong>23.7% cannot be settled from our data and is reported as such</strong>. Across ten years Verz has logged <strong>9,274h against 69,956h contracted — 13.3%</strong><ul>
-<li><del>16.0.8.1</del> ✅ <strong>All three “it is a bug” hypotheses closed, by aggregate rather than by example.</strong> Laravel holds no hours column or table the sync ignores — 34 tables, none a time log, four hour columns, all copied verbatim. The sync is faithful: zero-used is <strong>2,243 in Laravel and 2,243 in Supabase</strong>, the delta being 7 rows created after the dump. And Freshdesk time tracking is <strong>empty</strong> — <code>/api/v2/time_entries</code> returns 200 with 0 entries account-wide and on three individually probed tickets, with <code>/agents</code> returning data as a working auth control</li>
-<li><del>16.0.8.2</del> ✅ <strong>The largest block is the system&#39;s own genesis.</strong> Laravel&#39;s <code>maintenances</code> begins <strong>2021-03</strong>, and <strong>777 rows were created on 2021-03-24</strong> carrying plan years back to 2017 — the allowance came across and the usage did not. <strong>0 of 575 plan-years ending 2017–2021 has a logged hour.</strong> Nothing is backfilled: of 1,428 ended zero-used plans in the May 2024 snapshot, <strong>3 later gained hours</strong>. But it is <strong>not only history</strong> — of 416 plans running at that snapshot, <strong>49.3% completed their whole term logging nothing</strong>, and <strong>47.8% of completed zero-hour terms had human Freshdesk tickets inside them</strong></li>
-<li><del>16.0.8.3</del> ✅ <strong>One plan type is 70% of the gap.</strong> <code>Website Maintenance (Free)</code> (<code>laravel_type_id 7</code>) holds <strong>1,562 of the 2,243</strong>. And <strong>paid credits are tracked far better than free ones</strong> — 39.2% zero-used against 63.2%, in the tracking era. That is the paid-vs-free distinction the schema already encodes showing up in behaviour</li>
-<li><del>16.0.8.4</del> ✅ <strong>What could NOT be determined, named rather than filled in.</strong> <strong>346 plans (15.4% of the gap)</strong> have no human ticket ever linked, and ticket linkage is domain-matched — so <em>no ticket</em> may mean <em>no link</em>. <strong>NOT EXERCISED</strong>, not evidence of no work. The 471 figure is an <strong>upper bound</strong>: a ticket is not proof of chargeable plan work. 133 live plans are mid-term and undecidable. And <code>activity_log</code> would settle the pre-2024 question and <strong>was deliberately not read</strong> — it holds plaintext client credentials</li>
+<li>16.0.8 ⬜ <strong>DIAGNOSED 2026-08-24 — the diagnosis is complete; .5 and .6 are the two defects it found, and it never needed the droplet.</strong> The 42MB mysqldump already on this machine answered every question the probe was written to ask, at <strong>full population instead of a 20-plan sample</strong>. <strong>The 70% is three different things wearing one number:</strong> 47.8% is plan-years that ended before the hours fields were in routine use, 21.0% is work that demonstrably happened and was never logged, 7.5% is a genuine zero, and <strong>23.7% cannot be settled from our data and is reported as such</strong>. Across ten years Verz has logged <strong>9,274h against 69,956h contracted — 13.3%</strong><ul>
+<li><del>16.0.8.10</del> ✅ <strong>All three “it is a bug” hypotheses closed, by aggregate rather than by example.</strong> Laravel holds no hours column or table the sync ignores — 34 tables, none a time log, four hour columns, all copied verbatim. The sync is faithful: zero-used is <strong>2,243 in Laravel and 2,243 in Supabase</strong>, the delta being 7 rows created after the dump. And Freshdesk time tracking is <strong>empty</strong> — <code>/api/v2/time_entries</code> returns 200 with 0 entries account-wide and on three individually probed tickets, with <code>/agents</code> returning data as a working auth control</li>
+<li><del>16.0.8.11</del> ✅ <strong>The largest block is the system&#39;s own genesis.</strong> Laravel&#39;s <code>maintenances</code> begins <strong>2021-03</strong>, and <strong>777 rows were created on 2021-03-24</strong> carrying plan years back to 2017 — the allowance came across and the usage did not. <strong>0 of 575 plan-years ending 2017–2021 has a logged hour.</strong> Nothing is backfilled: of 1,428 ended zero-used plans in the May 2024 snapshot, <strong>3 later gained hours</strong>. But it is <strong>not only history</strong> — of 416 plans running at that snapshot, <strong>49.3% completed their whole term logging nothing</strong>, and <strong>47.8% of completed zero-hour terms had human Freshdesk tickets inside them</strong></li>
+<li><del>16.0.8.12</del> ✅ <strong>One plan type is 70% of the gap.</strong> <code>Website Maintenance (Free)</code> (<code>laravel_type_id 7</code>) holds <strong>1,562 of the 2,243</strong>. And <strong>paid credits are tracked far better than free ones</strong> — 39.2% zero-used against 63.2%, in the tracking era. That is the paid-vs-free distinction the schema already encodes showing up in behaviour</li>
+<li><del>16.0.8.9</del> ✅ <strong>What could NOT be determined, named rather than filled in.</strong> <strong>346 plans (15.4% of the gap)</strong> have no human ticket ever linked, and ticket linkage is domain-matched — so <em>no ticket</em> may mean <em>no link</em>. <strong>NOT EXERCISED</strong>, not evidence of no work. The 471 figure is an <strong>upper bound</strong>: a ticket is not proof of chargeable plan work. 133 live plans are mid-term and undecidable. And <code>activity_log</code> would settle the pre-2024 question and <strong>was deliberately not read</strong> — it holds plaintext client credentials</li>
 <li>16.0.8.5 ⬜ <strong><code>hoursCaveat()</code> IS WRONG ON HALF THE PLANS IT QUALIFIES.</strong> <code>lib/brain/hours-tracking.ts</code> tells the reader the figure <em>“is the full contracted allowance rather than a measured balance”</em>. On <strong>1,154 of the 2,243</strong> zero-used plans <code>bal_man_hours</code> is <strong>0</strong>, so the number being qualified is zero and the caveat says zero is a full allowance. <code>HoursInput</code> does not carry <code>bal_man_hours</code>, so the function cannot currently tell the two apart. <strong>A caveat that is wrong is worse than no caveat</strong>, because it is read as the careful version</li>
 <li>16.0.8.6 ⬜ <strong>0026&#39;s comment blames DRIFT for what is actually EMPTINESS, and that is what sent this item hunting a sync fault.</strong> Of the 1,156 non-reconciling contracted rows, <strong>1,153 (99.7%) are <code>used=0 AND bal=0</code></strong>; real drift is <strong>3 rows, 0.09%</strong>. So <code>used + bal = contracted</code> is an <strong>emptiness detector, not an integrity check</strong>, and <em>“2,063 of 3,220 reconcile”</em> should be read as <em>“1,153 records hold no hours data at all”</em>. Fix the header in <code>supabase/migrations/0026_maintenance_contracted_hours.sql</code> and its copy in <code>CLAUDE.md</code></li>
 <li><del>16.0.8.7</del> ✅ <strong>Two stale facts in the documents of record, both verified independently before being recorded.</strong> <code>status_raw</code> is <strong>1 = active, 2 = ended</strong> — my own paginated count: 605 of 609 status-1 rows have a FUTURE end date, 3,840 of 3,848 status-2 rows a past one. <code>0001_core_entities.sql</code> says <em>“2 … Ongoing-looking”</em>, the opposite. And <code>maintenance_types</code> is <strong>23 rows</strong>, not the 25 in <code>0006</code> and <code>CLAUDE.md</code>; Supabase matches Laravel exactly, so this is stale documentation and not sync loss. <strong>Checked rather than accepted</strong> — a reported finding that contradicts a document of record is exactly the one to re-measure</li>
@@ -8899,10 +8951,16 @@ now has to land before Phase F, not merely before production.</strong></p>
 <li>16.B.15.1 ⬜ <strong>The receiving agent re-validates all four, and does not trust the caller for any of them:</strong> is this calling agent permitted, is the ORIGINAL USER permitted, is this record in scope, which fields may be returned. Named <em>permission propagation</em> by the review, and it is the same lesson as the service token: <strong>a trusted caller naming a person is asking on behalf of that person</strong></li>
 </ul>
 </li>
-<li><p>16.B.16 ⬜ <strong>The permission budget: five checks must cost what one costs.</strong> Measured 2026-08-23 rather than assumed — <code>employee_capabilities</code> runs at a <strong>49ms median</strong> (12 calls, 35-55ms) against a <strong>32.2s median answer</strong>, so the whole of access control is <strong>0.15% of the wait</strong>. The review says permission checks should be fast; they already are, by three orders of magnitude</p>
+<li><p>16.B.16 ⬜ <strong>MEASURED 2026-08-24 — the measurement is complete; .4 to .6 are what it recommends, AND IT OVERTURNS THE NUMBER THIS ITEM WAS WRITTEN ON. Permission is 4.23% of an answer, not 0.15%.</strong> The 49ms reading was correct and the inference from it was not: it timed <strong>one</strong> query from <strong>a laptop</strong>, and production runs <strong>four</strong> of them from another continent. The real path is <code>channels</code> → <code>employees</code> → <code>employee_capabilities()</code> → <code>assistant_tools</code> — four round trips, and on Lark <strong>six</strong>, because the webhook resolves the channel and then <code>/api/brain/ask</code> resolves it again. At <strong>301ms per production round trip that is 1,204ms against a 28.4s median answer (n=602 real answers)</strong>, and <strong>5.74% of a human&#39;s 21.0s Lark question</strong></p>
 <ul>
-<li>16.B.16.1 ⬜ <strong>The risk is what Phase B ADDS.</strong> Levels 1-4 turn one check into five, and the naive shape is five round trips. <strong>Re-measure after each level lands</strong> and keep the total under a stated ceiling — 250ms is generous at 0.8% of today&#39;s answer, and a ceiling nobody wrote down is a ceiling nobody notices crossing</li>
-<li>16.B.16.2 ⬜ <strong>Resolve once per request, not once per check.</strong> This is 16.F.10&#39;s security context seen from the cost side: one object built at the gateway is also one query instead of five</li>
+<li><del>16.B.16.1</del> ⚠️ <strong>AMENDED — the 250ms ceiling is ALREADY BREACHED 4.8x, before Phase B adds a level.</strong> The risk was written as what Phase B would ADD; measurement says it has already landed. <strong>Phase B&#39;s four extra levels are the smaller half of the problem</strong>, and 250ms is unreachable by ANY design that touches the database at all in this topology — so it would fail for reasons no permission change could fix</li>
+<li><del>16.B.16.3</del> ✅ <strong>“Five checks must cost what one costs” is PROVEN, and the proof is that the WORK is free while the TRIPS are the price.</strong> Measured against an empty round trip on the same warm connection: <code>employee_capabilities()</code> for one person <strong>+7ms</strong>, a four-table PostgREST composite <strong>+8ms</strong>, and <code>all_employee_capabilities()</code> — the same resolver run for <strong>all 126 employees inside one trip</strong> — <strong>+24ms</strong>. Naive five levels is 8 serial trips, <strong>2,408ms, 8.47%</strong>. Done well it is one trip, <strong>301ms, 1.06%</strong></li>
+<li>16.B.16.4 ⬜ <strong>THE MECHANISM: one SQL function, <code>resolve_access_context(p_lark_open_id, p_email, p_assistant_key, p_channel_key)</code> returning jsonb.</strong> Taking the open_id rather than an employee id is what makes it ONE trip instead of two. L1 rides on the identity row once 16.B.9 lands · L2 keys off <code>employees.role_key</code> and belongs INSIDE <code>employee_capabilities()</code> per 16.B.14.1 · L5 is already there and already one trip · <strong>L3 and L4 take no user input at all</strong> — they are per-agent config, not per-question data, so they cache per process on a TTL exactly as <code>lib/settings.ts</code> already does at 30s, and cost <strong>zero trips on a warm process</strong></li>
+<li>16.B.16.5 ⬜ <strong>THE BUDGET: one round trip, 500ms p50, 900ms hard fail — plus 2% of the median answer as the ceiling that survives a topology change.</strong> Stated in <strong>trips first</strong>, because the millisecond figure moved <strong>10x</strong> on where the function runs, which the permission layer does not control. Not 250ms: one production trip is 301ms with a p90 near 800ms on a cold pool. <strong>Tighten to 100ms if 16.B.16.6 is fixed</strong></li>
+<li>16.B.16.6 ⬜ <strong>FOUND WHILE MEASURING, AND IT IS NOT THE PERMISSION LAYER: the functions run in <code>iad1</code> (US East) while the database is in Singapore.</strong> <code>X-Vercel-Id: sin1::iad1::&lt;hash&gt;</code> on every sample — <strong>I re-checked this myself, 5 of 5 on v2 and v1 both</strong> — where the format is <code>&lt;edge&gt;::&lt;function&gt;</code>: the EDGE is Singapore, the FUNCTION is not. <strong>CLAUDE.md&#39;s LATENCY section records <code>sin1</code> under <em>closed off by measurement, do not re-propose</em>, which is how it survived.</strong> Production&#39;s own <code>/api/health</code> timer: <strong>310ms</strong> for a head-count on a 7-row table, against <strong>~30ms</strong> for the identical query from a Singapore laptop. <code>apps/web/vercel.json</code> sets no <code>regions</code> key, and a Vercel region is a dashboard setting a file-copy fork would not carry. <strong>~260ms off EVERY round trip, and the pre-model path makes about ten of them</strong><ul>
+<li>16.B.16.6.1 ⬜ <strong>RUPASH&#39;S CALL, not mine, and deliberately left unchanged.</strong> Moving the function region is outward-facing, affects every request on both v1 and v2, and — for a Singapore company holding Singapore client data — <strong>is a data-residency decision before it is a latency one</strong>. Client records, contacts and contract values are currently processed in US East. The fix is a <code>regions</code> key in <code>vercel.json</code> (versioned and revertible) or the project setting; the cost of getting it wrong is low, but it is not a change to make on a performance argument alone</li>
+</ul>
+</li>
 </ul>
 </li>
 <li><p>16.B.17 ⬜ <strong>DECIDED AGAINST: a separate Postgres SCHEMA per department.</strong> The review offers it as one of three ways to separate shared from private data. Recorded as a decision rather than left open, because <em>not written down</em> is how it gets re-proposed every quarter</p>
