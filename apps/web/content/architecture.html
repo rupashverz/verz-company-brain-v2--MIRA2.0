@@ -278,8 +278,8 @@
     </div>
 
     <figure style="margin:0;display:flex;flex-direction:column;gap:.75rem">
-      <svg viewBox="0 0 1000 1000" role="img" style="max-width:100%;height:auto;display:block"
-     aria-label="The Company Brain as a layer stack, top to bottom: people and their permissions, channels which are doors rather than agents, the owned gateway running five permission checks, the router, THREE lanes - fast with no model at all, answer, and task - many specialised agents per department, the model gateway and models, the tool protocol, field-level redaction, retrieval, the shared and department-private database, the ingestion layers of sync queue verification and parsing, and the read-only sources. Observability spans every layer.">
+      <svg viewBox="0 0 1000 1066" role="img" style="max-width:100%;height:auto;display:block"
+     aria-label="The Company Brain as a layer stack, top to bottom: people and their permissions, channels which are doors rather than agents, the owned gateway - identity, then a policy engine, then one permission context object - running five permission checks, the router, THREE lanes - fast with no model at all, answer, and task - many specialised agents per department, the model gateway and models, the tool protocol, field-level redaction, retrieval, the three memory layers, the shared and department-private database, the ingestion layers of sync queue verification and parsing, and the read-only sources. Observability spans every layer.">
   <defs><marker id="sa" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="var(--muted)"/></marker></defs>
   <text x="120" y="52" font-size="9.5" fill="var(--muted)" text-anchor="end" font-family="JetBrains Mono, monospace">PEOPLE</text>
   <rect x="132" y="30" width="724" height="48" rx="5" fill="var(--surface)" stroke="var(--line)" stroke-width="1"/>
@@ -305,13 +305,14 @@
   <text x="120" y="198" font-size="9.5" fill="var(--muted)" text-anchor="end" font-family="JetBrains Mono, monospace">GATEWAY</text>
   <text x="120" y="213" font-size="9.5" fill="var(--muted)" text-anchor="end" font-family="JetBrains Mono, monospace">owned</text>
   <rect x="132" y="180" width="724" height="54" rx="5" fill="var(--teal-soft)" stroke="var(--owned)" stroke-width="2"/>
-  <text x="494" y="200" font-size="11.5" fill="var(--owned)" text-anchor="middle" font-weight="600">&#9312; department &nbsp;&#9313; agent &nbsp;&#9314; data &nbsp;&#9315; agent&rarr;agent &nbsp;&#9316; fields</text>
-  <text x="494" y="222" font-size="10" fill="var(--muted)" text-anchor="middle">owned code &middot; LLM Guard (16.B.1) &middot; answer cache (16.A.5) &middot; rate limit &middot; all before the model</text>
+  <text x="494" y="198" font-size="11.5" fill="var(--owned)" text-anchor="middle" font-weight="600">IDENTITY &rarr; POLICY ENGINE <tspan font-weight="400">16.B.8</tspan> &rarr; PERMISSION CONTEXT <tspan font-weight="400">16.F.10</tspan></text>
+  <text x="494" y="214" font-size="10.5" fill="var(--owned)" text-anchor="middle">&#9312; department &nbsp;&#9313; agent &nbsp;&#9314; data &nbsp;&#9315; agent&rarr;agent &nbsp;&#9316; fields</text>
+  <text x="494" y="229" font-size="9.5" fill="var(--muted)" text-anchor="middle">one context object, built HERE and never by the model &middot; 49ms &middot; every lane passes it</text>
   <line x1="494" y1="234" x2="494" y2="248" stroke="var(--muted)" stroke-width="1.2" marker-end="url(#sa)"/>
   <text x="120" y="268" font-size="9.5" fill="var(--muted)" text-anchor="end" font-family="JetBrains Mono, monospace">ROUTER</text>
   <rect x="266" y="252" width="456" height="40" rx="5" fill="var(--surface)" stroke="var(--line)" stroke-width="1"/>
   <text x="494" y="268" font-size="11" fill="currentColor" text-anchor="middle" font-weight="600">channel binding &rarr; rules &rarr; cheap classifier</text>
-  <text x="494" y="283" font-size="10" fill="var(--muted)" text-anchor="middle">never a full model call &middot; 16.F.4</text>
+  <text x="494" y="283" font-size="10" fill="var(--muted)" text-anchor="middle">RULES FIRST &mdash; never spend a model call to learn you did not need one &middot; 16.F.4 &middot; 16.A.6</text>
   <line x1="400" y1="292" x2="255" y2="310" stroke="var(--muted)" stroke-width="1.2" marker-end="url(#sa)"/>
   <line x1="494" y1="292" x2="494" y2="310" stroke="var(--muted)" stroke-width="1.2" marker-end="url(#sa)"/>
   <line x1="590" y1="292" x2="734" y2="310" stroke="var(--muted)" stroke-width="1.2" marker-end="url(#sa)"/>
@@ -319,8 +320,8 @@
   <text x="120" y="347" font-size="9.5" fill="var(--muted)" text-anchor="end" font-family="JetBrains Mono, monospace">ORCHESTRATOR</text>
   <rect x="132" y="314" width="232" height="56" rx="5" fill="var(--surface)" stroke="currentColor" stroke-width="1.6" stroke-dasharray="4 3"/>
   <text x="248" y="333" font-size="11" fill="currentColor" text-anchor="middle" font-weight="600">FAST LANE &nbsp;NO MODEL</text>
-  <text x="248" y="349" font-size="10.5" fill="currentColor" text-anchor="middle">cache hit &middot; rule-answered shape</text>
-  <text x="248" y="363" font-size="10" fill="var(--muted)" text-anchor="middle">&lt;1.5s &middot; 16.A.5 &middot; 16.A.6</text>
+  <text x="248" y="349" font-size="10.5" fill="currentColor" text-anchor="middle">ONE TOOL, straight to Postgres</text>
+  <text x="248" y="363" font-size="10" fill="var(--muted)" text-anchor="middle">or a cache hit &middot; &lt;1.5s &middot; 16.A.5 &middot; 16.A.6</text>
   <rect x="378" y="314" width="232" height="56" rx="5" fill="var(--surface)" stroke="var(--owned)" stroke-width="2"/>
   <text x="494" y="333" font-size="11" fill="var(--owned)" text-anchor="middle" font-weight="600">ANSWER LANE &nbsp;~95%</text>
   <text x="494" y="349" font-size="10.5" fill="currentColor" text-anchor="middle">AI SDK &mdash; a LIBRARY, in-process</text>
@@ -388,48 +389,54 @@
   <text x="494" y="724" font-size="11" fill="currentColor" text-anchor="middle" font-weight="600">Postgres full-text + GIN &mdash; search_knowledge(), one ranking for every caller</text>
   <text x="494" y="741" font-size="10" fill="var(--muted)" text-anchor="middle">&rarr; pgvector + HNSW when the corpus passes ~5 MB (127 kB today) &rarr; Qdrant if that stops performing</text>
   <line x1="494" y1="750" x2="494" y2="764" stroke="var(--muted)" stroke-width="1.2" marker-end="url(#sa)"/>
-  <text x="120" y="788" font-size="9.5" fill="var(--muted)" text-anchor="end" font-family="JetBrains Mono, monospace">DATABASE</text>
-  <rect x="132" y="768" width="724" height="62" rx="5" fill="var(--teal-soft)" stroke="var(--owned)" stroke-width="2.5"/>
-  <text x="494" y="788" font-size="12" fill="var(--owned)" text-anchor="middle" font-weight="700">COMPANY BRAIN &mdash; Supabase Postgres. The accepted lock-in.</text>
-  <text x="494" y="806" font-size="10" fill="currentColor" text-anchor="middle">SHARED: clients &middot; websites &middot; contacts &middot; service_lines &middot; tickets &middot; access &middot; audit &middot; policy &middot; episodes</text>
-  <text x="494" y="822" font-size="10" fill="var(--muted)" text-anchor="middle">PRIVATE: each department&rsquo;s own wiki, base and documents &mdash; scoped at ingest, 16.B.9</text>
-  <line x1="494" y1="858" x2="494" y2="832" stroke="var(--muted)" stroke-width="1.2" marker-end="url(#sa)"/>
-  <text x="120" y="884" font-size="9.5" fill="var(--muted)" text-anchor="end" font-family="JetBrains Mono, monospace">INGESTION</text>
-  <rect x="132" y="862" width="174" height="56" rx="5" fill="var(--surface)" stroke="var(--line)" stroke-width="1"/>
-  <text x="219" y="880" font-size="10.5" fill="currentColor" text-anchor="middle" font-weight="600">SYNC</text>
-  <text x="219" y="895" font-size="9.5" fill="currentColor" text-anchor="middle">scripts on GH Actions</text>
-  <text x="219" y="909" font-size="9" fill="var(--muted)" text-anchor="middle">19 integrity checks</text>
-  <rect x="314" y="862" width="174" height="56" rx="5" fill="var(--surface)" stroke="var(--line)" stroke-width="1"/>
-  <text x="401" y="880" font-size="10.5" fill="currentColor" text-anchor="middle" font-weight="600">QUEUE</text>
-  <text x="401" y="895" font-size="9.5" fill="currentColor" text-anchor="middle">Postgres + worker</text>
-  <text x="401" y="909" font-size="9" fill="var(--muted)" text-anchor="middle">16.D.5 &middot; needs the VPS</text>
-  <rect x="496" y="862" width="174" height="56" rx="5" fill="var(--surface)" stroke="var(--line)" stroke-width="1" stroke-dasharray="4 3"/>
-  <text x="583" y="880" font-size="10.5" fill="currentColor" text-anchor="middle" font-weight="600">VERIFICATION</text>
-  <text x="583" y="895" font-size="9.5" fill="currentColor" text-anchor="middle">TLS, DNS, MX, forms</text>
-  <text x="583" y="909" font-size="9" fill="var(--muted)" text-anchor="middle">curated list &middot; 2 sites</text>
-  <rect x="678" y="862" width="174" height="56" rx="5" fill="var(--surface)" stroke="var(--line)" stroke-width="1" stroke-dasharray="4 3"/>
-  <text x="765" y="880" font-size="10.5" fill="currentColor" text-anchor="middle" font-weight="600">PARSING</text>
-  <text x="765" y="895" font-size="9.5" fill="currentColor" text-anchor="middle">Docling</text>
-  <text x="765" y="909" font-size="9" fill="var(--muted)" text-anchor="middle">Phase G &middot; on real documents</text>
-  <line x1="494" y1="946" x2="494" y2="920" stroke="var(--muted)" stroke-width="1.2" marker-end="url(#sa)"/>
-  <text x="120" y="972" font-size="9.5" fill="var(--muted)" text-anchor="end" font-family="JetBrains Mono, monospace">SOURCES</text>
-  <text x="494" y="940" font-size="9.5" fill="var(--muted)" text-anchor="middle">read-only, ONE direction &mdash; nothing is ever written back</text>
-  <rect x="132" y="950" width="140" height="40" rx="5" fill="var(--surface)" stroke="var(--line)" stroke-width="1"/>
-  <text x="202" y="967" font-size="10.5" fill="currentColor" text-anchor="middle" font-weight="600">Laravel</text>
-  <text x="202" y="981" font-size="9.5" fill="var(--muted)" text-anchor="middle">MySQL</text>
-  <rect x="278" y="950" width="140" height="40" rx="5" fill="var(--surface)" stroke="var(--line)" stroke-width="1"/>
-  <text x="348" y="967" font-size="10.5" fill="currentColor" text-anchor="middle" font-weight="600">Lark Base</text>
-  <text x="348" y="981" font-size="9.5" fill="var(--muted)" text-anchor="middle">renewals</text>
-  <rect x="424" y="950" width="140" height="40" rx="5" fill="var(--surface)" stroke="var(--line)" stroke-width="1"/>
-  <text x="494" y="967" font-size="10.5" fill="currentColor" text-anchor="middle" font-weight="600">Freshdesk</text>
-  <text x="494" y="981" font-size="9.5" fill="var(--muted)" text-anchor="middle">tickets</text>
-  <rect x="570" y="950" width="140" height="40" rx="5" fill="var(--surface)" stroke="var(--line)" stroke-width="1"/>
-  <text x="640" y="967" font-size="10.5" fill="currentColor" text-anchor="middle" font-weight="600">Lark Wiki</text>
-  <text x="640" y="981" font-size="9.5" fill="var(--muted)" text-anchor="middle">SOPs</text>
-  <rect x="716" y="950" width="140" height="40" rx="5" fill="var(--surface)" stroke="var(--line)" stroke-width="1" stroke-dasharray="4 3"/>
-  <text x="786" y="967" font-size="10.5" fill="currentColor" text-anchor="middle" font-weight="600">Xero</text>
-  <text x="786" y="981" font-size="9.5" fill="var(--muted)" text-anchor="middle">later</text>
-  <rect x="868" y="30" width="126" height="960" rx="5" fill="var(--surface)" stroke="var(--orange)" stroke-width="1" stroke-dasharray="5 4"/>
+  <text x="120" y="790" font-size="9.5" fill="var(--muted)" text-anchor="end" font-family="JetBrains Mono, monospace">MEMORY</text>
+  <text x="120" y="805" font-size="9.5" fill="var(--muted)" text-anchor="end" font-family="JetBrains Mono, monospace">none of it built</text>
+  <rect x="132" y="772" width="724" height="52" rx="5" fill="var(--surface)" stroke="currentColor" stroke-width="1.4" stroke-dasharray="4 3"/>
+  <text x="494" y="791" font-size="11" fill="currentColor" text-anchor="middle" font-weight="600">SESSION &nbsp;16.E.17 &nbsp;&middot;&nbsp; PERSISTENT &nbsp;16.E.18 &nbsp;&middot;&nbsp; LEARNING &nbsp;Phase E</text>
+  <text x="494" y="812" font-size="10" fill="var(--muted)" text-anchor="middle">not one of the three exists &mdash; 605 conversations, none read back. Scoped by the same permissions as everything else</text>
+  <line x1="494" y1="826" x2="494" y2="830" stroke="var(--muted)" stroke-width="1.2" marker-end="url(#sa)"/>
+  <text x="120" y="854" font-size="9.5" fill="var(--muted)" text-anchor="end" font-family="JetBrains Mono, monospace">DATABASE</text>
+  <rect x="132" y="834" width="724" height="62" rx="5" fill="var(--teal-soft)" stroke="var(--owned)" stroke-width="2.5"/>
+  <text x="494" y="854" font-size="12" fill="var(--owned)" text-anchor="middle" font-weight="700">COMPANY BRAIN &mdash; Supabase Postgres. The accepted lock-in.</text>
+  <text x="494" y="872" font-size="10" fill="currentColor" text-anchor="middle">SHARED: clients &middot; websites &middot; contacts &middot; service_lines &middot; tickets &middot; access &middot; audit &middot; policy &middot; episodes</text>
+  <text x="494" y="888" font-size="10" fill="var(--muted)" text-anchor="middle">PRIVATE: each department&rsquo;s own wiki, base and documents &mdash; scoped at ingest, 16.B.9</text>
+  <line x1="494" y1="924" x2="494" y2="898" stroke="var(--muted)" stroke-width="1.2" marker-end="url(#sa)"/>
+  <text x="120" y="950" font-size="9.5" fill="var(--muted)" text-anchor="end" font-family="JetBrains Mono, monospace">INGESTION</text>
+  <rect x="132" y="928" width="174" height="56" rx="5" fill="var(--surface)" stroke="var(--line)" stroke-width="1"/>
+  <text x="219" y="946" font-size="10.5" fill="currentColor" text-anchor="middle" font-weight="600">SYNC</text>
+  <text x="219" y="961" font-size="9.5" fill="currentColor" text-anchor="middle">scripts on GH Actions</text>
+  <text x="219" y="975" font-size="9" fill="var(--muted)" text-anchor="middle">19 integrity checks</text>
+  <rect x="314" y="928" width="174" height="56" rx="5" fill="var(--surface)" stroke="var(--line)" stroke-width="1"/>
+  <text x="401" y="946" font-size="10.5" fill="currentColor" text-anchor="middle" font-weight="600">QUEUE</text>
+  <text x="401" y="961" font-size="9.5" fill="currentColor" text-anchor="middle">Postgres + worker</text>
+  <text x="401" y="975" font-size="9" fill="var(--muted)" text-anchor="middle">16.D.5 &middot; needs the VPS</text>
+  <rect x="496" y="928" width="174" height="56" rx="5" fill="var(--surface)" stroke="var(--line)" stroke-width="1" stroke-dasharray="4 3"/>
+  <text x="583" y="946" font-size="10.5" fill="currentColor" text-anchor="middle" font-weight="600">VERIFICATION</text>
+  <text x="583" y="961" font-size="9.5" fill="currentColor" text-anchor="middle">TLS, DNS, MX, forms</text>
+  <text x="583" y="975" font-size="9" fill="var(--muted)" text-anchor="middle">curated list &middot; 2 sites</text>
+  <rect x="678" y="928" width="174" height="56" rx="5" fill="var(--surface)" stroke="var(--line)" stroke-width="1" stroke-dasharray="4 3"/>
+  <text x="765" y="946" font-size="10.5" fill="currentColor" text-anchor="middle" font-weight="600">PARSING</text>
+  <text x="765" y="961" font-size="9.5" fill="currentColor" text-anchor="middle">Docling</text>
+  <text x="765" y="975" font-size="9" fill="var(--muted)" text-anchor="middle">Phase G &middot; on real documents</text>
+  <line x1="494" y1="1012" x2="494" y2="986" stroke="var(--muted)" stroke-width="1.2" marker-end="url(#sa)"/>
+  <text x="120" y="1038" font-size="9.5" fill="var(--muted)" text-anchor="end" font-family="JetBrains Mono, monospace">SOURCES</text>
+  <text x="494" y="1006" font-size="9.5" fill="var(--muted)" text-anchor="middle">read-only, ONE direction &mdash; nothing is ever written back</text>
+  <rect x="132" y="1016" width="140" height="40" rx="5" fill="var(--surface)" stroke="var(--line)" stroke-width="1"/>
+  <text x="202" y="1033" font-size="10.5" fill="currentColor" text-anchor="middle" font-weight="600">Laravel</text>
+  <text x="202" y="1047" font-size="9.5" fill="var(--muted)" text-anchor="middle">MySQL</text>
+  <rect x="278" y="1016" width="140" height="40" rx="5" fill="var(--surface)" stroke="var(--line)" stroke-width="1"/>
+  <text x="348" y="1033" font-size="10.5" fill="currentColor" text-anchor="middle" font-weight="600">Lark Base</text>
+  <text x="348" y="1047" font-size="9.5" fill="var(--muted)" text-anchor="middle">renewals</text>
+  <rect x="424" y="1016" width="140" height="40" rx="5" fill="var(--surface)" stroke="var(--line)" stroke-width="1"/>
+  <text x="494" y="1033" font-size="10.5" fill="currentColor" text-anchor="middle" font-weight="600">Freshdesk</text>
+  <text x="494" y="1047" font-size="9.5" fill="var(--muted)" text-anchor="middle">tickets</text>
+  <rect x="570" y="1016" width="140" height="40" rx="5" fill="var(--surface)" stroke="var(--line)" stroke-width="1"/>
+  <text x="640" y="1033" font-size="10.5" fill="currentColor" text-anchor="middle" font-weight="600">Lark Wiki</text>
+  <text x="640" y="1047" font-size="9.5" fill="var(--muted)" text-anchor="middle">SOPs</text>
+  <rect x="716" y="1016" width="140" height="40" rx="5" fill="var(--surface)" stroke="var(--line)" stroke-width="1" stroke-dasharray="4 3"/>
+  <text x="786" y="1033" font-size="10.5" fill="currentColor" text-anchor="middle" font-weight="600">Xero</text>
+  <text x="786" y="1047" font-size="9.5" fill="var(--muted)" text-anchor="middle">later</text>
+  <rect x="868" y="30" width="126" height="1026" rx="5" fill="var(--surface)" stroke="var(--orange)" stroke-width="1" stroke-dasharray="5 4"/>
   <text x="931" y="300" font-size="11" fill="var(--orange)" text-anchor="middle" font-weight="600">OBSERVABILITY</text>
   <text x="931" y="330" font-size="10" fill="currentColor" text-anchor="middle" font-family="JetBrains Mono, monospace">tool_calls</text>
   <text x="931" y="346" font-size="9" fill="var(--muted)" text-anchor="middle">system of record</text>
@@ -1013,10 +1020,14 @@ conversations             472
     </div>
 
     <div class="signal">
-12  already tracked   the roadmap owned it before the review
- 3  already TRUE      built and enforced today, and this page did not say so
-10  NEW WORK          genuinely absent from every plan
+10  already tracked   the roadmap owned it before the review
+ 2  already TRUE      built and enforced today, and this page did not say so
+13  NEW WORK          genuinely absent from every plan
  1  DECLINED          the mechanism only; the intent is adopted in full
+
+RECOUNTED 23 Aug evening. Rupash checked four rows and two moved: the fast lane
+was reported tracked and 16.A.6 was one line about a static string, and "checks
+should be fast" answered latency when the point was ordering.
 </div>
 
     <p class="col"><b>What changed on this page as a result:</b> &sect;04 went from <b>two lanes to three</b> &middot; &sect;02 gained the callout saying <b>the model enforces nothing</b>, and the one saying there is <b>no object that carries a person&rsquo;s rights through a fan-out</b> &middot; &sect;02&rsquo;s check &#9314; now says <b>retrieval takes no scope</b> &middot; &sect;08 gained <b>three memory layers by lifetime</b> &middot; &sect;10 records the declined mechanism. Every figure on the page was re-measured the same day over all <b>605</b> conversations.</p>
@@ -1026,13 +1037,13 @@ conversations             472
         <thead><tr><th>#</th><th>What the review asked for</th><th>State</th><th>Where it lives, and what measuring found</th></tr></thead>
         <tbody>
           <tr><td class="num">1</td><td>Learning pipeline</td><td><span class="rv rv-t">tracked</span></td><td>Phase E &mdash; 18 items, 9 gated. Designed in more depth than the review asks for</td></tr>
-          <tr><td class="num">2</td><td>Memory in distinct types</td><td><span class="rv rv-p">part new</span></td><td><b>All three added.</b> Session &rarr; 16.E.17 &middot; persistent &rarr; 16.E.18 &middot; learning was already Phase E. <b>16.E.17.3 maps every layer AND every store</b> so nothing is assumed covered &mdash; lifetime and kind are different cuts and both are needed</td></tr>
+          <tr><td class="num">2</td><td>Memory in distinct types</td><td><span class="rv rv-n">all three added</span></td><td><b>All three added.</b> Session &rarr; 16.E.17 &middot; persistent &rarr; 16.E.18 &middot; learning was already Phase E. <b>16.E.17.3 maps every layer AND every store</b> so nothing is assumed covered &mdash; lifetime and kind are different cuts and both are needed</td></tr>
           <tr><td class="num">3</td><td>Persistent memory specifically</td><td><span class="rv rv-n">NEW</span></td><td>16.E.18. <b>605 conversations, none read back.</b> A belief store, not a fact store</td></tr>
           <tr><td class="num">4</td><td>Permission checked <b>first</b>, and fast &mdash; no data to an agent the asker may not reach</td><td><span class="rv rv-p">part new</span></td><td><b>ORDER: met for tools, absent for rows.</b> Identity and capability resolve before the model is called, and the model is shown <em>only</em> permitted tools &mdash; but no step decides <em>which records</em> come back (16.B.10, 16.B.11, 16.B.12). <b>16.B.18</b> makes the order an invariant with a conformance test instead of a convention. <b>LATENCY: already fine</b> &mdash; <code>employee_capabilities</code> <b>49ms</b> against a <b>27.9s</b> answer, <b>0.15%</b>; 16.B.16 caps what Phase B adds</td></tr>
           <tr><td class="num">5</td><td>Avoid unnecessary agent chains</td><td><span class="rv rv-n">NEW</span></td><td>16.F.13. <b>354 of 361</b> traced conversations answer in 1&ndash;2 tool rounds &mdash; most questions are not multi-step</td></tr>
           <tr><td class="num">6</td><td>Three speed lanes</td><td><span class="rv rv-a">ADOPTED &mdash; architecture changed</span></td><td>&sect;04 above said <b>two</b> until 23 Aug. Now three. 16.A.11 makes the lane chosen and logged</td></tr>
-          <tr><td class="num">7</td><td>Do not use AI for every request</td><td><span class="rv rv-t">tracked</span></td><td>16.A.5 answer cache, 16.A.6 fast-path router. Repeat factor re-measured at <b>4.06x</b></td></tr>
-          <tr><td class="num">8</td><td>Gateway &rarr; identity &rarr; policy &rarr; permission context</td><td><span class="rv rv-p">part new</span></td><td>Gateway and identity are live; policy engine is 16.B.8. <b>The context object is new</b> &rarr; 16.F.10</td></tr>
+          <tr><td class="num">7</td><td>Do not use AI for every request &mdash; the fast lane answers <b>from the database</b></td><td><span class="rv rv-n">REWRITTEN</span></td><td>16.A.6 was reported as tracked and was <b>one line about a static introduction string</b>. Rupash: <em>&ldquo;Fast Lane query means directly from database.&rdquo;</em> Rewritten with five sub-items &mdash; one tool against Postgres, entered by a RULE not a classifier, the same permission gate, a templated answer, and a stated 15% floor below which the cache (16.A.5) is the better buy</td></tr>
+          <tr><td class="num">8</td><td>Gateway &rarr; identity &rarr; policy engine &rarr; permission context</td><td><span class="rv rv-p">now DRAWN, part new</span></td><td>All four are named layers in the &sect;01 map as of 23 Aug &mdash; they were not before. Gateway and identity are live; <b>policy engine is 16.B.8</b> and <b>permission context is 16.F.10</b>, both planned</td></tr>
           <tr><td class="num">9</td><td>The AI model must never enforce permissions</td><td><span class="rv rv-y">already true</span></td><td>Three mechanisms, none of them the model &mdash; see the callout in &sect;02. <b>Now stated on this page, because a reader could not tell</b></td></tr>
           <tr><td class="num">10</td><td>Improve the permission layer &mdash; five levels</td><td><span class="rv rv-t">tracked</span></td><td>16.B.11 (levels 1&ndash;2) &middot; 16.B.12 (3) &middot; 16.B.13 (4). Level 5 is live</td></tr>
           <tr><td class="num">11</td><td>Cross-department requests, results combined</td><td><span class="rv rv-t">tracked</span></td><td>16.F.8 &mdash; and it came from Rupash's own instruction days earlier, not from the review</td></tr>

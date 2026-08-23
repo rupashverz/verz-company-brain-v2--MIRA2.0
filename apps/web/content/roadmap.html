@@ -451,10 +451,10 @@ tr.d3 .tl-tx, tr.d4 .tl-tx { color: var(--muted, #6B6663); }
       </p>
       <div class="progress">
         <div class="progress-head">
-          <span class="progress-pct">54%</span>
-          <span class="progress-say"><b>355</b> done of <b>663</b> tracked tasks &middot; <b>307</b> to go (21 part done)</span>
+          <span class="progress-pct">53%</span>
+          <span class="progress-say"><b>355</b> done of <b>668</b> tracked tasks &middot; <b>312</b> to go (21 part done)</span>
         </div>
-        <div class="bar"><i style="width:54%"></i></div>
+        <div class="bar"><i style="width:53%"></i></div>
         <p class="progress-note">
           <b>18</b> gated (designed, waiting on a named trigger) and
           <b>5</b> retired are counted but not divided by &mdash; cancelling work
@@ -477,7 +477,7 @@ tr.d3 .tl-tx, tr.d4 .tl-tx { color: var(--muted, #6B6663); }
       <p class="doingnow"><b>In hand right now:</b> <code>16.0.5.3</code> 15.2.3 — steps 1 and 2 done 2026-08-23, step 3 open. The item's ordering is the whole point and it is being followed: renderer…</p>
 
       <details class="tasklist" open>
-        <summary>Every task, 694 of them</summary>
+        <summary>Every task, 699 of them</summary>
         <p class="tl-note">
           Generated from the same lines the bar counts, so the two cannot disagree.
           <b>Part done</b> means started and unfinished — it does <em>not</em> mean somebody is
@@ -3414,7 +3414,7 @@ tr.d3 .tl-tx, tr.d4 .tl-tx { color: var(--muted, #6B6663); }
                 </tbody>
               </table>
             </details><details class="tl-sec">
-              <summary>Phase A — speed (the risk that matters) <span class="tl-count">0/14</span></summary>
+              <summary>Phase A — speed (the risk that matters) <span class="tl-count">0/19</span></summary>
               <table class="tl">
                 <tbody>
                 <tr class="d3">
@@ -3440,7 +3440,27 @@ tr.d3 .tl-tx, tr.d4 .tl-tx { color: var(--muted, #6B6663); }
                 </tr><tr class="d3">
                   <td class="tl-id"><code>16.A.6</code></td>
                   <td class="tl-st"><span class="st-open">Not started</span></td>
-                  <td class="tl-tx">Fast-path router, extending the pattern that already answers the introduction in 1,069ms without a model call</td>
+                  <td class="tl-tx">Fast-path router — and the lane it feeds answers FROM THE DATABASE, not from a table of canned replies.* (Rewritten 2026-08-23.…</td>
+                </tr><tr class="d4">
+                  <td class="tl-id"><code>16.A.6.1</code></td>
+                  <td class="tl-st"><span class="st-open">Not started</span></td>
+                  <td class="tl-tx">The shape that qualifies: one entity, one attribute, no judgement.* "When does example.com expire?" is a domain plus a date…</td>
+                </tr><tr class="d4">
+                  <td class="tl-id"><code>16.A.6.2</code></td>
+                  <td class="tl-st"><span class="st-open">Not started</span></td>
+                  <td class="tl-tx">Recognition is a RULE, not a classifier, and that is the point. The classifier is itself a model call, so a fast lane entered…</td>
+                </tr><tr class="d4">
+                  <td class="tl-id"><code>16.A.6.3</code></td>
+                  <td class="tl-st"><span class="st-open">Not started</span></td>
+                  <td class="tl-tx">It passes the SAME gate. Skipping the model must never mean skipping the check. Capabilities are resolved first (16.B.18), the…</td>
+                </tr><tr class="d4">
+                  <td class="tl-id"><code>16.A.6.4</code></td>
+                  <td class="tl-st"><span class="st-open">Not started</span></td>
+                  <td class="tl-tx">The answer is composed by a template, and it says so. No model means no paraphrase, so the reply is assembled from the row. A…</td>
+                </tr><tr class="d4">
+                  <td class="tl-id"><code>16.A.6.5</code></td>
+                  <td class="tl-st"><span class="st-open">Not started</span></td>
+                  <td class="tl-tx">Measure the share, or this is folklore. 16.A.11.2 logs which lane served each request. Target stated before building, so it can…</td>
                 </tr><tr class="d3">
                   <td class="tl-id"><code>16.A.7</code></td>
                   <td class="tl-st"><span class="st-open">Not started</span></td>
@@ -3835,7 +3855,7 @@ tr.d3 .tl-tx, tr.d4 .tl-tx { color: var(--muted, #6B6663); }
         <table>
           <thead><tr><th>Section</th><th>Done</th><th>Open</th><th></th></tr></thead>
           <tbody>
-          <tr><td>1. Access & identity</td><td class="n">36</td><td class="n">4</td><td class="pcell"><span class="minibar"><i style="width:90%"></i></span> 90%</td></tr><tr><td>2. Admin Console</td><td class="n">61</td><td class="n">40</td><td class="pcell"><span class="minibar"><i style="width:60%"></i></span> 60%</td></tr><tr><td>2.9 Model benchmarking</td><td class="n">4</td><td class="n">1</td><td class="pcell"><span class="minibar"><i style="width:80%"></i></span> 80%</td></tr><tr><td>2.10 Admin console v2 — 🔨 *raised by Rupash 2026-08-17*</td><td class="n">20</td><td class="n">14</td><td class="pcell"><span class="minibar"><i style="width:59%"></i></span> 59%</td></tr><tr><td>2.11 Enterprise-grade sweep</td><td class="n">11</td><td class="n">10</td><td class="pcell"><span class="minibar"><i style="width:52%"></i></span> 52%</td></tr><tr><td>3. Infrastructure</td><td class="n">8</td><td class="n">16</td><td class="pcell"><span class="minibar"><i style="width:33%"></i></span> 33%</td></tr><tr><td>4. Data quality</td><td class="n">6</td><td class="n">3</td><td class="pcell"><span class="minibar"><i style="width:67%"></i></span> 67%</td></tr><tr><td>5. Knowledge — *Plan Phase 3, "ongoing"*</td><td class="n">2</td><td class="n">5</td><td class="pcell"><span class="minibar"><i style="width:29%"></i></span> 29%</td></tr><tr><td>6. MIRA's capability ladder — *Plan Phases 2, 6, 7, 8, 9, 10*</td><td class="n">26</td><td class="n">60</td><td class="pcell"><span class="minibar"><i style="width:30%"></i></span> 30%</td></tr><tr><td>7. Freshdesk AI assistant</td><td class="n">1</td><td class="n">6</td><td class="pcell"><span class="minibar"><i style="width:14%"></i></span> 14%</td></tr><tr><td>8. Commercial / Xero</td><td class="n">0</td><td class="n">6</td><td class="pcell"><span class="minibar"><i style="width:0%"></i></span> 0%</td></tr><tr><td>9. The other Brains</td><td class="n">4</td><td class="n">17</td><td class="pcell"><span class="minibar"><i style="width:19%"></i></span> 19%</td></tr><tr><td>10. Cost staging — *Plan §9*</td><td class="n">1</td><td class="n">6</td><td class="pcell"><span class="minibar"><i style="width:14%"></i></span> 14%</td></tr><tr><td>11. Adoption — *plan §10's third role*</td><td class="n">1</td><td class="n">4</td><td class="pcell"><span class="minibar"><i style="width:20%"></i></span> 20%</td></tr><tr><td>12. The role only Verz can fill — *Plan §10*</td><td class="n">0</td><td class="n">5</td><td class="pcell"><span class="minibar"><i style="width:0%"></i></span> 0%</td></tr><tr><td>13. Money redaction leaked through the byType buckets</td><td class="n">6</td><td class="n">2</td><td class="pcell"><span class="minibar"><i style="width:75%"></i></span> 75%</td></tr><tr><td>15. Platform architecture — Agent / Channel / Reasoner / Model separation</td><td class="n">28</td><td class="n">17</td><td class="pcell"><span class="minibar"><i style="width:62%"></i></span> 62%</td></tr><tr><td>16. The Company Brain platform — speed, learning, and the seams</td><td class="n">140</td><td class="n">91</td><td class="pcell"><span class="minibar"><i style="width:61%"></i></span> 61%</td></tr>
+          <tr><td>1. Access & identity</td><td class="n">36</td><td class="n">4</td><td class="pcell"><span class="minibar"><i style="width:90%"></i></span> 90%</td></tr><tr><td>2. Admin Console</td><td class="n">61</td><td class="n">40</td><td class="pcell"><span class="minibar"><i style="width:60%"></i></span> 60%</td></tr><tr><td>2.9 Model benchmarking</td><td class="n">4</td><td class="n">1</td><td class="pcell"><span class="minibar"><i style="width:80%"></i></span> 80%</td></tr><tr><td>2.10 Admin console v2 — 🔨 *raised by Rupash 2026-08-17*</td><td class="n">20</td><td class="n">14</td><td class="pcell"><span class="minibar"><i style="width:59%"></i></span> 59%</td></tr><tr><td>2.11 Enterprise-grade sweep</td><td class="n">11</td><td class="n">10</td><td class="pcell"><span class="minibar"><i style="width:52%"></i></span> 52%</td></tr><tr><td>3. Infrastructure</td><td class="n">8</td><td class="n">16</td><td class="pcell"><span class="minibar"><i style="width:33%"></i></span> 33%</td></tr><tr><td>4. Data quality</td><td class="n">6</td><td class="n">3</td><td class="pcell"><span class="minibar"><i style="width:67%"></i></span> 67%</td></tr><tr><td>5. Knowledge — *Plan Phase 3, "ongoing"*</td><td class="n">2</td><td class="n">5</td><td class="pcell"><span class="minibar"><i style="width:29%"></i></span> 29%</td></tr><tr><td>6. MIRA's capability ladder — *Plan Phases 2, 6, 7, 8, 9, 10*</td><td class="n">26</td><td class="n">60</td><td class="pcell"><span class="minibar"><i style="width:30%"></i></span> 30%</td></tr><tr><td>7. Freshdesk AI assistant</td><td class="n">1</td><td class="n">6</td><td class="pcell"><span class="minibar"><i style="width:14%"></i></span> 14%</td></tr><tr><td>8. Commercial / Xero</td><td class="n">0</td><td class="n">6</td><td class="pcell"><span class="minibar"><i style="width:0%"></i></span> 0%</td></tr><tr><td>9. The other Brains</td><td class="n">4</td><td class="n">17</td><td class="pcell"><span class="minibar"><i style="width:19%"></i></span> 19%</td></tr><tr><td>10. Cost staging — *Plan §9*</td><td class="n">1</td><td class="n">6</td><td class="pcell"><span class="minibar"><i style="width:14%"></i></span> 14%</td></tr><tr><td>11. Adoption — *plan §10's third role*</td><td class="n">1</td><td class="n">4</td><td class="pcell"><span class="minibar"><i style="width:20%"></i></span> 20%</td></tr><tr><td>12. The role only Verz can fill — *Plan §10*</td><td class="n">0</td><td class="n">5</td><td class="pcell"><span class="minibar"><i style="width:0%"></i></span> 0%</td></tr><tr><td>13. Money redaction leaked through the byType buckets</td><td class="n">6</td><td class="n">2</td><td class="pcell"><span class="minibar"><i style="width:75%"></i></span> 75%</td></tr><tr><td>15. Platform architecture — Agent / Channel / Reasoner / Model separation</td><td class="n">28</td><td class="n">17</td><td class="pcell"><span class="minibar"><i style="width:62%"></i></span> 62%</td></tr><tr><td>16. The Company Brain platform — speed, learning, and the seams</td><td class="n">140</td><td class="n">96</td><td class="pcell"><span class="minibar"><i style="width:59%"></i></span> 59%</td></tr>
           </tbody>
         </table>
       </details>
@@ -7970,9 +7990,12 @@ Phase E items gated, two deferred to Phase G, one merged.</p>
 <p><strong>It moved a third time on 2026-08-23, and upward, because of the external review.</strong> 79–96 → 92–114 (91–112, then 92–114 the same evening when Rupash pushed back on four answers and one of them — 16.B.18, permission-before-data as an invariant rather than a convention — turned out to be real work). Seven new items across four phases, and the honest thing is that a plan which absorbed an outside review without moving would be lying about one of the two. Three of the review&#39;s headline recommendations cost nothing because Phase B already owned them; the ones that moved the number are the ones that were genuinely absent — ABAC, both memory layers, and the security context.</p>
 <h3 id="the-2026-08-23-external-review-pointer-by-pointer">The 2026-08-23 external review, pointer by pointer</h3>
 <p>Rupash brought a ChatGPT review of the blueprint and asked for every pointer to
-be listed with what happened to it. <strong>Twenty-six pointers. Twelve were already
-tracked, three are already TRUE and enforced today, ten produced new work, and
-one mechanism is declined with its reason.</strong></p>
+be listed with what happened to it. <strong>Twenty-six pointers. Ten were already
+tracked, two are already TRUE and enforced today, thirteen produced new work,
+and one mechanism is declined with its reason.</strong> <em>(Recounted 2026-08-23 evening.
+Rupash checked four rows and two of them moved: the fast lane was reported
+tracked and 16.A.6 was one line about a static string, and &quot;permission checks
+should be fast&quot; answered a question about latency when the point was ordering.)</em></p>
 <p><strong>This table carries no task ids of its own, deliberately.</strong> Every row points at
 an item that already exists. A ledger that tracked its own work would be a
 second place to look — which is the failure that produced it: three of these
@@ -7996,8 +8019,8 @@ Phase B had owned them since it was written.</p>
 <tr>
 <td>2</td>
 <td>Memory, in distinct types</td>
-<td><strong>partly new</strong></td>
-<td>Learning memory is Phase E. <strong>Session and persistent had no plan at all</strong> → 16.E.17, 16.E.18</td>
+<td><strong>all three added</strong></td>
+<td>Session → 16.E.17 · persistent → 16.E.18 · learning was already Phase E. <strong>16.E.17.3 maps every layer AND every store</strong> so nothing is assumed covered — lifetime and kind are different cuts and both are needed</td>
 </tr>
 <tr>
 <td>3</td>
@@ -8007,9 +8030,9 @@ Phase B had owned them since it was written.</p>
 </tr>
 <tr>
 <td>4</td>
-<td>Permission checks should be fast</td>
-<td><strong>already true</strong></td>
-<td>Measured 2026-08-23: <code>employee_capabilities</code> <strong>49ms median</strong> against a <strong>27.9s median answer — 0.15% of the wait</strong>. The ceiling for what Phase B adds is 16.B.16</td>
+<td>Permission checked <strong>first</strong>, and fast — no data to an agent the asker may not reach</td>
+<td><strong>part new</strong></td>
+<td><strong>ORDER: met for tools, absent for rows.</strong> Identity and capability resolve before the model is called and it is shown <em>only</em> permitted tools — but no step decides <em>which records</em> come back (16.B.10, 16.B.11, 16.B.12). <strong>16.B.18</strong> makes the order an invariant with a conformance test instead of a convention. <strong>LATENCY: already fine</strong> — <code>employee_capabilities</code> <strong>49ms</strong> against a <strong>27.9s</strong> answer, <strong>0.15%</strong>; 16.B.16 caps what Phase B adds</td>
 </tr>
 <tr>
 <td>5</td>
@@ -8025,15 +8048,15 @@ Phase B had owned them since it was written.</p>
 </tr>
 <tr>
 <td>7</td>
-<td>Do not use AI for every request</td>
-<td><strong>already tracked</strong></td>
-<td>16.A.5 answer cache, 16.A.6 fast-path router. Strengthened: repeat factor re-measured at <strong>4.06x</strong> (605 asked, 149 distinct)</td>
+<td>Do not use AI for every request — the fast lane answers <strong>from the database</strong></td>
+<td><strong>REWRITTEN</strong></td>
+<td>16.A.6 was reported as tracked and was <strong>one line about a static introduction string</strong>. Rupash: <em>&quot;Fast Lane query means directly from database.&quot;</em> Rewritten with five sub-items: one tool against Postgres, entered by a RULE not a classifier, the same permission gate, a templated answer, and a stated 15% floor below which the cache (16.A.5) is the better buy</td>
 </tr>
 <tr>
 <td>8</td>
-<td>Gateway → identity → policy → permission context</td>
-<td><strong>partly new</strong></td>
-<td>Gateway and identity are live. Policy engine is 16.B.8. <strong>The permission context object is new</strong> → 16.F.10</td>
+<td>Gateway → identity → policy engine → permission context</td>
+<td><strong>now DRAWN, and part new</strong></td>
+<td>All four are named layers in the §01 map as of 2026-08-23 — they were not before. Gateway and identity are live; <strong>policy engine is 16.B.8</strong> and <strong>permission context is 16.F.10</strong>, both planned</td>
 </tr>
 <tr>
 <td>9</td>
@@ -8706,7 +8729,14 @@ alongside Phase A; most touch nothing Phase A touches.</p>
 </li>
 <li><p>16.A.5 ⬜ Answer cache keyed on normalised question <strong>plus the asker&#39;s capability set</strong>, so a redacted answer can never be served to someone with different rights. 3.3× repeat rate measured</p>
 </li>
-<li><p>16.A.6 ⬜ Fast-path router, extending the pattern that already answers the introduction in 1,069ms without a model call</p>
+<li><p>16.A.6 ⬜ <strong>Fast-path router — and the lane it feeds answers FROM THE DATABASE, not from a table of canned replies.</strong> <em>(Rewritten 2026-08-23. The item was one line and said &quot;extending the pattern that already answers the introduction in 1,069ms without a model call&quot;. <strong>That pattern returns a STATIC STRING</strong> — the assistant&#39;s introduction, from a constant. Extending it buys more canned answers. Rupash&#39;s point, and the one his diagram makes, is different and much larger: a real question answered by running <strong>one tool against Postgres</strong> and formatting the row, with no model anywhere in the path.)</em></p>
+<ul>
+<li>16.A.6.1 ⬜ <strong>The shape that qualifies: one entity, one attribute, no judgement.</strong> <em>&quot;When does example.com expire?&quot;</em> is a domain plus a date column. <em>&quot;How many hours does this client have left?&quot;</em> is <code>hours_remaining</code> with its credit type. <strong>These are the most-asked questions in the ledger and each is one indexed row.</strong> What does NOT qualify is anything that combines records or weighs them — <em>&quot;is this client at risk?&quot;</em> is exactly where the standard tier earns its cost</li>
+<li>16.A.6.2 ⬜ <strong>Recognition is a RULE, not a classifier, and that is the point.</strong> The classifier is itself a model call, so a fast lane entered through it has already spent what it exists to save. Pattern match on the question against a small set of shapes, resolve the entity with <code>search_clients</code>, run the one tool. <strong>If the match is not unambiguous, fall through to the answer lane</strong> — a fast lane that guesses is worse than no fast lane, because it is confidently wrong at speed</li>
+<li>16.A.6.3 ⬜ <strong>It passes the SAME gate. Skipping the model must never mean skipping the check.</strong> Capabilities are resolved first (16.B.18), the tool is refused if the asker may not call it, and <code>stripDeep</code> runs on the result exactly as it does on the slow path. <strong>The redaction is on the TOOL RESULT, not on the model&#39;s prose</strong>, so it already sits in the right place for this — no new mechanism, which is the argument for the lane being cheap to build</li>
+<li>16.A.6.4 ⬜ <strong>The answer is composed by a template, and it says so.</strong> No model means no paraphrase, so the reply is assembled from the row. <strong>A templated answer must be indistinguishable in QUALITY and honest about its provenance</strong> — the citation work in 16.B.5 applies here first, because a fast answer with no source is the easiest kind to distrust</li>
+<li>16.A.6.5 ⬜ <strong>Measure the share, or this is folklore.</strong> 16.A.11.2 logs which lane served each request. <strong>Target stated before building, so it can fail honestly: if fewer than 15% of real questions take the fast lane, the rule set is too narrow to be worth its maintenance</strong> and the answer cache (16.A.5) is the better buy. 605 questions, 149 distinct, 4.06x repeat is the evidence that says it will clear that bar</li>
+</ul>
 </li>
 <li><p>16.A.7 ⬜ Pre-emptive first lookup — fire <code>search_clients</code> in parallel with classification when the question names a client, removing one full round (~13s) from the majority</p>
 </li>
