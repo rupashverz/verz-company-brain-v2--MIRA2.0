@@ -1,4 +1,4 @@
-import { supabaseService } from "@/lib/supabase";
+import { supabaseService } from "../../supabase.ts";
 
 /**
  * Which model serves which tier — and what to fall back to when the first
@@ -109,6 +109,22 @@ const ESCALATION: Record<Tier, Tier[]> = {
 async function loadChains(): Promise<Partial<Record<Tier, Entry[]>>> {
   const supabase = supabaseService();
 
+  // WHICH PROVIDERS MAY SERVE A REQUEST AT ALL (16.0.4).
+  //
+  // Read first and separately, rather than as a PostgREST embed: two rows, one
+  // trivial query, and no dependence on an FK's generated relationship name.
+  // `error` is checked because a bad column name returns an ERROR and a null
+  // `data`, which reads exactly like "no providers" — and "no providers" here
+  // would empty every chain and silently drop the reasoner onto TIER_MODELS.
+  const { data: providers, error: provErr } = await supabase
+    .from("model_providers")
+    .select("key, status")
+    .eq("status", "active");
+
+  if (provErr) throw provErr;
+
+  const usable = new Set((providers ?? []).map((p) => p.key));
+
   const { data: models, error } = await supabase
     .from("models")
     .select("model_id, provider_key, tier, fallback_order, quota_amount, quota_unit, quota_warn_pct")
@@ -122,6 +138,18 @@ async function loadChains(): Promise<Partial<Record<Tier, Entry[]>>> {
   const chains: Partial<Record<Tier, Entry[]>> = {};
 
   for (const m of models ?? []) {
+    // A model whose PROVIDER is switched off is not selectable, however active
+    // the model row itself says it is. Before 16.0.4 this check did not exist,
+    // so `model_providers.status` was a control that changed nothing on the
+    // answering path — and an operator who had just disabled a provider would
+    // reasonably believe its models were out of rotation.
+    if (!usable.has(m.provider_key)) {
+      console.warn(
+        `[llm/registry] skipping ${m.model_id}: provider "${m.provider_key}" is not active`
+      );
+      continue;
+    }
+
     let usedPct: number | undefined;
     let exhausted = false;
 
@@ -177,8 +205,25 @@ export async function tierChains(): Promise<Partial<Record<Tier, Entry[]>>> {
  * Returns undefined when the tier has no configured chain, which the provider
  * reads as "use the built-in constant".
  */
-export async function pickModel(tier: Tier): Promise<Entry | undefined> {
-  const chains = await snapshot();
+export async function pickModel(
+  tier: Tier,
+  /**
+   * Restrict the pick to one provider's models (16.0.4).
+   *
+   * An adapter passes its own key here. Without it, this function can hand the
+   * Moonshot adapter a model belonging to some other vendor — including during
+   * FAILOVER, which re-picks mid-request and is the path least likely to be
+   * noticed. The registry already excludes inactive providers; this stops a
+   * SECOND active provider's models from crossing into the wrong adapter.
+   */
+  providerKey?: string
+): Promise<Entry | undefined> {
+  const all = await snapshot();
+  const chains: Partial<Record<Tier, Entry[]>> = providerKey
+    ? Object.fromEntries(
+        Object.entries(all).map(([t, list]) => [t, list.filter((e) => e.providerKey === providerKey)])
+      )
+    : all;
 
   // 1. Within the requested tier: first model that is neither out of quota nor
   //    currently busy. This is the ordinary path and the common case.

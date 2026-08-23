@@ -5,8 +5,8 @@ import {
   type LlmProvider,
   type LlmResponse,
   type LlmToolCall,
-} from "./types";
-import { pickModel, coolDown } from "./registry";
+} from "./types.ts";
+import { pickModel, coolDown } from "./registry.ts";
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
@@ -149,7 +149,12 @@ export function createMoonshotProvider(): LlmProvider {
       // on cooldown and the next attempt re-picks — which is the whole point:
       // retrying the SAME overloaded model three times, while an idle model
       // sits in the same tier, is the worst thing to do under load.
-      let model = (await pickModel(tier))?.modelId ?? TIER_MODELS[tier];
+      // `"moonshot"` is not decoration. Without it `pickModel` returns the
+      // best model in the tier REGARDLESS OF VENDOR, and this adapter would
+      // POST it to api.moonshot.ai — the 16.0.4 defect. The registry already
+      // drops models whose provider is inactive; this stops a second ACTIVE
+      // provider's models from crossing into the wrong adapter.
+      let model = (await pickModel(tier, "moonshot"))?.modelId ?? TIER_MODELS[tier];
 
       // Rebuilt per attempt, because the model can change between attempts —
       // that is the difference between "retry the busy model" and "try a
@@ -231,7 +236,11 @@ export function createMoonshotProvider(): LlmProvider {
         // and hammering the busy one while it sits unused is the worst
         // available behaviour.
         coolDown(model);
-        const next = (await pickModel(tier))?.modelId ?? TIER_MODELS[tier];
+        // Scoped to this adapter for the same reason as the first pick, and
+        // more urgently: failover re-picks MID-REQUEST, under load, on the
+        // path least likely to be watched. A cross-vendor model arriving here
+        // would look like the provider having a bad day.
+        const next = (await pickModel(tier, "moonshot"))?.modelId ?? TIER_MODELS[tier];
 
         // Honour Retry-After when the provider sends one — guessing shorter
         // than we were told is how a rate limit becomes a ban. But if we have

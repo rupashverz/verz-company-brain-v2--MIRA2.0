@@ -19,7 +19,7 @@
 # re-pointed at v1 in one command, and then the name proves nothing. The URL is
 # what decides where the commits land, so the URL is what is checked.
 #
-# ── 2. NEVER A STALE DOCUMENT OF RECORD (added 2026-08-21) ──────────────────
+# ── 2. NEVER PUSH WHAT CI WILL REJECT (added 2026-08-21) ────────────────────
 #
 # Commit 73702fe pushed an edited `docs/ROADMAP.md` without regenerating
 # `content/roadmap.html`, so `/admin/roadmap` served older text with nothing on
@@ -65,15 +65,16 @@ esac
 # Only reached for a v2 URL.
 repo_root=$(git rev-parse --show-toplevel)
 if [ -d "$repo_root/apps/web/node_modules" ]; then
-  if ! npm --prefix "$repo_root/apps/web" run --silent docs:gate; then
+  if ! npm --prefix "$repo_root/apps/web" run --silent gate; then
     echo "" >&2
-    echo "REFUSED: a document of record is stale, and CI would go red." >&2
+    echo "REFUSED: the pre-push gate failed, and CI would go red." >&2
     echo "" >&2
-    echo "This is the check that commit 73702fe failed on 2026-08-21 - an" >&2
-    echo "edited docs/ROADMAP.md pushed without regenerating the page, so" >&2
-    echo "/admin/roadmap served older text with nothing on screen to say so." >&2
+    echo "The failing check named itself above. The three it runs:" >&2
     echo "" >&2
-    echo "  npm --prefix apps/web run roadmap:build   # then commit the page" >&2
+    echo "  roadmap:check        /admin/roadmap is regenerated from ROADMAP.md" >&2
+    echo "                       fix: npm --prefix apps/web run roadmap:build" >&2
+    echo "  architecture:claims  the blueprint names no tool we do not run" >&2
+    echo "  check:eval-imports   every module an eval reaches loads in raw Node" >&2
     echo "" >&2
     echo "Same checks CI runs, via the same npm script, so they cannot drift." >&2
     echo "" >&2

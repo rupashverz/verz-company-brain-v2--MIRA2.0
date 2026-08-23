@@ -1,4 +1,4 @@
-import { getLlmProvider } from "@/lib/brain/llm";
+import { resolveProviderForTier } from "@/lib/brain/llm";
 import type { Tier } from "@/lib/brain/llm/registry";
 
 /**
@@ -112,7 +112,12 @@ export async function routeQuestion(question: string, enabled: boolean): Promise
   if (!enabled) return { tier: "medium", label: "routing-off" };
 
   try {
-    const provider = getLlmProvider();
+    // The classifier always runs on the cheap tier, and before 16.0.4 it asked
+    // for the ENV provider while sending `tier: "cheap"` — so the model came
+    // from the cheap chain and the adapter came from an environment variable.
+    // Those agree today because there is one adapter, and they were never
+    // required to.
+    const provider = await resolveProviderForTier("cheap");
     const response = await provider.chat({
       messages: [
         { role: "system", content: CLASSIFIER_PROMPT },

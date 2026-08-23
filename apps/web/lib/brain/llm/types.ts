@@ -95,13 +95,24 @@ export interface LlmProvider {
 
 /** Thrown for provider failures so callers can distinguish them from bugs. */
 export class LlmError extends Error {
-  constructor(
-    readonly provider: string,
-    message: string,
-    readonly status?: number,
-    readonly retryable = false
-  ) {
+  // Fields declared and assigned explicitly rather than as constructor
+  // PARAMETER PROPERTIES (`constructor(readonly provider: string)`). Those are
+  // non-erasable TypeScript: Node strips types on import but cannot strip a
+  // parameter property, because it also emits an assignment. So the shorthand
+  // makes this file — and everything importing it, which is the whole llm
+  // layer — unloadable by raw Node, and therefore untestable by an eval.
+  //
+  // CLAUDE.md names this exact hazard for `eval-suite.ts`. It applied here too
+  // and nobody had tried, because nothing under lib/brain/llm/ had a test.
+  readonly provider: string;
+  readonly status?: number;
+  readonly retryable: boolean;
+
+  constructor(provider: string, message: string, status?: number, retryable = false) {
     super(`[${provider}] ${message}`);
     this.name = "LlmError";
+    this.provider = provider;
+    this.status = status;
+    this.retryable = retryable;
   }
 }

@@ -473,6 +473,44 @@ because the failure is silent and looks like success.
   figure before 0048 was ~34% overstated**.
 - **Measured cost:** simple question ~$0.005, complex ~$0.037.
 
+**PROVIDER_KEY NOW CHOOSES THE ADAPTER (16.0.4, 2026-08-21).** It used not to.
+`BRAIN_LLM_PROVIDER` picked one adapter for the process and cached it forever,
+while the registry loaded `models.provider_key` on every request and the call
+site threw it away — `pickModel(tier)?.modelId`, at two sites, the second being
+the failover re-pick. So an active Claude row in the tier the classifier picks
+would have POSTed `claude-…` to api.moonshot.ai, and the error would have read
+like a Moonshot outage.
+
+- **`providerFor(key)` is the only place a vendor key becomes an
+  implementation.** An unbuilt provider throws THERE, before a request is built.
+  `resolveProviderForTier(tier)` resolves the model first, then its adapter.
+- **`loadChains()` now reads `model_providers.status`.** It never did: a
+  provider switched off in the console stayed fully selectable, which is
+  `client.money`-gates-nothing in a different table.
+- **Both Moonshot call sites pass `pickModel(tier, "moonshot")`.** The filter
+  matters most on failover, which re-picks mid-request under load.
+- **`BRAIN_LLM_PROVIDER` is now only the floor** — used when the registry offers
+  nothing at all. Delete it once a release passes without it firing.
+- `npm run eval:providers`. **The assertion that matters is
+  `pickModel(tier, "anthropic")` returning nothing** — the old one-argument
+  version returned three Moonshot models, which is the misroute itself.
+
+**AND THE WHOLE MODEL LAYER WAS UNTESTABLE, WHICH IS WHY NONE OF THAT WAS
+CAUGHT.** `lib/brain/llm/` could not be loaded by raw Node at all: `registry.ts`
+imported `@/lib/supabase`, local imports carried no `.ts`, and `types.ts`
+declared `LlmError` with constructor **parameter properties**, which are
+non-erasable. Three violations of a rule this file already states — and unseen
+because nothing there had a test, so nothing had ever tried to import it.
+
+**`scripts/check-eval-imports.mjs` now guards it, and this time it exists.**
+`tsconfig.json` had claimed that since 2026-08-21 and the file was never
+written, so the incident the comment describes could recur silently. It walks
+every eval's import graph for path aliases, missing extensions, and non-erasable
+syntax; it is in `npm run gate`, so CI and the pre-push hook both run it.
+**It fired on its own documentation first** — the parameter-property rule
+matched the comment in `types.ts` quoting the syntax while explaining its
+removal, the second self-match in one day. It strips comments and strings first.
+
 **IF YOU CHANGE THE CLASSIFIER, remember Kimi is a REASONING model.** It thinks
 before answering, in a separate channel. A tight `maxTokens` truncates it
 mid-thought and returns EMPTY content — 8 and 64 both did, and the router

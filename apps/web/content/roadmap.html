@@ -450,10 +450,10 @@ tr.d3 .tl-tx, tr.d4 .tl-tx { color: var(--muted, #6B6663); }
       </p>
       <div class="progress">
         <div class="progress-head">
-          <span class="progress-pct">46%</span>
-          <span class="progress-say"><b>251</b> done of <b>541</b> tracked tasks &middot; <b>290</b> to go (21 part done)</span>
+          <span class="progress-pct">48%</span>
+          <span class="progress-say"><b>262</b> done of <b>551</b> tracked tasks &middot; <b>289</b> to go (21 part done)</span>
         </div>
-        <div class="bar"><i style="width:46%"></i></div>
+        <div class="bar"><i style="width:48%"></i></div>
         <p class="progress-note">
           <b>14</b> gated (designed, waiting on a named trigger) and
           <b>5</b> retired are counted but not divided by &mdash; cancelling work
@@ -473,10 +473,10 @@ tr.d3 .tl-tx, tr.d4 .tl-tx { color: var(--muted, #6B6663); }
         <div class="count"><b>14</b><span>gated on a trigger</span></div>
       </div>
 
-      <p class="doingnow idle"><b>Nothing in hand right now.</b> Next up: <code>16.0.4.1</code> Confirm the armed state: the registry already loads provider_key on every request and the adapter is already selected somewhere…</p>
+      <p class="doingnow idle"><b>Nothing in hand right now.</b> Next up: <code>16.0.4.3</code> 15.5.3 — two model capabilities, each with its reader in the same commit**</p>
 
       <details class="tasklist" open>
-        <summary>Every task, 571 of them</summary>
+        <summary>Every task, 581 of them</summary>
         <p class="tl-note">
           Generated from the same lines the bar counts, so the two cannot disagree.
           <b>Part done</b> means started and unfinished — it does <em>not</em> mean somebody is
@@ -2918,17 +2918,33 @@ tr.d3 .tl-tx, tr.d4 .tl-tx { color: var(--muted, #6B6663); }
                 </tbody>
               </table>
             </details><details class="tl-sec" open>
-              <summary>16.0.4 — provider key chooses the adapter · ~1d <span class="tl-count">0/6</span></summary>
+              <summary>16.0.4 — provider key chooses the adapter · ~1d · .1 .2 .4 done; .3 open <span class="tl-count">11/16</span></summary>
               <table class="tl">
                 <tbody>
                 <tr class="d4">
                   <td class="tl-id"><code>16.0.4.1</code></td>
-                  <td class="tl-st"><span class="st-open">Not started</span></td>
-                  <td class="tl-tx">Confirm the armed state: the registry already loads provider_key on every request and the adapter is already selected somewhere…</td>
+                  <td class="tl-st"><span class="st-done">Done</span></td>
+                  <td class="tl-tx">DONE 2026-08-21 — armed, and worse than the item said. Measured against live: models holds kimi-k2.6 and kimi-k3, both…</td>
+                </tr><tr class="d4">
+                  <td class="tl-id"><code>16.0.4.1.1</code></td>
+                  <td class="tl-st"><span class="st-done">Done</span></td>
+                  <td class="tl-tx">moonshot.ts took pickModel(tier)?.modelId at two sites and discarded .providerKey — the second being the FAILOVER re-pick, which…</td>
+                </tr><tr class="d4">
+                  <td class="tl-id"><code>16.0.4.1.2</code></td>
+                  <td class="tl-st"><span class="st-done">Done</span></td>
+                  <td class="tl-tx">loadChains() never looked at model_providers.status at all.** It filtered on models.status alone, so switching a PROVIDER off…</td>
                 </tr><tr class="d4">
                   <td class="tl-id"><code>16.0.4.2</code></td>
+                  <td class="tl-st"><span class="st-done">Done</span></td>
+                  <td class="tl-tx">DONE — the model is chosen first, and its provider_key selects the adapter. providerFor(key) is the only place a vendor key…</td>
+                </tr><tr class="d4">
+                  <td class="tl-id"><code>16.0.4.2.1</code></td>
+                  <td class="tl-st"><span class="st-done">Done</span></td>
+                  <td class="tl-tx">The adapter list is deliberately NOT mirrored into the registry.* That would need registry → adapters → moonshot → registry, a…</td>
+                </tr><tr class="d4">
+                  <td class="tl-id"><code>16.0.4.3</code></td>
                   <td class="tl-st"><span class="st-open">Not started</span></td>
-                  <td class="tl-tx">Switch the selection to provider_key; keep the env var as a one-release fallback</td>
+                  <td class="tl-tx">15.5.3 — two model capabilities, each with its reader in the same commit**</td>
                 </tr><tr class="d4">
                   <td class="tl-id"><code>16.0.4.3</code></td>
                   <td class="tl-st"><span class="st-open">Not started</span></td>
@@ -2943,8 +2959,32 @@ tr.d3 .tl-tx, tr.d4 .tl-tx { color: var(--muted, #6B6663); }
                   <td class="tl-tx">Reasoning style, and the classifier's token cap sized from it rather than a hardcoded number for one model's behaviour</td>
                 </tr><tr class="d4">
                   <td class="tl-id"><code>16.0.4.4</code></td>
+                  <td class="tl-st"><span class="st-done">Done</span></td>
+                  <td class="tl-tx">DONE — npm run eval:providers, and PROVEN TO FAIL.* "A real request per provider"* is not available and saying so is the honest…</td>
+                </tr><tr class="d4">
+                  <td class="tl-id"><code>16.0.4.4.1</code></td>
+                  <td class="tl-st"><span class="st-done">Done</span></td>
+                  <td class="tl-tx">Check 6 reports itself NOT EXERCISED, rather than passing.* No active model names an inactive provider, so the provider-status…</td>
+                </tr><tr class="d4">
+                  <td class="tl-id"><code>16.0.4.4.2</code></td>
                   <td class="tl-st"><span class="st-open">Not started</span></td>
-                  <td class="tl-tx">Prove with a real request per provider, reading the trace rather than the log line</td>
+                  <td class="tl-tx">Exercise it for real after this deploys, by adding an active anthropic model row, running the eval, and removing it. Deliberately…</td>
+                </tr><tr class="d4">
+                  <td class="tl-id"><code>16.0.4.5</code></td>
+                  <td class="tl-st"><span class="st-done">Done</span></td>
+                  <td class="tl-tx">Not in the plan — lib/brain/llm/ could not be tested at all, and nobody had noticed. Writing the eval was blocked three times…</td>
+                </tr><tr class="d4">
+                  <td class="tl-id"><code>16.0.4.5.1</code></td>
+                  <td class="tl-st"><span class="st-done">Done</span></td>
+                  <td class="tl-tx">scripts/check-eval-imports.mjs — which tsconfig.json has claimed "now guards it" since 2026-08-21 — DID NOT EXIST.** The comment…</td>
+                </tr><tr class="d4">
+                  <td class="tl-id"><code>16.0.4.5.2</code></td>
+                  <td class="tl-st"><span class="st-done">Done</span></td>
+                  <td class="tl-tx">It fired on its own documentation first. The parameter-property rule matched the COMMENT in types.ts that quotes the syntax while…</td>
+                </tr><tr class="d4">
+                  <td class="tl-id"><code>16.0.4.5.3</code></td>
+                  <td class="tl-st"><span class="st-done">Done</span></td>
+                  <td class="tl-tx">docs:gate renamed gate*, because it no longer only checks docs — and the pre-push hook had been printing "a document of record is…</td>
                 </tr>
                 </tbody>
               </table>
@@ -3342,7 +3382,7 @@ tr.d3 .tl-tx, tr.d4 .tl-tx { color: var(--muted, #6B6663); }
         <table>
           <thead><tr><th>Section</th><th>Done</th><th>Open</th><th></th></tr></thead>
           <tbody>
-          <tr><td>1. Access & identity</td><td class="n">36</td><td class="n">4</td><td class="pcell"><span class="minibar"><i style="width:90%"></i></span> 90%</td></tr><tr><td>2. Admin Console</td><td class="n">61</td><td class="n">40</td><td class="pcell"><span class="minibar"><i style="width:60%"></i></span> 60%</td></tr><tr><td>2.9 Model benchmarking</td><td class="n">4</td><td class="n">1</td><td class="pcell"><span class="minibar"><i style="width:80%"></i></span> 80%</td></tr><tr><td>2.10 Admin console v2 — 🔨 *raised by Rupash 2026-08-17*</td><td class="n">20</td><td class="n">14</td><td class="pcell"><span class="minibar"><i style="width:59%"></i></span> 59%</td></tr><tr><td>2.11 Enterprise-grade sweep</td><td class="n">11</td><td class="n">10</td><td class="pcell"><span class="minibar"><i style="width:52%"></i></span> 52%</td></tr><tr><td>3. Infrastructure</td><td class="n">8</td><td class="n">16</td><td class="pcell"><span class="minibar"><i style="width:33%"></i></span> 33%</td></tr><tr><td>4. Data quality</td><td class="n">6</td><td class="n">3</td><td class="pcell"><span class="minibar"><i style="width:67%"></i></span> 67%</td></tr><tr><td>5. Knowledge — *Plan Phase 3, "ongoing"*</td><td class="n">2</td><td class="n">5</td><td class="pcell"><span class="minibar"><i style="width:29%"></i></span> 29%</td></tr><tr><td>6. MIRA's capability ladder — *Plan Phases 2, 6, 7, 8, 9, 10*</td><td class="n">26</td><td class="n">60</td><td class="pcell"><span class="minibar"><i style="width:30%"></i></span> 30%</td></tr><tr><td>7. Freshdesk AI assistant</td><td class="n">1</td><td class="n">6</td><td class="pcell"><span class="minibar"><i style="width:14%"></i></span> 14%</td></tr><tr><td>8. Commercial / Xero</td><td class="n">0</td><td class="n">6</td><td class="pcell"><span class="minibar"><i style="width:0%"></i></span> 0%</td></tr><tr><td>9. The other Brains</td><td class="n">4</td><td class="n">17</td><td class="pcell"><span class="minibar"><i style="width:19%"></i></span> 19%</td></tr><tr><td>10. Cost staging — *Plan §9*</td><td class="n">1</td><td class="n">6</td><td class="pcell"><span class="minibar"><i style="width:14%"></i></span> 14%</td></tr><tr><td>11. Adoption — *plan §10's third role*</td><td class="n">1</td><td class="n">4</td><td class="pcell"><span class="minibar"><i style="width:20%"></i></span> 20%</td></tr><tr><td>12. The role only Verz can fill — *Plan §10*</td><td class="n">0</td><td class="n">5</td><td class="pcell"><span class="minibar"><i style="width:0%"></i></span> 0%</td></tr><tr><td>13. Money redaction leaked through the byType buckets</td><td class="n">6</td><td class="n">2</td><td class="pcell"><span class="minibar"><i style="width:75%"></i></span> 75%</td></tr><tr><td>15. Platform architecture — Agent / Channel / Reasoner / Model separation</td><td class="n">4</td><td class="n">23</td><td class="pcell"><span class="minibar"><i style="width:15%"></i></span> 15%</td></tr><tr><td>16. The Company Brain platform — speed, learning, and the seams</td><td class="n">60</td><td class="n">68</td><td class="pcell"><span class="minibar"><i style="width:47%"></i></span> 47%</td></tr>
+          <tr><td>1. Access & identity</td><td class="n">36</td><td class="n">4</td><td class="pcell"><span class="minibar"><i style="width:90%"></i></span> 90%</td></tr><tr><td>2. Admin Console</td><td class="n">61</td><td class="n">40</td><td class="pcell"><span class="minibar"><i style="width:60%"></i></span> 60%</td></tr><tr><td>2.9 Model benchmarking</td><td class="n">4</td><td class="n">1</td><td class="pcell"><span class="minibar"><i style="width:80%"></i></span> 80%</td></tr><tr><td>2.10 Admin console v2 — 🔨 *raised by Rupash 2026-08-17*</td><td class="n">20</td><td class="n">14</td><td class="pcell"><span class="minibar"><i style="width:59%"></i></span> 59%</td></tr><tr><td>2.11 Enterprise-grade sweep</td><td class="n">11</td><td class="n">10</td><td class="pcell"><span class="minibar"><i style="width:52%"></i></span> 52%</td></tr><tr><td>3. Infrastructure</td><td class="n">8</td><td class="n">16</td><td class="pcell"><span class="minibar"><i style="width:33%"></i></span> 33%</td></tr><tr><td>4. Data quality</td><td class="n">6</td><td class="n">3</td><td class="pcell"><span class="minibar"><i style="width:67%"></i></span> 67%</td></tr><tr><td>5. Knowledge — *Plan Phase 3, "ongoing"*</td><td class="n">2</td><td class="n">5</td><td class="pcell"><span class="minibar"><i style="width:29%"></i></span> 29%</td></tr><tr><td>6. MIRA's capability ladder — *Plan Phases 2, 6, 7, 8, 9, 10*</td><td class="n">26</td><td class="n">60</td><td class="pcell"><span class="minibar"><i style="width:30%"></i></span> 30%</td></tr><tr><td>7. Freshdesk AI assistant</td><td class="n">1</td><td class="n">6</td><td class="pcell"><span class="minibar"><i style="width:14%"></i></span> 14%</td></tr><tr><td>8. Commercial / Xero</td><td class="n">0</td><td class="n">6</td><td class="pcell"><span class="minibar"><i style="width:0%"></i></span> 0%</td></tr><tr><td>9. The other Brains</td><td class="n">4</td><td class="n">17</td><td class="pcell"><span class="minibar"><i style="width:19%"></i></span> 19%</td></tr><tr><td>10. Cost staging — *Plan §9*</td><td class="n">1</td><td class="n">6</td><td class="pcell"><span class="minibar"><i style="width:14%"></i></span> 14%</td></tr><tr><td>11. Adoption — *plan §10's third role*</td><td class="n">1</td><td class="n">4</td><td class="pcell"><span class="minibar"><i style="width:20%"></i></span> 20%</td></tr><tr><td>12. The role only Verz can fill — *Plan §10*</td><td class="n">0</td><td class="n">5</td><td class="pcell"><span class="minibar"><i style="width:0%"></i></span> 0%</td></tr><tr><td>13. Money redaction leaked through the byType buckets</td><td class="n">6</td><td class="n">2</td><td class="pcell"><span class="minibar"><i style="width:75%"></i></span> 75%</td></tr><tr><td>15. Platform architecture — Agent / Channel / Reasoner / Model separation</td><td class="n">4</td><td class="n">23</td><td class="pcell"><span class="minibar"><i style="width:15%"></i></span> 15%</td></tr><tr><td>16. The Company Brain platform — speed, learning, and the seams</td><td class="n">71</td><td class="n">67</td><td class="pcell"><span class="minibar"><i style="width:51%"></i></span> 51%</td></tr>
           </tbody>
         </table>
       </details>
@@ -7793,16 +7833,34 @@ the same page say the same thing again.</p>
 <li><del>16.0.3.4</del> ✅ <strong>DONE — <code>npm run eval:reasoner</code>.</strong> Four of five guarantees verified END TO END through the deployed API with real model calls: the contract value 200,599 absent from the answer, only permitted tools called, trace persisted in <code>tool_calls</code>, 26,855 input tokens and /usr/bin/bash.04 recorded. <strong>It asserts what was PERSISTED, not what was returned</strong> — a guarantee that holds in memory and never reaches the table is one nobody can audit later. Guarantee 5 reports <strong>PEND, not pass</strong>: <code>ai_conversations</code> has no prompt-version column, so it exits non-zero and names 16.0.2.3 as what turns it green</li>
 </ul>
 <hr>
-<h4>16.0.4 — provider key chooses the adapter · ~1d</h4>
+<h4>16.0.4 — provider key chooses the adapter · ~1d · <em>.1 .2 .4 done; .3 open</em></h4>
 <ul>
-<li>16.0.4.1 ⬜ Confirm the armed state: the registry already loads <code>provider_key</code> on every request and the adapter is already selected somewhere else</li>
-<li>16.0.4.2 ⬜ Switch the selection to <code>provider_key</code>; keep the env var as a one-release fallback</li>
+<li><del>16.0.4.1</del> ✅ <strong>DONE 2026-08-21 — armed, and worse than the item said.</strong> Measured against live: <code>models</code> holds <code>kimi-k2.6</code> and <code>kimi-k3</code>, both <code>provider_key=moonshot</code>; <code>model_providers</code> holds <code>moonshot=active</code> and <code>anthropic=INACTIVE</code>. So nothing is misrouted today. <strong>Two independent faults made it one console click away:</strong><ul>
+<li><del>16.0.4.1.1</del> ✅ <code>moonshot.ts</code> took <code>pickModel(tier)?.modelId</code> at <strong>two</strong> sites and discarded <code>.providerKey</code> — the second being the FAILOVER re-pick, which runs mid-request under load on the path least likely to be watched</li>
+<li><del>16.0.4.1.2</del> ✅ <strong><code>loadChains()</code> never looked at <code>model_providers.status</code> at all.</strong> It filtered on <code>models.status</code> alone, so switching a PROVIDER off changed nothing on the answering path — a control the console offers, the API writes, and nothing read. Exactly <code>client.money</code> gating nothing for two days, and <code>role_assistants</code> gating nothing today</li>
+</ul>
+</li>
+<li><del>16.0.4.2</del> ✅ <strong>DONE — the model is chosen first, and its <code>provider_key</code> selects the adapter.</strong> <code>providerFor(key)</code> is the only place a vendor key becomes an implementation, so an unbuilt provider fails there, loudly, instead of as a malformed request to someone else&#39;s endpoint. <code>resolveProviderForTier(tier)</code> resolves the model then the adapter; <code>pickModel(tier, providerKey)</code> takes an optional filter and both Moonshot call sites pass <code>&quot;moonshot&quot;</code>. <strong><code>BRAIN_LLM_PROVIDER</code> survives as the one-release fallback</strong> the item asked for — used only when the registry offers nothing, and marked for deletion once a release passes without it firing<ul>
+<li><del>16.0.4.2.1</del> ✅ <strong>The adapter list is deliberately NOT mirrored into the registry.</strong> That would need registry → adapters → moonshot → registry, a cycle, and two lists that can disagree. <code>model_providers.status</code> means <em>&quot;may this vendor serve traffic&quot;</em> and a human sets it; <code>ADAPTERS</code> means <em>&quot;have we written the code&quot;</em>. Different questions, one place each</li>
+</ul>
+</li>
+<li>16.0.4.3 ⬜ <strong>15.5.3 — two model capabilities, each with its reader in the same commit</strong></li>
 <li>16.0.4.3 ⬜ <strong>15.5.3 — two model capabilities, each with its reader in the same commit</strong><ul>
 <li>16.0.4.3.1 ⬜ Tool-calling support, and the code that refuses a tools-required route to a model without it</li>
 <li>16.0.4.3.2 ⬜ Reasoning style, and the classifier&#39;s token cap sized from it rather than a hardcoded number for one model&#39;s behaviour</li>
 </ul>
 </li>
-<li>16.0.4.4 ⬜ Prove with a real request per provider, reading the trace rather than the log line</li>
+<li><del>16.0.4.4</del> ✅ <strong>DONE — <code>npm run eval:providers</code>, and PROVEN TO FAIL.</strong> <em>&quot;A real request per provider&quot;</em> is not available and saying so is the honest version: one adapter exists, and 16.A.1&#39;s golden corpus is what gates the second. What IS provable, and now is: the model&#39;s provider selects the adapter, an unbuilt provider throws before a request is built, and <strong><code>pickModel(tier, &quot;anthropic&quot;)</code> returns nothing</strong>. That last one cannot pass against the old code — the old <code>pickModel</code> took one argument, so the same call returned <code>kimi-k2.6</code>, <code>kimi-k3</code>, <code>kimi-k3</code>. Reverted the signature and watched it report <code>LEAKED</code> on all three tiers<ul>
+<li><del>16.0.4.4.1</del> ✅ <strong>Check 6 reports itself NOT EXERCISED, rather than passing.</strong> No active model names an inactive provider, so the provider-status filter has nothing to exclude and the check is vacuous. CP8 — <em>an empty row cannot corroborate</em>. Printing it as a pass is how <code>eval:money</code> would have gone green against a client with no priced line</li>
+<li>16.0.4.4.2 ⬜ Exercise it for real <strong>after this deploys</strong>, by adding an active <code>anthropic</code> model row, running the eval, and removing it. <strong>Deliberately not done before the fix ships</strong>: production still runs the old code, so that row would arm the live misroute rather than test the guard against it</li>
+</ul>
+</li>
+<li><del>16.0.4.5</del> ✅ <strong>Not in the plan — <code>lib/brain/llm/</code> could not be tested at all, and nobody had noticed.</strong> Writing the eval was blocked three times over: <code>registry.ts</code> imported <code>@/lib/supabase</code> (a path alias), local imports carried no <code>.ts</code>, and <code>types.ts</code> declared <code>LlmError</code> with constructor PARAMETER PROPERTIES — non-erasable syntax Node cannot strip. CLAUDE.md names this hazard for <code>eval-suite.ts</code>; it applied to the entire model layer and went unseen because <strong>nothing there had a test, so nothing had ever tried to import it</strong><ul>
+<li><del>16.0.4.5.1</del> ✅ <strong><code>scripts/check-eval-imports.mjs</code> — which <code>tsconfig.json</code> has claimed &quot;now guards it&quot; since 2026-08-21 — DID NOT EXIST.</strong> The comment was written describing the <code>client360.ts</code> fix and the guard it promised was never built, so the incident it documents could recur in silence. Built, folded into <code>gate</code>, and proven on all three violation types</li>
+<li><del>16.0.4.5.2</del> ✅ <strong>It fired on its own documentation first.</strong> The parameter-property rule matched the COMMENT in <code>types.ts</code> that quotes the syntax while explaining its removal. <strong>Second time in one day</strong> — the roadmap struck-id regex read <code>~~16.A.3~~</code> quoted inside the entry describing that check. A pattern describing bad code gets written down next to the code it describes, so a checker that greps raw source keeps finding the explanation. It strips comments and string literals first</li>
+<li><del>16.0.4.5.3</del> ✅ <strong><code>docs:gate</code> renamed <code>gate</code></strong>, because it no longer only checks docs — and the pre-push hook had been printing <em>&quot;a document of record is stale&quot;</em> on any failure, which would be a confidently wrong diagnosis for an import error. Each script names its own failure now</li>
+</ul>
+</li>
 </ul>
 <hr>
 <h4>16.0.1 — §15 Phase 0 · ~1.5d · <em>eight corrections that are wrong today</em></h4>

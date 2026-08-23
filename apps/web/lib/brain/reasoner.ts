@@ -1,5 +1,5 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { getLlmProvider } from "@/lib/brain/llm";
+import { resolveProviderForTier } from "@/lib/brain/llm";
 import { brainTools, executeBrainTool } from "@/lib/brain/tools";
 import type { LlmMessage, LlmUsage } from "@/lib/brain/llm/types";
 import { ReasonerError, summariseToolResult, type ToolTrace } from "@/lib/brain/trace";
@@ -9,7 +9,7 @@ import { ASSISTANT_NAME, ASSISTANT_EXPANSION } from "@/lib/assistant-name";
  * The direct (non-Dify) reasoner — BRAIN_REASONER=direct in
  * /api/brain/ask. A hand-written tool-use loop against the provider-neutral
  * LlmProvider interface, not Anthropic's tool runner: the reasoner has to
- * work against whichever provider getLlmProvider() returns (Moonshot today),
+ * work against whichever provider the chosen model names (Moonshot today),
  * and that interface doesn't have a runner of its own.
  */
 
@@ -174,7 +174,11 @@ export async function answerQuestion(
    */
   tier: "cheap" | "medium" | "strong" = "medium"
 ): Promise<ReasonResult> {
-  const provider = getLlmProvider();
+  // 16.0.4: the MODEL decides the adapter, not BRAIN_LLM_PROVIDER. Resolved
+  // once per question rather than per round — a mid-question vendor switch
+  // would carry one model's tool calls into another's context, which is the
+  // same reason the tier is fixed for the whole loop.
+  const provider = await resolveProviderForTier(tier);
   const tools = allowedTools ? brainTools.filter((t) => allowedTools.has(t.name)) : brainTools;
 
   const messages: LlmMessage[] = [

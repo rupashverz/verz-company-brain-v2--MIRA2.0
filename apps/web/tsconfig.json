@@ -16,7 +16,13 @@
     // has to carry `.ts` or `npm run eval:money` dies with ERR_MODULE_NOT_FOUND
     // while typecheck, lint and build all pass. That is exactly what happened
     // on 2026-08-21: client360.ts gained one aliased import and the eval broke
-    // silently for two commits. `scripts/check-eval-imports.mjs` now guards it.
+    // silently for two commits.
+    //
+    // `scripts/check-eval-imports.mjs` guards it - and this comment CLAIMED that
+    // for most of a day before the script was written. It exists now, it is in
+    // `npm run gate`, and it covers path aliases, missing extensions and
+    // non-erasable syntax (parameter properties, enums, namespaces, decorators).
+    // It found three violations in lib/brain/llm/ on its first real run.
     "allowImportingTsExtensions": true,
     "esModuleInterop": true,
     "module": "esnext",

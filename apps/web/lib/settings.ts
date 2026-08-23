@@ -1,4 +1,4 @@
-import { supabaseService } from "./supabase";
+import { supabaseService } from "./supabase.ts";
 
 /**
  * Policy settings, editable from the console instead of by deploying.

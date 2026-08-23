@@ -64,10 +64,16 @@ jobs:
       # shorter than, so it can never be satisfied exactly and would fail
       # forever. Its CLAIMS half is a different kind of thing and does run, below.
       # ONE npm script, called here and by .git/hooks/pre-push, so the hook
-      # cannot check something different from CI. The scripts name which of
-      # them failed in their own output.
-      - name: Documents of record are current
-        run: npm run docs:gate
+      # cannot check something different from CI. Each script names its own
+      # failure, so neither caller has to guess which one fired.
+      #
+      # `check:eval-imports` joined it on 2026-08-21. It asserts something
+      # `npm run build` structurally CANNOT see: the bundler resolves path
+      # aliases and missing extensions that raw Node does not, so every eval
+      # can be broken while the build is green. Not hypothetical — that is
+      # what happened to eval:money for two commits.
+      - name: Deterministic gate — docs current, no false tool claims, evals loadable
+        run: npm run gate
 
       # Added 2026-08-21, after Rupash read the blueprint's two tables side by
       # side and found them disagreeing about which tools are in use — one
