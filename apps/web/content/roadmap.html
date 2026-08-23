@@ -452,7 +452,7 @@ tr.d3 .tl-tx, tr.d4 .tl-tx { color: var(--muted, #6B6663); }
       <div class="progress">
         <div class="progress-head">
           <span class="progress-pct">54%</span>
-          <span class="progress-say"><b>355</b> done of <b>657</b> tracked tasks &middot; <b>301</b> to go (21 part done)</span>
+          <span class="progress-say"><b>355</b> done of <b>663</b> tracked tasks &middot; <b>307</b> to go (21 part done)</span>
         </div>
         <div class="bar"><i style="width:54%"></i></div>
         <p class="progress-note">
@@ -477,7 +477,7 @@ tr.d3 .tl-tx, tr.d4 .tl-tx { color: var(--muted, #6B6663); }
       <p class="doingnow"><b>In hand right now:</b> <code>16.0.5.3</code> 15.2.3 — steps 1 and 2 done 2026-08-23, step 3 open. The item's ordering is the whole point and it is being followed: renderer…</p>
 
       <details class="tasklist" open>
-        <summary>Every task, 688 of them</summary>
+        <summary>Every task, 694 of them</summary>
         <p class="tl-note">
           Generated from the same lines the bar counts, so the two cannot disagree.
           <b>Part done</b> means started and unfinished — it does <em>not</em> mean somebody is
@@ -3477,7 +3477,7 @@ tr.d3 .tl-tx, tr.d4 .tl-tx { color: var(--muted, #6B6663); }
                 </tbody>
               </table>
             </details><details class="tl-sec">
-              <summary>Phase B — security (now the largest phase, deliberately) <span class="tl-count">0/23</span></summary>
+              <summary>Phase B — security (now the largest phase, deliberately) <span class="tl-count">0/28</span></summary>
               <table class="tl">
                 <tbody>
                 <tr class="d3">
@@ -3572,6 +3572,26 @@ tr.d3 .tl-tx, tr.d4 .tl-tx { color: var(--muted, #6B6663); }
                   <td class="tl-id"><code>16.B.17.2</code></td>
                   <td class="tl-st"><span class="st-open">Not started</span></td>
                   <td class="tl-tx">What we do instead: one schema, a department column written at ingest (16.B.9), RLS, and the filter inside the function rather…</td>
+                </tr><tr class="d3">
+                  <td class="tl-id"><code>16.B.18</code></td>
+                  <td class="tl-st"><span class="st-open">Not started</span></td>
+                  <td class="tl-tx">THE ORDER IS THE GUARANTEE: permission is resolved BEFORE any data reaches an agent, and nothing states that as an invariant…</td>
+                </tr><tr class="d4">
+                  <td class="tl-id"><code>16.B.18.1</code></td>
+                  <td class="tl-st"><span class="st-open">Not started</span></td>
+                  <td class="tl-tx">What actually runs today, traced rather than described** — /api/brain/ask:</td>
+                </tr><tr class="d4">
+                  <td class="tl-id"><code>16.B.18.2</code></td>
+                  <td class="tl-st"><span class="st-open">Not started</span></td>
+                  <td class="tl-tx">So the review's requirement is MET for tools and fields, and NOT met for rows. Steps 4–6 mean a tool the asker may not use is…</td>
+                </tr><tr class="d4">
+                  <td class="tl-id"><code>16.B.18.3</code></td>
+                  <td class="tl-st"><span class="st-open">Not started</span></td>
+                  <td class="tl-tx">One hole worth naming: a service caller skips step 4 entirely. identity.isServiceCaller ? undefined : allowedToolNames(...) —…</td>
+                </tr><tr class="d4">
+                  <td class="tl-id"><code>16.B.18.4</code></td>
+                  <td class="tl-st"><span class="st-open">Not started</span></td>
+                  <td class="tl-tx">Make it structural, not conventional. 16.F.10's security context is the mechanism: if the only way to reach a tool is to pass a…</td>
                 </tr>
                 </tbody>
               </table>
@@ -3622,7 +3642,7 @@ tr.d3 .tl-tx, tr.d4 .tl-tx { color: var(--muted, #6B6663); }
                 </tbody>
               </table>
             </details><details class="tl-sec">
-              <summary>Phase E — learning (three items now, nine gated 2026-08-21) <span class="tl-count">0/22</span></summary>
+              <summary>Phase E — learning (three items now, nine gated 2026-08-21) <span class="tl-count">0/23</span></summary>
               <table class="tl">
                 <tbody>
                 <tr class="d3">
@@ -3688,7 +3708,7 @@ tr.d3 .tl-tx, tr.d4 .tl-tx { color: var(--muted, #6B6663); }
                 </tr><tr class="d3">
                   <td class="tl-id"><code>16.E.17</code></td>
                   <td class="tl-st"><span class="st-open">Not started</span></td>
-                  <td class="tl-tx">Conversation memory — the one memory layer with no plan at all.* §16.E designs LEARNING memory (what the system knows) and the…</td>
+                  <td class="tl-tx">SESSION memory — within one conversation.* (Renamed 2026-08-23 from "conversation memory". Rupash could not find "session" in the…</td>
                 </tr><tr class="d4">
                   <td class="tl-id"><code>16.E.17.1</code></td>
                   <td class="tl-st"><span class="st-open">Not started</span></td>
@@ -3697,6 +3717,10 @@ tr.d3 .tl-tx, tr.d4 .tl-tx { color: var(--muted, #6B6663); }
                   <td class="tl-id"><code>16.E.17.2</code></td>
                   <td class="tl-st"><span class="st-open">Not started</span></td>
                   <td class="tl-tx">Scoped by the same permissions as everything else.** A follow-up must not resolve against a previous turn the asker would not be…</td>
+                </tr><tr class="d4">
+                  <td class="tl-id"><code>16.E.17.3</code></td>
+                  <td class="tl-st"><span class="st-open">Not started</span></td>
+                  <td class="tl-tx">THE WHOLE MEMORY MAP, so nothing is assumed covered. The 2026-08-23 review names three layers by LIFETIME; §16.E.4 already names…</td>
                 </tr><tr class="d3">
                   <td class="tl-id"><code>16.E.18</code></td>
                   <td class="tl-st"><span class="st-open">Not started</span></td>
@@ -3773,9 +3797,9 @@ tr.d3 .tl-tx, tr.d4 .tl-tx { color: var(--muted, #6B6663); }
                   <td class="tl-st"><span class="st-open">Not started</span></td>
                   <td class="tl-tx">A department is chosen, not consulted.** A question that is plainly Maintenance goes to Maintenance; it does not go to every…</td>
                 </tr><tr class="d4">
-                  <td class="tl-id"><code>16.F.13.2</code></td>
+                  <td class="tl-id"><code>16.F.13.3</code></td>
                   <td class="tl-st"><span class="st-open">Not started</span></td>
-                  <td class="tl-tx">Measure the chain length the way tool rounds are already measured**, and treat a rising median as a regression rather than as…</td>
+                  <td class="tl-tx">A CHAIN is not a FAN-OUT, and conflating them loses both arguments.* A chain is sequential — A calls B, waits, calls C — and each…</td>
                 </tr><tr class="d3">
                   <td class="tl-id"><code>16.F.9</code></td>
                   <td class="tl-st"><span class="st-open">Not started</span></td>
@@ -3811,7 +3835,7 @@ tr.d3 .tl-tx, tr.d4 .tl-tx { color: var(--muted, #6B6663); }
         <table>
           <thead><tr><th>Section</th><th>Done</th><th>Open</th><th></th></tr></thead>
           <tbody>
-          <tr><td>1. Access & identity</td><td class="n">36</td><td class="n">4</td><td class="pcell"><span class="minibar"><i style="width:90%"></i></span> 90%</td></tr><tr><td>2. Admin Console</td><td class="n">61</td><td class="n">40</td><td class="pcell"><span class="minibar"><i style="width:60%"></i></span> 60%</td></tr><tr><td>2.9 Model benchmarking</td><td class="n">4</td><td class="n">1</td><td class="pcell"><span class="minibar"><i style="width:80%"></i></span> 80%</td></tr><tr><td>2.10 Admin console v2 — 🔨 *raised by Rupash 2026-08-17*</td><td class="n">20</td><td class="n">14</td><td class="pcell"><span class="minibar"><i style="width:59%"></i></span> 59%</td></tr><tr><td>2.11 Enterprise-grade sweep</td><td class="n">11</td><td class="n">10</td><td class="pcell"><span class="minibar"><i style="width:52%"></i></span> 52%</td></tr><tr><td>3. Infrastructure</td><td class="n">8</td><td class="n">16</td><td class="pcell"><span class="minibar"><i style="width:33%"></i></span> 33%</td></tr><tr><td>4. Data quality</td><td class="n">6</td><td class="n">3</td><td class="pcell"><span class="minibar"><i style="width:67%"></i></span> 67%</td></tr><tr><td>5. Knowledge — *Plan Phase 3, "ongoing"*</td><td class="n">2</td><td class="n">5</td><td class="pcell"><span class="minibar"><i style="width:29%"></i></span> 29%</td></tr><tr><td>6. MIRA's capability ladder — *Plan Phases 2, 6, 7, 8, 9, 10*</td><td class="n">26</td><td class="n">60</td><td class="pcell"><span class="minibar"><i style="width:30%"></i></span> 30%</td></tr><tr><td>7. Freshdesk AI assistant</td><td class="n">1</td><td class="n">6</td><td class="pcell"><span class="minibar"><i style="width:14%"></i></span> 14%</td></tr><tr><td>8. Commercial / Xero</td><td class="n">0</td><td class="n">6</td><td class="pcell"><span class="minibar"><i style="width:0%"></i></span> 0%</td></tr><tr><td>9. The other Brains</td><td class="n">4</td><td class="n">17</td><td class="pcell"><span class="minibar"><i style="width:19%"></i></span> 19%</td></tr><tr><td>10. Cost staging — *Plan §9*</td><td class="n">1</td><td class="n">6</td><td class="pcell"><span class="minibar"><i style="width:14%"></i></span> 14%</td></tr><tr><td>11. Adoption — *plan §10's third role*</td><td class="n">1</td><td class="n">4</td><td class="pcell"><span class="minibar"><i style="width:20%"></i></span> 20%</td></tr><tr><td>12. The role only Verz can fill — *Plan §10*</td><td class="n">0</td><td class="n">5</td><td class="pcell"><span class="minibar"><i style="width:0%"></i></span> 0%</td></tr><tr><td>13. Money redaction leaked through the byType buckets</td><td class="n">6</td><td class="n">2</td><td class="pcell"><span class="minibar"><i style="width:75%"></i></span> 75%</td></tr><tr><td>15. Platform architecture — Agent / Channel / Reasoner / Model separation</td><td class="n">28</td><td class="n">17</td><td class="pcell"><span class="minibar"><i style="width:62%"></i></span> 62%</td></tr><tr><td>16. The Company Brain platform — speed, learning, and the seams</td><td class="n">140</td><td class="n">85</td><td class="pcell"><span class="minibar"><i style="width:62%"></i></span> 62%</td></tr>
+          <tr><td>1. Access & identity</td><td class="n">36</td><td class="n">4</td><td class="pcell"><span class="minibar"><i style="width:90%"></i></span> 90%</td></tr><tr><td>2. Admin Console</td><td class="n">61</td><td class="n">40</td><td class="pcell"><span class="minibar"><i style="width:60%"></i></span> 60%</td></tr><tr><td>2.9 Model benchmarking</td><td class="n">4</td><td class="n">1</td><td class="pcell"><span class="minibar"><i style="width:80%"></i></span> 80%</td></tr><tr><td>2.10 Admin console v2 — 🔨 *raised by Rupash 2026-08-17*</td><td class="n">20</td><td class="n">14</td><td class="pcell"><span class="minibar"><i style="width:59%"></i></span> 59%</td></tr><tr><td>2.11 Enterprise-grade sweep</td><td class="n">11</td><td class="n">10</td><td class="pcell"><span class="minibar"><i style="width:52%"></i></span> 52%</td></tr><tr><td>3. Infrastructure</td><td class="n">8</td><td class="n">16</td><td class="pcell"><span class="minibar"><i style="width:33%"></i></span> 33%</td></tr><tr><td>4. Data quality</td><td class="n">6</td><td class="n">3</td><td class="pcell"><span class="minibar"><i style="width:67%"></i></span> 67%</td></tr><tr><td>5. Knowledge — *Plan Phase 3, "ongoing"*</td><td class="n">2</td><td class="n">5</td><td class="pcell"><span class="minibar"><i style="width:29%"></i></span> 29%</td></tr><tr><td>6. MIRA's capability ladder — *Plan Phases 2, 6, 7, 8, 9, 10*</td><td class="n">26</td><td class="n">60</td><td class="pcell"><span class="minibar"><i style="width:30%"></i></span> 30%</td></tr><tr><td>7. Freshdesk AI assistant</td><td class="n">1</td><td class="n">6</td><td class="pcell"><span class="minibar"><i style="width:14%"></i></span> 14%</td></tr><tr><td>8. Commercial / Xero</td><td class="n">0</td><td class="n">6</td><td class="pcell"><span class="minibar"><i style="width:0%"></i></span> 0%</td></tr><tr><td>9. The other Brains</td><td class="n">4</td><td class="n">17</td><td class="pcell"><span class="minibar"><i style="width:19%"></i></span> 19%</td></tr><tr><td>10. Cost staging — *Plan §9*</td><td class="n">1</td><td class="n">6</td><td class="pcell"><span class="minibar"><i style="width:14%"></i></span> 14%</td></tr><tr><td>11. Adoption — *plan §10's third role*</td><td class="n">1</td><td class="n">4</td><td class="pcell"><span class="minibar"><i style="width:20%"></i></span> 20%</td></tr><tr><td>12. The role only Verz can fill — *Plan §10*</td><td class="n">0</td><td class="n">5</td><td class="pcell"><span class="minibar"><i style="width:0%"></i></span> 0%</td></tr><tr><td>13. Money redaction leaked through the byType buckets</td><td class="n">6</td><td class="n">2</td><td class="pcell"><span class="minibar"><i style="width:75%"></i></span> 75%</td></tr><tr><td>15. Platform architecture — Agent / Channel / Reasoner / Model separation</td><td class="n">28</td><td class="n">17</td><td class="pcell"><span class="minibar"><i style="width:62%"></i></span> 62%</td></tr><tr><td>16. The Company Brain platform — speed, learning, and the seams</td><td class="n">140</td><td class="n">91</td><td class="pcell"><span class="minibar"><i style="width:61%"></i></span> 61%</td></tr>
           </tbody>
         </table>
       </details>
@@ -7901,37 +7925,37 @@ Phase E items gated, two deferred to Phase G, one merged.</p>
 </tr>
 <tr>
 <td>B — security</td>
-<td><strong>15</strong></td>
-<td><strong>21–27</strong></td>
-<td>~47</td>
+<td><strong>16</strong></td>
+<td><strong>22–29</strong></td>
+<td>~48</td>
 <td><strong>Grew 2026-08-23</strong> on the external review: ABAC (16.B.14), agent-to-agent as a capability call (16.B.15), the permission latency budget (16.B.16) and one recorded DECISION AGAINST separate per-department schemas (16.B.17). 16.B.6 gated, 16.B.7 merged into 16.B.5</td>
 </tr>
 <tr>
 <td>C — safety net</td>
 <td>3</td>
 <td>4–6</td>
-<td>~52</td>
+<td>~53</td>
 <td>Shadow runner ~2d; the other two ride on 16.A.1&#39;s corpus</td>
 </tr>
 <tr>
 <td>D — the seams</td>
 <td><strong>4</strong></td>
 <td><strong>7–9</strong></td>
-<td>~60</td>
+<td>~61</td>
 <td>Was 5. 16.D.2 gated. 16.D.5 still carries VPS provisioning, ~3d of the total</td>
 </tr>
 <tr>
 <td>E — learning</td>
 <td><strong>9</strong></td>
 <td><strong>16–20</strong></td>
-<td>~78</td>
+<td>~79</td>
 <td><strong>Grew twice.</strong> 2026-08-21 on Rupash&#39;s apprenticeship requirement (was 3 items at ~5 days; 16.E.9 and 16.E.10 un-paused because they learn from <em>work</em>, not ratings; episodes and mistakes added). 2026-08-23 on the external review: <strong>session memory (16.E.17) and persistent memory (16.E.18) are separate objects</strong> and neither existed in any plan. Nine still gated</td>
 </tr>
 <tr>
 <td>F — departments</td>
 <td><strong>12</strong></td>
 <td><strong>21–26</strong></td>
-<td>~101</td>
+<td>~102</td>
 <td>16.F.5, the second department, is ~4d and is the proof that everything before it worked. <strong>Grew 2026-08-23</strong>: the security context (16.F.10), per-agent model policy (16.F.12) and the no-gratuitous-chains rule (16.F.13)</td>
 </tr>
 <tr>
@@ -7942,8 +7966,8 @@ Phase E items gated, two deferred to Phase G, one merged.</p>
 <td>Not scheduled. Now carries the eleven gated items too</td>
 </tr>
 </tbody></table></div>
-<p><strong>Phases 0 through F: 91 to 112 working days</strong>, midpoint ~101.</p>
-<p><strong>It moved a third time on 2026-08-23, and upward, because of the external review.</strong> 79–96 → 91–112. Seven new items across four phases, and the honest thing is that a plan which absorbed an outside review without moving would be lying about one of the two. Three of the review&#39;s headline recommendations cost nothing because Phase B already owned them; the ones that moved the number are the ones that were genuinely absent — ABAC, both memory layers, and the security context.</p>
+<p><strong>Phases 0 through F: 92 to 114 working days</strong>, midpoint ~103.</p>
+<p><strong>It moved a third time on 2026-08-23, and upward, because of the external review.</strong> 79–96 → 92–114 (91–112, then 92–114 the same evening when Rupash pushed back on four answers and one of them — 16.B.18, permission-before-data as an invariant rather than a convention — turned out to be real work). Seven new items across four phases, and the honest thing is that a plan which absorbed an outside review without moving would be lying about one of the two. Three of the review&#39;s headline recommendations cost nothing because Phase B already owned them; the ones that moved the number are the ones that were genuinely absent — ABAC, both memory layers, and the security context.</p>
 <h3 id="the-2026-08-23-external-review-pointer-by-pointer">The 2026-08-23 external review, pointer by pointer</h3>
 <p>Rupash brought a ChatGPT review of the blueprint and asked for every pointer to
 be listed with what happened to it. <strong>Twenty-six pointers. Twelve were already
@@ -8764,6 +8788,64 @@ now has to land before Phase F, not merely before production.</strong></p>
 <li>16.B.17.2 ⬜ <strong>What we do instead: one schema, a department column written at ingest (16.B.9), RLS, and the filter inside the function rather than in each caller</strong> — the <code>v_service_expiry</code> pattern. <strong>The intent is adopted in full; only the mechanism is declined.</strong> If a department ever needs a genuinely separate blast radius — HR salary is the candidate — that is an argument for a separate DATABASE, not a separate schema in this one</li>
 </ul>
 </li>
+<li><p>16.B.18 ⬜ <strong>THE ORDER IS THE GUARANTEE: permission is resolved BEFORE any data reaches an agent, and nothing states that as an invariant today.</strong> Added 2026-08-23 after Rupash pointed out that the review&#39;s point was ORDERING and I had answered about latency. <strong>The order is already right, and it is right by convention rather than by construction</strong> — a reordering during a refactor would break it silently, because the answers would still look correct</p>
+<ul>
+<li><p>16.B.18.1 ⬜ <strong>What actually runs today, traced rather than described</strong> — <code>/api/brain/ask</code>:</p>
+<div class="tscroll"><table>
+<thead>
+<tr>
+<th>#</th>
+<th>Step</th>
+<th>Where</th>
+<th>What it decides</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>1</td>
+<td><code>resolveChannel</code></td>
+<td>route:133</td>
+<td>is this door registered and switched on</td>
+</tr>
+<tr>
+<td>2</td>
+<td><code>resolveIdentity</code></td>
+<td>route:165</td>
+<td>who is asking — unknown and suspended are refused here</td>
+</tr>
+<tr>
+<td>3</td>
+<td><code>checkLimits</code></td>
+<td>route:219</td>
+<td>rate limit and spend cap, <strong>before the money is spent</strong></td>
+</tr>
+<tr>
+<td>4</td>
+<td><code>allowedToolNames</code></td>
+<td>route:417</td>
+<td>which tools this person may use</td>
+</tr>
+<tr>
+<td>5</td>
+<td><code>answerQuestion</code></td>
+<td>route:482</td>
+<td><strong>the model is shown ONLY those tools</strong></td>
+</tr>
+<tr>
+<td>6</td>
+<td><code>executeBrainTool</code></td>
+<td>reasoner:267</td>
+<td>re-checked per call; capabilities passed for field redaction</td>
+</tr>
+</tbody></table></div>
+</li>
+<li><p>16.B.18.2 ⬜ <strong>So the review&#39;s requirement is MET for tools and fields, and NOT met for rows.</strong> Steps 4–6 mean a tool the asker may not use is never offered and cannot be called, and money fields are cut from the result before the model reads it. What no step decides is <strong>which records</strong> come back: <code>search_knowledge()</code> takes no scope (16.B.10), <code>assistant_sources</code> gates nothing (16.B.12), and <code>role_assistants</code> gates nothing (16.B.11). <strong>Permission-before-data is true at tool granularity and absent at row granularity</strong></p>
+</li>
+<li><p>16.B.18.3 ⬜ <strong>One hole worth naming: a service caller skips step 4 entirely.</strong> <code>identity.isServiceCaller ? undefined : allowedToolNames(...)</code> — undefined means no filtering, so a machine caller is offered every tool. Correct today, because a service token that names nobody is our own infrastructure asking on nobody&#39;s behalf. <strong>It stops being correct the moment a second machine consumer exists</strong>, which is what 16.D.2&#39;s MCP surface would create</p>
+</li>
+<li><p>16.B.18.4 ⬜ <strong>Make it structural, not conventional.</strong> 16.F.10&#39;s security context is the mechanism: if the only way to reach a tool is to pass a context object the gateway built, then an unpermitted call cannot be written, rather than being written and refused. <strong>A conformance test asserts the ORDER</strong> — the same shape as 16.C.2, which already asserts that redaction was applied and a trace emitted</p>
+</li>
+</ul>
+</li>
 </ul>
 <h3 id="phase-c-the-safety-net">Phase C — the safety net</h3>
 <ul>
@@ -8862,10 +8944,76 @@ distinct clusters</strong>, or <strong>1,000 questions</strong> accumulate.</p>
 </li>
 <li><p>16.E.6 ⬜ Ticket knowledge synthesis. <strong>17,950</strong> resolved HUMAN tickets against 16 knowledge documents — <em>corrected 2026-08-21; it said 30,107, which counted 12,229 pieces of automated mail.</em> <strong>Read <code>v_ticket_corpus</code>, never <code>tickets</code> directly.</strong> <strong>Two constraints:</strong> tickets carry no body text by design, so synthesis fetches from Freshdesk per selected ticket rather than bulk-storing 30,000 bodies; and <strong>synthesis must redact before it writes</strong> — an entry from a money-bearing ticket would otherwise carry contract values into a document anyone can read, bypassing field-level redaction entirely</p>
 </li>
-<li><p>16.E.17 ⬜ <strong>Conversation memory — the one memory layer with no plan at all.</strong> §16.E designs LEARNING memory (what the system knows) and the ledger records what was asked, but nothing resolves <em>&quot;what about the hosting?&quot;</em> against the previous turn. Every question is answered cold. The external review named this and it is a real hole: it is the difference between a search box and an assistant</p>
+<li><p>16.E.17 ⬜ <strong>SESSION memory — within one conversation.</strong> <em>(Renamed 2026-08-23 from &quot;conversation memory&quot;. Rupash could not find &quot;session&quot; in the roadmap, and he was right not to: the item did not use the word. Its old subtitle also said &quot;the one memory layer with no plan at all&quot;, which 16.E.18 made false an hour later — a claim of uniqueness is a claim that goes stale the moment a sibling lands.)</em> §16.E designs LEARNING memory (what the system knows) and the ledger records what was asked, but nothing resolves <em>&quot;what about the hosting?&quot;</em> against the previous turn. Every question is answered cold. The external review named this and it is a real hole: it is the difference between a search box and an assistant</p>
 <ul>
-<li>16.E.17.1 ⬜ <strong>It is OURS, not the model&#39;s.</strong> Never the provider&#39;s chat history — that ties the memory to a vendor the architecture exists to keep swappable, and 16.A.1&#39;s golden corpus is what gates swapping models in the first place</li>
-<li>16.E.17.2 ⬜ <strong>Scoped by the same permissions as everything else.</strong> A follow-up must not resolve against a previous turn the asker would not be allowed to ask today — roles change, and a remembered answer is still an answer</li>
+<li><p>16.E.17.1 ⬜ <strong>It is OURS, not the model&#39;s.</strong> Never the provider&#39;s chat history — that ties the memory to a vendor the architecture exists to keep swappable, and 16.A.1&#39;s golden corpus is what gates swapping models in the first place</p>
+</li>
+<li><p>16.E.17.2 ⬜ <strong>Scoped by the same permissions as everything else.</strong> A follow-up must not resolve against a previous turn the asker would not be allowed to ask today — roles change, and a remembered answer is still an answer</p>
+</li>
+<li><p>16.E.17.3 ⬜ <strong>THE WHOLE MEMORY MAP, so nothing is assumed covered.</strong> The 2026-08-23 review names three layers by LIFETIME; §16.E.4 already names five stores by KIND. <strong>They are different cuts of the same thing and both are needed</strong> — a persistent memory holding a belief and a persistent memory holding a policy must not behave alike</p>
+<div class="tscroll"><table>
+<thead>
+<tr>
+<th>Layer (lifetime)</th>
+<th>Lives for</th>
+<th>Item</th>
+<th>State</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><strong>Session</strong></td>
+<td>one conversation</td>
+<td>16.E.17</td>
+<td>nothing exists — every question answered cold</td>
+</tr>
+<tr>
+<td><strong>Persistent</strong></td>
+<td>across conversations</td>
+<td>16.E.18</td>
+<td>nothing exists — 605 conversations, none read back</td>
+</tr>
+<tr>
+<td><strong>Learning</strong></td>
+<td>across everyone</td>
+<td>16.E.1–16.E.16</td>
+<td>designed in depth, unstarted</td>
+</tr>
+</tbody></table></div>
+<div class="tscroll"><table>
+<thead>
+<tr>
+<th>Store (kind)</th>
+<th>Example</th>
+<th>Item</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>fact</td>
+<td>this SSL expires 26 Aug</td>
+<td>live — the synced database</td>
+</tr>
+<tr>
+<td>belief</td>
+<td>this client may be unhappy</td>
+<td>16.E.4 · 16.E.18</td>
+</tr>
+<tr>
+<td>policy</td>
+<td>no refunds above $500 unapproved</td>
+<td>16.B.8 · 16.E.8</td>
+</tr>
+<tr>
+<td>experience</td>
+<td>unresolved tickets correlate with non-renewal</td>
+<td>16.E.10</td>
+</tr>
+<tr>
+<td>memory (contextual)</td>
+<td>this client prefers email</td>
+<td>16.E.4 · 16.E.18</td>
+</tr>
+</tbody></table></div>
+</li>
 </ul>
 </li>
 <li><p>16.E.18 ⬜ <strong>PERSISTENT memory — the second of the review&#39;s three, and not the same thing as 16.E.17.</strong> Session memory resolves <em>&quot;what about the hosting?&quot;</em> against the previous turn and dies with the conversation. Persistent memory is what survives it: this person always asks about their own clients, this client&#39;s renewals are handled by Janice, this domain was already escalated last week. <strong>The ledger holds 605 conversations and reads none of them back</strong></p>
@@ -8893,10 +9041,10 @@ distinct clusters</strong>, or <strong>1,000 questions</strong> accumulate.</p>
 </ul>
 </li>
 <li>16.F.7 ⬜ <strong>Cross-department access as a capability, granted and logged.</strong> <em>&quot;Which maintenance clients has Sales quoted?&quot;</em> is a real question, not an edge case, and it spans two departments. Default is <strong>shared + own</strong>; anything wider is an explicit grant through the existing resolver (role capabilities ∪ grants − denies, deny wins) and lands in <code>audit_logs</code>. <strong>Without this the boundary is either useless or absolute</strong>, and both are wrong</li>
-<li>16.F.8 ⬜ <strong>Multi-department requests fan out; rights never merge.</strong> Rupash&#39;s rule: a question needing Maintenance and Web calls <strong>each agent separately, each inside its own scope</strong>, and the results are combined. Two things this must get right, and both are failure modes this repo already knows. <strong>(a) The combiner runs with the USER&#39;s rights, not the union of the agents&#39;</strong> — otherwise fan-out is a privilege-escalation machine, where two individually-permitted results are assembled into something neither agent could have returned. <strong>(b) A refused sub-agent is SAID, never silently dropped.</strong> If the asker may call Maintenance but not Web, the answer states that; a half-answer that reads as complete is the same defect as a total computed over only the populated rows (16.A.9), and it is worse here because the missing half is a permission decision the person needs to know about</li>
+<li>16.F.8 ⬜ <strong>Multi-department requests fan out; rights never merge.</strong> Rupash&#39;s rule: a question needing Maintenance and Web calls <strong>each agent separately, each inside its own scope</strong>, and the results are combined. <strong>CONCURRENTLY, and the item did not say so until 2026-08-23</strong> — Rupash asked whether <em>&quot;avoid unnecessary agent chains&quot;</em> meant the agents run in parallel, and the honest answer was that this item never said either way. It does now: <strong>two departments called in sequence cost two model waits (11–16s each) to produce one answer</strong>, and there is no dependency between them to justify it. Two things this must get right, and both are failure modes this repo already knows. <strong>(a) The combiner runs with the USER&#39;s rights, not the union of the agents&#39;</strong> — otherwise fan-out is a privilege-escalation machine, where two individually-permitted results are assembled into something neither agent could have returned. <strong>(b) A refused sub-agent is SAID, never silently dropped.</strong> If the asker may call Maintenance but not Web, the answer states that; a half-answer that reads as complete is the same defect as a total computed over only the populated rows (16.A.9), and it is worse here because the missing half is a permission decision the person needs to know about</li>
 <li>16.F.13 ⬜ <strong>The shortest path that answers wins — no agent chain for its own sake.</strong> The review&#39;s warning, and it has a measured basis here: <strong>220 of 232 conversations answer in one or two tool rounds</strong>, so most questions are not multi-step and a fan-out would add latency and error surface to buy nothing. Every extra hop is a model call (11-16s), a place for an error to compound, and a permission boundary to get right<ul>
 <li>16.F.13.1 ⬜ <strong>A department is chosen, not consulted.</strong> A question that is plainly Maintenance goes to Maintenance; it does not go to every department to see who answers. 16.F.8&#39;s fan-out is for questions that genuinely span two, which is why it is a separate item from routing</li>
-<li>16.F.13.2 ⬜ <strong>Measure the chain length the way tool rounds are already measured</strong>, and treat a rising median as a regression rather than as growth</li>
+<li>16.F.13.3 ⬜ <strong>A CHAIN is not a FAN-OUT, and conflating them loses both arguments.</strong> A <em>chain</em> is sequential — A calls B, waits, calls C — and each link is a model wait and a place for an error to compound; <strong>avoid it unless the work is genuinely sequential</strong> (B needs A&#39;s answer). A <em>fan-out</em> is 16.F.8: several agents called <strong>at the same time</strong> because the question spans them, and the only cost is the slowest one. <strong>Parallel is good, sequential is expensive, and the review&#39;s warning is about the second</strong>, and treat a rising median as a regression rather than as growth</li>
 </ul>
 </li>
 <li>16.F.9 ⬜ <strong>Specialised agents INSIDE a department — nothing builds one today.</strong> 16.F.2 makes the agent a parameter and 16.F.3 adds registry columns, and neither creates a second agent. The architecture says Maintenance holds seven — records, tickets, renewals, hosting, domains, SSL, troubleshooting — each with its own prompt, tool set, capabilities and model tier. <strong>Splitting the current single agent is the proof that an agent is a ROW rather than a deployment</strong>, and it has to happen before 16.F.5: a second <em>department</em> built on a model that has never held two <em>agents</em> would be proving the wrong thing. It is also what makes 16.B.11&#39;s user→agent check meaningful, since a check with one possible answer is not a check</li>

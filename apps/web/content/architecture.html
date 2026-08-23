@@ -266,7 +266,7 @@
       <span><b>Status</b> proposed</span>
       <span><b>Date</b> 20 Aug 2026</span>
       <span><b>Source</b> docs/ARCHITECTURE_DECISION.md</span>
-      <span><b>Tasks</b> ROADMAP &sect;16 &mdash; 79 items</span>
+      <span><b>Tasks</b> ROADMAP &sect;16 &mdash; 80 items</span>
     </div>
   </header>
 
@@ -279,7 +279,7 @@
 
     <figure style="margin:0;display:flex;flex-direction:column;gap:.75rem">
       <svg viewBox="0 0 1000 1000" role="img" style="max-width:100%;height:auto;display:block"
-     aria-label="The Company Brain as a layer stack, top to bottom: people and their permissions, channels which are doors rather than agents, the owned gateway running five permission checks, the router, the reasoner and orchestrator lanes, many specialised agents per department, the model gateway and models, the tool protocol, field-level redaction, retrieval, the shared and department-private database, the ingestion layers of sync queue verification and parsing, and the read-only sources. Observability spans every layer.">
+     aria-label="The Company Brain as a layer stack, top to bottom: people and their permissions, channels which are doors rather than agents, the owned gateway running five permission checks, the router, THREE lanes - fast with no model at all, answer, and task - many specialised agents per department, the model gateway and models, the tool protocol, field-level redaction, retrieval, the shared and department-private database, the ingestion layers of sync queue verification and parsing, and the read-only sources. Observability spans every layer.">
   <defs><marker id="sa" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="var(--muted)"/></marker></defs>
   <text x="120" y="52" font-size="9.5" fill="var(--muted)" text-anchor="end" font-family="JetBrains Mono, monospace">PEOPLE</text>
   <rect x="132" y="30" width="724" height="48" rx="5" fill="var(--surface)" stroke="var(--line)" stroke-width="1"/>
@@ -312,20 +312,26 @@
   <rect x="266" y="252" width="456" height="40" rx="5" fill="var(--surface)" stroke="var(--line)" stroke-width="1"/>
   <text x="494" y="268" font-size="11" fill="currentColor" text-anchor="middle" font-weight="600">channel binding &rarr; rules &rarr; cheap classifier</text>
   <text x="494" y="283" font-size="10" fill="var(--muted)" text-anchor="middle">never a full model call &middot; 16.F.4</text>
-  <line x1="400" y1="292" x2="310" y2="310" stroke="var(--muted)" stroke-width="1.2" marker-end="url(#sa)"/>
-  <line x1="590" y1="292" x2="680" y2="310" stroke="var(--muted)" stroke-width="1.2" marker-end="url(#sa)"/>
+  <line x1="400" y1="292" x2="255" y2="310" stroke="var(--muted)" stroke-width="1.2" marker-end="url(#sa)"/>
+  <line x1="494" y1="292" x2="494" y2="310" stroke="var(--muted)" stroke-width="1.2" marker-end="url(#sa)"/>
+  <line x1="590" y1="292" x2="734" y2="310" stroke="var(--muted)" stroke-width="1.2" marker-end="url(#sa)"/>
   <text x="120" y="332" font-size="9.5" fill="var(--muted)" text-anchor="end" font-family="JetBrains Mono, monospace">REASONER</text>
   <text x="120" y="347" font-size="9.5" fill="var(--muted)" text-anchor="end" font-family="JetBrains Mono, monospace">ORCHESTRATOR</text>
-  <rect x="132" y="314" width="358" height="56" rx="5" fill="var(--surface)" stroke="var(--owned)" stroke-width="2"/>
-  <text x="311" y="333" font-size="11" fill="var(--owned)" text-anchor="middle" font-weight="600">QUESTION LANE &nbsp;~95%</text>
-  <text x="311" y="349" font-size="10.5" fill="currentColor" text-anchor="middle">Vercel AI SDK &mdash; a LIBRARY, in-process</text>
-  <text x="311" y="363" font-size="10" fill="var(--muted)" text-anchor="middle">streaming &middot; cache &middot; 2&ndash;3s &middot; 16.A.3</text>
-  <rect x="498" y="314" width="358" height="56" rx="5" fill="var(--surface)" stroke="var(--line)" stroke-width="1" stroke-dasharray="4 3"/>
-  <text x="677" y="333" font-size="11" fill="currentColor" text-anchor="middle" font-weight="600">TASK LANE &nbsp;~5%</text>
-  <text x="677" y="349" font-size="10.5" fill="currentColor" text-anchor="middle">Dify &mdash; an ORCHESTRATOR, a service</text>
-  <text x="677" y="363" font-size="10" fill="var(--muted)" text-anchor="middle">multi-step &middot; async &middot; Phase G</text>
-  <line x1="311" y1="370" x2="420" y2="392" stroke="var(--muted)" stroke-width="1.2" marker-end="url(#sa)"/>
-  <line x1="677" y1="370" x2="568" y2="392" stroke="var(--muted)" stroke-width="1.2" marker-end="url(#sa)"/>
+  <rect x="132" y="314" width="232" height="56" rx="5" fill="var(--surface)" stroke="currentColor" stroke-width="1.6" stroke-dasharray="4 3"/>
+  <text x="248" y="333" font-size="11" fill="currentColor" text-anchor="middle" font-weight="600">FAST LANE &nbsp;NO MODEL</text>
+  <text x="248" y="349" font-size="10.5" fill="currentColor" text-anchor="middle">cache hit &middot; rule-answered shape</text>
+  <text x="248" y="363" font-size="10" fill="var(--muted)" text-anchor="middle">&lt;1.5s &middot; 16.A.5 &middot; 16.A.6</text>
+  <rect x="378" y="314" width="232" height="56" rx="5" fill="var(--surface)" stroke="var(--owned)" stroke-width="2"/>
+  <text x="494" y="333" font-size="11" fill="var(--owned)" text-anchor="middle" font-weight="600">ANSWER LANE &nbsp;~95%</text>
+  <text x="494" y="349" font-size="10.5" fill="currentColor" text-anchor="middle">AI SDK &mdash; a LIBRARY, in-process</text>
+  <text x="494" y="363" font-size="10" fill="var(--muted)" text-anchor="middle">streaming &middot; 2&ndash;3s &middot; 16.A.3</text>
+  <rect x="624" y="314" width="232" height="56" rx="5" fill="var(--surface)" stroke="var(--line)" stroke-width="1" stroke-dasharray="4 3"/>
+  <text x="740" y="333" font-size="11" fill="currentColor" text-anchor="middle" font-weight="600">TASK LANE &nbsp;~5%</text>
+  <text x="740" y="349" font-size="10.5" fill="currentColor" text-anchor="middle">Dify &mdash; an ORCHESTRATOR, a service</text>
+  <text x="740" y="363" font-size="10" fill="var(--muted)" text-anchor="middle">multi-step &middot; async &middot; Phase G</text>
+  <text x="494" y="384" font-size="9.5" fill="var(--muted)" text-anchor="middle">every lane passes the gate above &mdash; skipping the MODEL never means skipping the CHECK</text>
+  <line x1="248" y1="390" x2="430" y2="394" stroke="var(--muted)" stroke-width="1.2" marker-end="url(#sa)"/>
+  <line x1="740" y1="390" x2="558" y2="394" stroke="var(--muted)" stroke-width="1.2" marker-end="url(#sa)"/>
   <text x="120" y="414" font-size="9.5" fill="var(--muted)" text-anchor="end" font-family="JetBrains Mono, monospace">AGENTS</text>
   <text x="120" y="429" font-size="9.5" fill="var(--muted)" text-anchor="end" font-family="JetBrains Mono, monospace">many per dept</text>
   <rect x="132" y="396" width="174" height="108" rx="5" fill="var(--teal-soft)" stroke="var(--owned)" stroke-width="2"/>
@@ -434,7 +440,7 @@
   <text x="931" y="654" font-size="9.5" fill="var(--muted)" text-anchor="middle">every call,</text>
   <text x="931" y="668" font-size="9.5" fill="var(--muted)" text-anchor="middle">every refusal</text>
 </svg>
-      <figcaption style="font-size:.85rem;color:var(--muted)">Every channel enters the same gateway, so access control is written once &mdash; <b>a channel is a door into an agent, never an agent itself</b>. The router picks <b>which agent</b> and <b>which lane</b>. The four department brains are four sets of knowledge, tools and rules over <b>one shared foundation</b>, and every tool result passes through the fifth permission check, field-level redaction, before it can reach an answer.</figcaption>
+      <figcaption style="font-size:.85rem;color:var(--muted)">Every channel enters the same gateway, so access control is written once &mdash; <b>a channel is a door into an agent, never an agent itself</b>. The router picks <b>which agent</b> and <b>which of three lanes</b> &mdash; and the <b>fast lane reaches no model at all</b>, which is what makes a 4.06x repeat rate worth something. The four department brains are four sets of knowledge, tools and rules over <b>one shared foundation</b>, and every tool result passes through the fifth permission check, field-level redaction, before it can reach an answer.</figcaption>
     </figure>
 
     <div class="callout col">
@@ -1020,9 +1026,9 @@ conversations             472
         <thead><tr><th>#</th><th>What the review asked for</th><th>State</th><th>Where it lives, and what measuring found</th></tr></thead>
         <tbody>
           <tr><td class="num">1</td><td>Learning pipeline</td><td><span class="rv rv-t">tracked</span></td><td>Phase E &mdash; 18 items, 9 gated. Designed in more depth than the review asks for</td></tr>
-          <tr><td class="num">2</td><td>Memory in distinct types</td><td><span class="rv rv-p">part new</span></td><td>Learning memory is Phase E. <b>Session and persistent had no plan at all</b> &rarr; 16.E.17, 16.E.18</td></tr>
+          <tr><td class="num">2</td><td>Memory in distinct types</td><td><span class="rv rv-p">part new</span></td><td><b>All three added.</b> Session &rarr; 16.E.17 &middot; persistent &rarr; 16.E.18 &middot; learning was already Phase E. <b>16.E.17.3 maps every layer AND every store</b> so nothing is assumed covered &mdash; lifetime and kind are different cuts and both are needed</td></tr>
           <tr><td class="num">3</td><td>Persistent memory specifically</td><td><span class="rv rv-n">NEW</span></td><td>16.E.18. <b>605 conversations, none read back.</b> A belief store, not a fact store</td></tr>
-          <tr><td class="num">4</td><td>Permission checks should be fast</td><td><span class="rv rv-y">already true</span></td><td>Measured: <code>employee_capabilities</code> <b>49ms median</b> against a <b>27.9s median answer &mdash; 0.15%</b> of the wait. 16.B.16 caps what Phase B adds</td></tr>
+          <tr><td class="num">4</td><td>Permission checked <b>first</b>, and fast &mdash; no data to an agent the asker may not reach</td><td><span class="rv rv-p">part new</span></td><td><b>ORDER: met for tools, absent for rows.</b> Identity and capability resolve before the model is called, and the model is shown <em>only</em> permitted tools &mdash; but no step decides <em>which records</em> come back (16.B.10, 16.B.11, 16.B.12). <b>16.B.18</b> makes the order an invariant with a conformance test instead of a convention. <b>LATENCY: already fine</b> &mdash; <code>employee_capabilities</code> <b>49ms</b> against a <b>27.9s</b> answer, <b>0.15%</b>; 16.B.16 caps what Phase B adds</td></tr>
           <tr><td class="num">5</td><td>Avoid unnecessary agent chains</td><td><span class="rv rv-n">NEW</span></td><td>16.F.13. <b>354 of 361</b> traced conversations answer in 1&ndash;2 tool rounds &mdash; most questions are not multi-step</td></tr>
           <tr><td class="num">6</td><td>Three speed lanes</td><td><span class="rv rv-a">ADOPTED &mdash; architecture changed</span></td><td>&sect;04 above said <b>two</b> until 23 Aug. Now three. 16.A.11 makes the lane chosen and logged</td></tr>
           <tr><td class="num">7</td><td>Do not use AI for every request</td><td><span class="rv rv-t">tracked</span></td><td>16.A.5 answer cache, 16.A.6 fast-path router. Repeat factor re-measured at <b>4.06x</b></td></tr>
@@ -1114,7 +1120,7 @@ conversations             472
   </section>
 
   <footer class="col">
-    Full reasoning and rejected options live in <code>docs/ARCHITECTURE_DECISION.md</code>; the trackable task list is <code>docs/ROADMAP.md</code> &sect;16, eight phases and 79 items, with &sect;15 absorbed as Phase 0.
+    Full reasoning and rejected options live in <code>docs/ARCHITECTURE_DECISION.md</code>; the trackable task list is <code>docs/ROADMAP.md</code> &sect;16, eight phases and 80 items, with &sect;15 absorbed as Phase 0.
     Measurements taken 20 August 2026 against the live v2 database.
   </footer>
 
