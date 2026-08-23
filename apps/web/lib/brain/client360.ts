@@ -1,5 +1,9 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { hoursTracking, hoursCaveat } from "./hours-tracking.ts";
+// `./redact.ts` with the extension and no path alias: this module is loaded by
+// raw Node from evals/, and one aliased import here broke eval:money for two
+// commits while typecheck, lint and build all passed.
+import { coveredTotal } from "./redact.ts";
 
 /**
  * The "client 360" read — everything hanging off one client in one call.
@@ -363,7 +367,15 @@ export async function getClient360(supabase: SupabaseClient, id: string) {
               // the column says. Same instinct as credit_type: a number about
               // hours means different things depending on what sits beside it.
               ...(() => {
-                const t = hoursTracking({ used_man_hours: p.used_man_hours, start_date: p.start_date, end_date: p.end_date });
+                const t = hoursTracking({
+            used_man_hours: p.used_man_hours,
+            start_date: p.start_date,
+            end_date: p.end_date,
+            // 16.0.8.5: without the balance the function cannot tell an untouched
+            // allowance from an absence, and degrades to the weaker sentence.
+            bal_man_hours: p.bal_man_hours,
+            man_hours: p.man_hours,
+          });
                 const c = hoursCaveat(t);
                 return c ? { hours_tracking: t, hours_caveat: c } : { hours_tracking: t };
               })(),
@@ -384,6 +396,42 @@ export async function getClient360(supabase: SupabaseClient, id: string) {
         .map((l) => l.expires_at)
         .filter(Boolean)
         .sort()[0] ?? null,
+    },
+    /**
+     * WHAT VERZ HAS ON RECORD FOR THIS CLIENT IN MONEY — each figure welded to
+     * the population it was computed over (roadmap 16.A.9).
+     *
+     * These are new. `client_360` used to return the priced rows and no total,
+     * which sounds safer than returning a total and is not: something still has
+     * to add them up, and that something was the model, over rows where 76% of
+     * service lines and 94% of plans carry no figure at all. A model summing
+     * the visible prices produces a confident total across a quarter of the
+     * data with no denominator anywhere in the object to contradict it. Doing
+     * the arithmetic HERE is what makes the denominator inseparable from it.
+     *
+     * ALWAYS PRESENT, even when every count is zero — unlike `group_members`,
+     * `no_website_reason` and the rest, which are omitted when empty precisely
+     * so nobody reads an empty key as a finding. This one is the opposite case:
+     * an absent denominator is the defect, and a denominator that disappears
+     * when it is zero is an absent denominator with extra steps.
+     *
+     * `contract_value`, not `maintenance_value`: both are populated on the same
+     * 3,292 rows, but only 261 carry a non-zero contract value against 80 for
+     * maintenance_value, and contract_value is the column the rest of this
+     * codebase treats as the client's commercial figure (0090/0091).
+     */
+    recorded_value: {
+      service_lines: coveredTotal("live domain, hosting, SSL and CDN lines for this client", lines, "price"),
+      maintenance_all: coveredTotal(
+        "maintenance contracts on file for this client, every period including expired ones",
+        plans,
+        "contract_value"
+      ),
+      maintenance_active: coveredTotal(
+        "maintenance contracts currently active for this client",
+        activePlans,
+        "contract_value"
+      ),
     },
     ticket_count_recent: (tickets ?? []).length,
   };

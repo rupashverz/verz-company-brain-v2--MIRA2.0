@@ -35,7 +35,79 @@ export interface ToolTrace {
  * completely different problems: one is a bug, the other is a search that
  * needs loosening or a question that needed a clarification.
  */
+/**
+ * EVERY COVERED TOTAL IN THE RESULT, RENDERED — found by walking, never named.
+ *
+ * Roadmap 16.A.9: a total may not reach a caller without the denominator it was
+ * computed over, and the trace is one of the callers. "17,264 expiring in 30
+ * days" in a trace row is the same lie as in an answer, and it is the version
+ * that gets read months later by somebody reconstructing what happened.
+ *
+ * IT IS A WALK, AND THAT IS THE WHOLE DESIGN. Writing the coverage into each
+ * `case` below would put the guarantee back on the same footing as the key list
+ * that leaked prices through `hosting`: correct until the response shape grows,
+ * and then quietly not. Because this searches for the discriminator, a tool that
+ * starts returning a covered total gets it in its trace without anyone
+ * remembering — including a tool whose `case` does not exist yet and falls to
+ * the default.
+ *
+ * The result reaching this function has ALREADY been redacted, so for an asker
+ * without the Money capability the amount is gone and only the coverage
+ * remains. That is the intended reading: the trace records what that person was
+ * actually shown.
+ */
+function coverageSuffix(result: unknown): string {
+  const parts: string[] = [];
+  const seen = new Set<object>();
+
+  const walk = (value: unknown, label: string): void => {
+    if (value === null || typeof value !== "object") return;
+    if (seen.has(value)) return;
+    seen.add(value);
+    if (Array.isArray(value)) {
+      // Aggregates are not expected inside row arrays, but a walk that assumes
+      // where a thing lives is the walk that misses it.
+      value.forEach((v, i) => walk(v, `${label}[${i}]`));
+      return;
+    }
+    const obj = value as Record<string, unknown>;
+    if (obj.aggregate === "covered") {
+      const rows = Number(obj.rows ?? 0);
+      const withValue = Number(obj.with_value ?? 0);
+      const amount =
+        obj.total_withheld === true
+          ? "withheld"
+          : typeof obj.total === "number"
+            ? `${obj.total.toLocaleString("en-US", { maximumFractionDigits: 0 })} ${obj.currency ?? ""}`.trim()
+            : "no value";
+      parts.push(`${label} ${amount} over ${withValue}/${rows}`);
+      return;
+    }
+    for (const [k, v] of Object.entries(obj)) walk(v, k);
+  };
+
+  walk(result, "value");
+  if (!parts.length) return "";
+  // Capped: `result_summary` is read as one line on the trace screen, and a
+  // client with several aggregates would otherwise push the actual summary off
+  // the end of it.
+  const shown = parts.slice(0, 3).join(" · ") + (parts.length > 3 ? ` (+${parts.length - 3})` : "");
+  return ` [cov: ${shown}]`;
+}
+
 export function summariseToolResult(
+  toolName: string,
+  result: unknown
+): { summary: string; rows: number | null; ok: boolean; error?: string } {
+  const core = summariseCore(toolName, result);
+  // Appended HERE, once, rather than inside each case — so no case can forget
+  // and `find_client` (which delegates to the client_360 case) cannot get it
+  // twice.
+  const suffix = core.ok ? coverageSuffix(result) : "";
+  return suffix ? { ...core, summary: core.summary + suffix } : core;
+}
+
+function summariseCore(
   toolName: string,
   result: unknown
 ): { summary: string; rows: number | null; ok: boolean; error?: string } {
@@ -78,7 +150,10 @@ export function summariseToolResult(
           summary: matches === 0 ? "no client matched" : `${matches} candidates, none loaded`,
         };
       }
-      const loaded = summariseToolResult("client_360", result);
+      // summariseCore, not summariseToolResult: the coverage suffix is appended
+      // once at the boundary, and delegating to the public function here would
+      // stamp it on twice.
+      const loaded = summariseCore("client_360", result);
       const matched = r.matched as { name?: string } | undefined;
       return { ...loaded, summary: `resolved "${matched?.name ?? "?"}" and loaded: ${loaded.summary}` };
     }

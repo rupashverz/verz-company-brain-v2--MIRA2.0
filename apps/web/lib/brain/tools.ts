@@ -3,7 +3,7 @@ import type { LlmToolDef } from "@/lib/brain/llm/types";
 import { getClient360 } from "@/lib/brain/client360";
 import { getWebsite360, findWebsitesByDomain } from "@/lib/brain/website360";
 import { checkSite, compareWithRecord } from "@/lib/brain/live-check";
-import { redactMoney } from "@/lib/brain/redact";
+import { redactMoney, coveredTotal } from "@/lib/brain/redact";
 import { isVerzOwnDomain } from "@/lib/verz-domains";
 
 /**
@@ -756,22 +756,98 @@ export async function executeBrainTool(
       const { data, error } = await q;
       if (error) return { error: error.message };
 
-      let countQ = supabase
-        .from("v_service_expiry")
-        .select("id", { count: "exact", head: true })
-        .gte("days_until_expiry", lo)
-        .lte("days_until_expiry", hi);
-      if (args.line_type) countQ = countQ.eq("line_type", String(args.line_type));
-      if (args.status) countQ = countQ.eq("status", String(args.status));
-      const { count } = await countQ;
+      /**
+       * THE COVERAGE SCAN, AND WHY IT REPLACED THE COUNT QUERY (16.A.9).
+       *
+       * This is the tool behind the measured defect: "17,264 expiring in the
+       * next 30 days" was the sum of every price in that window and covered 51
+       * of 176 lines, with nothing in the result to say so.
+       *
+       * TWO DENOMINATORS WERE MISSING, NOT ONE. The old code capped `services`
+       * at 100 and reported `total_matching` from a separate exact count, which
+       * covers the truncation — but any total a caller computes from the
+       * returned rows is over at most 100 of them, and NOTHING said how many of
+       * those carried a price. So the scan runs over every matching row and
+       * `total_matching` now comes from its length: one query answers both
+       * questions, and the count and the aggregate cannot disagree, which is
+       * the failure this codebase keeps paying for.
+       *
+       * BOUNDED BY THE DATA, not by the argument. `v_service_expiry` holds
+       * 2,920 dated live lines in total, so however wide a window the model
+       * asks for, this is at most three pages of a two-column select. Paginated
+       * with `.range()` because a plain `.select()` silently caps at 1,000, and
+       * ordered so the pages cannot overlap or skip.
+       *
+       * `error` IS CHECKED ON EVERY PAGE. The count query it replaces did not
+       * check its own — PostgREST returns an error rather than a partial result
+       * for a bad column name, and an unchecked error reads exactly like "no
+       * rows", which is four bugs in one day of this repo's history.
+       */
+      const scan: Array<Record<string, unknown>> = [];
+      const PAGE = 1000;
+      for (let from = 0; ; from += PAGE) {
+        let scanQ = supabase
+          .from("v_service_expiry")
+          .select("price, currency")
+          .gte("days_until_expiry", lo)
+          .lte("days_until_expiry", hi)
+          .order("id", { ascending: true })
+          .range(from, from + PAGE - 1);
+        if (args.line_type) scanQ = scanQ.eq("line_type", String(args.line_type));
+        if (args.status) scanQ = scanQ.eq("status", String(args.status));
+        const { data: page, error: scanError } = await scanQ;
+        if (scanError) return { error: scanError.message };
+        scan.push(...(page ?? []));
+        if (!page || page.length < PAGE) break;
+      }
 
-      return {
+      const windowWords =
+        daysAhead >= 0
+          ? `service lines expiring in the next ${daysAhead} days`
+          : `service lines that expired in the last ${Math.abs(daysAhead)} days`;
+      const filterWords =
+        (args.line_type ? `, ${String(args.line_type)} only` : "") +
+        (args.status ? `, status ${String(args.status)}` : "");
+
+      /**
+       * THIS TOOL WAS NEVER REDACTED, AND 112 OF 126 PEOPLE CAN CALL IT.
+       *
+       * Found while adding the aggregate above, by running the real tool as an
+       * asker without `client.money` and reading the rows rather than assuming
+       * the gate covered it. `expiring_services` and `expiring_maintenance` are
+       * gated on the `renewals` capability (0029, `assistant_tools` →
+       * `permissions.capability_key`), which `staff` and `viewer` both hold and
+       * neither pairs with `client.money`. `staff` is the default role for the
+       * Lark directory sync: 112 of the 126 synced people sit on it.
+       *
+       * So every one of them could ask "what's expiring this month" and get
+       * `price` and `currency` on every row — the same shape as the 2026-08-18
+       * leak through `hosting`, in the two tools nobody had applied
+       * `redactMoney` to at all. `client_360` and `website_360` both do.
+       *
+       * It is fixed HERE rather than reported onward because the covered total
+       * added above is a SUM of exactly those prices: shipping it without this
+       * would turn a row-level leak into a row-level leak plus a headline
+       * figure. The coverage counts survive — see the argument in redact.ts.
+       */
+      const canSeeRenewalMoney = !capabilities || capabilities.has("client.money");
+      const servicesPayload = {
         window_days: daysAhead,
-        total_matching: count ?? data?.length ?? 0,
+        total_matching: scan.length,
         returned: data?.length ?? 0,
+        /**
+         * The renewal value of this window, carrying its own denominator. It
+         * is computed over ALL `total_matching` rows, not the up-to-100 in
+         * `services` — a total over the page would be a third wrong number.
+         */
+        recorded_value: coveredTotal(windowWords + filterWords, scan, "price"),
         services: data ?? [],
         note: "Lark's reminder-tracking columns were deleted at source on 2026-08-15, so there is no longer a record of which reminders were sent. Use renew_note ('Renewed', 'No Reply', 'Reply No Renew', 'To Renew') to judge where a conversation stands.",
       };
+      const servicesSafe = redactMoney(servicesPayload, canSeeRenewalMoney);
+      return servicesSafe.note
+        ? { ...servicesSafe.data, access_note: servicesSafe.note }
+        : servicesSafe.data;
     }
 
     case "expiring_maintenance": {
@@ -811,12 +887,71 @@ export async function executeBrainTool(
       const { data, error } = await q;
       if (error) return { error: error.message };
 
-      return {
+      /**
+       * SAME SCAN, AND THIS TOOL WAS MISSING A DENOMINATOR THE OTHER ONE HAD.
+       *
+       * `expiring_services` at least reported `total_matching` beside its
+       * capped 100 rows. This one reported only `returned`, so a window holding
+       * 400 contracts came back as 100 with nothing saying the other 300
+       * existed — a truncation the answer could not mention because it was not
+       * told about it. Both denominators are added here in one change.
+       *
+       * `maintenance_value` is the column this VIEW exposes; `contract_value`
+       * is NOT on it (checked, rather than assumed — PostgREST fails the whole
+       * query on an unknown column and the failure reads as "no rows"). The two
+       * differ in coverage: 3,292 plans carry a non-null maintenance_value and
+       * only 80 a non-zero one, against 261 for contract_value. That gap is
+       * itself the point of reporting coverage rather than a bare sum.
+       *
+       * There is no currency column on this view. Laravel records Singapore
+       * dollars, so `coveredTotal` falls back to SGD; if a second currency ever
+       * appears in Laravel this is where it would have to be read.
+       */
+      const scan: Array<Record<string, unknown>> = [];
+      const PAGE = 1000;
+      for (let from = 0; ; from += PAGE) {
+        let scanQ = supabase
+          .from("v_maintenance_expiry")
+          .select("maintenance_value")
+          .gte("days_until_end", lo)
+          .lte("days_until_end", hi)
+          .order("id", { ascending: true })
+          .range(from, from + PAGE - 1);
+        if (args.credit_type != null) {
+          const ct = String(args.credit_type).toLowerCase();
+          if (ct === "paid" || ct === "free") scanQ = scanQ.eq("credit_type", ct);
+        }
+        if (args.max_remaining_hours != null) {
+          scanQ = scanQ.lte("bal_man_hours", Number(args.max_remaining_hours));
+        }
+        const { data: page, error: scanError } = await scanQ;
+        if (scanError) return { error: scanError.message };
+        scan.push(...(page ?? []));
+        if (!page || page.length < PAGE) break;
+      }
+
+      const windowWords =
+        daysAhead >= 0
+          ? `maintenance contracts ending in the next ${daysAhead} days`
+          : `maintenance contracts that ended in the last ${Math.abs(daysAhead)} days`;
+
+      // Same leak, same fix — `maintenance_value` sits on every returned
+      // contract row and this tool is behind the same `renewals` capability.
+      // `bal_man_hours` and the rest of the service-credit columns are NOT
+      // money and survive, which is the distinction Rupash drew on 2026-08-15.
+      const canSeeMaintenanceMoney = !capabilities || capabilities.has("client.money");
+      const maintenancePayload = {
         window_days: daysAhead,
+        total_matching: scan.length,
         returned: data?.length ?? 0,
+        recorded_value: coveredTotal(windowWords, scan, "maintenance_value"),
         contracts: data ?? [],
         note: "Laravel keeps every renewal year as its own row, so a client renewing for years appears several times with different periods. That is history, not duplication.",
       };
+      const maintenanceSafe = redactMoney(maintenancePayload, canSeeMaintenanceMoney);
+      return maintenanceSafe.note
+        ? { ...maintenanceSafe.data, access_note: maintenanceSafe.note }
+        : maintenanceSafe.data;
     }
 
     case "portfolio_summary": {

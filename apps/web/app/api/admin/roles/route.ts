@@ -91,9 +91,15 @@ export async function POST(req: NextRequest) {
       const key = name.toLowerCase().replace(/[^a-z0-9]+/g, "_").replace(/^_|_$/g, "");
       if (!name || !key) return NextResponse.json({ error: "A name is required" }, { status: 400 });
 
-      // The role, its mira role_assistants row (a role reaching no assistant
-      // can hold every capability and still do nothing, which is a confusing
-      // way to start) and the audit row, atomic (0076, admin_roles_create).
+      // The role and its audit row, atomic (0076, admin_roles_create).
+      //
+      // 0109: this used to ALSO insert a role_assistants row for mira, and the
+      // reasoning was sound while that table gated nothing — a role reaching no
+      // assistant could hold every capability and still do nothing, which is a
+      // confusing way to start. 0108 made it enforcement, and an auto-grant on a
+      // control that gates means every role silently reaches whatever the create
+      // function hardcoded. A new role now reaches no agent, and the refusal
+      // names its own fix: grant it at /admin/assistants/[key].
       const { error } = await supabase.rpc("admin_roles_create", {
         p_key: key, p_name: name, p_description: body.description ?? null,
         p_actor_type: "employee", p_actor_id: actorIdentifier,
