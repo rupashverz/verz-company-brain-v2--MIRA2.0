@@ -232,7 +232,26 @@ export async function executeBrainTool(
    *
    * Undefined means no filtering — service callers, and allow_all mode.
    */
-  capabilities?: Set<string>
+  capabilities?: Set<string>,
+  /**
+   * 16.B.14 — the asker's own identity, for ROW-level ABAC. A different axis
+   * from `capabilities`: that answers "which fields", this answers "which
+   * records" (16.B.14.2 — rows first, fields second).
+   *
+   * Optional and additive, so every existing call site (reasoner.ts,
+   * unmodified) omits it and gets exactly today's unscoped behaviour —
+   * `getClient360` treats a missing employeeId identically to before this
+   * parameter existed.
+   *
+   * NOT YET POPULATED FROM A LIVE QUESTION. `ReasonerRequest` carries no
+   * employee id today, and threading one through reasoner.ts and
+   * app/api/brain/ask/route.ts is outside this lane's file ownership — the
+   * exact gap 0126 already documented for search_knowledge's p_employee_id
+   * ("no caller passes an identity yet ... one line in each of three files
+   * this lane may not edit"). The mechanism itself is real and is proven
+   * directly, bypassing the reasoner, in scripts/pm-scope-probe.mjs.
+   */
+  identity?: { employeeId?: string | null }
 ): Promise<unknown> {
   switch (name) {
     case "search_clients": {
@@ -654,7 +673,13 @@ export async function executeBrainTool(
         };
       }
 
-      const record = await executeBrainTool(supabase, "client_360", { clientId: matches[0].id }, capabilities);
+      const record = await executeBrainTool(
+        supabase,
+        "client_360",
+        { clientId: matches[0].id },
+        capabilities,
+        identity
+      );
       if ((record as { error?: string }).error) return { matched: matches[0], ...(record as object) };
       return { matched: matches[0], ...(record as object) };
     }
@@ -662,7 +687,7 @@ export async function executeBrainTool(
     case "client_360": {
       const clientId = String(args.clientId ?? "");
       if (!clientId) return { error: "clientId is required" };
-      const result = await getClient360(supabase, clientId);
+      const result = await getClient360(supabase, clientId, { employeeId: identity?.employeeId ?? null });
       if (!result) return { error: "Client not found" };
 
       // Undefined capabilities means unfiltered, which is what service

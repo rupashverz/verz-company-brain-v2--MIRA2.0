@@ -451,10 +451,10 @@ tr.d3 .tl-tx, tr.d4 .tl-tx { color: var(--muted, #6B6663); }
       </p>
       <div class="progress">
         <div class="progress-head">
-          <span class="progress-pct">65%</span>
-          <span class="progress-say"><b>530</b> done of <b>820</b> tracked tasks &middot; <b>284</b> to go (21 part done)</span>
+          <span class="progress-pct">66%</span>
+          <span class="progress-say"><b>547</b> done of <b>828</b> tracked tasks &middot; <b>275</b> to go (21 part done)</span>
         </div>
-        <div class="bar"><i style="width:65%"></i></div>
+        <div class="bar"><i style="width:66%"></i></div>
         <p class="progress-note">
           <b>6</b> blocked (real work, waiting on something outside this repo)
           ARE divided by, for the same reason retired is not: blocking a task must not
@@ -480,7 +480,7 @@ tr.d3 .tl-tx, tr.d4 .tl-tx { color: var(--muted, #6B6663); }
       <p class="doingnow idle"><b>Nothing in hand right now.</b> Next up: <code>16.0.8.4</code> Now unblocked — it was a business finding, so §2's paid-vs-free section is where it goes. And the segmentation gives it something…</p>
 
       <details class="tasklist" open>
-        <summary>Every task, 841 of them</summary>
+        <summary>Every task, 849 of them</summary>
         <p class="tl-note">
           Generated from the same lines the bar counts, so the two cannot disagree.
           <b>Part done</b> means started and unfinished — it does <em>not</em> mean somebody is
@@ -3852,7 +3852,7 @@ tr.d3 .tl-tx, tr.d4 .tl-tx { color: var(--muted, #6B6663); }
                 </tbody>
               </table>
             </details><details class="tl-sec">
-              <summary>Phase B — security (now the largest phase, deliberately) <span class="tl-count">56/78</span></summary>
+              <summary>Phase B — security (now the largest phase, deliberately) <span class="tl-count">73/86</span></summary>
               <table class="tl">
                 <tbody>
                 <tr class="d3">
@@ -4013,24 +4013,52 @@ tr.d3 .tl-tx, tr.d4 .tl-tx { color: var(--muted, #6B6663); }
                   <td class="tl-tx">NOT EXERCISED, and recorded as such rather than as a pass: a second agent bounded differently from the first.** There is one…</td>
                 </tr><tr class="d3">
                   <td class="tl-id"><code>16.B.13</code></td>
-                  <td class="tl-st"><span class="st-open">Not started</span></td>
-                  <td class="tl-tx">Level 4 — agent → agent, and it must be evaluated with the USER's rights, never the calling agent's. No agent-to-agent path…</td>
+                  <td class="tl-st"><span class="st-done">Done</span></td>
+                  <td class="tl-tx">DONE 2026-08-25 — migration 0131: assistant_links (the allowed-edge list) and assistant_calls (the log). Ships empty on purpose —…</td>
+                </tr><tr class="d4">
+                  <td class="tl-id"><code>16.B.13.1</code></td>
+                  <td class="tl-st"><span class="st-done">Done</span></td>
+                  <td class="tl-tx">Two separate facts, composed, neither alone the answer.** lib/brain/agent-links.ts's decideAgentCall()/resolveAgentCall() check…</td>
+                </tr><tr class="d4">
+                  <td class="tl-id"><code>16.B.13.3</code></td>
+                  <td class="tl-st"><span class="st-done">Done</span></td>
+                  <td class="tl-tx">Constructed proof, 25/25, 0 not-exercised, inside a rolled-back transaction** (agent-links-probe.mjs) — a fully-entitled real…</td>
+                </tr><tr class="d4">
+                  <td class="tl-id"><code>16.B.13.5</code></td>
+                  <td class="tl-st"><span class="st-done">Done</span></td>
+                  <td class="tl-tx">Verified independently after applying 0131**: eval:agent-links went from 16/16 (pre-migration, live section skipped) to 21/21…</td>
+                </tr><tr class="d4">
+                  <td class="tl-id"><code>16.B.13.6</code></td>
+                  <td class="tl-st"><span class="st-done">Done</span></td>
+                  <td class="tl-tx">Deliberately NOT built: a SQL function for the edge check, or a column for which capability was requested inside the target.** A…</td>
                 </tr><tr class="d3">
                   <td class="tl-id"><code>16.B.3</code></td>
                   <td class="tl-st"><span class="st-open">Not started</span></td>
                   <td class="tl-tx">Action risk tiers made architectural, not conventional. READ → RECOMMEND → ACT → HIGH-RISK, approval required from ACT upward.…</td>
                 </tr><tr class="d3">
                   <td class="tl-id"><code>16.B.14</code></td>
-                  <td class="tl-st"><span class="st-open">Not started</span></td>
-                  <td class="tl-tx">ABAC — the third leg of the policy engine, and the only one genuinely absent. The review asks for RBAC and ABAC and per-person…</td>
+                  <td class="tl-st"><span class="st-done">Done</span></td>
+                  <td class="tl-tx">DONE 2026-08-25 — migration 0132: capability_row_scopes + employee_row_scope(), ABAC as a real mechanism — but the item's OWN…</td>
                 </tr><tr class="d4">
                   <td class="tl-id"><code>16.B.14.1</code></td>
-                  <td class="tl-st"><span class="st-open">Not started</span></td>
-                  <td class="tl-tx">It belongs in the same resolver, not beside it.* employee_capabilities is already "the single definition; never reimplement this…</td>
+                  <td class="tl-st"><span class="st-done">Done</span></td>
+                  <td class="tl-tx">Confirmed, and followed.* Original: "It belongs in the same resolver, not beside it. employee_capabilities is already 'the single…</td>
                 </tr><tr class="d4">
                   <td class="tl-id"><code>16.B.14.2</code></td>
-                  <td class="tl-st"><span class="st-open">Not started</span></td>
-                  <td class="tl-tx">Rows first, fields second.** ABAC decides WHICH RECORDS you may see; stripDeep already decides which FIELDS. Conflating them is…</td>
+                  <td class="tl-st"><span class="st-done">Done</span></td>
+                  <td class="tl-tx">Confirmed, and followed.* Original: "Rows first, fields second. ABAC decides WHICH RECORDS you may see; stripDeep already decides…</td>
+                </tr><tr class="d4">
+                  <td class="tl-id"><code>16.B.14.6</code></td>
+                  <td class="tl-st"><span class="st-done">Done</span></td>
+                  <td class="tl-tx">Constructed proof, two files, for a real technical reason.** scripts/pm-scope-probe.mjs (live, rolled back) inserts two synthetic…</td>
+                </tr><tr class="d4">
+                  <td class="tl-id"><code>16.B.14.7</code></td>
+                  <td class="tl-st"><span class="st-done">Done</span></td>
+                  <td class="tl-tx">Two seeded failure modes prove the eval isn't vacuous**: --seed no-filter (neuters the mock's filtering, simulating a rule that…</td>
+                </tr><tr class="d4">
+                  <td class="tl-id"><code>16.B.14.9</code></td>
+                  <td class="tl-st"><span class="st-done">Done</span></td>
+                  <td class="tl-tx">Verified independently after applying 0132**: eval:pm-row-scope 9/9 → 12/12 (live section newly exercised), pm-scope-probe.mjs 0…</td>
                 </tr><tr class="d3">
                   <td class="tl-id"><code>16.B.15</code></td>
                   <td class="tl-st"><span class="st-open">Not started</span></td>
@@ -4149,24 +4177,28 @@ tr.d3 .tl-tx, tr.d4 .tl-tx { color: var(--muted, #6B6663); }
                   <td class="tl-tx">What we do instead: one schema, a department column written at ingest (16.B.9), RLS, and the filter inside the function rather…</td>
                 </tr><tr class="d3">
                   <td class="tl-id"><code>16.B.18</code></td>
-                  <td class="tl-st"><span class="st-open">Not started</span></td>
-                  <td class="tl-tx">THE ORDER IS THE GUARANTEE: permission is resolved BEFORE any data reaches an agent, and nothing states that as an invariant…</td>
-                </tr><tr class="d4">
-                  <td class="tl-id"><code>16.B.18.1</code></td>
-                  <td class="tl-st"><span class="st-open">Not started</span></td>
-                  <td class="tl-tx">What actually runs today, traced rather than described** — /api/brain/ask:</td>
-                </tr><tr class="d4">
-                  <td class="tl-id"><code>16.B.18.2</code></td>
-                  <td class="tl-st"><span class="st-open">Not started</span></td>
-                  <td class="tl-tx">So the review's requirement is MET for tools and fields, and NOT met for rows. Steps 4–6 mean a tool the asker may not use is…</td>
-                </tr><tr class="d4">
-                  <td class="tl-id"><code>16.B.18.3</code></td>
-                  <td class="tl-st"><span class="st-open">Not started</span></td>
-                  <td class="tl-tx">One hole worth naming: a service caller skips step 4 entirely. identity.isServiceCaller ? undefined : allowedToolNames(...) —…</td>
+                  <td class="tl-st"><span class="st-done">Done</span></td>
+                  <td class="tl-tx">DONE 2026-08-25 — evals/permission-order.mjs (30 checks) asserts the route's gate order from live source text, not a hardcoded…</td>
                 </tr><tr class="d4">
                   <td class="tl-id"><code>16.B.18.4</code></td>
-                  <td class="tl-st"><span class="st-open">Not started</span></td>
-                  <td class="tl-tx">Make it structural, not conventional. 16.F.10's security context is the mechanism: if the only way to reach a tool is to pass a…</td>
+                  <td class="tl-st"><span class="st-done">Done</span></td>
+                  <td class="tl-tx">The "structural, not conventional" half is explicitly deferred, not forgotten — it depends on 16.F.10's security-context object,…</td>
+                </tr><tr class="d4">
+                  <td class="tl-id"><code>16.B.18.5</code></td>
+                  <td class="tl-st"><span class="st-done">Done</span></td>
+                  <td class="tl-tx">The ordering-proof mechanism, and why it isn't a hook.** Neither route.ts nor reasoner.ts is raw-Node-importable (both pull in…</td>
+                </tr><tr class="d4">
+                  <td class="tl-id"><code>16.B.18.6</code></td>
+                  <td class="tl-st"><span class="st-done">Done</span></td>
+                  <td class="tl-tx">Proved twice — an always-on regression check and a --prove-failure seed, both independently verified.** Always-on: swaps…</td>
+                </tr><tr class="d4">
+                  <td class="tl-id"><code>16.B.18.7</code></td>
+                  <td class="tl-st"><span class="st-done">Done</span></td>
+                  <td class="tl-tx">The 16.B.19 tool-result guard (wave 8) was added to the table as new steps, not left as a gap the eval couldn't see**: 6a…</td>
+                </tr><tr class="d4">
+                  <td class="tl-id"><code>16.B.18.8</code></td>
+                  <td class="tl-st"><span class="st-done">Done</span></td>
+                  <td class="tl-tx">Verified independently**: node evals/permission-order.mjs 30/30 live · 25/25 credential-free (2 sections skip gracefully with an…</td>
                 </tr>
                 </tbody>
               </table>
@@ -4426,7 +4458,7 @@ tr.d3 .tl-tx, tr.d4 .tl-tx { color: var(--muted, #6B6663); }
         <table>
           <thead><tr><th>Section</th><th>Done</th><th>Open</th><th></th></tr></thead>
           <tbody>
-          <tr><td>1. Access & identity</td><td class="n">36</td><td class="n">4</td><td class="pcell"><span class="minibar"><i style="width:90%"></i></span> 90%</td></tr><tr><td>2. Admin Console</td><td class="n">61</td><td class="n">40</td><td class="pcell"><span class="minibar"><i style="width:60%"></i></span> 60%</td></tr><tr><td>2.9 Model benchmarking</td><td class="n">4</td><td class="n">1</td><td class="pcell"><span class="minibar"><i style="width:80%"></i></span> 80%</td></tr><tr><td>2.10 Admin console v2 — 🔨 *raised by Rupash 2026-08-17*</td><td class="n">20</td><td class="n">14</td><td class="pcell"><span class="minibar"><i style="width:59%"></i></span> 59%</td></tr><tr><td>2.11 Enterprise-grade sweep</td><td class="n">11</td><td class="n">10</td><td class="pcell"><span class="minibar"><i style="width:52%"></i></span> 52%</td></tr><tr><td>3. Infrastructure</td><td class="n">8</td><td class="n">16</td><td class="pcell"><span class="minibar"><i style="width:33%"></i></span> 33%</td></tr><tr><td>4. Data quality</td><td class="n">6</td><td class="n">3</td><td class="pcell"><span class="minibar"><i style="width:67%"></i></span> 67%</td></tr><tr><td>5. Knowledge — *Plan Phase 3, "ongoing"*</td><td class="n">2</td><td class="n">5</td><td class="pcell"><span class="minibar"><i style="width:29%"></i></span> 29%</td></tr><tr><td>6. MIRA's capability ladder — *Plan Phases 2, 6, 7, 8, 9, 10*</td><td class="n">26</td><td class="n">60</td><td class="pcell"><span class="minibar"><i style="width:30%"></i></span> 30%</td></tr><tr><td>7. Freshdesk AI assistant</td><td class="n">1</td><td class="n">6</td><td class="pcell"><span class="minibar"><i style="width:14%"></i></span> 14%</td></tr><tr><td>8. Commercial / Xero</td><td class="n">0</td><td class="n">6</td><td class="pcell"><span class="minibar"><i style="width:0%"></i></span> 0%</td></tr><tr><td>9. The other Brains</td><td class="n">4</td><td class="n">17</td><td class="pcell"><span class="minibar"><i style="width:19%"></i></span> 19%</td></tr><tr><td>10. Cost staging — *Plan §9*</td><td class="n">1</td><td class="n">6</td><td class="pcell"><span class="minibar"><i style="width:14%"></i></span> 14%</td></tr><tr><td>11. Adoption — *plan §10's third role*</td><td class="n">1</td><td class="n">4</td><td class="pcell"><span class="minibar"><i style="width:20%"></i></span> 20%</td></tr><tr><td>12. The role only Verz can fill — *Plan §10*</td><td class="n">0</td><td class="n">5</td><td class="pcell"><span class="minibar"><i style="width:0%"></i></span> 0%</td></tr><tr><td>13. Money redaction leaked through the byType buckets</td><td class="n">6</td><td class="n">2</td><td class="pcell"><span class="minibar"><i style="width:75%"></i></span> 75%</td></tr><tr><td>15. Platform architecture — Agent / Channel / Reasoner / Model separation</td><td class="n">71</td><td class="n">2</td><td class="pcell"><span class="minibar"><i style="width:97%"></i></span> 97%</td></tr><tr><td>16. The Company Brain platform — speed, learning, and the seams</td><td class="n">272</td><td class="n">83</td><td class="pcell"><span class="minibar"><i style="width:77%"></i></span> 77%</td></tr>
+          <tr><td>1. Access & identity</td><td class="n">36</td><td class="n">4</td><td class="pcell"><span class="minibar"><i style="width:90%"></i></span> 90%</td></tr><tr><td>2. Admin Console</td><td class="n">61</td><td class="n">40</td><td class="pcell"><span class="minibar"><i style="width:60%"></i></span> 60%</td></tr><tr><td>2.9 Model benchmarking</td><td class="n">4</td><td class="n">1</td><td class="pcell"><span class="minibar"><i style="width:80%"></i></span> 80%</td></tr><tr><td>2.10 Admin console v2 — 🔨 *raised by Rupash 2026-08-17*</td><td class="n">20</td><td class="n">14</td><td class="pcell"><span class="minibar"><i style="width:59%"></i></span> 59%</td></tr><tr><td>2.11 Enterprise-grade sweep</td><td class="n">11</td><td class="n">10</td><td class="pcell"><span class="minibar"><i style="width:52%"></i></span> 52%</td></tr><tr><td>3. Infrastructure</td><td class="n">8</td><td class="n">16</td><td class="pcell"><span class="minibar"><i style="width:33%"></i></span> 33%</td></tr><tr><td>4. Data quality</td><td class="n">6</td><td class="n">3</td><td class="pcell"><span class="minibar"><i style="width:67%"></i></span> 67%</td></tr><tr><td>5. Knowledge — *Plan Phase 3, "ongoing"*</td><td class="n">2</td><td class="n">5</td><td class="pcell"><span class="minibar"><i style="width:29%"></i></span> 29%</td></tr><tr><td>6. MIRA's capability ladder — *Plan Phases 2, 6, 7, 8, 9, 10*</td><td class="n">26</td><td class="n">60</td><td class="pcell"><span class="minibar"><i style="width:30%"></i></span> 30%</td></tr><tr><td>7. Freshdesk AI assistant</td><td class="n">1</td><td class="n">6</td><td class="pcell"><span class="minibar"><i style="width:14%"></i></span> 14%</td></tr><tr><td>8. Commercial / Xero</td><td class="n">0</td><td class="n">6</td><td class="pcell"><span class="minibar"><i style="width:0%"></i></span> 0%</td></tr><tr><td>9. The other Brains</td><td class="n">4</td><td class="n">17</td><td class="pcell"><span class="minibar"><i style="width:19%"></i></span> 19%</td></tr><tr><td>10. Cost staging — *Plan §9*</td><td class="n">1</td><td class="n">6</td><td class="pcell"><span class="minibar"><i style="width:14%"></i></span> 14%</td></tr><tr><td>11. Adoption — *plan §10's third role*</td><td class="n">1</td><td class="n">4</td><td class="pcell"><span class="minibar"><i style="width:20%"></i></span> 20%</td></tr><tr><td>12. The role only Verz can fill — *Plan §10*</td><td class="n">0</td><td class="n">5</td><td class="pcell"><span class="minibar"><i style="width:0%"></i></span> 0%</td></tr><tr><td>13. Money redaction leaked through the byType buckets</td><td class="n">6</td><td class="n">2</td><td class="pcell"><span class="minibar"><i style="width:75%"></i></span> 75%</td></tr><tr><td>15. Platform architecture — Agent / Channel / Reasoner / Model separation</td><td class="n">71</td><td class="n">2</td><td class="pcell"><span class="minibar"><i style="width:97%"></i></span> 97%</td></tr><tr><td>16. The Company Brain platform — speed, learning, and the seams</td><td class="n">289</td><td class="n">74</td><td class="pcell"><span class="minibar"><i style="width:80%"></i></span> 80%</td></tr>
           </tbody>
         </table>
       </details>
@@ -9547,14 +9579,29 @@ now has to land before Phase F, not merely before production.</strong></p>
 <li><del>16.B.12.6</del> ✅ <strong>NOT EXERCISED, and recorded as such rather than as a pass: a second agent bounded differently from the first.</strong> There is one agent, so every refusal above is demonstrated by removing a source from it rather than by two agents differing. Reported as such rather than as a pass</li>
 </ul>
 </li>
-<li><p>16.B.13 ⬜ <strong>Level 4 — agent → agent, and it must be evaluated with the USER&#39;s rights, never the calling agent&#39;s.</strong> No agent-to-agent path exists yet, which makes this the moment to get it right. <strong>This exact mistake is already in the repo&#39;s history:</strong> <code>resolveIdentity()</code> exempted any caller holding a service token, so the Lark webhook — trusted infrastructure — asking <em>on behalf of a person</em> skipped the whitelist entirely, and flipping the flag would have changed nothing while looking like it had. A service token attests <strong>where a request came from, not that it is on nobody&#39;s behalf</strong>. Agent A calling Agent B is the same shape: A is trusted infrastructure asking for a person, and that person is who the check is about. An explicit allowed-edge list, checked per call, logged</p>
+<li><p><del>16.B.13</del> ✅ <strong>DONE 2026-08-25 — migration 0131: <code>assistant_links</code> (the allowed-edge list) and <code>assistant_calls</code> (the log). Ships empty on purpose — <code>assistants</code> holds one row, so there is no real second agent to grant an edge to; the day 16.F.9 registers one, an edge is a data change, not a schema change</strong></p>
+<ul>
+<li><del>16.B.13.1</del> ✅ <strong>Two separate facts, composed, neither alone the answer.</strong> <code>lib/brain/agent-links.ts</code>&#39;s <code>decideAgentCall()</code>/<code>resolveAgentCall()</code> check (1) is this EDGE open (<code>assistant_links</code>, structural, says nothing about any person) and (2) does the ORIGINAL USER reach the target agent — calling <code>resolveIdentity()</code> unchanged, composing 16.B.11&#39;s department gate and 16.B.12&#39;s agent/source gate for free rather than reimplementing either, the <code>readFixtureDates()</code> failure aimed at a permission check this time</li>
+<li><del>16.B.13.2</del> ⚠️ <strong>The historical bug generalised one layer, and a NEW failure mode this level adds beyond what 16.B.11 needed.</strong> <code>serviceCallerExemption</code>&#39;s fix required a NAMED PERSON for its exemption to be withheld; level 4 has no exemption to withhold at all — an agent-to-agent call naming nobody must be refused outright (<code>no_user_identity</code>) and NOT by falling through to <code>resolveIdentity()</code>&#39;s &quot;unknown person&quot; branch, which reads <code>BRAIN_ACCESS_MODE</code>&#39;s live <code>allow_all</code> default as permission. Refused BEFORE any round trip that could reach that branch</li>
+<li><del>16.B.13.3</del> ✅ <strong>Constructed proof, 25/25, 0 not-exercised, inside a rolled-back transaction</strong> (<code>agent-links-probe.mjs</code>) — a fully-entitled real employee (Akash) still refused with no edge (<code>edge_not_allowed</code>); a real suspended employee still refused despite an OPEN edge (<code>user_not_permitted</code>, reason <code>suspended</code> carried through unchanged, not re-derived); the historical bug reproduced on the real <code>serviceCallerExemption</code> function and shown <code>decideAgentCall</code> never reaches that path; a department-denied employee refuses with the SPECIFIC reason (<code>department_not_permitted</code>), not a generic one; an entitled employee called agent-to-agent gets the exact same tool set a direct ask would — not a second, weaker path</li>
+<li><del>16.B.13.4</del> ⚠️ <strong>A genuine new PostgREST silent-failure shape, one HTTP form over from the known one.</strong> <code>.select(&quot;id&quot;, {count:&quot;exact&quot;, head:true})</code> against a table that DOES NOT EXIST returns <code>status:204, error:null, count:null</code> — no error at all — where a plain <code>.select(...)</code> correctly surfaces <code>PGRST205</code>. First caught this reading &quot;0131 not applied&quot; as &quot;applied, 0 rows&quot;; fixed by switching to plain selects in both new scripts. The same family CLAUDE.md already documents for a bad column name, now known for a missing table too</li>
+<li><del>16.B.13.5</del> ✅ <strong>Verified independently after applying 0131</strong>: <code>eval:agent-links</code> went from 16/16 (pre-migration, live section skipped) to 21/21 (post-migration, 5 more live checks exercised); <code>agent-links-probe.mjs</code> 0 failures/0 not-exercised, using a before/after row-count comparison rather than a hardcoded absence assertion — the exact fix wave 8 needed to apply to two sibling probes after ITS OWN migrations landed, arrived at here independently rather than repeating the mistake</li>
+<li><del>16.B.13.6</del> ✅ <strong>Deliberately NOT built: a SQL function for the edge check, or a column for which capability was requested inside the target.</strong> A plain RLS&#39;d table is enough — nothing needs to compose it inside <code>resolve_access_context</code>. The capability-of-the-request column is 16.B.15&#39;s shape and does not exist yet; a column nothing populates is the exact <code>client.money</code>-gates-nothing failure this repo has already shipped more than once</li>
+</ul>
 </li>
 <li><p>16.B.3 ⬜ Action risk tiers made architectural, not conventional. READ → RECOMMEND → ACT → HIGH-RISK, approval required from ACT upward. <code>docs/PERMISSIONS.md</code> states this; nothing enforces it. Must land <strong>before</strong> any tool can write</p>
 </li>
-<li><p>16.B.14 ⬜ <strong>ABAC — the third leg of the policy engine, and the only one genuinely absent.</strong> The review asks for RBAC <strong>and</strong> ABAC <strong>and</strong> per-person overrides. Measured: RBAC is live (<code>role_capabilities</code>, 40 rows across 9 roles), per-person overrides exist (<code>employee_adjustments</code>, 0 rows, wired into <code>employee_capabilities</code>). <strong>There is no attribute-based rule anywhere.</strong> <em>&quot;Can this PM see only their own projects?&quot;</em> cannot be expressed today — a capability is held or not held, with no predicate over the record being asked about</p>
+<li><p><del>16.B.14</del> ✅ <strong>DONE 2026-08-25 — migration 0132: <code>capability_row_scopes</code> + <code>employee_row_scope()</code>, ABAC as a real mechanism — but the item&#39;s OWN premise about which column to scope by was wrong, and correcting that is the more important half of what shipped</strong></p>
 <ul>
-<li>16.B.14.1 ⬜ <strong>It belongs in the same resolver, not beside it.</strong> <code>employee_capabilities</code> is already <em>&quot;the single definition; never reimplement this in application code&quot;</em> (0029&#39;s own comment). An attribute rule evaluated somewhere else is a second definition, and this repo has paid for those</li>
-<li>16.B.14.2 ⬜ <strong>Rows first, fields second.</strong> ABAC decides WHICH RECORDS you may see; <code>stripDeep</code> already decides which FIELDS. Conflating them is how 16.B.10 and 16.B.12 nearly became one item</li>
+<li><del>16.B.14.1</del> ✅ <strong>Confirmed, and followed.</strong> <em>Original: &quot;It belongs in the same resolver, not beside it. <code>employee_capabilities</code> is already &#39;the single definition; never reimplement this in application code&#39; (0029&#39;s own comment).&quot;</em> <code>employee_row_scope()</code> is the same &quot;function reports, caller decides&quot; split as <code>resolve_access_context</code>/<code>assistant_permitted_tools</code>, one level lower — rows, not capabilities — not a second definition living beside the first</li>
+<li><del>16.B.14.2</del> ✅ <strong>Confirmed, and followed.</strong> <em>Original: &quot;Rows first, fields second. ABAC decides WHICH RECORDS you may see; <code>stripDeep</code> already decides which FIELDS.&quot;</em> <code>lib/brain/row-scope.ts</code> turns the resolver&#39;s report into a literal <code>.ilike()</code> on the SAME query a tool already runs — a WHERE-clause addition, not a second retrieval path, and <code>stripDeep</code>/<code>redact.ts</code> are untouched</li>
+<li><del>16.B.14.3</del> ⚠️ <strong>Measured first, and the item&#39;s named test case doesn&#39;t work the way it reads.</strong> CLAUDE.md&#39;s &quot;4,514 of 4,537 populated&quot; figure is real but measures <code>maintenance_plans.project_manager_raw</code> — Laravel&#39;s own internal user id, <strong>no FK to <code>employees</code></strong>, and 0017&#39;s own comment already warned against inventing that mapping (&quot;the <code>type_of_hosting</code> guessing mistake&quot;). The only column with any human-readable identity signal is <code>pm_name</code>, populated on <strong>28 of 4,544 rows (0.6%)</strong> — of its 12 distinct values, exactly 2 normalise to a real employee, and <strong>neither holds <code>role_key = &#39;project_manager&#39;</code>. Zero active employees hold that role today</strong>, confirmed live</li>
+<li><del>16.B.14.4</del> ⚠️ <strong>Absence means UNSCOPED here, the one deliberate exception to this codebase&#39;s usual &quot;absence must refuse&quot; rule</strong> (0117&#39;s empty <code>tool_sources</code>, 0123&#39;s unowned-and-unpublished, 0126&#39;s null <code>p_employee_id</code>) — because those all guard the FLOOR of a brand-new gate, and this narrows a grant <code>employee_capabilities()</code> ALREADY made through the existing, unchanged RBAC path. Refusing on absence here would not add a floor; it would silently narrow <code>client.records</code> for the other 125 people a rule about <code>role_key = &#39;project_manager&#39;</code> was never meant to touch</li>
+<li><del>16.B.14.5</del> ⚠️ <strong>Switched genuinely on, not merely built — and flagged as a decision, not shipped silently.</strong> The seed rule is live in <code>capability_row_scopes</code>, scoping <code>client.records</code>/<code>project_manager</code>/<code>maintenance_plans</code> by <code>pm_name</code>. It changes <strong>nobody&#39;s current access</strong> (0 active PMs). But if a real person is ever assigned <code>role_key = &#39;project_manager&#39;</code>, they will be scoped to plans whose <code>pm_name</code> names them — which, at 0.6% coverage, means most of their OWN plans (the ones with no <code>pm_name</code> at all) would also be invisible to them. <strong>That is a real, known data-quality limitation, not a mechanism gap, and is Rupash&#39;s decision to make before assigning anyone to the role</strong> — either a real Laravel-PM-to-employee mapping needs building, or <code>pm_name</code> coverage needs improving; neither is guessed at here</li>
+<li><del>16.B.14.6</del> ✅ <strong>Constructed proof, two files, for a real technical reason.</strong> <code>scripts/pm-scope-probe.mjs</code> (live, rolled back) inserts two synthetic PMs sharing one client with one plan each, proves each sees only their own plan, proves a control role and a synthetic super admin are unaffected, proves ILIKE-with-no-wildcards is exact-match not substring (so &quot;Alpha&quot; alone does not false-positive against a longer name) — PostgREST cannot see this transaction&#39;s own uncommitted rows, so <code>evals/pm-row-scope.mjs</code> separately calls the REAL, unmodified <code>getClient360</code>/<code>applyRowScope</code> against a mocked client instead, closing the gap the transaction-scoped probe structurally cannot</li>
+<li><del>16.B.14.7</del> ✅ <strong>Two seeded failure modes prove the eval isn&#39;t vacuous</strong>: <code>--seed no-filter</code> (neuters the mock&#39;s filtering, simulating a rule that enforces nothing) fails 3/6; <code>--seed always-scope</code> (a rule escaping its intended scope) fails 1/9 — the mirror-image regression, caught separately from the first</li>
+<li><del>16.B.14.8</del> ⚠️ <strong>The honest limit, stated rather than silently claimed finished: this does not yet reach the live reasoner loop.</strong> <code>ReasonerRequest</code> carries no employee id today, and threading one through <code>reasoner.ts</code>/<code>app/api/brain/ask/route.ts</code> was outside this lane&#39;s file ownership — the EXACT gap 16.B.10 already documented for <code>search_knowledge</code>&#39;s <code>p_employee_id</code> (&quot;no caller passes an identity yet&quot;). The mechanism is real and proven directly, bypassing the reasoner; wiring the reasoner itself is a named follow-up</li>
+<li><del>16.B.14.9</del> ✅ <strong>Verified independently after applying 0132</strong>: <code>eval:pm-row-scope</code> 9/9 → 12/12 (live section newly exercised), <code>pm-scope-probe.mjs</code> 0 failures/1 not-exercised, using the same before/after-comparison discipline (<code>capability_row_scopes&#39; existence is unchanged by this run — preexisted=true now=true</code>) wave 8 had to retrofit onto two sibling probes — arrived at here independently, the lesson having propagated forward through the grounding material rather than needing to be relearned</li>
 </ul>
 </li>
 <li><p>16.B.15 ⬜ <strong>Agent to agent is a CAPABILITY CALL, never a conversation.</strong> 16.B.13 settles <em>whose rights apply</em>; this settles <em>what the call looks like</em>. The review&#39;s shape is right: <code>request_renewal_status(client_id)</code> and not <em>&quot;ask the Renewal Agent about this client&quot;</em>. <strong>A free-text hop is a prompt-injection surface between two trusted components</strong> — 16.B.1 guards the gateway, and an agent-to-agent channel that carries prose is a second door with no guard on it</p>
@@ -9612,62 +9659,16 @@ now has to land before Phase F, not merely before production.</strong></p>
 <li>16.B.17.2 ⬜ <strong>What we do instead: one schema, a department column written at ingest (16.B.9), RLS, and the filter inside the function rather than in each caller</strong> — the <code>v_service_expiry</code> pattern. <strong>The intent is adopted in full; only the mechanism is declined.</strong> If a department ever needs a genuinely separate blast radius — HR salary is the candidate — that is an argument for a separate DATABASE, not a separate schema in this one</li>
 </ul>
 </li>
-<li><p>16.B.18 ⬜ <strong>THE ORDER IS THE GUARANTEE: permission is resolved BEFORE any data reaches an agent, and nothing states that as an invariant today.</strong> Added 2026-08-23 after Rupash pointed out that the review&#39;s point was ORDERING and I had answered about latency. <strong>The order is already right, and it is right by convention rather than by construction</strong> — a reordering during a refactor would break it silently, because the answers would still look correct</p>
+<li><p><del>16.B.18</del> ✅ <strong>DONE 2026-08-25 — <code>evals/permission-order.mjs</code> (30 checks) asserts the route&#39;s gate order from live source text, not a hardcoded table — the table below was itself stale by the time this eval went looking, which is exactly the failure it now exists to catch</strong></p>
 <ul>
-<li><p>16.B.18.1 ⬜ <strong>What actually runs today, traced rather than described</strong> — <code>/api/brain/ask</code>:</p>
-<div class="tscroll"><table>
-<thead>
-<tr>
-<th>#</th>
-<th>Step</th>
-<th>Where</th>
-<th>What it decides</th>
-</tr>
-</thead>
-<tbody><tr>
-<td>1</td>
-<td><code>resolveChannel</code></td>
-<td>route:133</td>
-<td>is this door registered and switched on</td>
-</tr>
-<tr>
-<td>2</td>
-<td><code>resolveIdentity</code></td>
-<td>route:165</td>
-<td>who is asking — unknown and suspended are refused here</td>
-</tr>
-<tr>
-<td>3</td>
-<td><code>checkLimits</code></td>
-<td>route:219</td>
-<td>rate limit and spend cap, <strong>before the money is spent</strong></td>
-</tr>
-<tr>
-<td>4</td>
-<td><code>allowedToolNames</code></td>
-<td>route:417</td>
-<td>which tools this person may use</td>
-</tr>
-<tr>
-<td>5</td>
-<td><code>answerQuestion</code></td>
-<td>route:482</td>
-<td><strong>the model is shown ONLY those tools</strong></td>
-</tr>
-<tr>
-<td>6</td>
-<td><code>executeBrainTool</code></td>
-<td>reasoner:267</td>
-<td>re-checked per call; capabilities passed for field redaction</td>
-</tr>
-</tbody></table></div>
-</li>
-<li><p>16.B.18.2 ⬜ <strong>So the review&#39;s requirement is MET for tools and fields, and NOT met for rows.</strong> Steps 4–6 mean a tool the asker may not use is never offered and cannot be called, and money fields are cut from the result before the model reads it. What no step decides is <strong>which records</strong> come back: <code>search_knowledge()</code> takes no scope (16.B.10), <code>assistant_sources</code> gates nothing (16.B.12), and <code>role_assistants</code> gates nothing (16.B.11). <strong>Permission-before-data is true at tool granularity and absent at row granularity</strong></p>
-</li>
-<li><p>16.B.18.3 ⬜ <strong>One hole worth naming: a service caller skips step 4 entirely.</strong> <code>identity.isServiceCaller ? undefined : allowedToolNames(...)</code> — undefined means no filtering, so a machine caller is offered every tool. Correct today, because a service token that names nobody is our own infrastructure asking on nobody&#39;s behalf. <strong>It stops being correct the moment a second machine consumer exists</strong>, which is what 16.D.2&#39;s MCP surface would create</p>
-</li>
-<li><p>16.B.18.4 ⬜ <strong>Make it structural, not conventional.</strong> 16.F.10&#39;s security context is the mechanism: if the only way to reach a tool is to pass a context object the gateway built, then an unpermitted call cannot be written, rather than being written and refused. <strong>A conformance test asserts the ORDER</strong> — the same shape as 16.C.2, which already asserts that redaction was applied and a trace emitted</p>
-</li>
+<li><del>16.B.18.1</del> ⚠️ <strong>The table was fully stale; it is now self-correcting instead of hand-maintained.</strong> Every line number had drifted (<code>resolveChannel</code> route:133 → :185, <code>resolveIdentity</code> route:165 → :217, <code>checkLimits</code> route:219 → :277, <code>allowedToolNames</code> route:417 → :545), and step 5 named the WRONG FUNCTION entirely — <code>answerQuestion</code> is imported at route.ts:6 and never called; the route calls <code>direct.run()</code> at route.ts:662, which wraps <code>answerQuestion</code> through the 15.4.4 seam in <code>reasoners.ts</code>. The eval reads both files as text on every run and reports current positions rather than repeating a number that will drift again</li>
+<li><del>16.B.18.2</del> ⚠️ <strong>Corrected: three of four route-level links are now TypeScript-compiler-enforced, not merely conventional — and the one that isn&#39;t is now named precisely.</strong> <code>resolveIdentity</code>&#39;s args reference <code>channelKey</code> (only exists after <code>resolveChannel</code> returns), <code>checkLimits</code>&#39;s args reference <code>identity</code>/<code>employee</code>, and <code>direct.run</code>&#39;s args reference <code>tools</code> — moving any of these three above its predecessor fails to compile. <strong>The fourth link — <code>checkLimits</code> before the tool/model branch — has no such dependency and is pure source-position convention</strong>, exactly the failure this item warns about (&quot;a reordering... would break it silently&quot;). This distinction is now a check, not prose. Original framing (now corrected — three items below have since shipped): <em>&quot;So the review&#39;s requirement is MET for tools and fields, and NOT met for rows. What no step decides is which records come back: <code>search_knowledge()</code> takes no scope (16.B.10), <code>assistant_sources</code> gates nothing (16.B.12), and <code>role_assistants</code> gates nothing (16.B.11).&quot;</em> All three are struck through and shipped; row-level permission is now largely met for knowledge documents and department/agent reach, and what remains open at row level is 16.B.14 (ABAC), also now shipped for its one seeded case</li>
+<li><del>16.B.18.3</del> ⚠️ <strong>The named hole is real, frozen as an invariant, and turned out to be TWO coupled holes, not one.</strong> The item names only the tool-offering skip (<code>identity.isServiceCaller ? undefined : allowedToolNames(...)</code>, route.ts:543). The same ternary shape ALSO exists for <code>capabilities</code> (route.ts:669 and :834), and <code>tools.ts</code> treats <code>capabilities === undefined</code> as &quot;show every money field&quot; (4 occurrences) — so a service caller is exempt from both tool-filtering AND field-redaction today, both keyed off the identical flag. The eval asserts the exact text shape at both call sites so a future rewrite that silently starts or stops filtering fails loudly, without touching the ternary itself — correct today, per the item&#39;s own reasoning, and stops being correct the moment a second machine consumer (16.D.2&#39;s MCP surface) exists</li>
+<li><del>16.B.18.4</del> ✅ <strong>The &quot;structural, not conventional&quot; half is explicitly deferred, not forgotten — it depends on 16.F.10&#39;s security-context object, which does not exist yet.</strong> The eval&#39;s own closing line says so on every run: <em>&quot;It cannot see a rewrite that keeps the same five names in the same five relative positions while gutting what runs between them — that is what 16.B.18.4&#39;s security-context object (16.F.10, not built) is for.&quot;</em> What shipped instead is the conformance test 16.B.18.4&#39;s second sentence already asked for — &quot;the same shape as 16.C.2&quot; — proving the order rather than merely stating it</li>
+<li><del>16.B.18.5</del> ✅ <strong>The ordering-proof mechanism, and why it isn&#39;t a hook.</strong> Neither <code>route.ts</code> nor <code>reasoner.ts</code> is raw-Node-importable (both pull in framework/provider code), and a Next.js route handler cannot be called without a real request — so the eval reads both files as text, strips comments/strings so a call NAME mentioned in prose cannot be mistaken for the call itself, extracts each call site&#39;s line and full balanced-paren argument text, and runs a reusable <code>assertOrder()</code> that flags ANY inversion against the declared order, not just adjacent swaps</li>
+<li><del>16.B.18.6</del> ✅ <strong>Proved twice — an always-on regression check and a <code>--prove-failure</code> seed, both independently verified.</strong> Always-on: swaps <code>checkLimits</code>/<code>allowedToolNames</code>&#39;s recorded positions (the one convention-only link) and confirms the check flags it while the real sequence still passes. <code>--prove-failure</code>: seeds a wrong DECLARED order against the real sequence, mirroring <code>guard-injection.mjs</code>&#39;s <code>--seed</code> contract — verified genuine by temporarily neutering the seed to equal the correct order, confirming the suite then reports <code>DID NOT BREAK ANYTHING</code> and exits 1, then restoring and re-confirming 31/31 passed, diffed byte-exact against git</li>
+<li><del>16.B.18.7</del> ✅ <strong>The 16.B.19 tool-result guard (wave 8) was added to the table as new steps, not left as a gap the eval couldn&#39;t see</strong>: 6a (belt-and-braces scope re-check) → 6b (<code>executeBrainTool</code>) → 6c NEW (<code>guardToolResult</code>) → 6d (<code>trace.push</code> recording the GUARDED payload, not the raw result — 16.B.19.5&#39;s own invariant, verified live) → 6e (the guarded payload re-entering the model&#39;s context)</li>
+<li><del>16.B.18.8</del> ✅ <strong>Verified independently</strong>: <code>node evals/permission-order.mjs</code> 30/30 live · 25/25 credential-free (2 sections skip gracefully with an explicit &quot;SKIPPED — no credentials&quot; message, not a crash — the exact bug class found and fixed twice in wave 8&#39;s own integration, avoided here from the start) · <code>--prove-failure</code> 31/31 live · <code>npm run typecheck</code> clean, re-confirmed after the migrations for 16.B.13/16.B.14 landed in the same shared working tree — this suite reads <code>tools.ts</code> only as text with a tolerant count check, specifically so a legitimate concurrent edit from a sibling lane could not break it, and it didn&#39;t</li>
 </ul>
 </li>
 </ul>

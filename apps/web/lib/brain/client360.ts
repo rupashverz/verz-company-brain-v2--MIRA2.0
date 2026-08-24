@@ -4,6 +4,7 @@ import { hoursTracking, hoursCaveat } from "./hours-tracking.ts";
 // raw Node from evals/, and one aliased import here broke eval:money for two
 // commits while typecheck, lint and build all passed.
 import { coveredTotal } from "./redact.ts";
+import { getRowScope, applyRowScope } from "./row-scope.ts";
 
 /**
  * The "client 360" read — everything hanging off one client in one call.
@@ -33,7 +34,17 @@ function contractStatus(startDate: string | null, endDate: string | null) {
   return { contract_status: "active" as const, days_until_end: days };
 }
 
-export async function getClient360(supabase: SupabaseClient, id: string) {
+/**
+ * 16.B.14 — row-level ABAC, additive and optional. Omitted (every caller
+ * before this item, and GET /api/brain/client/:id today) means unscoped,
+ * unchanged from before this parameter existed.
+ */
+export interface Client360Scope {
+  /** The person this record is being loaded FOR. Null/undefined = unscoped. */
+  employeeId?: string | null;
+}
+
+export async function getClient360(supabase: SupabaseClient, id: string, scope?: Client360Scope) {
   const isUuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id);
 
   // Non-uuid falls back to an exact (case-insensitive) name match. It used
@@ -48,6 +59,23 @@ export async function getClient360(supabase: SupabaseClient, id: string) {
 
   if (clientError) throw new Error(clientError.message);
   if (!client) return null;
+
+  // 16.B.14 — resolved BEFORE the parallel fetch below because the
+  // maintenance_plans query itself needs the rule to build its filter, not
+  // merely to check afterwards. No round trip when scope?.employeeId is
+  // unset (every caller before this item): getRowScope short-circuits.
+  const { rules: pmRowScope, error: pmRowScopeError } = await getRowScope(supabase, {
+    employeeId: scope?.employeeId ?? null,
+    capabilityKey: "client.records",
+    tableName: "maintenance_plans",
+  });
+  if (pmRowScopeError) {
+    // Fails toward UNSCOPED, not toward blocking the whole client record —
+    // see migration 0132's header on why absence/failure here defers to the
+    // pre-16.B.14 behaviour rather than refusing. Logged so a real failure is
+    // visible rather than silently indistinguishable from "no rule applies".
+    console.error("[row-scope] employee_row_scope failed, continuing unscoped", pmRowScopeError);
+  }
 
   const [
     { data: contacts },
@@ -64,10 +92,17 @@ export async function getClient360(supabase: SupabaseClient, id: string) {
     // isn't re-upserted on the next run keeps a stale plan_type string,
     // while the join always returns the current title. sync-verify.mjs
     // check 4 fails loudly if the two ever disagree.
-    supabase
-      .from("maintenance_plans")
-      .select("*, maintenance_types(id, title, is_paid_service_credit)")
-      .eq("client_id", client.id),
+    //
+    // applyRowScope is a no-op (returns the query unchanged) when pmRowScope
+    // is empty, which is every caller today and every role but a
+    // project_manager-scoped one tomorrow — see row-scope.ts and 0132.
+    applyRowScope(
+      supabase
+        .from("maintenance_plans")
+        .select("*, maintenance_types(id, title, is_paid_service_credit)")
+        .eq("client_id", client.id),
+      pmRowScope
+    ),
     supabase
       .from("tickets")
       .select("*")
