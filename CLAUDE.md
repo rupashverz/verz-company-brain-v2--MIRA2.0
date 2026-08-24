@@ -970,13 +970,35 @@ toggle only picks which tier a question STARTS on.
 `node scripts/measure-latency.mjs --label <name>` is the harness. Three fixed
 **simple-shape** questions — the only shape routing changes — run against live.
 
-**Closed off by measurement, do not re-propose:** deploy region is already
-`sin1`, same as Supabase; parallel tool execution would help **6% of rounds**;
-answers already median 296 chars; prompt caching already serves 3,328 of 3,446
-tokens. **What is left is `docs/ROADMAP.md` §6.16.5-6.16.8** — a rules-based
-fast path for common question shapes, a pre-emptive first lookup, a reasoning-
-effort cap (unverified against Moonshot's API), and splitting fast/strong across
-turns.
+**Closed off by measurement, do not re-propose:** parallel tool execution
+would help **6% of rounds**; answers already median 296 chars; prompt caching
+already serves 3,328 of 3,446 tokens. **What is left is `docs/ROADMAP.md`
+§6.16.5-6.16.8** — a rules-based fast path for common question shapes, a
+pre-emptive first lookup, a reasoning-effort cap (unverified against
+Moonshot's API), and splitting fast/strong across turns.
+
+**"DEPLOY REGION IS ALREADY `sin1`" WAS WRONG — IT CONFLATED THE EDGE WITH THE
+FUNCTION (corrected 2026-08-25, roadmap 16.B.16.6).** This bullet used to list
+deploy region alongside the other closed-off items above; it does not belong
+there. `X-Vercel-Id` on every production sample reads `sin1::iad1::<hash>`,
+format `<edge>::<function>`: the EDGE PoP is Singapore, matching Supabase, but
+the FUNCTION — where every database round trip in this section actually
+executes — runs in `iad1` (Washington, D.C., US East). Re-verified live,
+5 of 5 samples against production, the same result 16.B.16.6 first found on
+both v1 and v2. `sin1` = `ap-southeast-1` = Singapore and `iad1` = `us-east-1`,
+confirmed against Vercel's own region list, not assumed from the codes.
+`apps/web/vercel.json` sets no `regions` key, so Vercel's default-for-new-
+projects (`iad1`) applies silently — **a Vercel region is a dashboard/deploy-
+config setting, not something a file-copy fork carries over from where its
+parent happened to land.** ~260ms of every round trip in this section is this,
+not the database and not the permission layer.
+
+**The fix is prepared, not applied.** `docs/ROADMAP.md` 16.B.16.6.1 already
+reserves this decision for Rupash — moving where real client data (records,
+contacts, contract values) is processed is a data-residency call, not one a
+latency argument alone settles, however well-diagnosed. That ruling stands;
+this correction only removes the wrong "already `sin1`" claim it was sitting
+next to.
 
 **Rupash's benchmarking spec is §2.9**, and today is the argument for it: every
 model must run the SAME scenarios, repeated ~3 times because identical questions

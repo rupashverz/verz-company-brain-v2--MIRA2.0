@@ -44,6 +44,20 @@
  * before being fixed, zero references outside episodes.ts itself. See
  * migration 0145's header for the full investigation and why the fix is a
  * view plus this one call, not a third table.
+ *
+ * ── ADDENDUM, 16.E.18, migration 0151 ────────────────────────────────────────
+ *
+ * `queueMemory()` is gone. `writeMemory()` replaces it: `persistent_memory`
+ * (0151) is the table `queueMemory()`'s own message said did not exist yet.
+ * This is still the STORAGE half only, never inference — the entity a
+ * memory is about is resolved STRUCTURALLY (an explicit hint the caller
+ * supplied, or `ai_conversations.client_id` when the correction is anchored
+ * to a conversation that already resolved one), never guessed from the free
+ * text of `correction_text`. When neither source resolves an entity, the
+ * correction is rejected with the reason named, the same shape
+ * `writeDepartmentKnowledge` already uses when no department resolves. See
+ * migration 0151's own header for why this is not the extraction/inference
+ * engine 16.E.2/16.E.3 (both still gated) would eventually need to build.
  */
 
 /* eslint-disable-next-line */
@@ -53,9 +67,24 @@ type Env = Record<string, string | undefined>;
 import { redactForWrite, MoneySurvivedError, type MoneyHit } from "./synthesis-redact.ts";
 import { scanDocument, assertNoSecrets, piiMode, SecretSurvivedError, type PiiHit, type PiiMode } from "./pii-scan.ts";
 import { linkCorrectionToEpisode } from "./mistakes.ts";
+import { MEMORY_ENTITY_KINDS, type MemoryEntityKind, type MemoryStoreKind } from "./persistent-memory.ts";
 
 export const DESTINATIONS = ["memory", "department_knowledge", "company_policy", "new_skill", "test_case"] as const;
 export type Destination = (typeof DESTINATIONS)[number];
+
+/**
+ * Only consulted when `destination === "memory"`. Every field is a
+ * caller-supplied HINT, never inferred from `correctionText` — see
+ * `pickMemoryEntity` below and this file's 16.E.18 addendum above.
+ */
+export interface MemoryEntityHint {
+  entityKind?: MemoryEntityKind | null;
+  clientId?: string | null;
+  websiteId?: string | null;
+  subjectEmployeeId?: string | null;
+  /** Defaults to 'memory' (contextual) when omitted — see pickMemoryEntity. */
+  storeKind?: MemoryStoreKind | null;
+}
 
 export interface CorrectionInput {
   destination: Destination;
@@ -67,6 +96,8 @@ export interface CorrectionInput {
   correctedByEmployeeId?: string | null;
   correctedByHint?: string | null;
   channelKey?: string | null;
+  /** Only read when destination === "memory". */
+  memoryEntity?: MemoryEntityHint | null;
 }
 
 export interface DestinationResult {
@@ -401,25 +432,213 @@ export async function writeTestCase(
 }
 
 // ─────────────────────────────────────────────────────────────────────────
-// memory / new_skill / company_policy — honestly queued. No table to write
-// to (memory, new_skill), or a table that exists but does not fit the shape
-// of a free-text correction (company_policy). See 0141's header for the live
-// measurement each of these cites.
+// memory — REAL as of 16.E.18 / migration 0151. Storage only: the entity is
+// resolved STRUCTURALLY, never guessed from correctionText. See this file's
+// 16.E.18 addendum above and migration 0151's own header.
 // ─────────────────────────────────────────────────────────────────────────
 
-export function queueMemory(): DestinationResult {
+export interface MemoryEntityResolution {
+  entityKind: MemoryEntityKind;
+  clientId: string | null;
+  websiteId: string | null;
+  subjectEmployeeId: string | null;
+  storeKind: MemoryStoreKind;
+  /** For the audit trail / result_detail — never used to change the
+   *  decision, only to explain it. */
+  resolution: "explicit_hint" | "conversation_client_id";
+}
+
+/**
+ * Pure. Decide which entity a memory is about, from ONLY two structural
+ * sources — never from parsing `correctionText`. Exported so
+ * `evals/persistent-memory.mjs` can prove every branch without a database.
+ *
+ *   1. An explicit hint the caller supplied (the admin console, or a future
+ *      caller that already knows which client/website/employee this is
+ *      about — e.g. the console screen this correction was raised from).
+ *      Trusted as given; this function does not re-validate that the id
+ *      exists (the real FK in migration 0151 does that, and refuses the
+ *      insert if it does not).
+ *   2. `conversationClientId` — `ai_conversations.client_id` for the
+ *      conversation this correction is anchored to, when the caller
+ *      resolved one already and no explicit hint overrides it. A REAL,
+ *      already-stored fact (16.E.10.1 already measured it: populated on a
+ *      minority of rows, but never inferred — either the caller already put
+ *      it there, or it is absent), never text-mined from the correction.
+ *
+ * Returns null when neither source resolves an entity — the caller must
+ * reject, not guess, the same instinct `writeDepartmentKnowledge` already
+ * applies when no department resolves.
+ */
+export function pickMemoryEntity(
+  hint: MemoryEntityHint | null | undefined,
+  conversationClientId: string | null | undefined
+): MemoryEntityResolution | null {
+  const storeKind: MemoryStoreKind = hint?.storeKind === "belief" ? "belief" : "memory";
+
+  if (hint?.entityKind && MEMORY_ENTITY_KINDS.includes(hint.entityKind)) {
+    if (hint.entityKind === "client" && hint.clientId) {
+      return { entityKind: "client", clientId: hint.clientId, websiteId: null, subjectEmployeeId: null, storeKind, resolution: "explicit_hint" };
+    }
+    if (hint.entityKind === "website" && hint.websiteId) {
+      return { entityKind: "website", clientId: null, websiteId: hint.websiteId, subjectEmployeeId: null, storeKind, resolution: "explicit_hint" };
+    }
+    if (hint.entityKind === "employee" && hint.subjectEmployeeId) {
+      return { entityKind: "employee", clientId: null, websiteId: null, subjectEmployeeId: hint.subjectEmployeeId, storeKind, resolution: "explicit_hint" };
+    }
+    // entityKind named but its matching id was not supplied — falls through
+    // to the conversation fallback rather than being treated as resolved.
+  }
+
+  if (conversationClientId) {
+    return { entityKind: "client", clientId: conversationClientId, websiteId: null, subjectEmployeeId: null, storeKind, resolution: "conversation_client_id" };
+  }
+
+  return null;
+}
+
+export async function writeMemory(
+  sb: Db,
+  env: Env,
+  correction: CorrectionRow,
+  hint: MemoryEntityHint | null | undefined
+): Promise<DestinationResult> {
+  let conversationClientId: string | null = null;
+  if (correction.conversation_id && !(hint?.entityKind)) {
+    const { data, error } = await sb.from("ai_conversations").select("client_id").eq("id", correction.conversation_id).maybeSingle();
+    if (error) throw new Error(`ai_conversations ${correction.conversation_id}: ${error.message}`);
+    conversationClientId = data?.client_id ?? null;
+  }
+
+  const resolved = pickMemoryEntity(hint, conversationClientId);
+  if (!resolved) {
+    return {
+      status: "rejected",
+      resultDetail: {
+        reason:
+          "No entity could be resolved structurally. A persistent memory must be anchored to a client, " +
+          "website or employee -- supply memoryEntity explicitly, or correct a conversation whose " +
+          "ai_conversations.client_id is already populated. Never guessed from correctionText.",
+      },
+    };
+  }
+
+  // SAME redact -> scan pipeline writeDepartmentKnowledge uses, not a third
+  // copy of it (house rule, CLAUDE.md). A stored memory is read back and can
+  // reach the model via buildMemoryContextLine() (lib/brain/persistent-
+  // memory.ts) exactly the way a knowledge_documents entry reaches it via
+  // knowledge_search -- the same leak shape, the same fix. "title" here is
+  // synthetic (persistent_memory has no title column) and used only to give
+  // scanDocument something to scan alongside the content; never stored.
+  const syntheticTitle = `Persistent memory: ${resolved.entityKind}`;
+  let redacted;
+  try {
+    redacted = redactForWrite({ title: syntheticTitle, content: correction.correction_text });
+  } catch (e) {
+    if (e instanceof MoneySurvivedError) {
+      return { status: "rejected", resultDetail: { reason: "money_survived_redaction", rules: e.hits.map((h: MoneyHit) => h.rule) } };
+    }
+    throw e;
+  }
+
+  const mode = await readPiiModeLocal(sb, env);
+  const scan = scanDocument({ title: syntheticTitle, content: redacted.entry.content }, mode);
+  if (mode === "enforce") {
+    try {
+      assertNoSecrets(scan);
+    } catch (e) {
+      if (e instanceof SecretSurvivedError) {
+        return { status: "rejected", resultDetail: { reason: "secret_survived_scan", rules: e.hits.map((h: PiiHit) => h.rule) } };
+      }
+      throw e;
+    }
+  }
+
+  const { data: inserted, error } = await sb
+    .from("persistent_memory")
+    .insert({
+      store_kind: resolved.storeKind,
+      entity_kind: resolved.entityKind,
+      client_id: resolved.clientId,
+      website_id: resolved.websiteId,
+      subject_employee_id: resolved.subjectEmployeeId,
+      content: scan.content,
+      source_origin: "console_observation",
+      recorded_by_employee_id: correction.corrected_by_employee_id,
+      recorded_by_hint: correction.corrected_by_hint,
+      source_teaching_correction_id: correction.id,
+      source_conversation_id: correction.conversation_id,
+    })
+    .select("id")
+    .single();
+
+  if (error) {
+    // Migration 0151 not yet applied to this database -- the exact
+    // migrate-before-deploy window CLAUDE.md documents at length, pointed at
+    // a table instead of a function. Queued, honestly, rather than a 400
+    // that reads like this code is broken.
+    if (error.code === "PGRST205" || /schema cache/i.test(error.message ?? "")) {
+      return {
+        status: "queued",
+        resultTable: null,
+        resultId: null,
+        resultDetail: {
+          reason: "persistent_memory (migration 0151) is not yet applied to this database. Captured; replay once the migration lands.",
+          // Proves the ORDER even while the table is missing: redaction and
+          // the secret scan already ran, ABOVE this branch, before the insert
+          // was even attempted -- a money figure or credential is caught
+          // whether or not persistent_memory exists yet.
+          would_have_written: {
+            store_kind: resolved.storeKind,
+            entity_kind: resolved.entityKind,
+            resolution: resolved.resolution,
+            money_removed: redacted.removed.length,
+            pii_verdict: scan.verdict,
+          },
+        },
+      };
+    }
+    throw new Error(`insert persistent_memory: ${error.message}`);
+  }
+
+  await writeAudit(sb, {
+    actorType: correction.corrected_by_employee_id ? "employee" : "system",
+    actorId: correction.corrected_by_employee_id ?? correction.corrected_by_hint ?? "unknown",
+    entityTable: "persistent_memory",
+    entityId: inserted.id,
+    action: "create",
+    before: null,
+    after: { store_kind: resolved.storeKind, entity_kind: resolved.entityKind },
+    metadata: {
+      roadmap: "16.E.18",
+      teaching_correction_id: correction.id,
+      entity_resolution: resolved.resolution,
+      money_removed: redacted.removed.length,
+      pii_verdict: scan.verdict,
+    },
+  });
+
   return {
-    status: "queued",
-    resultTable: null,
-    resultId: null,
+    status: "written",
+    resultTable: "persistent_memory",
+    resultId: inserted.id,
     resultDetail: {
-      reason:
-        "No memory-shaped table exists. 16.E.17 (session memory) and 16.E.18 (persistent memory) are both " +
-        "unbuilt roadmap items, confirmed live by scripts/teaching-measure.mjs (session_memory / " +
-        "persistent_memory / agent_memory / memories all absent). Queued until one lands.",
+      store_kind: resolved.storeKind,
+      entity_kind: resolved.entityKind,
+      entity_resolution: resolved.resolution,
+      money_removed: redacted.removed.length,
+      pii_verdict: scan.verdict,
+      pii_mode: mode,
     },
   };
 }
+
+// ─────────────────────────────────────────────────────────────────────────
+// new_skill / company_policy — honestly queued. No table to write to
+// (new_skill), or a table that exists but does not fit the shape of a
+// free-text correction (company_policy). See 0141's header for the live
+// measurement each of these cites.
+// ─────────────────────────────────────────────────────────────────────────
 
 export function queueNewSkill(): DestinationResult {
   return {
@@ -532,7 +751,7 @@ export async function captureCorrection(sb: Db, env: Env, input: CorrectionInput
   } else if (input.destination === "test_case") {
     result = await writeTestCase(sb, inserted, conversationSource, conversationCreatedAt);
   } else if (input.destination === "memory") {
-    result = queueMemory();
+    result = await writeMemory(sb, env, inserted, input.memoryEntity ?? null);
   } else if (input.destination === "new_skill") {
     result = queueNewSkill();
   } else {

@@ -29,6 +29,16 @@ export async function POST(req: NextRequest) {
     conversationId?: string;
     originalQuestion?: string;
     originalAnswer?: string;
+    /** Only read when destination === "memory" — 16.E.18, migration 0151.
+     *  Never inferred from correctionText; see lib/brain/teaching.ts's
+     *  pickMemoryEntity(). */
+    memoryEntity?: {
+      entityKind?: "client" | "website" | "employee";
+      clientId?: string;
+      websiteId?: string;
+      subjectEmployeeId?: string;
+      storeKind?: "belief" | "memory";
+    };
   };
 
   const destination = (body.destination ?? "") as Destination;
@@ -51,6 +61,7 @@ export async function POST(req: NextRequest) {
       correctedByEmployeeId: session.identity.employee?.id ?? null,
       correctedByHint: session.identity.employee?.id ? null : (session.email ?? null),
       channelKey: "mira-web",
+      memoryEntity: body.memoryEntity ?? null,
     });
     return NextResponse.json({ ok: true, correction, destinationResult });
   } catch (e) {

@@ -236,19 +236,24 @@ if (!HAS_CREDENTIALS) {
 
     let correctionId = null;
     try {
-      // destination='memory' deliberately — queueMemory() touches NO table at
-      // all (pure, no I/O), which isolates exactly the new behaviour this item
-      // adds (the episode link) from the destination-writer behaviour
-      // evals/teaching.mjs already proves in full.
+      // destination='new_skill' deliberately — queueNewSkill() touches NO
+      // table at all (pure, no I/O), which isolates exactly the new
+      // behaviour this item adds (the episode link) from the
+      // destination-writer behaviour evals/teaching.mjs already proves in
+      // full. Was 'memory' until 16.E.18/migration 0151 gave that
+      // destination a REAL writer (writeMemory(), which resolves an entity
+      // and can itself touch persistent_memory) — 'new_skill' is still
+      // genuinely inert today (16.E.15 stays gated) and keeps this test's
+      // isolation property intact.
       const { correction, destinationResult } = await captureCorrection(sb, env, {
-        destination: "memory",
+        destination: "new_skill",
         correctionText: `${testTag} escalate a hosting outage ticket straight to Janice, never Maria — this is the correction the probe checks for.`,
         conversationId: targetEpisode.conversation_id,
         correctedByHint: testTag,
       });
       correctionId = correction.id;
 
-      check(destinationResult.status === "queued" && correction.result_table === null, "L1 · destination='memory' queues as expected (unchanged behaviour)", JSON.stringify(destinationResult));
+      check(destinationResult.status === "queued" && correction.result_table === null, "L1 · destination='new_skill' queues as expected (still inert)", JSON.stringify(destinationResult));
 
       const { data: reReadEpisode, error: reReadErr } = await sb
         .from("episodes")
@@ -265,7 +270,7 @@ if (!HAS_CREDENTIALS) {
       // conversation must overwrite, not be refused or ignored — see
       // mistakes.ts's header on why "always overwrite" was chosen.
       const second = await captureCorrection(sb, env, {
-        destination: "memory",
+        destination: "new_skill",
         correctionText: `${testTag} a second, later correction on the same conversation.`,
         conversationId: targetEpisode.conversation_id,
         correctedByHint: testTag,

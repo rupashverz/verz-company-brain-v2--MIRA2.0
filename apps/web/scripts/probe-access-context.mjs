@@ -820,6 +820,14 @@ if (medianHuman) {
       `${((before / medianHuman) * 100).toFixed(2)}% → ${((after / medianHuman) * 100).toFixed(2)}%`
   );
 }
+// 500/900 held unchanged as of wave 18 (2026-08-25) despite 16.B.16.6 finding
+// ~260ms/trip is an iad1-vs-sin1 region tax, not permission-layer cost. The
+// region fix is prepared but NOT deployed — 16.B.16.6.1 reserves that decision
+// for Rupash (data residency, not latency) — so PROD_TRIP_MS above is still the
+// honest number for what is actually running. Re-measure and reconsider only
+// after that decision lands and a real post-fix sample exists; see
+// docs/ROADMAP.md 16.B.16.5 for the arithmetic on why p50 and the hard-fail
+// ceiling should NOT move by the same amount even then.
 say(`   16.B.16.5's budget is one trip, 500ms p50, 900ms hard fail: ${after <= 500 ? "MET" : "NOT MET"} at ${after}ms.`);
 
 // ---------------------------------------------------------------------------

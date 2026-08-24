@@ -57,8 +57,9 @@ import {
   captureCorrection,
   writeDepartmentKnowledge,
   writeTestCase,
+  writeMemory,
+  pickMemoryEntity,
   resolveCorrectorDepartment,
-  queueMemory,
   queueNewSkill,
   queueCompanyPolicy,
   DESTINATIONS,
@@ -94,10 +95,61 @@ check(
   DESTINATIONS.join(", ")
 );
 
+// pickMemoryEntity — 16.E.18/migration 0151. Pure, exhaustive: this is the
+// ONLY place an "entity" is decided for a memory-destination correction, and
+// it must never read correctionText to do it — see teaching.ts's own header.
 {
-  const r = queueMemory();
-  check(r.status === "queued" && r.resultTable === null && /16\.E\.17|16\.E\.18/.test(r.resultDetail.reason), "queueMemory: queued, cites the two unbuilt memory items", JSON.stringify(r));
-  check(queueMemory.length === 0, "queueMemory takes no sb parameter — cannot touch any table by construction");
+  check(pickMemoryEntity(null, null) === null, "pickMemoryEntity: no hint, no conversation client -- refuses to guess, returns null");
+}
+{
+  const r = pickMemoryEntity({ entityKind: "client", clientId: "11111111-1111-1111-1111-111111111111" }, null);
+  check(
+    r?.entityKind === "client" && r.clientId === "11111111-1111-1111-1111-111111111111" && r.storeKind === "memory" && r.resolution === "explicit_hint",
+    "pickMemoryEntity: explicit client hint resolves, defaults storeKind to 'memory'",
+    JSON.stringify(r)
+  );
+}
+{
+  const r = pickMemoryEntity({ entityKind: "website", websiteId: "22222222-2222-2222-2222-222222222222", storeKind: "belief" }, null);
+  check(
+    r?.entityKind === "website" && r.websiteId === "22222222-2222-2222-2222-222222222222" && r.storeKind === "belief",
+    "pickMemoryEntity: explicit website hint resolves, storeKind='belief' passed through",
+    JSON.stringify(r)
+  );
+}
+{
+  const r = pickMemoryEntity({ entityKind: "employee", subjectEmployeeId: "33333333-3333-3333-3333-333333333333" }, null);
+  check(r?.entityKind === "employee" && r.subjectEmployeeId === "33333333-3333-3333-3333-333333333333", "pickMemoryEntity: explicit employee hint resolves", JSON.stringify(r));
+}
+{
+  // entityKind named but its matching id withheld -- must fall through to
+  // the conversation fallback, not silently resolve to nothing useful.
+  const r = pickMemoryEntity({ entityKind: "client" }, "44444444-4444-4444-4444-444444444444");
+  check(
+    r?.entityKind === "client" && r.clientId === "44444444-4444-4444-4444-444444444444" && r.resolution === "conversation_client_id",
+    "pickMemoryEntity: entityKind named with no matching id falls through to the conversation's own client_id",
+    JSON.stringify(r)
+  );
+}
+{
+  const r = pickMemoryEntity(null, "55555555-5555-5555-5555-555555555555");
+  check(r?.entityKind === "client" && r.resolution === "conversation_client_id", "pickMemoryEntity: no hint at all, resolves from the conversation's already-populated client_id", JSON.stringify(r));
+}
+{
+  const r = pickMemoryEntity({ entityKind: "client", clientId: "explicit-wins" }, "would-have-been-used");
+  check(r?.clientId === "explicit-wins" && r.resolution === "explicit_hint", "pickMemoryEntity: an explicit hint wins over an available conversation client_id, not merged or averaged", JSON.stringify(r));
+}
+{
+  // sb=null, no conversation_id, no hint: pickMemoryEntity's own "no source
+  // resolves" branch fires before writeMemory ever touches sb, so this must
+  // NOT throw despite the null client -- proof that entity resolution really
+  // does run before any I/O, not merely documented to.
+  const r = await writeMemory(null, null, { id: "x", conversation_id: null, correction_text: "x", corrected_by_employee_id: null, corrected_by_hint: null, corrected_at: new Date().toISOString() }, null);
+  check(
+    r.status === "rejected" && /No entity could be resolved/.test(r.resultDetail.reason ?? ""),
+    "writeMemory: no hint and no conversation to fall back to -- rejects with a named reason, sb=null never touched",
+    JSON.stringify(r)
+  );
 }
 {
   const r = queueNewSkill();
@@ -242,6 +294,7 @@ if (OFFLINE) {
   const createdCorrectionIds = [];
   let knowledgeDocId = null;
   let corpusQuestionId = null;
+  let memoryRowId = null;
 
   try {
     // -------------------------------------------------------------------
@@ -417,12 +470,12 @@ if (OFFLINE) {
     );
 
     // -------------------------------------------------------------------
-    console.log("\n-- memory / new_skill / company_policy: proved pure above; confirming `policies` is untouched here --");
+    console.log("\n-- new_skill / company_policy: proved pure above; confirming `policies` is untouched here --");
 
     const { count: policiesBefore, error: pbErr } = await sb.from("policies").select("*", { count: "exact", head: true });
     if (pbErr) throw new Error(`policies count: ${pbErr.message}`);
     if (TABLE_LIVE) {
-      for (const destination of ["memory", "new_skill", "company_policy"]) {
+      for (const destination of ["new_skill", "company_policy"]) {
         const r = await captureCorrection(sb, env, { destination, correctionText: `${testTag}: this should be captured but has nowhere real to land yet.`, correctedByHint: testTag });
         createdCorrectionIds.push(r.correction.id);
         check(r.destinationResult.status === "queued" && r.correction.result_table === null, `L11 · ${destination} resolves to queued with no result_table`, JSON.stringify(r.destinationResult));
@@ -431,6 +484,81 @@ if (OFFLINE) {
     const { count: policiesAfter, error: paErr } = await sb.from("policies").select("*", { count: "exact", head: true });
     if (paErr) throw new Error(`policies count: ${paErr.message}`);
     check(policiesAfter === policiesBefore, "L12 · company_policy NEVER writes to the policies table — row count unchanged", `before ${policiesBefore}, after ${policiesAfter}`);
+
+    // -------------------------------------------------------------------
+    console.log("\n-- memory (16.E.18, migration 0151): real entity resolution, live --");
+
+    const { data: probeMemRow, error: memProbeErr } = await sb.from("persistent_memory").select("id").limit(1);
+    const MEMORY_TABLE_LIVE = !memProbeErr;
+    console.log(`  persistent_memory live in this database: ${MEMORY_TABLE_LIVE}`);
+    void probeMemRow;
+
+    if (TABLE_LIVE) {
+      // Case 1: no hint, no conversation to fall back to -- refuses to
+      // guess, the same instinct writeDepartmentKnowledge already applies.
+      const rNoEntity = await captureCorrection(sb, env, {
+        destination: "memory",
+        correctionText: `${testTag}: a memory with nowhere structural to anchor to.`,
+        correctedByHint: testTag,
+      });
+      createdCorrectionIds.push(rNoEntity.correction.id);
+      check(
+        rNoEntity.destinationResult.status === "rejected" && /No entity could be resolved/.test(rNoEntity.destinationResult.resultDetail.reason ?? ""),
+        "L13 · memory with no hint and no conversation client_id: rejected, not silently queued or guessed",
+        JSON.stringify(rNoEntity.destinationResult)
+      );
+
+      // Case 2: an explicit hint naming a REAL client — proves the entity
+      // actually resolves and (if 0151 is live) actually gets stored, or (if
+      // not, the expected state today) queues with the honest "migration not
+      // applied" reason rather than throwing a 400 out of captureCorrection.
+      const { data: anyClient, error: clientErr } = await sb.from("clients").select("id").limit(1).maybeSingle();
+      if (clientErr) throw new Error(`clients: ${clientErr.message}`);
+      if (!anyClient) {
+        check(false, "L14 setup · a real client exists to anchor a test memory to", "clients table is empty");
+      } else {
+        const rWithEntity = await captureCorrection(sb, env, {
+          destination: "memory",
+          correctionText: `${testTag}: this client's renewals are handled by a specific person, recorded as a test.`,
+          correctedByHint: testTag,
+          memoryEntity: { entityKind: "client", clientId: anyClient.id, storeKind: "belief" },
+        });
+        createdCorrectionIds.push(rWithEntity.correction.id);
+        if (MEMORY_TABLE_LIVE) {
+          check(rWithEntity.destinationResult.status === "written" && rWithEntity.destinationResult.resultTable === "persistent_memory", "L14 · memory with a real client hint: WRITES a real persistent_memory row", JSON.stringify(rWithEntity.destinationResult));
+          memoryRowId = rWithEntity.destinationResult.resultId;
+        } else {
+          check(
+            rWithEntity.destinationResult.status === "queued" && /migration 0151.*not yet applied/i.test(rWithEntity.destinationResult.resultDetail.reason ?? ""),
+            "L14 · memory with a real client hint, persistent_memory not yet pushed: queues with the honest migration-not-applied reason, not a thrown 400",
+            JSON.stringify(rWithEntity.destinationResult)
+          );
+        }
+
+        // Case 3: SAME redact -> scan pipeline as department_knowledge (L1),
+        // proven for memory specifically — money and a fake credential in the
+        // correction text must be gone before anything reaches
+        // persistent_memory.content, whether or not the table is live yet.
+        const rMoney = await captureCorrection(sb, env, {
+          destination: "memory",
+          correctionText: `${testTag}: renewals for this client should be quoted at SGD 1,308.00 and the shared monitor login uses AKIAABCDEFGHIJKLMNOP.`,
+          correctedByHint: testTag,
+          memoryEntity: { entityKind: "client", clientId: anyClient.id },
+        });
+        createdCorrectionIds.push(rMoney.correction.id);
+        const moneyDetail = MEMORY_TABLE_LIVE ? rMoney.destinationResult.resultDetail : rMoney.destinationResult.resultDetail.would_have_written;
+        check(rMoney.destinationResult.status !== "rejected", "L15 · a money/secret-bearing memory correction is NOT rejected — it is redacted, same as department_knowledge", JSON.stringify(rMoney.destinationResult));
+        check((moneyDetail?.money_removed ?? 0) > 0, "L15b · at least one money figure was actually removed before storage", JSON.stringify(moneyDetail));
+        check(/provider-key/.test(String(moneyDetail?.pii_verdict ?? "")), "L15c · pii_verdict names the provider-key rule that fired", moneyDetail?.pii_verdict);
+        if (MEMORY_TABLE_LIVE && rMoney.destinationResult.resultId) {
+          const { data: storedRow } = await sb.from("persistent_memory").select("content").eq("id", rMoney.destinationResult.resultId).maybeSingle();
+          check(storedRow && !/1,?308/.test(storedRow.content) && !/AKIAABCDEFGHIJKLMNOP/.test(storedRow.content), "L15d · re-read from the database: neither the money figure nor the credential survive in the stored content", JSON.stringify(storedRow));
+        }
+      }
+    } else {
+      const direct = await writeMemory(sb, env, { id: crypto.randomUUID(), conversation_id: null, correction_text: "x", corrected_by_employee_id: null, corrected_by_hint: testTag, corrected_at: new Date().toISOString() }, null);
+      check(direct.status === "rejected", "L13 (offline path) · writeMemory called directly with no hint and no conversation: rejected", JSON.stringify(direct));
+    }
   } catch (e) {
     failures++;
     checks++;
@@ -445,6 +573,12 @@ if (OFFLINE) {
     if (corpusQuestionId) {
       const { error } = await sb.from("corpus_questions").delete().eq("id", corpusQuestionId);
       console.log(`  corpus_questions ${corpusQuestionId}: ${error ? `FAILED — ${error.message}` : "deleted"}`);
+    }
+    if (memoryRowId) {
+      const { error } = await sb.from("persistent_memory").delete().eq("id", memoryRowId);
+      console.log(`  persistent_memory ${memoryRowId}: ${error ? `FAILED — ${error.message}` : "deleted"}`);
+      const { data: stillThere } = await sb.from("persistent_memory").select("id").eq("id", memoryRowId).maybeSingle();
+      check(!stillThere, "cleanup · deleted persistent_memory row re-verified gone by re-querying, not merely trusted", JSON.stringify(stillThere));
     }
     if (TABLE_LIVE) {
       for (const id of createdCorrectionIds) {
