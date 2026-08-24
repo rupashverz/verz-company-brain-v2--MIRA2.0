@@ -1,6 +1,7 @@
 {"key":"admin","label":"Administration","description":"Manage people, roles, assistants and settings","sort_order":70}
 {"key":"client.money","label":"Money","description":"Contract values, plan prices and renewal amounts. NOT service-credit hours — those are operational and come with Client records.","sort_order":20}
 {"key":"client.records","label":"Client records","description":"Find clients; see contacts, websites, projects and service-credit hours","sort_order":10}
+{"key":"department.maintenance","label":"Ask Maintenance","description":"May address the Maintenance department's agents (MIRA today) at all. Separate from being a member of the department (employee_departments, row visibility) and from a role reaching one specific agent (role_assistants).","sort_order":5}
 {"key":"knowledge","label":"Knowledge","description":"Internal SOPs and troubleshooting guides","sort_order":60}
 {"key":"portfolio","label":"Portfolio","description":"Book-of-business counts and reporting","sort_order":50}
 {"key":"renewals","label":"Renewals","description":"What is expiring across all clients","sort_order":30}
