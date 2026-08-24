@@ -17,6 +17,7 @@
  * question had actually been posted to somebody else's service.
  */
 import { answerQuestion } from "@/lib/brain/reasoner";
+import type { ToolTrace } from "@/lib/brain/trace";
 import { registerReasoner, type Reasoner, type ReasonerRequest, type ReasonerResult } from "@/lib/brain/reasoner-interface";
 
 /**
@@ -33,7 +34,53 @@ const direct: Reasoner = {
     // taken apart and rebuilt across one function boundary. `promptVersionId`
     // is the one field `AnswerQuestionOptions` does not carry, and guarantee 5
     // below is why.
-    const r = await answerQuestion(req);
+    let r;
+    try {
+      r = await answerQuestion(req);
+    } catch (err) {
+      /* A SPENT BUDGET IS AN OUTCOME, NOT A CRASH — and this was a live
+         regression introduced by 15.4.3 the same day, caught by the
+         conformance suite rather than by a person.
+
+         Before the deadline existed, a question that ran long simply ran long:
+         17 of 751 answers exceeded the 85s budget, the slowest at 114 seconds,
+         and the asker eventually got an answer. 15.4.3 made the abort real, so
+         those same questions now throw `LlmError` from inside the provider —
+         which `answerQuestion` wraps as `ReasonerError` and the route returns
+         as a 502 `Reasoner failed: [moonshot] timed out after 21673ms`.
+
+         So the fix made the mechanism correct and the EXPERIENCE worse for the
+         2.3% of questions it fires on: a slow answer became an error page.
+
+         `reasoner.ts` already has the right sentence for exactly this state,
+         used when the budget is found spent BETWEEN rounds. What was missing
+         is that the same thing happening INSIDE a round took a different exit.
+         Handled here, at the seam, rather than in the loop: the loop's job is
+         to reason, and translating an implementation failure into a result the
+         caller can use is what a seam is for.
+
+         **The trace still travels.** `ReasonerError` carries the path the run
+         had taken, and guarantee 3 says a run that FAILS must still surrender
+         it — a question that died mid-loop is the most diagnostic thing this
+         system produces. Returning an answer here without the trace would fix
+         one guarantee by breaking another. */
+      const message = err instanceof Error ? err.message : String(err);
+      const deadlineSpent =
+        /request budget is spent|deadline exceeded/i.test(message);
+      if (!deadlineSpent) throw err;
+
+      const partial = (err as { trace?: ToolTrace[] }).trace ?? [];
+      return {
+        answer:
+          "This is taking longer than usual to answer — likely a slow moment for the AI model. " +
+          "Please try again in a minute, or narrow the question to one client.",
+        model: "deadline:exceeded",
+        usage: { inputTokens: 0, outputTokens: 0 },
+        trace: partial,
+        providerKey: undefined,
+        promptVersionId: req.promptVersionId ?? null,
+      };
+    }
     return {
       answer: r.answer,
       model: r.model,

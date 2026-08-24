@@ -14,7 +14,7 @@
  * speculative: an options object is §15.3.1, and the guarantees are what the
  * existing loop already does.
  *
- * ── THE FIVE GUARANTEES ─────────────────────────────────────────────────────
+ * ── THE SIX GUARANTEES ─────────────────────────────────────────────────────
  *
  * Any implementation registered here MUST, and 16.C.2's conformance suite is
  * what will hold it to them:
@@ -46,6 +46,25 @@
  *   5. PROMPT VERSION RECORDED. Whichever prompt actually ran comes back on
  *      the result. A verdict recorded against the wrong version is worse than
  *      no verdict, and the eval gate exists to attach one.
+ *
+ *   6. DEADLINE OBSERVED. Every outbound provider call carries an absolute
+ *      deadline, and the run gives up inside it rather than being killed by the
+ *      platform. Added 2026-08-24 with 15.4.3, and named by 16.C.2 all along —
+ *      the interface had five guarantees and this was the missing one.
+ *
+ *      **Why it is a guarantee and not an implementation detail.** When Vercel
+ *      kills the function mid-fetch nothing throws, so `ReasonerError` is never
+ *      constructed and guarantee 3 never fires: the trace of the question that
+ *      died — the most diagnostic thing this system produces — is lost
+ *      precisely when it is most wanted. A reasoner that ignores the deadline
+ *      therefore breaks guarantee 3 as well, which is why this belongs in the
+ *      contract rather than in each implementation's notes.
+ *
+ *      **Measured, before it existed:** 17 of 751 logged answers exceeded
+ *      `WALL_CLOCK_BUDGET_MS`, the slowest at 114,152ms — 34 seconds over
+ *      budget and within six of the platform kill. The budget was checked
+ *      between rounds, which bounds how many rounds START and nothing about how
+ *      long one takes.
  *
  * ── WHAT THIS DELIBERATELY IS NOT ───────────────────────────────────────────
  *

@@ -54,6 +54,11 @@ if (!baseUrl || !token) {
   console.error("Need BRAIN_URL and BRAIN_SERVICE_TOKEN in .env.local.");
   process.exit(1);
 }
+/* 15.4.3 deployed 2026-08-24. Answers before it came from a loop with no
+   deadline at all, so including them would fail an assertion about code that
+   did not exist yet — and would say nothing about the code that does. */
+const DEADLINE_SHIPPED_AT = "2026-08-24T00:00:00Z";
+
 const db = createClient(url, process.env.SUPABASE_SERVICE_ROLE_KEY, { auth: { persistSession: false } });
 
 let failed = 0;
@@ -245,7 +250,59 @@ console.log("\n5. prompt version recorded");
   }
 }
 // ── 6. A PINNED VERSION THAT CANNOT APPLY SAYS SO (16.0.2.8) ────────────────
-console.log("\n6. a pinned prompt version that cannot be exercised");
+console.log("\n6. deadline observed");
+{
+  /* THIS ONE CANNOT BE PROVED BY ASKING A QUESTION, and saying so is the point.
+     A live suite cannot make a provider hang, so the MECHANISM — the socket
+     actually closing — is proved by `npm run eval:deadline`, which stands up a
+     listener that accepts and never answers. What a CONFORMANCE suite can
+     assert is the observable consequence over real traffic: that no answer this
+     reasoner produced has outlived the budget it claims to honour.
+
+     That assertion has teeth because it once failed. Before 15.4.3 shipped,
+     17 of 751 logged answers exceeded 85s, the slowest at 114,152ms — 34
+     seconds over budget and within six of the platform kill. */
+  const BUDGET_MS = 85_000;
+
+  const { data: recent, error: recentErr } = await db
+    .from("ai_conversations")
+    .select("id, latency_ms, created_at, model_used")
+    .not("latency_ms", "is", null)
+    .gte("created_at", DEADLINE_SHIPPED_AT)
+    .order("created_at", { ascending: false })
+    .limit(1000);
+
+  if (recentErr) {
+    check("the ledger could be read to check the deadline", false, recentErr.message);
+  } else if (!recent.length) {
+    /* CP8: an empty window cannot corroborate. */
+    console.log(
+      "  NOT EXERCISED  no answers logged since the deadline shipped — an empty" +
+        "\n                 window proves nothing about whether it is honoured."
+    );
+  } else {
+    const over = recent.filter((r) => r.latency_ms > BUDGET_MS);
+    const slowest = Math.max(...recent.map((r) => r.latency_ms));
+    check(
+      "no answer has outlived the wall-clock budget since 15.4.3",
+      over.length === 0,
+      recent.length +
+        " answers checked, slowest " + slowest + "ms against a " + BUDGET_MS + "ms budget" +
+        (over.length ? " — OVER: " + over.map((o) => o.id).join(", ") : "")
+    );
+    /* A cache hit or the introduction fast path never calls a provider, so a
+       sample made only of those would pass without testing anything — the
+       vacuous-pass shape this file guards elsewhere. */
+    const withModel = recent.filter((r) => !String(r.model_used ?? "").startsWith("static:"));
+    check(
+      "and the sample genuinely contains model-served answers",
+      withModel.length > 0,
+      withModel.length + " of " + recent.length + " reached a provider"
+    );
+  }
+}
+
+console.log("\n7. a pinned prompt version that cannot be exercised");
 {
   const { data: versions } = await db
     .from("assistant_prompt_versions")
