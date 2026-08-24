@@ -14,6 +14,12 @@
  *   npm run eval:synthesis-redaction
  *   npm run eval:synthesis-redaction -- --offline   # skips the two live cases
  *
+ * OFFLINE is also auto-detected: either live case needs its own credentials
+ * (Freshdesk's, Supabase's), neither call is inside a try/catch, and a missing
+ * credential used to be an uncaught throw rather than a skip — the exact defect
+ * CLAUDE.md documents against evals/truth-conflicts.mjs. Missing --offline in a
+ * credential-free clone or CI run no longer crashes this file.
+ *
  * ── THE FOUR CLAIMS, AND WHY EACH ONE IS HERE ───────────────────────────────
  *
  *  A. **The detector fires on the unredacted body.** First, always. A redaction
@@ -52,7 +58,24 @@ import {
 import { fetchTicket } from "../scripts/synthesis-fetch.mjs";
 import { v2Client, loadEnvLocal } from "../scripts/corpus-measure.mjs";
 
-const OFFLINE = process.argv.includes("--offline");
+const env = loadEnvLocal();
+const hasFreshdeskCredentials = Boolean(env.FRESHDESK_DOMAIN && env.FRESHDESK_API_KEY);
+const hasSupabaseCredentials = Boolean(env.NEXT_PUBLIC_SUPABASE_URL && env.SUPABASE_SERVICE_ROLE_KEY);
+const EXPLICIT_OFFLINE = process.argv.includes("--offline");
+// Auto-detected, not just the explicit flag: fetchTicket() and v2Client() both
+// throw a plain Error when their credentials are absent, and neither call below
+// is inside a try/catch — an uncaught throw here is the exact failure mode
+// evals/truth-conflicts.mjs had (CLAUDE.md). Missing EITHER credential set
+// falls back to the same all-or-nothing OFFLINE this file already had before
+// --offline existed as an auto-detected state, not only a chosen one.
+const OFFLINE = EXPLICIT_OFFLINE || !hasFreshdeskCredentials || !hasSupabaseCredentials;
+const OFFLINE_REASON = EXPLICIT_OFFLINE
+  ? "--offline"
+  : !hasFreshdeskCredentials && !hasSupabaseCredentials
+    ? "no Freshdesk or Supabase credentials in this environment (expected in CI / npm run gate)"
+    : !hasFreshdeskCredentials
+      ? "no Freshdesk credentials (FRESHDESK_DOMAIN / FRESHDESK_API_KEY) in this environment"
+      : "no Supabase credentials (NEXT_PUBLIC_SUPABASE_URL / SUPABASE_SERVICE_ROLE_KEY) in this environment";
 /** A real ticket in v_ticket_corpus whose body quotes a paid amount. */
 const MONEY_TICKET = "28957";
 
@@ -74,9 +97,8 @@ console.log("\nA REAL MONEY-BEARING TICKET FROM v_ticket_corpus");
 let body = null;
 let subject = null;
 if (OFFLINE) {
-  console.log("  --offline: the live Freshdesk case is SKIPPED, not simulated.");
+  console.log(`  SKIPPED (${OFFLINE_REASON}): the live Freshdesk case is SKIPPED, not simulated.`);
 } else {
-  const env = loadEnvLocal();
   const t = await fetchTicket(env, MONEY_TICKET);
   body = t.text;
   subject = t.subject;
@@ -157,9 +179,9 @@ if (OFFLINE) {
 console.log("\nA REAL CONTRACT VALUE FROM THE LIVE DATABASE");
 
 if (OFFLINE) {
-  console.log("  --offline: skipped.");
+  console.log(`  SKIPPED (${OFFLINE_REASON}).`);
 } else {
-  const sb = v2Client(loadEnvLocal());
+  const sb = v2Client(env);
   const { data, error } = await sb
     .from("maintenance_plans")
     // No `currency` column on this table — every figure Laravel carries is SGD.
@@ -280,5 +302,5 @@ for (const [text, shouldFire, why] of CASES) {
 }
 
 // ---------------------------------------------------------------------------
-console.log(`\n${checks - failures}/${checks} checks passed${OFFLINE ? " (offline: live cases skipped)" : ""}`);
+console.log(`\n${checks - failures}/${checks} checks passed${OFFLINE ? ` (offline: live cases skipped — ${OFFLINE_REASON})` : ""}`);
 if (failures) process.exit(1);

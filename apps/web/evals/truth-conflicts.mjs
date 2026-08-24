@@ -72,7 +72,18 @@ function section(title) {
 }
 
 async function main() {
-  const sb = v2Client(loadEnvLocal());
+  const env = loadEnvLocal();
+  const hasCredentials = Boolean(env.NEXT_PUBLIC_SUPABASE_URL && env.SUPABASE_SERVICE_ROLE_KEY);
+  if (!hasCredentials) {
+    console.log("SKIPPED — no Supabase credentials in this environment (expected in CI / npm run gate).");
+    console.log("Unlike evals/policy.mjs, this suite is live-data-dependent throughout — every section past the");
+    console.log("declaration-shape checks reads real rows — so there is no meaningful pure subset to run without");
+    console.log("a database. Provide .env.local, or run this where NEXT_PUBLIC_SUPABASE_URL /");
+    console.log("SUPABASE_SERVICE_ROLE_KEY are set, to exercise it.");
+    return;
+  }
+
+  const sb = v2Client(env);
   const applied = await declarationIsApplied(sb);
   const decl = readDeclarationFromMigration();
 

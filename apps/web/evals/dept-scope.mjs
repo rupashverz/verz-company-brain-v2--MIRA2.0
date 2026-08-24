@@ -162,18 +162,28 @@ ok(
 // ---------------------------------------------------------------------------
 console.log("\nTHE LIVE DATABASE");
 
-const sb = v2Client(loadEnvLocal());
+const env = loadEnvLocal();
+const hasCredentials = Boolean(env.NEXT_PUBLIC_SUPABASE_URL && env.SUPABASE_SERVICE_ROLE_KEY);
 
 let applied = true;
-{
+let sb = null;
+if (!hasCredentials) {
+  applied = false;
+} else {
+  sb = v2Client(env);
   const { error } = await sb.from("connections").select("key, scope, department_key").limit(1);
   if (error) applied = false;
 }
 
 if (!applied) {
-  console.log("  SKIPPED — migration 0123 has not been applied to this database.");
-  console.log("  Nothing below was checked. This run says nothing about the live schema,");
-  console.log("  and reporting it as a pass would be the vacuous corroboration CP8 names.");
+  if (!hasCredentials) {
+    console.log("  SKIPPED — no Supabase credentials in this environment (expected in CI / npm run gate).");
+    console.log("  Nothing below was checked. The rule sections above are unaffected — they need no network.");
+  } else {
+    console.log("  SKIPPED — migration 0123 has not been applied to this database.");
+    console.log("  Nothing below was checked. This run says nothing about the live schema,");
+    console.log("  and reporting it as a pass would be the vacuous corroboration CP8 names.");
+  }
   if (REQUIRE_DB) {
     console.log("  --require-db was passed, so this counts as a failure.");
     fail++;

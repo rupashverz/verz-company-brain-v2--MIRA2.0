@@ -446,7 +446,17 @@ function report(decl, m, applied) {
 
 async function main() {
   const json = process.argv.includes("--json");
-  const sb = v2Client(loadEnvLocal());
+  const env = loadEnvLocal();
+  if (!env.NEXT_PUBLIC_SUPABASE_URL || !env.SUPABASE_SERVICE_ROLE_KEY) {
+    console.error(
+      "truth-measure: no Supabase credentials in this environment " +
+        "(NEXT_PUBLIC_SUPABASE_URL / SUPABASE_SERVICE_ROLE_KEY not set). " +
+        "This script has no offline mode — every section reads live rows — so add .env.local and re-run.",
+    );
+    process.exitCode = 1;
+    return;
+  }
+  const sb = v2Client(env);
 
   const applied = await declarationIsApplied(sb);
   const decl = applied
