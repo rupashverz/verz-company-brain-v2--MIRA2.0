@@ -38,6 +38,22 @@ import { refreshSettings, settingOrEnv } from "../settings.ts";
  * the code below applies them in the order 15.3.3 fixed. That ordering is
  * load-bearing and is the reason the reach check was not simply folded into
  * `employee_capabilities` in the first place — see `resolveIdentityFromContext`.
+ *
+ * ── 16.D.4: WHICH TABLE `p_lark_open_id` IS MATCHED AGAINST MOVED, AND ─────
+ * ── THIS FILE DID NOT HAVE TO CHANGE FOR IT TO HAPPEN ──────────────────────
+ *
+ * A Lark open_id is scoped PER APP — CLAUDE.md records this deployment's own
+ * super admin drifting silently from v1's app id to MIRA 2.0's, repaired only
+ * because sync-lark-users.mjs happens to re-match on email as a fallback.
+ * Migration 0138 gives that fact a real table, `employee_channel_identities`
+ * (employee x channel_kind x external_id), and teaches `resolve_access_context`
+ * to match `p_lark_open_id` against it as well as against the legacy
+ * `employees.lark_open_id` column. Nothing in THIS file changed to make that
+ * true: the split two paragraphs up — the function reports, this file decides
+ * — means a caller here never knew which table backed the report in the first
+ * place, so moving that table out from under it is invisible on this side by
+ * construction. See migration 0138 for the full reasoning, including why the
+ * legacy column stays live rather than being dropped in the same change.
  */
 
 /**
@@ -189,6 +205,18 @@ export interface AccessContext {
 }
 
 export interface ResolveIdentityOptions {
+  /**
+   * A Lark open_id — still the name, because every live caller still passes
+   * one and open_ids are the only external channel id resolveIdentity takes
+   * today. What changed in 16.D.4 is what happens to it ONCE it reaches the
+   * database: resolve_access_context() now matches this value against
+   * employee_channel_identities (channel_kind='lark') as well as against
+   * employees.lark_open_id directly — see migration 0138. That is a
+   * database-layer change this interface does not need to know about: 0113's
+   * own split ("the function reports, this file decides") is exactly what
+   * lets the source table change under resolve_access_context without this
+   * type, resolveIdentityFromContext or resolveIdentity changing at all.
+   */
   larkOpenId?: string | null;
   email?: string | null;
   /** e.g. "mira-lark" — scopes channel-specific adjustments. */
@@ -465,6 +493,15 @@ export async function resolveIdentity(
  * live for a release** — the same standing instruction as the `web_ui` channel
  * alias, and for the same reason: a compatibility shim with no expiry becomes
  * a second implementation nobody remembers is there.
+ *
+ * DELIBERATELY NOT UPDATED FOR 16.D.4. It still matches only
+ * `employees.lark_open_id` directly, not `employee_channel_identities` —
+ * correct, not stale, because it is reached only when `resolve_access_context`
+ * itself is missing (pre-0113 schema), and 0138 is layered strictly on top of
+ * 0113. A database old enough to be missing 0113 cannot have 0138 either, so
+ * this path never runs against a state where the two tables could disagree.
+ * Extending it would be a second implementation of 16.D.4's matching rule for
+ * a branch that structurally cannot need it.
  *
  * Four round trips in three waves, which is what 16.B.16 measured at 4.23% of
  * an answer.

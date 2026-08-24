@@ -39,6 +39,12 @@
  * never removes an adjustment: those are human decisions, and a nightly job
  * quietly reverting them would make the console untrustworthy.
  *
+ * 16.D.4: it ALSO keeps employee_channel_identities (channel_kind='lark') in
+ * step with employees.lark_open_id, unconditionally, every run — the ONE
+ * writer that ever needs to know what Lark currently says a person's open_id
+ * is, rather than a second sync built to answer the same question. See
+ * migration 0138 for why the column stays live alongside the new table.
+ *
  *   node scripts/sync-lark-users.mjs            # write
  *   node scripts/sync-lark-users.mjs --dry-run  # report only
  */
@@ -311,6 +317,14 @@ const byEmail = new Map(existing.filter((e) => e.email).map((e) => [e.email.toLo
 const toInsert = [];
 const toUpdate = [];
 const aliasesToAdd = [];
+// 16.D.4 — every matched employee's CURRENT open_id, unconditionally, not
+// only the ones whose patch changed it. Cheap at 126 rows and it is what
+// keeps employee_channel_identities from ever being able to drift behind
+// employees.lark_open_id: the same "re-upsert every record on every run"
+// choice sync-lark.mjs already makes for service_lines, for the identical
+// reason — a conditional write here would need its own proof of never
+// missing a case, where an unconditional one needs none.
+const channelIdentitiesToUpsert = [];
 
 /**
  * Is this person currently a working member of staff, per Lark?
@@ -329,6 +343,24 @@ function isActiveInLark(u) {
   if (s.is_frozen || s.is_resigned || s.is_exited) return false;
   if (s.is_activated === false) return false;
   return true;
+}
+
+/**
+ * Is this error "the table is not there", as opposed to "the write failed"?
+ *
+ * Same shape as access.ts's isMissingFunction, one schema object over — this
+ * script can run (on a cron, independent of any Vercel deploy) in the gap
+ * between `supabase db push` applying 0138 and never, so a fresh checkout that
+ * has not migrated yet must not crash the whole sync over a table that is
+ * additive by design. employees.lark_open_id is written above regardless, so
+ * absence here costs nothing today — see the migration's own header for why
+ * that column stays authoritative for every other reader in the meantime.
+ */
+function isMissingRelation(error) {
+  if (!error) return false;
+  const code = error.code ?? "";
+  if (code === "PGRST205" || code === "42P01") return true;
+  return /could not find the table|does not exist/i.test(error.message ?? "");
 }
 
 for (const u of larkUsers) {
@@ -363,6 +395,12 @@ for (const u of larkUsers) {
   for (const alias of [u.email, u.enterprise_email].filter(Boolean)) {
     aliasesToAdd.push({ employee_id: match.id, email: alias.toLowerCase(), source: "lark" });
   }
+  channelIdentitiesToUpsert.push({
+    employee_id: match.id,
+    channel_kind: "lark",
+    external_id: u.open_id,
+    source: "lark",
+  });
 
   // Identity only. Role and adjustments are human decisions and this job must
   // never quietly revert them — a console you cannot trust to hold its
@@ -438,8 +476,22 @@ if (DRY_RUN) {
 }
 
 if (toInsert.length) {
-  const { error } = await supabase.from("employees").insert(toInsert);
+  // .select() back, unlike the plain insert every other write in this script
+  // uses — a brand-new employee has no id until Postgres assigns one, and
+  // channelIdentitiesToUpsert needs the real id, not the open_id it was
+  // matched by.
+  const { data: inserted, error } = await supabase.from("employees").insert(toInsert).select("id, lark_open_id");
   if (error) throw new Error(`inserting employees: ${error.message}`);
+  for (const row of inserted ?? []) {
+    if (row.lark_open_id) {
+      channelIdentitiesToUpsert.push({
+        employee_id: row.id,
+        channel_kind: "lark",
+        external_id: row.lark_open_id,
+        source: "lark",
+      });
+    }
+  }
 }
 
 for (const u of toUpdate) {
@@ -459,6 +511,33 @@ for (const a of aliasesToAdd) {
   else if (error.code !== "23505") console.error(`  alias ${a.email}: ${error.message}`);
 }
 if (aliasesAdded) console.log(`  ${aliasesAdded} additional email address(es) recorded`);
+
+// 16.D.4 — the per-channel identity table, kept current by the SAME sync
+// that has always written employees.lark_open_id, not a second driftable
+// copy. Every matched-or-inserted employee's CURRENT open_id is upserted
+// unconditionally (see the comment on channelIdentitiesToUpsert's
+// declaration); this is what makes an app change like the MIRA -> MIRA 2.0
+// one a data update the very next scheduled run, rather than a value that
+// silently sits wrong until somebody happens to look.
+let channelIdentitiesUpserted = 0;
+if (channelIdentitiesToUpsert.length) {
+  const { error } = await supabase
+    .from("employee_channel_identities")
+    .upsert(channelIdentitiesToUpsert, { onConflict: "employee_id,channel_kind" });
+  if (error) {
+    if (isMissingRelation(error)) {
+      console.log(
+        "  employee_channel_identities does not exist yet (migration 0138 not applied) — " +
+          "skipping the per-channel identity upsert. employees.lark_open_id was still written above."
+      );
+    } else {
+      console.error(`  upserting employee_channel_identities: ${error.message}`);
+    }
+  } else {
+    channelIdentitiesUpserted = channelIdentitiesToUpsert.length;
+    console.log(`  ${channelIdentitiesUpserted} employee_channel_identities row(s) kept in sync (16.D.4)`);
+  }
+}
 
 let deactivated = 0;
 if (larkUsers.length >= MIN_USERS_TO_TRUST_DEACTIVATION) {
@@ -490,6 +569,7 @@ await writeAuditLog(supabase, {
     updated: toUpdate.length,
     deactivated,
     default_role: defaultRole.key,
+    channel_identities_upserted: channelIdentitiesUpserted,
   },
 });
 

@@ -4,6 +4,8 @@ import { getClient360 } from "@/lib/brain/client360";
 import { getWebsite360, findWebsitesByDomain } from "@/lib/brain/website360";
 import { checkSite, compareWithRecord } from "@/lib/brain/live-check";
 import { redactMoney, coveredTotal } from "@/lib/brain/redact";
+import { cite, denominatedCount } from "@/lib/brain/provenance";
+import { loadTruth, qualifier, type TruthDeclaration } from "@/lib/brain/truth-hierarchy";
 import { isVerzOwnDomain } from "@/lib/verz-domains";
 
 /**
@@ -135,7 +137,7 @@ export const brainTools: LlmToolDef[] = [
   {
     name: "expiring_services",
     description:
-      "List domains, hosting, SSL or CDN lines expiring across ALL clients in a given window — the answer to 'what's expiring this month', 'which SSLs lapse next week', 'what did we let expire'. Returns the client, domain, expiry date, days remaining, price and the renew note. Use a negative days_ahead to look at what ALREADY expired (e.g. -30 for the last month). The renew note is the best signal of where a renewal conversation stands — values like 'Renewed', 'No Reply', 'Reply No Renew' or 'To Renew' say what the team has already established.",
+      "List domains, hosting, SSL or CDN lines expiring across ALL clients in a given window — the answer to 'what's expiring this month', 'which SSLs lapse next week', 'what did we let expire'. Returns the client, domain, expiry date, days remaining, price and the renew note. Use a negative days_ahead to look at what ALREADY expired (e.g. -30 for the last month). The renew note is the best signal of where a renewal conversation stands — values like 'Renewed', 'No Reply', 'Reply No Renew' or 'To Renew' say what the team has already established. Each line carries `provenance`: which system the expiry date came from, how long ago it was synced, and whether it has been independently verified against the live certificate or domain registrar rather than only recorded in Lark (today, none have — say so if asked how confident a date is, rather than stating it as flatly certain). `window_provenance` says how many lines matched this window in total versus how many are actually listed here.",
     parameters: {
       type: "object",
       properties: {
@@ -787,7 +789,11 @@ export async function executeBrainTool(
       let q = supabase
         .from("v_service_expiry")
         .select(
-          "client_name, line_type, domain, description, provider, expires_at, days_until_expiry, status, renew_note, price, currency"
+          // id, synced_at, verified_at added 16.B.5 (migration 0137) — the
+          // per-line citation below needs a record to point at and a
+          // timestamp to say how fresh it is; neither reached this tool
+          // before the view itself carried them.
+          "id, client_name, line_type, domain, description, provider, expires_at, days_until_expiry, status, renew_note, price, currency, synced_at, verified_at"
         )
         .gte("days_until_expiry", lo)
         .lte("days_until_expiry", hi)
@@ -802,6 +808,26 @@ export async function executeBrainTool(
 
       const { data, error } = await q;
       if (error) return { error: error.message };
+
+      // 16.B.5 — loaded once per call, not once per row: truth_tiers/
+      // truth_origins/truth_facts together are 36 rows today, and every line
+      // below shares the one declaration rather than re-querying it per row.
+      // Failure degrades to "no authority citation" (client360.ts's own
+      // precedent for getRowScope) rather than failing the whole tool over a
+      // feature the tool worked without until now.
+      let truth: TruthDeclaration | null = null;
+      try {
+        // loadTruth wants `.select()` to return a real Promise; Supabase's
+        // query builder is only PromiseLike (no .catch/.finally — the same
+        // quirk runMatch() above normalizes for the same reason).
+        truth = await loadTruth({
+          from: (t: string) => ({
+            select: (c: string) => Promise.resolve(supabase.from(t).select(c)),
+          }),
+        });
+      } catch (truthError) {
+        console.error("[expiring_services] loadTruth failed, continuing without authority citations", truthError);
+      }
 
       /**
        * THE COVERAGE SCAN, AND WHY IT REPLACED THE COUNT QUERY (16.A.9).
@@ -878,6 +904,30 @@ export async function executeBrainTool(
        * figure. The coverage counts survive — see the argument in redact.ts.
        */
       const canSeeRenewalMoney = !capabilities || capabilities.has("client.money");
+
+      // 16.B.5 — each line cited: which system it came from, how long ago
+      // that was written, and whether the declared authority for THIS
+      // line_type (tls_certificate for ssl, registrar for domain) actually
+      // has an independent check on file, or this is Lark's figure standing
+      // in for one. See lib/brain/provenance.ts's header for why that
+      // distinction is not decorative — measured today, it is every SSL and
+      // domain line in the database.
+      const servicesWithProvenance = (data ?? []).map((line) => ({
+        ...line,
+        provenance: cite({
+          value: line.expires_at,
+          table: "service_lines",
+          id: (line as { id?: string | null }).id ?? null,
+          sourceKey: "lark_base",
+          retrievedAtField: line.verified_at ? "verified_at" : "synced_at",
+          retrievedAt: line.verified_at ?? line.synced_at ?? null,
+          entity: "service_lines",
+          field: "expires_at",
+          qualifier: qualifier("line_type", String(line.line_type ?? "")),
+          truth,
+        }),
+      }));
+
       const servicesPayload = {
         window_days: daysAhead,
         total_matching: scan.length,
@@ -888,7 +938,25 @@ export async function executeBrainTool(
          * `services` — a total over the page would be a third wrong number.
          */
         recorded_value: coveredTotal(windowWords + filterWords, scan, "price"),
-        services: data ?? [],
+        /**
+         * 16.B.5 — the count-shaped sibling of `recorded_value` above: how
+         * many of the `total_matching` lines are actually in `services`
+         * versus cut off by the 100-row cap, with up to 20 of their ids so
+         * the figure is checkable rather than merely asserted. `coveredTotal`
+         * sums money; this counts rows — see provenance.ts for why they are
+         * two shapes, not one.
+         */
+        window_provenance: denominatedCount({
+          ofWhat: windowWords + filterWords,
+          matching: data ?? [],
+          population: scan.length,
+          table: "service_lines",
+          sourceKey: "lark_base",
+          truth,
+          recordCap: 20,
+          retrievedAtField: "synced_at",
+        }),
+        services: servicesWithProvenance,
         note: "Lark's reminder-tracking columns were deleted at source on 2026-08-15, so there is no longer a record of which reminders were sent. Use renew_note ('Renewed', 'No Reply', 'Reply No Renew', 'To Renew') to judge where a conversation stands.",
       };
       const servicesSafe = redactMoney(servicesPayload, canSeeRenewalMoney);

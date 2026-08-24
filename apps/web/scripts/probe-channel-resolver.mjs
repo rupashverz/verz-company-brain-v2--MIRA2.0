@@ -15,6 +15,9 @@
  * disarm, verify the disarm.
  */
 import { readFileSync } from "node:fs";
+import { createRequire } from "node:module";
+import { fileURLToPath } from "node:url";
+import path from "node:path";
 import { createClient } from "@supabase/supabase-js";
 
 const env = Object.fromEntries(
@@ -38,6 +41,16 @@ const {
   agentsBehind,
   refusalSubject,
 } = await import("../lib/brain/channels.ts");
+
+// 16.D.4's own section (7, below) reuses the REAL decision function rather
+// than reimplementing "what counts as allowed" a second time — the same rule
+// department-gate-probe.mjs and pm-scope-probe.mjs both follow.
+const { resolveIdentityFromContext } = await import("../lib/brain/access.ts");
+
+const HERE = path.dirname(fileURLToPath(import.meta.url));
+const WEB = path.resolve(HERE, "..");
+const REPO = path.resolve(WEB, "..", "..");
+const MIGRATION_0138 = path.join(REPO, "supabase", "migrations", "0138_employee_channel_identities.sql");
 
 /**
  * `--read-only` skips the two sections that flip a status and put it back.
@@ -366,6 +379,269 @@ console.log("\n6. the ledger records the agent as well as the door");
   }
 }
 
+// ── 10. per-channel identity (16.D.4) — migration 0138, proved inside a
+// transaction that is rolled back. Schema DDL cannot be tested by flipping a
+// status column back the way sections 4-5 do, so this borrows the OTHER
+// shape this repo already established for exactly that case —
+// department-gate-probe.mjs's own "apply the migration verbatim, check it,
+// roll back, re-verify nothing was written" — rather than inventing a third
+// way to prove a migration live.
+console.log("\n7. per-channel identity (16.D.4) — employee x channel_kind x external_id");
+{
+  const REF = url.match(/https:\/\/([a-z]+)\./)[1];
+
+  function loadPg() {
+    for (const anchor of [path.join(REPO, ".tmp-clone", "package.json"), path.join(WEB, "package.json")]) {
+      try {
+        return createRequire(anchor)("pg");
+      } catch {
+        /* next anchor */
+      }
+    }
+    return null;
+  }
+
+  async function directClient() {
+    const pg = loadPg();
+    if (!pg || !env.SUPABASE_DB_PASSWORD) return null;
+    const connUrl =
+      `postgresql://postgres.${REF}:${encodeURIComponent(env.SUPABASE_DB_PASSWORD)}` +
+      `@aws-0-ap-southeast-1.pooler.supabase.com:5432/postgres`;
+    const c = new pg.Client({ connectionString: connUrl, ssl: { rejectUnauthorized: false } });
+    await c.connect();
+    return c;
+  }
+
+  const direct = await directClient();
+  if (!direct) {
+    skip(
+      "per-channel identity (16.D.4)",
+      "no direct Postgres client reachable (`pg` under .tmp-clone, plus SUPABASE_DB_PASSWORD in .env.local)"
+    );
+  } else {
+    const rows = async (sql, params) => (await direct.query(sql, params)).rows;
+    const one = async (sql, params) => (await rows(sql, params))[0];
+    const resolveVia = async (larkOpenId) => {
+      const { ctx } = await one(`select resolve_access_context($1, null, 'mira', 'mira-lark') as ctx`, [larkOpenId]);
+      return resolveIdentityFromContext(ctx, { assistantKey: "mira" });
+    };
+
+    let rolledBack = false;
+    let victim = null;
+
+    // Captured before anything runs, and compared after rollback below: 0138
+    // may already be permanently applied by the time this probe runs (it is,
+    // once the wave that built it lands) — "the table still exists after
+    // rollback" is then the CORRECT outcome, not a leak from this probe's own
+    // transaction. Hardcoding absence is exactly the premise-expires shape
+    // this session has already had to fix twice in sibling probes.
+    const { error: preTableErr } = await db.from("employee_channel_identities").select("id").limit(1);
+    const tablePreexisted = !preTableErr;
+
+    try {
+      // -----------------------------------------------------------------
+      // a. BEFORE 0138 — every active employee's real resolution, read over
+      //    the direct connection while it still holds today's live schema
+      //    (begin has not been called yet).
+      // -----------------------------------------------------------------
+      const active = await rows(
+        `select id, full_name, lark_open_id from employees where active and lark_open_id is not null order by full_name`
+      );
+      const before = new Map();
+      for (const e of active) before.set(e.id, await resolveVia(e.lark_open_id));
+      check(`resolved ${before.size} active employee(s) via today's live function, before 0138`, before.size > 0);
+
+      // -----------------------------------------------------------------
+      // b. apply 0138 verbatim, inside a transaction that will be rolled back
+      // -----------------------------------------------------------------
+      await direct.query("begin");
+      await direct.query(readFileSync(MIGRATION_0138, "utf8"));
+      check(
+        "supabase/migrations/0138_employee_channel_identities.sql executes, including its own self-check do-block",
+        true,
+        "run verbatim, not a copy of its SQL"
+      );
+
+      // -----------------------------------------------------------------
+      // c. structural checks
+      // -----------------------------------------------------------------
+      const [{ proacl }] = await rows(
+        `select coalesce(proacl::text,'(default)') proacl from pg_proc where proname='employee_by_channel_identity'`
+      );
+      check(
+        "employee_by_channel_identity: anon and authenticated cannot execute it",
+        !/(^|,)anon=/.test(proacl) && !/(^|,)authenticated=/.test(proacl),
+        proacl
+      );
+
+      const [{ relrowsecurity }] = await rows(
+        `select relrowsecurity from pg_class where relname = 'employee_channel_identities'`
+      );
+      check("employee_channel_identities has RLS enabled", relrowsecurity === true);
+
+      const [{ n: backfilled }] = await rows(
+        `select count(*)::int n from employee_channel_identities where channel_kind = 'lark'`
+      );
+      check(`backfill created ${backfilled} row(s), matching the live measurement (126)`, backfilled === active.length + (
+        // active-with-id was the base of "active"; the backfill also covers
+        // inactive/former employees who still carry a lark_open_id, so this
+        // compares against the true total rather than only the active subset.
+        (await rows(`select count(*)::int n from employees where lark_open_id is not null and not active`))[0].n
+      ));
+
+      // Uniqueness, proven by attempted violation rather than trusted from the
+      // DDL text — department-gate-probe.mjs's own discipline for
+      // assistants.department_key's NOT NULL, applied to two UNIQUE
+      // constraints and one CHECK constraint here.
+      const [sample] = await rows(`select employee_id, channel_kind, external_id from employee_channel_identities limit 1`);
+      if (sample) {
+        await direct.query("savepoint s_dupe_kind");
+        let dupeKindRefused = null;
+        try {
+          await direct.query(
+            `insert into employee_channel_identities (employee_id, channel_kind, external_id) values ($1, $2, 'probe-duplicate-kind')`,
+            [sample.employee_id, sample.channel_kind]
+          );
+        } catch (e) {
+          dupeKindRefused = String(e.message ?? e);
+        }
+        check(
+          "a second external_id for the same (employee, channel_kind) is refused, specifically by employee_channel_identities_one_id_per_kind",
+          dupeKindRefused !== null && /one_id_per_kind/.test(dupeKindRefused),
+          dupeKindRefused ?? "(insert succeeded, which is the defect)"
+        );
+        await direct.query("rollback to savepoint s_dupe_kind");
+
+        const [other] = await rows(`select id from employees where id <> $1 limit 1`, [sample.employee_id]);
+        if (other) {
+          await direct.query("savepoint s_dupe_owner");
+          let dupeOwnerRefused = null;
+          try {
+            // Every employee already has their OWN 'lark' row after the
+            // backfill, so inserting a second row for `other` would trip
+            // one_id_per_kind (their own existing row) before ever reaching
+            // one_owner_per_id — the confound this savepoint exists to
+            // remove, so this test proves the constraint it names rather
+            // than a different one that happens to fire first.
+            await direct.query(
+              `delete from employee_channel_identities where employee_id = $1 and channel_kind = $2`,
+              [other.id, sample.channel_kind]
+            );
+            await direct.query(
+              `insert into employee_channel_identities (employee_id, channel_kind, external_id) values ($1, $2, $3)`,
+              [other.id, sample.channel_kind, sample.external_id]
+            );
+          } catch (e) {
+            dupeOwnerRefused = String(e.message ?? e);
+          }
+          check(
+            "a second employee claiming the same (channel_kind, external_id) is refused, specifically by employee_channel_identities_one_owner_per_id",
+            dupeOwnerRefused !== null && /one_owner_per_id/.test(dupeOwnerRefused),
+            dupeOwnerRefused ?? "(insert succeeded, which is the defect)"
+          );
+          await direct.query("rollback to savepoint s_dupe_owner");
+        } else {
+          skip("a second employee claiming the same external_id is refused", "fewer than 2 employees exist");
+        }
+
+        await direct.query("savepoint s_bad_kind");
+        let badKindRefused = null;
+        try {
+          await direct.query(
+            `insert into employee_channel_identities (employee_id, channel_kind, external_id) values ($1, 'slack', 'probe-future-kind')`,
+            [sample.employee_id]
+          );
+        } catch (e) {
+          badKindRefused = String(e.message ?? e);
+        }
+        check(
+          "an unrecognised channel_kind ('slack') is refused TODAY by the CHECK constraint, not by convention — a real kind is an ADD CONSTRAINT away, not a redesign",
+          badKindRefused !== null && /violates check constraint/i.test(badKindRefused),
+          badKindRefused ?? "(insert succeeded, which is the defect)"
+        );
+        await direct.query("rollback to savepoint s_bad_kind");
+      } else {
+        skip("uniqueness and channel_kind constraints, proven by attempted violation", "the backfill produced 0 rows");
+      }
+
+      // -----------------------------------------------------------------
+      // d. BEHAVIOUR-PRESERVING — every employee resolved before 0138 still
+      //    resolves identically after, over the SAME connection now running
+      //    the migrated function.
+      // -----------------------------------------------------------------
+      let regressions = 0;
+      for (const e of active) {
+        const afterIdentity = await resolveVia(e.lark_open_id);
+        const beforeIdentity = before.get(e.id);
+        if (afterIdentity.allowed !== beforeIdentity.allowed || afterIdentity.employee?.id !== beforeIdentity.employee?.id) {
+          regressions++;
+          if (regressions <= 5) {
+            console.log(`    FAIL  ${e.full_name} — before allowed=${beforeIdentity.allowed}, after allowed=${afterIdentity.allowed}`);
+          }
+        }
+      }
+      check(`all ${active.length} active employee(s) resolve identically before and after 0138`, regressions === 0, regressions ? `${regressions} regressed` : "");
+
+      // -----------------------------------------------------------------
+      // e. THE NEW BEHAVIOUR: a real employee whose COLUMN is blanked but
+      //    whose TABLE row still holds the value must still resolve. The
+      //    migration header names the reason this matters: the admin
+      //    console's people route can set employees.lark_open_id directly,
+      //    outside this lane's file ownership, so the two are not guaranteed
+      //    to always agree — this is the exact scenario 0138 exists to
+      //    survive, constructed rather than waited for.
+      // -----------------------------------------------------------------
+      if (!active.length) {
+        skip("resolution survives the column going stale while the table stays current", "no active employee carries a lark_open_id");
+      } else {
+        victim = active[0];
+        const beforeBlank = await resolveVia(victim.lark_open_id);
+        check(`${victim.full_name} resolves before the column is blanked`, beforeBlank.allowed === true);
+
+        await direct.query("savepoint s_blank_column");
+        await direct.query(`update employees set lark_open_id = null where id = $1`, [victim.id]);
+        const afterBlank = await resolveVia(victim.lark_open_id);
+        check(
+          `…and STILL resolves with the column blanked, via employee_channel_identities alone`,
+          afterBlank.allowed === true && afterBlank.employee?.id === victim.id,
+          `allowed=${afterBlank.allowed} employee=${afterBlank.employee?.full_name ?? "none"}`
+        );
+        await direct.query("rollback to savepoint s_blank_column");
+
+        const restored = await resolveVia(victim.lark_open_id);
+        check(`…and resolves normally again once the savepoint is rolled back`, restored.allowed === true);
+      }
+      console.log("");
+    } finally {
+      await direct.query("rollback").catch(() => {});
+      rolledBack = true;
+    }
+
+    // -----------------------------------------------------------------
+    // f. nothing was written — re-verified through PostgREST, a genuinely
+    //    separate connection that could not see the transaction even if it
+    //    had not been rolled back.
+    // -----------------------------------------------------------------
+    const { error: tableErr } = await db.from("employee_channel_identities").select("id").limit(1);
+    const tableExistsNow = !tableErr;
+    check(
+      "employee_channel_identities' existence is unchanged by this run (present iff it was already present)",
+      rolledBack && tableExistsNow === tablePreexisted,
+      `preexisted=${tablePreexisted} now=${tableExistsNow}${tableErr ? ` (${tableErr.code}: ${tableErr.message})` : ""}`
+    );
+    if (victim) {
+      const { data: restoredRow, error: empErr } = await db.from("employees").select("lark_open_id").eq("id", victim.id).maybeSingle();
+      check(
+        `${victim.full_name}'s lark_open_id is unchanged via PostgREST (the blank-column probe left no trace)`,
+        !empErr && restoredRow?.lark_open_id === victim.lark_open_id,
+        empErr ? empErr.message : restoredRow?.lark_open_id
+      );
+    }
+
+    await direct.end();
+  }
+}
+
 console.log(
   failures === 0 ? "\nAll checks passed." : `\n${failures} FAILED`
 );
@@ -375,4 +651,10 @@ if (skipped) {
       (READ_ONLY ? "Re-run without --read-only to exercise them." : "")
   );
 }
-process.exit(failures === 0 ? 0 : 1);
+// process.exitCode, NEVER process.exit() — this file now opens a direct
+// Postgres pooler connection for section 7, and CLAUDE.md records the exact
+// failure of calling process.exit() with that TLS socket still closing:
+// a libuv assertion abort on Windows, printed AFTER every check already
+// reported pass, which is the most confusing way available to report a
+// clean run.
+process.exitCode = failures === 0 ? 0 : 1;
