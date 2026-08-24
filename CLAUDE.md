@@ -226,7 +226,28 @@ a large UI change can be seen before it touches production. Two one-time costs:
 `npm install` and a copy of the env file.
 
 **MIGRATION NUMBERS ARE A SHARED NAMESPACE AND A WORKTREE DOES NOT ISOLATE
-THEM.** This rule exists because it happened within the hour of the rule above
+THEM.**
+
+**AND A RESERVED NUMBER STOPS BEING USABLE ONCE A HIGHER ONE IS APPLIED
+(2026-08-24).** The rule above is about COLLISION. This is about ORDER, and it
+cost a renumber and two `--include-all` escapes in one day. Running parallel
+lanes, each was given a reserved migration number up front — 0111, 0112, 0113
+— and the coordinator applied its own 0114 while those were still being
+written. `supabase db push` then refused every one of them:
+
+```
+Found local migration files to be inserted before the last migration on remote
+```
+
+A reservation holds the NAME. What the CLI enforces is the SEQUENCE. So:
+
+- **Apply migrations only at a wave boundary**, once every lane has finished.
+  Applying mid-wave forces every unwritten reservation above it to renumber.
+- `--include-all` is the escape hatch and it applies EVERY pending file,
+  including half-written ones from lanes still running. It was used twice here,
+  and once applied a migration nobody had reviewed.
+- Renumbering forward is cheap and is the right fix — the same conclusion the
+  0059 collision reached. This rule exists because it happened within the hour of the rule above
 being written: `0059_model_benchmarks.sql` was already on `main` and already
 applied when the other session wrote `0059_audit_logs_append_only.sql`, so
 `supabase migration list` came back with two local `0059`s, one applied and one
