@@ -35,7 +35,7 @@
     "assistant:rename": "node scripts/set-assistant-name.mjs",
     "architecture:check": "node scripts/check-architecture-page.mjs",
     "architecture:claims": "node scripts/check-architecture-page.mjs --claims-only",
-    "gate": "npm run roadmap:check && npm run roadmap:consistent && npm run architecture:claims && npm run review:ledger && npm run check:eval-imports && npm run check:reasoners && npm run check:anon-execute && npm run check:sources-drift && npm run eval:floor && npm run eval:deadline && npm run eval:renewals && npm run eval:guard && npm run eval:signals && npm run eval:sources && npm run eval:markdown && npm run eval:department-gate && npm run eval:agent-links && npm run eval:pm-row-scope && npm run eval:permission-order && npm run eval:policy && npm run eval:agent-capability-requests && npm run eval:action-risk-tiers && npm run eval:cross-source && npm run eval:provenance && npm run eval:channel-identity && npm run eval:synthesis-write && npm run eval:episodes && npm run eval:outcomes && npm run eval:teaching && npm run eval:model-policy && npm run eval:mistakes && npm run eval:source-registry && npm run eval:prefetch",
+    "gate": "npm run roadmap:check && npm run roadmap:consistent && npm run architecture:claims && npm run review:ledger && npm run check:eval-imports && npm run check:reasoners && npm run check:anon-execute && npm run check:sources-drift && npm run eval:floor && npm run eval:deadline && npm run eval:renewals && npm run eval:guard && npm run eval:signals && npm run eval:sources && npm run eval:markdown && npm run eval:department-gate && npm run eval:agent-links && npm run eval:pm-row-scope && npm run eval:permission-order && npm run eval:policy && npm run eval:agent-capability-requests && npm run eval:action-risk-tiers && npm run eval:cross-source && npm run eval:provenance && npm run eval:channel-identity && npm run eval:synthesis-write && npm run eval:episodes && npm run eval:outcomes && npm run eval:teaching && npm run eval:model-policy && npm run eval:mistakes && npm run eval:source-registry && npm run eval:prefetch && npm run eval:fanout",
     "eval:providers": "node evals/provider-routing.mjs",
     "eval:coverage": "node evals/coverage-denominators.mjs",
     "eval:hours": "node evals/hours-caveats.mjs",
@@ -142,7 +142,8 @@
     "synthesis:fetch": "node scripts/synthesis-fetch.mjs",
     "eval:synthesis-redaction": "node evals/synthesis-redaction.mjs",
     "eval:model-policy": "node evals/model-policy.mjs",
-    "eval:source-registry": "node evals/source-registry.mjs"
+    "eval:source-registry": "node evals/source-registry.mjs",
+    "eval:fanout": "node evals/fanout.mjs"
   },
   "dependencies": {
     "@radix-ui/react-dialog": "^1.1.23",
