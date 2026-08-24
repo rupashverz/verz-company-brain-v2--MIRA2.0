@@ -1,0 +1,680 @@
+/**
+ * PII AND CREDENTIAL SCAN ON KNOWLEDGE INGESTION — ROADMAP 16.B.2.
+ *
+ * ════════════════════════════════════════════════════════════════════════════
+ * THE ITEM IS ONE LINE. THE MEASUREMENT IS THE DESIGN. READ THIS FIRST.
+ * ════════════════════════════════════════════════════════════════════════════
+ *
+ * `node scripts/pii-measure.mjs`, live v2, 2026-08-24, over all 16 rows of
+ * `knowledge_documents` (15 Lark Wiki SOPs + the one `manual` fixture,
+ * 130,266 characters):
+ *
+ *     one plaintext credential          the shared UptimeRobot account
+ *                                       password, in the "Maintenance Report"
+ *                                       SOP, beside the eight support+N@
+ *                                       mailboxes it unlocks
+ *     zero NRIC/FIN                     zero payment cards, zero private keys,
+ *                                       zero provider API keys, zero JWTs
+ *     twelve email addresses            EVERY ONE a role mailbox
+ *     twenty-one staff names            cited by the SOPs on purpose
+ *     seven "Singapore phone numbers"   ALL SEVEN FALSE POSITIVES
+ *
+ * That last line decided more of this file than anything else. A bare
+ * `[3689]\d{3}\s?\d{4}` rule scores seven hits on this corpus and every single
+ * one is a substring of something else: five sit inside Lark `open_id` hex
+ * (`ou_f44b6990e97fbe9c765409066ad6f959` contains `65409066`) and two inside a
+ * Google Sheets URL (`gid=1613094154` contains `61309415`). **A scanner that
+ * ships with that rule reports seven leaks on its first run, all wrong, and is
+ * switched off in week one** — which is worse than no scanner, because the
+ * password it *should* have found stays in the corpus with a green tick beside
+ * it.
+ *
+ * ── TWO FAMILIES, TREATED DIFFERENTLY, WHICH IS THE WHOLE POINT ─────────────
+ *
+ *   secret     credential material. A key, not a fact about a person. Its
+ *              correct remediation is ROTATION and no redactor can perform it.
+ *   personal   an identifier for a private individual that this system does
+ *              not already publish by design. Needs a human, not a rule.
+ *
+ * One policy over both families would be wrong in one direction or the other:
+ * blocking on `personal` takes MIRA's knowledge base offline over a judgement
+ * a regex is not qualified to make, and merely flagging a `secret` leaves a
+ * live password in a table that `search_knowledge()` returns WHOLE to every
+ * reader with no field-level gating at all (`synthesis-redact.ts` states that
+ * boundary; this file is the other side of it).
+ *
+ * ── WHAT IS DELIBERATELY NOT PII HERE, AND THE ARGUMENT FOR EACH ────────────
+ *
+ *  1. **Verz staff names.** Migration 0054 is a table of staff names, and
+ *     CLAUDE.md records that naming the right person is the FEATURE: *"MIRA
+ *     names the right person"*. The corpus cites 21 colleagues — Maria, Poonam,
+ *     Akashdeep for tickets, Jen for renewals, Janice for domains — because a
+ *     reader needs to know who to hand the ticket to. A rule that flags human
+ *     names flags the corpus's purpose, 21 times, on every run.
+ *
+ *  2. **Email addresses. All of them.** Twelve in the corpus, twelve role
+ *     mailboxes: `support@verzdesign.com`, `renewal@`, `Cloud@`, plus two
+ *     vendor desks (`Assist@vodien.com`, `sea1_ops@crayon.com`). An
+ *     unconditioned rule is 12 findings and 12 false positives. A role-name
+ *     allowlist would fix this corpus and rot: it would have to know that
+ *     `sea1_ops` is a desk, and a stale allowlist here produces a FALSE
+ *     POSITIVE, which is the exact failure direction this item is about.
+ *     `isExternalDomain()` is an allowlist because there a stale entry fails
+ *     SAFE; here it fails noisy. Different direction, different answer.
+ *     And separately: a contact's email is a first-class SEARCHABLE field in
+ *     this system — `search_clients` matches on it and deliberately surfaces
+ *     colleagues at the same domain. Calling one a leak contradicts a shipped
+ *     feature.
+ *
+ *  3. **Lark object tokens and open_ids.** `token="Ns1IsdFNJhsguWtovi7lPo9GgmU"`
+ *     on a `<sheet>` embed is a document reference; `ou_da3f77aa…` is a
+ *     per-app opaque id already stored for all 126 people in `employees`.
+ *     There are 38 and 23 of them. Both are high-entropy strings sitting
+ *     literally beside the word "token", so a generic entropy-or-keyword
+ *     secret rule scores 61 guaranteed false positives per scan. They are
+ *     MASKED before matching rather than filtered afterwards — see below.
+ *
+ *  4. **Lark drive signed image URLs.** 26 of them, `…/authcode/?code=<base64>`
+ *     with a one-hour validity window baked into the payload (decoded:
+ *     1786849236 → 1786852836, long expired). These genuinely ARE signed URLs,
+ *     so this is the closest call in the list. Excluded because they are
+ *     generated by the markdown export rather than pasted by a person, they
+ *     expire, and a rule that fires once per screenshot means every SOP with a
+ *     picture is permanently "dirty". **This is a stated hole, not an
+ *     oversight**: a long-lived signed URL pasted by hand would be missed.
+ *
+ *  5. **Money.** Prices are the POINT of "Packages & Pricelists" and the
+ *     "Domain & Hosting Comparison Table". Commercial redaction on the way in
+ *     belongs to `synthesis-redact.ts`, which guards a different writer
+ *     (16.E.6) for a different reason. Scanning for it here would delete the
+ *     price list.
+ *
+ *  6. **The WORD "password".** Nine occurrences of a credential noun in the
+ *     corpus; SEVEN are policy prose — *"Login credentials and passwords"* in
+ *     the SLA confidentiality clause, *"Change all default usernames and
+ *     passwords"* in a hardening checklist, *"Password/login validity"* in a
+ *     mail troubleshooting list. The discriminator is not the noun. It is
+ *     **noun + assignment + a value that looks like a value**.
+ *
+ * ── WHY MASKING, NOT FILTERING ──────────────────────────────────────────────
+ *
+ * The benign structures above are removed from the text BEFORE the rules run,
+ * with spaces of equal length so reported offsets stay true. The alternative —
+ * match everything, then drop hits that fall inside a known-benign span — puts
+ * the exclusion logic downstream of every rule, so the next rule added silently
+ * inherits none of it. `scripts/check-eval-imports.mjs` already strips comments
+ * and strings before matching for exactly this reason, and it fired on its own
+ * documentation when it did not.
+ *
+ * ORDER IS SIGNIFICANT AND URLS ARE WHY. A URL is masked, because a URL path is
+ * where digit runs live. But `postgres://user:hunter2@db` is a URL and IS a
+ * secret, and `?api_key=…` is a URL and IS a secret. So the two rules that must
+ * see URLs run on the RAW text first, and masking happens after them.
+ *
+ * ── WHAT THIS DOES NOT COVER ────────────────────────────────────────────────
+ *
+ * Honest list, not decoration:
+ *   · a password written in prose with no assignment — *"the login is admin
+ *     and the usual Verz password"*
+ *   · a secret split across a table cell boundary or an image
+ *   · a 40-character AWS secret access key, which has no distinguishable shape
+ *     from any other base64 blob (the ACCESS KEY id `AKIA…` is caught; the
+ *     secret is not)
+ *   · a passport number, a foreign national id, a bank account number
+ *   · a long-lived signed URL (see 4 above)
+ *   · anything in a language or script these patterns were not written for
+ *
+ * PERFORMANCE IS NOT A DESIGN CONSTRAINT HERE and no budget is asserted, unlike
+ * `guard-injection.ts`. That guard runs inside a 301ms request; this one runs
+ * fifteen times a week inside a sync that already spends minutes shelling out
+ * to `lark-cli`. Claiming a microsecond budget would be measuring the wrong
+ * thing to look rigorous.
+ *
+ * RAW-NODE LOADABLE (`scripts/check-eval-imports.mjs`): no path aliases, no
+ * extension-less local imports, no enums, no parameter properties.
+ */
+
+export const PII_SCANNER_VERSION = "16.B.2-1";
+
+/**
+ * What replaces a secret. A PLACEHOLDER, NOT A DELETION, and it names the
+ * remediation.
+ *
+ * Same reasoning as `MONEY_PLACEHOLDER`: an absent value reads as "there was no
+ * password here", which is a different and more comfortable claim than "there
+ * was one". The second half — *rotate this secret* — is there because redacting
+ * our copy fixes nothing at the source. The password is still in the Lark
+ * document and still valid on the vendor's account.
+ */
+export const SECRET_PLACEHOLDER = "[credential removed: rotate this secret]";
+
+export type PiiFamily = "secret" | "personal";
+
+export interface PiiRule {
+  key: string;
+  family: PiiFamily;
+  /** Does this rule need to see URLs and tags? If so it runs before masking. */
+  preMask: boolean;
+  source: string;
+  flags: string;
+  /** Extra check on the match. Returns false to discard — checksums live here. */
+  validate?: (m: RegExpExecArray) => boolean;
+  /**
+   * Which capture group is the SECRET ITSELF, when the match is wider than it.
+   *
+   * `Password: **Verz123$%` matches whole so that the noun anchors the rule,
+   * but replacing the whole span deletes the label too and the reader is left
+   * with a placeholder floating in a list of mailboxes. Redacting only the
+   * group leaves `Password: **[credential removed…]**`, which tells the reader
+   * a password lives here and is not shown. Same argument as the placeholder
+   * itself: absence and removal must be distinguishable.
+   */
+  redactGroup?: number;
+  why: string;
+}
+
+// ---------------------------------------------------------------------------
+// Masking — the benign structures, each one measured
+// ---------------------------------------------------------------------------
+
+interface Mask {
+  key: string;
+  source: string;
+  flags: string;
+  why: string;
+}
+
+export const PII_MASKS: ReadonlyArray<Mask> = [
+  {
+    key: "docx-tag",
+    source: "<[^<>\\n]{0,400}>",
+    flags: "g",
+    why:
+      "DocxXML left by the markdown export. `<cite type=\"user\" user-id=\"ou_…\" " +
+      "user-name=\"Maria\">` carries 23 open_ids and 21 staff names; `<sheet token=\"…\">` " +
+      "and `<whiteboard token=\"…\">` carry 38 object tokens. Only the TAG is blanked, " +
+      "never the text between tags, so a password inside a table cell survives to be caught.",
+  },
+  {
+    key: "url",
+    source: "https?://[^\\s<>()\\]\"']+",
+    flags: "gi",
+    why:
+      "A URL path is where digit runs live: two of the seven phone false positives came " +
+      "from `gid=1613094154` in a Google Sheets link. The two rules for which a URL IS " +
+      "the secret (`url-credentials`, `query-secret`) run on the raw text before this.",
+  },
+  {
+    key: "our-placeholder",
+    source: SECRET_PLACEHOLDER.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"),
+    flags: "g",
+    why: "A re-scan of already-redacted text must not re-report its own placeholder.",
+  },
+];
+
+function blank(m: string): string {
+  return " ".repeat(m.length);
+}
+
+/**
+ * Blank every benign structure, preserving length so offsets stay true.
+ * Exported so the measure script can show its work rather than assert it.
+ */
+export function maskBenign(text: string): string {
+  let out = String(text ?? "");
+  for (const m of PII_MASKS) out = out.replace(new RegExp(m.source, m.flags), blank);
+  return out;
+}
+
+// ---------------------------------------------------------------------------
+// Validators
+// ---------------------------------------------------------------------------
+
+/**
+ * Singapore NRIC/FIN check digit.
+ *
+ * Without it, `S1234567A` is an eight-character shape that a product code, a
+ * ticket reference or a server name can hit by accident. With it, a random
+ * match survives 1 time in 11. The checksum is the difference between a rule
+ * worth shipping and a rule worth switching off.
+ */
+export function isValidNric(id: string): boolean {
+  const s = id.toUpperCase();
+  if (!/^[STFGM]\d{7}[A-Z]$/.test(s)) return false;
+  const prefix = s[0];
+  const weights = [2, 7, 6, 5, 4, 3, 2];
+  let sum = 0;
+  for (let i = 0; i < 7; i++) sum += Number(s[1 + i]) * weights[i];
+  if (prefix === "T" || prefix === "G") sum += 4;
+  if (prefix === "M") sum += 3;
+  const r = sum % 11;
+  const table =
+    prefix === "S" || prefix === "T"
+      ? "JZIHGFEDCBA"
+      : prefix === "F" || prefix === "G"
+        ? "XWUTRQPNMLK"
+        : "XWUTRQPNJLK"; // M series, issued from 2022
+  return s[8] === table[r];
+}
+
+/** Luhn. Same argument as the NRIC checksum: it is what makes the rule quiet. */
+export function isLuhnValid(digits: string): boolean {
+  const d = digits.replace(/\D/g, "");
+  if (d.length < 13 || d.length > 19) return false;
+  let sum = 0;
+  let dbl = false;
+  for (let i = d.length - 1; i >= 0; i--) {
+    let n = Number(d[i]);
+    if (dbl) {
+      n *= 2;
+      if (n > 9) n -= 9;
+    }
+    sum += n;
+    dbl = !dbl;
+  }
+  return sum % 10 === 0;
+}
+
+/**
+ * Does the captured value look like a secret, or like the rest of the sentence?
+ *
+ * `Password: see the vault` must not fire; `Password: Verz123$%` must. The test
+ * is length plus character-class variety, which is the cheapest thing that
+ * separates a value from a word. It is deliberately NOT an entropy threshold:
+ * entropy over a 10-character string is noise, and it would also fire on every
+ * Lark object token if the mask above ever slipped.
+ */
+export function looksLikeSecretValue(value: string): boolean {
+  const v = value.trim().replace(/^["'`]|["'`]$/g, "");
+  if (v.length < 6 || v.length > 128) return false;
+  if (/^[<[({]/.test(v)) return false; // <redacted>, [see vault], (ask Janice)
+  if (/^[*x•.\-_]+$/i.test(v)) return false; // already masked by a human
+  const classes =
+    (/[a-z]/.test(v) ? 1 : 0) +
+    (/[A-Z]/.test(v) ? 1 : 0) +
+    (/\d/.test(v) ? 1 : 0) +
+    (/[^A-Za-z0-9]/.test(v) ? 1 : 0);
+  return classes >= 2;
+}
+
+// ---------------------------------------------------------------------------
+// The rules
+// ---------------------------------------------------------------------------
+
+/** Nouns that name credential material. Never sufficient on their own. */
+const SECRET_NOUN =
+  "(?:pass(?:word|phrase)?|passwd|pwd|api[ _-]?key|secret[ _-]?key|access[ _-]?key|" +
+  "client[ _-]?secret|auth[ _-]?token|access[ _-]?token|secret|credentials?)";
+
+/** `: ` or `= ` or ` is `. Deliberately NOT a hyphen — "password-protected". */
+const ASSIGNMENT = "(?:\\s*[:=]\\s*|\\s+is\\s+)";
+
+/** Optional markdown bold/italic and an opening quote around the value. */
+const VALUE_LEAD = "[*_`\"']{0,3}";
+
+/** Contact markers that make an eight-digit run a telephone number. */
+const PHONE_MARKER =
+  "(?:tel(?:ephone)?|phone|mobile|hand[ ]?phone|h/?p|contact(?:\\s*(?:no|number))?|" +
+  "call|whats\\s?app|wa|fax|dia?l)";
+
+export const PII_RULES: ReadonlyArray<PiiRule> = [
+  // ── secret ────────────────────────────────────────────────────────────────
+  {
+    key: "credential-assignment",
+    family: "secret",
+    preMask: false,
+    source: `\\b${SECRET_NOUN}\\b${ASSIGNMENT}${VALUE_LEAD}([^\\s"'\`*<>|]{6,128})`,
+    flags: "gi",
+    validate: (m) => looksLikeSecretValue(m[1] ?? ""),
+    redactGroup: 1,
+    why:
+      "The only rule that fires on the real corpus. Catches `Password: **Verz123$%**` " +
+      "in the Maintenance Report SOP and leaves alone the seven prose mentions of the " +
+      "same nouns in the SLA and the hardening checklist, because those have no " +
+      "assignment. The value test is what stops `Password: see the vault`.",
+  },
+  {
+    key: "private-key",
+    family: "secret",
+    preMask: true,
+    source: "-----BEGIN (?:[A-Z]+ )?PRIVATE KEY-----",
+    flags: "g",
+    why: "A PEM header has exactly one meaning. Zero false positives are possible.",
+  },
+  {
+    key: "provider-key",
+    family: "secret",
+    preMask: true,
+    source:
+      "\\b(?:AKIA[0-9A-Z]{16}|ASIA[0-9A-Z]{16}|xox[baprse]-[A-Za-z0-9-]{10,}|" +
+      "gh[pousr]_[A-Za-z0-9]{30,}|(?:sk|rk)_(?:live|test)_[A-Za-z0-9]{16,}|" +
+      "AIza[0-9A-Za-z_-]{35}|sk-ant-[A-Za-z0-9_-]{20,}|sk-[A-Za-z0-9]{32,})\\b",
+    flags: "g",
+    why:
+      "Vendor key shapes with a checkable prefix, so no keyword is needed and no " +
+      "guessing happens. The AWS SECRET access key is deliberately absent: 40 characters " +
+      "of base64 has no shape, and a rule for it would flag every hash in the corpus.",
+  },
+  {
+    key: "bearer-jwt",
+    family: "secret",
+    preMask: true,
+    source: "\\beyJ[A-Za-z0-9_-]{10,}\\.[A-Za-z0-9_-]{10,}\\.[A-Za-z0-9_-]{5,}",
+    flags: "g",
+    why:
+      "A JWT is a bearer credential — a Supabase service key is one. Anchored on the " +
+      "base64 of `{\"` so it cannot match an ordinary dotted identifier. The 26 Lark " +
+      "drive authcodes do NOT match: they are not JWTs and start with other bytes.",
+  },
+  {
+    key: "url-credentials",
+    family: "secret",
+    preMask: true,
+    source: "\\b[a-z][a-z0-9+.-]{1,15}://[^\\s/:@]{1,64}:[^\\s/@]{1,64}@",
+    flags: "gi",
+    why:
+      "`mysql://user:pw@host`, `https://admin:pw@panel`. Runs BEFORE the URL mask, " +
+      "which is the whole reason `preMask` exists as a field.",
+  },
+  {
+    key: "query-secret",
+    family: "secret",
+    preMask: true,
+    source:
+      "[?&](?:api[_-]?key|access[_-]?token|auth[_-]?token|token|secret|password|pwd)=" +
+      "([A-Za-z0-9._~+/=-]{12,})",
+    flags: "gi",
+    redactGroup: 1,
+    why:
+      "A key in a query string. Also runs before the URL mask. `authcode/?code=` is " +
+      "NOT in the parameter list, on purpose — see exclusion 4 in the header.",
+  },
+
+  // ── personal ──────────────────────────────────────────────────────────────
+  {
+    key: "nric-fin",
+    family: "personal",
+    preMask: false,
+    source: "\\b[STFGM]\\d{7}[A-Z]\\b",
+    flags: "g",
+    validate: (m) => isValidNric(m[0]),
+    why:
+      "The identifier with no operational use anywhere in this system and the highest " +
+      "regret under the PDPA. Checksum-validated, so it is quiet.",
+  },
+  {
+    key: "payment-card",
+    family: "personal",
+    preMask: false,
+    source: "(?<![0-9-])(?:\\d[ -]?){12,18}\\d(?![0-9-])",
+    flags: "g",
+    validate: (m) => isLuhnValid(m[0]),
+    why:
+      "Luhn-validated. Verz support does not take cards, so any hit is somebody pasting " +
+      "a client's. The lookarounds stop it eating part of a longer digit run.",
+  },
+  {
+    key: "phone-contact",
+    family: "personal",
+    preMask: false,
+    source:
+      `(?:\\b${PHONE_MARKER}\\b(?:[\\s,.:;()-]+(?:[a-z]{1,12}[\\s,.:;()-]+){0,3})` +
+      "(?:\\+?65[\\s-]?)?[3689]\\d{3}[\\s-]?\\d{4}\\b" +
+      "|\\+65[\\s-]?[3689]\\d{3}[\\s-]?\\d{4}\\b)",
+    flags: "gi",
+    why:
+      "THE RULE THIS ITEM IS ABOUT, and the only tunable in the file. Unanchored it " +
+      "scores 7 hits on the real corpus and is wrong 7 times. The anchor width was " +
+      "chosen by running four variants against the corpus AND five probes " +
+      "(`scripts/pii-measure.mjs` section 4): a 12-character non-alphanumeric gap is " +
+      "clean on the corpus but misses `call her on 9123 4567`, and an unrestricted " +
+      "40-character gap catches a decoy. Up to three short words is the only variant " +
+      "that scores 0 on the corpus and 5/5 on the probes. That comparison is re-run on " +
+      "every measurement rather than quoted from here.",
+  },
+  {
+    key: "address-sg",
+    family: "personal",
+    preMask: false,
+    source: "\\bSingapore[\\s,(]{1,3}\\(?\\d{6}\\)?\\b",
+    flags: "gi",
+    why:
+      "A six-digit postcode is meaningless alone — a ticket id, a price, a build number. " +
+      "Anchored on the literal word it is always written beside, it is near-zero false " +
+      "positive and catches the shape of a client's address pasted into a note.",
+  },
+];
+
+export interface PiiHit {
+  rule: string;
+  family: PiiFamily;
+  /** The matched span, including any anchoring noun. NEVER persisted. */
+  text: string;
+  index: number;
+  /** The portion a redactor replaces — the value alone when a group names it. */
+  cutText: string;
+  cutIndex: number;
+}
+
+/**
+ * Switches that exist FOR THE EVAL and are documented as such.
+ *
+ * `evals/pii-scan.mjs` has to prove it can go red, and the two properties worth
+ * breaking are the two that do all the false-positive suppression: the masks
+ * and the validators. The alternative was a seeded COPY of the match loop
+ * inside the eval — and a copy can fail for a reason other than the one it was
+ * seeded with, which CLAUDE.md already records as worse than not failing at
+ * all. Four lines of production surface buys a seed that breaks the real thing.
+ *
+ * Nothing in the application ever passes these.
+ */
+export interface ScanOptions {
+  skipMasks?: boolean;
+  skipValidators?: boolean;
+}
+
+/**
+ * Every hit in a piece of text, both families, in offset order.
+ *
+ * Separate from the redactor for the reason `findMoney` is: the eval asserts
+ * this fires on the UNREDACTED input first. A redaction test that only checks
+ * the output is clean passes vacuously against an input that never had anything
+ * in it — CP8, one layer over.
+ */
+export function findPii(text: string | null | undefined, opts: ScanOptions = {}): PiiHit[] {
+  const raw = String(text ?? "");
+  const masked = opts.skipMasks ? raw : maskBenign(raw);
+  const hits: PiiHit[] = [];
+  for (const rule of PII_RULES) {
+    const subject = rule.preMask ? raw : masked;
+    // A fresh RegExp per call: a module-level /g regex carries `lastIndex`
+    // between calls and skips the first hit of every second invocation.
+    const re = new RegExp(rule.source, rule.flags);
+    let m: RegExpExecArray | null;
+    while ((m = re.exec(subject)) !== null) {
+      if (m.index === re.lastIndex) re.lastIndex++;
+      if (!m[0].trim()) continue;
+      if (!opts.skipValidators && rule.validate && !rule.validate(m)) continue;
+      const group = rule.redactGroup ? m[rule.redactGroup] : undefined;
+      // `lastIndexOf`, not `indexOf`: the value sits at the END of these
+      // matches, and the noun in front of it can contain the same characters.
+      const off = group ? m[0].lastIndexOf(group) : -1;
+      hits.push({
+        rule: rule.key,
+        family: rule.family,
+        text: m[0].trim(),
+        index: m.index,
+        cutText: group && off !== -1 ? group : m[0].trim(),
+        cutIndex: group && off !== -1 ? m.index + off : m.index,
+      });
+    }
+  }
+  return hits.sort((a, b) => a.index - b.index);
+}
+
+export interface SecretRedaction {
+  text: string;
+  removed: PiiHit[];
+}
+
+/**
+ * Replace every SECRET span with the placeholder. Personal hits are untouched.
+ *
+ * WHY THE TWO FAMILIES ARE NOT REDACTED THE SAME WAY. Removing a credential
+ * loses nothing a reader needed — nobody consults an SOP for a password they
+ * are also told to rotate. Removing a name or a number a scanner *believes* is
+ * personal loses the sentence's meaning on a judgement it cannot defend, and
+ * the person who notices is the colleague whose SOP stopped making sense.
+ */
+export function redactSecrets(text: string | null | undefined): SecretRedaction {
+  const removed = findPii(text).filter((h) => h.family === "secret");
+  let out = String(text ?? "");
+  if (!removed.length) return { text: out, removed };
+
+  // OFFSETS FROM THE MASKED PASS ARE VALID IN THE RAW STRING because every mask
+  // substitutes spaces of EQUAL LENGTH. That is not a tidiness choice; it is the
+  // only reason a hit found in masked text can be cut out of the real text.
+
+  // Drop spans contained inside an earlier span — two rules can both match a
+  // credential-bearing URL, and replacing the inner one first would leave the
+  // outer replacement cutting across a boundary that has already moved.
+  const ordered = [...removed].sort((a, b) =>
+    a.cutIndex === b.cutIndex ? b.cutText.length - a.cutText.length : a.cutIndex - b.cutIndex
+  );
+  const spans: PiiHit[] = [];
+  let reach = -1;
+  for (const h of ordered) {
+    if (h.cutIndex < reach) continue;
+    spans.push(h);
+    reach = h.cutIndex + h.cutText.length;
+  }
+
+  // Replace by DESCENDING offset so every remaining index stays valid: each
+  // substitution only shifts text that comes after it, which has already been
+  // handled. Rewriting left to right is how a redactor starts cutting the wrong
+  // spans on the second hit.
+  for (const h of spans.reverse()) {
+    const start = out.startsWith(h.cutText, h.cutIndex) ? h.cutIndex : out.indexOf(h.cutText);
+    if (start === -1) continue;
+    out = out.slice(0, start) + SECRET_PLACEHOLDER + out.slice(start + h.cutText.length);
+  }
+  return { text: out, removed };
+}
+
+export type PiiMode = "enforce" | "flag" | "off";
+
+/**
+ * Read the switch. An unrecognised value is `enforce`, never `off`.
+ *
+ * Same rule as `dm_policy` reading an unknown value as `allowlist`: a typo in a
+ * settings row must not be able to disable a security control.
+ */
+export function piiMode(raw: string | null | undefined): PiiMode {
+  const v = String(raw ?? "").trim().toLowerCase();
+  if (v === "off") return "off";
+  if (v === "flag") return "flag";
+  return "enforce";
+}
+
+export interface DocumentScan {
+  /** The compound verdict written to `knowledge_documents.pii_verdict`. */
+  verdict: string;
+  /** Content with secrets replaced. In `flag`/`off` mode, the input unchanged. */
+  content: string;
+  title: string;
+  secrets: PiiHit[];
+  personal: PiiHit[];
+  /** True when a secret was found: the sync must fail the run and say so. */
+  mustRotate: boolean;
+  scannerVersion: string;
+}
+
+/**
+ * THE VERDICT SHAPE, and the one thing it must never contain.
+ *
+ * `clean` · `redacted:<rules>` · `flagged:<rules>` · `redacted:<a>;flagged:<b>`
+ *
+ * Rule keys only. Deduped. **Never the matched text.** A findings ledger that
+ * stored the span would make `knowledge_documents.pii_verdict` a second copy of
+ * the password, in a column nobody thinks of as sensitive, permanently. The
+ * span is printed to the operator's console at run time and is never written
+ * anywhere. Compound shape mirrors `routing_label` and `guard_verdict`.
+ */
+export function piiVerdict(secrets: PiiHit[], personal: PiiHit[], mode: PiiMode): string {
+  const uniq = (hs: PiiHit[]): string[] => [...new Set(hs.map((h) => h.rule))].sort();
+  const parts: string[] = [];
+  if (secrets.length) {
+    parts.push(`${mode === "enforce" ? "redacted" : "found"}:${uniq(secrets).join(",")}`);
+  }
+  if (personal.length) parts.push(`flagged:${uniq(personal).join(",")}`);
+  return parts.length ? parts.join(";") : "clean";
+}
+
+/**
+ * Scan one document. The single function an ingest calls.
+ *
+ * Redact-then-verdict in ONE function, because separating them is how the
+ * second gets skipped — the same reason `redactForWrite` exists next door.
+ */
+export function scanDocument(
+  doc: { title: string; content: string },
+  mode: PiiMode = "enforce"
+): DocumentScan {
+  if (mode === "off") {
+    return {
+      verdict: "",
+      content: doc.content,
+      title: doc.title,
+      secrets: [],
+      personal: [],
+      mustRotate: false,
+      scannerVersion: PII_SCANNER_VERSION,
+    };
+  }
+
+  const hits = [...findPii(doc.title), ...findPii(doc.content)];
+  const secrets = hits.filter((h) => h.family === "secret");
+  const personal = hits.filter((h) => h.family === "personal");
+
+  const content = mode === "enforce" ? redactSecrets(doc.content).text : doc.content;
+  const title = mode === "enforce" ? redactSecrets(doc.title).text : doc.title;
+
+  return {
+    verdict: piiVerdict(secrets, personal, mode),
+    content,
+    title,
+    secrets,
+    personal,
+    mustRotate: secrets.length > 0,
+    scannerVersion: PII_SCANNER_VERSION,
+  };
+}
+
+export class SecretSurvivedError extends Error {
+  hits: PiiHit[];
+  constructor(hits: PiiHit[]) {
+    super(
+      `refusing to write: ${hits.length} credential(s) survived redaction — ` +
+        hits.map((h) => h.rule).join(", ")
+    );
+    this.name = "SecretSurvivedError";
+    this.hits = hits;
+  }
+}
+
+/**
+ * THE GATE. Re-scan what would ACTUALLY be written and throw, never report.
+ *
+ * It runs the detector again over the output rather than trusting the
+ * redactor's own account of itself. Those are different claims, and the gap
+ * between them is where every silent redaction failure in this repo has lived:
+ * `stripDeep` returning the original object on a second sighting of a shared
+ * row, `redactMoney` rewriting `service_lines` while `hosting` pointed at the
+ * same objects.
+ */
+export function assertNoSecrets(scan: DocumentScan): void {
+  const surviving = [...findPii(scan.title), ...findPii(scan.content)].filter(
+    (h) => h.family === "secret" && !h.text.includes(SECRET_PLACEHOLDER)
+  );
+  if (surviving.length) throw new SecretSurvivedError(surviving);
+}

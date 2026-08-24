@@ -38,12 +38,26 @@
  *
  * If the connection has not declared its class, this refuses to write anything.
  * See `dept-ownership.mjs` for why that is a refusal rather than a default.
+ *
+ * EVERY DOCUMENT IS SCANNED FOR CREDENTIALS AND PII ON THE WAY IN (16.B.2,
+ * 0127). It is not decoration: the first run of `scripts/pii-measure.mjs` found
+ * the shared UptimeRobot account password in plaintext in the "Maintenance
+ * Report" SOP, in a table `search_knowledge()` returns whole with no field-level
+ * gating. A credential is redacted before the row is written AND the run then
+ * fails loudly, because cleaning our copy does not rotate the key. A personal
+ * identifier is recorded and left alone. `lib/brain/pii-scan.ts` argues both.
  */
 import { execFileSync } from "node:child_process";
 import { readFileSync, writeFileSync } from "node:fs";
 import { createClient } from "@supabase/supabase-js";
 import { writeAuditLog } from "./audit-log.mjs";
 import { connectionScope, assertDepartmentScope } from "./dept-ownership.mjs";
+import {
+  scanDocument,
+  assertNoSecrets,
+  piiMode,
+  PII_SCANNER_VERSION,
+} from "../lib/brain/pii-scan.ts";
 
 /** The `connections` row this sync ingests through. */
 const CONNECTION_KEY = "lark_wiki";
@@ -276,6 +290,32 @@ async function main() {
     console.log(`Dry run: a real run would REFUSE — ${e.message}`);
   }
 
+  // THE SCAN MODE, RESOLVED ONCE PER RUN, FROM THE TABLE THE CONSOLE EDITS.
+  //
+  // The settings row is the authority; the env var is the floor for a machine
+  // that has no database yet; the code default is `enforce`. An unrecognised
+  // value reads as `enforce` and never as `off` — `piiMode` enforces that, the
+  // same shape as `dm_policy` reading an unknown value as `allowlist`.
+  //
+  // A MISSING ROW IS NOT AN ERROR (0127 may not be applied yet on a fresh
+  // clone) but a FAILING QUERY IS. PostgREST returns an error rather than a
+  // partial result, and an unchecked error here would silently mean "off".
+  let modeRaw = env.BRAIN_PII_SCAN ?? null;
+  {
+    const { data, error: sErr } = await supabase
+      .from("settings")
+      .select("value")
+      .eq("key", "BRAIN_PII_SCAN")
+      .maybeSingle();
+    if (sErr && sErr.code !== "PGRST116") throw new Error(`read BRAIN_PII_SCAN: ${sErr.message}`);
+    if (data?.value != null) modeRaw = data.value;
+  }
+  const MODE = piiMode(modeRaw);
+  console.log(`PII scan: ${MODE} (scanner ${PII_SCANNER_VERSION})`);
+
+  /** Documents whose SOURCE holds a credential. The run fails on these. */
+  const credentialDocs = [];
+
   const seen = [];
   for (const root of ROOTS) {
     console.log(`\nWalking ${root.label ?? root.url}`);
@@ -318,19 +358,57 @@ async function main() {
         : "";
 
       const body = `${warning}${trail ? `_${trail}_\n\n` : ""}${content}`;
+
+      // ── THE PII SCAN, ON THE FINAL BODY ──────────────────────────────────
+      //
+      // On the ASSEMBLED body, not on `content`, because the assembled body is
+      // what gets written. Scanning the input and writing the output is how a
+      // redactor comes to certify text it never looked at — the same gap
+      // `assertNoMoney` closes by re-scanning the final string next door.
+      const scan = scanDocument({ title: n.title.trim(), content: body }, MODE);
+      if (MODE === "enforce") assertNoSecrets(scan);
+
+      if (scan.secrets.length) {
+        credentialDocs.push({ title: n.title.trim(), rules: [...new Set(scan.secrets.map((h) => h.rule))] });
+        // The RULE and the OFFSET, never the span. Printing the credential here
+        // would copy it into a terminal buffer and whatever log this run lands
+        // in, which is the exposure this scan exists to reduce.
+        for (const h of scan.secrets) {
+          console.log(`  !!    CREDENTIAL  ${h.rule} at offset ${h.index} in "${n.title.trim()}" (${h.cutText.length} chars)`);
+        }
+      }
+      for (const h of scan.personal) {
+        console.log(`  ?     personal    ${h.rule} at offset ${h.index} in "${n.title.trim()}"`);
+      }
+
       seen.push({
         doc_type: root.docType,
-        title: n.title.trim(),
+        title: scan.title || n.title.trim(),
         source: "lark_wiki",
         source_url: n.node_token,
-        content: body,
+        content: MODE === "off" ? body : scan.content,
+        // NULLING THE VERDICT WHEN THE SCAN IS OFF IS THE CORRECT SEMANTIC, and
+        // the one place in this payload where writing a null is right. The row
+        // is being replaced with text nothing looked at, so any verdict left
+        // over from a previous run is a certification of DIFFERENT CONTENT.
+        // Null means "not scanned", which is exactly true. Contrast `shared_at`
+        // below, where the same move would silently un-publish 15 SOPs.
+        pii_verdict: MODE === "off" ? null : scan.verdict,
+        pii_scanned_at: MODE === "off" ? null : new Date().toISOString(),
         tags: [
           ...n.path.slice(0, -1).map((p) => p.trim()).filter(Boolean),
           ...(n.obj_type === "sheet" ? sheetTags(content) : []),
           ...(superseded ? ["superseded"] : []),
         ],
       });
-      console.log(`  ${String(body.length).padStart(6)} chars  ${n.path.join(" > ")}`);
+      // The length of what will actually be WRITTEN, not of what arrived. A
+      // redaction shortens the body, and reporting the pre-redaction figure
+      // would make the one line that proves something changed say nothing.
+      const written = seen[seen.length - 1].content.length;
+      console.log(
+        `  ${String(written).padStart(6)} chars  ${n.path.join(" > ")}` +
+          (MODE !== "off" && scan.verdict !== "clean" ? `   [${scan.verdict}]` : "")
+      );
     }
   }
 
@@ -342,9 +420,22 @@ async function main() {
   const totalChars = seen.reduce((n, d) => n + d.content.length, 0);
   console.log(`\n${seen.length} document(s), ${(totalChars / 1024).toFixed(1)} KB total`);
 
+  const verdicts = {};
+  for (const d of seen) {
+    const v = d.pii_verdict ?? "(not scanned)";
+    verdicts[v] = (verdicts[v] ?? 0) + 1;
+  }
+  console.log(
+    "PII verdicts: " +
+      Object.entries(verdicts)
+        .map(([k, n]) => `${k} ${n}`)
+        .join(", ")
+  );
+
   if (DRY) {
     writeFileSync(new URL("../lark-wiki-preview.json", import.meta.url), JSON.stringify(seen, null, 1));
     console.log("Dry run — nothing written. Preview in apps/web/lark-wiki-preview.json");
+    if (credentialDocs.length) reportCredentials(credentialDocs, MODE, true);
     return;
   }
 
@@ -385,8 +476,54 @@ async function main() {
     entityTable: "knowledge_documents",
     entityId: "lark_wiki",
     action: "update",
-    after: { documents: seen.length, chars: totalChars, department_key: departmentKey },
+    after: {
+      documents: seen.length,
+      chars: totalChars,
+      department_key: departmentKey,
+      // Rule keys and counts. NEVER the matched span — see 0127's header on why
+      // a findings record must not become a second copy of the credential, and
+      // note that `audit_logs` goes into the nightly backup, which goes to git.
+      pii_mode: MODE,
+      pii_scanner: PII_SCANNER_VERSION,
+      pii_verdicts: verdicts,
+    },
   });
+
+  // ── THE RUN FAILS AFTER THE WRITE, NOT INSTEAD OF IT ──────────────────────
+  //
+  // Ordering that looks wrong and is not. The write must happen: it is what
+  // replaces the leaked copy in `knowledge_documents` with a redacted one, and
+  // aborting before it would leave the credential live in the table while the
+  // run reported that it had protected us. The failure comes after, because a
+  // redacted copy is not a rotated key and a green run would say it was.
+  if (credentialDocs.length) {
+    reportCredentials(credentialDocs, MODE, false);
+    process.exitCode = 1;
+  }
+}
+
+/**
+ * What a person has to do about a credential in the corpus.
+ *
+ * Only step 1 closes the exposure. Steps 2 and 3 stop it coming back on the
+ * next ingest — and the whole reason this prints on every run rather than once
+ * is rule S6: a one-off data fix the sync will undo is not a fix. Here the sync
+ * is the thing doing the fixing, and the SOURCE is what keeps reintroducing it.
+ */
+function reportCredentials(docs, mode, dry) {
+  console.log("\n════════════════════════════════════════════════════════════════════");
+  console.log(`CREDENTIAL FOUND IN ${docs.length} SOURCE DOCUMENT(S).`);
+  for (const d of docs) console.log(`  ${d.rules.join(", ").padEnd(26)} ${d.title}`);
+  console.log(
+    mode === "enforce"
+      ? `\nOur copy ${dry ? "would be" : "has been"} redacted. That is not the fix.`
+      : "\nBRAIN_PII_SCAN is 'flag', so NOTHING was redacted. The text was written as-is."
+  );
+  console.log("  1. Rotate the credential on the vendor's account.");
+  console.log("  2. Remove it from the Lark document.");
+  console.log("  3. Re-run this sync.");
+  console.log("Step 3 alone cleans this database. Only step 1 closes the exposure.");
+  console.log("════════════════════════════════════════════════════════════════════");
 }
 
 main().catch((err) => {

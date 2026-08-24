@@ -1,0 +1,52 @@
+-- 0128 — §16.B.10. `knowledge_documents` stops granting blanket SELECT to
+-- every signed-in browser session.
+--
+-- ── WHAT WAS ACTUALLY THERE ──────────────────────────────────────────────
+--
+-- 0004 gave `knowledge_documents` a policy named
+-- `knowledge_documents_read_authenticated`: `for select to authenticated
+-- using (true)`. That was correct at the time and says so in its own header —
+-- "a safe, permissive-read / locked-write starting point, not a finished
+-- policy set... tighten per-table as real access requirements emerge."
+--
+-- 16.B.9 gave documents a `department_key`, and 16.B.10 built the scoping —
+-- `search_knowledge()` now calls `department_row_visible()` so a caller who
+-- forgets to pass an asker gets the published corpus and nothing private.
+-- But that scoping lives entirely INSIDE the function. The table's own RLS
+-- policy still says any `authenticated` session — any Verz employee with a
+-- valid Supabase session, whitelisted or not — may `select * from
+-- knowledge_documents` directly and read every department-owned row, with
+-- no department check at all. The function got narrower; the table did not.
+--
+-- Found and reported honestly by `retrieval-measure.mjs`, which built the
+-- scoping this migration finishes rather than pretending the gap was outside
+-- its own remit.
+--
+-- ── WHY THIS TABLE AND NOT THE OTHER FIFTEEN IN 0004's LIST ──────────────
+--
+-- 0004's blanket-read array also covers `employees`, `clients`, `contacts`,
+-- `tickets` and eleven more. All fifteen have the same shape and most of them
+-- are very likely still open. Fixing all sixteen is a real project and not
+-- this one: 16.B.10's subject is specifically who may see which KNOWLEDGE
+-- document, and shipping "scoped retrieval" while leaving the one table it
+-- scopes fully open at the RLS layer would contradict the item's own claim.
+-- The other fifteen are named here so the next person does not have to
+-- rediscover the array; a `grep 'read_authenticated'` finds all of them.
+--
+-- ── WHY THIS IS SAFE TO NARROW TODAY ─────────────────────────────────────
+--
+-- Checked before narrowing, the same discipline 0116/0120 used: every
+-- reader of `knowledge_documents` in the app is `app/admin/knowledge/page.tsx`,
+-- `app/admin/page.tsx`, `app/api/admin/knowledge/route.ts` and
+-- `lib/admin/search.ts`, and all four go through `supabaseService()` behind
+-- `requireAdmin()`/`requireAdminApi()`. Nothing in this codebase relies on the
+-- `authenticated` grant. Removing it changes no behaviour the app exercises;
+-- it removes only the browser-session read path nothing here uses.
+--
+-- service_role needs no replacement policy — it bypasses RLS entirely, as
+-- every comment on this pattern already says.
+
+drop policy if exists knowledge_documents_read_authenticated on knowledge_documents;
+
+comment on table knowledge_documents is
+  '16.B.10, narrowed further in 0128. RLS no longer grants `authenticated` a blanket read (0004''s original policy, safe at the time, wrong once documents carry a department_key). All reads go through supabaseService() behind requireAdmin()/requireAdminApi(), or through search_knowledge() (0126), which enforces department_row_visible() per row. Fifteen more tables still carry 0004''s original authenticated-read-everything policy; this migration narrows only the one 16.B.10 is about.';
