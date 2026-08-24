@@ -266,7 +266,7 @@
       <span><b>Status</b> proposed</span>
       <span><b>Date</b> 20 Aug 2026</span>
       <span><b>Source</b> docs/ARCHITECTURE_DECISION.md</span>
-      <span><b>Tasks</b> ROADMAP &sect;16 &mdash; 82 items</span>
+      <span><b>Tasks</b> ROADMAP &sect;16 &mdash; 84 items</span>
     </div>
   </header>
 
@@ -753,7 +753,7 @@ contactable clients    398 of 400    (99.5%)      NOT a problem
           <tr><td><b>Gateway</b></td><td><b>owned</b> &mdash; <code>access.ts</code>, <code>stripDeep</code></td><td>&mdash;</td><td><span class="cost c-moat">the moat</span></td><td>Never delegated. This is the product.</td></tr>
           <tr><td><b>Model</b></td><td>Kimi K2.6 / K3</td><td>Claude &middot; GPT &middot; DeepSeek &middot; Llama</td><td><span class="cost c-hours">hours</span></td><td>Provider interface exists; the golden corpus (16.A.1) gates the swap</td></tr>
           <tr><td><b>Model gateway</b></td><td>direct to provider <span style="color:var(--muted)">&rarr; LiteLLM &middot; 16.D.1</span></td><td>OpenRouter &middot; Portkey</td><td><span class="cost c-hours">hours</span></td><td>OpenAI-compatible in both directions. <b>Failover today is between TIERS of one provider</b></td></tr>
-          <tr><td><b>Guardrail</b></td><td><em>none</em> <span style="color:var(--muted)">&rarr; LLM Guard &middot; 16.B.1</span></td><td>NeMo &middot; Rebuff &middot; Lakera</td><td><span class="cost c-hours">hours</span></td><td>Stateless filter at one call site. <b>The only layer both absent and untested</b></td></tr>
+          <tr><td><b>Guardrail</b></td><td><b>owned</b> &mdash; injection guard, 15 rules, two call sites <span style="color:var(--muted)">&rarr; measured 0 hits across 30,445 ticket subjects</span></td><td>NeMo &middot; Rebuff &middot; Lakera</td><td><span class="cost c-hours">hours</span></td><td>Stateless filter at one call site. <b>The only layer both absent and untested</b></td></tr>
           <tr><td><b>Answer cache</b></td><td><em>none</em> <span style="color:var(--muted)">&rarr; own cache &middot; 16.A.5</span></td><td>GPTCache &middot; Postgres</td><td><span class="cost c-hours">hours</span></td><td>Derived data; a cold cache is the only cost. Keyed on the asker&rsquo;s capabilities, or a redacted answer is served to someone else</td></tr>
           <tr><td><b>Retrieval</b></td><td>Postgres full-text + GIN <span style="color:var(--muted)">&rarr; pgvector + HNSW &middot; Phase G</span></td><td>Qdrant &middot; Weaviate &middot; Milvus</td><td><span class="cost c-hours">hours</span></td><td>Trigger: corpus past ~5&nbsp;MB. It is 127&nbsp;kB. Only if rebuildable from source in one command</td></tr>
           <tr><td><b>Document parsing</b></td><td><em>none</em> <span style="color:var(--muted)">&rarr; Docling &middot; Phase G</span></td><td>Unstructured &middot; LlamaParse &middot; Marker</td><td><span class="cost c-hours">hours</span></td><td>Re-parse and re-index; source files unchanged</td></tr>
@@ -842,7 +842,7 @@ contactable clients    398 of 400    (99.5%)      NOT a problem
       <article class="risk">
         <span class="sev sev-med">Reduced</span>
         <h3>Ops burden on one developer</h3>
-        <p>LiteLLM, Langfuse, LLM Guard, a worker &mdash; and Dify on top of that.</p>
+        <p>LiteLLM, Langfuse, <span class="soon">LLM Guard<i>16.B.19</i></span>, a worker &mdash; and Dify on top of that. <em>The guardrail itself is no longer absent: 16.B.1 shipped an owned one on 2026-08-24. What a third-party guard would add is scanning tool RESULTS, which is 16.B.19.</em></p>
         <p class="fix"><b>Reduced:</b> Dify deferred until a department has a real workflow. Managed hosting where it exists. Every addition needs a named trigger.</p>
       </article>
 
@@ -1131,7 +1131,7 @@ should be fast" answered latency when the point was ordering.
   </section>
 
   <footer class="col">
-    Full reasoning and rejected options live in <code>docs/ARCHITECTURE_DECISION.md</code>; the trackable task list is <code>docs/ROADMAP.md</code> &sect;16, eight phases and 82 items, with &sect;15 absorbed as Phase 0.
+    Full reasoning and rejected options live in <code>docs/ARCHITECTURE_DECISION.md</code>; the trackable task list is <code>docs/ROADMAP.md</code> &sect;16, eight phases and 84 items, with &sect;15 absorbed as Phase 0.
     Measurements taken 20 August 2026 against the live v2 database.
   </footer>
 

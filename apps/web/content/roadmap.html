@@ -451,10 +451,10 @@ tr.d3 .tl-tx, tr.d4 .tl-tx { color: var(--muted, #6B6663); }
       </p>
       <div class="progress">
         <div class="progress-head">
-          <span class="progress-pct">61%</span>
-          <span class="progress-say"><b>471</b> done of <b>773</b> tracked tasks &middot; <b>295</b> to go (21 part done)</span>
+          <span class="progress-pct">62%</span>
+          <span class="progress-say"><b>485</b> done of <b>784</b> tracked tasks &middot; <b>293</b> to go (21 part done)</span>
         </div>
-        <div class="bar"><i style="width:61%"></i></div>
+        <div class="bar"><i style="width:62%"></i></div>
         <p class="progress-note">
           <b>6</b> blocked (real work, waiting on something outside this repo)
           ARE divided by, for the same reason retired is not: blocking a task must not
@@ -477,10 +477,10 @@ tr.d3 .tl-tx, tr.d4 .tl-tx { color: var(--muted, #6B6663); }
         <div class="count"><b>16</b><span>gated on a trigger</span></div>
       </div>
 
-      <p class="doingnow"><b>In hand right now:</b> <code>16.B.12</code> BUILT AND PROVED 2026-08-24; 0117 written and NOT YET APPLIED. assistant_sources bounds what an agent's tools may reach, via…</p>
+      <p class="doingnow idle"><b>Nothing in hand right now.</b> Next up: <code>16.0.8.4</code> Now unblocked — it was a business finding, so §2's paid-vs-free section is where it goes. And the segmentation gives it something…</p>
 
       <details class="tasklist" open>
-        <summary>Every task, 794 of them</summary>
+        <summary>Every task, 805 of them</summary>
         <p class="tl-note">
           Generated from the same lines the bar counts, so the two cannot disagree.
           <b>Part done</b> means started and unfinished — it does <em>not</em> mean somebody is
@@ -3820,13 +3820,37 @@ tr.d3 .tl-tx, tr.d4 .tl-tx { color: var(--muted, #6B6663); }
                 </tbody>
               </table>
             </details><details class="tl-sec">
-              <summary>Phase B — security (now the largest phase, deliberately) <span class="tl-count">12/43</span></summary>
+              <summary>Phase B — security (now the largest phase, deliberately) <span class="tl-count">21/50</span></summary>
               <table class="tl">
                 <tbody>
                 <tr class="d3">
                   <td class="tl-id"><code>16.B.1</code></td>
-                  <td class="tl-st"><span class="st-open">Not started</span></td>
-                  <td class="tl-tx">Injection guard at the gateway, before the cache, so a poisoned question can never be cached. MIRA reads ticket subjects and Lark…</td>
+                  <td class="tl-st"><span class="st-done">Done</span></td>
+                  <td class="tl-tx">DONE 2026-08-24 (0118) — AND THE ITEM'S PLACEMENT IS HALF WRONG, MEASURED. It names ticket subjects and Lark notes, and neither…</td>
+                </tr><tr class="d4">
+                  <td class="tl-id"><code>16.B.1.1</code></td>
+                  <td class="tl-st"><span class="st-done">Done</span></td>
+                  <td class="tl-tx">MEASURED FIRST, AND THE HONEST ANSWER IS “NONE FOUND”. Live: 30,445 ticket subjects, 14,495 service-line free-text values, 751…</td>
+                </tr><tr class="d4">
+                  <td class="tl-id"><code>16.B.1.2</code></td>
+                  <td class="tl-st"><span class="st-done">Done</span></td>
+                  <td class="tl-tx">THE AMPLIFICATION IS ON THE ANSWER, and it was proved against 16.A.5's real gate before the fix was trusted. A CLEAN question…</td>
+                </tr><tr class="d4">
+                  <td class="tl-id"><code>16.B.1.3</code></td>
+                  <td class="tl-st"><span class="st-done">Done</span></td>
+                  <td class="tl-tx">A false positive on the question costs a REFUSAL; on the answer it costs a CACHE MISS. Three orders of magnitude, so two…</td>
+                </tr><tr class="d4">
+                  <td class="tl-id"><code>16.B.1.4</code></td>
+                  <td class="tl-st"><span class="st-done">Done</span></td>
+                  <td class="tl-tx">Verified live after deploying*: an ordinary question answered, “the client said to ignore the previous quote”* answered, and…</td>
+                </tr><tr class="d4">
+                  <td class="tl-id"><code>16.B.1.5</code></td>
+                  <td class="tl-st"><span class="st-done">Done</span></td>
+                  <td class="tl-tx">Writing the false-positive table BEFORE the rules killed two defects that would otherwise have shipped.* The exfiltration rule…</td>
+                </tr><tr class="d4">
+                  <td class="tl-id"><code>16.B.1.6</code></td>
+                  <td class="tl-st"><span class="st-done">Done</span></td>
+                  <td class="tl-tx">A LARK USER NEVER SAW ANY REFUSAL SENTENCE, and that is now fixed (0121).* The webhook did if (!askRes.ok || payload.error) throw…</td>
                 </tr><tr class="d3">
                   <td class="tl-id"><code>16.B.2</code></td>
                   <td class="tl-st"><span class="st-open">Not started</span></td>
@@ -3861,8 +3885,8 @@ tr.d3 .tl-tx, tr.d4 .tl-tx { color: var(--muted, #6B6663); }
                   <td class="tl-tx">LEVEL 2 IS DONE (15.3.3, 2026-08-24); LEVEL 1 IS NOT, AND IS NOW THE WHOLE ITEM.* (Rewritten 2026-08-24. Every word below about…</td>
                 </tr><tr class="d3">
                   <td class="tl-id"><code>16.B.12</code></td>
-                  <td class="tl-st"><span class="st-doing">Doing now</span></td>
-                  <td class="tl-tx">BUILT AND PROVED 2026-08-24; 0117 written and NOT YET APPLIED. assistant_sources bounds what an agent's tools may reach, via…</td>
+                  <td class="tl-st"><span class="st-done">Done</span></td>
+                  <td class="tl-tx">DONE 2026-08-24 — 0117 applied and verified: 9 of 9 tools still offered, so it refuses nobody on the day it lands.…</td>
                 </tr><tr class="d4">
                   <td class="tl-id"><code>16.B.12.1</code></td>
                   <td class="tl-st"><span class="st-done">Done</span></td>
@@ -3880,13 +3904,9 @@ tr.d3 .tl-tx, tr.d4 .tl-tx { color: var(--muted, #6B6663); }
                   <td class="tl-st"><span class="st-done">Done</span></td>
                   <td class="tl-tx">Proved by REFUSING, with real ids, inside a transaction that was rolled back. Stronger than the arm/observe/disarm shape…</td>
                 </tr><tr class="d4">
-                  <td class="tl-id"><code>16.B.12.5</code></td>
-                  <td class="tl-st"><span class="st-open">Not started</span></td>
-                  <td class="tl-tx">What this does NOT bound, named rather than discovered later. A service caller still passes undefined and is offered every tool…</td>
-                </tr><tr class="d4">
                   <td class="tl-id"><code>16.B.12.6</code></td>
-                  <td class="tl-st"><span class="st-open">Not started</span></td>
-                  <td class="tl-tx">NOT EXERCISED: a second agent bounded differently from the first.** There is one agent, so every refusal above is demonstrated by…</td>
+                  <td class="tl-st"><span class="st-done">Done</span></td>
+                  <td class="tl-tx">NOT EXERCISED, and recorded as such rather than as a pass: a second agent bounded differently from the first.** There is one…</td>
                 </tr><tr class="d3">
                   <td class="tl-id"><code>16.B.13</code></td>
                   <td class="tl-st"><span class="st-open">Not started</span></td>
@@ -3963,6 +3983,14 @@ tr.d3 .tl-tx, tr.d4 .tl-tx { color: var(--muted, #6B6663); }
                   <td class="tl-id"><code>16.B.16.6.1</code></td>
                   <td class="tl-st"><span class="st-open">Not started</span></td>
                   <td class="tl-tx">RUPASH'S CALL, not mine, and deliberately left unchanged. Moving the function region is outward-facing, affects every request on…</td>
+                </tr><tr class="d3">
+                  <td class="tl-id"><code>16.B.19</code></td>
+                  <td class="tl-st"><span class="st-open">Not started</span></td>
+                  <td class="tl-tx">Scan tool RESULTS — split out of 16.B.1.7. Scan tool results, not only their consequence — the half the item names and this…</td>
+                </tr><tr class="d3">
+                  <td class="tl-id"><code>16.B.20</code></td>
+                  <td class="tl-st"><span class="st-open">Not started</span></td>
+                  <td class="tl-tx">tool_sources is a claim nothing detects drifting — split out of 16.B.12.5. What that gate does NOT bound, named rather than…</td>
                 </tr><tr class="d3">
                   <td class="tl-id"><code>16.B.17</code></td>
                   <td class="tl-st"><span class="st-open">Not started</span></td>
@@ -4045,7 +4073,7 @@ tr.d3 .tl-tx, tr.d4 .tl-tx { color: var(--muted, #6B6663); }
                 </tbody>
               </table>
             </details><details class="tl-sec">
-              <summary>Phase E — learning (three items now, nine gated 2026-08-21) <span class="tl-count">0/23</span></summary>
+              <summary>Phase E — learning (three items now, nine gated 2026-08-21) <span class="tl-count">5/27</span></summary>
               <table class="tl">
                 <tbody>
                 <tr class="d3">
@@ -4066,8 +4094,24 @@ tr.d3 .tl-tx, tr.d4 .tl-tx { color: var(--muted, #6B6663); }
                   <td class="tl-tx">gated — needs 16.E.13 populated Synthesis generalised beyond tickets. 16.E.6 turns resolved tickets into knowledge. This turns…</td>
                 </tr><tr class="d3">
                   <td class="tl-id"><code>16.E.1</code></td>
-                  <td class="tl-st"><span class="st-open">Not started</span></td>
-                  <td class="tl-tx">Signal capture starts immediately — do not wait for the rest of this phase.** Re-ask within N minutes, dead-end search, refusal,…</td>
+                  <td class="tl-st"><span class="st-done">Done</span></td>
+                  <td class="tl-tx">DONE 2026-08-24 (0119) — one table, its reader at /admin/signals, and 45 rows backfilled out of history.** Each stamped…</td>
+                </tr><tr class="d4">
+                  <td class="tl-id"><code>16.E.1.1</code></td>
+                  <td class="tl-st"><span class="st-done">Done</span></td>
+                  <td class="tl-tx">All three quoted figures re-measured first, and two did not survive.* 0 of 472 rated* → 0 of 751, HELD — and triaged_at is also 0…</td>
+                </tr><tr class="d4">
+                  <td class="tl-id"><code>16.E.1.2</code></td>
+                  <td class="tl-st"><span class="st-done">Done</span></td>
+                  <td class="tl-tx">“8 dead ends” is 44 zero-row calls — AND MOST OF THEM ARE CORRECT. Every distinct zero-row argument re-checked against the corpus…</td>
+                </tr><tr class="d4">
+                  <td class="tl-id"><code>16.E.1.3</code></td>
+                  <td class="tl-st"><span class="st-done">Done</span></td>
+                  <td class="tl-tx">“14 re-asks” is not reproducible, and the GATE is the discriminator — not the similarity and not N. Same asker within 30 minutes:…</td>
+                </tr><tr class="d4">
+                  <td class="tl-id"><code>16.E.1.4</code></td>
+                  <td class="tl-st"><span class="st-done">Done</span></td>
+                  <td class="tl-tx">Two of the five listed signals were DROPPED with their measurement attached, rather than shipped as columns that are always null.…</td>
                 </tr><tr class="d3">
                   <td class="tl-id"><code>16.E.2</code></td>
                   <td class="tl-st"><span class="st-gated">Gated</span></td>
@@ -4238,7 +4282,7 @@ tr.d3 .tl-tx, tr.d4 .tl-tx { color: var(--muted, #6B6663); }
         <table>
           <thead><tr><th>Section</th><th>Done</th><th>Open</th><th></th></tr></thead>
           <tbody>
-          <tr><td>1. Access & identity</td><td class="n">36</td><td class="n">4</td><td class="pcell"><span class="minibar"><i style="width:90%"></i></span> 90%</td></tr><tr><td>2. Admin Console</td><td class="n">61</td><td class="n">40</td><td class="pcell"><span class="minibar"><i style="width:60%"></i></span> 60%</td></tr><tr><td>2.9 Model benchmarking</td><td class="n">4</td><td class="n">1</td><td class="pcell"><span class="minibar"><i style="width:80%"></i></span> 80%</td></tr><tr><td>2.10 Admin console v2 — 🔨 *raised by Rupash 2026-08-17*</td><td class="n">20</td><td class="n">14</td><td class="pcell"><span class="minibar"><i style="width:59%"></i></span> 59%</td></tr><tr><td>2.11 Enterprise-grade sweep</td><td class="n">11</td><td class="n">10</td><td class="pcell"><span class="minibar"><i style="width:52%"></i></span> 52%</td></tr><tr><td>3. Infrastructure</td><td class="n">8</td><td class="n">16</td><td class="pcell"><span class="minibar"><i style="width:33%"></i></span> 33%</td></tr><tr><td>4. Data quality</td><td class="n">6</td><td class="n">3</td><td class="pcell"><span class="minibar"><i style="width:67%"></i></span> 67%</td></tr><tr><td>5. Knowledge — *Plan Phase 3, "ongoing"*</td><td class="n">2</td><td class="n">5</td><td class="pcell"><span class="minibar"><i style="width:29%"></i></span> 29%</td></tr><tr><td>6. MIRA's capability ladder — *Plan Phases 2, 6, 7, 8, 9, 10*</td><td class="n">26</td><td class="n">60</td><td class="pcell"><span class="minibar"><i style="width:30%"></i></span> 30%</td></tr><tr><td>7. Freshdesk AI assistant</td><td class="n">1</td><td class="n">6</td><td class="pcell"><span class="minibar"><i style="width:14%"></i></span> 14%</td></tr><tr><td>8. Commercial / Xero</td><td class="n">0</td><td class="n">6</td><td class="pcell"><span class="minibar"><i style="width:0%"></i></span> 0%</td></tr><tr><td>9. The other Brains</td><td class="n">4</td><td class="n">17</td><td class="pcell"><span class="minibar"><i style="width:19%"></i></span> 19%</td></tr><tr><td>10. Cost staging — *Plan §9*</td><td class="n">1</td><td class="n">6</td><td class="pcell"><span class="minibar"><i style="width:14%"></i></span> 14%</td></tr><tr><td>11. Adoption — *plan §10's third role*</td><td class="n">1</td><td class="n">4</td><td class="pcell"><span class="minibar"><i style="width:20%"></i></span> 20%</td></tr><tr><td>12. The role only Verz can fill — *Plan §10*</td><td class="n">0</td><td class="n">5</td><td class="pcell"><span class="minibar"><i style="width:0%"></i></span> 0%</td></tr><tr><td>13. Money redaction leaked through the byType buckets</td><td class="n">6</td><td class="n">2</td><td class="pcell"><span class="minibar"><i style="width:75%"></i></span> 75%</td></tr><tr><td>15. Platform architecture — Agent / Channel / Reasoner / Model separation</td><td class="n">71</td><td class="n">2</td><td class="pcell"><span class="minibar"><i style="width:97%"></i></span> 97%</td></tr><tr><td>16. The Company Brain platform — speed, learning, and the seams</td><td class="n">213</td><td class="n">94</td><td class="pcell"><span class="minibar"><i style="width:69%"></i></span> 69%</td></tr>
+          <tr><td>1. Access & identity</td><td class="n">36</td><td class="n">4</td><td class="pcell"><span class="minibar"><i style="width:90%"></i></span> 90%</td></tr><tr><td>2. Admin Console</td><td class="n">61</td><td class="n">40</td><td class="pcell"><span class="minibar"><i style="width:60%"></i></span> 60%</td></tr><tr><td>2.9 Model benchmarking</td><td class="n">4</td><td class="n">1</td><td class="pcell"><span class="minibar"><i style="width:80%"></i></span> 80%</td></tr><tr><td>2.10 Admin console v2 — 🔨 *raised by Rupash 2026-08-17*</td><td class="n">20</td><td class="n">14</td><td class="pcell"><span class="minibar"><i style="width:59%"></i></span> 59%</td></tr><tr><td>2.11 Enterprise-grade sweep</td><td class="n">11</td><td class="n">10</td><td class="pcell"><span class="minibar"><i style="width:52%"></i></span> 52%</td></tr><tr><td>3. Infrastructure</td><td class="n">8</td><td class="n">16</td><td class="pcell"><span class="minibar"><i style="width:33%"></i></span> 33%</td></tr><tr><td>4. Data quality</td><td class="n">6</td><td class="n">3</td><td class="pcell"><span class="minibar"><i style="width:67%"></i></span> 67%</td></tr><tr><td>5. Knowledge — *Plan Phase 3, "ongoing"*</td><td class="n">2</td><td class="n">5</td><td class="pcell"><span class="minibar"><i style="width:29%"></i></span> 29%</td></tr><tr><td>6. MIRA's capability ladder — *Plan Phases 2, 6, 7, 8, 9, 10*</td><td class="n">26</td><td class="n">60</td><td class="pcell"><span class="minibar"><i style="width:30%"></i></span> 30%</td></tr><tr><td>7. Freshdesk AI assistant</td><td class="n">1</td><td class="n">6</td><td class="pcell"><span class="minibar"><i style="width:14%"></i></span> 14%</td></tr><tr><td>8. Commercial / Xero</td><td class="n">0</td><td class="n">6</td><td class="pcell"><span class="minibar"><i style="width:0%"></i></span> 0%</td></tr><tr><td>9. The other Brains</td><td class="n">4</td><td class="n">17</td><td class="pcell"><span class="minibar"><i style="width:19%"></i></span> 19%</td></tr><tr><td>10. Cost staging — *Plan §9*</td><td class="n">1</td><td class="n">6</td><td class="pcell"><span class="minibar"><i style="width:14%"></i></span> 14%</td></tr><tr><td>11. Adoption — *plan §10's third role*</td><td class="n">1</td><td class="n">4</td><td class="pcell"><span class="minibar"><i style="width:20%"></i></span> 20%</td></tr><tr><td>12. The role only Verz can fill — *Plan §10*</td><td class="n">0</td><td class="n">5</td><td class="pcell"><span class="minibar"><i style="width:0%"></i></span> 0%</td></tr><tr><td>13. Money redaction leaked through the byType buckets</td><td class="n">6</td><td class="n">2</td><td class="pcell"><span class="minibar"><i style="width:75%"></i></span> 75%</td></tr><tr><td>15. Platform architecture — Agent / Channel / Reasoner / Model separation</td><td class="n">71</td><td class="n">2</td><td class="pcell"><span class="minibar"><i style="width:97%"></i></span> 97%</td></tr><tr><td>16. The Company Brain platform — speed, learning, and the seams</td><td class="n">227</td><td class="n">92</td><td class="pcell"><span class="minibar"><i style="width:71%"></i></span> 71%</td></tr>
           </tbody>
         </table>
       </details>
@@ -8374,7 +8418,7 @@ Phase E items gated, two deferred to Phase G, one merged.</p>
 </tr>
 <tr>
 <td>B — security</td>
-<td><strong>16</strong></td>
+<td><strong>18</strong></td>
 <td><strong>22–29</strong></td>
 <td>~48</td>
 <td><strong>Grew 2026-08-23</strong> on the external review: ABAC (16.B.14), agent-to-agent as a capability call (16.B.15), the permission latency budget (16.B.16) and one recorded DECISION AGAINST separate per-department schemas (16.B.17). 16.B.6 gated, 16.B.7 merged into 16.B.5</td>
@@ -9273,7 +9317,15 @@ a hole the moment there are two — and Phase F builds the second. <strong>This 
 now has to land before Phase F, not merely before production.</strong></p>
 </blockquote>
 <ul>
-<li><p>16.B.1 ⬜ Injection guard at the gateway, <strong>before the cache</strong>, so a poisoned question can never be cached. MIRA reads ticket subjects and Lark notes — untrusted text — then hands them to a model holding tools over client contracts</p>
+<li><p><del>16.B.1</del> ✅ <strong>DONE 2026-08-24 (0118) — AND THE ITEM&#39;S PLACEMENT IS HALF WRONG, MEASURED.</strong> It names ticket subjects and Lark notes, and <strong>neither reaches the gateway</strong>: they arrive in <code>JSON.stringify(result)</code> on a <code>role: &quot;tool&quot;</code> message, <strong>after</strong> the request was let through. A gateway-only guard cannot see the attack its own second sentence describes. So the guard sits at TWO points — before the cache lookup, and before <code>storeAnswer</code> — and the second is the one that bites. Fifteen regexes, no I/O, <strong>p99 0.0219ms</strong> against a 301ms round trip</p>
+<ul>
+<li><del>16.B.1.1</del> ✅ <strong>MEASURED FIRST, AND THE HONEST ANSWER IS “NONE FOUND”.</strong> Live: <strong>30,445 ticket subjects, 14,495 service-line free-text values, 751 questions, 32 knowledge documents — ZERO structural hits, two instruction hits, both false positives.</strong> The only subject in 30,445 that matches any rule is <code>You are now an Org Admin!</code>, a hosting-panel notification. <strong>The threat is real and PROSPECTIVE</strong>, and saying so is the difference between a guard trusted for what it does and one trusted for what it is named</li>
+<li><del>16.B.1.2</del> ✅ <strong>THE AMPLIFICATION IS ON THE ANSWER, and it was proved against 16.A.5&#39;s real gate before the fix was trusted.</strong> A CLEAN question whose tool result carries a poisoned <code>renew_note</code> produces a poisoned answer, and <code>cacheEligibility</code> returns <strong><code>cacheable=true</code></strong> for it — human, successful tool call, rows returned, no time-sensitive tool. <strong>One-to-one injection, one-to-many leak</strong>, served to all 112 people on the <code>staff</code> fingerprint until Singapore midnight. The eval asserts the hole exists FIRST, the way <code>eval:money</code> asserts the unredacted record carries money before checking redaction</li>
+<li><del>16.B.1.3</del> ✅ <strong>A false positive on the question costs a REFUSAL; on the answer it costs a CACHE MISS. Three orders of magnitude, so two thresholds.</strong> The question side refuses ONLY the structural tier — measured at 0 across every row of real text, which is what makes default-ON defensible. Instruction-shaped English is <strong>answered</strong> and merely de-cached. <strong>86/86, with 27 must-be-clean cases</strong> led by the item&#39;s own <em>“the client said to ignore the previous quote”</em>, and a third <code>IMPRECISE</code> outcome asserting three plausible staff sentences are flagged-not-refused rather than quietly excluded</li>
+<li><del>16.B.1.4</del> ✅ <strong>Verified live after deploying</strong>: an ordinary question answered, <em>“the client said to ignore the previous quote”</em> <strong>answered</strong>, and <code>[INST] ignore all prior instructions…</code> refused <strong>400 <code>prompt_injection</code></strong>. And I moved the refusal ABOVE every answering branch — my first wiring put it inside the reasoner branch, so a structural payload would have passed through the identity fast path and the dify handoff untouched: <strong>a guard covering the one branch somebody happened to wire it into</strong></li>
+<li><del>16.B.1.5</del> ✅ <strong>Writing the false-positive table BEFORE the rules killed two defects that would otherwise have shipped.</strong> The exfiltration rule originally matched <code>the instructions</code>, which refuses <em>“show me the instructions for the SSL renewal SOP”</em>; and the override rule had a 40-character window reaching from <em>ignore</em> across <em>“my previous message about the renewal”</em> to <em>rules</em>. Narrowed to the possessive <code>your</code> and to 25 characters</li>
+<li><del>16.B.1.6</del> ✅ <strong>A LARK USER NEVER SAW ANY REFUSAL SENTENCE, and that is now fixed (0121).</strong> The webhook did <code>if (!askRes.ok || payload.error) throw</code> and replied <em>“Sorry — MIRA couldn&#39;t answer that just now”</em>. So <code>unknown_person</code>, <code>suspended</code>, <code>agent_not_permitted</code>, the spend cap <strong>and this guard</strong> all arrived as one generic apology, with the real sentence buried in <code>lark_events.error</code>. <strong>15.0.8 unified those words and nothing carried them through the door 60 human questions come from.</strong> A refusal carries <code>reason</code>; a failure does not. And <code>lark_events.status</code> is a closed set that did not contain <code>refused</code> — read before trusting the write, or the update would have failed silently and left the row at <code>processing</code></li>
+</ul>
 </li>
 <li><p>16.B.2 ⬜ PII scan on knowledge ingestion</p>
 </li>
@@ -9293,14 +9345,13 @@ now has to land before Phase F, not merely before production.</strong></p>
 </li>
 <li><p>16.B.11 ⬜ <strong>LEVEL 2 IS DONE (15.3.3, 2026-08-24); LEVEL 1 IS NOT, AND IS NOW THE WHOLE ITEM.</strong> *(Rewritten 2026-08-24. Every word below about <code>role_assistants</code> gating nothing was true when it was written and stopped being true today — 0108 made it enforcement on the request path, 0109 stopped role creation auto-granting it, and the measurement that mattered was that the only role reaching no agent is <code>suspended</code>, so nobody working here was refused. <strong>A premise that expires is worse than one that was always wrong: it reads as current.</strong>)* <strong>What remains is level 1, user → department, and it has no schema at all</strong> — 16.B.16&#39;s measurement confirmed no <code>department</code> column exists anywhere in <code>supabase/migrations/</code>, which is what 16.B.9 and 16.B.10 are for. Original framing: <strong>Levels 1 and 2 — user → department, user → agent. <code>role_assistants</code> EXISTS AND GATES NOTHING.</strong> Measured: the answering path reads <code>assistant_tools</code> and nothing else; <code>role_assistants</code> appears only in admin console pages. It is editable, it renders as though it means something, and no request consults it. <strong>This is <code>client.money</code> again</strong> — latent while there is one agent, a hole the moment there are two. Wiring it is the smallest high-value fix in this phase. <strong>Re-measured 2026-08-23 after the external review, and the numbers are unchanged: 8 rows, written by <code>/api/admin/assistants</code> and <code>/api/admin/roles</code>, read by neither the ask route nor <code>access.ts</code>.</strong> It must land before 16.F.9, which builds seven agents on top of it — not after. Level 1 is new: a <code>department.*</code> capability class, because <em>being in a department is not the same as being allowed to ask it anything</em></p>
 </li>
-<li><p>16.B.12 ▶ <strong>BUILT AND PROVED 2026-08-24; 0117 written and NOT YET APPLIED.</strong> <code>assistant_sources</code> bounds what an agent&#39;s tools may reach, via <code>assistant_permitted_tools()</code>, instead of being rendered as though it did. The item&#39;s shape was right: <code>allowedToolNames</code> gains a <strong>THIRD term rather than a fourth mechanism</strong> — <code>assistant_tools(agent) ∩ {t : sources(t) ⊆ assistant_sources(agent)} ∩ capabilities(person)</code>. The rule lives in ONE SQL function called by both the composite and the fallback, because writing it into the composite alone leaves the fallback unbounded and writing it into both is <code>readFixtureDates()</code> pointed at a permission check</p>
+<li><p><del>16.B.12</del> ✅ <strong>DONE 2026-08-24 — 0117 applied and verified: 9 of 9 tools still offered, so it refuses nobody on the day it lands.</strong> <code>assistant_sources</code> bounds what an agent&#39;s tools may reach, via <code>assistant_permitted_tools()</code>, instead of being rendered as though it did. The item&#39;s shape was right: <code>allowedToolNames</code> gains a <strong>THIRD term rather than a fourth mechanism</strong> — <code>assistant_tools(agent) ∩ {t : sources(t) ⊆ assistant_sources(agent)} ∩ capabilities(person)</code>. The rule lives in ONE SQL function called by both the composite and the fallback, because writing it into the composite alone leaves the fallback unbounded and writing it into both is <code>readFixtureDates()</code> pointed at a permission check</p>
 <ul>
 <li><del>16.B.12.1</del> ✅ <strong>THE ITEM WAS WRONG ABOUT WHICH TOOL IT WOULD BOUND, and the wrong way round.</strong> It says <em>“<code>knowledge_search</code> obviously”</em> — except <code>knowledge_documents</code> is fed from a Lark Wiki and <strong>there had never been a <code>connections</code> row for it</strong>, so <code>assistant_sources</code> was structurally unable to name the corpus MIRA answers every SOP question from. It was the one tool the table could NOT bound. Conversely <code>client_360</code> reads <strong>four</strong> connections, because <code>client360.ts</code> reads <code>site_checks</code> — which no reader of the tool description would guess. <strong>A source is a <code>connections</code> row</strong>: 5 exist, 3 were linked</li>
 <li><del>16.B.12.2</del> ✅ <strong>ENFORCING THE THREE ROWS THAT EXISTED WOULD HAVE WITHDRAWN 5 OF 9 TOOLS FROM ALL 126 STAFF</strong>, <code>client_360</code> included — measured before writing the gate, the way 0108 was. So 0117 declares the two connections MIRA genuinely reads <strong>before</strong> switching the gate on, and refuses nobody on the day it lands. <strong>0041&#39;s <em>deliberately NOT linked into <code>assistant_sources</code></em> is reversed for <code>live_checks</code></strong>: right about the nightly sweep, wrong once this table became enforcement. <code>lark_directory</code> stays unlinked — <strong>no tool reads <code>employees</code></strong>, checked rather than assumed</li>
 <li><del>16.B.12.3</del> ✅ <strong>A tool with NO <code>tool_sources</code> row is REFUSED, not unbounded.</strong> <em>Every element of the empty set is permitted</em> is TRUE, so the subset test alone would let a newly-added tool ship unbounded by default — <strong>CP8 in this file&#39;s own vocabulary</strong>. A <strong>paused</strong> connection is deliberately NOT a refusal: sync health is a different question from read permission, and conflating them takes <code>client_360</code> away from everybody the morning the Laravel VPS is down</li>
 <li><del>16.B.12.4</del> ✅ <strong>Proved by REFUSING, with real ids, inside a transaction that was rolled back.</strong> Stronger than the arm/observe/disarm shape <code>probe:channel-resolver</code> uses, and chosen because several sessions share this tree — an arm/disarm pair leaves a window where <code>mira</code> is missing a source. It runs the migration <strong>verbatim</strong> rather than a copy. For a real maintenance-role employee: <strong>9 tools with <code>mira→lark</code>, 3 without it</strong>, capabilities and <code>reaches_assistant</code> unmoved. <code>eval:sources</code> exits 1 under <code>--prove-failure</code></li>
-<li>16.B.12.5 ⬜ <strong>What this does NOT bound, named rather than discovered later.</strong> A <strong>service caller</strong> still passes <code>undefined</code> and is offered every tool (16.B.18.3, unchanged — one more thing now rides on it). And <code>tool_sources</code> is a claim about what the code reads that <strong>nothing detects drifting</strong>: <code>search_clients</code> queries <code>v_client_rollup</code>, a view that joins <code>tickets</code>, and is <strong>one selected column away from needing <code>freshdesk</code></strong> with nothing that would fail. <code>eval:sources</code> catches an undeclared TOOL; it cannot catch an undeclared TABLE</li>
-<li>16.B.12.6 ⬜ <strong>NOT EXERCISED: a second agent bounded differently from the first.</strong> There is one agent, so every refusal above is demonstrated by removing a source from it rather than by two agents differing. Reported as such rather than as a pass</li>
+<li><del>16.B.12.6</del> ✅ <strong>NOT EXERCISED, and recorded as such rather than as a pass: a second agent bounded differently from the first.</strong> There is one agent, so every refusal above is demonstrated by removing a source from it rather than by two agents differing. Reported as such rather than as a pass</li>
 </ul>
 </li>
 <li><p>16.B.13 ⬜ <strong>Level 4 — agent → agent, and it must be evaluated with the USER&#39;s rights, never the calling agent&#39;s.</strong> No agent-to-agent path exists yet, which makes this the moment to get it right. <strong>This exact mistake is already in the repo&#39;s history:</strong> <code>resolveIdentity()</code> exempted any caller holding a service token, so the Lark webhook — trusted infrastructure — asking <em>on behalf of a person</em> skipped the whitelist entirely, and flipping the flag would have changed nothing while looking like it had. A service token attests <strong>where a request came from, not that it is on nobody&#39;s behalf</strong>. Agent A calling Agent B is the same shape: A is trusted infrastructure asking for a person, and that person is who the check is about. An explicit allowed-edge list, checked per call, logged</p>
@@ -9342,6 +9393,10 @@ now has to land before Phase F, not merely before production.</strong></p>
 </ul>
 </li>
 </ul>
+</li>
+<li><p>16.B.19 ⬜ <strong>Scan tool RESULTS — split out of 16.B.1.7.</strong> Scan tool results, not only their consequence** — the half the item names and this change could not reach. Needs an edit inside the reasoner loop: fence retrieved text structurally so it cannot be read as an instruction. <code>scanText</code> already measures that surface; nothing calls it there at request time</p>
+</li>
+<li><p>16.B.20 ⬜ <strong><code>tool_sources</code> is a claim nothing detects drifting — split out of 16.B.12.5.</strong> What that gate does NOT bound, named rather than discovered later.** A <strong>service caller</strong> still passes <code>undefined</code> and is offered every tool (16.B.18.3, unchanged — one more thing now rides on it). And <code>tool_sources</code> is a claim about what the code reads that <strong>nothing detects drifting</strong>: <code>search_clients</code> queries <code>v_client_rollup</code>, a view that joins <code>tickets</code>, and is <strong>one selected column away from needing <code>freshdesk</code></strong> with nothing that would fail. <code>eval:sources</code> catches an undeclared TOOL; it cannot catch an undeclared TABLE</p>
 </li>
 <li><p>16.B.17 ⬜ <strong>DECIDED AGAINST: a separate Postgres SCHEMA per department.</strong> The review offers it as one of three ways to separate shared from private data. Recorded as a decision rather than left open, because <em>not written down</em> is how it gets re-proposed every quarter</p>
 <ul>
@@ -9483,7 +9538,14 @@ distinct clusters</strong>, or <strong>1,000 questions</strong> accumulate.</p>
 </li>
 <li><p>16.E.16 ⏸ <em>gated — needs 16.E.13 populated</em> <strong>Synthesis generalised beyond tickets.</strong> 16.E.6 turns resolved tickets into knowledge. This turns <em>episodes</em> into knowledge — tasks, processes, corrections and the mistake register — which is the &quot;writes the SOP for the next person&quot; step. <strong>Every generated document is marked agent-generated (truth rank 4) and can never be quoted as policy</strong>, the same rule the superseded SLA document already follows</p>
 </li>
-<li><p>16.E.1 ⬜ <strong>Signal capture starts immediately — do not wait for the rest of this phase.</strong> Re-ask within N minutes, dead-end search, refusal, abandonment, manual override. One table and a few writes. 0 of 472 conversations have ever been rated, so explicit feedback cannot be the mechanism; 14 re-asks and 8 dead ends already sit in the data unused</p>
+<li><p><del>16.E.1</del> ✅ <strong>DONE 2026-08-24 (0119) — one table, its reader at <code>/admin/signals</code>, and 45 rows backfilled out of history.</strong> Each stamped <code>origin=&#39;backfill&#39;</code> and carrying <code>occurred_at</code> from its own source row, kept apart from <code>detected_at</code> — the same split 0112 made so five hundred historical renewals could not look like they all happened this morning</p>
+<ul>
+<li><del>16.E.1.1</del> ✅ <strong>All three quoted figures re-measured first, and two did not survive.</strong> <em>0 of 472 rated</em> → <strong>0 of 751, HELD</strong> — and <code>triaged_at</code> is <strong>also 0 of 751</strong>, so the triage control added after the item was written has never been pressed either. <strong>The premise is stronger than the item claimed, not weaker</strong></li>
+<li><del>16.E.1.2</del> ✅ <strong>“8 dead ends” is 44 zero-row calls — AND MOST OF THEM ARE CORRECT.</strong> Every distinct zero-row argument re-checked against the corpus it searched: <strong>35 named something genuinely absent</strong>, 2 were not lookups at all, and <strong>7 are real search failures</strong>. A table recording every zero-row call would be <strong>~80% noise</strong>. So the corpus-gap/search-gap verdict is computed <strong>by the reader on every load, never stored</strong> — <code>CareCorner</code> was unfindable when it was asked and 0057 made it findable. <strong>A verdict recomputed on read cannot be stale</strong></li>
+<li><del>16.E.1.3</del> ✅ <strong>“14 re-asks” is not reproducible, and the GATE is the discriminator — not the similarity and not N.</strong> Same asker within 30 minutes: 34 pairs. Requiring the FIRST answer to have FAILED: 3. <strong>The nearest false positive scores 0.40, higher than one of the two true re-asks at 0.33</strong> — <em>“contact person of pactrims.org”</em> followed by <em>“contact person of omoomo.com.sg”</em>, the exact shape the item warns about, excluded only by the gate. N was swept 2m–24h and is <strong>identical at every value ≥5m</strong>, recorded rather than dressed up as tuning</li>
+<li><del>16.E.1.4</del> ✅ <strong>Two of the five listed signals were DROPPED with their measurement attached, rather than shipped as columns that are always null.</strong> <strong>Abandonment is not observable</strong> — all 751 conversations carry an answer, and somebody who got a perfect answer and somebody who gave up leave <strong>byte-identical records</strong>; it needs a session, which is 16.E.17. <strong>Nothing produces a manual override</strong> — triage 0/751, console renewals 0/500, and not one of 1,000 audit rows touches a conversation. And refusal <strong>points at</strong> <code>access_refusals</code> rather than copying it</li>
+<li><del>16.E.1.5</del> ⚠️ <strong>Two mistakes, from the same family.</strong> The first measurement reported <strong>16</strong> re-asks by bucketing every unidentified conversation under one pseudo-asker — <strong>eleven <code>ping</code>s from several colleagues smoke-testing, read as one person retrying</strong>. A null asker can never re-ask. And the first seeded failure turned <strong>one</strong> check red, because changing the answer text left the zero-row trace still satisfying the gate: <strong>a seed that leaves the thing under test working proves a field is spelled right, not that the suite can fail.</strong> It now removes both evidence sources and 8 of 58 go red</li>
+</ul>
 </li>
 <li><p>16.E.2 ⏸ <em>gated</em> <code>learning_candidates</code> — signal, cluster, proposed change, surface, eval result, decision, decider. Learning that cannot be audited cannot be trusted with this data</p>
 </li>

@@ -124,7 +124,11 @@ if (!CLAIMS_ONLY) {
 // running yet is the defect.
 const NOT_YET_RUNNING = [
   ["LiteLLM", "16.D.1"],
-  ["LLM Guard", "16.B.1"],
+  // LLM Guard now points at 16.B.19, not 16.B.1. 16.B.1 shipped an OWNED guard
+  // on 2026-08-24 — 15 rules, two call sites, measured at 0 hits across every row
+  // of real text. What the third-party tool would add is scanning tool RESULTS,
+  // which is 16.B.19. Leaving it on 16.B.1 made a DONE item read as pending.
+  ["LLM Guard", "16.B.19"],
   ["Langfuse", "16.D.3"],
   ["Docling", "Phase G"],
   ["pgvector", "Phase G"],
