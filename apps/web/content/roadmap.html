@@ -451,10 +451,10 @@ tr.d3 .tl-tx, tr.d4 .tl-tx { color: var(--muted, #6B6663); }
       </p>
       <div class="progress">
         <div class="progress-head">
-          <span class="progress-pct">67%</span>
-          <span class="progress-say"><b>565</b> done of <b>842</b> tracked tasks &middot; <b>271</b> to go (21 part done)</span>
+          <span class="progress-pct">68%</span>
+          <span class="progress-say"><b>581</b> done of <b>855</b> tracked tasks &middot; <b>268</b> to go (21 part done)</span>
         </div>
-        <div class="bar"><i style="width:67%"></i></div>
+        <div class="bar"><i style="width:68%"></i></div>
         <p class="progress-note">
           <b>6</b> blocked (real work, waiting on something outside this repo)
           ARE divided by, for the same reason retired is not: blocking a task must not
@@ -480,7 +480,7 @@ tr.d3 .tl-tx, tr.d4 .tl-tx { color: var(--muted, #6B6663); }
       <p class="doingnow idle"><b>Nothing in hand right now.</b> Next up: <code>16.0.8.4</code> Now unblocked — it was a business finding, so §2's paid-vs-free section is where it goes. And the segmentation gives it something…</p>
 
       <details class="tasklist" open>
-        <summary>Every task, 863 of them</summary>
+        <summary>Every task, 876 of them</summary>
         <p class="tl-note">
           Generated from the same lines the bar counts, so the two cannot disagree.
           <b>Part done</b> means started and unfinished — it does <em>not</em> mean somebody is
@@ -3852,7 +3852,7 @@ tr.d3 .tl-tx, tr.d4 .tl-tx { color: var(--muted, #6B6663); }
                 </tbody>
               </table>
             </details><details class="tl-sec">
-              <summary>Phase B — security (now the largest phase, deliberately) <span class="tl-count">86/96</span></summary>
+              <summary>Phase B — security (now the largest phase, deliberately) <span class="tl-count">91/100</span></summary>
               <table class="tl">
                 <tbody>
                 <tr class="d3">
@@ -4057,8 +4057,24 @@ tr.d3 .tl-tx, tr.d4 .tl-tx { color: var(--muted, #6B6663); }
                   <td class="tl-tx">Deliberately NOT built: a SQL function for the edge check, or a column for which capability was requested inside the target.** A…</td>
                 </tr><tr class="d3">
                   <td class="tl-id"><code>16.B.3</code></td>
-                  <td class="tl-st"><span class="st-open">Not started</span></td>
-                  <td class="tl-tx">Action risk tiers made architectural, not conventional. READ → RECOMMEND → ACT → HIGH-RISK, approval required from ACT upward.…</td>
+                  <td class="tl-st"><span class="st-done">Done</span></td>
+                  <td class="tl-tx">DONE 2026-08-25 — migration 0135: policies.scope/condition_type widened for ai_action/risk_tier_requires_approval (0133's own…</td>
+                </tr><tr class="d4">
+                  <td class="tl-id"><code>16.B.3.2</code></td>
+                  <td class="tl-st"><span class="st-done">Done</span></td>
+                  <td class="tl-tx">An allowlist over the safe tier, not a denylist over the dangerous ones — the isExternalDomain() reasoning applied a third…</td>
+                </tr><tr class="d4">
+                  <td class="tl-id"><code>16.B.3.3</code></td>
+                  <td class="tl-st"><span class="st-done">Done</span></td>
+                  <td class="tl-tx">A second, smaller gap closed in the same migration: the tier vocabulary itself was unconstrained.** A typo ('High', 'medium ',…</td>
+                </tr><tr class="d4">
+                  <td class="tl-id"><code>16.B.3.5</code></td>
+                  <td class="tl-st"><span class="st-done">Done</span></td>
+                  <td class="tl-tx">Constructed proof, on a real employee, real FK. action-risk-tiers-probe.mjs: a HIGH-RISK row inserts cleanly (the new CHECK…</td>
+                </tr><tr class="d4">
+                  <td class="tl-id"><code>16.B.3.6</code></td>
+                  <td class="tl-st"><span class="st-done">Done</span></td>
+                  <td class="tl-tx">Verified independently after applying 0135**: eval:action-risk-tiers 29/29 (pre-migration) → 35/35 (post-migration, live I/O path…</td>
                 </tr><tr class="d3">
                   <td class="tl-id"><code>16.B.14</code></td>
                   <td class="tl-st"><span class="st-done">Done</span></td>
@@ -4243,13 +4259,37 @@ tr.d3 .tl-tx, tr.d4 .tl-tx { color: var(--muted, #6B6663); }
                 </tbody>
               </table>
             </details><details class="tl-sec">
-              <summary>Phase C — the safety net <span class="tl-count">5/7</span></summary>
+              <summary>Phase C — the safety net <span class="tl-count">16/16</span></summary>
               <table class="tl">
                 <tbody>
                 <tr class="d3">
                   <td class="tl-id"><code>16.C.1</code></td>
-                  <td class="tl-st"><span class="st-open">Not started</span></td>
-                  <td class="tl-tx">Shadow runner: execute a candidate reasoner or model against replayed history and diff the answers. This is what turns "we can…</td>
+                  <td class="tl-st"><span class="st-done">Done</span></td>
+                  <td class="tl-tx">DONE 2026-08-25 — evals/shadow-run.mjs + scripts/shadow-sample.mjs, migration 0136 (shadow_runs/shadow_results): replays real…</td>
+                </tr><tr class="d4">
+                  <td class="tl-id"><code>16.C.1.1</code></td>
+                  <td class="tl-st"><span class="st-done">Done</span></td>
+                  <td class="tl-tx">Two swappable axes today, both already wired through /api/brain/ask for exactly this — no wholesale reasoner/provider swap exists…</td>
+                </tr><tr class="d4">
+                  <td class="tl-id"><code>16.C.1.3</code></td>
+                  <td class="tl-st"><span class="st-done">Done</span></td>
+                  <td class="tl-tx">Never scored pass/fail — outcome/verdict is a deliberately weaker, more honest vocabulary*, because a shadow run has no ground…</td>
+                </tr><tr class="d4">
+                  <td class="tl-id"><code>16.C.1.4</code></td>
+                  <td class="tl-st"><span class="st-done">Done</span></td>
+                  <td class="tl-tx">Borrows corpus-compare.mjs's discipline, not its formula.** A raw "N changed" count is never reported without a measured…</td>
+                </tr><tr class="d4">
+                  <td class="tl-id"><code>16.C.1.5</code></td>
+                  <td class="tl-st"><span class="st-done">Done</span></td>
+                  <td class="tl-tx">3 bounded live runs, 19 real candidate calls, $0.2942 total, all verdict DISTINGUISHABLE** — including one real deadline:exceeded…</td>
+                </tr><tr class="d4">
+                  <td class="tl-id"><code>16.C.1.7</code></td>
+                  <td class="tl-st"><span class="st-done">Done</span></td>
+                  <td class="tl-tx">Never touches ai_conversations/tool_calls directly, and structurally cannot reach answer_cache** — source='eval' alone makes…</td>
+                </tr><tr class="d4">
+                  <td class="tl-id"><code>16.C.1.8</code></td>
+                  <td class="tl-st"><span class="st-done">Done</span></td>
+                  <td class="tl-tx">Deliberately kept out of npm run gate** — same reasoning as 16.C.2: real provider cost per run ($0.055–$0.126 measured), no…</td>
                 </tr><tr class="d3">
                   <td class="tl-id"><code>16.C.2</code></td>
                   <td class="tl-st"><span class="st-done">Done</span></td>
@@ -4272,8 +4312,20 @@ tr.d3 .tl-tx, tr.d4 .tl-tx { color: var(--muted, #6B6663); }
                   <td class="tl-tx">Verified independently: two live runs total, both deliberate and bounded (this suite costs real money; not re-run casually) —…</td>
                 </tr><tr class="d3">
                   <td class="tl-id"><code>16.C.3</code></td>
-                  <td class="tl-st"><span class="st-open">Not started</span></td>
-                  <td class="tl-tx">Cross-source verification. Laravel and Lark can genuinely disagree on a service-credit count; the answer is to say so, never to…</td>
+                  <td class="tl-st"><span class="st-done">Done</span></td>
+                  <td class="tl-tx">DONE 2026-08-25 — the item's own "service-credit count" example does not exist in Lark's schema (measured, not assumed); built…</td>
+                </tr><tr class="d4">
+                  <td class="tl-id"><code>16.C.3.2</code></td>
+                  <td class="tl-st"><span class="st-done">Done</span></td>
+                  <td class="tl-tx">The real overlap: an "active client" claim, stated independently by both systems.** Laravel via a maintenance plan's own end…</td>
+                </tr><tr class="d4">
+                  <td class="tl-id"><code>16.C.3.4</code></td>
+                  <td class="tl-st"><span class="st-done">Done</span></td>
+                  <td class="tl-tx">Wired into client_360, additively — a narrow, targeted change, the exact shape 16.B.14's row-scope wiring used.**…</td>
+                </tr><tr class="d4">
+                  <td class="tl-id"><code>16.C.3.5</code></td>
+                  <td class="tl-st"><span class="st-done">Done</span></td>
+                  <td class="tl-tx">Verified independently, live**: eval:cross-source 25/25 (zero DB dependency — genuinely passes, not merely skips, safe in gate),…</td>
                 </tr>
                 </tbody>
               </table>
@@ -4514,7 +4566,7 @@ tr.d3 .tl-tx, tr.d4 .tl-tx { color: var(--muted, #6B6663); }
         <table>
           <thead><tr><th>Section</th><th>Done</th><th>Open</th><th></th></tr></thead>
           <tbody>
-          <tr><td>1. Access & identity</td><td class="n">36</td><td class="n">4</td><td class="pcell"><span class="minibar"><i style="width:90%"></i></span> 90%</td></tr><tr><td>2. Admin Console</td><td class="n">61</td><td class="n">40</td><td class="pcell"><span class="minibar"><i style="width:60%"></i></span> 60%</td></tr><tr><td>2.9 Model benchmarking</td><td class="n">4</td><td class="n">1</td><td class="pcell"><span class="minibar"><i style="width:80%"></i></span> 80%</td></tr><tr><td>2.10 Admin console v2 — 🔨 *raised by Rupash 2026-08-17*</td><td class="n">20</td><td class="n">14</td><td class="pcell"><span class="minibar"><i style="width:59%"></i></span> 59%</td></tr><tr><td>2.11 Enterprise-grade sweep</td><td class="n">11</td><td class="n">10</td><td class="pcell"><span class="minibar"><i style="width:52%"></i></span> 52%</td></tr><tr><td>3. Infrastructure</td><td class="n">8</td><td class="n">16</td><td class="pcell"><span class="minibar"><i style="width:33%"></i></span> 33%</td></tr><tr><td>4. Data quality</td><td class="n">6</td><td class="n">3</td><td class="pcell"><span class="minibar"><i style="width:67%"></i></span> 67%</td></tr><tr><td>5. Knowledge — *Plan Phase 3, "ongoing"*</td><td class="n">2</td><td class="n">5</td><td class="pcell"><span class="minibar"><i style="width:29%"></i></span> 29%</td></tr><tr><td>6. MIRA's capability ladder — *Plan Phases 2, 6, 7, 8, 9, 10*</td><td class="n">26</td><td class="n">60</td><td class="pcell"><span class="minibar"><i style="width:30%"></i></span> 30%</td></tr><tr><td>7. Freshdesk AI assistant</td><td class="n">1</td><td class="n">6</td><td class="pcell"><span class="minibar"><i style="width:14%"></i></span> 14%</td></tr><tr><td>8. Commercial / Xero</td><td class="n">0</td><td class="n">6</td><td class="pcell"><span class="minibar"><i style="width:0%"></i></span> 0%</td></tr><tr><td>9. The other Brains</td><td class="n">4</td><td class="n">17</td><td class="pcell"><span class="minibar"><i style="width:19%"></i></span> 19%</td></tr><tr><td>10. Cost staging — *Plan §9*</td><td class="n">1</td><td class="n">6</td><td class="pcell"><span class="minibar"><i style="width:14%"></i></span> 14%</td></tr><tr><td>11. Adoption — *plan §10's third role*</td><td class="n">1</td><td class="n">4</td><td class="pcell"><span class="minibar"><i style="width:20%"></i></span> 20%</td></tr><tr><td>12. The role only Verz can fill — *Plan §10*</td><td class="n">0</td><td class="n">5</td><td class="pcell"><span class="minibar"><i style="width:0%"></i></span> 0%</td></tr><tr><td>13. Money redaction leaked through the byType buckets</td><td class="n">6</td><td class="n">2</td><td class="pcell"><span class="minibar"><i style="width:75%"></i></span> 75%</td></tr><tr><td>15. Platform architecture — Agent / Channel / Reasoner / Model separation</td><td class="n">71</td><td class="n">2</td><td class="pcell"><span class="minibar"><i style="width:97%"></i></span> 97%</td></tr><tr><td>16. The Company Brain platform — speed, learning, and the seams</td><td class="n">307</td><td class="n">70</td><td class="pcell"><span class="minibar"><i style="width:81%"></i></span> 81%</td></tr>
+          <tr><td>1. Access & identity</td><td class="n">36</td><td class="n">4</td><td class="pcell"><span class="minibar"><i style="width:90%"></i></span> 90%</td></tr><tr><td>2. Admin Console</td><td class="n">61</td><td class="n">40</td><td class="pcell"><span class="minibar"><i style="width:60%"></i></span> 60%</td></tr><tr><td>2.9 Model benchmarking</td><td class="n">4</td><td class="n">1</td><td class="pcell"><span class="minibar"><i style="width:80%"></i></span> 80%</td></tr><tr><td>2.10 Admin console v2 — 🔨 *raised by Rupash 2026-08-17*</td><td class="n">20</td><td class="n">14</td><td class="pcell"><span class="minibar"><i style="width:59%"></i></span> 59%</td></tr><tr><td>2.11 Enterprise-grade sweep</td><td class="n">11</td><td class="n">10</td><td class="pcell"><span class="minibar"><i style="width:52%"></i></span> 52%</td></tr><tr><td>3. Infrastructure</td><td class="n">8</td><td class="n">16</td><td class="pcell"><span class="minibar"><i style="width:33%"></i></span> 33%</td></tr><tr><td>4. Data quality</td><td class="n">6</td><td class="n">3</td><td class="pcell"><span class="minibar"><i style="width:67%"></i></span> 67%</td></tr><tr><td>5. Knowledge — *Plan Phase 3, "ongoing"*</td><td class="n">2</td><td class="n">5</td><td class="pcell"><span class="minibar"><i style="width:29%"></i></span> 29%</td></tr><tr><td>6. MIRA's capability ladder — *Plan Phases 2, 6, 7, 8, 9, 10*</td><td class="n">26</td><td class="n">60</td><td class="pcell"><span class="minibar"><i style="width:30%"></i></span> 30%</td></tr><tr><td>7. Freshdesk AI assistant</td><td class="n">1</td><td class="n">6</td><td class="pcell"><span class="minibar"><i style="width:14%"></i></span> 14%</td></tr><tr><td>8. Commercial / Xero</td><td class="n">0</td><td class="n">6</td><td class="pcell"><span class="minibar"><i style="width:0%"></i></span> 0%</td></tr><tr><td>9. The other Brains</td><td class="n">4</td><td class="n">17</td><td class="pcell"><span class="minibar"><i style="width:19%"></i></span> 19%</td></tr><tr><td>10. Cost staging — *Plan §9*</td><td class="n">1</td><td class="n">6</td><td class="pcell"><span class="minibar"><i style="width:14%"></i></span> 14%</td></tr><tr><td>11. Adoption — *plan §10's third role*</td><td class="n">1</td><td class="n">4</td><td class="pcell"><span class="minibar"><i style="width:20%"></i></span> 20%</td></tr><tr><td>12. The role only Verz can fill — *Plan §10*</td><td class="n">0</td><td class="n">5</td><td class="pcell"><span class="minibar"><i style="width:0%"></i></span> 0%</td></tr><tr><td>13. Money redaction leaked through the byType buckets</td><td class="n">6</td><td class="n">2</td><td class="pcell"><span class="minibar"><i style="width:75%"></i></span> 75%</td></tr><tr><td>15. Platform architecture — Agent / Channel / Reasoner / Model separation</td><td class="n">71</td><td class="n">2</td><td class="pcell"><span class="minibar"><i style="width:97%"></i></span> 97%</td></tr><tr><td>16. The Company Brain platform — speed, learning, and the seams</td><td class="n">323</td><td class="n">67</td><td class="pcell"><span class="minibar"><i style="width:83%"></i></span> 83%</td></tr>
           </tbody>
         </table>
       </details>
@@ -9655,7 +9707,15 @@ now has to land before Phase F, not merely before production.</strong></p>
 <li><del>16.B.13.6</del> ✅ <strong>Deliberately NOT built: a SQL function for the edge check, or a column for which capability was requested inside the target.</strong> A plain RLS&#39;d table is enough — nothing needs to compose it inside <code>resolve_access_context</code>. The capability-of-the-request column is 16.B.15&#39;s shape and does not exist yet; a column nothing populates is the exact <code>client.money</code>-gates-nothing failure this repo has already shipped more than once</li>
 </ul>
 </li>
-<li><p>16.B.3 ⬜ Action risk tiers made architectural, not conventional. READ → RECOMMEND → ACT → HIGH-RISK, approval required from ACT upward. <code>docs/PERMISSIONS.md</code> states this; nothing enforces it. Must land <strong>before</strong> any tool can write</p>
+<li><p><del>16.B.3</del> ✅ <strong>DONE 2026-08-25 — migration 0135: <code>policies.scope</code>/<code>condition_type</code> widened for <code>ai_action</code>/<code>risk_tier_requires_approval</code> (0133&#39;s own reserved ADD CONSTRAINT), plus <code>ai_actions.risk_tier</code> got its first-ever CHECK constraint — any string was silently accepted before this</strong></p>
+<ul>
+<li><del>16.B.3.1</del> ⚠️ <strong>The roadmap&#39;s own naming reconciled against the real schema, not silently picked.</strong> &quot;READ → RECOMMEND → ACT → HIGH-RISK&quot; appears nowhere else in the codebase; <code>docs/PERMISSIONS.md</code> and <code>ai_actions.risk_tier</code> (real schema since 0003, predating this item&#39;s own prose) both use <code>low</code>/<code>medium</code>/<code>high</code> with worked examples. Schema won: READ = an ordinary tool call, never reaches <code>ai_actions</code> at all (already governed by 16.B.8&#39;s <code>tool_call</code> scope); RECOMMEND = <code>low</code>; ACT = <code>medium</code>; HIGH-RISK = <code>high</code>. Written once, in both the migration header and <code>policy.ts</code>&#39;s own §16.B.3 header, so a reader arriving via either lands on the same mapping</li>
+<li><del>16.B.3.2</del> ✅ <strong>An allowlist over the safe tier, not a denylist over the dangerous ones — the <code>isExternalDomain()</code> reasoning applied a third time.</strong> <code>risk_tier_requires_approval</code>&#39;s condition names <code>tiers_not_requiring_approval</code> (currently <code>[&quot;low&quot;]</code>); anything not on it — medium, high, or a tier nobody has named yet — requires approval by construction, matching 16.B.8&#39;s own <code>tool_not_in_allowed_set</code> shape exactly</li>
+<li><del>16.B.3.3</del> ✅ <strong>A second, smaller gap closed in the same migration: the tier vocabulary itself was unconstrained.</strong> A typo (<code>&#39;High&#39;</code>, <code>&#39;medium &#39;</code>, <code>&#39;critical&#39;</code>) would have silently never matched the allowlist and failed closed by accident, not by design — indistinguishable from a deliberate high-risk action. <code>ai_actions_risk_tier_check</code> makes the vocabulary a schema fact; safe to add same-day since 0 rows existed to violate it</li>
+<li><del>16.B.3.4</del> ⚠️ <strong>No live call site, named as a gap rather than forced.</strong> The system is read-only by design (CLAUDE.md&#39;s own verified-in-code claim) — no tool ever inserts an <code>ai_actions</code> row, so <code>checkActionRiskPolicies</code> has no subject to gate today. Forcing a call into <code>route.ts</code> would check a fabricated subject against a real gate and read as more finished than it is; the real call site is Phase 8&#39;s not-yet-built action-execution dispatcher, named exactly where in <code>policy.ts</code>&#39;s own header</li>
+<li><del>16.B.3.5</del> ✅ <strong>Constructed proof, on a real employee, real FK.</strong> <code>action-risk-tiers-probe.mjs</code>: a HIGH-RISK row inserts cleanly (the new CHECK constraint passes); unapproved, the real policy reader gates it (<code>require_approval</code>); once a real employee (Akash) approves it, the IDENTICAL row clears (<code>allow</code>); a LOW-tier row is unaffected throughout. The new CHECK constraint separately proven to refuse <code>risk_tier=&#39;critical&#39;</code> outright. <strong>0 failures, 0 not-exercised</strong>, before/after row-count comparison confirming rollback, not a hardcoded absence</li>
+<li><del>16.B.3.6</del> ✅ <strong>Verified independently after applying 0135</strong>: <code>eval:action-risk-tiers</code> 29/29 (pre-migration) → 35/35 (post-migration, live I/O path now genuinely exercised), <code>action-risk-tiers-probe.mjs</code> 0/0, <code>npm run typecheck</code> clean in both credential-free and live modes throughout an interruption-and-resume</li>
+</ul>
 </li>
 <li><p><del>16.B.14</del> ✅ <strong>DONE 2026-08-25 — migration 0132: <code>capability_row_scopes</code> + <code>employee_row_scope()</code>, ABAC as a real mechanism — but the item&#39;s OWN premise about which column to scope by was wrong, and correcting that is the more important half of what shipped</strong></p>
 <ul>
@@ -9745,7 +9805,17 @@ now has to land before Phase F, not merely before production.</strong></p>
 </ul>
 <h3 id="phase-c-the-safety-net">Phase C — the safety net</h3>
 <ul>
-<li>16.C.1 ⬜ Shadow runner: execute a candidate reasoner or model against replayed history and diff the answers. This is what turns &quot;we can replace any component&quot; from an intention into a procedure</li>
+<li><del>16.C.1</del> ✅ <strong>DONE 2026-08-25 — <code>evals/shadow-run.mjs</code> + <code>scripts/shadow-sample.mjs</code>, migration 0136 (<code>shadow_runs</code>/<code>shadow_results</code>): replays real historical questions through a forced candidate tier or prompt version and diffs structurally against a measured self-noise floor, never a bare string diff</strong><ul>
+<li><del>16.C.1.1</del> ✅ <strong>Two swappable axes today, both already wired through <code>/api/brain/ask</code> for exactly this — no wholesale reasoner/provider swap exists yet to test.</strong> <code>tier</code> (forces <code>cheap</code>/<code>medium</code>/<code>strong</code>, service-caller only) and <code>prompt_version</code> (forces a saved <code>assistant_prompt_versions</code> row). <code>candidate_axis</code>/<code>candidate_value</code> are columns, not a table redesign, so a third axis is a new allowed string the day a second reasoner or provider is registered</li>
+<li><del>16.C.1.2</del> ⚠️ <strong>A real confound named, measured, and recorded per row rather than assumed away.</strong> Forcing <code>tier</code> requires calling as a bare service caller — <code>identity.isServiceCaller</code> goes false the moment an email is also sent — so a tier-forced replay gets full, unredacted access regardless of what the original asker could see. <code>identity_preserved</code> records whether this actually diverged from history on each row; in the real sample run it was <strong>empirically moot</strong> (every sampled historical asker was already the super admin), stated honestly rather than silently claimed irrelevant</li>
+<li><del>16.C.1.3</del> ✅ <strong>Never scored pass/fail — <code>outcome</code>/<code>verdict</code> is a deliberately weaker, more honest vocabulary</strong>, because a shadow run has no ground truth, only what MIRA already told someone (0105&#39;s own &quot;what the system said, not what was true&quot; warning, re-applied). Diffs on absence/hedge flip (highest-value signal), figure-set match, and tool-name-set match; lexical similarity is computed and shown but explicitly excluded from the changed/unchanged verdict, since a legitimate rephrase varies it too. No LLM judge — whether a changed answer is <em>better</em> is left to a human, explicitly</li>
+<li><del>16.C.1.4</del> ✅ <strong>Borrows <code>corpus-compare.mjs</code>&#39;s discipline, not its formula.</strong> A raw &quot;N changed&quot; count is never reported without a measured self-noise floor (<code>noise_floor_repeats</code>/<code>noise_floor_flips</code> — the same candidate config asked twice, disagreeing with itself) — McNemar&#39;s own p-value needs graded pass/fail this data doesn&#39;t have, so the borrowed part is &quot;never trust a bare count,&quot; not the statistic itself</li>
+<li><del>16.C.1.5</del> ✅ <strong>3 bounded live runs, 19 real candidate calls, $0.2942 total, all verdict DISTINGUISHABLE</strong> — including one real <code>deadline:exceeded</code> case: a question that historically got a real 950-character answer hit the reasoner&#39;s own wall-clock budget when forced onto the cheap tier, concrete evidence that a tier downgrade can push a real question past its deadline</li>
+<li><del>16.C.1.6</del> ⚠️ <strong>5 real bugs found and fixed building this, worth keeping</strong>: no entrypoint guard (would have run live on import); <code>candidate_answer</code> silently lost in persistence (the row object never carried it — the exact &quot;looks complete, ships broken&quot; shape this repo keeps re-learning); 3 unchecked Supabase <code>error</code> fields; a wrong arithmetic figure in a header comment; and an unbounded client fetch, found via two runs that looked stalled but had actually just finished slowly — fixed with <code>AbortSignal.timeout</code>, the same mechanism <code>moonshot.ts</code> already uses, as a latent-risk fix rather than a reaction to an actual hang</li>
+<li><del>16.C.1.7</del> ✅ <strong>Never touches <code>ai_conversations</code>/<code>tool_calls</code> directly, and structurally cannot reach <code>answer_cache</code></strong> — <code>source=&#39;eval&#39;</code> alone makes <code>cacheEligibility()</code> refuse a shadow answer before <code>isServiceCaller</code> is even considered, so a shadow answer can never be served back to a future real asker. Relied on, not re-implemented</li>
+<li><del>16.C.1.8</del> ✅ <strong>Deliberately kept out of <code>npm run gate</code></strong> — same reasoning as 16.C.2: real provider cost per run ($0.055–$0.126 measured), no deterministic static core. Verified independently: 14/14 free <code>--self-test</code> cases (no network), credential-free path confirmed skip-not-crash, <code>npm run typecheck</code> and <code>check:eval-imports</code> clean</li>
+</ul>
+</li>
 <li><del>16.C.2</del> ✅ <strong>DONE 2026-08-25 — <code>evals/reasoner-conformance.mjs</code> was already a real, working seed (16.0.3.4), not a stub, and is now genuinely complete: 21 checks (up from 12), covering both mechanisms waves 8/9 added after this file was last substantively touched</strong><ul>
 <li><del>16.C.2.1</del> ⚠️ <strong>First live run, before any change, found the suite already far more built than its un-struck roadmap status suggested — and already correctly failing for a real reason.</strong> 11 <code>ok</code>, <strong>1 genuine <code>FAIL</code></strong>, 0 <code>PEND</code>. Guarantee 6 (deadline) already asserted the aggregate consequence and a real conversation (<code>8ec7a9be</code>) measured 106,684ms against a 105,000ms budget — 1,684ms over, still 13.3s under the platform&#39;s 120s hard kill. Reproduced identically on the second run after every change — not hidden, not loosened, the same near-miss the check exists to surface</li>
 <li><del>16.C.2.2</del> ✅ <strong>Guarantee 6 extended from an aggregate check to a traced mechanism.</strong> The actual path — <code>AbortSignal.timeout</code> on <code>deadlineAt</code> → <code>LlmError</code> → recorded as <code>ai_conversations.model_used = &quot;deadline:exceeded&quot;</code>, <code>usage = {0,0}</code> — was traced first, then asserted as a specific, auditable, PERSISTED signal: every such row carries exactly zero usage (never a lie) and at least one carries a non-empty partial trace, proven against 15 real rows before building, not guessed at</li>
@@ -9755,7 +9825,14 @@ now has to land before Phase F, not merely before production.</strong></p>
 <li><del>16.C.2.6</del> ✅ <strong>Verified independently: two live runs total, both deliberate and bounded</strong> (this suite costs real money; not re-run casually) — 12→21 checks, the one genuine FAIL reproduced identically both times, <code>npm run typecheck</code> and <code>check:eval-imports</code> clean. Total measured cost across the lane&#39;s own testing: <strong>$0.3854</strong> across 19 conversations</li>
 </ul>
 </li>
-<li>16.C.3 ⬜ Cross-source verification. Laravel and Lark can genuinely disagree on a service-credit count; the answer is to <strong>say so</strong>, never to pick one silently</li>
+<li><del>16.C.3</del> ✅ <strong>DONE 2026-08-25 — the item&#39;s own &quot;service-credit count&quot; example does not exist in Lark&#39;s schema (measured, not assumed); built for the real overlap instead: whether the client relationship is still live, which BOTH sources independently claim</strong><ul>
+<li><del>16.C.3.1</del> ⚠️ <strong>The named example corrected, the same discipline 16.B.14 used when its own premise didn&#39;t hold.</strong> Service credits (man-hours) are entirely Laravel-side (<code>maintenance_plans.man_hours</code>/<code>used_man_hours</code>/<code>bal_man_hours</code>); a live grep of every <code>service_lines</code> row for &quot;service credit&quot; or &quot;man hour&quot; returns <strong>zero</strong> matches. A looser bare-word &quot;credit&quot; grep hits 6 rows, all real company trade names (Classic Credit Pte Ltd, ValueMax Credit, and similar Singapore moneylenders), not a credit concept</li>
+<li><del>16.C.3.2</del> ✅ <strong>The real overlap: an &quot;active client&quot; claim, stated independently by both systems.</strong> Laravel via a maintenance plan&#39;s own end date; Lark via the renewals desk&#39;s own words in <code>service_lines.renew_note</code>, already normalised from 18 raw spellings to 8 outcomes by migration 0112. Only two of those outcomes (<code>left</code>, <code>ceased</code>) are themselves a positive claim the client is gone — a maintenance-only or hosting-only client is normal, not a conflict, so <code>declined</code>/<code>lapsed</code>/<code>cancelled</code> (per-line decisions) are correctly excluded</li>
+<li><del>16.C.3.3</del> ⚠️ <strong>5 of 505 clients (~1%) with a live Laravel contract also carry a Lark departure note today, named specifically, not just counted.</strong> jonny/Pactumax, Stereo Electronics, William Wong/APC Vest, Gabriel Yue/Care Corner (notably the one case that also touches a real paid Service-Credits plan, 8/8 hours used — though the disagreement itself is about active-status, not the credit count), Marion/Philippine DCS. 0 are &quot;strict&quot; conflicts (every live Lark line agreeing) — a departure note usually lands on one migrating service, not the whole account</li>
+<li><del>16.C.3.4</del> ✅ <strong>Wired into <code>client_360</code>, additively — a narrow, targeted change, the exact shape 16.B.14&#39;s row-scope wiring used.</strong> <code>cross_source_conflict</code>/<code>cross_source_conflict_note</code> appear ONLY when a conflict exists, following the file&#39;s own existing &quot;only problems are returned&quot; convention (<code>live_problems</code>). Chosen over report-only because the fact is high-stakes — whether a client MIRA describes as active has actually told the renewals desk they&#39;re leaving — and the query cost is zero, since both <code>plans</code> and <code>allLines</code> were already fetched</li>
+<li><del>16.C.3.5</del> ✅ <strong>Verified independently, live</strong>: <code>eval:cross-source</code> 25/25 (zero DB dependency — genuinely passes, not merely skips, safe in <code>gate</code>), the live report re-run matches all 5 named clients exactly, <code>npm run typecheck</code> clean, the <code>client360.ts</code> diff read directly and confirmed additive-only (+27/-0)</li>
+</ul>
+</li>
 </ul>
 <h3 id="phase-d-the-seams">Phase D — the seams</h3>
 <ul>

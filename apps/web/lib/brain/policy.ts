@@ -208,3 +208,195 @@ export async function checkToolCallPolicies(
 
   return evaluateToolCallPolicies((data ?? []) as PolicyRow[], offeredTools);
 }
+
+// ═══════════════════════════════════════════════════════════════════════════
+// §16.B.3 — ACTION RISK TIERS MADE ARCHITECTURAL, NOT CONVENTIONAL.
+// ═══════════════════════════════════════════════════════════════════════════
+//
+// docs/PERMISSIONS.md states one concrete rule (0133's header already
+// established this by reading the whole document): `ai_actions.risk_tier`
+// ('low' | 'medium' | 'high'), `requires_approval`, and "medium/high risk
+// actions check requires_approval and block on a human setting status =
+// 'approved' ... before executing." Migration 0135 makes that rule data, the
+// same shape 0133 gave the tool-offering rule, in the `ai_action` scope and
+// `risk_tier_requires_approval` condition_type it reserved for exactly this.
+//
+// ── THE NAMING DISCREPANCY, RECONCILED (asked for explicitly by this item) ─
+//
+// This item's own roadmap text reads "READ -> RECOMMEND -> ACT -> HIGH-RISK,
+// approval required from ACT upward" — four names that appear NOWHERE else:
+// not in docs/PERMISSIONS.md, not on ai_actions.risk_tier's own column
+// comment (real schema since 0003, predating this roadmap item's prose).
+// PERMISSIONS.md and the schema agree on a three-way low/medium/high
+// vocabulary with worked examples per tier. Schema wins here — see migration
+// 0135's header for the full reasoning — and the mapping is:
+//
+//   READ       an ordinary tool call, never an ai_actions row. Already
+//              governed by evaluateToolCallPolicies above; untouched by this
+//              section.
+//   RECOMMEND  risk_tier = 'low' ("Default requires_approval = false once
+//              the system has a track record").
+//   ACT        risk_tier = 'medium' ("Default requires_approval = true
+//              until there's enough history").
+//   HIGH-RISK  risk_tier = 'high' ("Always requires_approval = true, no
+//              exceptions, regardless of AI confidence").
+//
+// "Approval required from ACT upward" and "medium/high risk actions ...
+// block on a human setting status = 'approved'" are the same sentence in two
+// vocabularies, not two different rules.
+//
+// ── WHY THIS TAKES ONE SUBJECT, NOT AN ITERABLE ─────────────────────────────
+//
+// evaluateToolCallPolicies evaluates every tool name a single conversation
+// might offer, because a conversation genuinely offers several at once. An
+// ai_actions row is proposed and executed individually — there is no batch of
+// actions being decided on together — so evaluateActionRiskPolicies below
+// takes exactly one ActionRiskSubject. A different shape from its sibling
+// for a real reason, not an inconsistency: see this file's own top header for
+// why a fourth shape must not be invented where an existing one already fits,
+// which is exactly why every other part of this section (PolicyRow, the
+// PolicyDecision return type, the pure/IO split, ALLOW, SEVERITY,
+// isMissingRelation) is REUSED rather than re-declared.
+//
+// ── SAME ALLOWLIST DISCIPLINE AS tool_not_in_allowed_set ────────────────────
+//
+// The condition names the SAFE side (`tiers_not_requiring_approval`), not the
+// dangerous one. A tier absent from that list — medium, high, or one nobody
+// has named yet — requires approval by construction, the identical reasoning
+// 0133 gives for allowlisting tool names rather than denylisting them: a
+// hand-maintained "these are dangerous" list fails OPEN the moment a new tier
+// arrives and nobody updates it.
+//
+// ── WHERE THIS IS NOT WIRED, AND WHY THAT IS CORRECT TODAY ──────────────────
+//
+// There is no route.ts call site for this pair. checkToolCallPolicies answers
+// "which tools may this conversation be OFFERED" — a question every request
+// already has an answer to. checkActionRiskPolicies answers "may THIS
+// PROPOSED ACTION execute now" — a question with no real subject anywhere in
+// this codebase: the system is read-only by design (CLAUDE.md's own section,
+// verified in code), no tool call ever inserts an ai_actions row, and
+// measured live 2026-08-24, ai_actions has 0 rows. The real call site is
+// Phase 8's action-execution dispatcher — the future analogue of
+// executeBrainTool's switch(name) dispatch in tools.ts, but for actions
+// instead of read-only tools — which does not exist yet. Forcing a call site
+// into route.ts today would check a fabricated subject against a real gate
+// and read as more finished than it is; the same restraint
+// resolveAgentCapabilityRequest (agent-links.ts) already shows, fully built
+// and fully tested with zero live callers because no second agent exists yet
+// either. scripts/action-risk-tiers-probe.mjs and evals/action-risk-tiers.mjs
+// are where this is proven instead — a constructed case, not a live one,
+// stated as exactly that rather than oversold.
+
+/**
+ * The one proposed action being evaluated — never a full `ai_actions` row.
+ * `status` mirrors that table's own column: `undefined`/`null` and any value
+ * other than `'approved'` are read identically (not yet cleared by a human);
+ * this function does not know or care about `pending` vs `rejected` vs
+ * `executed` as distinct states, only whether `'approved'` has been reached.
+ */
+export interface ActionRiskSubject {
+  riskTier: string;
+  status?: string | null;
+}
+
+/**
+ * ONE strategy live today — risk_tier_requires_approval — checked enum, same
+ * "one live value" discipline as violatingToolNames' own switch. An
+ * unrecognised condition_type returns the EMPTY safe set, so every tier is
+ * read as requiring approval: fails closed, never open, matching
+ * violatingToolNames' identical default branch for the tool_call scope.
+ */
+function tiersNotRequiringApproval(policy: PolicyRow): Set<string> {
+  switch (policy.condition_type) {
+    case "risk_tier_requires_approval": {
+      const raw = (policy.condition as { tiers_not_requiring_approval?: unknown } | null)
+        ?.tiers_not_requiring_approval;
+      return new Set(Array.isArray(raw) ? raw.filter((t): t is string => typeof t === "string") : []);
+    }
+    default:
+      return new Set();
+  }
+}
+
+/**
+ * THE DECISION. Pure, synchronous, no I/O — mirrors evaluateToolCallPolicies
+ * exactly: same severity resolution (SEVERITY, defined above), same ALLOW
+ * sentinel, same "several fired policies resolve to the single most severe
+ * action" rule. scripts/action-risk-tiers-probe.mjs calls this directly
+ * inside a rolled-back transaction with a constructed subject, because no
+ * real ACT-tier or HIGH-RISK-tier action exists to construct one from.
+ *
+ * Only `scope === "ai_action"` rows are considered, so a caller may pass
+ * every active policy without pre-filtering — identical contract to
+ * evaluateToolCallPolicies for `scope === "tool_call"`.
+ */
+export function evaluateActionRiskPolicies(policies: PolicyRow[], subject: ActionRiskSubject): PolicyDecision {
+  let worst: PolicyDecision = ALLOW;
+  let worstSeverity = 0;
+
+  for (const policy of policies) {
+    if (!policy.active || policy.scope !== "ai_action") continue;
+
+    const safe = tiersNotRequiringApproval(policy);
+    if (safe.has(subject.riskTier)) continue;
+    if (subject.status === "approved") continue;
+
+    const severity = SEVERITY[policy.action] ?? 0;
+    if (severity <= worstSeverity) continue;
+
+    worstSeverity = severity;
+    worst = {
+      verdict: policy.action,
+      policyKey: policy.policy_key,
+      reason: `policy:${policy.policy_key}`,
+      message: policy.reason,
+      detail:
+        `risk tier "${subject.riskTier}" is not cleared to execute without approval by policy "${policy.policy_key}"` +
+        (subject.status ? ` (status: ${subject.status})` : " (no status set)"),
+    };
+  }
+
+  return worst;
+}
+
+/**
+ * THE I/O HALF. Same shape as checkToolCallPolicies: `subject === undefined`
+ * means "no action is being proposed on this call" and short-circuits with
+ * zero round trips — there is no live caller today that would ever pass
+ * anything else, matching that function's own service-caller short circuit.
+ * Same fail-closed discipline on a genuine read error, and the same single
+ * exception for the table not existing yet at all (the migrate-before-deploy
+ * window `isMissingRelation` exists to handle, unchanged, reused verbatim).
+ */
+export async function checkActionRiskPolicies(
+  supabase: SupabaseClient,
+  subject: ActionRiskSubject | undefined
+): Promise<PolicyDecision> {
+  if (!subject) return ALLOW;
+
+  const { data, error } = await supabase
+    .from("policies")
+    .select("policy_key, scope, condition_type, condition, action, reason, active")
+    .eq("scope", "ai_action")
+    .eq("active", true);
+
+  if (error) {
+    if (isMissingRelation(error)) {
+      console.warn(
+        "[policy] policies table not found — treating as no policy configured (16.B.3, ai_action scope; " +
+          "see checkToolCallPolicies for the identical migrate-before-deploy contract). " +
+          "Apply supabase/migrations/0135_action_risk_tiers.sql."
+      );
+      return ALLOW;
+    }
+    console.error("[policy] could not read ai_action policies", error);
+    return {
+      verdict: "refuse",
+      reason: "policy_unavailable",
+      message: "This action could not be checked against policy, so it cannot proceed. Ask Rupash if this persists.",
+      detail: error.message,
+    };
+  }
+
+  return evaluateActionRiskPolicies((data ?? []) as PolicyRow[], subject);
+}

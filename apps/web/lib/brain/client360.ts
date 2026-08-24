@@ -5,6 +5,7 @@ import { hoursTracking, hoursCaveat } from "./hours-tracking.ts";
 // commits while typecheck, lint and build all passed.
 import { coveredTotal } from "./redact.ts";
 import { getRowScope, applyRowScope } from "./row-scope.ts";
+import { findCrossSourceConflict } from "./cross-source.ts";
 
 /**
  * The "client 360" read — everything hanging off one client in one call.
@@ -550,6 +551,18 @@ export async function getClient360(supabase: SupabaseClient, id: string, scope?:
     }));
   }
 
+  /**
+   * 16.C.3 — cross-source verification. Laravel's own contract dates and
+   * Lark's own renewals-desk notes are two INDEPENDENT claims about whether
+   * this client is still active. Unlike `lifecycle` above, there is no
+   * priority order that resolves a disagreement between them — a maintenance-
+   * only or hosting-only client is normal and not a conflict, but Laravel
+   * showing a live contract while Lark's own words say the client already
+   * left or ceased trading is two sources asserting opposite things about the
+   * same fact. So it is surfaced, not picked. See lib/brain/cross-source.ts.
+   */
+  const crossSourceConflict = findCrossSourceConflict(plans, allLines, todaySgt());
+
   return {
     summary,
     /**
@@ -577,6 +590,20 @@ export async function getClient360(supabase: SupabaseClient, id: string, scope?:
     // Deliberately named so it cannot be skimmed past. Absent entirely when
     // every domain is healthy.
     ...(liveFindings.length ? { live_problems: liveFindings } : {}),
+    // 16.C.3. Absent entirely when the two sources agree (505 of 3,486 clients
+    // carry a live Laravel contract; 5 of those also carry a Lark departure
+    // note today) — the same "only problems are returned" rule as live_problems,
+    // so this cannot be skimmed past on the handful of clients where it fires.
+    ...(crossSourceConflict.hasConflict
+      ? {
+          cross_source_conflict: {
+            laravel_live_plans: crossSourceConflict.laravelLivePlans,
+            lark_departure_lines: crossSourceConflict.larkDepartureLines,
+            all_live_lines_depart: crossSourceConflict.allLiveLinesDepart,
+          },
+          cross_source_conflict_note: crossSourceConflict.message,
+        }
+      : {}),
     /**
      * THE CLIENT'S OWN PEOPLE ONLY. Verz employees recorded against a client —
      * the sales rep or PM, 21 of them across 12 clients — are split out below
