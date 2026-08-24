@@ -650,7 +650,7 @@ export async function POST(req: NextRequest) {
         //
         // This called `answerQuestion` directly, which left `direct.run()` in
         // lib/brain/reasoners.ts as dead code: the whole Reasoner registry —
-        // the five guarantees, GUARANTEEING_REASONERS, all of 15.4.1 — had no
+        // the six guarantees, GUARANTEEING_REASONERS, all of 15.4.1 — had no
         // importer anywhere in the repo. Both files say the seam exists so that
         // "switching reasoners is a config change, not a rewrite", and that was
         // not true of a route calling the implementation directly.

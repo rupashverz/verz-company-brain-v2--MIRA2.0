@@ -10,7 +10,7 @@
  * Chat Messages API or returns 503 when it is unconfigured. Leaving it out of
  * the registry would make the assertion fail on a value somebody can genuinely
  * pick, so it is registered and described honestly as what it is: a handoff,
- * not a reasoner that honours the five guarantees.
+ * not a reasoner that honours the six guarantees.
  *
  * That distinction is the point of `honoursGuarantees`. A registry that
  * flattened the two would let a caller assume redaction had run when the
@@ -27,7 +27,7 @@ import { registerReasoner, type Reasoner, type ReasonerRequest, type ReasonerRes
  */
 const direct: Reasoner = {
   key: "direct",
-  description: "In-process tool loop. Honours all five guarantees.",
+  description: "In-process tool loop. Honours all six guarantees.",
   async run(req: ReasonerRequest): Promise<ReasonerResult> {
     // 15.3.1: passed straight through. This used to unpack seven fields out of
     // `req` and hand them over positionally, which is the same object being
@@ -96,7 +96,7 @@ const direct: Reasoner = {
 };
 
 /**
- * NOT a reasoner in the sense the five guarantees mean. Registered because the
+ * NOT a reasoner in the sense the six guarantees mean. Registered because the
  * value is selectable, described so nobody mistakes it for one.
  */
 const dify: Reasoner = {
@@ -110,7 +110,7 @@ const dify: Reasoner = {
     // guarantees hold, which is exactly the claim that must not be made.
     throw new Error(
       "The dify path is handled in /api/brain/ask, not through the Reasoner seam. " +
-        "It does not honour the five guarantees; see lib/brain/reasoner-interface.ts."
+        "It does not honour the six guarantees; see lib/brain/reasoner-interface.ts."
     );
   },
 };
@@ -118,7 +118,7 @@ const dify: Reasoner = {
 registerReasoner(direct);
 registerReasoner(dify);
 
-/** Which registered keys honour the five guarantees. Only these are swappable. */
+/** Which registered keys honour the six guarantees. Only these are swappable. */
 export const GUARANTEEING_REASONERS = new Set(["direct"]);
 
 export { direct, dify };
