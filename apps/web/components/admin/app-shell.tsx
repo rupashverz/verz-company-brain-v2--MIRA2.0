@@ -29,6 +29,7 @@ import {
   Sun,
   Network,
   ListChecks,
+  Sparkles,
 } from "lucide-react";
 import { cn } from "@/lib/ui";
 import { VerzLogo } from "@/components/brand/verz-logo";
@@ -103,6 +104,12 @@ const GROUPS: { heading: string; items: NavItem[] }[] = [
       { href: "/admin/people", label: "People", icon: Users },
       { href: "/admin/roles", label: "Roles", icon: ShieldCheck },
       { href: "/admin/knowledge", label: "Knowledge", icon: BookOpen },
+      // 16.E.6. Beside Knowledge, not inside it: this is the queue that FEEDS
+      // Knowledge (candidate ticket shapes awaiting a human's approve/reject),
+      // not a knowledge document itself. It shipped with 0124 and was reachable
+      // only by typing the URL — the same gap the Programme group's own comment
+      // already names for Architecture/Roadmap, recurring in a different group.
+      { href: "/admin/synthesis", label: "Ticket synthesis", icon: Sparkles },
       { href: "/admin/models", label: "Models", icon: Cpu },
     ],
   },

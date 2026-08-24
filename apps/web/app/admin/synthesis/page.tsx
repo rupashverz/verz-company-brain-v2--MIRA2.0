@@ -75,6 +75,8 @@ type CandidateRow = {
   sample_subjects: string[] | null;
   status: string;
   decision_note: string | null;
+  synthesized_document_id: string | null;
+  synthesized_at: string | null;
 };
 
 type ProgressRow = {
@@ -161,7 +163,7 @@ export default async function SynthesisPage() {
     .from("synthesis_candidates")
     .select(
       "id, shape_key, label, ticket_count, distinct_clients, distinct_sender_domains, first_seen, last_seen, " +
-        "sample_freshdesk_ids, sample_subjects, status, decision_note"
+        "sample_freshdesk_ids, sample_subjects, status, decision_note, synthesized_document_id, synthesized_at"
     )
     .eq("run_id", run.id)
     .order("ticket_count", { ascending: false })
@@ -346,6 +348,15 @@ export default async function SynthesisPage() {
                     <TD className="tabular-nums">{c.sample_freshdesk_ids?.length ?? 0}</TD>
                     <TD>
                       <Badge tone={STATUS_TONE[c.status] ?? "neutral"}>{c.status}</Badge>
+                      {c.synthesized_document_id ? (
+                        <div className="mt-1">
+                          <Badge tone="success">synthesized {month(c.synthesized_at)}</Badge>
+                        </div>
+                      ) : c.status === "approved" ? (
+                        <div className="mt-1 text-xs text-muted-foreground">
+                          not yet written — <code>npm run synthesis:write</code>
+                        </div>
+                      ) : null}
                       {c.decision_note ? (
                         <div className="mt-1 text-xs text-muted-foreground">{c.decision_note}</div>
                       ) : null}
@@ -360,31 +371,43 @@ export default async function SynthesisPage() {
 
       <Panel
         className="mt-4"
-        title="What is not built"
-        description="Stated on the screen rather than left as a gap somebody discovers, the same reason the Export page says why there is no CSV import."
+        title="The flow, and what is still not built"
+        description="Stated on the screen rather than left as a gap somebody discovers, the same reason the Export page says why there is no CSV import. Updated for 16.E.6/16.E.7 (migration 0139) — this panel used to say the writer below did not exist yet."
       >
         <ul className="list-disc space-y-2 pl-5 text-sm text-muted-foreground">
           <li>
-            <strong className="text-foreground">Nothing writes a knowledge document.</strong> There is no
-            `synthesis_documents` table and no model call. A table for output nothing produces would look more like a
-            finished feature than an empty column does, which is why §13 forbids it.
+            <strong className="text-foreground">Three CLI steps, in order, none of them a button here.</strong>{" "}
+            <code>npm run synthesis:decide -- --shape &quot;…&quot; --approve</code> records a human decision on one
+            shape.{" "}
+            <code>npm run synthesis:write -- --shape &quot;…&quot;</code> (or <code>--all-approved</code>) then fetches that
+            shape&apos;s sampled Freshdesk bodies, redacts, scans, and writes one <code>knowledge_documents</code> row —
+            reusing that table, not a separate <code>synthesis_documents</code> one. Decisions stay CLI-only so{" "}
+            <code>eval:admin-auth</code>&apos;s directory walk over <code>app/api/admin/*</code> keeps finding every
+            write path there is.
           </li>
           <li>
-            <strong className="text-foreground">No bulk Freshdesk fetch.</strong>{" "}
-            <code>scripts/synthesis-fetch.mjs</code> is capped at five tickets per run and exits rather than exceed it.
-            It exists to prove the call works and to measure what a body costs.
+            <strong className="text-foreground">The write is mechanical, not model-authored.</strong> The default
+            document is the cluster&apos;s own numbers plus the real sampled ticket bodies, redacted and excerpted —
+            no LLM call. Money is refused rather than redacted-and-shipped (
+            <code>redactForWrite()</code> throws if a figure survives), then the same secret/NRIC scanner the Lark Wiki
+            sync uses runs over the result. <code>--draft-file</code> is the extension point for model-written prose
+            later, without touching the safety pipeline.
           </li>
           <li>
-            <strong className="text-foreground">The redaction path is built and proven, and it is not yet
-            wired to a writer</strong> because there is no writer. <code>npm run eval:synthesis-redaction</code> shows,
-            on a real corpus ticket, that field-level redaction alone leaves a contract value in a ticket body and that{" "}
-            <code>redactForWrite()</code> refuses to emit one.
+            <strong className="text-foreground">A written document is not visible to MIRA yet, and is not
+            company-wide.</strong> Every row lands <code>department_key = &apos;maintenance&apos;</code>,{" "}
+            <code>shared_at = null</code> — readable by Maintenance&apos;s 8 members in the console, and not reachable
+            through <code>search_knowledge()</code> at all today, because none of its three callers pass an employee
+            id yet. Publishing company-wide is a separate human act on <code>/admin/knowledge</code> (16.F.3), not
+            something either script does.
           </li>
           <li>
             <strong className="text-foreground">
-              {rejectedCount} shape(s) rejected, {approvedCount} approved.
+              {rejectedCount} shape(s) rejected, {approvedCount} approved so far.
             </strong>{" "}
-            Approval is not a formality: it is what authorises the fetch.
+            Approval is not a formality: it is what authorises the fetch. The Status column above shows, per shape,
+            whether an approval has actually been turned into a document yet — those are two different facts, and
+            folding them into one column would hide which approved shapes are still waiting on a write.
           </li>
         </ul>
       </Panel>
