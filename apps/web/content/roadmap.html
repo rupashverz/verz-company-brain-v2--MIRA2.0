@@ -452,7 +452,7 @@ tr.d3 .tl-tx, tr.d4 .tl-tx { color: var(--muted, #6B6663); }
       <div class="progress">
         <div class="progress-head">
           <span class="progress-pct">69%</span>
-          <span class="progress-say"><b>596</b> done of <b>866</b> tracked tasks &middot; <b>264</b> to go (21 part done)</span>
+          <span class="progress-say"><b>608</b> done of <b>875</b> tracked tasks &middot; <b>261</b> to go (21 part done)</span>
         </div>
         <div class="bar"><i style="width:69%"></i></div>
         <p class="progress-note">
@@ -480,7 +480,7 @@ tr.d3 .tl-tx, tr.d4 .tl-tx { color: var(--muted, #6B6663); }
       <p class="doingnow idle"><b>Nothing in hand right now.</b> Next up: <code>16.0.8.4</code> Now unblocked — it was a business finding, so §2's paid-vs-free section is where it goes. And the segmentation gives it something…</p>
 
       <details class="tasklist" open>
-        <summary>Every task, 887 of them</summary>
+        <summary>Every task, 896 of them</summary>
         <p class="tl-note">
           Generated from the same lines the bar counts, so the two cannot disagree.
           <b>Part done</b> means started and unfinished — it does <em>not</em> mean somebody is
@@ -4381,13 +4381,29 @@ tr.d3 .tl-tx, tr.d4 .tl-tx { color: var(--muted, #6B6663); }
                 </tbody>
               </table>
             </details><details class="tl-sec">
-              <summary>Phase E — learning (three items now, nine gated 2026-08-21) <span class="tl-count">12/32</span></summary>
+              <summary>Phase E — learning (three items now, nine gated 2026-08-21) <span class="tl-count">24/41</span></summary>
               <table class="tl">
                 <tbody>
                 <tr class="d3">
                   <td class="tl-id"><code>16.E.13</code></td>
-                  <td class="tl-st"><span class="st-open">Not started</span></td>
-                  <td class="tl-tx">Episodes — the unit of work, which has no home in the schema today.* tool_calls records steps ("searched clients, 3 rows,…</td>
+                  <td class="tl-st"><span class="st-done">Done</span></td>
+                  <td class="tl-tx">DONE 2026-08-25 — migration 0140: episodes, one row per COMPLETED conversation, hard-FK'd to ai_conversations (unlike…</td>
+                </tr><tr class="d4">
+                  <td class="tl-id"><code>16.E.13.2</code></td>
+                  <td class="tl-st"><span class="st-done">Done</span></td>
+                  <td class="tl-tx">"What was done" is deliberately not a column.** It is every tool_calls row sharing the same conversation_id, read by joining,…</td>
+                </tr><tr class="d4">
+                  <td class="tl-id"><code>16.E.13.3</code></td>
+                  <td class="tl-st"><span class="st-done">Done</span></td>
+                  <td class="tl-tx">The correction socket is genuinely empty, not under-measured, and deliberately not the laravel_client_id anti-pattern** (a column…</td>
+                </tr><tr class="d4">
+                  <td class="tl-id"><code>16.E.13.4</code></td>
+                  <td class="tl-st"><span class="st-done">Done</span></td>
+                  <td class="tl-tx">Backfilled for real and proven non-decorative on real data, not a synthetic seed.** episodes-report.mjs against the live,…</td>
+                </tr><tr class="d4">
+                  <td class="tl-id"><code>16.E.13.5</code></td>
+                  <td class="tl-st"><span class="st-done">Done</span></td>
+                  <td class="tl-tx">Verified independently, live, after applying 0140 and running the real backfill**: eval:episodes 21/21 (pre-migration) → 25/25…</td>
                 </tr><tr class="d3">
                   <td class="tl-id"><code>16.E.14</code></td>
                   <td class="tl-st"><span class="st-open">Not started</span></td>
@@ -4438,8 +4454,16 @@ tr.d3 .tl-tx, tr.d4 .tl-tx { color: var(--muted, #6B6663); }
                   <td class="tl-tx">gated* Policy outranks learned strategy — an invariant, not a preference. A learning system that can rewrite its own constraints…</td>
                 </tr><tr class="d3">
                   <td class="tl-id"><code>16.E.9</code></td>
-                  <td class="tl-st"><span class="st-open">Not started</span></td>
-                  <td class="tl-tx">UN-PAUSED 2026-08-21 — Rupash's apprenticeship requirement makes this the correction channel, not an optional extra.* A human…</td>
+                  <td class="tl-st"><span class="st-done">Done</span></td>
+                  <td class="tl-tx">DONE 2026-08-25 — migration 0141: teaching_corrections, the correction channel. Two of five destinations write for real, two are…</td>
+                </tr><tr class="d4">
+                  <td class="tl-id"><code>16.E.9.2</code></td>
+                  <td class="tl-st"><span class="st-done">Done</span></td>
+                  <td class="tl-tx">A genuinely new instance of the PostgREST-silent-failure family, independently rediscovered.** A head:true existence probe…</td>
+                </tr><tr class="d4">
+                  <td class="tl-id"><code>16.E.9.6</code></td>
+                  <td class="tl-st"><span class="st-done">Done</span></td>
+                  <td class="tl-tx">Proven without a live migration during the lane's own build — a rolled-back transaction for the schema (20/20), and a direct call…</td>
                 </tr><tr class="d3">
                   <td class="tl-id"><code>16.E.11</code></td>
                   <td class="tl-st"><span class="st-gated">Gated</span></td>
@@ -4450,8 +4474,20 @@ tr.d3 .tl-tx, tr.d4 .tl-tx { color: var(--muted, #6B6663); }
                   <td class="tl-tx">gated* Agent versioning as the rollback unit. assistant_prompt_versions versions the prompt, but a learned change may touch…</td>
                 </tr><tr class="d3">
                   <td class="tl-id"><code>16.E.10</code></td>
-                  <td class="tl-st"><span class="st-open">Not started</span></td>
-                  <td class="tl-tx">UN-PAUSED 2026-08-21. 16.A.10's renewal queue creates observable outcomes — renewed, lost, no reply — so this no longer waits on…</td>
+                  <td class="tl-st"><span class="st-done">Done</span></td>
+                  <td class="tl-tx">DONE 2026-08-25 — a 4-tier renewal↔conversation matcher (migration 0142) built and measured live: 0 of 94 closed renewal cycles…</td>
+                </tr><tr class="d4">
+                  <td class="tl-id"><code>16.E.10.2</code></td>
+                  <td class="tl-st"><span class="st-done">Done</span></td>
+                  <td class="tl-tx">Ranked by what the argument actually PROVES, not by which tier fired first**: website_id_exact > client_id_exact > domain_match…</td>
+                </tr><tr class="d4">
+                  <td class="tl-id"><code>16.E.10.3</code></td>
+                  <td class="tl-st"><span class="st-done">Done</span></td>
+                  <td class="tl-tx">A hand-rolled, cross-checked Fisher's exact test with a floor (MIN_LINKED_FOR_COMPARISON = 8)**, matching corpus-compare.mjs's…</td>
+                </tr><tr class="d4">
+                  <td class="tl-id"><code>16.E.10.5</code></td>
+                  <td class="tl-st"><span class="st-done">Done</span></td>
+                  <td class="tl-tx">Populated live after applying 0142: outcomes:measure --write upserted the real result — 3 open-cycle links (real client_360 calls…</td>
                 </tr><tr class="d3">
                   <td class="tl-id"><code>16.E.5</code></td>
                   <td class="tl-st"><span class="st-gated">Gated</span></td>
@@ -4610,7 +4646,7 @@ tr.d3 .tl-tx, tr.d4 .tl-tx { color: var(--muted, #6B6663); }
         <table>
           <thead><tr><th>Section</th><th>Done</th><th>Open</th><th></th></tr></thead>
           <tbody>
-          <tr><td>1. Access & identity</td><td class="n">36</td><td class="n">4</td><td class="pcell"><span class="minibar"><i style="width:90%"></i></span> 90%</td></tr><tr><td>2. Admin Console</td><td class="n">61</td><td class="n">40</td><td class="pcell"><span class="minibar"><i style="width:60%"></i></span> 60%</td></tr><tr><td>2.9 Model benchmarking</td><td class="n">4</td><td class="n">1</td><td class="pcell"><span class="minibar"><i style="width:80%"></i></span> 80%</td></tr><tr><td>2.10 Admin console v2 — 🔨 *raised by Rupash 2026-08-17*</td><td class="n">20</td><td class="n">14</td><td class="pcell"><span class="minibar"><i style="width:59%"></i></span> 59%</td></tr><tr><td>2.11 Enterprise-grade sweep</td><td class="n">11</td><td class="n">10</td><td class="pcell"><span class="minibar"><i style="width:52%"></i></span> 52%</td></tr><tr><td>3. Infrastructure</td><td class="n">8</td><td class="n">16</td><td class="pcell"><span class="minibar"><i style="width:33%"></i></span> 33%</td></tr><tr><td>4. Data quality</td><td class="n">6</td><td class="n">3</td><td class="pcell"><span class="minibar"><i style="width:67%"></i></span> 67%</td></tr><tr><td>5. Knowledge — *Plan Phase 3, "ongoing"*</td><td class="n">2</td><td class="n">5</td><td class="pcell"><span class="minibar"><i style="width:29%"></i></span> 29%</td></tr><tr><td>6. MIRA's capability ladder — *Plan Phases 2, 6, 7, 8, 9, 10*</td><td class="n">26</td><td class="n">60</td><td class="pcell"><span class="minibar"><i style="width:30%"></i></span> 30%</td></tr><tr><td>7. Freshdesk AI assistant</td><td class="n">1</td><td class="n">6</td><td class="pcell"><span class="minibar"><i style="width:14%"></i></span> 14%</td></tr><tr><td>8. Commercial / Xero</td><td class="n">0</td><td class="n">6</td><td class="pcell"><span class="minibar"><i style="width:0%"></i></span> 0%</td></tr><tr><td>9. The other Brains</td><td class="n">4</td><td class="n">17</td><td class="pcell"><span class="minibar"><i style="width:19%"></i></span> 19%</td></tr><tr><td>10. Cost staging — *Plan §9*</td><td class="n">1</td><td class="n">6</td><td class="pcell"><span class="minibar"><i style="width:14%"></i></span> 14%</td></tr><tr><td>11. Adoption — *plan §10's third role*</td><td class="n">1</td><td class="n">4</td><td class="pcell"><span class="minibar"><i style="width:20%"></i></span> 20%</td></tr><tr><td>12. The role only Verz can fill — *Plan §10*</td><td class="n">0</td><td class="n">5</td><td class="pcell"><span class="minibar"><i style="width:0%"></i></span> 0%</td></tr><tr><td>13. Money redaction leaked through the byType buckets</td><td class="n">6</td><td class="n">2</td><td class="pcell"><span class="minibar"><i style="width:75%"></i></span> 75%</td></tr><tr><td>15. Platform architecture — Agent / Channel / Reasoner / Model separation</td><td class="n">71</td><td class="n">2</td><td class="pcell"><span class="minibar"><i style="width:97%"></i></span> 97%</td></tr><tr><td>16. The Company Brain platform — speed, learning, and the seams</td><td class="n">338</td><td class="n">63</td><td class="pcell"><span class="minibar"><i style="width:84%"></i></span> 84%</td></tr>
+          <tr><td>1. Access & identity</td><td class="n">36</td><td class="n">4</td><td class="pcell"><span class="minibar"><i style="width:90%"></i></span> 90%</td></tr><tr><td>2. Admin Console</td><td class="n">61</td><td class="n">40</td><td class="pcell"><span class="minibar"><i style="width:60%"></i></span> 60%</td></tr><tr><td>2.9 Model benchmarking</td><td class="n">4</td><td class="n">1</td><td class="pcell"><span class="minibar"><i style="width:80%"></i></span> 80%</td></tr><tr><td>2.10 Admin console v2 — 🔨 *raised by Rupash 2026-08-17*</td><td class="n">20</td><td class="n">14</td><td class="pcell"><span class="minibar"><i style="width:59%"></i></span> 59%</td></tr><tr><td>2.11 Enterprise-grade sweep</td><td class="n">11</td><td class="n">10</td><td class="pcell"><span class="minibar"><i style="width:52%"></i></span> 52%</td></tr><tr><td>3. Infrastructure</td><td class="n">8</td><td class="n">16</td><td class="pcell"><span class="minibar"><i style="width:33%"></i></span> 33%</td></tr><tr><td>4. Data quality</td><td class="n">6</td><td class="n">3</td><td class="pcell"><span class="minibar"><i style="width:67%"></i></span> 67%</td></tr><tr><td>5. Knowledge — *Plan Phase 3, "ongoing"*</td><td class="n">2</td><td class="n">5</td><td class="pcell"><span class="minibar"><i style="width:29%"></i></span> 29%</td></tr><tr><td>6. MIRA's capability ladder — *Plan Phases 2, 6, 7, 8, 9, 10*</td><td class="n">26</td><td class="n">60</td><td class="pcell"><span class="minibar"><i style="width:30%"></i></span> 30%</td></tr><tr><td>7. Freshdesk AI assistant</td><td class="n">1</td><td class="n">6</td><td class="pcell"><span class="minibar"><i style="width:14%"></i></span> 14%</td></tr><tr><td>8. Commercial / Xero</td><td class="n">0</td><td class="n">6</td><td class="pcell"><span class="minibar"><i style="width:0%"></i></span> 0%</td></tr><tr><td>9. The other Brains</td><td class="n">4</td><td class="n">17</td><td class="pcell"><span class="minibar"><i style="width:19%"></i></span> 19%</td></tr><tr><td>10. Cost staging — *Plan §9*</td><td class="n">1</td><td class="n">6</td><td class="pcell"><span class="minibar"><i style="width:14%"></i></span> 14%</td></tr><tr><td>11. Adoption — *plan §10's third role*</td><td class="n">1</td><td class="n">4</td><td class="pcell"><span class="minibar"><i style="width:20%"></i></span> 20%</td></tr><tr><td>12. The role only Verz can fill — *Plan §10*</td><td class="n">0</td><td class="n">5</td><td class="pcell"><span class="minibar"><i style="width:0%"></i></span> 0%</td></tr><tr><td>13. Money redaction leaked through the byType buckets</td><td class="n">6</td><td class="n">2</td><td class="pcell"><span class="minibar"><i style="width:75%"></i></span> 75%</td></tr><tr><td>15. Platform architecture — Agent / Channel / Reasoner / Model separation</td><td class="n">71</td><td class="n">2</td><td class="pcell"><span class="minibar"><i style="width:97%"></i></span> 97%</td></tr><tr><td>16. The Company Brain platform — speed, learning, and the seams</td><td class="n">350</td><td class="n">60</td><td class="pcell"><span class="minibar"><i style="width:85%"></i></span> 85%</td></tr>
           </tbody>
         </table>
       </details>
@@ -9953,7 +9989,14 @@ and four are added. Full model in ADR §9.0.</p>
 distinct clusters</strong>, or <strong>1,000 questions</strong> accumulate.</p>
 </blockquote>
 <ul>
-<li><p>16.E.13 ⬜ <strong>Episodes — the unit of work, which has no home in the schema today.</strong> <code>tool_calls</code> records <em>steps</em> (&quot;searched clients, 3 rows, 540ms&quot;). An <strong>episode</strong> is the whole job: what was asked, what was done, how it ended, and what a human changed afterwards. <strong>Stages 3 to 5 of the apprenticeship are impossible without this object</strong>, and every learning item below reads it. Start with questions, because a question already <em>is</em> a piece of work; widen to tasks when the task lane exists</p>
+<li><p><del>16.E.13</del> ✅ <strong>DONE 2026-08-25 — migration 0140: <code>episodes</code>, one row per COMPLETED conversation, hard-FK&#39;d to <code>ai_conversations</code> (unlike <code>tool_calls</code>/<code>learning_signals</code>, which deliberately have none — a mid-loop death never produces a conversation row to wrap, confirmed against <code>route.ts</code>&#39;s own <code>ReasonerError</code> handling). Backfilled for real: 921 rows, 862 answered / 59 no_match</strong></p>
+<ul>
+<li><del>16.E.13.1</del> ⚠️ <strong>The number drifted a fourth time within one week, live, mid-build.</strong> 0119&#39;s own header quoted 751 the SAME DAY it was written; this migration&#39;s re-measurement found 921 — the ledger grew ~170 rows between one migration and the next. Re-measuring rather than reusing a sibling migration&#39;s figure is what caught it</li>
+<li><del>16.E.13.2</del> ✅ <strong>&quot;What was done&quot; is deliberately not a column.</strong> It is every <code>tool_calls</code> row sharing the same <code>conversation_id</code>, read by joining, never restated as a count or copied in. &quot;Outcome&quot; is reused wholesale from <code>signal-detect.ts</code>&#39;s existing dead-end rule rather than reinvented, and is an OBSERVABLE fact, never a stored correctness verdict — the same discipline 0119 already applies to its own corpus-gap/search-gap split, for the identical reason: a needle unfindable today (CareCorner) can become findable later, and a stored verdict would then be a wrong answer arriving as a right one</li>
+<li><del>16.E.13.3</del> ✅ <strong>The correction socket is genuinely empty, not under-measured, and deliberately not the <code>laravel_client_id</code> anti-pattern</strong> (a column named for a join it can never make, dropped in 0010). Passes the same three-part test 0086 already established for a live column: named by an OPEN item actively being built this same wave (16.E.9), has a real reader (<code>episodes-report.mjs</code> reports the count honestly as zero), and is documented as empty by measurement, not claimed as populated</li>
+<li><del>16.E.13.4</del> ✅ <strong>Backfilled for real and proven non-decorative on real data, not a synthetic seed.</strong> <code>episodes-report.mjs</code> against the live, backfilled table: 64 human episodes all-time, 11 in the last 7 days, 4 human no_match all-time (6.3%) — surfacing the real CareCorner re-ask sequence and the Sree Narayana Mission contract-value question, both already documented incidents, not invented examples</li>
+<li><del>16.E.13.5</del> ✅ <strong>Verified independently, live, after applying 0140 and running the real backfill</strong>: <code>eval:episodes</code> 21/21 (pre-migration) → 25/25 (post-migration, live table checks now genuinely exercised), <code>--seed-failure</code> correctly fails 2/21 on a corrupted fixture, <code>npm run typecheck</code> and <code>npm run build</code> clean</li>
+</ul>
 </li>
 <li><p>16.E.14 ⬜ <strong>Mistake register — a wrong outcome recorded WITH what should have happened.</strong> Not a list of failures: a negative example carrying its correction, checked before similar work is attempted again. <em>&quot;They did a mistake and then they know.&quot;</em> <strong>A recorded failure with no correction attached teaches avoidance, not skill</strong>, which is why this is a distinct object from a low rating</p>
 </li>
@@ -9978,13 +10021,28 @@ distinct clusters</strong>, or <strong>1,000 questions</strong> accumulate.</p>
 </li>
 <li><p>16.E.8 ⏸ <em>gated</em> <strong>Policy outranks learned strategy — an invariant, not a preference.</strong> A learning system that can rewrite its own constraints has none. This is the rule that makes the rest of Phase E safe to build</p>
 </li>
-<li><p>16.E.9 ⬜ <strong>UN-PAUSED 2026-08-21 — Rupash&#39;s apprenticeship requirement makes this the correction channel, not an optional extra.</strong> A human correcting the agent is work somebody is <em>already doing</em>; capturing it costs nothing extra and needs nobody to press a rating button. <strong>Human teaching interface.</strong> When an answer is wrong, the human says what should have happened and picks where it belongs: memory · department knowledge · company policy · new skill · test case. Given 0 of 472 conversations were ever rated, an interface that <em>fixes the thing</em> will be used where a thumbs-down is not</p>
+<li><p><del>16.E.9</del> ✅ <strong>DONE 2026-08-25 — migration 0141: <code>teaching_corrections</code>, the correction channel. Two of five destinations write for real, two are honestly queued (no infrastructure exists), one is queued after checking the real schema and finding it doesn&#39;t fit — the <code>client.money</code>-gates-nothing shape, applied to a UI mechanism instead of a permission check, and refused this time by construction</strong></p>
+<ul>
+<li><del>16.E.9.1</del> ⚠️ <strong>Re-measured a FIFTH time this session: 0 of 921 conversations rated, 0 of 921 triaged.</strong> The figure has moved on every single re-measurement across this whole session (472 → 625 → 751 → 921) and the conclusion has not changed once — explicit feedback was never going to be the mechanism, which is the item&#39;s own argument, now re-confirmed rather than merely repeated</li>
+<li><del>16.E.9.2</del> ✅ <strong>A genuinely new instance of the PostgREST-silent-failure family, independently rediscovered.</strong> A <code>head:true</code> existence probe against a table that does not exist returns HTTP 204 / <code>error:null</code> / <code>count:null</code> — indistinguishable from &quot;exists, 0 rows.&quot; All eight deliberately-fictional candidate table names the probe tried first came back looking real. The SAME trap was independently found by a different subagent in an earlier wave (16.B.13, wave 9) — now documented twice, in two different files, by two different sessions that never saw each other&#39;s fix</li>
+<li><del>16.E.9.3</del> ⚠️ <strong><code>department_knowledge</code> and <code>test_case</code> are real, wired, and proven against real infrastructure.</strong> The former reuses 16.E.6&#39;s exact redact→scan→scope→write pipeline verbatim (<code>synthesis-redact.ts</code>/<code>pii-scan.ts</code>, not re-derived) and cites <code>console_observation</code> (tier 1) — outranking <code>agent_synthesis</code> (tier 4) on purpose: a first-hand human correction is more authoritative than an agent&#39;s inference. The latter writes a new <code>corpus_questions</code> row at <code>status=&#39;ungraded&#39;</code> and DELIBERATELY never auto-derives a <code>corpus_expectations</code> assertion from free text — every recorded false-failure story against that mechanism (a smart apostrophe, a missing phrase) is exactly what a machine-guessed check from unstructured prose risks reproducing</li>
+<li><del>16.E.9.4</del> ⚠️ <strong><code>memory</code> and <code>new_skill</code> are honestly queued — no store exists (16.E.17/16.E.18, 16.E.15 all confirmed unbuilt, live, not merely unstruck).</strong> <code>company_policy</code> is queued too, but for a different, more interesting reason: <code>policies</code> (16.B.8) is real, but its <code>scope</code>/<code>condition_type</code> CHECK constraints are narrowly <code>tool_call</code>/<code>tool_not_in_allowed_set</code> only — a free-text human correction does not fit that shape, and forcing it in would be worse than the honest queue: a <code>policies</code> row silently not doing what its own table claims</li>
+<li><del>16.E.9.5</del> ⚠️ <strong>A named, provisional gap: the route requires the <code>admin</code> capability, narrower than the item&#39;s real intent</strong> (any of 126 staff correcting MIRA as normal work, per Rupash&#39;s own reframing — &quot;it is not just about the maintenance ticket, it is for anything that agents do&quot;). Widening this is an identity/access decision explicitly left for the wave that builds the real UI, not silently narrowed</li>
+<li><del>16.E.9.6</del> ✅ <strong>Proven without a live migration during the lane&#39;s own build — a rolled-back transaction for the schema (20/20), and a direct call to the real write functions against real, already-live tables for the functional half</strong> (a real money figure and a fake credential, both written then re-verified stripped from the database, then deleted and the deletion re-verified). <strong>Verified independently after applying 0141</strong>: <code>eval:teaching</code> 40/40 (pre-migration) → 45/45 (post-migration, live table now genuinely exercised), seeded-failure mode correctly fails 13/14, <code>npm run typecheck</code> and <code>npm run build</code> clean</li>
+</ul>
 </li>
 <li><p>16.E.11 ⏸ <em>gated</em> <strong>Uncertainty escalation.</strong> <code>escalation_routes</code> has 7 rows naming who handles what; <code>ai_conversations.confidence</code> is 0 of 472 populated. Both halves exist, nothing connects them. <strong>Define what confidence means before re-adding the column</strong> (15.1.3 drops it, correctly) — an undefined number invites false precision. Keep the existing separation: risk routes to Elly, mere uncertainty routes to the agents</p>
 </li>
 <li><p>16.E.12 ⏸ <em>gated</em> <strong>Agent versioning as the rollback unit.</strong> <code>assistant_prompt_versions</code> versions the prompt, but a learned change may touch tools, routing or thresholds too. Without whole-config versioning a bad promotion cannot be cleanly reverted</p>
 </li>
-<li><p>16.E.10 ⬜ <strong>UN-PAUSED 2026-08-21.</strong> 16.A.10&#39;s renewal queue creates observable outcomes — renewed, lost, no reply — so this no longer waits on anything. Outcome learning — did the client actually renew, did the proposal convert. The only signal that measures whether an answer was <strong>useful</strong> rather than merely plausible</p>
+<li><p><del>16.E.10</del> ✅ <strong>DONE 2026-08-25 — a 4-tier renewal↔conversation matcher (migration 0142) built and measured live: 0 of 94 closed renewal cycles link to any real human conversation, by any tier, across all 877 tool calls ever recorded. A genuine null result, not a suppressed one</strong></p>
+<ul>
+<li><del>16.E.10.1</del> ⚠️ <strong>The real gap was never &quot;does the renewal queue exist&quot; — 16.A.10 already answers that — it was that nothing connects an outcome to what MIRA actually did.</strong> Checked three ways before writing any matching code: <code>escalation_routes</code> is rendered into the system prompt as TEXT only, with no column recording which route an answer named; <code>ai_conversations.client_id</code> is populated on only 125 of 921 rows, and only when the caller already supplied it; <code>tool_calls.arguments</code> DOES carry an exact identifier (<code>client_360</code>&#39;s <code>clientId</code>, <code>website_360</code>&#39;s <code>websiteId</code>/<code>domain</code>) — the one real, already-present link point the matcher is built on</li>
+<li><del>16.E.10.2</del> ✅ <strong>Ranked by what the argument actually PROVES, not by which tier fired first</strong>: <code>website_id_exact</code> &gt; <code>client_id_exact</code> &gt; <code>domain_match</code> (reusing the exact <code>canonicalDomain</code> function <code>websites.domain</code> is generated by) &gt; <code>name_match</code> (floor-guarded at 0057&#39;s 5-character precedent). Independently triangulated as a real finding, not a broken matcher: the identical code finds 3 domain-tier and 7 client-level hits once the same comparison is run against the 521 still-OPEN cycles — the mechanism works, current usage is simply too young to have touched a CLOSED one yet (only 64 of 921 conversations are <code>source=&#39;human&#39;</code>, spanning 10 days, against 94 outcomes backfilled from pre-existing Lark text in one batch on a single date)</li>
+<li><del>16.E.10.3</del> ✅ <strong>A hand-rolled, cross-checked Fisher&#39;s exact test with a floor (<code>MIN_LINKED_FOR_COMPARISON = 8</code>)</strong>, matching <code>corpus-compare.mjs</code>&#39;s own &quot;no library, never report a raw count without its noise floor&quot; discipline — and today&#39;s verdict is <code>no_linked_cycles</code> for both the human-only and all-source populations, reported as such rather than forced into a headline percentage the data cannot support</li>
+<li><del>16.E.10.4</del> ⚠️ <strong>A second, independent finding beyond what 0112 already documented: <code>opened_at</code> and <code>outcome_recorded_at</code> carry zero real temporal information, not just <code>outcome_at</code>.</strong> Every one of 615 <code>renewal_queue</code> rows shares one <code>opened_at</code> date; every one of the 94 closed rows shares one <code>outcome_recorded_at</code> date — both artifacts of a single backfill batch, not a data-quality gap in this item&#39;s own scope. Documented rather than silently worked around; the matching window defaults to unbounded-past for exactly this reason</li>
+<li><del>16.E.10.5</del> ✅ <strong>Populated live after applying 0142</strong>: <code>outcomes:measure --write</code> upserted the real result — 3 open-cycle links (real client_360 calls against Gabriel Yue/Care Corner, Lucy, KAYS ASIA — the same Care Corner client 16.C.3&#39;s cross-source detector also flagged this session, independently, via a different signal), 0 closed-cycle links, matching the dry-run exactly. <strong>Verified independently</strong>: <code>eval:outcomes</code> 67/67 both before and after (the eval&#39;s own live section was already fully exercised pre-migration, reading <code>renewal_queue</code>/<code>tool_calls</code> directly), <code>npm run typecheck</code> clean</li>
+</ul>
 </li>
 <li><p>16.E.5 ⏸ <em>gated</em> Fast and slow loops. Fast is per-task and immediate; slow runs over hundreds of executions. The split is what stops one odd interaction changing behaviour</p>
 </li>
