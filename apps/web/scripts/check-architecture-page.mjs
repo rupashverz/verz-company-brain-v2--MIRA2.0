@@ -124,11 +124,13 @@ if (!CLAIMS_ONLY) {
 // running yet is the defect.
 const NOT_YET_RUNNING = [
   ["LiteLLM", "16.D.1"],
-  // LLM Guard now points at 16.B.19, not 16.B.1. 16.B.1 shipped an OWNED guard
-  // on 2026-08-24 — 15 rules, two call sites, measured at 0 hits across every row
-  // of real text. What the third-party tool would add is scanning tool RESULTS,
-  // which is 16.B.19. Leaving it on 16.B.1 made a DONE item read as pending.
-  ["LLM Guard", "16.B.19"],
+  // LLM Guard REMOVED 2026-08-25: 16.B.19 landed, and unlike "golden corpus"
+  // below, it landed by CLOSING the gap rather than by BUILDING the named
+  // tool — tool-result scanning shipped natively in guard-injection.ts, not
+  // via LLM Guard. The outcome for this list is the same either way: there is
+  // no longer a live trigger that would bring LLM Guard in, so leaving the
+  // pair here would force the page to keep marking a decision as open that
+  // no longer is one.
   ["Langfuse", "16.D.3"],
   ["Docling", "Phase G"],
   ["pgvector", "Phase G"],

@@ -40,7 +40,20 @@ import { refreshSettings, settingOrEnv } from "../settings.ts";
  * `employee_capabilities` in the first place — see `resolveIdentityFromContext`.
  */
 
-/** Capability keys, mirroring the `capabilities` table. */
+/**
+ * Capability keys, mirroring the `capabilities` table.
+ *
+ * `department.<key>` (16.B.11, migration 0129) is level 1: may this person
+ * address the named DEPARTMENT's agents at all — separate from
+ * `employee_departments` row-visibility membership (0123) and separate from
+ * `role_assistants` reach to one specific agent (0108, level 2). One literal
+ * per department, added by hand the same way `roles` and every other
+ * capability already are (0046 added two roles by hand; 0123 said of
+ * `departments` itself "a department is added when a department is added") —
+ * not a template type, so a typo in a capability key is still a compile
+ * error. The next department adds its own `department.<key>` literal here in
+ * the same migration that seeds its `capabilities` row.
+ */
 export type Capability =
   | "client.records"
   | "client.money"
@@ -48,7 +61,8 @@ export type Capability =
   | "tickets"
   | "portfolio"
   | "knowledge"
-  | "admin";
+  | "admin"
+  | "department.maintenance";
 
 export interface BrainIdentity {
   /** The resolved person, or null when nobody could be matched. */
@@ -101,7 +115,7 @@ export interface BrainIdentity {
    * something else was done is how a reader ends up looking for a member that
    * is not here.
    */
-  reason?: "unknown_person" | "suspended" | "agent_not_permitted";
+  reason?: "unknown_person" | "suspended" | "agent_not_permitted" | "department_not_permitted";
 }
 
 /**
@@ -130,6 +144,11 @@ function accessMode(): "allow_all" | "whitelist" {
     : "allow_all";
 }
 
+// Includes every `department.*` key, not just today's one. A service caller
+// (n8n, Dify, the eval suite) and an unknown person under allow_all both mean
+// "grant everything" — leaving a department key out would fail them at the new
+// gate 16.B.11 adds, which is exactly the regression the migration's own
+// behaviour-preserving seed exists to avoid for real staff.
 const ALL_CAPABILITIES: Capability[] = [
   "client.records",
   "client.money",
@@ -138,6 +157,7 @@ const ALL_CAPABILITIES: Capability[] = [
   "portfolio",
   "knowledge",
   "admin",
+  "department.maintenance",
 ];
 
 /** What `resolve_access_context()` returns. One row, one jsonb, one trip. */
@@ -151,6 +171,20 @@ export interface AccessContext {
    * Only TRUE is permission, so an unexpected null refuses.
    */
   reaches_assistant: boolean | null;
+  /**
+   * 16.B.11 level 1, migration 0129. Same NULL-vs-FALSE contract as
+   * `reaches_assistant`, one level up: NULL when no agent was named, FALSE
+   * when one was and this person may not address its owning department,
+   * TRUE only on an explicit grant.
+   *
+   * Genuinely `undefined` is possible here — UNLIKE `reaches_assistant`, which
+   * arrived with this function's first version. `reaches_department` (0129)
+   * was added to an already-live function, so a database mid-migrate-before-
+   * deploy answers with this key simply absent from the jsonb rather than
+   * erroring. `resolveIdentityFromContext` treats that as "the gate is not
+   * deployed yet" and defers to level 2, not as a refusal.
+   */
+  reaches_department?: boolean | null;
   tool_names: string[];
 }
 
@@ -203,6 +237,61 @@ export function resolveIdentityFromContext(
   const tools = opts.assistantKey
     ? { assistantKey: opts.assistantKey, names: new Set(ctx.tool_names ?? []) }
     : undefined;
+
+  // 16.B.11 level 1, migration 0129. Checked BEFORE the level-2 agent check
+  // below, mirroring docs/ARCHITECTURE_DECISION.md's own gateway ordering —
+  // "① department ② agent ③ data ④ agent→agent ⑤ fields". Reasoning, not
+  // habit: once a second department exists, someone refused here needs "you
+  // may not ask Maintenance anything", not "your role does not reach MIRA" —
+  // the second sentence sends them to fix one agent's grant when the real gap
+  // is department-wide. Today, with one department and one agent, the two
+  // branches refuse the identical population and the ordering is provably
+  // inert — see `department-gate-probe.mjs` for the constructed case where it
+  // is not.
+  //
+  // Same guard as the agent check, for the same reason: `department.*`, like
+  // every capability, comes from `role_capabilities`, and `suspended` holds
+  // none — without the guard a suspended person would be told "you may not ask
+  // Maintenance" instead of the correct, more actionable `suspended`.
+  //
+  // `!== undefined`, NOT a plain `ctx.reaches_department !== true` —
+  // deliberately, and this is a DIFFERENT hazard from the one
+  // `isMissingFunction` already covers. `reaches_assistant` arrived in 0113
+  // alongside the function's FIRST version, so a database still on the
+  // pre-0113 schema fails the RPC call outright (42883/PGRST202) and the
+  // whole-function-absence fallback in `resolveIdentity` below catches it.
+  // `reaches_department` (0129) is a new KEY on an ALREADY-LIVE function:
+  // during the gap between `supabase db push` and the matching deploy going
+  // live (CLAUDE.md, "the migrate-before-deploy window" — measured at up to
+  // ~90 seconds for a two-row backfill), the OLD function still answers
+  // successfully, just without this field — so `ctx.reaches_department` is
+  // `undefined`, and a plain `!== true` would refuse every question naming an
+  // agent for the whole window: not two mis-stamped log rows this time, but
+  // MIRA answering nobody. Absence of the KEY means "the gate is not deployed
+  // yet", and defers to level 2 exactly as if 16.B.11 did not exist yet,
+  // matching how `isMissingFunction` defers to `resolveIdentityLegacy` for the
+  // same class of gap one layer up.
+  //
+  // `undefined` ONLY, not `typeof x === "boolean"` — a real SQL `null` is a
+  // DIFFERENT signal from an absent key, and by this point in the function
+  // `employee` is already non-null (the `!employee` branch above returned
+  // already), so the `who` CTE matched exactly one row and the function's own
+  // `case` can no longer produce null through the "unknown person" path — the
+  // same "cannot happen" state `reaches_assistant`'s comment already names.
+  // Treating that null as anomalous and refusing, exactly like
+  // `reaches_assistant` does, is correct; folding it into "not deployed yet"
+  // would fail OPEN on a state that should fail closed.
+  const departmentGateLive = ctx.reaches_department !== undefined;
+  if (opts.assistantKey && capabilities.size > 0 && departmentGateLive && ctx.reaches_department !== true) {
+    return {
+      employee,
+      capabilities,
+      isServiceCaller: false,
+      allowed: false,
+      reason: "department_not_permitted",
+      tools,
+    };
+  }
 
   // 15.3.3. Checked AFTER the resolver-error branch in `resolveIdentity` and
   // BEFORE the empty-capabilities branch below, and that ordering is

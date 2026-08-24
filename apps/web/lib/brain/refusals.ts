@@ -63,7 +63,16 @@ export type RefusalReason =
    * other two — the fix is one setting on a role, and neither of the other
    * sentences would send anybody there.
    */
-  | "agent_not_permitted";
+  | "agent_not_permitted"
+  /**
+   * 16.B.11 level 1. They work here, they are not suspended, and their role
+   * may not address this AGENT'S DEPARTMENT at all — a fourth state, one
+   * layer broader than `agent_not_permitted`. Checked first (see
+   * `resolveIdentityFromContext`), so once a second department exists this is
+   * what a Sales role gets for asking a Maintenance agent, rather than the
+   * narrower, wrong-altitude "your role does not reach this one assistant".
+   */
+  | "department_not_permitted";
 
 /** Refusals that are about WHERE, not WHO. Separate because they are. */
 export type PlaceRefusal = "group_not_approved" | "dm_not_allowed";
@@ -100,6 +109,22 @@ export function refusalMessage(
       return (
         `${subject} not on the Verz staff list, so ${agent} can't answer. ` +
         `Ask Rupash to add you — the same list controls ${agent} in Lark, so this is not a separate request.`
+      );
+
+    case "department_not_permitted":
+      // A FOURTH sentence, one altitude above agent_not_permitted rather than
+      // a variant of it. "Your role does not reach this assistant" is the
+      // wrong fix here — the gap is not this one agent's grant, it is the
+      // role's standing to ask the department at all, which is a different
+      // console row (a capability, not an assistant grant).
+      //
+      // Names the agent, not the department: this function only ever receives
+      // `agentName`, and "${agent}'s department" is accurate without a second
+      // parameter threaded through resolve_access_context, BrainIdentity and
+      // every call site for a sentence nobody triggers on real data today.
+      return (
+        `${subject} not set up to ask ${agent}'s department anything at all. Your role does not have that ` +
+        `standing — ask Rupash to grant it, which is one capability on the role.`
       );
 
     case "agent_not_permitted":

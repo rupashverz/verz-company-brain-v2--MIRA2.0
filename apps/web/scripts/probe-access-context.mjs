@@ -487,10 +487,13 @@ const edge = [
     { larkOpenId: someone?.lark_open_id, channelKey: CHANNEL },
   ],
   ["no channel named", { larkOpenId: someone?.lark_open_id, assistantKey: AGENT }],
-  [
-    "an agent no role reaches → agent_not_permitted, not suspended",
-    { larkOpenId: someone?.lark_open_id, channelKey: CHANNEL, assistantKey: "no-such-agent" },
-  ],
+  // "an agent no role reaches" (assistantKey: "no-such-agent") is deliberately
+  // NOT in this table any more — 16.B.11 (migration 0129) added a real,
+  // INTENDED divergence here: department (level 1) is checked before agent
+  // (level 2), so a bogus agent key now fails closed at the department gate
+  // instead of the agent gate. Both sides still refuse; only the labelled
+  // REASON changes, on purpose. A blind equivalence assertion would call that
+  // a regression. See the dedicated check below instead.
   [
     "an email ALIAS resolves the same as the primary",
     { email: null, channelKey: CHANNEL, assistantKey: AGENT }, // filled in below
@@ -528,6 +531,31 @@ for (const accessMode of ["whitelist", "allow_all"]) {
         d.join("; ")
       );
     }
+    // 16.B.11. The case pulled out of the table above: a bogus agent key.
+    // OLD code only ever checked level 2, so it refused with agent_not_permitted
+    // — still correct, and still asserted, so a regression in the LEGACY path
+    // would still be caught. NEW code checks level 1 FIRST (the documented
+    // "① department ② agent" order) and a nonexistent agent has no department
+    // to grant reach to, so it now fails closed one check earlier, with
+    // department_not_permitted. Both must still refuse — that is the invariant
+    // that actually matters — the reason string is allowed, and expected, to
+    // differ.
+    const [oldBogus, newBogus] = await both({
+      larkOpenId: someone?.lark_open_id,
+      channelKey: CHANNEL,
+      assistantKey: "no-such-agent",
+    });
+    check(
+      "an agent no role reaches: OLD path still says agent_not_permitted (level 2 only, unaffected by 0129)",
+      oldBogus.allowed === false && oldBogus.reason === "agent_not_permitted",
+      `allowed=${oldBogus.allowed} reason=${oldBogus.reason ?? "-"}`
+    );
+    check(
+      "an agent no role reaches: NEW path refuses at level 1 instead — department_not_permitted, not a silent allow",
+      newBogus.allowed === false && newBogus.reason === "department_not_permitted",
+      `allowed=${newBogus.allowed} reason=${newBogus.reason ?? "-"}`
+    );
+
     // The scar, asserted rather than merely observed: whatever the whitelist
     // says about that person, a NAMED person must not come back as a service
     // caller. This is the check that would have failed before the fix.
@@ -540,7 +568,11 @@ for (const accessMode of ["whitelist", "allow_all"]) {
     const [, machine] = await both({ ...SERVICE });
     check(
       "…and a machine naming nobody still holds every capability",
-      machine.isServiceCaller === true && machine.allowed && machine.capabilities.size === 7,
+      // 8, not 7: 16.B.11 (migration 0129) added `department.maintenance` to
+      // ALL_CAPABILITIES, so a service caller naming nobody now holds it too —
+      // correctly, since n8n/Dify/the eval suite must not be newly refused by
+      // the department gate any more than by any other capability.
+      machine.isServiceCaller === true && machine.allowed && machine.capabilities.size === 8,
       `${machine.capabilities.size} capabilities`
     );
   });

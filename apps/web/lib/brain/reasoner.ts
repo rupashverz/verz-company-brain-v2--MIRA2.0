@@ -10,6 +10,14 @@ import {
   type ToolTrace,
 } from "@/lib/brain/trace";
 import { ASSISTANT_NAME, ASSISTANT_EXPANSION } from "@/lib/assistant-name";
+// 16.B.19. The surface 16.B.1 named and could not reach — see guard-injection.ts's
+// header. `settingOrEnv` is read here independently rather than threaded through
+// `AnswerQuestionOptions`: route.ts already resolves the same key for
+// guardQuestion/guardAnswer, and widening the options object to carry a third
+// surface's mode across a file boundary buys nothing that re-reading the same
+// 30-second settings cache does not already give for free.
+import { guardMode, guardToolResult, fenceToolResult } from "@/lib/brain/guard-injection";
+import { settingOrEnv } from "@/lib/settings";
 
 /**
  * The direct (non-Dify) reasoner — BRAIN_REASONER=direct in
@@ -284,6 +292,12 @@ export async function answerQuestion(
   // cannot be replayed at all, so sampling per call would produce a table full
   // of fragments that look useful and are not.
   const keepPayloads = opts.conversationId ? keepsPayloads(opts.conversationId) : false;
+  // 16.B.19. Resolved once per question, like the tool array and the tier —
+  // a mode change mid-loop would mean round 1's tool results were fenced and
+  // possibly neutralized under one policy and round 4's under another, and a
+  // conversation built from that is not one decision, it is several pretending
+  // to be one.
+  const toolResultGuardMode = guardMode(settingOrEnv("BRAIN_INJECTION_GUARD"));
   const loopStartedAt = Date.now();
 
   // Wrapped so a failure mid-loop still surrenders the path it had taken.
@@ -380,6 +394,19 @@ export async function answerQuestion(
           }
           const startedAt = Date.now();
           const result = await executeBrainTool(supabase, call.name, call.arguments, capabilities);
+          // 16.B.19. `result` is real retrieved data — a ticket subject, a Lark
+          // renew_note — about to enter the model's context on a role:"tool"
+          // message. guardQuestion saw the QUESTION; guardAnswer will only see
+          // whatever the model goes on to write. Neither can see this. This is
+          // the only point in the whole request where this text exists and
+          // nothing has read it yet.
+          const toolGuard = guardToolResult(call.name, result, toolResultGuardMode);
+          if (toolGuard.hits.length) {
+            console.warn(
+              `[reasoner] injection guard ${toolGuard.verdict} on tool result — ` +
+                `tool=${call.name} round=${round + 1} ${toolGuard.detail}`
+            );
+          }
           const { summary, rows, ok, error } = summariseToolResult(call.name, result);
           trace.push({
             seq: trace.length + 1,
@@ -391,14 +418,23 @@ export async function answerQuestion(
             resultRows: rows,
             error,
             durationMs: Date.now() - startedAt,
-            // 16.A.2. `result` is post-redaction — `executeBrainTool` already
-            // applied the asker's capabilities — so what is kept is exactly what
-            // the model was given, which is both what a replay needs and what
-            // keeps commercial values out of a table that has no redaction of
-            // its own.
-            resultPayload: keepPayloads ? result : undefined,
+            // 16.A.2's own invariant, kept true rather than quietly broken:
+            // "what is kept is exactly what the model was given." Before
+            // 16.B.19 that was `result` itself; now `result` is what
+            // `executeBrainTool` returned and `toolGuard.payload` is what
+            // actually reached the model on an `enforce`-mode neutralization,
+            // so the trace has to follow the guard, not the tool.
+            resultPayload: keepPayloads ? toolGuard.payload : undefined,
           });
-          messages.push({ role: "tool", content: JSON.stringify(result), toolCallId: call.id });
+          const payloadJson = JSON.stringify(toolGuard.payload);
+          messages.push({
+            role: "tool",
+            // off reproduces today's exact wire format — see fenceToolResult's
+            // own "GATED ON MODE BY THE CALLER" note for why that gate lives
+            // here and not inside the function.
+            content: toolResultGuardMode === "off" ? payloadJson : fenceToolResult(call.name, payloadJson),
+            toolCallId: call.id,
+          });
         }
         continue;
       }
