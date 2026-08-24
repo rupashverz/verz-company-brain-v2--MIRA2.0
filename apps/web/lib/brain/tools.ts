@@ -17,6 +17,28 @@ import { isVerzOwnDomain } from "@/lib/verz-domains";
  *
  * JSON Schema is hand-written rather than derived from Zod: only three
  * tools, each with 1-2 string params, doesn't earn a codegen dependency.
+ *
+ * ── IF YOU ADD A TOOL, GIVE IT A `tool_sources` ROW (16.B.12, 0117) ─────────
+ *
+ * A tool is offered only when every connection its result can contain is one
+ * the agent draws on — `assistant_sources` bounds the agent, `tool_sources`
+ * says what each tool reaches, and `assistant_permitted_tools()` intersects
+ * them. **A tool with no `tool_sources` row is REFUSED**, deliberately: the
+ * empty set is a subset of everything, so an undeclared tool would otherwise
+ * ship unbounded, which is the defect that item exists to close.
+ *
+ * Declared in the migration and not here because `assistant_tools` already
+ * keeps a tool's `permission_key` as data, and because the rule has to be
+ * readable from SQL. `npm run eval:sources` compares the two lists in both
+ * directions — a tool with no row is unreachable, a row with no tool is a
+ * bound over something that does not exist — the same assertion
+ * `check-tool-reachability.mjs` makes about `assistant_tools`, which exists
+ * because `website_360` was built, dispatched, documented and unreachable.
+ *
+ * Declare what the IMPLEMENTATION touches, not what the description says: the
+ * `live_checks` rows on `client_360` and `website_360` are there because
+ * `client360.ts` reads `site_checks`, which no reader of the tool description
+ * would guess.
  */
 export const brainTools: LlmToolDef[] = [
   {

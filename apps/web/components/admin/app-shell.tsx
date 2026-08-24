@@ -4,6 +4,7 @@ import * as React from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
+  Activity,
   CalendarClock,
   LayoutDashboard,
   Building2,
@@ -120,6 +121,10 @@ const GROUPS: { heading: string; items: NavItem[] }[] = [
     heading: "Activity",
     items: [
       { href: "/admin/activity/questions", label: "Questions", icon: MessagesSquare },
+      // 16.E.1. Beside Quality, because they answer the same question from two
+      // directions: Quality lists dead-end searches, this lists every signal
+      // that needed nobody to press anything.
+      { href: "/admin/signals", label: "Signals", icon: Activity },
       { href: "/admin/platform/quality", label: "Answer quality", icon: Gauge },
       { href: "/admin/activity/refusals", label: "Refusals", icon: ShieldX },
       { href: "/admin/platform/audit", label: "Audit log", icon: ClipboardList },

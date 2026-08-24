@@ -34,7 +34,7 @@
     "assistant:rename": "node scripts/set-assistant-name.mjs",
     "architecture:check": "node scripts/check-architecture-page.mjs",
     "architecture:claims": "node scripts/check-architecture-page.mjs --claims-only",
-    "gate": "npm run roadmap:check && npm run roadmap:consistent && npm run architecture:claims && npm run review:ledger && npm run check:eval-imports && npm run check:reasoners && npm run check:anon-execute && npm run eval:floor && npm run eval:deadline && npm run eval:renewals && npm run eval:markdown",
+    "gate": "npm run roadmap:check && npm run roadmap:consistent && npm run architecture:claims && npm run review:ledger && npm run check:eval-imports && npm run check:reasoners && npm run check:anon-execute && npm run eval:floor && npm run eval:deadline && npm run eval:renewals && npm run eval:guard && npm run eval:signals && npm run eval:sources && npm run eval:markdown",
     "eval:providers": "node evals/provider-routing.mjs",
     "eval:coverage": "node evals/coverage-denominators.mjs",
     "eval:hours": "node evals/hours-caveats.mjs",

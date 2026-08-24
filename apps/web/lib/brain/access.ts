@@ -65,7 +65,8 @@ export interface BrainIdentity {
   /** May this caller use the Brain at all? */
   allowed: boolean;
   /**
-   * Which of the named agent's tools this person may be offered — 16.B.16.4.
+   * Which of the named agent's tools this person may be offered — 16.B.16.4,
+   * bounded by the agent's data sources since 16.B.12 (migration 0117).
    *
    * Resolved in the SAME trip that resolved the person, so `allowedToolNames`
    * costs nothing when the identity already carries the answer for the agent
@@ -529,6 +530,32 @@ export function can(identity: BrainIdentity, capability: Capability): boolean {
  * trip that resolved the person — it costs nothing. The signature is unchanged
  * so no caller has to know that, and a caller that resolved identity without
  * naming an agent still gets the query it always got.
+ *
+ * ── 16.B.12: A THIRD TERM, NOT A SECOND GATE (migration 0117) ───────────────
+ *
+ * `assistant_sources` held three rows and was read in exactly one place: the
+ * admin page that RENDERS it as "What MIRA reads". Worse than unread — the
+ * console stated an agent's reach as though it bounded the agent, while every
+ * tool reached every connection.
+ *
+ * The item names the pattern to use and it is the one this function already
+ * is. The intersection simply gains a term:
+ *
+ *     offered = assistant_tools(agent)
+ *             ∩ {t : sources(t) ⊆ assistant_sources(agent)}
+ *             ∩ {t : capability(t) ∈ capabilities(person)}
+ *
+ * The first two are per-AGENT and are computed by `assistant_permitted_tools()`
+ * — one definition of the source rule, called BOTH by `resolve_access_context`
+ * (so the precomputed set is already bounded, at no extra trip) and by the
+ * fallback below (one trip for the one it replaces). Writing the rule into the
+ * composite alone would leave this fallback unbounded; writing it into both
+ * would be two implementations of one permission rule, which is the
+ * `readFixtureDates()` failure pointed at the worst possible subject.
+ *
+ * The third term stays HERE, because the database function does not know who
+ * is asking and 0113's split — the function reports, this file decides — is
+ * what keeps the refusal order in one place.
  */
 export async function allowedToolNames(
   supabase: SupabaseClient,
@@ -543,6 +570,53 @@ export async function allowedToolNames(
     return new Set(identity.tools.names);
   }
 
+  const { data, error } = await supabase.rpc("assistant_permitted_tools", {
+    p_assistant_key: assistantKey,
+  });
+
+  if (error) {
+    if (isMissingFunction(error)) {
+      // The migrate-before-deploy window, and nothing else — the same one
+      // `resolveIdentity` handles, for the same reason. Pointed this way the
+      // cost of failing closed is not a refusal anybody would notice as a
+      // permission problem: MIRA would be offered no tools at all and would
+      // answer every question by saying she cannot look anything up.
+      console.error(
+        "[access] assistant_permitted_tools is absent — falling back to the pre-0117 " +
+          "unbounded tool query. Apply supabase/migrations/0117_agent_sources.sql.",
+        error
+      );
+      return allowedToolNamesLegacy(supabase, assistantKey, identity);
+    }
+    console.error("[access] could not read assistant_permitted_tools", error);
+    return new Set();
+  }
+
+  const names = new Set<string>();
+  for (const row of (data ?? []) as Array<{ tool_name: string; capability_key: Capability }>) {
+    if (identity.capabilities.has(row.capability_key)) names.add(row.tool_name);
+  }
+  return names;
+}
+
+/**
+ * The pre-0117 tool query, kept verbatim. ONE reader, and it is temporary.
+ *
+ * Reached only when `assistant_permitted_tools` is not in the database, which
+ * is the deploy-before-migrate window. It applies the capability intersection
+ * and NOT the source bound, which is exactly what ran yesterday.
+ *
+ * **Delete it, and the branch above, once 0117 has been live for a release** —
+ * the same standing instruction as `resolveIdentityLegacy`, and for the same
+ * reason: a compatibility shim with no expiry becomes a second implementation
+ * nobody remembers is there. This one is worse than most, because the thing it
+ * quietly does differently is enforce less.
+ */
+export async function allowedToolNamesLegacy(
+  supabase: SupabaseClient,
+  assistantKey: string,
+  identity: BrainIdentity
+): Promise<Set<string>> {
   const { data, error } = await supabase
     .from("assistant_tools")
     .select("tool_name, enabled, permissions(capability_key)")
