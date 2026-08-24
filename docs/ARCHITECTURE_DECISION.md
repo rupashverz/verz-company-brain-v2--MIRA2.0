@@ -439,8 +439,8 @@ anybody said so.
 |---|---|---|
 | **1. Being told** — reads the SOP | `knowledge_documents` | built, 16 docs |
 | **2. Watching** — shadows a colleague | replaying past episodes | partial — 16.A.2 |
-| **3. Doing** — handles a real case | an **episode**: the work, its steps, its outcome | **missing — 16.E.13** |
-| **4. Being corrected** — "not like that" | teaching interface + a **mistake register** | **missing — 16.E.9, 16.E.14** |
+| **3. Doing** — handles a real case | an **episode**: the work, its steps, its outcome | **done — 16.E.13 (0140), 921 backfilled** |
+| **4. Being corrected** — "not like that" | teaching interface + a **mistake register** | **done — 16.E.9 (0141), 16.E.14 (0145, a view over 0140+0141, no new table)** |
 | **5. Teaching** — writes it down for the next person | a repeated method **promoted to a named procedure** | **missing — 16.E.15, 16.E.16** |
 
 **`tool_calls` records steps. Nothing records an episode.** A step is "searched

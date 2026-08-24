@@ -33,6 +33,17 @@
  * a fourth copy of `writeAuditLog` specifically would not be safe to avoid —
  * it is the one CLAUDE.md names by name as belonging on every AI-initiated
  * write.
+ *
+ * ── ADDENDUM, 16.E.14, migration 0145 ────────────────────────────────────────
+ *
+ * `captureCorrection()` now also calls `./mistakes.ts`'s
+ * `linkCorrectionToEpisode()` after the destination write, closing a gap
+ * 16.E.14's own investigation found live: `episodes`' correction socket
+ * (0140) was built for "whichever mechanism ships first," this file shipped
+ * the very next migration, and nothing here ever wrote to it — grepped
+ * before being fixed, zero references outside episodes.ts itself. See
+ * migration 0145's header for the full investigation and why the fix is a
+ * view plus this one call, not a third table.
  */
 
 /* eslint-disable-next-line */
@@ -41,6 +52,7 @@ type Env = Record<string, string | undefined>;
 
 import { redactForWrite, MoneySurvivedError, type MoneyHit } from "./synthesis-redact.ts";
 import { scanDocument, assertNoSecrets, piiMode, SecretSurvivedError, type PiiHit, type PiiMode } from "./pii-scan.ts";
+import { linkCorrectionToEpisode } from "./mistakes.ts";
 
 export const DESTINATIONS = ["memory", "department_knowledge", "company_policy", "new_skill", "test_case"] as const;
 export type Destination = (typeof DESTINATIONS)[number];
@@ -540,6 +552,24 @@ export async function captureCorrection(sb: Db, env: Env, input: CorrectionInput
     .select("*")
     .single();
   if (updateErr) throw new Error(`update teaching_corrections ${inserted.id}: ${updateErr.message}`);
+
+  // ROADMAP 16.E.14. Close the loop 0140 built and left open: `episodes`'
+  // correction socket exists for "whichever mechanism ships first", and this
+  // IS that mechanism, but nothing wrote to it until now (confirmed live by
+  // grep before this line was added — zero references to correction_source
+  // outside episodes.ts/episodes-report.mjs/evals/episodes.mjs). Wired HERE,
+  // inside captureCorrection() itself, rather than in its one caller today
+  // (`app/api/admin/teaching/route.ts`) so every future caller of the
+  // correction channel gets it automatically. Best-effort: a failure to link
+  // must never fail the correction capture that already succeeded above.
+  if (updated.conversation_id) {
+    const link = await linkCorrectionToEpisode(sb, {
+      conversationId: updated.conversation_id,
+      correctionId: updated.id,
+      correctedAt: updated.corrected_at,
+    });
+    if (!link.linked) console.log(`[teaching] episode link not made for correction ${updated.id}: ${link.reason}`);
+  }
 
   return { correction: updated, destinationResult: result };
 }

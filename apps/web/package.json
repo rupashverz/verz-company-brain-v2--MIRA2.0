@@ -34,7 +34,7 @@
     "assistant:rename": "node scripts/set-assistant-name.mjs",
     "architecture:check": "node scripts/check-architecture-page.mjs",
     "architecture:claims": "node scripts/check-architecture-page.mjs --claims-only",
-    "gate": "npm run roadmap:check && npm run roadmap:consistent && npm run architecture:claims && npm run review:ledger && npm run check:eval-imports && npm run check:reasoners && npm run check:anon-execute && npm run check:sources-drift && npm run eval:floor && npm run eval:deadline && npm run eval:renewals && npm run eval:guard && npm run eval:signals && npm run eval:sources && npm run eval:markdown && npm run eval:department-gate && npm run eval:agent-links && npm run eval:pm-row-scope && npm run eval:permission-order && npm run eval:policy && npm run eval:agent-capability-requests && npm run eval:action-risk-tiers && npm run eval:cross-source && npm run eval:provenance && npm run eval:channel-identity && npm run eval:synthesis-write && npm run eval:episodes && npm run eval:outcomes && npm run eval:teaching",
+    "gate": "npm run roadmap:check && npm run roadmap:consistent && npm run architecture:claims && npm run review:ledger && npm run check:eval-imports && npm run check:reasoners && npm run check:anon-execute && npm run check:sources-drift && npm run eval:floor && npm run eval:deadline && npm run eval:renewals && npm run eval:guard && npm run eval:signals && npm run eval:sources && npm run eval:markdown && npm run eval:department-gate && npm run eval:agent-links && npm run eval:pm-row-scope && npm run eval:permission-order && npm run eval:policy && npm run eval:agent-capability-requests && npm run eval:action-risk-tiers && npm run eval:cross-source && npm run eval:provenance && npm run eval:channel-identity && npm run eval:synthesis-write && npm run eval:episodes && npm run eval:outcomes && npm run eval:teaching && npm run eval:model-policy && npm run eval:mistakes && npm run eval:source-registry",
     "eval:providers": "node evals/provider-routing.mjs",
     "eval:coverage": "node evals/coverage-denominators.mjs",
     "eval:hours": "node evals/hours-caveats.mjs",
@@ -56,6 +56,11 @@
     "episodes:prove": "node evals/episodes.mjs --seed-failure",
     "eval:outcomes": "node evals/outcome-learning.mjs",
     "eval:teaching": "node evals/teaching.mjs",
+    "eval:mistakes": "node evals/mistakes.mjs",
+    "mistakes:prove": "node evals/mistakes.mjs --seed-failure",
+    "mistakes:measure": "node scripts/mistakes-measure.mjs",
+    "mistakes:lookup": "node scripts/mistakes-lookup.mjs",
+    "mistakes:probe": "node scripts/mistakes-probe.mjs",
     "eval:deadline": "node evals/provider-deadline.mjs",
     "eval:floor": "node evals/assistant-floor.mjs",
     "eval:markdown": "node evals/markdown-blocks.mjs",
@@ -133,7 +138,9 @@
     "synthesis:seed": "node scripts/synthesis-seed.mjs",
     "synthesis:decide": "node scripts/synthesis-decide.mjs",
     "synthesis:fetch": "node scripts/synthesis-fetch.mjs",
-    "eval:synthesis-redaction": "node evals/synthesis-redaction.mjs"
+    "eval:synthesis-redaction": "node evals/synthesis-redaction.mjs",
+    "eval:model-policy": "node evals/model-policy.mjs",
+    "eval:source-registry": "node evals/source-registry.mjs"
   },
   "dependencies": {
     "@radix-ui/react-dialog": "^1.1.23",

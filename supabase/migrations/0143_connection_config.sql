@@ -1,0 +1,182 @@
+-- 0143 — §16.F.6, narrowly. Retire the hardcoded BASE_TOKEN — the parameters
+-- half only, not the full source registry.
+--
+-- ── WHAT 16.F.6 ACTUALLY ASKS FOR, AND WHAT THIS MIGRATION IS ────────────────
+--
+-- The item's own text: "sync-lark.mjs holds BASE_TOKEN and TABLE_ID as string
+-- constants, so a second department's Lark base means a second hardcoded
+-- script... A table instead: which base or wiki space, which table, which
+-- department owns it, which sync reads it, when it last ran."
+--
+-- Four of those five are already answered by the `connections` row that
+-- 0029 created and 0123 extended: `key` says which sync reads it (by
+-- convention — sync-lark.mjs hardcodes CONNECTION_KEY = "lark"),
+-- `department_key` says who owns it (0123, 16.B.9), `last_run_at` says when
+-- it last ran (0065 — verified LIVE below, not dead). What is missing, and
+-- all that is missing, is "which base or wiki space, which table" — the
+-- connection's own reach-it parameters. That is what this migration adds.
+--
+-- 16.F.6.1's fuller ask — classification, sensitivity, allowed agents and
+-- roles — is NOT this migration. That scope is untouched and stays open.
+--
+-- ── MEASURED FIRST, LIVE, ON v2, 2026-08-25 ──────────────────────────────────
+--
+-- `select * from connections order by key` against the live database returns
+-- SEVEN rows, not five and not six — both figures already on record elsewhere
+-- (0123's own header says "6 rows"; docs/ROADMAP.md item 18 and
+-- content/architecture.html both say "5 rows") were accurate on the day they
+-- were written and are stale now. Traced, not guessed: 0029 seeded 3
+-- (laravel, lark, freshdesk), 0035 added lark_directory (4), 0041 added
+-- live_checks (5 — the count still on record in ROADMAP.md item 18 and the
+-- blueprint), 0117 added lark_wiki (6 — 0123's own count, measured the day
+-- after 0117 landed), 0139 added ticket_synthesis (7 — today's true count).
+-- Left uncorrected in content/architecture.html by this migration — a
+-- source-parameter migration is not the place to chase a count that drifts
+-- every time any lane adds a connection, and that page is outside this lane's
+-- named scope. ROADMAP.md's own 16.F.6 entry is corrected as part of this
+-- wave because this migration is what makes that entry's status claim stale.
+--
+--   freshdesk        last_run_at 2026-08-23T19:18:01Z   status ok
+--   laravel           last_run_at 2026-08-20T03:47:55Z   status ok
+--   lark              last_run_at 2026-08-23T19:19:13Z   status ok
+--   lark_directory    last_run_at 2026-08-24T14:10:09Z   status ok
+--   lark_wiki         last_run_at null                    status null   (no sync has run since 0117 registered it)
+--   live_checks       last_run_at 2026-08-23T21:44:53Z   status ok
+--   ticket_synthesis  last_run_at null                    status null   (human-gated, never auto-run — by design, 0139)
+--
+-- ── last_run_at / last_run_status ARE LIVE, NOT A SECOND DEAD COLUMN ─────────
+--
+-- The obvious risk in a change like this is finding another `client.money`:
+-- a column that renders on /admin/platform and the per-connection detail page
+-- as though it is tracked, and is not. Checked rather than assumed, because
+-- that is exactly the shape 16.B.9's own header warns about ("un-scoped means
+-- private... the failure that matters is a leak" is one direction of it;
+-- a column nobody writes is the other).
+--
+-- `record-run.mjs` (0065, 2026-08-18) already writes `last_run_at`,
+-- `last_run_status` and `last_run_summary` on `connections`, and
+-- `sync-lark.mjs` already calls it — `await recordRun("lark", {...})` on both
+-- the success path (end of main()) and the failure path (main().catch()).
+-- Same for sync-laravel.mjs and sync-freshdesk.mjs. The live row above for
+-- `lark` (last_run_at 2026-08-23T19:19:13Z, status ok, a real summary
+-- string: "4635 service lines upserted, 0 marked deleted at source, 0
+-- revived, 1 new clients, 1 new websites, 7 flagged for review") is direct
+-- evidence the write path is real, current — two days old against a 2026-08-25
+-- measurement — and already rendered on both admin pages that read it. Nothing
+-- in this migration touches those columns; they needed no repair.
+--
+-- ── THE GAP: THE ONE THING `connections` CANNOT SAY ──────────────────────────
+--
+-- Confirmed live in apps/web/scripts/sync-lark.mjs, lines 109-110:
+--
+--   const BASE_TOKEN = "ONS5b3T0RaFxcjsdq5buaQP1smd";
+--   const TABLE_ID = "tblXOwOgQnqtrMxs";
+--
+-- consumed at two call sites further down (fetchAllLarkRecords,
+-- confirmAbsentAtSource) — both shell out to `lark-cli base +record-list` /
+-- `+record-get` with these as `--base-token`/`--table-id`. `connections` has
+-- no column that could hold them. 0123 already named this precisely and
+-- deliberately deferred it: "It CANNOT express WHICH BASE... The identity of
+-- the thing being read is in the SCRIPT, not in the row... 16.F.6 moves the
+-- token next to the declaration later."
+--
+-- ── DESIGN: `config jsonb`, not `base_token text` + `table_id text` ──────────
+--
+-- The task naming this item gave both options and asked for a justified
+-- choice. jsonb wins on the same argument `channels.config` (0029) already
+-- made for exactly this shape of problem: "Channel-specific policy... kept as
+-- jsonb because what a channel needs differs by kind, and a column per Lark
+-- setting would be dead weight on every web channel." Substitute "connection"
+-- for "channel" and the argument is unchanged. `lark` needs exactly two named
+-- parameters today; `freshdesk` and `laravel` need none here (see below);
+-- `lark_wiki`'s equivalent gap is a `ROOTS` array of wiki node urls in
+-- sync-lark-wiki.mjs, not a base/table pair — a different shape a `jsonb`
+-- column absorbs for free and two named text columns could not. A future
+-- REST connection's parameters (base URL, an api key reference) are a third
+-- shape again. One column, shape decided per row, exactly `last_run_summary`
+-- and `channels.config` already do.
+--
+-- ── laravel AND freshdesk ARE OUT OF SCOPE, CHECKED NOT ASSUMED ──────────────
+--
+-- sync-laravel.mjs reads env.LARAVEL_DB_HOST / _PORT / _USER / _PASSWORD /
+-- _NAME. sync-freshdesk.mjs reads env.FRESHDESK_API_KEY / env.FRESHDESK_DOMAIN.
+-- Neither is a hardcoded string constant in the script the way BASE_TOKEN and
+-- TABLE_ID are — both already come from `.env.local` / the deploy
+-- environment, which is the credential-shaped case (a password, an API key)
+-- that `config` deliberately does NOT take over: env vars are already outside
+-- git history and already rotate without a migration, which a jsonb column
+-- readable by every authenticated staff member would make strictly worse for
+-- a genuine secret. BASE_TOKEN/TABLE_ID are not that: see below.
+--
+-- ── WHY THIS IS NOT A NEW EXPOSURE THROUGH connections' RLS ──────────────────
+--
+-- `connections` SELECT is granted to `authenticated` only (0029's per-table
+-- loop: `create policy "connections readable by authenticated" on connections
+-- for select to authenticated using (true);`) — no policy names `anon`, and
+-- Postgres RLS default-denies a role with no matching policy, so the anon key
+-- published in the browser bundle reads zero rows here today and will read
+-- zero rows including `config` after this migration. `authenticated` means a
+-- signed-in @verzdesign.com/@verzconsulting.com staff session (BRAIN_ACCESS_
+-- MODE=whitelist), not the public.
+--
+-- And even against that narrower audience: a Lark Base token identifies WHICH
+-- multidimensional Base to read, it is not a bearer credential — reading it
+-- via `lark-cli base +record-list --base-token <token>` still requires the
+-- caller's own Lark OAuth session (Rupash's, kept in the OS keychain, present
+-- on no server this database is reachable from). The header comment above
+-- BASE_TOKEN in sync-lark.mjs already treats it as a semi-public identifier,
+-- hardcoded directly in a script committed to git — readable by anyone with
+-- repository access, a strictly BROADER audience than the 126 people
+-- `authenticated` scopes to. Moving it into `connections.config` narrows who
+-- can read it; it does not widen it. No RLS policy change is needed or made.
+--
+-- Every admin-console reader of `connections` (app/admin/page.tsx,
+-- app/admin/platform/page.tsx, app/admin/platform/connections/[key]/page.tsx)
+-- names its columns explicitly rather than `select("*")`, so `config` will
+-- not appear on any of those pages unless a future change asks for it by
+-- name — checked live in the current tree, not assumed.
+--
+-- ── WHAT THIS DELIBERATELY DOES NOT DO, SAID PLAINLY (the 0123 pattern) ──────
+--
+-- `sync-lark.mjs`'s CONNECTION_KEY stays a hardcoded module constant
+-- ("lark"). This migration and its matching code change let that ONE
+-- connection's parameters move out of the script; they do not let a SECOND
+-- connection be synced by this script without also parameterising which key
+-- it reads — that is a further, separable change (an optional `--connection=`
+-- flag) this migration does not make, so 16.F.6's own closing claim — "the
+-- difference between a department being configuration and being a project" —
+-- is not yet fully true: today it is "the difference between a department's
+-- PARAMETERS being configuration and being a project." Naming this honestly
+-- here rather than overclaiming it, per S5 and the CP8 pattern: a partial fix
+-- that reads as complete is worse than one that says what it left undone.
+--
+-- `lark_wiki`'s own same-shaped gap (the `ROOTS` array in
+-- sync-lark-wiki.mjs) is NOT backfilled into `config` here. A `config` value
+-- nothing reads is exactly the defect this whole migration exists to avoid
+-- creating in a new place — "ships with its reader" (§13, and 16.F.6.3 names
+-- this exact risk for the classification column). `lark_wiki.config` is left
+-- at the column default until a change also updates sync-lark-wiki.mjs to
+-- read it.
+--
+-- 16.F.6.1-3 (classification, sensitivity, allowed agents and roles) are
+-- untouched by this migration and remain open on the roadmap.
+
+alter table connections
+  add column if not exists config jsonb not null default '{}'::jsonb;
+
+comment on column connections.config is
+  '16.F.6 (narrow scope — parameters only, not 16.F.6.1''s classification/sensitivity/allowed-agents ask). The connection''s own reach-it parameters: for `lark`, {base_token, table_id}. Shape varies per connection kind, the same reason channels.config (0029) is jsonb rather than a column per setting. Read by sync-lark.mjs at startup for the `lark` row ONLY (CONNECTION_KEY is still a hardcoded module constant there — a second connection needs that parameterised too, which this migration does not do), falling back to the historical hardcoded BASE_TOKEN/TABLE_ID with a named console warning if the row, the column, or the database itself is unavailable. Default {} for every other connection: nothing else has a caller that reads this column yet, and a value nothing reads is the defect this column exists to retire, not reintroduce.';
+
+-- Backfill the one row this migration's matching code change actually reads.
+-- Values verified 2026-08-15 in sync-lark.mjs's own header comment (the
+-- production-base note above BASE_TOKEN) and unchanged since — this UPDATE
+-- moves them, it does not change them, so the sync's behaviour on day one is
+-- identical to yesterday's, the same "additive, then verify no behaviour
+-- changed" discipline 0123's own scope/department_key backfill used.
+update connections
+   set config = jsonb_build_object(
+         'base_token', 'ONS5b3T0RaFxcjsdq5buaQP1smd',
+         'table_id',   'tblXOwOgQnqtrMxs'
+       ),
+       updated_at = now()
+ where key = 'lark';

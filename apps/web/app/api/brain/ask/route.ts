@@ -14,6 +14,8 @@ import { getEscalationRoutes, escalationPromptBlock } from "@/lib/brain/escalati
 import { computeCost } from "@/lib/brain/cost";
 import { checkLimits } from "@/lib/brain/limits";
 import { routeQuestion } from "@/lib/brain/router";
+import { tierChains, type Tier } from "@/lib/brain/llm/registry";
+import { readModelPolicy, applyModelPolicy, type ChainEntry } from "@/lib/brain/model-policy";
 import { ReasonerError, writeTrace, type ToolTrace } from "@/lib/brain/trace";
 import { direct } from "@/lib/brain/reasoners";
 import type { LlmUsage } from "@/lib/brain/llm/types";
@@ -658,15 +660,46 @@ export async function POST(req: NextRequest) {
         // usage, tierUsed, providerKey and trace stay at their declared values.
         // Zero would claim a call that consumed nothing; there was no call.
       } else {
-        const { data: routingCfg } = await supabase
-          .from("assistants")
-          .select("model_routing")
-          .eq("key", assistantKey)
-          .maybeSingle();
+        // 16.F.12 — TWO SEPARATE QUERIES, deliberately, not one .select() list
+        // naming all four columns together. PostgREST errors — and returns
+        // null `data`, not a partial result — for a select naming a column
+        // that does not exist (CLAUDE.md: "POSTGREST FAILS SILENTLY ON A BAD
+        // COLUMN NAME").
+        // During the window between this code deploying and migration 0144
+        // landing (CLAUDE.md's "MIGRATE-BEFORE-DEPLOY WINDOW"), a merged query
+        // would have failed AS A WHOLE and silently read `model_routing` as
+        // undefined too — switching routing off for every assistant, which is
+        // the exact regression this item was built not to cause. Run
+        // concurrently so the split costs no latency.
+        const [{ data: routingCfg }, policyRow] = await Promise.all([
+          supabase.from("assistants").select("model_routing").eq("key", assistantKey).maybeSingle(),
+          supabase
+            .from("assistants")
+            .select("preferred_tier, fallback_tier, task_ceiling_tier")
+            .eq("key", assistantKey)
+            .maybeSingle()
+            .then(({ data, error }) => {
+              if (error) {
+                console.warn(`[brain/ask] could not read model policy for "${assistantKey}" — ${error.message}`);
+                return null;
+              }
+              return data;
+            }),
+        ]);
         const routed = await routeQuestion(body.question, Boolean(routingCfg?.model_routing));
         if (routed.fallbackReason) {
           console.warn(`[brain/ask] routing fell back to medium — ${routed.fallbackReason}`);
         }
+
+        // The agent's own bias on top of the classifier's verdict (16.F.12) —
+        // composes with routeQuestion/pickModel, does not replace either. See
+        // lib/brain/model-policy.ts for the three-field precedence.
+        const policy = readModelPolicy(policyRow);
+        let chains: Partial<Record<Tier, ChainEntry[]>> = {};
+        // Only read the registry snapshot when a fallback_tier could actually
+        // use it — every assistant today has none set, so this is a no-op.
+        if (policy?.fallbackTier) chains = await tierChains();
+        const adjusted = applyModelPolicy(routed, policy, chains);
 
         // A caller may FORCE a tier, and only a machine caller may do it.
         //
@@ -676,10 +709,16 @@ export async function POST(req: NextRequest) {
         // suite on it, and there was no way to ask for that.
         //
         // Service-caller only, because letting anyone pick their own model turns
-        // a cost control into a suggestion.
+        // a cost control into a suggestion. Applied AFTER the agent's own policy,
+        // and the policy is never consulted here — a forced tier is a deliberate
+        // human override for a benchmark and must still win outright.
         const forced = identity.isServiceCaller ? body.tier : undefined;
-        const tier = forced && ["cheap", "medium", "strong"].includes(forced) ? forced : routed.tier;
-        routingLabel = forced ? `forced:${forced}` : routed.label;
+        const tier = forced && ["cheap", "medium", "strong"].includes(forced) ? forced : adjusted.tier;
+        routingLabel = forced
+          ? `forced:${forced}`
+          : adjusted.policyApplied
+            ? `${routed.label}+${adjusted.policyApplied}`
+            : routed.label;
         tierUsed = tier;
         console.log(`[brain/ask] tier=${tier} (${routingLabel})`);
 

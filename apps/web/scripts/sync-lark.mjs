@@ -57,6 +57,7 @@ import { canonicalDomain, hasKnownSuffix } from "./canonical-domain.mjs";
 import { isVerzOwnDomain } from "./verz-domains.mjs";
 import { fetchAllOrdered } from "./paginate.mjs";
 import { connectionScope, assertCompanyScope } from "./dept-ownership.mjs";
+import { resolveLarkSourceConfig } from "./lark-source-config.mjs";
 
 /** The `connections` row this sync ingests through, and the tables it writes. */
 const CONNECTION_KEY = "lark";
@@ -106,8 +107,14 @@ const REVIEW_FILE = new URL("../sync-lark-review.json", import.meta.url);
 //   Yrs Purchased: whole years between Start Date and Date of Expiry.
 //                  Confirmed — the mean gap per bucket is 1.06, 2.03, 3.05,
 //                  4.03, 5.06 … years for values 1, 2, 3, 4, 5.
-const BASE_TOKEN = "ONS5b3T0RaFxcjsdq5buaQP1smd";
-const TABLE_ID = "tblXOwOgQnqtrMxs";
+//
+// 16.F.6 (0143, 2026-08-25): these two constants are now the FALLBACK, not
+// the primary source. `resolveLarkSourceConfig()` (imported below, from its
+// own file — see that file's header for why it is not inline here) reads
+// `connections.config` for the "lark" row first and only falls back to the
+// values re-declared there — with a named console warning — if migration
+// 0143 has not been applied yet, the row or its config is empty, or the
+// database cannot be reached at all.
 
 /**
  * Lark fields that already have a dedicated column on service_lines.
@@ -355,7 +362,7 @@ function runLarkNdjson(args, tmpFile) {
  * does make "absent from the fetch" unreliable, which the tombstone pass
  * accounts for.
  */
-async function fetchAllLarkRecords(env, limit) {
+async function fetchAllLarkRecords(env, limit, baseToken, tableId) {
   const records = [];
   const revs = [];
   let offset = 0;
@@ -372,9 +379,9 @@ async function fetchAllLarkRecords(env, limit) {
       "base",
       "+record-list",
       "--base-token",
-      BASE_TOKEN,
+      baseToken,
       "--table-id",
-      TABLE_ID,
+      tableId,
       "--output",
       tmpFile,
       "--limit",
@@ -420,7 +427,7 @@ async function fetchAllLarkRecords(env, limit) {
  */
 const CONFIRM_BATCH = 100;
 
-function confirmAbsentAtSource(env, recordIds) {
+function confirmAbsentAtSource(env, recordIds, baseToken, tableId) {
   const absent = [];
   const stillPresent = [];
   for (let i = 0; i < recordIds.length; i += CONFIRM_BATCH) {
@@ -431,9 +438,9 @@ function confirmAbsentAtSource(env, recordIds) {
       "base",
       "+record-get",
       "--base-token",
-      BASE_TOKEN,
+      baseToken,
       "--table-id",
-      TABLE_ID,
+      tableId,
       ...batch.flatMap((id) => ["--record-id", id]),
       "--output",
       tmpFile,
@@ -471,6 +478,13 @@ async function main() {
     global: { fetch: (url, init) => fetch(url, { ...init, cache: "no-store" }) },
   });
 
+  // 16.F.6 (0143). Resolved before anything else needs it — both the fetch
+  // below and the confirm-absent pass further down read the same base/table,
+  // and threading one resolved value is how they are kept from disagreeing
+  // rather than each re-deriving it. Never throws; see the function.
+  const { baseToken, tableId, source: larkSourceOf } = await resolveLarkSourceConfig(supabase, CONNECTION_KEY);
+  console.log(`Lark source parameters: ${larkSourceOf}`);
+
   // ONE timestamp for the whole run, stamped on every row it writes.
   //
   // This used to be `new Date()` evaluated per row, which spread a single
@@ -492,7 +506,7 @@ async function main() {
   }
 
   console.log("Fetching Lark records (paginated)...");
-  const { records, exhausted, revs } = await fetchAllLarkRecords(env, limit);
+  const { records, exhausted, revs } = await fetchAllLarkRecords(env, limit, baseToken, tableId);
   console.log(`  ${records.length} records`);
 
   const recordById = new Map(records.map((r) => [r.record_id, r]));
@@ -1076,7 +1090,7 @@ async function main() {
       console.log(`  note: Base revision changed mid-fetch (${[...new Set(revs)].join(" -> ")}) — not a consistent snapshot`);
     }
     console.log(`\nConfirming ${candidates.length} record(s) absent at source before marking anything...`);
-    const { absent, stillPresent } = confirmAbsentAtSource(env, candidates);
+    const { absent, stillPresent } = confirmAbsentAtSource(env, candidates, baseToken, tableId);
     toTombstone = absent;
     if (stillPresent.length) {
       // This is the good outcome of the confirmation step doing its job: the
