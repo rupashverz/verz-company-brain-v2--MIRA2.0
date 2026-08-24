@@ -87,15 +87,25 @@ refactor removes.
 
 | Lane | Share | What it is | Budget |
 |---|---|---|---|
-| **Fast** | not yet measured | cache hit, or a question shape a rule answers. No model. | < 1.5s |
+| **Fast** | 14.1% of human traffic | cache hit, or a question shape a rule answers. No model. | < 1.5s |
 | **Answer** | ~95% today | the reasoner loop over tools | first token 2–3s |
 | **Task** | ~5% | queued work, async, completion ping | minutes are fine |
 
-**The share column is deliberately empty for the fast lane.** Nothing records
-which lane a request took, so the honest answer is that we do not know — and
-`16.A.11.2` makes the lane a logged field for exactly that reason. What IS
-measured: **605 questions, 149 distinct, a 4.06x repeat factor**. Four in five
-questions have been asked before.
+**The share column is no longer empty — `16.A.11` (migration 0148) made the
+lane a field on `ai_conversations`, decided at the same points `ask/route.ts`
+already decides `model_used`, never inferred afterwards.** Measured
+2026-08-25 (`node scripts/lane-split-measure.mjs`, 975 conversations): the
+Fast lane is **14.1% of human traffic (9 of 64)**, entirely from the identity
+fast path (`isIdentityQuestion`, no model call) — the answer cache (16.A.5)
+has served **zero hits in production**, because `BRAIN_ANSWER_CACHE` defaults
+off, and 16.A.6's rule-based fast path is not built yet. **The all-traffic
+share is a different, lower number — 4.8% (47 of 975) — because machine and
+eval traffic outnumber human traffic 14-to-1 in this table**; quoting that one
+as "the fast lane's share" is the exact mistake 16.A.5.2 already found and
+corrected once, for the cache specifically. Repeat factor, re-measured the
+same day: **6.13x** (975 rows, 159 distinct), up from 4.06x two days earlier
+— four in five questions had been asked before on 2026-08-23, and the ratio
+has kept rising since.
 
 **Every lane passes the same gate.** Skipping the model must never mean
 skipping the permission check — and there is nothing to save by it, because the
@@ -258,9 +268,19 @@ CROSS-CUTTING   tool_calls (traces, OWNED) · Langfuse 16.D.3
 (`@Verz Brain`, web chat). A supervisor hop is a model call at 11–16s, so
 resolve deterministically first.
 
-**Schema note:** `channels.assistant_key` is `NOT NULL`, so a router-bound
-channel cannot be expressed today. Needs a nullable column or a `supervisor`
-row in `assistants`.
+**Schema note, resolved 2026-08-25 (16.F.1, migration 0147):**
+`channels.assistant_key` is now nullable — NULL means the door routes rather
+than binds. Decided over the `supervisor`-row alternative on a live count of
+every reader/writer of that column (8 call sites, all unaffected, none
+requiring a functional change) plus a structural conflict the row option
+would have hit: `assistants.department_key` has been `NOT NULL` with no
+default since 0129, and `departments` holds one row, so a supervisor row
+would need an honest department assignment that does not exist yet — 16.F.5's
+call, not this decision's to force. No routing channel exists yet; only the
+schema's ability to express one does. `docs/ROADMAP.md`'s struck 16.F.1 has
+the full count; `probe:channel-resolver` section 8 has the live proof, run
+inside a rolled-back transaction since this schema change reaches production
+only at the next migration push.
 
 ---
 

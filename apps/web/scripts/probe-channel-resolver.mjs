@@ -51,6 +51,39 @@ const HERE = path.dirname(fileURLToPath(import.meta.url));
 const WEB = path.resolve(HERE, "..");
 const REPO = path.resolve(WEB, "..", "..");
 const MIGRATION_0138 = path.join(REPO, "supabase", "migrations", "0138_employee_channel_identities.sql");
+const MIGRATION_0147 = path.join(REPO, "supabase", "migrations", "0147_router_bound_channels.sql");
+
+// Hoisted out of section 7 (16.D.4) so section 8 (16.F.1) can share it rather
+// than carry a second copy that could drift — the exact shape CLAUDE.md's
+// "ONE IMPLEMENTATION OF 'WHAT DATE IS CORRECT', TWO CALLERS" warns against.
+// Both sections need a direct Postgres connection because both prove a
+// migration that this lane never applies via `supabase db push` — the wave
+// boundary is a different session's job — so PostgREST alone cannot exercise
+// either one; DDL against the live schema, tried and rolled back, is the only
+// way to prove it before that push happens.
+const REF = url.match(/https:\/\/([a-z]+)\./)[1];
+
+function loadPg() {
+  for (const anchor of [path.join(REPO, ".tmp-clone", "package.json"), path.join(WEB, "package.json")]) {
+    try {
+      return createRequire(anchor)("pg");
+    } catch {
+      /* next anchor */
+    }
+  }
+  return null;
+}
+
+async function directClient() {
+  const pg = loadPg();
+  if (!pg || !env.SUPABASE_DB_PASSWORD) return null;
+  const connUrl =
+    `postgresql://postgres.${REF}:${encodeURIComponent(env.SUPABASE_DB_PASSWORD)}` +
+    `@aws-0-ap-southeast-1.pooler.supabase.com:5432/postgres`;
+  const c = new pg.Client({ connectionString: connUrl, ssl: { rejectUnauthorized: false } });
+  await c.connect();
+  return c;
+}
 
 /**
  * `--read-only` skips the two sections that flip a status and put it back.
@@ -388,30 +421,6 @@ console.log("\n6. the ledger records the agent as well as the door");
 // way to prove a migration live.
 console.log("\n7. per-channel identity (16.D.4) — employee x channel_kind x external_id");
 {
-  const REF = url.match(/https:\/\/([a-z]+)\./)[1];
-
-  function loadPg() {
-    for (const anchor of [path.join(REPO, ".tmp-clone", "package.json"), path.join(WEB, "package.json")]) {
-      try {
-        return createRequire(anchor)("pg");
-      } catch {
-        /* next anchor */
-      }
-    }
-    return null;
-  }
-
-  async function directClient() {
-    const pg = loadPg();
-    if (!pg || !env.SUPABASE_DB_PASSWORD) return null;
-    const connUrl =
-      `postgresql://postgres.${REF}:${encodeURIComponent(env.SUPABASE_DB_PASSWORD)}` +
-      `@aws-0-ap-southeast-1.pooler.supabase.com:5432/postgres`;
-    const c = new pg.Client({ connectionString: connUrl, ssl: { rejectUnauthorized: false } });
-    await c.connect();
-    return c;
-  }
-
   const direct = await directClient();
   if (!direct) {
     skip(
@@ -637,6 +646,151 @@ console.log("\n7. per-channel identity (16.D.4) — employee x channel_kind x ex
         empErr ? empErr.message : restoredRow?.lark_open_id
       );
     }
+
+    await direct.end();
+  }
+}
+
+// ── 11. router-bound channels (16.F.1) — migration 0147, proved inside a
+// transaction that is rolled back. Same reason as section 10, restated
+// because it is easy to forget: this lane never runs `supabase db push`
+// (another session applies migrations at the wave boundary), so
+// `channels.assistant_key` is still NOT NULL on the live database while this
+// probe runs. PostgREST alone cannot exercise a schema change that has not
+// been applied yet, so this borrows section 10's own shape rather than
+// inventing a third way to prove a migration live: apply it verbatim, probe
+// it, roll back, re-verify nothing survived.
+console.log("\n8. router-bound channels (16.F.1) — a door with no bound agent");
+{
+  const direct = await directClient();
+  if (!direct) {
+    skip("router-bound channels (16.F.1)", "no direct Postgres client reachable (same requirement as section 7)");
+  } else {
+    const rows = async (sql, params) => (await direct.query(sql, params)).rows;
+
+    // Baseline over PostgREST — the pooled connection every real request
+    // uses — compared after rollback below to prove this section left no
+    // trace, the same logic as section 10's own step (f): if rollback had
+    // silently failed, a query issued AFTER it returns would see the change.
+    const { data: before, error: beforeErr } = await db.from("channels").select("key").order("key");
+
+    try {
+      await direct.query("begin");
+      await direct.query(readFileSync(MIGRATION_0147, "utf8"));
+      check(
+        "supabase/migrations/0147_router_bound_channels.sql executes, including its own self-check do-block",
+        true,
+        "run verbatim, not a copy of its SQL"
+      );
+
+      const [{ is_nullable }] = await rows(
+        `select is_nullable from information_schema.columns where table_schema='public' and table_name='channels' and column_name='assistant_key'`
+      );
+      check("channels.assistant_key is nullable after 0147", is_nullable === "YES", is_nullable);
+
+      // The three real doors this whole file already exercises, read over
+      // the SAME transaction, to prove the migration changed the column's
+      // CAPABILITY and nothing about an existing row's own value.
+      const boundBefore = await rows(
+        `select key, assistant_key, kind from channels where key in ('mira-lark','mira-web','mira-api') order by key`
+      );
+      check(
+        "the three real doors are all still bound to a real agent, unchanged",
+        boundBefore.length === 3 && boundBefore.every((r) => r.assistant_key === "mira"),
+        JSON.stringify(boundBefore)
+      );
+
+      // a. THE MECHANISM ITSELF: a routing channel can now exist at all.
+      await direct.query(
+        `insert into channels (key, assistant_key, kind, name, status) values ('probe-router-16f1', null, 'api', 'Probe router (16.F.1, self-cleaning)', 'active')`
+      );
+      const [routerRow] = await rows(`select key, assistant_key, kind, status from channels where key = 'probe-router-16f1'`);
+      check(
+        "a channels row with assistant_key NULL inserts without error -- the NOT NULL constraint is genuinely gone",
+        !!routerRow && routerRow.assistant_key === null,
+        routerRow ? JSON.stringify(routerRow) : "no row found after insert"
+      );
+
+      // b. What agentsBehind() itself queries (channels left-joined to
+      // assistants on assistant_key), read over this same connection, since
+      // the real function runs over the pooled PostgREST connection and
+      // cannot see this uncommitted transaction. Confirms the embed resolves
+      // to no agent — the exact shape agentsBehind()'s existing
+      // `if (!agent?.key) return [];` guard already turns into `[]`.
+      const embedRows = await rows(
+        `select c.assistant_key, a.key as agent_key
+           from channels c left join assistants a on a.key = c.assistant_key
+          where c.key = 'probe-router-16f1'`
+      );
+      check(
+        "the join agentsBehind() reads resolves to no agent row for a routing door -- [] follows from its existing guard, unchanged by this migration",
+        embedRows.length === 1 && embedRows[0].agent_key === null,
+        JSON.stringify(embedRows)
+      );
+
+      // c. THE NAMED GAP, PROVEN RATHER THAN ASSERTED: 0147's own header
+      // claims two routing channels of the same kind can coexist, because
+      // Postgres does not treat two NULLs as colliding in
+      // channels_one_door_per_kind. Checked here, not trusted from the prose.
+      let secondRoutingRefused = null;
+      try {
+        await direct.query(
+          `insert into channels (key, assistant_key, kind, name, status) values ('probe-router-16f1b', null, 'api', 'Probe router B (16.F.1, self-cleaning)', 'active')`
+        );
+      } catch (e) {
+        secondRoutingRefused = String(e.message ?? e);
+      }
+      check(
+        "a second routing channel of the SAME kind is NOT refused by channels_one_door_per_kind -- confirms 0147's named gap is real, not merely asserted",
+        secondRoutingRefused === null,
+        secondRoutingRefused ?? "(both rows coexist, as documented)"
+      );
+
+      // d. an existing BOUND door of the same kind is untouched: exactly the
+      // pair resolveChannel(db, "mira", "api") filters on still matches
+      // exactly one row, with the new routing rows present alongside it.
+      const stillOne = await rows(`select key from channels where assistant_key = 'mira' and kind = 'api'`);
+      check(
+        "exactly one BOUND door still matches (assistant_key='mira', kind='api') -- the new routing rows do not interfere",
+        stillOne.length === 1 && stillOne[0].key === "mira-api",
+        JSON.stringify(stillOne)
+      );
+
+      // e. the unique index still refuses a genuine duplicate BOUND door --
+      // 0104's own guarantee, which this migration's header claims survives
+      // unchanged for every non-null value.
+      let dupeBoundRefused = null;
+      try {
+        await direct.query(
+          `insert into channels (key, assistant_key, kind, name, status) values ('probe-dupe-bound-16f1', 'mira', 'api', 'Probe dupe (should be refused)', 'active')`
+        );
+      } catch (e) {
+        dupeBoundRefused = String(e.message ?? e);
+      }
+      check(
+        "a second BOUND door for (mira, api) is still refused by channels_one_door_per_kind -- 0104's guarantee survives this migration",
+        dupeBoundRefused !== null && /channels_one_door_per_kind/.test(dupeBoundRefused),
+        dupeBoundRefused ?? "(insert succeeded, which is the defect)"
+      );
+    } finally {
+      await direct.query("rollback").catch(() => {});
+    }
+
+    // Nothing survives: re-verified through PostgREST, a genuinely separate
+    // connection that could not see the transaction even if it had not been
+    // rolled back, and is querying the real committed state at this point.
+    const { data: after, error: afterErr } = await db.from("channels").select("key").order("key");
+    check(
+      "channels' row set is unchanged by this section (identical keys before and after, in the SAME order)",
+      !beforeErr && !afterErr && JSON.stringify(before) === JSON.stringify(after),
+      afterErr ? afterErr.message : `${(before ?? []).length} row(s) before, ${(after ?? []).length} after`
+    );
+    const { data: liveCol, error: liveErr } = await db.from("channels").select("assistant_key").eq("key", "mira-api").maybeSingle();
+    check(
+      "and mira-api is still bound to mira on the live (non-transactional) connection",
+      !liveErr && liveCol?.assistant_key === "mira",
+      liveErr ? liveErr.message : JSON.stringify(liveCol)
+    );
 
     await direct.end();
   }

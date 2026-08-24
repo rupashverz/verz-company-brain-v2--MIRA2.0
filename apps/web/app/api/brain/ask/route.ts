@@ -40,6 +40,7 @@ import {
 } from "@/lib/brain/guard-injection";
 import { firePrefetchForQuestion } from "@/lib/brain/tools";
 import { clearPrefetch } from "@/lib/brain/prefetch";
+import type { Lane } from "@/lib/brain/lane";
 
 // See the comment in app/api/brain/client/[id]/route.ts — without this, the
 // Supabase reads the reasoner's tools make (and the Moonshot call itself)
@@ -326,6 +327,14 @@ export async function POST(req: NextRequest) {
     channel.agentReasonerKey?.trim() || settingOrEnv("BRAIN_REASONER") || "direct";
   let answer: string;
   let modelUsed: string;
+  // 16.A.11 — THE LANE. Did this turn reach a model AT ALL, decided once, at
+  // the same four points modelUsed is already set below, never inferred from
+  // model_used afterwards. Distinct from routingLabel: that answers WHICH
+  // TIER and only means anything once a request is already known to need a
+  // model, so it stays null for two of this variable's three values. See
+  // lib/brain/lane.ts for what each value means and why a fourth
+  // ("fast_path", 16.A.6) is not on the list yet.
+  let lane: Lane;
   // Undefined for the Dify branch and for the static introduction — neither
   // reports tokens. Left undefined rather than zeroed: zero is a claim that a
   // call consumed nothing, which is a different statement from "not measured".
@@ -495,6 +504,7 @@ export async function POST(req: NextRequest) {
     // falling back to the built-in constant when nobody has overridden it.
     answer = (await getAssistantConfig(supabase, assistantKey)).introduction;
     modelUsed = "static:introduction";
+    lane = "static_answer";
   } else if (reasoner === "dify") {
     const difyBaseUrl = process.env.DIFY_API_BASE_URL;
     const difyApiKey = process.env.DIFY_APP_API_KEY;
@@ -540,6 +550,10 @@ export async function POST(req: NextRequest) {
     const difyResult = await difyResponse.json();
     answer = difyResult.answer ?? "";
     modelUsed = difyResult.metadata?.usage?.model ?? "dify_default";
+    // A model answered — Dify's own, whichever it chose. reasoner_key already
+    // records that this ran through the dify branch rather than direct; lane
+    // does not need to say it twice.
+    lane = "model";
   } else {
     try {
       // Only the tools this person may use are offered to the model. The
@@ -657,6 +671,7 @@ export async function POST(req: NextRequest) {
         // that was never called.
         modelUsed = CACHE_HIT_MODEL;
         routingLabel = "cache-hit";
+        lane = "cache_hit";
         cacheStatus = "hit";
         cachedAt = cached.createdAt;
         // usage, tierUsed, providerKey and trace stay at their declared values.
@@ -784,6 +799,11 @@ export async function POST(req: NextRequest) {
         });
         answer = result.answer;
         modelUsed = result.model;
+        // A model call was attempted this turn — including the
+        // 'deadline:exceeded' outcome (lib/brain/reasoners.ts), which spent
+        // real tool rounds before its wall-clock budget ran out. That is a
+        // failure OUTCOME of the model lane, not an absence of one.
+        lane = "model";
         // The reasoner has always returned this and the route has always thrown
         // it away, which left every cost figure in the console an estimate and
         // `assistants.spend_cap_usd` unenforceable.
@@ -894,6 +914,9 @@ export async function POST(req: NextRequest) {
       // joined against anything. "routing-off" and "standard" both land on
       // medium and have opposite causes.
       routing_label: routingLabel,
+    // 16.A.11. Decided at the same four points model_used is set above, never
+    // derived from it here — see the declaration site for why that matters.
+    lane,
     // 16.B.1 / 0118. NULL means NOT CHECKED, never clean.
     guard_verdict: guardVerdict,
     // 15.1.7. What this turn WAS. Adoption counts `human` only; the spend cap

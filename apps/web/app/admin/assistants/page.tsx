@@ -35,6 +35,14 @@ export default async function AssistantsPage() {
   const [{ data: assistants }, { data: channels }, { data: tools }, { data: chats }, { data: roleLinks }, { data: roles }] =
     await Promise.all([
       supabase.from("assistants").select("key, name, description, status").order("key"),
+      // assistant_key is nullable since 16.F.1 (0147) -- a row with it NULL
+      // is a routing door, not a bug. The `=== a.key` filter below simply
+      // never matches such a row for any real agent, so it does not appear
+      // under anyone's Channels column here. That is a display gap, not a
+      // crash: this screen has no "unbound channels" section yet (see the
+      // open item at /admin/assistants/[key]/channels/[channelKey] named in
+      // docs/ARCHITECTURE_REVIEW.md), and none exists in the database today
+      // for it to hide.
       supabase.from("channels").select("assistant_key, kind, status"),
       supabase.from("assistant_tools").select("assistant_key, enabled"),
       supabase.from("assistant_chats").select("assistant_key, status"),
@@ -42,7 +50,12 @@ export default async function AssistantsPage() {
       supabase.from("roles").select("key, name").order("key"),
     ]);
 
-  const count = <T extends { assistant_key: string }>(rows: T[] | null, key: string, pred?: (r: T) => boolean) =>
+  // assistant_key: string | null because channels.assistant_key is nullable
+  // (16.F.1) -- tools/chats/role_assistants' own assistant_key columns are
+  // unaffected and still always a real string, so this only widens what the
+  // helper ACCEPTS. A null never equals a real a.key, so it is excluded the
+  // same way it always was.
+  const count = <T extends { assistant_key: string | null }>(rows: T[] | null, key: string, pred?: (r: T) => boolean) =>
     (rows ?? []).filter((r) => r.assistant_key === key && (!pred || pred(r))).length;
 
   return (

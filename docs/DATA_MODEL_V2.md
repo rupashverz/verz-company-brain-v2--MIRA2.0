@@ -162,6 +162,7 @@ its schema hides inside items whose titles are about behaviour.
 | **NEW `access_refusals`** | 15.1.6 | the three refusal returns in the ask route |
 | `ai_conversations` **+5**: `assistant_key`, `channel_key`, `tier`, `reasoner_key`, `provider_key` | 15.1.3 | 15.1.4, which populates both insert sites |
 | `ai_conversations` **+1**: `source` — stamps eval runs | 15.1.7 | the spend cap that must count them and the adoption figures that must not |
+| `ai_conversations` **+1**: `lane` (`static_answer\|cache_hit\|model`, NOT NULL, CHECK) | 16.A.11 | `scripts/lane-split-measure.mjs`, `evals/lane.mjs` — decided at the four points `model_used` is already set, never derived from it |
 | `tool_calls` **+2**: `assistant_key`, `employee_id` | 15.1.3 | the per-agent screens in 15.1.5 |
 | `assistants` **+1**: `reasoner_key` nullable | 15.4.3 | null means platform default; the global setting stays as the rollback lever |
 | `models` **+2**: supports-tool-calling, reasoning style | 15.5.3 | **each with its own reader** — refuse a tools-required route to a model without them; size the classifier cap from the style rather than a hardcoded number for one model |

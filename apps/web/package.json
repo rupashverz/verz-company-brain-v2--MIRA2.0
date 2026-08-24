@@ -20,6 +20,8 @@
     "eval:feedback": "node evals/feedback-detector.mjs",
     "eval:search": "node evals/search-combinations.mjs",
     "eval:prefetch": "node evals/prefetch.mjs",
+    "eval:lane": "node evals/lane.mjs",
+    "lane:measure": "node scripts/lane-split-measure.mjs",
     "eval:money": "node evals/money-redaction.mjs",
     "eval:deletions": "node evals/deletion-reconcile.mjs",
     "trace": "node scripts/trace-report.mjs",

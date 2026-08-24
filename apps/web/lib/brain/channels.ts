@@ -80,13 +80,34 @@ import type { SupabaseClient } from "@supabase/supabase-js";
  * direction the code could travel was agent → door. `AgentKey`/`ChannelKey`
  * and `agentsBehind()` below are the two halves of that.
  *
- * ── WHAT IS DELIBERATELY NOT CHANGED HERE ───────────────────────────────────
+ * ── WHAT WAS DELIBERATELY NOT CHANGED HERE, AS OF 0104 ──────────────────────
  *
- * `channels.assistant_key` stays NOT NULL and single-valued. Making a door
+ * `channels.assistant_key` stayed NOT NULL and single-valued. Making a door
  * reach many agents is a join table, and §13 says a column ships with its
  * reader: nothing routes between agents yet, so a `channel_agents` table today
  * would be seven rows nothing reads. `agentsBehind()` returns an ARRAY so that
  * the day it becomes a join, the query changes and its callers do not.
+ *
+ * ── CORRECTED 16.F.1 (0147) — assistant_key IS NOW NULLABLE ─────────────────
+ *
+ * Single-valued still holds: a door reaches AT MOST one agent, exactly as
+ * above. What changed is "at most one" now genuinely includes zero. NULL
+ * means this door ROUTES — its agent is chosen elsewhere, a decision 16.F.4
+ * builds and this file still does not. That is a *different* axis from the
+ * join-table case just above: `channel_agents` would be one door reaching
+ * SEVERAL agents at once (fan-out, 16.F.8's territory); a routing door reaches
+ * exactly one agent, just not one fixed at channel-creation time.
+ *
+ * `resolveChannel()` below is unaffected by this in practice: it filters BY
+ * `assistant_key` as a required argument, and both live callers
+ * (`/api/brain/ask`, the Lark webhook) always resolve a concrete, non-null key
+ * today — a NULL row can never satisfy `.eq("assistant_key", "mira")`, so
+ * every bound channel keeps resolving exactly as it did before this. Its
+ * `ResolvedChannel.agentKey` return type stays the non-null `AgentKey` for
+ * that reason: nothing today can make it hold a null. `agentsBehind()` is the
+ * function that looks up by DOOR rather than by agent, and it already
+ * reports `[]` for a routing door via its existing `if (!agent?.key) return
+ * [];` guard — see that function's own comment.
  */
 
 export type ChannelKind = "lark" | "web" | "api";
@@ -413,16 +434,28 @@ export interface AgentBehindDoor {
  * Phase F will have to choose, is which of the agents behind that door should
  * take the question.
  *
- * RETURNS AN ARRAY on purpose, over a column that is `NOT NULL` and holds one
- * value, so it is exactly one row today. When a door fronts seven agents, the
- * query inside changes and no caller does. Building the join table now instead
- * would put seven unread rows in the database, which is the defect this repo
- * keeps finding.
+ * RETURNS AN ARRAY on purpose, over a column that held exactly one value for
+ * every row through 0104. When a door fronts seven agents, the query inside
+ * changes and no caller does. Building the join table now instead would put
+ * seven unread rows in the database, which is the defect this repo keeps
+ * finding.
  *
  * `null` MEANS "COULD NOT TELL", `[]` MEANS "NOBODY IS BEHIND THIS DOOR". They
  * are different findings and a screen must not render them the same way: an
  * unreachable database showing as "no agents" is the empty-table-reads-as-a-
  * pass trap, the same one that makes an erroring tool look like an empty one.
+ *
+ * Since 16.F.1 (0147), `[]` has a SECOND honest cause beside a lookup that
+ * legitimately found nothing: a door whose `assistant_key` is NULL because it
+ * ROUTES rather than binds. The embedded `assistants(...)` relation resolves
+ * to nothing for such a row, so the existing `!agent?.key` guard below already
+ * reports `[]` for it with no code change — which is correct today (no agent
+ * is statically bound) and will stay correct after 16.F.4 exists, because this
+ * function's job is to report the STATIC binding, not to run the router. A
+ * caller that needs to tell "routing door, nobody bound yet" apart from
+ * "unknown door" from `[]` alone cannot — that distinction needs a read of
+ * `channels.status`/`key` existing at all, which this function's caller
+ * already has before calling it.
  */
 export async function agentsBehind(
   supabase: SupabaseClient,
