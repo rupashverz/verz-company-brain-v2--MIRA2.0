@@ -145,7 +145,7 @@ export async function POST(req: NextRequest) {
         // 16.0.7. The same classifier the nightly sync uses. A ticket that
         // arrives by push and the same ticket seen by the sync must land in
         // the same class, or the counts depend on which door it came in.
-        ...(() => { const c = classifyTicket(payload.subject); return { source_class: c.sourceClass, source_class_rule: c.rule }; })(),
+        ...(() => { const c = classifyTicket(payload.subject, payload.requester_email); return { source_class: c.sourceClass, source_class_rule: c.rule }; })(),
         status: normalizeStatusOrPriority(payload.status, STATUS_MAP) ?? "open",
         priority: normalizeStatusOrPriority(payload.priority, PRIORITY_MAP) ?? "medium",
         category: payload.type ?? null,

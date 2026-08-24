@@ -236,7 +236,7 @@ async function main() {
       // 16.0.7. Classified on arrival, or the backfill decays from the day it
       // runs. Same function the webhook calls, so a synced ticket and a
       // pushed one cannot disagree about what they are.
-      ...(() => { const c = classifyTicket(t.subject); return { source_class: c.sourceClass, source_class_rule: c.rule }; })(),
+      ...(() => { const c = classifyTicket(t.subject, t.requester?.email); return { source_class: c.sourceClass, source_class_rule: c.rule }; })(),
       status: STATUS_MAP[t.status] ?? null,
       priority: PRIORITY_MAP[t.priority] ?? null,
       category: t.type ?? null,

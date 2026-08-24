@@ -47,7 +47,7 @@ let tickets = [], from = 0;
 for (;;) {
   const { data, error } = await db
     .from("tickets")
-    .select("id,subject,source_class,source_class_rule")
+    .select("id,subject,source_class,source_class_rule,requester_email")
     .range(from, from + 999);
   if (error) { console.error("read failed:", error.message); process.exit(1); }
   tickets = tickets.concat(data);
@@ -58,7 +58,7 @@ for (;;) {
 const changes = [];
 const byRule = new Map();
 for (const t of tickets) {
-  const c = classifyTicket(t.subject);
+  const c = classifyTicket(t.subject, t.requester_email);
   if (c.sourceClass === "machine") byRule.set(c.rule, (byRule.get(c.rule) || 0) + 1);
   if (t.source_class !== c.sourceClass || (t.source_class_rule ?? null) !== c.rule) {
     changes.push({ id: t.id, source_class: c.sourceClass, source_class_rule: c.rule });
