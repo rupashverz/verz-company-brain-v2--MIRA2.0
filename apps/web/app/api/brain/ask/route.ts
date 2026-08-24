@@ -38,6 +38,8 @@ import {
   INJECTION_REFUSAL_MESSAGE,
   INJECTION_REFUSAL_REASON,
 } from "@/lib/brain/guard-injection";
+import { firePrefetchForQuestion } from "@/lib/brain/tools";
+import { clearPrefetch } from "@/lib/brain/prefetch";
 
 // See the comment in app/api/brain/client/[id]/route.ts — without this, the
 // Supabase reads the reasoner's tools make (and the Moonshot call itself)
@@ -660,6 +662,36 @@ export async function POST(req: NextRequest) {
         // usage, tierUsed, providerKey and trace stay at their declared values.
         // Zero would claim a call that consumed nothing; there was no call.
       } else {
+        // 16.A.7 — PRE-EMPTIVE FIRST LOOKUP, fired here and nowhere earlier.
+        //
+        // This is the first point in the request where BOTH facts it needs are
+        // already resolved: `tools` (the same allowedToolNames() result the
+        // model itself will be offered, computed above) and `identity.capabilities`
+        // — a prefetch is not exempt from the gate a live tool call gets, and
+        // firing before either was known would mean guessing at both.
+        //
+        // Placed BEFORE routeQuestion() and its own Promise.all, not after:
+        // this call is synchronous and does not await anything, so the
+        // speculative search_clients round trip(s) it starts run CONCURRENTLY
+        // with routing-config resolution and routeQuestion()'s own classifier
+        // call below, rather than queuing behind them. Never awaited, and
+        // never will be — see lib/brain/prefetch.ts's header for why blocking
+        // on this here would defeat the entire point.
+        //
+        // Consumed, if at all, from inside the reasoner's own tool dispatch
+        // (reasoner.ts → tools.ts's executeBrainTool, "search_clients" case) —
+        // never injected into the model's context here. A wrong guess costs
+        // one extra concurrent query and nothing else; see
+        // lib/brain/prefetch-candidates.ts for the measured reason most
+        // sentence-shaped questions will miss it safely rather than use it.
+        firePrefetchForQuestion(
+          conversationId,
+          supabase,
+          body.question,
+          identity.isServiceCaller ? undefined : identity.capabilities,
+          tools
+        );
+
         // 16.F.12 — TWO SEPARATE QUERIES, deliberately, not one .select() list
         // naming all four columns together. PostgREST errors — and returns
         // null `data`, not a partial result — for a select naming a column
@@ -773,12 +805,24 @@ export async function POST(req: NextRequest) {
       // evidence is a line in the Vercel log that scrolls away in a week.
       if (e instanceof ReasonerError)
         await writeTrace(supabase, conversationId, e.trace, channel.agentKey);
+      // 16.A.7 — this branch is the one realistic path that fires a prefetch
+      // and then never reaches the cleanup below (a platform-level kill is
+      // the other, and lib/brain/prefetch.ts's own TTL sweep is what bounds
+      // that one instead — nothing runs here at all when Vercel kills the
+      // function outright).
+      clearPrefetch(conversationId);
       return NextResponse.json(
         { error: `Reasoner failed: ${e instanceof Error ? e.message : String(e)}` },
         { status: 502 }
       );
     }
   }
+
+  // 16.A.7 — the success-path cleanup. Covers the identity-question and dify
+  // branches too (a harmless no-op there: nothing was ever fired for them,
+  // since firePrefetchForQuestion only runs inside the direct reasoner's
+  // not-cached branch above) as well as the ordinary reasoner success path.
+  clearPrefetch(conversationId);
 
   // 16.B.1, THE SECOND CALL SITE, and the one that bites on the surface the
   // item actually names. Ticket subjects and Lark notes never reach the

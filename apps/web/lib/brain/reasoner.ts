@@ -393,7 +393,22 @@ export async function answerQuestion(
             continue;
           }
           const startedAt = Date.now();
-          const result = await executeBrainTool(supabase, call.name, call.arguments, capabilities);
+          // 16.A.7 — a fresh telemetry slot per call, not one shared across
+          // the round: find_client recurses into search_clients internally,
+          // and threading the SAME object through both means a nested
+          // prefetch hit is visible here without search_clients's own case
+          // body having to change what it returns to the MODEL (the JSON
+          // payload is untouched either way — this is a side channel purely
+          // for the trace, checked after the await, never before it).
+          const prefetchTelemetry: { prefetchServed?: boolean } = {};
+          const result = await executeBrainTool(
+            supabase,
+            call.name,
+            call.arguments,
+            capabilities,
+            undefined,
+            { conversationId: opts.conversationId ?? null, telemetry: prefetchTelemetry }
+          );
           // 16.B.19. `result` is real retrieved data — a ticket subject, a Lark
           // renew_note — about to enter the model's context on a role:"tool"
           // message. guardQuestion saw the QUESTION; guardAnswer will only see
@@ -414,7 +429,15 @@ export async function answerQuestion(
             toolName: call.name,
             arguments: call.arguments,
             ok,
-            resultSummary: summary,
+            // 16.A.7 — the trace must keep saying this tool genuinely ran for
+            // this answer even when it cost no fresh Postgres round trip: a
+            // prefetch-served call is not invisible to the tracing 16.A.2
+            // built, it is a call whose `durationMs` below happens to be
+            // honestly tiny. No new column: `result_summary` already carries
+            // bracketed markers for the same kind of fact (`[money redacted]`
+            // in this same function's client_360/website_360 cases), so this
+            // reuses that shape rather than asking for a migration mid-wave.
+            resultSummary: prefetchTelemetry.prefetchServed ? `${summary} [prefetch]` : summary,
             resultRows: rows,
             error,
             durationMs: Date.now() - startedAt,

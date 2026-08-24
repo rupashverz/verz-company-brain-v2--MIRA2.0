@@ -7,6 +7,61 @@ import { redactMoney, coveredTotal } from "@/lib/brain/redact";
 import { cite, denominatedCount } from "@/lib/brain/provenance";
 import { loadTruth, qualifier, type TruthDeclaration } from "@/lib/brain/truth-hierarchy";
 import { isVerzOwnDomain } from "@/lib/verz-domains";
+import { consumePrefetch, firePrefetch } from "@/lib/brain/prefetch";
+import { stripToBareDomain, buildPrefetchCandidates } from "@/lib/brain/prefetch-candidates";
+
+/**
+ * 16.A.7 — PRE-EMPTIVE FIRST LOOKUP. Fire `search_clients` speculatively, at
+ * request start, before the model has decided to call it.
+ *
+ * Candidate selection lives in prefetch-candidates.ts (dependency-free, so it
+ * can be unit-tested without Supabase — see its header for the measured
+ * reason a NAIVE "just fire the raw question" does not work for a
+ * sentence-shaped question, and the scope decision that follows from it). The
+ * cache mechanics live in prefetch.ts, also dependency-free. This function is
+ * the one place that joins them to `executeBrainTool`, and it is deliberately
+ * thin: given the file that owns `search_clients`'s real matching logic is
+ * this one, wiring the speculative call through `executeBrainTool` itself
+ * (rather than a second, parallel implementation) is what guarantees the
+ * prefetch can never answer a query differently than a live call would —
+ * there is only one implementation of what `search_clients` does, and this
+ * runs it early.
+ *
+ * TOOL-GATED, THE SAME GATE A LIVE CALL GETS. `allowedTools` is exactly what
+ * `route.ts` already computed via `allowedToolNames()` before this is called
+ * — undefined means unrestricted (service callers, allow_all mode), and a
+ * restricted set that lacks BOTH `search_clients` and `find_client` (which
+ * recurses into it) means this identity could never have reached this tool
+ * live, so a prefetch must not reach it on their behalf either. `capabilities`
+ * is threaded through for the same reason, even though `search_clients`'s own
+ * result carries no money fields today (verified by reading its case body) —
+ * if that ever changes, the prefetch inherits the fix automatically, because
+ * it calls the exact same function.
+ *
+ * FIRE-AND-FORGET. This function itself is synchronous — it starts up to
+ * three concurrent `executeBrainTool` calls and returns without waiting on
+ * any of them. The caller (route.ts) runs this immediately before
+ * `routeQuestion()`'s own classification call, so the two race rather than
+ * queue.
+ */
+export function firePrefetchForQuestion(
+  conversationId: string,
+  supabase: SupabaseClient,
+  question: string,
+  capabilities: Set<string> | undefined,
+  allowedTools: Set<string> | undefined
+): void {
+  if (allowedTools && !allowedTools.has("search_clients") && !allowedTools.has("find_client")) return;
+
+  for (const candidate of buildPrefetchCandidates(question)) {
+    // No requestContext on THIS call — it must always take the real,
+    // Postgres-querying path, never short-circuit against the very cache
+    // entry it is in the middle of populating.
+    firePrefetch(conversationId, candidate, () =>
+      executeBrainTool(supabase, "search_clients", { query: candidate }, capabilities)
+    );
+  }
+}
 
 /**
  * The reasoner's tool set. Kept intentionally small — search_clients +
@@ -253,12 +308,35 @@ export async function executeBrainTool(
    * this lane may not edit"). The mechanism itself is real and is proven
    * directly, bypassing the reasoner, in scripts/pm-scope-probe.mjs.
    */
-  identity?: { employeeId?: string | null }
+  identity?: { employeeId?: string | null },
+  /**
+   * 16.A.7 — which request this call belongs to, and where to report back if
+   * a result was served from a prefetch rather than a fresh lookup.
+   *
+   * Optional and additive: every call site that omits it (every eval, every
+   * script, and every call in this file before this parameter existed) gets
+   * exactly today's behaviour — `consumePrefetch(undefined, …)` below returns
+   * a miss unconditionally, so the case body runs its queries exactly as it
+   * always has.
+   */
+  requestContext?: { conversationId?: string | null; telemetry?: { prefetchServed?: boolean } }
 ): Promise<unknown> {
   switch (name) {
     case "search_clients": {
       const rawQuery = String(args.query ?? "").trim();
       if (!rawQuery) return { matches: [] };
+
+      // 16.A.7 — a prefetch fired at request start, before the model decided
+      // anything, may already have this exact answer. Checked BEFORE any of
+      // the queries below run, and returning here skips them entirely: the
+      // stored value is the COMPLETE result of a prior full run through this
+      // same case body (lifecycle resolved, matching_sites attached, note
+      // included), not a partial one that still needs enriching.
+      const prefetched = await consumePrefetch(requestContext?.conversationId, rawQuery);
+      if (prefetched.hit) {
+        if (requestContext?.telemetry) requestContext.telemetry.prefetchServed = true;
+        return prefetched.result;
+      }
 
       type ClientRow = { id: string; name: string; status: string };
       const seen = new Map<string, ClientRow & { matched_via: string[] }>();
@@ -280,14 +358,11 @@ export async function executeBrainTool(
       // maintenance_plans.project_url has no such column, so that one still
       // needs a substring match against the raw value.
       const looksLikeDomain = /\./.test(rawQuery) && !rawQuery.includes("@");
-      const bareDomain = looksLikeDomain
-        ? rawQuery
-            .toLowerCase()
-            .trim()
-            .replace(/^https?:\/\//, "")
-            .replace(/^www\./, "")
-            .replace(/[/?#\s].*$/, "")
-        : null;
+      // 16.A.7 factored this exact chain out to prefetch-candidates.ts's
+      // stripToBareDomain, so the prefetch's own domain-token extraction and
+      // this whole-string case cannot drift apart on what counts as "the
+      // same domain" — zero behaviour change here, same chain, same order.
+      const bareDomain = looksLikeDomain ? stripToBareDomain(rawQuery) : null;
       const emailMatch = rawQuery.match(/^[^\s@]+@([^\s@]+\.[^\s@]+)$/);
       const emailDomain = emailMatch ? emailMatch[1].toLowerCase() : null;
 
@@ -662,7 +737,19 @@ export async function executeBrainTool(
       const query = String(args.query ?? "").trim();
       if (!query) return { matches: [], note: "query is required" };
 
-      const search = (await executeBrainTool(supabase, "search_clients", { query }, capabilities)) as {
+      // 16.A.7 — forwarded so a prefetch fired for the RAW question can still
+      // be found when the model reaches it through find_client rather than
+      // calling search_clients directly, which is the common case per
+      // tools.ts's own tool description ("PREFER THIS when a question names
+      // one client").
+      const search = (await executeBrainTool(
+        supabase,
+        "search_clients",
+        { query },
+        capabilities,
+        undefined,
+        requestContext
+      )) as {
         matches?: Array<{ id: string; name: string; status: string; matched_via: string[] }>;
       };
       const matches = search.matches ?? [];

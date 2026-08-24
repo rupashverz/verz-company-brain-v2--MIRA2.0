@@ -13,7 +13,20 @@ export interface AuditLogEntry {
   actorId?: string;
   entityTable: string;
   entityId?: string;
-  action: "create" | "update" | "delete" | "ai_action_executed";
+  /**
+   * `cross_department_access` (16.F.7, migration 0146) — a READ, not a
+   * mutation: this employee's `department.read.<key>` grant was exercised to
+   * show them a row owned by a department they do not belong to. `before`/
+   * `after` are both absent for it; `metadata` carries `department_key`.
+   * `audit_logs.action` has no CHECK constraint, so adding a value here is
+   * documentation, not a migration — but nothing writes this one THROUGH
+   * `writeAuditLog()` today. It is written via the SQL RPC
+   * `log_cross_department_access()` (wrapping `admin_record_audit()`, 0076),
+   * the same split `admin_audited_write()`'s callers already use for
+   * 'create'/'update'/'delete' — this union stays the canonical vocabulary
+   * for `audit_logs.action` regardless of which write path produced a row.
+   */
+  action: "create" | "update" | "delete" | "ai_action_executed" | "cross_department_access";
   before?: unknown;
   after?: unknown;
   metadata?: Record<string, unknown>;

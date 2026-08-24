@@ -69,6 +69,18 @@ import { refreshSettings, settingOrEnv } from "../settings.ts";
  * not a template type, so a typo in a capability key is still a compile
  * error. The next department adds its own `department.<key>` literal here in
  * the same migration that seeds its `capabilities` row.
+ *
+ * `department.read.<key>` (16.F.7, migration 0146) is a DIFFERENT axis, not a
+ * finer-grained version of the one above: may this person see the named
+ * DEPARTMENT's unpublished, owned ROWS without being a member of it — an
+ * explicit grant composing with `employee_department_keys()`/
+ * `department_row_visible()` (0123), never with the ask-gate. "Shared + own"
+ * is the default; this capability is "anything wider," and unlike
+ * `department.maintenance` it is seeded to NOBODY by default (see 0146) —
+ * every holder is a deliberate per-person (or per-role) decision, never a
+ * behaviour-preserving carry-over. The next department adds its own
+ * `department.read.<key>` literal here in the same migration that adds its
+ * `department.<key>` one.
  */
 export type Capability =
   | "client.records"
@@ -78,7 +90,8 @@ export type Capability =
   | "portfolio"
   | "knowledge"
   | "admin"
-  | "department.maintenance";
+  | "department.maintenance"
+  | "department.read.maintenance";
 
 export interface BrainIdentity {
   /** The resolved person, or null when nobody could be matched. */
@@ -160,11 +173,15 @@ function accessMode(): "allow_all" | "whitelist" {
     : "allow_all";
 }
 
-// Includes every `department.*` key, not just today's one. A service caller
-// (n8n, Dify, the eval suite) and an unknown person under allow_all both mean
-// "grant everything" — leaving a department key out would fail them at the new
-// gate 16.B.11 adds, which is exactly the regression the migration's own
-// behaviour-preserving seed exists to avoid for real staff.
+// Includes every `department.*` AND `department.read.*` key, not just today's
+// one of each. A service caller (n8n, Dify, the eval suite) and an unknown
+// person under allow_all both mean "grant everything" — leaving either kind of
+// department key out would fail them at a gate 16.B.11 or 16.F.7 adds, which
+// is exactly the regression each migration's own behaviour-preserving intent
+// exists to avoid. `department.read.maintenance` is seeded to NO real person
+// or role (0146) — its presence here is not a behaviour change for staff,
+// only for the machine/unknown-person population that already read
+// everything before either capability existed.
 const ALL_CAPABILITIES: Capability[] = [
   "client.records",
   "client.money",
@@ -174,6 +191,7 @@ const ALL_CAPABILITIES: Capability[] = [
   "knowledge",
   "admin",
   "department.maintenance",
+  "department.read.maintenance",
 ];
 
 /** What `resolve_access_context()` returns. One row, one jsonb, one trip. */

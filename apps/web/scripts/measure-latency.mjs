@@ -36,6 +36,19 @@ const QUESTIONS = [
   "Who is our contact at Tan Wei Auto's?",
   "Contact person of pactrims.org?",
   "When does beautylanguage.com expire?",
+  // 16.A.7 — added to measure the pre-emptive first lookup. Deliberately
+  // domain-shaped: measured against 400 real search_clients/find_client
+  // tool_calls rows (see evals/prefetch.mjs and lib/brain/prefetch-candidates.ts's
+  // headers), the model's own query equalled the raw question 0/398 times and
+  // was a strict SUBSTRING of it 94.7% of the time — so a prefetch fired on
+  // the raw question can only ever land for the minority shape where a
+  // domain/email token is mechanically extractable from the sentence. The
+  // first three questions above are a real, useful SPLIT sample for this: two
+  // are domain-named (pactrims.org, beautylanguage.com — where a prefetch hit
+  // is possible) and one is a bare company name (Tan Wei Auto — where it
+  // structurally cannot be, and this file reports both, not a pooled average
+  // that would hide which is which).
+  "What is the domain expiry for kumon.com.sg?",
 ];
 
 const results = [];

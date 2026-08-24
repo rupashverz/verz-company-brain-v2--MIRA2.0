@@ -350,13 +350,20 @@ section("6. 16.B.18.3's NAMED HOLE — frozen as documented, intentional, CURREN
   // undefined capabilities as UNFILTERED for money redaction
   // (`!capabilities || capabilities.has(...)`) — so the service-caller
   // exemption is not only "sees every tool", it is also "sees every field".
+  //
+  // THIRD SITE ADDED 16.A.7 — counted here rather than silently changing the
+  // number, exactly as this check's own failure message asks. The prefetch
+  // fired for the pre-emptive first lookup is a SPECULATIVE tool call and
+  // must be held to the same rule a real one is: a service caller sees every
+  // field, everyone else is filtered by their own capabilities — so this
+  // third occurrence is the SAME pattern applied consistently, not a new one.
   const capsHole = [...routeClean.matchAll(/identity\.isServiceCaller\s*\?\s*undefined\s*:\s*identity\.capabilities/g)];
   check(
     "the SAME exemption also strips field-level redaction — `capabilities: identity.isServiceCaller ? undefined : identity.capabilities`",
-    capsHole.length === 2,
-    capsHole.length === 2
-      ? `route.ts:${capsHole.map((m) => lineOf(routeRaw, m.index)).join(", ")} (tool-call path + cache-eligibility path)`
-      : `found ${capsHole.length} occurrences, expected exactly 2 — count this if a third call site is added`
+    capsHole.length === 3,
+    capsHole.length === 3
+      ? `route.ts:${capsHole.map((m) => lineOf(routeRaw, m.index)).join(", ")} (tool-call path + cache-eligibility path + 16.A.7's prefetch)`
+      : `found ${capsHole.length} occurrences, expected exactly 3 — count this if a fourth call site is added`
   );
 
   const toolsSrc = fs.readFileSync(TOOLS_PATH, "utf8");
