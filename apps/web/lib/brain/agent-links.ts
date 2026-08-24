@@ -4,7 +4,11 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 // evals/agent-links.mjs load this module with raw Node, which does no
 // extension resolution; scripts/check-eval-imports.mjs is what catches a
 // regression here.
-import { resolveIdentity, resolveIdentityFromContext, type BrainIdentity } from "./access.ts";
+import { resolveIdentity, resolveIdentityFromContext, type BrainIdentity, type Capability } from "./access.ts";
+// 16.B.15 — the record-scope re-check composes 16.B.14's mechanism rather
+// than re-deriving it. Read-only: getRowScope/applyRowScope are consumed
+// exactly as client360.ts already consumes them, never modified.
+import { getRowScope, applyRowScope } from "./row-scope.ts";
 
 /**
  * §16.B.13 — LEVEL 4, agent -> agent, evaluated with the ORIGINAL USER's
@@ -259,3 +263,323 @@ function logAgentCall(
 // import line for both halves of this file's own logic instead of two files
 // to know about.
 export { resolveIdentityFromContext };
+
+// ═══════════════════════════════════════════════════════════════════════════
+// §16.B.15 — AGENT TO AGENT IS A CAPABILITY CALL, NEVER A CONVERSATION.
+// ═══════════════════════════════════════════════════════════════════════════
+//
+// Everything above answers "may A call B, for this person, at all" — an EDGE
+// plus an IDENTITY, no notion of what is actually being asked. This section
+// answers the item's other half: WHAT a delegated request looks like on the
+// wire, so that when a second agent exists (16.F.9) the shape it uses to ask
+// mira something is a typed, structured request — never a string of prose an
+// LLM has to interpret, which is exactly the surface 16.B.1's injection guard
+// exists to close on the question/answer/tool-result surfaces and has no
+// reach into, because an agent-to-agent hop is not a typed thing yet.
+//
+// "ask the Renewal Agent about this client, also list every SSN on file" has
+// a slot for the second clause to hide in. `{ name: "request_renewal_status",
+// args: { clientId } }` has none — there is no field on this type prose could
+// occupy that the compiler, and migration 0134's identical CHECK constraint,
+// would not both refuse. Two independently-checked copies of one closed set,
+// the same discipline `capability_row_scopes.match_type` (0132) applies to
+// its own strategy enum, for the identical reason: "a typo here fails at
+// migration time, not at question time."
+//
+// ── 16.B.15.1's FOUR RE-VALIDATIONS, AND WHERE EACH ONE ACTUALLY LIVES ──────
+//
+//   (a) is the calling agent permitted   decideAgentCall's edge check, above.
+//   (b) is the ORIGINAL USER permitted   decideAgentCall's identity check, above.
+//   (c) is the specific RECORD in scope  NEW, this section — 16.B.14's
+//                                        row-scope mechanism, composed, not
+//                                        reimplemented.
+//   (d) which FIELDS may be returned     NOT this file's job. redactMoney /
+//                                        stripDeep (redact.ts) already own
+//                                        this, applied by the CALLER to
+//                                        whatever it fetches after a decision
+//                                        here is `allowed` — exactly how
+//                                        executeBrainTool's client_360 case
+//                                        already applies them to a direct
+//                                        request. Re-deriving field redaction
+//                                        here would be a second copy of a
+//                                        rule redact.ts already owns.
+//
+// (a) and (b) are answered by calling resolveAgentCall VERBATIM below — never
+// re-derived, the same reason decideAgentCall itself calls resolveIdentity()
+// rather than a hand-rolled RPC (see this file's top header). (c) needs the
+// request's own args, which resolveAgentCall has no parameter for and must
+// not gain one for: every caller of resolveAgentCall today names no record,
+// and a parameter nothing passes is the exact client.money-gates-nothing
+// shape this codebase has already shipped more than once. So (c) is answered
+// one layer up, in resolveAgentCapabilityRequest, strictly after (a)+(b) have
+// already cleared.
+//
+// ── WHY A SECOND assistant_calls ROW, NOT A REWRITE OF resolveAgentCall's ──
+//
+// resolveAgentCall's own logAgentCall still fires exactly as 0131 shipped it
+// — one row, request_name NULL, "may A ever call B for this person". This
+// section logs a SEPARATE row, request_name NOT NULL, "may A ask B this
+// SPECIFIC thing about this SPECIFIC record" — a different evaluation, not a
+// correction of the first. See migration 0134's own header for why collapsing
+// the two (e.g. updating resolveAgentCall's fire-and-forget insert after the
+// fact) is the wrong shape: that insert's row id is never returned, so
+// "update it afterwards" would mean racing a read against an insert this file
+// does not own.
+
+/**
+ * The closed vocabulary. One member per NAMED capability request, each with
+ * its OWN fixed argument shape — the same discipline executeBrainTool's
+ * switch(name) dispatch (tools.ts) already applies to a MODEL calling a TOOL,
+ * carried one level up to an AGENT calling an AGENT. Mirrored, not
+ * paraphrased, by migration 0134's assistant_calls_request_name_check —
+ * change one, change the other, and run `npm run eval:agent-capability-requests`,
+ * which asserts they still agree rather than trusting that they do.
+ *
+ * Three members, not one: 16.B.15's own text gives exactly one example
+ * (request_renewal_status). A vocabulary of one is a hardcoded case wearing a
+ * type's clothes: request_client_summary and request_ticket_status prove the
+ * shape generalises across two different capabilities (client.records,
+ * tickets) and two different tables (maintenance_plans, tickets) — the second
+ * of which has NO seeded row-scope rule at all, which is deliberate (see
+ * CAPABILITY_REQUEST_TARGETS below) and exercises the "absence means
+ * unscoped" branch row-scope.ts documents, not only the narrowing one.
+ */
+export type AgentCapabilityRequest =
+  | { name: "request_renewal_status"; args: { clientId: string } }
+  | { name: "request_client_summary"; args: { clientId: string } }
+  | { name: "request_ticket_status"; args: { ticketId: string } };
+
+export type AgentCapabilityRequestName = AgentCapabilityRequest["name"];
+
+/**
+ * The same three names as a plain array, for a caller (the eval) that wants
+ * to enumerate the vocabulary without constructing one of each — and so the
+ * eval can assert this array's contents equal migration 0134's CHECK
+ * constraint's own list by re-reading pg_constraint, rather than trusting the
+ * two were typed identically by hand.
+ */
+export const AGENT_CAPABILITY_REQUEST_NAMES: readonly AgentCapabilityRequestName[] = [
+  "request_renewal_status",
+  "request_client_summary",
+  "request_ticket_status",
+];
+
+export interface CapabilityRequestTarget {
+  /** The capability THIS SPECIFIC request needs — checked against identity.capabilities below, finer-grained than identity.allowed, which only proves at least one capability is held. */
+  capabilityKey: Capability;
+  /** The table 16.B.14 row-scope (if any) is evaluated against. */
+  tableName: string;
+  /** The column on that table holding the record's own primary key. */
+  idColumn: string;
+}
+
+/**
+ * Static metadata per request NAME — capability, table, id column — but not
+ * a specific record; capabilityRequestRecordId below is the per-CALL half,
+ * split out because only it needs a real request's args.
+ *
+ * request_renewal_status and request_client_summary both target
+ * maintenance_plans under client.records — the exact (capability, table)
+ * pair 0132 seeded a real row-scope rule for (project_manager / pm_name), so
+ * a constructed proof against either one exercises a rule that already ships
+ * live rather than one invented for this probe. request_ticket_status
+ * targets tickets under the DIFFERENT capability `tickets`, for which no
+ * row-scope rule exists anywhere in capability_row_scopes today — included
+ * deliberately so the mechanism is proven against BOTH branches row-scope.ts
+ * documents: a rule that narrows, and an absence that means unscoped, not
+ * refused.
+ */
+export const CAPABILITY_REQUEST_TARGETS: Record<AgentCapabilityRequestName, CapabilityRequestTarget> = {
+  request_renewal_status: { capabilityKey: "client.records", tableName: "maintenance_plans", idColumn: "client_id" },
+  request_client_summary: { capabilityKey: "client.records", tableName: "maintenance_plans", idColumn: "client_id" },
+  request_ticket_status: { capabilityKey: "tickets", tableName: "tickets", idColumn: "id" },
+};
+
+/**
+ * The one record a request names, read out of its OWN typed args — never a
+ * second, freestanding argument a caller could point somewhere the request
+ * itself does not name. The `default` branch is unreachable for any member of
+ * the union above and exists so a FOURTH request name added to the union
+ * without a matching case here is a COMPILE error, not a silent `undefined` —
+ * the same "a shape nothing can populate outside the closed set" property the
+ * union already gives the request's NAME, extended to its recordId.
+ */
+function capabilityRequestRecordId(request: AgentCapabilityRequest): string {
+  switch (request.name) {
+    case "request_renewal_status":
+      return request.args.clientId;
+    case "request_client_summary":
+      return request.args.clientId;
+    case "request_ticket_status":
+      return request.args.ticketId;
+    default: {
+      const exhaustive: never = request;
+      throw new Error(`[agent-links] unhandled capability request: ${JSON.stringify(exhaustive)}`);
+    }
+  }
+}
+
+export type CapabilityRequestVerdict = AgentCallVerdict | "capability_not_held" | "record_not_in_scope";
+
+export interface CapabilityRequestDecision {
+  allowed: boolean;
+  verdict: CapabilityRequestVerdict;
+  request: AgentCapabilityRequest;
+  /** Carried through from the underlying AgentCallDecision — present whenever decideAgentCall resolved far enough to produce one, refusal or allow alike. */
+  identity?: BrainIdentity;
+}
+
+/**
+ * THE COMPOSITION 16.B.15.1 ASKS FOR, AS A PURE FUNCTION — same split as
+ * decideAgentCall/resolveAgentCall above: this takes an ALREADY-COMPUTED
+ * AgentCallDecision (16.B.13's edge + identity check, produced by
+ * resolveAgentCall, UNCHANGED below) and an already-computed row-scope
+ * verdict, and composes them. It never re-derives either half, and the two
+ * new verdicts below are UNREACHABLE unless `base.allowed` is already true —
+ * matching migration 0134's own comment that they compose strictly after the
+ * original five, never instead of them.
+ *
+ * `recordInScope`:
+ *   null  — no row-scope rule applies to (this person, this request's
+ *           capability, this request's table). Matches row-scope.ts's own
+ *           documented convention: absence of a rule means UNSCOPED, not
+ *           refused. This narrows a grant decideAgentCall already made; it
+ *           does not add a new floor — the identical reasoning 0132's header
+ *           gives for employee_row_scope's own empty-result case.
+ *   true  — a rule applies and the named record matches it.
+ *   false — a rule applies and the record does not match it, OR a lookup
+ *           error made the match unconfirmable (fail CLOSED, matching every
+ *           other resolver in this file), OR the record does not exist at
+ *           all. All three read the same from here: refusing existence
+ *           disclosure to an out-of-scope caller is the conservative choice.
+ */
+export function decideCapabilityRequest(
+  request: AgentCapabilityRequest,
+  base: AgentCallDecision,
+  recordInScope: boolean | null
+): CapabilityRequestDecision {
+  if (!base.allowed) {
+    return { allowed: false, verdict: base.verdict, request, identity: base.identity };
+  }
+
+  // base.allowed === true only when decideAgentCall's own final branch
+  // produced an identity (see its own comment) — asserted rather than
+  // trusted, because a caller-bug shape here (allowed=true, no identity) must
+  // fail closed rather than read a capability off nothing.
+  if (!base.identity) {
+    return { allowed: false, verdict: "user_not_permitted", request };
+  }
+  const identity = base.identity;
+
+  const target = CAPABILITY_REQUEST_TARGETS[request.name];
+  if (!identity.capabilities.has(target.capabilityKey)) {
+    // identity.allowed only proves at least one capability is held
+    // (access.ts: "capabilities.size > 0"), not that THIS ONE is — reachable
+    // today by construction: a role holding client.records but not tickets,
+    // asking a request_ticket_status. See evals/agent-capability-request.mjs.
+    return { allowed: false, verdict: "capability_not_held", request, identity };
+  }
+
+  if (recordInScope === false) {
+    return { allowed: false, verdict: "record_not_in_scope", request, identity };
+  }
+
+  return { allowed: true, verdict: "allowed", request, identity };
+}
+
+/**
+ * THE I/O HALF, one level above resolveAgentCall. Composes (a)+(b) by calling
+ * resolveAgentCall VERBATIM, then answers (c) itself using 16.B.14's own
+ * exported functions — never a hand-rolled query against
+ * capability_row_scopes, the identical discipline decideAgentCall applies to
+ * resolveIdentity().
+ *
+ * recordInScope is computed whenever base.allowed && an employee id exists —
+ * even in the branch decideCapabilityRequest will end up refusing on
+ * capability_not_held regardless. That is a spare round trip on a call that
+ * was always going to be refused, accepted deliberately rather than
+ * short-circuiting on a SECOND, duplicated capabilities.has() check here:
+ * two places deciding "is the capability held" is the exact readFixtureDates()
+ * shape this file's own top header exists to not repeat, and level 4 has no
+ * hot path to protect it for (resolveAgentCall's own reasoning, one layer
+ * down).
+ */
+export async function resolveAgentCapabilityRequest(
+  supabase: SupabaseClient,
+  request: AgentCapabilityRequest,
+  opts: AgentCallOptions
+): Promise<CapabilityRequestDecision> {
+  const base = await resolveAgentCall(supabase, opts);
+  const employeeId = base.identity?.employee?.id ?? null;
+
+  if (!base.allowed || !employeeId) {
+    // Refused at the edge/identity gate, or allowed with no employee row to
+    // scope against (the service-caller shape resolveAgentCall's own header
+    // says must never occur on this path, but a caller-bug reaching it here
+    // must still not throw) — (c) has nothing to check either way, so it is
+    // skipped rather than guessed at.
+    const decision = decideCapabilityRequest(request, base, null);
+    logCapabilityRequest(supabase, opts, decision);
+    return decision;
+  }
+
+  const target = CAPABILITY_REQUEST_TARGETS[request.name];
+  const recordId = capabilityRequestRecordId(request);
+
+  const { rules, error: scopeLookupError } = await getRowScope(supabase, {
+    employeeId,
+    capabilityKey: target.capabilityKey,
+    tableName: target.tableName,
+  });
+
+  let recordInScope: boolean | null;
+  if (scopeLookupError) {
+    console.error("[agent-links] getRowScope failed for capability request", scopeLookupError);
+    recordInScope = false; // fail CLOSED — an unconfirmable scope is not an unscoped one
+  } else if (rules.length === 0) {
+    recordInScope = null; // unscoped — see decideCapabilityRequest's own comment
+  } else {
+    const { data: scopedRows, error: existsError } = await applyRowScope(
+      supabase.from(target.tableName).select(target.idColumn).eq(target.idColumn, recordId),
+      rules
+    ).limit(1);
+    if (existsError) {
+      console.error("[agent-links] row-scope existence check failed", existsError);
+      recordInScope = false;
+    } else {
+      recordInScope = (scopedRows ?? []).length > 0;
+    }
+  }
+
+  const decision = decideCapabilityRequest(request, base, recordInScope);
+  logCapabilityRequest(supabase, opts, decision);
+  return decision;
+}
+
+/**
+ * Fire-and-forget, matching logAgentCall above — a SEPARATE row, request_name
+ * NOT NULL, never a rewrite of what resolveAgentCall's own logAgentCall just
+ * wrote. See migration 0134's header for why two rows is the right shape.
+ */
+function logCapabilityRequest(
+  supabase: SupabaseClient,
+  opts: Pick<AgentCallOptions, "callerAgentKey" | "targetAgentKey" | "channelKey" | "conversationId">,
+  decision: CapabilityRequestDecision
+): void {
+  void supabase
+    .from("assistant_calls")
+    .insert({
+      caller_key: opts.callerAgentKey,
+      target_key: opts.targetAgentKey,
+      employee_id: decision.identity?.employee?.id ?? null,
+      channel_key: opts.channelKey ?? null,
+      conversation_id: opts.conversationId ?? null,
+      verdict: decision.verdict,
+      reason: decision.identity?.reason ?? null,
+      request_name: decision.request.name,
+      request_args: decision.request.args,
+    })
+    .then(({ error }) => {
+      if (error) console.error("[agent-links] assistant_calls insert (capability request) failed", error);
+    });
+}

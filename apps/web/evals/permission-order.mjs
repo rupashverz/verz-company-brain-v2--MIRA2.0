@@ -182,13 +182,19 @@ const reasonerClean = stripComments(reasonerRaw);
 // ═══════════════════════════════════════════════════════════════════════════
 section("1. THE ROUTE'S FIVE GATES, EXTRACTED FROM CURRENT SOURCE — not a table someone wrote down in 2026-08-23");
 
-const DECLARED_ROUTE_ORDER = ["resolveChannel", "resolveIdentity", "checkLimits", "allowedToolNames", "directRun"];
+// 16.B.8 (wave 10) inserted checkToolCallPolicies between allowedToolNames and
+// directRun — found and added here during integration, not by the lane that
+// built it (out of its own file ownership), the same "extend rather than
+// leave to go stale immediately" discipline this file exists to enforce on
+// everyone else.
+const DECLARED_ROUTE_ORDER = ["resolveChannel", "resolveIdentity", "checkLimits", "allowedToolNames", "checkToolCallPolicies", "directRun"];
 
 const routeCalls = {
   resolveChannel: findCall(routeRaw, routeClean, /await\s+resolveChannel\(\s*supabase/, "resolveChannel"),
   resolveIdentity: findCall(routeRaw, routeClean, /await\s+resolveIdentity\(\s*supabase/, "resolveIdentity"),
   checkLimits: findCall(routeRaw, routeClean, /await\s+checkLimits\(\s*supabase/, "checkLimits"),
   allowedToolNames: findCall(routeRaw, routeClean, /await\s+allowedToolNames\(\s*supabase/, "allowedToolNames"),
+  checkToolCallPolicies: findCall(routeRaw, routeClean, /await\s+checkToolCallPolicies\(\s*supabase/, "checkToolCallPolicies"),
   directRun: findCall(routeRaw, routeClean, /direct\.run\(\{/, "directRun"),
 };
 
@@ -209,7 +215,7 @@ section("2. DECLARED ORDER HOLDS, TODAY, ON THE REAL SEQUENCE");
   const seq = Object.values(routeCalls).filter(Boolean);
   const result = assertOrder(seq, DECLARED_ROUTE_ORDER);
   check(
-    "resolveChannel < resolveIdentity < checkLimits < allowedToolNames < directRun",
+    "resolveChannel < resolveIdentity < checkLimits < allowedToolNames < checkToolCallPolicies < directRun",
     result.ok,
     result.ok ? result.observed.join(" < ") : result.violations.join("; ")
   );
@@ -222,6 +228,14 @@ section("3. THE FIRST THREE ARE EARLY-RETURN GATES, NOT MERELY EARLIER CODE");
     ["resolveChannel", "checkLimits", /if\s*\(\s*!channelResolution\.ok\s*\)/],
     ["resolveIdentity", "checkLimits", /if\s*\(\s*!identity\.allowed\s*\)/],
     ["checkLimits", "allowedToolNames", /if\s*\(\s*!limits\.allowed\s*\)/],
+    // 16.B.8 (wave 10). `flag` warns and falls through; only `!== "allow"`
+    // (refuse or require_approval, today only refuse is seeded) is a real
+    // gate — the else-if is the guard, not the flag branch above it. No
+    // trailing string literal in this pattern: routeClean blanks out quoted
+    // content char-for-char (including the quote marks themselves), so
+    // matching `"allow"` literally against the CLEANED text never succeeds —
+    // \s* alone covers whatever a blanked string leaves behind.
+    ["checkToolCallPolicies", "directRun", /else\s+if\s*\(\s*policyVerdict\.verdict\s*!==/],
   ];
   for (const [gateKey, boundKey, guardPattern] of GUARDS) {
     const gate = routeCalls[gateKey];
@@ -245,7 +259,15 @@ section("4. STRUCTURAL (compiler-enforced) vs CONVENTION-ONLY (position alone) �
     ["resolveChannel", "resolveIdentity", /\bchannelKey\b/, "structural"],
     ["resolveIdentity", "checkLimits", /\bidentity\.|(?:^|\W)employee\b/, "structural"],
     ["checkLimits", "allowedToolNames", /\blimits\b/, "convention-only"],
-    ["allowedToolNames", "directRun", /\btools\b/, "structural"],
+    // 16.B.8 (wave 10) inserted a new node between allowedToolNames and
+    // directRun, splitting the old single pair into two: the check's OWN
+    // arguments reference `tools` (structural), but directRun's own
+    // arguments reference nothing checkToolCallPolicies produced —
+    // `policyVerdict` is read only by the early-return guard above, never
+    // passed on — so this is a SECOND convention-only link, not a third
+    // structural one.
+    ["allowedToolNames", "checkToolCallPolicies", /\btools\b/, "structural"],
+    ["checkToolCallPolicies", "directRun", /\bpolicyVerdict\b/, "convention-only"],
   ];
   for (const [fromKey, toKey, depPattern, expected] of LINKS) {
     const to = routeCalls[toKey];

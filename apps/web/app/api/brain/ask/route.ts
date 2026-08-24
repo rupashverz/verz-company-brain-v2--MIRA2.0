@@ -18,6 +18,7 @@ import { ReasonerError, writeTrace, type ToolTrace } from "@/lib/brain/trace";
 import { direct } from "@/lib/brain/reasoners";
 import type { LlmUsage } from "@/lib/brain/llm/types";
 import { resolveIdentity, allowedToolNames, touchEmployee } from "@/lib/brain/access";
+import { checkToolCallPolicies } from "@/lib/brain/policy";
 import { hasValidServiceToken } from "@/lib/auth";
 import {
   cacheEligibility,
@@ -543,6 +544,42 @@ export async function POST(req: NextRequest) {
       const tools = identity.isServiceCaller
         ? undefined
         : await allowedToolNames(supabase, assistantKey, identity);
+
+      // 16.B.8. THE POLICY ENGINE. docs/ARCHITECTURE_DECISION.md's gateway
+      // diagram places this between identity and the (not yet built) unified
+      // permission context, i.e. as early as possible after identity — but
+      // this rule's subject is WHICH TOOLS this request could reach, which
+      // does not exist until the line above has run. This is therefore the
+      // earliest point in the CURRENT route where it can be evaluated
+      // meaningfully, not a deliberately late placement. It sits before the
+      // cache lookup below on purpose: a cached answer must not bypass a
+      // policy that has since started firing, and the check is cheap (one
+      // small reference-table read) relative to everything after it.
+      //
+      // Deliberately NOT evaluated for the identity-question fast path above
+      // this branch or the dify branch below — neither computes a tool set at
+      // all, so there is nothing here for this rule's subject to be. See
+      // lib/brain/policy.ts's header for the same gap stated against
+      // `undefined` tools (the service-caller case), which this inherits
+      // rather than re-deciding.
+      const policyVerdict = await checkToolCallPolicies(supabase, tools);
+      if (policyVerdict.verdict === "flag") {
+        console.warn(`[brain/ask] policy flagged — ${policyVerdict.detail}`);
+      } else if (policyVerdict.verdict !== "allow") {
+        await recordRefusal(supabase, {
+          channel: kind,
+          reason: policyVerdict.reason ?? "policy_refused",
+          employeeId: identity.employee?.id ?? null,
+          identityHint: identity.employee?.email ?? body.employeeExternalId ?? null,
+          question: body.question,
+          detail: policyVerdict.detail,
+        });
+        return NextResponse.json(
+          { error: policyVerdict.message ?? "This request is blocked by policy.", reason: policyVerdict.reason },
+          { status: 403 }
+        );
+      }
+
       let { systemPrompt } = await getAssistantConfig(supabase, assistantKey);
 
       // Pin a candidate prompt. Validated ABOVE this branch (16.0.2.8); by the
