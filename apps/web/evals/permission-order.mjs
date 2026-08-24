@@ -357,13 +357,20 @@ section("6. 16.B.18.3's NAMED HOLE — frozen as documented, intentional, CURREN
   // must be held to the same rule a real one is: a service caller sees every
   // field, everyone else is filtered by their own capabilities — so this
   // third occurrence is the SAME pattern applied consistently, not a new one.
+  //
+  // FOURTH SITE ADDED 16.A.6 — same reasoning again, applied to the fast-path
+  // attempt: `tryFastPath()` calls the exact same `executeBrainTool` a live
+  // tool call or the prefetch would, so it must be handed the exact same
+  // capabilities expression — a service caller unredacted, everyone else
+  // filtered by their own rights. Not a new pattern; the same one at a
+  // fourth call site, counted rather than silently changing the number.
   const capsHole = [...routeClean.matchAll(/identity\.isServiceCaller\s*\?\s*undefined\s*:\s*identity\.capabilities/g)];
   check(
     "the SAME exemption also strips field-level redaction — `capabilities: identity.isServiceCaller ? undefined : identity.capabilities`",
-    capsHole.length === 3,
-    capsHole.length === 3
-      ? `route.ts:${capsHole.map((m) => lineOf(routeRaw, m.index)).join(", ")} (tool-call path + cache-eligibility path + 16.A.7's prefetch)`
-      : `found ${capsHole.length} occurrences, expected exactly 3 — count this if a fourth call site is added`
+    capsHole.length === 4,
+    capsHole.length === 4
+      ? `route.ts:${capsHole.map((m) => lineOf(routeRaw, m.index)).join(", ")} (tool-call path + cache-eligibility path + 16.A.7's prefetch + 16.A.6's fast path)`
+      : `found ${capsHole.length} occurrences, expected exactly 4 — count this if a fifth call site is added`
   );
 
   const toolsSrc = fs.readFileSync(TOOLS_PATH, "utf8");

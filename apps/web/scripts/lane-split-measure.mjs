@@ -35,16 +35,17 @@
  *                   answer to diff", which is a different question than "did a
  *                   model run".
  *
- * A fourth value — 16.A.6's fast-path router, which also answers with no
- * model, from one tool call against Postgres rather than a cached prior
- * answer — is NOT measured here because nothing produces it yet. Reporting a
- * `fast_path` share of 0% would read as "built and unused" rather than
- * "not built", which is the exact "control that renders as configured, isn't"
- * shape CLAUDE.md keeps finding (client.money, model_providers.status). When
- * 16.A.6 ships its first real answer, this script picks it up automatically —
- * lib/brain/lane.ts's LIVE_LANE_VALUES is the one place that would need a
- * fourth string added, and this script's percentages fall out of a GROUP BY,
- * not a hardcoded list of buckets.
+ * A fourth value — `fast_path` (16.A.6, migration 0149) — answers with no
+ * model too, from one tool call against Postgres rather than a cached prior
+ * answer. IT IS NOW MEASURED HERE, because it is now built: this is the
+ * update the paragraph above predicted, made when 16.A.6 shipped its first
+ * real no-model answer. A `fast_path` share of 0% immediately after deploy
+ * means exactly what it says — nobody has yet asked a real question shaped
+ * like one of its three rules — and is reported as that, not hidden, for the
+ * same reason a 0% cache_hit share has always been reported here rather than
+ * omitted: CLAUDE.md's "control that renders as configured, isn't" shape
+ * (client.money, model_providers.status) is what a script that only reports
+ * a lane once it has a nonzero count would silently become.
  *
  * ── REAL COLUMN, OR DERIVED — AND IT SAYS WHICH ─────────────────────────────
  *
@@ -70,11 +71,13 @@ import { loadEnvLocal, v2Client, selectAll, normaliseQuestion } from "./corpus-m
 // does, with a comment pointing at the source rather than a shared import.
 const STATIC_ANSWER_MODEL = "static:introduction"; // app/api/brain/ask/route.ts
 const CACHE_HIT_MODEL_SENTINEL = "cache:hit"; // lib/brain/answer-cache.ts's CACHE_HIT_MODEL
+const FAST_PATH_MODEL_SENTINEL = "fast_path:template"; // lib/brain/lane.ts's FAST_PATH_MODEL_SENTINEL
 
-/** The same mapping migration 0148 backfills with. Keep the two in step. */
+/** The same mapping migration 0148 (and 0149's widening) backfills with. Keep the three in step. */
 function deriveLane(modelUsed) {
   if (modelUsed === STATIC_ANSWER_MODEL) return "static_answer";
   if (modelUsed === CACHE_HIT_MODEL_SENTINEL) return "cache_hit";
+  if (modelUsed === FAST_PATH_MODEL_SENTINEL) return "fast_path";
   return "model";
 }
 
@@ -129,10 +132,12 @@ export async function measureLaneSplit(sb) {
   }
 
   const splitOf = (rows) => {
-    const counts = { static_answer: 0, cache_hit: 0, model: 0 };
+    const counts = { static_answer: 0, cache_hit: 0, model: 0, fast_path: 0 };
     for (const c of rows) counts[lane(c)] = (counts[lane(c)] ?? 0) + 1;
     const total = rows.length;
-    const noModel = counts.static_answer + counts.cache_hit;
+    // fast_path (16.A.6) is a THIRD no-model lane, same as static_answer and
+    // cache_hit — a request that took it never reached a model this turn.
+    const noModel = counts.static_answer + counts.cache_hit + counts.fast_path;
     return { total, counts, noModel, noModelPct: total ? (noModel / total) * 100 : null };
   };
 
@@ -191,8 +196,9 @@ async function main() {
     line("  total", s.total);
     line("  static_answer (identity fast path)", `${s.counts.static_answer}  (${pct(s.counts.static_answer, s.total)})`);
     line("  cache_hit (16.A.5)", `${s.counts.cache_hit}  (${pct(s.counts.cache_hit, s.total)})`);
+    line("  fast_path (16.A.6 — rule + one tool call, no model)", `${s.counts.fast_path}  (${pct(s.counts.fast_path, s.total)})`);
     line("  model (reasoner ran, incl. deadline:exceeded)", `${s.counts.model}  (${pct(s.counts.model, s.total)})`);
-    line("  NO MODEL AT ALL (static_answer + cache_hit)", `${s.noModel}  (${pct(s.noModel, s.total)})`);
+    line("  NO MODEL AT ALL (static_answer + cache_hit + fast_path)", `${s.noModel}  (${pct(s.noModel, s.total)})`);
     console.log("");
   };
 
@@ -202,6 +208,30 @@ async function main() {
   console.log("HUMAN TRAFFIC ONLY — the number that answers 'what fraction of real questions never touched a model'.");
   console.log("(16.A.5.2's own precedent: quoting the all-traffic figure as the human one is the mistake to avoid.)");
   printSplit("", m.human);
+
+  // 16.A.6.5's own stated floor, checked against HUMAN traffic specifically —
+  // the same population the 15% target was written against ("605 questions,
+  // 149 distinct, 4.06x repeat"), never the all-traffic figure (16.A.5.2's
+  // mistake to avoid, immediately above).
+  {
+    const share = m.human.total ? (m.human.counts.fast_path / m.human.total) * 100 : null;
+    // ZERO fast_path rows is not evidence the rule set is too narrow — it is
+    // also exactly what "the code has not been asked a matching question
+    // since it deployed" looks like, and this script cannot tell the two
+    // apart from the data alone. Only a genuine BELOW-15%-WITH-SOME-HITS
+    // reading, or a healthy sample with a hit rate that has settled, earns
+    // the stronger verdict — a lesson this repo has paid for once already
+    // (CP8: an empty row cannot corroborate a conclusion either way).
+    const verdict =
+      share === null
+        ? "no human traffic to measure yet"
+        : m.human.counts.fast_path === 0
+          ? "0 fast_path hits so far — expected immediately after deploy (nobody has asked a matching question yet); NOT evidence the rule set is too narrow. Re-run once real traffic has had a chance to hit it."
+          : share >= 15
+            ? "CLEARS the 15% floor"
+            : `does NOT clear the 15% floor (${m.human.total < 20 ? "small sample — treat as directional, not conclusive" : "the rule set is too narrow to be worth its maintenance per 16.A.6.5's own stated bar"})`;
+    console.log(`16.A.6.5's 15% floor, on human traffic: ${share === null ? "—" : share.toFixed(1) + "%"} — ${verdict}\n`);
+  }
 
   console.log(`EVAL TRAFFIC (${m.eval.total} rows) and MACHINE TRAFFIC (${m.machine.total} rows) — reported, not folded in.`);
   printSplit("  eval", m.eval);

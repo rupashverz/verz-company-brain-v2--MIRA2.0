@@ -1,0 +1,94 @@
+import type { SupabaseClient } from "@supabase/supabase-js";
+import { executeBrainTool } from "@/lib/brain/tools";
+import { summariseToolResult, type ToolTrace } from "@/lib/brain/trace";
+import { planFastPathRule, interpretFastPathResult } from "@/lib/brain/fast-path-rules";
+
+/**
+ * 16.A.6 — FAST-PATH ROUTER, the Supabase-dependent half.
+ *
+ * Everything that decides WHETHER a question qualifies and WHAT the answer
+ * says lives in fast-path-rules.ts, dependency-free and unit-testable
+ * without a database. This file is deliberately thin: resolve a plan, call
+ * the ONE real tool through `executeBrainTool` — never a second,
+ * parallel implementation of search_clients/client_360/website_360's own
+ * matching — and hand the raw result back to be interpreted.
+ *
+ * ── THE SAME GATE, NOT A NEW ONE (16.A.6.3) ──────────────────────────────────
+ *
+ * `tools` is exactly the `allowedToolNames()` result route.ts already
+ * computed for the live model call. If the tool this plan needs is not in
+ * that set, this returns null (fall through) without calling anything — the
+ * identical refusal shape `firePrefetchForQuestion` already uses for the
+ * same reason. `capabilities` is threaded into `executeBrainTool` unchanged,
+ * so `redactMoney`/`stripDeep` run on the result exactly as they do on the
+ * slow path — there is no second call to `client_360`/`website_360` with a
+ * looser gate, because there is no second implementation of either.
+ *
+ * ── WHY THIS RUNS BEFORE THE PREFETCH, NOT ALONGSIDE IT ──────────────────────
+ *
+ * A fast-path hit means no reasoner runs at all, so firing 16.A.7's
+ * speculative prefetch first would be Postgres load spent on a model call
+ * that is never going to happen. This is `await`ed fully before route.ts
+ * decides whether to fire the prefetch and call the reasoner — see
+ * app/api/brain/ask/route.ts for the exact placement, in the same family of
+ * early-exit checks as the identity fast path and the answer-cache lookup,
+ * cache lookup first (cheapest — a stored string, zero tool calls), this
+ * second (one Postgres round trip, no model), reasoner last.
+ */
+export interface FastPathHit {
+  answer: string;
+  /** One entry, appended to the request's trace — a tool genuinely ran. */
+  trace: ToolTrace;
+}
+
+export async function tryFastPath(
+  supabase: SupabaseClient,
+  question: string,
+  opts: {
+    capabilities: Set<string> | undefined;
+    /** allowedToolNames() result. undefined = unrestricted (service callers, allow_all mode). */
+    tools: Set<string> | undefined;
+  }
+): Promise<FastPathHit | null> {
+  const plan = planFastPathRule(question);
+  if (!plan) return null;
+
+  // THE TOOL IS REFUSED IF THE ASKER MAY NOT CALL IT (16.A.6.3), checked
+  // BEFORE any Postgres round trip — the identical early-bailout shape
+  // firePrefetchForQuestion already uses in tools.ts.
+  if (opts.tools && !opts.tools.has(plan.toolName)) return null;
+
+  const startedAt = Date.now();
+  // `identity` (row-level ABAC, 16.B.14) is omitted here — see route.ts's
+  // call site for why matching reasoner.ts's own omission is the correct
+  // parity, not a gap.
+  const result = await executeBrainTool(supabase, plan.toolName, plan.toolArgs, opts.capabilities);
+  const durationMs = Date.now() - startedAt;
+
+  const answer = interpretFastPathResult(plan, result);
+  if (!answer) return null; // ambiguous/insufficient once the real data came back — fall through
+
+  const { summary, rows, ok, error } = summariseToolResult(plan.toolName, result);
+  return {
+    answer,
+    trace: {
+      seq: 1,
+      // Round 0: this tool call happened OUTSIDE any model round — there was
+      // no model turn for it to belong to. The reasoner's own rounds start
+      // at 1 (reasoner.ts: `round: round + 1`), so 0 cannot collide with a
+      // real round number.
+      round: 0,
+      toolName: plan.toolName,
+      arguments: plan.toolArgs,
+      ok,
+      // The same bracketed-marker shape `[prefetch]` and `[money redacted]`
+      // already use (16.A.7.4's own precedent) — no new column needed to say
+      // a tool call was served through the fast lane rather than a model's
+      // own tool dispatch.
+      resultSummary: `${summary} [fast_path]`,
+      resultRows: rows,
+      error,
+      durationMs,
+    },
+  };
+}

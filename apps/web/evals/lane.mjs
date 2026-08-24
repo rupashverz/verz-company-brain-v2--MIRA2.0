@@ -1,25 +1,31 @@
 #!/usr/bin/env node
 /**
- * THE LANE MUST NAME WHICH OF THE THREE DID-A-MODEL-RUN PATHS ANSWERED.
- * ROADMAP 16.A.11.
+ * THE LANE MUST NAME WHICH OF THE FOUR DID-A-MODEL-RUN PATHS ANSWERED.
+ * ROADMAP 16.A.11 / 16.A.6.
  *
  *   node evals/lane.mjs
  *
  * ── WHAT THIS SUITE CAN AND CANNOT PROVE ─────────────────────────────────────
  *
- * Two of the three live lanes (`static_answer`, `model`) are exercised by real
- * production traffic — 47 and 928 rows respectively on 2026-08-25. The third,
- * `cache_hit`, has ZERO real rows: `BRAIN_ANSWER_CACHE` defaults off and this
- * deployment has never served a hit (`node scripts/lane-split-measure.mjs`
- * confirms it). A suite that only checked real history would report PASS for
- * `cache_hit` by never looking at it — the CP8 failure (`merge-rules.mjs`): an
- * empty row cannot corroborate. So `cache_hit` is proven a different way,
- * below, with a synthetic row this suite inserts and deletes itself.
+ * Two of the four live lanes (`static_answer`, `model`) are exercised by real
+ * production traffic — 47 and 928 rows respectively on 2026-08-25. `cache_hit`
+ * has ZERO real rows: `BRAIN_ANSWER_CACHE` defaults off and this deployment has
+ * never served a hit. `fast_path` (16.A.6, migration 0149) is the newest and
+ * also has zero real rows at the moment this migration lands — nobody has yet
+ * asked a real question shaped like one of its three rules since the code
+ * deployed. A suite that only checked real history would report PASS for both
+ * by never looking at them — the CP8 failure (`merge-rules.mjs`): an empty row
+ * cannot corroborate. So both are proven a different way, below, with a
+ * synthetic row this suite inserts and deletes itself.
  *
- * `fast_path` (16.A.6) is not proven at all, because nothing produces it. A
- * check that "passed" by asserting a value nothing can write would be the
- * exact placeholder shape this item was told to avoid. Section 3 says so on
- * screen rather than silently omitting the case.
+ * That is a DIFFERENT claim from "16.A.6 works on real questions" — this suite
+ * proves the WIRING (route.ts sets lane/model_used correctly when
+ * lib/brain/fast-path.ts returns a hit, and the constraint admits exactly what
+ * the code can produce) and the RULE-MATCHING logic in isolation
+ * (`evals/fast-path.mjs`, dependency-free, no database). Neither proves real
+ * humans are asking fast-path-shaped questions today — see
+ * `scripts/lane-split-measure.mjs` and the roadmap entry for that honest,
+ * separate number.
  *
  * ── EXIT CODES ────────────────────────────────────────────────────────────
  *
@@ -40,7 +46,7 @@
 import { readFileSync } from "node:fs";
 import { pathToFileURL } from "node:url";
 import { loadEnvLocal, v2Client, selectAll } from "../scripts/corpus-measure.mjs";
-import { LIVE_LANE_VALUES, STATIC_ANSWER_MODEL_SENTINEL } from "../lib/brain/lane.ts";
+import { LIVE_LANE_VALUES, STATIC_ANSWER_MODEL_SENTINEL, FAST_PATH_MODEL_SENTINEL } from "../lib/brain/lane.ts";
 import { CACHE_HIT_MODEL } from "../lib/brain/answer-cache.ts";
 
 let passed = 0;
@@ -81,8 +87,9 @@ function phasePure() {
   section("1. THE LIVE VALUE LIST — closed, and matches what route.ts can write");
 
   check(
-    "LIVE_LANE_VALUES is exactly the three documented values, no more, no fewer",
-    JSON.stringify([...LIVE_LANE_VALUES].sort()) === JSON.stringify(["cache_hit", "model", "static_answer"]),
+    "LIVE_LANE_VALUES is exactly the four documented values, no more, no fewer",
+    JSON.stringify([...LIVE_LANE_VALUES].sort()) ===
+      JSON.stringify(["cache_hit", "fast_path", "model", "static_answer"]),
     JSON.stringify(LIVE_LANE_VALUES)
   );
   check("no duplicates in LIVE_LANE_VALUES", new Set(LIVE_LANE_VALUES).size === LIVE_LANE_VALUES.length);
@@ -102,7 +109,7 @@ function phasePure() {
 
   if (routeSrc) {
     const modelUsedSites = (routeSrc.match(/\bmodelUsed\s*=/g) ?? []).length;
-    const laneSites = (routeSrc.match(/\blane\s*=\s*"(static_answer|cache_hit|model)"/g) ?? []).length;
+    const laneSites = (routeSrc.match(/\blane\s*=\s*"(static_answer|cache_hit|model|fast_path)"/g) ?? []).length;
     check(
       `every modelUsed assignment (${modelUsedSites}) has a matching lane assignment (${laneSites})`,
       modelUsedSites > 0 && modelUsedSites === laneSites,
@@ -124,6 +131,18 @@ function phasePure() {
     check(
       "the direct-reasoner cache-miss branch sets lane = \"model\" beside modelUsed = result.model",
       /modelUsed\s*=\s*result\.model;[\s\S]{0,200}?lane\s*=\s*"model";/.test(routeSrc)
+    );
+    check(
+      '16.A.6: lane = "fast_path" sits beside modelUsed = FAST_PATH_MODEL_SENTINEL',
+      /modelUsed\s*=\s*FAST_PATH_MODEL_SENTINEL;[\s\S]{0,120}?lane\s*=\s*"fast_path";/.test(routeSrc)
+    );
+    check(
+      "16.A.6: the fast-path attempt is resolved BEFORE the cache-hit/else chain, not inside the reasoner branch",
+      /const fastPath = cached\.hit[\s\S]{0,40}\?\s*null[\s\S]{0,80}:\s*await tryFastPath/.test(routeSrc)
+    );
+    check(
+      "16.A.6: the fast-path tool call is gated on the SAME allowedToolNames() set the model is offered (`tools`)",
+      /await tryFastPath\(supabase, body\.question, \{[\s\S]{0,160}?tools,/.test(routeSrc)
     );
     check(
       "lane is a bare field on conversationRow (persisted on every insert)",
@@ -149,9 +168,10 @@ function phasePure() {
 
   section("3. WHAT THIS SUITE DOES NOT AND CANNOT PROVE");
   skip(
-    "fast_path (16.A.6) is written correctly",
-    "16.A.6 is not built. Nothing in this codebase emits lane='fast_path', so there is nothing to test. " +
-      "This is reported here rather than omitted, so a green run cannot be misread as covering it."
+    "real questions actually take the fast_path lane at any particular rate",
+    "16.A.6 is built and wired (checked above) and its rule-matching is proven in evals/fast-path.mjs, but " +
+      "whether real staff traffic hits it is a live-history question, not a wiring one — see " +
+      "scripts/lane-split-measure.mjs and the roadmap entry for the honest current share."
   );
 }
 
@@ -196,6 +216,7 @@ async function phaseHistorical(sb) {
     skip("real static_answer rows are internally consistent", "no column");
     skip("real model rows are internally consistent", "no column");
     skip("real cache_hit rows are internally consistent", "no column");
+    skip("real fast_path rows are internally consistent", "no column");
     return false;
   }
   check("ai_conversations.lane exists", true);
@@ -203,7 +224,7 @@ async function phaseHistorical(sb) {
   const convs = await selectAll(sb, "ai_conversations", "id, lane, model_used, routing_label", "created_at");
   check(`every one of ${convs.length} rows carries a legal lane value`, convs.every((c) => LIVE_LANE_VALUES.includes(c.lane)));
 
-  const byLane = { static_answer: [], cache_hit: [], model: [] };
+  const byLane = { static_answer: [], cache_hit: [], model: [], fast_path: [] };
   for (const c of convs) if (byLane[c.lane]) byLane[c.lane].push(c);
 
   // CP8 guard, per lane, rather than one guard for the whole phase — the three
@@ -240,6 +261,18 @@ async function phaseHistorical(sb) {
     );
   }
 
+  if (byLane.fast_path.length > 0) {
+    check(
+      `all ${byLane.fast_path.length} real fast_path rows carry model_used=FAST_PATH_MODEL_SENTINEL (CP8: non-empty)`,
+      byLane.fast_path.every((c) => c.model_used === FAST_PATH_MODEL_SENTINEL)
+    );
+  } else {
+    skip(
+      "real fast_path rows are internally consistent",
+      "zero exist yet — no real question has taken this lane since 16.A.6 deployed. Proven with a synthetic row in section 5 instead."
+    );
+  }
+
   return true;
 }
 
@@ -251,6 +284,7 @@ async function phaseRoundTrip(sb) {
     skip("a static_answer row round-trips", "migration 0148 not applied yet");
     skip("a cache_hit row round-trips (the case with zero real rows)", "migration 0148 not applied yet");
     skip("a model row round-trips", "migration 0148 not applied yet");
+    skip("a fast_path row round-trips (the case with zero real rows)", "migrations 0148/0149 not applied yet");
     skip("an illegal lane value is REFUSED by the CHECK constraint", "migration 0148 not applied yet");
     skip("a null lane is REFUSED by the NOT NULL constraint", "migration 0148 not applied yet");
     return;
@@ -260,27 +294,54 @@ async function phaseRoundTrip(sb) {
     const row = fixtureRow({
       lane: laneValue,
       model_used:
-        laneValue === "static_answer" ? STATIC_ANSWER_MODEL_SENTINEL : laneValue === "cache_hit" ? CACHE_HIT_MODEL : "kimi-k2.6",
+        laneValue === "static_answer"
+          ? STATIC_ANSWER_MODEL_SENTINEL
+          : laneValue === "cache_hit"
+            ? CACHE_HIT_MODEL
+            : laneValue === "fast_path"
+              ? FAST_PATH_MODEL_SENTINEL
+              : "kimi-k2.6",
       routing_label: laneValue === "cache_hit" ? "cache-hit" : null,
     });
     const { data, error } = await sb.from("ai_conversations").insert(row).select("id, lane").single();
     if (!error) createdIds.push(row.id);
+
+    // THE MIGRATE-BEFORE-DEPLOY WINDOW (CLAUDE.md), for this exact column.
+    // Migration 0148 (the column, three values) can be applied while 0149
+    // (this wave's widening to four) is still sitting unpushed — the
+    // coordinator applies migrations only at the wave boundary. A
+    // check_violation (23514) specifically on `fast_path`, with every OTHER
+    // lane value having just inserted cleanly above, is that window, not a
+    // code defect — reported as NOT_EXERCISED rather than a false FAIL.
+    if (laneValue === "fast_path" && error?.code === "23514") {
+      skip(
+        'a "fast_path" row round-trips',
+        "migration 0149 not applied to this database yet (check_violation on ai_conversations_lane_check) — " +
+          "expected until the coordinator applies it at the wave boundary. Re-run after."
+      );
+      continue;
+    }
+
     check(
-      `a "${laneValue}" row inserts and reads back with lane="${laneValue}"${laneValue === "cache_hit" ? " (the case with zero real rows — proven here instead)" : ""}`,
+      `a "${laneValue}" row inserts and reads back with lane="${laneValue}"${laneValue === "cache_hit" || laneValue === "fast_path" ? " (the case with zero real rows — proven here instead)" : ""}`,
       !error && data?.lane === laneValue,
       error ? error.message : JSON.stringify(data)
     );
   }
 
   // THE ASSERTION THE ITEM'S OWN "NO PLACEHOLDER VALUE" RULE IS ABOUT: the
-  // constraint must refuse a value nothing can legitimately write, including
-  // the reserved-but-unbuilt 'fast_path'. If this insert SUCCEEDS, the
-  // constraint is wider than the code that writes it — exactly the gap that
-  // would let a bug silently claim 16.A.6 is live.
-  const illegalRow = fixtureRow({ lane: "fast_path", model_used: "kimi-k2.6" });
+  // constraint must refuse a value nothing can legitimately write. Migration
+  // 0148 originally used 'fast_path' itself as this probe — the value this
+  // very migration (0149) has now legitimately admitted, because 16.A.6
+  // shipped. Re-pointed at 'task_queue': the ADR's own "three lanes" framing
+  // names a task-queue lane as a real future concept (docs/lane.ts's own
+  // header: "one that queues work ... not reachable from this endpoint
+  // today") — plausible-sounding, and still nothing produces it. If this
+  // insert SUCCEEDS, the constraint is wider than LIVE_LANE_VALUES.
+  const illegalRow = fixtureRow({ lane: "task_queue", model_used: "kimi-k2.6" });
   const { error: illegalErr } = await sb.from("ai_conversations").insert(illegalRow);
   check(
-    "lane='fast_path' is REFUSED — the constraint does not pre-admit a value nothing produces yet",
+    "lane='task_queue' is REFUSED — the constraint does not pre-admit a value nothing produces yet",
     Boolean(illegalErr),
     illegalErr ? undefined : "the insert SUCCEEDED — the CHECK constraint is wider than LIVE_LANE_VALUES"
   );
@@ -334,7 +395,8 @@ async function main() {
   } else if (notExercised > 0) {
     console.log(
       "  NOT_EXERCISED — every check that ran passed, but part of this suite did not run.\n" +
-        "  Expected before migration 0148 is applied; re-run after. Deliberately NOT a pass.\n"
+        "  Expected before migration 0148 or 0149 is applied, or before any real traffic has taken the\n" +
+        "  cache_hit/fast_path lanes; re-run after. Deliberately NOT a pass.\n"
     );
     process.exitCode = 2;
   } else {

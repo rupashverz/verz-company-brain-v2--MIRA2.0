@@ -32,26 +32,25 @@
  *                   before its wall-clock budget ran out, so this is a
  *                   model-lane OUTCOME (a failure mode), not an absence of one.
  *
- * `fast_path` — 16.A.6's not-yet-built router — is DELIBERATELY not a live
- * value. Emitting it from nowhere would be exactly the "control that renders
- * as configured, isn't" shape this repo keeps finding (`client.money`,
- * `model_providers.status`): a lane value with nothing behind it, reading as
- * built when it is not. `LIVE_LANE_VALUES` is the one place a fourth string
- * gets added when 16.A.6 ships its first real no-model answer; widening
- * migration 0148's CHECK constraint at that point is a one-line `ALTER`, not
- * a redesign — the mechanism (decide once, log on the conversation, read by a
- * GROUP BY) does not change shape to gain a third bucket.
+ * `fast_path` (16.A.6) IS NOW LIVE — this is the file this header said would
+ * need the fourth string, and this is that change. `lib/brain/fast-path.ts`
+ * produces it: one tool call against Postgres, resolved by a rule (not a
+ * classifier) in `lib/brain/fast-path-rules.ts`, answered by a template, no
+ * model anywhere in the path. Migration 0149 is the one-line `ALTER` this
+ * header predicted — the mechanism did not change shape to gain a fourth
+ * bucket, exactly as promised.
  */
-export type Lane = "static_answer" | "cache_hit" | "model";
+export type Lane = "static_answer" | "cache_hit" | "model" | "fast_path";
 
 /**
  * Every value a request can produce TODAY. Exhaustive — `route.ts` sets
  * `lane` at exactly the branches this list describes, and `evals/lane.mjs`
- * checks that migration 0148's CHECK constraint allows exactly this set and
- * nothing wider (the same parity discipline as `canonical_domain()` /
- * `canonical-domain.mjs`, and `TIME_SENSITIVE_TOOLS` / `brainTools`).
+ * checks that migration 0148's (and now 0149's) CHECK constraint allows
+ * exactly this set and nothing wider (the same parity discipline as
+ * `canonical_domain()` / `canonical-domain.mjs`, and `TIME_SENSITIVE_TOOLS` /
+ * `brainTools`).
  */
-export const LIVE_LANE_VALUES: readonly Lane[] = ["static_answer", "cache_hit", "model"];
+export const LIVE_LANE_VALUES: readonly Lane[] = ["static_answer", "cache_hit", "model", "fast_path"];
 
 /**
  * The sentinel `model_used` values that name a no-model lane. Route.ts sets
@@ -64,3 +63,14 @@ export const LIVE_LANE_VALUES: readonly Lane[] = ["static_answer", "cache_hit", 
  * `evals/lane.mjs` against the real literals in both files.
  */
 export const STATIC_ANSWER_MODEL_SENTINEL = "static:introduction";
+
+/**
+ * The `model_used` sentinel for a fast-path answer (16.A.6) — mirrors
+ * `STATIC_ANSWER_MODEL_SENTINEL` exactly, and for the same reason: a reader
+ * of `ai_conversations.model_used` must be able to tell "no model ran" from
+ * a real model id without cross-referencing `lane`. Distinct from
+ * `static:introduction` on purpose — the two no-model paths answer
+ * different questions (a fixed script vs. one row from Postgres) and a
+ * dashboard splitting by `model_used` should be able to tell them apart too.
+ */
+export const FAST_PATH_MODEL_SENTINEL = "fast_path:template";

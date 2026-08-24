@@ -40,7 +40,8 @@ import {
 } from "@/lib/brain/guard-injection";
 import { firePrefetchForQuestion } from "@/lib/brain/tools";
 import { clearPrefetch } from "@/lib/brain/prefetch";
-import type { Lane } from "@/lib/brain/lane";
+import { tryFastPath } from "@/lib/brain/fast-path";
+import { FAST_PATH_MODEL_SENTINEL, type Lane } from "@/lib/brain/lane";
 
 // See the comment in app/api/brain/client/[id]/route.ts — without this, the
 // Supabase reads the reasoner's tools make (and the Moonshot call itself)
@@ -458,7 +459,13 @@ export async function POST(req: NextRequest) {
   // Whether a pinned version will actually reach a model. The identity fast
   // path answers from a stored string, so it cannot — and the caller has to be
   // told, or it counts a canned answer as a passing test of the prompt.
-  const promptVersionApplies = !body.promptVersionId || !isIdentityQuestion(body.question);
+  //
+  // `let`, not `const`: 16.A.6's fast path is a SECOND no-model path this
+  // flag has to account for, and whether that one fires is only known once
+  // the reasoner branch below has actually tried it (an async DB call this
+  // early computation cannot see). Set here for the case this can already
+  // decide; the fast-path branch below flips it the same way if it hits.
+  let promptVersionApplies = !body.promptVersionId || !isIdentityQuestion(body.question);
 
   // ABOVE EVERY BRANCH, deliberately. A structural payload must be refused
   // whether the turn would have been answered by the reasoner, by the dify
@@ -665,6 +672,32 @@ export async function POST(req: NextRequest) {
         ? await lookupAnswer(supabase, cacheAddress)
         : ({ hit: false, reason: "disabled" } as const);
 
+      // 16.A.6 — FAST PATH, tried right after the cache lookup and before
+      // anything else in this branch. A hit means no reasoner runs at all,
+      // so this must resolve before the prefetch/routing/reasoner machinery
+      // below even starts — hence computed here, not inside that block.
+      // Skipped entirely on a cache hit: a stored answer is already cheaper
+      // than the one Postgres round trip this costs.
+      //
+      // SAME GATE AS A LIVE TOOL CALL (16.A.6.3): `tools` and `capabilities`
+      // are exactly what the reasoner below would be given, so a refused or
+      // redacted result here refuses/redacts identically to the slow path —
+      // see lib/brain/fast-path.ts for why that is automatic rather than
+      // re-implemented.
+      // `identity` (row-level ABAC, 16.B.14) is deliberately NOT passed here,
+      // matching reasoner.ts's own call to executeBrainTool exactly: that
+      // parameter is not yet threaded through a live question anywhere on
+      // the model path either (see executeBrainTool's own doc comment —
+      // "NOT YET POPULATED FROM A LIVE QUESTION"), so passing it only here
+      // would apply a row-scope restriction to the fast path that the slow
+      // path does not apply, which is the opposite of "the SAME gate".
+      const fastPath = cached.hit
+        ? null
+        : await tryFastPath(supabase, body.question, {
+            capabilities: identity.isServiceCaller ? undefined : identity.capabilities,
+            tools,
+          });
+
       if (cached.hit) {
         answer = cached.answer;
         // 15.0.4.1 — no model ran, and the ledger says so rather than naming one
@@ -676,6 +709,25 @@ export async function POST(req: NextRequest) {
         cachedAt = cached.createdAt;
         // usage, tierUsed, providerKey and trace stay at their declared values.
         // Zero would claim a call that consumed nothing; there was no call.
+      } else if (fastPath) {
+        // 16.A.6.4 — composed by a template, and the template says so: see
+        // lib/brain/fast-path-rules.ts's buildXAnswer functions, every one of
+        // which ends its answer with the same "no AI model was involved"
+        // sentence. No paraphrase, because no model ever saw this question.
+        answer = fastPath.answer;
+        modelUsed = FAST_PATH_MODEL_SENTINEL;
+        lane = "fast_path";
+        // One real tool call happened — recorded exactly like a live one,
+        // through the same summariseToolResult() the reasoner's own loop
+        // uses, tagged [fast_path] the same way a prefetch hit is tagged
+        // [prefetch] (16.A.7.4's precedent).
+        trace = [fastPath.trace];
+        // usage, tierUsed, providerKey stay at their declared values — no
+        // model ran, so none of them were produced.
+        // 16.0.2.8's own rule, applied to the second no-model path: a pinned
+        // prompt version cannot have been exercised by an answer no model
+        // ever saw.
+        if (body.promptVersionId) promptVersionApplies = false;
       } else {
         // 16.A.7 — PRE-EMPTIVE FIRST LOOKUP, fired here and nowhere earlier.
         //

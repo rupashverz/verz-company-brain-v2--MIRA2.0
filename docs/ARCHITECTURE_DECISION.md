@@ -94,11 +94,11 @@ refactor removes.
 **The share column is no longer empty — `16.A.11` (migration 0148) made the
 lane a field on `ai_conversations`, decided at the same points `ask/route.ts`
 already decides `model_used`, never inferred afterwards.** Measured
-2026-08-25 (`node scripts/lane-split-measure.mjs`, 975 conversations): the
-Fast lane is **14.1% of human traffic (9 of 64)**, entirely from the identity
-fast path (`isIdentityQuestion`, no model call) — the answer cache (16.A.5)
-has served **zero hits in production**, because `BRAIN_ANSWER_CACHE` defaults
-off, and 16.A.6's rule-based fast path is not built yet. **The all-traffic
+2026-08-25 (`node scripts/lane-split-measure.mjs`, 975 conversations, BEFORE
+16.A.6's own migration 0149 had shipped): the Fast lane is **14.1% of human
+traffic (9 of 64)**, entirely from the identity fast path (`isIdentityQuestion`,
+no model call) — the answer cache (16.A.5) has served **zero hits in
+production**, because `BRAIN_ANSWER_CACHE` defaults off. **The all-traffic
 share is a different, lower number — 4.8% (47 of 975) — because machine and
 eval traffic outnumber human traffic 14-to-1 in this table**; quoting that one
 as "the fast lane's share" is the exact mistake 16.A.5.2 already found and
@@ -106,6 +106,26 @@ corrected once, for the cache specifically. Repeat factor, re-measured the
 same day: **6.13x** (975 rows, 159 distinct), up from 4.06x two days earlier
 — four in five questions had been asked before on 2026-08-23, and the ratio
 has kept rising since.
+
+**16.A.6's rule-based fast path is now built (2026-08-25) — three rules
+(domain/hosting/SSL expiry, contact lookup, service-credit hours), each
+resolving through the same `executeBrainTool` a live model call would use,
+proven safe with 78/78 in `evals/fast-path.mjs`. ITS REAL SHARE IS STILL 0%,
+and that is reported plainly rather than assumed away: nobody has yet asked a
+real question shaped like one of its three rules since the code shipped, and
+0% for that reason is a different fact from "the rules don't work" — see
+`lib/brain/fast-path-rules.ts`'s own header for the real counts that justified
+which three rules were built (expiry-shaped, 13/40 real distinct human
+questions; contact-shaped, 7/40; hours-shaped, 4/40 but always compound with a
+money question, so 0/40 in the isolated shape the rule actually answers).
+16.A.6.5's own stated 15% floor cannot be evaluated against a share this table
+has not yet produced — re-run `node scripts/lane-split-measure.mjs` once real
+traffic has had a chance to reach it. One more correction while re-measuring
+this: 16.A.6.5 cited "605 questions, 149 distinct, 4.06x repeat" as the
+evidence its target would clear — that is the ALL-TRAFFIC figure quoted two
+paragraphs up in this very section, not a human-only one, which is the
+identical 16.A.5.2 mistake this section already warns against, recreated
+inside the item that names the warning.**
 
 **Every lane passes the same gate.** Skipping the model must never mean
 skipping the permission check — and there is nothing to save by it, because the
@@ -281,6 +301,24 @@ schema's ability to express one does. `docs/ROADMAP.md`'s struck 16.F.1 has
 the full count; `probe:channel-resolver` section 8 has the live proof, run
 inside a rolled-back transaction since this schema change reaches production
 only at the next migration push.
+
+**Mechanism note, resolved 2026-08-25 (16.F.4, `lib/brain/supervisor.ts`):**
+the cascade named two paragraphs up — channel binding → rules → cheap
+classifier — is now real code, not only this diagram's intent.
+`decideSupervisor()` composes with `fanout.ts`'s `isDepartmentReachable`
+rather than a second reachability check, and the classifier step reuses
+`router.ts`'s cheap-tier resolution and its two extraction rules (content
+beats reasoning; last mention wins) rather than a second copy of either.
+Channel binding is proven against every real channel today, all three of
+which are bound, so it alone resolves every real question in production.
+Rules and the classifier are proven only against constructed fixtures — no
+routing channel exists yet to test either against for real, the identical
+honest limit `fanout.ts` shipped under a wave earlier. **Still not wired into
+`/api/brain/ask`**: the route resolves which agent to ask before it resolves
+which door the question arrived through, the opposite order this cascade
+needs, so wiring step 1 in would mean reordering the route rather than adding
+an inert branch beside it. `docs/ROADMAP.md`'s struck 16.F.4 has the full
+account; `evals/supervisor.mjs` (41/41) has the proof.
 
 ---
 
