@@ -515,6 +515,19 @@ if (aliases?.length) {
   notes.push("no non-primary employee_emails row exists, so the ALIAS branch was not exercised by a real alias");
 }
 
+// "Every capability" is measured against the live registry, not restated as a
+// literal. `serviceCallerExemption()` grants `ALL_CAPABILITIES` — a constant in
+// `lib/brain/access.ts` — and a hardcoded count here would really be asserting
+// that constant against itself: always true, and silent the day someone adds a
+// capability to the `capabilities` table (and `ALL_CAPABILITIES`) without also
+// touching this file, which is exactly the staleness this probe exists to catch
+// everywhere else. Counting the table is how the rest of this probe already
+// prefers to measure.
+const { count: capabilityCount, error: capabilityCountErr } = await db
+  .from("capabilities")
+  .select("key", { count: "exact", head: true });
+if (capabilityCountErr) throw new Error(`capabilities: ${capabilityCountErr.message}`);
+
 // BOTH modes, because this is where `accessMode()` is actually read. In
 // allow_all an unknown person is ALLOWED with everything, in whitelist they are
 // refused as `unknown_person`, and a probe that only ever saw one of those
@@ -568,12 +581,15 @@ for (const accessMode of ["whitelist", "allow_all"]) {
     const [, machine] = await both({ ...SERVICE });
     check(
       "…and a machine naming nobody still holds every capability",
-      // 8, not 7: 16.B.11 (migration 0129) added `department.maintenance` to
-      // ALL_CAPABILITIES, so a service caller naming nobody now holds it too —
-      // correctly, since n8n/Dify/the eval suite must not be newly refused by
-      // the department gate any more than by any other capability.
-      machine.isServiceCaller === true && machine.allowed && machine.capabilities.size === 8,
-      `${machine.capabilities.size} capabilities`
+      // Measured against the live `capabilities` table, not restated as a
+      // literal — a literal here would really be asserting ALL_CAPABILITIES
+      // against itself (serviceCallerExemption() grants exactly that constant),
+      // so it would stay silently true forever, including the day 16.B.11
+      // (migration 0129) added `department.maintenance` and the count moved
+      // 7 → 8. This was that literal, caught the same way: a hardcoded total
+      // stops tracking the registry the moment it grows.
+      machine.isServiceCaller === true && machine.allowed && machine.capabilities.size === capabilityCount,
+      `${machine.capabilities.size} capabilities, registry holds ${capabilityCount}`
     );
   });
 }
