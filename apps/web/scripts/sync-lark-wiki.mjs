@@ -26,11 +26,27 @@
  * USER IDENTITY, DELIBERATELY. This runs under Rupash's own lark-cli OAuth.
  * MIRA's bot identity has no Wiki scopes and should never need any: the SOPs
  * land in our database once, and MIRA answers from there.
+ *
+ * EVERY DOCUMENT THIS WRITES IS MAINTENANCE'S (16.B.9, 0123). The two roots
+ * below are the Maintenance Team's Lark space — Rupash: *"this is LARK Wiki and
+ * has many pages under this Lark WIKI Maintenance"* — and the `lark_wiki`
+ * connection is registered against that department. The department is read from
+ * the connection at the start of every run and stamped on every row, rather
+ * than tagged onto documents afterwards: this corpus is the exact shape the
+ * 2,421 orphan service lines had, where nothing recorded the classification at
+ * ingest and it had to be re-derived from free text a week later.
+ *
+ * If the connection has not declared its class, this refuses to write anything.
+ * See `dept-ownership.mjs` for why that is a refusal rather than a default.
  */
 import { execFileSync } from "node:child_process";
 import { readFileSync, writeFileSync } from "node:fs";
 import { createClient } from "@supabase/supabase-js";
 import { writeAuditLog } from "./audit-log.mjs";
+import { connectionScope, assertDepartmentScope } from "./dept-ownership.mjs";
+
+/** The `connections` row this sync ingests through. */
+const CONNECTION_KEY = "lark_wiki";
 
 function loadEnvLocal() {
   const env = { ...process.env };
@@ -241,6 +257,25 @@ function sheetTags(markdown) {
 }
 
 async function main() {
+  // WHO OWNS WHAT THIS RUN IS ABOUT TO WRITE — established BEFORE the walk, not
+  // after it. Walking 15 documents out of Lark and then discovering there is
+  // nowhere legitimate to put them wastes the API calls and, worse, invites the
+  // next person to "just write them and tag later", which is the thing 16.B.9
+  // rules out. A dry run asks the same question and REPORTS the answer rather
+  // than dying on it — see the catch below.
+  let departmentKey = null;
+  try {
+    departmentKey = assertDepartmentScope(await connectionScope(supabase, CONNECTION_KEY));
+    console.log(`Ingesting as department "${departmentKey}" (connection ${CONNECTION_KEY}).`);
+  } catch (e) {
+    // A dry run REPORTS the problem instead of dying on it — the whole point of
+    // previewing is to find out what a real run would do, and "it would refuse,
+    // here is why" is the most useful thing this mode can say. A real run
+    // rethrows, because there is no honest department to stamp.
+    if (!DRY) throw e;
+    console.log(`Dry run: a real run would REFUSE — ${e.message}`);
+  }
+
   const seen = [];
   for (const root of ROOTS) {
     console.log(`\nWalking ${root.label ?? root.url}`);
@@ -313,10 +348,28 @@ async function main() {
     return;
   }
 
+  // `shared_at` IS NOT IN THIS PAYLOAD AND MUST NEVER BE.
+  //
+  // PostgREST's upsert updates only the columns the payload names, so the
+  // publication recorded on the 15 existing rows by migration 0123 survives a
+  // re-run. Adding `shared_at: null` here "for completeness" would un-publish
+  // every SOP in the company on the next sync, silently, and the only symptom
+  // would be MIRA answering "I don't have anything on file" to 113 people.
+  //
+  // `department_key` IS in the payload, and is also forced by
+  // trg_knowledge_department_from_source. That is belt and braces on purpose:
+  // the trigger is the boundary, this line is what makes the ownership visible
+  // in the script that does the ingesting. Same split as the super-admin guard,
+  // where the dropdown and the route are courtesy and the trigger is the rule.
   const { error } = await supabase
     .from("knowledge_documents")
     .upsert(
-      seen.map((d) => ({ ...d, source_synced_at: new Date().toISOString(), updated_at: new Date().toISOString() })),
+      seen.map((d) => ({
+        ...d,
+        department_key: departmentKey,
+        source_synced_at: new Date().toISOString(),
+        updated_at: new Date().toISOString(),
+      })),
       { onConflict: "source,source_url" }
     );
   if (error) throw new Error(`upsert failed: ${error.message}`);
@@ -332,7 +385,7 @@ async function main() {
     entityTable: "knowledge_documents",
     entityId: "lark_wiki",
     action: "update",
-    after: { documents: seen.length, chars: totalChars },
+    after: { documents: seen.length, chars: totalChars, department_key: departmentKey },
   });
 }
 

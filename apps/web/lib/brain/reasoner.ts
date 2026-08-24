@@ -51,6 +51,49 @@ import { ASSISTANT_NAME, ASSISTANT_EXPANSION } from "@/lib/assistant-name";
  * Migration 0101 seeded the block verbatim — 597 bytes, identical — on all
  * three channels, so nothing changed on the day it moved. Step 3 of 15.2.3 is
  * what lets the web channel differ.
+ *
+ * ── "SO IT CACHES" WAS AN ARGUMENT. IT IS NOW A MEASUREMENT (16.A.8) ────────
+ *
+ * 0101's header and the escalation append in `/api/brain/ask` both justify
+ * their position with *"it rides at the end of the stable prefix so it
+ * caches"*, and 16.A.8 proposed restructuring the prompt on the theory that
+ * something was on the wrong side of that boundary. Probed against the live
+ * API, `scripts/prefix-probe.mjs`:
+ *
+ *   current order  (base → escalation → formatting)   3,328 / 3,446  96.6%
+ *   the same blocks moved to the FRONT of the prompt  3,328 / 3,446  96.6%
+ *
+ * IDENTICAL. Neither order is better, because the whole system message is
+ * stable within a channel either way — the boundary that matters is not inside
+ * the system message at all. So the position is free, and the two reasons
+ * 0101 gives for it (a console prompt edit cannot delete an appended block; the
+ * assembly does not depend on a marker an administrator could remove) are the
+ * only reasons it needs. A restructure here would buy nothing and give one of
+ * them up.
+ *
+ * ── WHERE THE BOUNDARY ACTUALLY FALLS ──────────────────────────────────────
+ *
+ * BEFORE this prompt, not inside it. `tools` leads the wire prompt, proved by
+ * holding one half constant and making the other globally unique
+ * (`scripts/prefix-order-probe.mjs`): same tools + an unseen system message hit
+ * 1,792 cached — the tool array, block-floored — while an unseen tool array +
+ * this exact system message hit ZERO, with a both-unique control also at zero.
+ *
+ * The consequence is the one thing worth knowing here: **a different tool array
+ * invalidates this prompt's cache line entirely**, because it sits behind the
+ * tools. `allowedToolNames()` returns 8 tools for the 112 staff and 9 for the 9
+ * admins and every service caller, so there are two live lines.
+ *
+ * MEASURED BOTH WAYS, because the first reading was the alarming one and it was
+ * a cold start. A staff request landing on a line warmed only by admins cached
+ * 1,280 of 3,310 (38.7%); once staff traffic had warmed its OWN line the same
+ * request cached 3,072 of 3,311 (92.8%). So the split costs one cold start per
+ * population, not a permanent 38%, and reordering `brainTools` to make the
+ * staff array a byte-prefix of the admin one lands on the same 3,072 — measured
+ * as probe E2, which is the argument for leaving `tools.ts` alone.
+ *
+ * What is NOT safe is assuming an edit to this text is the lever. It is not —
+ * the tool array is 54% of the prefix and sits in front of every byte here.
  */
 export const SYSTEM_PROMPT = `You are ${ASSISTANT_NAME} — ${ASSISTANT_EXPANSION}, built for Verz Design by Rupash Pratap. You are an internal assistant for Verz Design staff, running on the Verz Company Brain. You answer questions about clients' maintenance plans, hosting/domain/SSL renewals, man-hours, and support tickets, and about Verz's own internal SOPs.
 
@@ -198,6 +241,29 @@ export async function answerQuestion(
   // The reasoner ALWAYS sends tools — that is what it is. So the adapter is
   // resolved for a tools-capable model, not merely for the tier.
   const provider = await resolveProviderForTier(tier, { needsTools: true });
+  // THIS LINE, NOT THE SYSTEM PROMPT, DECIDES THE HEAD OF THE CACHE PREFIX
+  // (16.A.8). The tool array serialises ahead of the system message, so the
+  // filter here is what forks the cache: 8 tools for staff, 9 for admins and
+  // service callers, and `brainTools` order is preserved, so dropping
+  // `portfolio_summary` (declared 8th of 9) diverges near the end of the block
+  // and takes the whole 1,568-token system prompt behind it with it.
+  //
+  // LEFT ALONE DELIBERATELY, twice over. Sending every tool and refusing at
+  // execution would make the array constant, and it would also undo the reason
+  // the filter exists — the model cannot call what it never saw, and the
+  // out-of-scope guard below is belt and braces, not the boundary.
+  //
+  // AND THE PRIZE IS BELOW THE NOISE FLOOR. `scripts/prefix-ttft.mjs` streams
+  // three interleaved arms — the real warm prefix, a size-matched cold one, and
+  // a 38-token one — and reports PAIRED differences. Over three runs on
+  // kimi-k2.6 the whole 3,423-token prefix was worth 54ms, 51ms and 32ms of
+  // time-to-first-token, against a 410ms spread within a single arm and the
+  // 28.2s routed-question median this file's own latency note measures. On
+  // kimi-k3 the effect could not be resolved at all: its first token waits on a
+  // reasoning pass measured at 3.4–9.3s. Caching is already saving 259ms.
+  //
+  // So the prefix is not where the wait is. Do not trade a permission boundary
+  // for it.
   const tools = allowedTools ? brainTools.filter((t) => allowedTools.has(t.name)) : brainTools;
 
   const messages: LlmMessage[] = [
@@ -261,10 +327,36 @@ export async function answerQuestion(
       //
       // That mattered twice over. Moonshot does automatic prefix caching — a
       // probe showed 1536 of 1713 prompt tokens served from cache on a repeat
-      // call — so the tool loop's later rounds, which resend everything before
+      // call (that 1,713 is the SYSTEM MESSAGE ALONE and predates the tool array
+      // being counted; the figure today is 3,328 of 3,446, see below) — so the
+      // tool loop's later rounds, which resend everything before
       // them, were almost certainly getting hits already. Not recording them
       // made caching look absent AND made every cost figure an overstatement,
       // since cached input bills at a tenth of the normal rate.
+      //
+      // ── THIS `+=` IS WHY `input_tokens` IS NOT THE PROMPT SIZE (16.A.8) ───
+      //
+      // It accumulates ACROSS ROUNDS, and a round resends everything before it.
+      // So an `ai_conversations.input_tokens` of 13,050 (the re-measured median,
+      // n=588 billed, `--asof 2026-08-24T02:50:00Z`) is a per-QUESTION sum over
+      // a median of 2 rounds — not a 13,050-token prompt. Reading it as a prompt
+      // size is a unit error, and 16.A.8 was written around one: *"12,857 tokens
+      // at 48% cached"*. The 12,857 re-measures fine as a median; what it
+      // measures is not the prompt.
+      //
+      // The prompt itself is 3,423 tokens, measured against the live tokenizer
+      // by `scripts/prefix-probe.mjs --census`: 1,855 for the tool array and
+      // 1,568 for the assembled system prompt. Half of every question's input
+      // bill is fresh tool-result JSON that has never been sent before, which is
+      // why the pooled cached ratio sits at 39.1%: over the 488 rows carrying a
+      // trace, the GUARANTEED-cacheable part (rounds × prefix) is 50.4% of input
+      // tokens and the cache already returns 86.9% of it. A floor, not a
+      // ceiling — p90 attainment is 154%, because a repeated question caches
+      // whole tool results too.
+      //
+      // The 48% does not reproduce over any whole-table window; it matches only
+      // a recent-slice per-row median, so the two halves of that sentence were
+      // never measured over the same rows.
       totalUsage.cachedInputTokens =
         (totalUsage.cachedInputTokens ?? 0) + (response.usage.cachedInputTokens ?? 0);
       totalUsage.reasoningTokens =

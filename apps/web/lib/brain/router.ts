@@ -36,6 +36,23 @@ When genuinely torn, answer hard. Being too careful costs a few cents; being too
 
 One word. No punctuation, no explanation.`;
 
+/**
+ * THIS PROMPT CANNOT CACHE, AND THAT IS FINE (16.A.8).
+ *
+ * 210 tokens, measured against the live tokenizer. Moonshot's automatic prefix
+ * cache is block-aligned at 256, so this never fills one block: a repeat call
+ * comes back with no `cached_tokens` field at all — not zero, absent. Do not
+ * read that absence as caching being broken, and do not pad the prompt to reach
+ * a block, which would spend real tokens to make a metric appear.
+ *
+ * It costs nothing worth recovering either way. The reasoner's own prefix is
+ * 3,423 tokens and reaches first token in 949ms warm; a 38-token prompt reaches
+ * it in 895ms (`scripts/prefix-ttft.mjs`). The floor is the round trip, not the
+ * prompt, so a perfectly cached classifier would still cost about a second —
+ * which is already inside the measurement that put routing ON at 28.2s against
+ * 31.9s OFF.
+ */
+
 const MAP: Record<string, Tier> = {
   // `simple -> cheap` is MEASURED, not assumed.
   //

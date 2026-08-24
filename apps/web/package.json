@@ -61,6 +61,12 @@
     "cache:measure": "node scripts/cache-measure.mjs",
     "cache:inspect": "node scripts/cache-inspect.mjs",
     "eval:cache": "node evals/cache-capability-split.mjs",
+    "prefix:measure": "node scripts/prefix-measure.mjs",
+    "prefix:census": "node scripts/prefix-probe.mjs --census",
+    "prefix:probe": "node scripts/prefix-probe.mjs",
+    "prefix:order": "node scripts/prefix-order-probe.mjs",
+    "prefix:toolsets": "node scripts/prefix-toolsets.mjs",
+    "prefix:ttft": "node scripts/prefix-ttft.mjs",
     "corpus:measure": "node scripts/corpus-measure.mjs",
     "corpus:seed": "node scripts/corpus-seed.mjs",
     "eval:corpus": "node evals/corpus-run.mjs",
@@ -76,7 +82,14 @@
     "signal:sweep": "node scripts/signal-sweep.mjs",
     "signal:backfill": "node scripts/signal-sweep.mjs --backfill",
     "eval:signals": "node evals/signal-detect.mjs",
-    "signal:prove": "node evals/signal-detect.mjs --seed-failure"
+    "signal:prove": "node evals/signal-detect.mjs --seed-failure",
+    "dept:measure": "node scripts/dept-measure.mjs",
+    "eval:departments": "node evals/dept-scope.mjs",
+    "synthesis:measure": "node scripts/synthesis-measure.mjs",
+    "synthesis:seed": "node scripts/synthesis-seed.mjs",
+    "synthesis:decide": "node scripts/synthesis-decide.mjs",
+    "synthesis:fetch": "node scripts/synthesis-fetch.mjs",
+    "eval:synthesis-redaction": "node evals/synthesis-redaction.mjs"
   },
   "dependencies": {
     "@radix-ui/react-dialog": "^1.1.23",

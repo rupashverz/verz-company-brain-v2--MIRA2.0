@@ -34,6 +34,16 @@
  * written, because missing from a paginated fetch and deleted at source are
  * not the same claim. See migration 0067 and `confirmAbsentAtSource` below.
  *
+ * EVERYTHING THIS WRITES IS THE COMPANY'S, NOT A DEPARTMENT'S (16.B.9, 0123).
+ * The four tables it touches — clients, websites, contacts, service_lines — are
+ * the shared class the item names: a client is not Maintenance's client, and
+ * Sales will need the same row. So the `lark` connection is registered
+ * `scope = 'company'`, and this sync ASSERTS that before writing rather than
+ * assuming it. The assertion is not ceremony: this Base is exactly the kind of
+ * source a second department would register against itself, and the day
+ * somebody does, these four tables have no department column to put the answer
+ * in. Failing loudly then is the whole point — see `dept-ownership.mjs`.
+ *
  * Usage: node scripts/sync-lark.mjs [--dry-run] [--limit N] [--allow-mass-delete]
  */
 
@@ -46,6 +56,11 @@ import { recordRun, statusFromVerdict } from "./record-run.mjs";
 import { canonicalDomain, hasKnownSuffix } from "./canonical-domain.mjs";
 import { isVerzOwnDomain } from "./verz-domains.mjs";
 import { fetchAllOrdered } from "./paginate.mjs";
+import { connectionScope, assertCompanyScope } from "./dept-ownership.mjs";
+
+/** The `connections` row this sync ingests through, and the tables it writes. */
+const CONNECTION_KEY = "lark";
+const CONNECTION_TABLES = ["clients", "websites", "contacts", "service_lines"];
 
 // Written next to the app, not to process.cwd() — these files were
 // previously created wherever the script happened to be launched from, so
@@ -465,6 +480,16 @@ async function main() {
   // tombstone pass below and of the two integrity checks that police it.
   // One value per run makes it exact set membership instead of a guess.
   const runStartedAt = new Date().toISOString();
+
+  // 16.B.9. WHOSE ROWS ARE THESE — asked before the Base is read, not after.
+  //
+  // Everything below writes into company-shared tables that have no department
+  // column, so the only class this sync can honestly serve is `company`. A dry
+  // run skips the check: it writes nothing, and refusing to PREVIEW because the
+  // database is one migration behind would make the safe mode the fragile one.
+  if (!dryRun) {
+    assertCompanyScope(await connectionScope(supabase, CONNECTION_KEY), CONNECTION_TABLES);
+  }
 
   console.log("Fetching Lark records (paginated)...");
   const { records, exhausted, revs } = await fetchAllLarkRecords(env, limit);

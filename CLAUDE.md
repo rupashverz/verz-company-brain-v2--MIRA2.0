@@ -523,6 +523,13 @@ because the failure is silent and looks like success.
   at error level because it risks a worse answer.
 - **Caching was already working.** Moonshot does automatic prefix caching — a
   direct probe showed 1,536 of 1,713 tokens served from cache on a repeat call.
+  **RE-MEASURED 2026-08-24 (16.A.8): the whole prefix is 3,328 of 3,446, and
+  that older pair is the SYSTEM MESSAGE ALONE.** `tools` serialises AHEAD of
+  the system message, so the tool array — 1,855 tokens of it — is the first
+  thing the cache sees and was never in the original figure. Which means
+  `allowedToolNames()` forks the cache rather than the prompt: staff are
+  offered 8 tools and admins 9, so the two populations warm separate cache
+  lines. Cold across that boundary, 38.7%; once each line is warm, 92.8%.
   The bug was that the reasoner's accumulator only carried input and output
   tokens and `computeCost` charged everything at full rate, so **every cost
   figure before 0048 was ~34% overstated**.
@@ -965,7 +972,7 @@ toggle only picks which tier a question STARTS on.
 
 **Closed off by measurement, do not re-propose:** deploy region is already
 `sin1`, same as Supabase; parallel tool execution would help **6% of rounds**;
-answers already median 296 chars; prompt caching already serves 1,536 of 1,713
+answers already median 296 chars; prompt caching already serves 3,328 of 3,446
 tokens. **What is left is `docs/ROADMAP.md` §6.16.5-6.16.8** — a rules-based
 fast path for common question shapes, a pre-emptive first lookup, a reasoning-
 effort cap (unverified against Moonshot's API), and splitting fast/strong across
