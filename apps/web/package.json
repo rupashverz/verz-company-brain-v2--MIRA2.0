@@ -65,7 +65,18 @@
     "corpus:seed": "node scripts/corpus-seed.mjs",
     "eval:corpus": "node evals/corpus-run.mjs",
     "eval:corpus-selftest": "node evals/corpus-run.mjs --self-test",
-    "probe:access-context": "node scripts/probe-access-context.mjs"
+    "probe:access-context": "node scripts/probe-access-context.mjs",
+    "eval:sources": "node evals/sources-gate.mjs",
+    "probe:sources": "node scripts/probe-sources.mjs",
+    "eval:guard": "node evals/guard-injection.mjs",
+    "guard:prove": "node evals/guard-injection.mjs --seed widen-nouns --no-live && node evals/guard-injection.mjs --seed structural-off --no-live && node evals/guard-injection.mjs --seed cache-open --no-live && node evals/guard-injection.mjs --seed silent --no-live",
+    "guard:measure": "node scripts/guard-measure-untrusted.mjs",
+    "guard:report": "node scripts/guard-report.mjs",
+    "signal:measure": "node scripts/signal-measure.mjs",
+    "signal:sweep": "node scripts/signal-sweep.mjs",
+    "signal:backfill": "node scripts/signal-sweep.mjs --backfill",
+    "eval:signals": "node evals/signal-detect.mjs",
+    "signal:prove": "node evals/signal-detect.mjs --seed-failure"
   },
   "dependencies": {
     "@radix-ui/react-dialog": "^1.1.23",

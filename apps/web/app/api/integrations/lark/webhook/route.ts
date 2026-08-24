@@ -746,7 +746,45 @@ export async function POST(req: NextRequest) {
           body: JSON.stringify({ question, channel: "lark", employeeExternalId: senderId }),
         });
 
-        const payload = (await askRes.json()) as { answer?: string; error?: string };
+        const payload = (await askRes.json()) as {
+          answer?: string;
+          error?: string;
+          reason?: string;
+        };
+
+        // 16.B.1.6 — A REFUSAL IS AN ANSWER, AND THIS DOOR USED TO THROW IT AWAY.
+        //
+        // Every refusal sentence in this system is written once, in
+        // lib/brain/refusals.ts and lib/brain/channels.ts, because 15.0.8 spent
+        // a day making the web page and the API say the same words. This line
+        // then threw on `payload.error` — so "you are not on the Verz staff
+        // list, ask Rupash to add you", "your access is suspended", "your role
+        // does not reach this assistant" and the spend cap ALL arrived in Lark
+        // as one generic apology, with the real sentence buried in
+        // `lark_events.error` where nobody reads it.
+        //
+        // Lark is where 60 of the human questions come from, and it is the one
+        // door where the person cannot open a console to find out why.
+        //
+        // A refusal carries `reason`; a genuine failure does not. That is the
+        // discriminator, and it is the same field the web chat already reads.
+        // Anything without one still throws, because "the model timed out" is
+        // not something to hand somebody as though it were a decision about
+        // them.
+        if (payload.reason && payload.error) {
+          if (messageId) await replyToMessage(messageId, payload.error, inThread);
+          else if (chatId) await sendMessage(chatId, payload.error);
+          await supabase
+            .from("lark_events")
+            .update({
+              status: "refused",
+              answered_at: new Date().toISOString(),
+              error: `${payload.reason}: ${payload.error}`.slice(0, 500),
+            })
+            .eq("event_id", eventId);
+          return;
+        }
+
         if (!askRes.ok || payload.error) {
           throw new Error(payload.error ?? `HTTP ${askRes.status}`);
         }

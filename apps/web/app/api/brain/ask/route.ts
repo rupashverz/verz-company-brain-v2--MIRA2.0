@@ -28,6 +28,13 @@ import {
   CACHE_HIT_MODEL,
   type ResolvedAddress,
 } from "@/lib/brain/answer-cache";
+import {
+  guardQuestion,
+  guardAnswer,
+  guardMode,
+  INJECTION_REFUSAL_MESSAGE,
+  INJECTION_REFUSAL_REASON,
+} from "@/lib/brain/guard-injection";
 
 // See the comment in app/api/brain/client/[id]/route.ts — without this, the
 // Supabase reads the reasoner's tools make (and the Moonshot call itself)
@@ -344,6 +351,13 @@ export async function POST(req: NextRequest) {
   // Default OFF, and an unrecognised value reads as off rather than on — 15.2.2.
   const cacheEnabled = isCacheEnabled(settingOrEnv("BRAIN_ANSWER_CACHE"));
 
+  // 16.B.1. Resolved once per request, at function scope, because the question
+  // gate and the answer gate are far apart in this file and must agree about
+  // which mode they are in — a request that refuses on the way in and then
+  // caches on the way out is worse than either behaviour alone.
+  const injectionMode = guardMode(settingOrEnv("BRAIN_INJECTION_GUARD"));
+  const questionGuard = guardQuestion(body.question, injectionMode);
+
   // "Who are you?" is answered from a fixed script, not by the model.
   //
   // It is the first thing everyone asks, and it is the only part of MIRA that
@@ -431,6 +445,45 @@ export async function POST(req: NextRequest) {
   // path answers from a stored string, so it cannot — and the caller has to be
   // told, or it counts a canned answer as a passing test of the prompt.
   const promptVersionApplies = !body.promptVersionId || !isIdentityQuestion(body.question);
+
+  // ABOVE EVERY BRANCH, deliberately. A structural payload must be refused
+  // whether the turn would have been answered by the reasoner, by the dify
+  // handoff, or from the stored introduction — a guard that only covers the
+  // branch somebody happened to wire it into is the shape of a capability
+  // that gates one tool of nine.
+  // Which tier should answer this? Off by default until the eval suite
+  // shows the cheap tier can run the tool loop — see migration 0047.
+  // 16.B.1. An input check belongs where the input arrives — the same
+  // argument this route already makes for promptVersionId.
+  //
+  // It refuses ONLY structural payloads: chat-template control tokens,
+  // [INST], JSON role frames, bidi and tag characters. Measured across
+  // 30,445 ticket subjects, 14,495 service-line values and every question
+  // ever asked, that tier fires on NOTHING — which is what makes it
+  // defensible to have on by default.
+  //
+  // Instruction-shaped English is ANSWERED and merely made uncacheable.
+  // The asymmetry is the design: a false positive here costs a colleague a
+  // refusal, and one on the answer side costs a single cache miss.
+  if (questionGuard.verdict === "refused") {
+    await recordRefusal(supabase, {
+      channel: kind,
+      reason: INJECTION_REFUSAL_REASON,
+      employeeId: identity.employee?.id ?? null,
+      identityHint: identity.employee?.email ?? body.employeeExternalId ?? null,
+      question: body.question,
+      // Which rule fired is operator-facing only. The asker is never told,
+      // because that sentence is a map of the detector.
+      detail: questionGuard.detail,
+    });
+    return NextResponse.json(
+      { error: INJECTION_REFUSAL_MESSAGE, reason: INJECTION_REFUSAL_REASON },
+      { status: 400 }
+    );
+  }
+  if (questionGuard.verdict === "flagged") {
+    console.warn(`[brain/ask] injection guard flagged the question — ${questionGuard.detail}`);
+  }
 
   if (isIdentityQuestion(body.question)) {
     // Read from the assistant record so an edit in the console takes effect,
@@ -527,8 +580,6 @@ export async function POST(req: NextRequest) {
         systemPrompt += `\n\n${formatting.trim()}`;
       }
 
-      // Which tier should answer this? Off by default until the eval suite
-      // shows the cheap tier can run the tool loop — see migration 0047.
       cacheAddress = resolveAddress({
         question: body.question,
         capabilities: identity.capabilities,
@@ -547,7 +598,14 @@ export async function POST(req: NextRequest) {
       // cheerful cached answer), and BEFORE routeQuestion() — which is itself a
       // model call, so a cache consulted after it has already spent what it exists
       // to save.
-      const mayUseCache = cacheEnabled && !identity.isServiceCaller && turnSource === "human";
+      const mayUseCache =
+        cacheEnabled &&
+        !identity.isServiceCaller &&
+        turnSource === "human" &&
+        // 16.B.1. A flagged question is never served FROM the cache either —
+        // the read gate and the write gate must refuse the same turns, or an
+        // entry can be stored and never looked up, or worse, the reverse.
+        questionGuard.cacheSafe;
       const cached = mayUseCache
         ? await lookupAnswer(supabase, cacheAddress)
         : ({ hit: false, reason: "disabled" } as const);
@@ -646,6 +704,30 @@ export async function POST(req: NextRequest) {
     }
   }
 
+  // 16.B.1, THE SECOND CALL SITE, and the one that bites on the surface the
+  // item actually names. Ticket subjects and Lark notes never reach the
+  // gateway: they arrive inside tool results, on a `role: "tool"` message,
+  // after this request was already let through. If the model complied, the
+  // compliance is in the text it just wrote.
+  //
+  // NEVER refuses. The answer was produced and paid for, and the person in
+  // front of it has already seen the tool result anyway. What this stops is it
+  // being stored and served to the other 111 people on the same fingerprint.
+  const answerGuard = guardAnswer(answer, injectionMode);
+  if (!answerGuard.cacheSafe) {
+    console.warn(`[brain/ask] injection guard flagged the ANSWER — ${answerGuard.detail}`);
+  }
+  // 0118. NULL means NOT CHECKED and must never be read as clean — the same
+  // rule as an unrated conversation never folding into neutral.
+  const guardVerdict =
+    injectionMode === "off"
+      ? null
+      : !questionGuard.cacheSafe
+        ? `flagged:${questionGuard.hits.map((h) => h.rule).join(",") || questionGuard.reason}`
+        : !answerGuard.cacheSafe
+          ? `flagged:answer/${answerGuard.hits.map((h) => h.rule).join(",") || answerGuard.reason}`
+          : "clean";
+
   const latencyMs = Date.now() - startedAt;
 
   // Priced at the rates in force now, and stamped onto the row. A cost
@@ -692,6 +774,8 @@ export async function POST(req: NextRequest) {
       // joined against anything. "routing-off" and "standard" both land on
       // medium and have opposite causes.
       routing_label: routingLabel,
+    // 16.B.1 / 0118. NULL means NOT CHECKED, never clean.
+    guard_verdict: guardVerdict,
     // 15.1.7. What this turn WAS. Adoption counts `human` only; the spend cap
     // counts every row regardless, because an eval spends real money.
     source: turnSource,
@@ -751,7 +835,9 @@ export async function POST(req: NextRequest) {
       answer,
       trace,
     });
-    if (eligible.cacheable) {
+    // Both halves. A flagged QUESTION must not have its answer stored either,
+    // and `eligible` knows nothing about the guard.
+    if (eligible.cacheable && questionGuard.cacheSafe && answerGuard.cacheSafe) {
       const res = await storeAnswer(supabase, {
         address: cacheAddress,
         question: body.question,
