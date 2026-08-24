@@ -57,10 +57,14 @@
     "renewal:seed": "node scripts/renewal-seed.mjs",
     "renewal:report": "node scripts/renewal-report.mjs",
     "eval:renewals": "node evals/renewal-queue.mjs",
+    "cache:measure": "node scripts/cache-measure.mjs",
+    "cache:inspect": "node scripts/cache-inspect.mjs",
+    "eval:cache": "node evals/cache-capability-split.mjs",
     "corpus:measure": "node scripts/corpus-measure.mjs",
     "corpus:seed": "node scripts/corpus-seed.mjs",
     "eval:corpus": "node evals/corpus-run.mjs",
-    "eval:corpus-selftest": "node evals/corpus-run.mjs --self-test"
+    "eval:corpus-selftest": "node evals/corpus-run.mjs --self-test",
+    "probe:access-context": "node scripts/probe-access-context.mjs"
   },
   "dependencies": {
     "@radix-ui/react-dialog": "^1.1.23",

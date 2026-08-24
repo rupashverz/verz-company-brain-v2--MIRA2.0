@@ -19,6 +19,15 @@ import { direct } from "@/lib/brain/reasoners";
 import type { LlmUsage } from "@/lib/brain/llm/types";
 import { resolveIdentity, allowedToolNames, touchEmployee } from "@/lib/brain/access";
 import { hasValidServiceToken } from "@/lib/auth";
+import {
+  cacheEligibility,
+  isCacheEnabled,
+  lookupAnswer,
+  resolveAddress,
+  storeAnswer,
+  CACHE_HIT_MODEL,
+  type ResolvedAddress,
+} from "@/lib/brain/answer-cache";
 
 // See the comment in app/api/brain/client/[id]/route.ts — without this, the
 // Supabase reads the reasoner's tools make (and the Moonshot call itself)
@@ -325,6 +334,16 @@ export async function POST(req: NextRequest) {
   // calls a tool, so there is no path to record.
   let trace: ToolTrace[] = [];
 
+  // 16.A.5. Resolved inside the reasoner branch, because the key includes the
+  // FULLY ASSEMBLED prompt — base or pinned, plus the escalation block, plus the
+  // channel formatting rules. Keying on the prompt VERSION would miss the last
+  // two, and 0101/0102 made them differ per channel.
+  let cacheAddress: ResolvedAddress | null = null;
+  let cacheStatus: "hit" | "miss" | "disabled" | "not_eligible" | "stored" | "error" = "disabled";
+  let cachedAt: string | null = null;
+  // Default OFF, and an unrecognised value reads as off rather than on — 15.2.2.
+  const cacheEnabled = isCacheEnabled(settingOrEnv("BRAIN_ANSWER_CACHE"));
+
   // "Who are you?" is answered from a fixed script, not by the model.
   //
   // It is the first thing everyone asks, and it is the only part of MIRA that
@@ -510,74 +529,109 @@ export async function POST(req: NextRequest) {
 
       // Which tier should answer this? Off by default until the eval suite
       // shows the cheap tier can run the tool loop — see migration 0047.
-      const { data: routingCfg } = await supabase
-        .from("assistants")
-        .select("model_routing")
-        .eq("key", assistantKey)
-        .maybeSingle();
-      const routed = await routeQuestion(body.question, Boolean(routingCfg?.model_routing));
-      if (routed.fallbackReason) {
-        console.warn(`[brain/ask] routing fell back to medium — ${routed.fallbackReason}`);
-      }
-
-      // A caller may FORCE a tier, and only a machine caller may do it.
-      //
-      // This exists for the benchmark the programme plan asks for in §5 —
-      // "model routing benchmarked against real Verz tickets". Deciding whether
-      // the cheap tier can run the tool loop requires actually running the
-      // suite on it, and there was no way to ask for that.
-      //
-      // Service-caller only, because letting anyone pick their own model turns
-      // a cost control into a suggestion.
-      const forced = identity.isServiceCaller ? body.tier : undefined;
-      const tier = forced && ["cheap", "medium", "strong"].includes(forced) ? forced : routed.tier;
-      routingLabel = forced ? `forced:${forced}` : routed.label;
-      tierUsed = tier;
-      console.log(`[brain/ask] tier=${tier} (${routingLabel})`);
-
-      // 15.4.4 — THROUGH THE SEAM, not around it.
-      //
-      // This called `answerQuestion` directly, which left `direct.run()` in
-      // lib/brain/reasoners.ts as dead code: the whole Reasoner registry —
-      // the five guarantees, GUARANTEEING_REASONERS, all of 15.4.1 — had no
-      // importer anywhere in the repo. Both files say the seam exists so that
-      // "switching reasoners is a config change, not a rewrite", and that was
-      // not true of a route calling the implementation directly.
-      //
-      // ONLY the direct path moves. The dify branch above stays where it is,
-      // deliberately: it is a different request shape end to end, and routing
-      // it through here would imply the guarantees hold — which is the one
-      // claim that must not be made about a handoff.
-      const result = await direct.run({
-        supabase,
+      cacheAddress = resolveAddress({
         question: body.question,
-        clientIdHint: body.clientId,
-        allowedTools: tools,
+        capabilities: identity.capabilities,
+        assistantKey: channel.agentKey,
+        channelKey: channel.key,
+        clientIdHint: body.clientId ?? null,
         systemPrompt,
-        // Undefined for service callers, so nothing changes for n8n or Dify.
-        capabilities: identity.isServiceCaller ? undefined : identity.capabilities,
-        tier,
-        promptVersionId: promptVersionUsed,
-        // 16.A.2: generated above, before any of this started, so a question that
-        // dies mid-loop still has an id. Here it decides whether this
-        // conversation keeps its tool payloads for replay.
-        conversationId,
       });
-      answer = result.answer;
-      modelUsed = result.model;
-      // The reasoner has always returned this and the route has always thrown
-      // it away, which left every cost figure in the console an estimate and
-      // `assistants.spend_cap_usd` unenforceable.
-      usage = result.usage;
-      trace = result.trace;
-      // The provider that actually served it, from the adapter the model
-      // resolved to — which is what this comment claimed since 15.5.2 and what
-      // the line underneath it did not do. It read process.env.BRAIN_LLM_PROVIDER,
-      // so the ledger recorded the env var rather than the vendor. Correct today
-      // only because one provider is active and the env var names it; measured
-      // across 127 conversations, all moonshot. The first active Claude row in
-      // any tier would have had this reporting moonshot for a Claude answer.
-      providerKey = result.providerKey ?? null;
+
+      // The READ gate must stay identical to the write gate’s first two branches,
+      // or a turn could be stored and never looked up — a cache that only ever
+      // grows. `cacheEligibility` refuses exactly these two for the same reasons.
+      //
+      // Placed AFTER the identity gate (capabilities must be resolved), AFTER the
+      // rate limit (somebody who is over their cap should be told, not handed a
+      // cheerful cached answer), and BEFORE routeQuestion() — which is itself a
+      // model call, so a cache consulted after it has already spent what it exists
+      // to save.
+      const mayUseCache = cacheEnabled && !identity.isServiceCaller && turnSource === "human";
+      const cached = mayUseCache
+        ? await lookupAnswer(supabase, cacheAddress)
+        : ({ hit: false, reason: "disabled" } as const);
+
+      if (cached.hit) {
+        answer = cached.answer;
+        // 15.0.4.1 — no model ran, and the ledger says so rather than naming one
+        // that was never called.
+        modelUsed = CACHE_HIT_MODEL;
+        routingLabel = "cache-hit";
+        cacheStatus = "hit";
+        cachedAt = cached.createdAt;
+        // usage, tierUsed, providerKey and trace stay at their declared values.
+        // Zero would claim a call that consumed nothing; there was no call.
+      } else {
+        const { data: routingCfg } = await supabase
+          .from("assistants")
+          .select("model_routing")
+          .eq("key", assistantKey)
+          .maybeSingle();
+        const routed = await routeQuestion(body.question, Boolean(routingCfg?.model_routing));
+        if (routed.fallbackReason) {
+          console.warn(`[brain/ask] routing fell back to medium — ${routed.fallbackReason}`);
+        }
+
+        // A caller may FORCE a tier, and only a machine caller may do it.
+        //
+        // This exists for the benchmark the programme plan asks for in §5 —
+        // "model routing benchmarked against real Verz tickets". Deciding whether
+        // the cheap tier can run the tool loop requires actually running the
+        // suite on it, and there was no way to ask for that.
+        //
+        // Service-caller only, because letting anyone pick their own model turns
+        // a cost control into a suggestion.
+        const forced = identity.isServiceCaller ? body.tier : undefined;
+        const tier = forced && ["cheap", "medium", "strong"].includes(forced) ? forced : routed.tier;
+        routingLabel = forced ? `forced:${forced}` : routed.label;
+        tierUsed = tier;
+        console.log(`[brain/ask] tier=${tier} (${routingLabel})`);
+
+        // 15.4.4 — THROUGH THE SEAM, not around it.
+        //
+        // This called `answerQuestion` directly, which left `direct.run()` in
+        // lib/brain/reasoners.ts as dead code: the whole Reasoner registry —
+        // the five guarantees, GUARANTEEING_REASONERS, all of 15.4.1 — had no
+        // importer anywhere in the repo. Both files say the seam exists so that
+        // "switching reasoners is a config change, not a rewrite", and that was
+        // not true of a route calling the implementation directly.
+        //
+        // ONLY the direct path moves. The dify branch above stays where it is,
+        // deliberately: it is a different request shape end to end, and routing
+        // it through here would imply the guarantees hold — which is the one
+        // claim that must not be made about a handoff.
+        const result = await direct.run({
+          supabase,
+          question: body.question,
+          clientIdHint: body.clientId,
+          allowedTools: tools,
+          systemPrompt,
+          // Undefined for service callers, so nothing changes for n8n or Dify.
+          capabilities: identity.isServiceCaller ? undefined : identity.capabilities,
+          tier,
+          promptVersionId: promptVersionUsed,
+          // 16.A.2: generated above, before any of this started, so a question that
+          // dies mid-loop still has an id. Here it decides whether this
+          // conversation keeps its tool payloads for replay.
+          conversationId,
+        });
+        answer = result.answer;
+        modelUsed = result.model;
+        // The reasoner has always returned this and the route has always thrown
+        // it away, which left every cost figure in the console an estimate and
+        // `assistants.spend_cap_usd` unenforceable.
+        usage = result.usage;
+        trace = result.trace;
+        // The provider that actually served it, from the adapter the model
+        // resolved to — which is what this comment claimed since 15.5.2 and what
+        // the line underneath it did not do. It read process.env.BRAIN_LLM_PROVIDER,
+        // so the ledger recorded the env var rather than the vendor. Correct today
+        // only because one provider is active and the env var names it; measured
+        // across 127 conversations, all moonshot. The first active Claude row in
+        // any tier would have had this reporting moonshot for a Claude answer.
+        providerKey = result.providerKey ?? null;
+      }
     } catch (e) {
       // Record the path before returning the failure. This is the branch the
       // trace table exists for: no `ai_conversations` row is written here, so
@@ -683,6 +737,41 @@ export async function POST(req: NextRequest) {
   // platform — the function can be frozen the moment the response is sent —
   // and this is one insert of at most six rows against a request that has
   // already spent 20-40 seconds in the model.
+  // 16.A.5. After the conversation insert, so the entry can name the turn that
+  // produced it. Awaited rather than floated, for the same serverless reason
+  // writeTrace is: the function can be frozen the moment the response returns.
+  if (cacheEnabled && cacheAddress && cacheStatus !== "hit") {
+    const eligible = cacheEligibility({
+      isServiceCaller: identity.isServiceCaller,
+      turnSource,
+      // The SAME expression handed to direct.run(), so eligibility sees exactly
+      // what redaction saw. Passing identity.capabilities here instead would let
+      // a service caller’s unredacted answer be stored under a narrow fingerprint.
+      capabilities: identity.isServiceCaller ? undefined : identity.capabilities,
+      answer,
+      trace,
+    });
+    if (eligible.cacheable) {
+      const res = await storeAnswer(supabase, {
+        address: cacheAddress,
+        question: body.question,
+        assistantKey: channel.agentKey,
+        channelKey: channel.key,
+        clientIdHint: body.clientId ?? null,
+        answer,
+        modelUsed,
+        tier: tierUsed,
+        providerKey,
+        toolsUsed: eligible.toolsUsed,
+        sourceConversationId: conversationId,
+      });
+      cacheStatus = res.stored ? "stored" : "error";
+    } else {
+      cacheStatus = "not_eligible";
+      console.log(`[brain/ask] not cached — ${eligible.reason}`);
+    }
+  }
+
   await writeTrace(supabase, conversationId, trace, channel.agentKey);
 
   return NextResponse.json({

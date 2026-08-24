@@ -1,5 +1,11 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { refreshSettings, settingOrEnv } from "../settings";
+// `.ts` on a relative import, deliberately. `probe-access-context.mjs` loads
+// this module with raw Node, which does no extension resolution — the exact
+// trap CLAUDE.md records making the whole `lib/brain/llm/` tree untestable, and
+// which `scripts/check-eval-imports.mjs` exists to catch. `lib/settings.ts`
+// already imports `./supabase.ts` the same way, and `allowImportingTsExtensions`
+// is on, so the bundler is happy either way; raw Node is not.
+import { refreshSettings, settingOrEnv } from "../settings.ts";
 
 /**
  * Who is asking, and what they may do.
@@ -14,6 +20,24 @@ import { refreshSettings, settingOrEnv } from "../settings";
  * The actual resolution lives in Postgres — `employee_capabilities()`,
  * migration 0029 — so the database, the API and any future admin screen agree
  * by construction rather than by discipline.
+ *
+ * ── ONE ROUND TRIP, NOT FOUR (16.B.16.4, migration 0113) ────────────────────
+ *
+ * 16.B.16 measured the pre-model path of every question: `channels` →
+ * `employees` → `employee_capabilities()` → `assistant_tools`, four round
+ * trips at **301ms each in production** — 1,204ms against a 28.4s median
+ * answer, **4.23%**. 16.B.16.3 then proved the WORK is nearly free and the
+ * TRIPS are the whole price: `employee_capabilities()` for one person is +7ms,
+ * and the same resolver for all 126 employees inside ONE trip is +24ms.
+ *
+ * So this file no longer asks five questions. `resolve_access_context()`
+ * answers all of them at once, and it takes the LARK OPEN_ID rather than an
+ * employee id — which is the entire reason it is one trip instead of two.
+ *
+ * **What did not change is which side decides.** The function REPORTS facts;
+ * the code below applies them in the order 15.3.3 fixed. That ordering is
+ * load-bearing and is the reason the reach check was not simply folded into
+ * `employee_capabilities` in the first place — see `resolveIdentityFromContext`.
  */
 
 /** Capability keys, mirroring the `capabilities` table. */
@@ -40,6 +64,20 @@ export interface BrainIdentity {
   isServiceCaller: boolean;
   /** May this caller use the Brain at all? */
   allowed: boolean;
+  /**
+   * Which of the named agent's tools this person may be offered — 16.B.16.4.
+   *
+   * Resolved in the SAME trip that resolved the person, so `allowedToolNames`
+   * costs nothing when the identity already carries the answer for the agent
+   * being asked about. Carries the agent key it was resolved FOR, because a
+   * cached tool list handed to the wrong agent is a permission bug that reads
+   * like a feature — `mira` and a Phase F specialist are different tool sets.
+   *
+   * Undefined means "not resolved here": a pure service caller, a caller that
+   * named no agent, or the legacy fallback path below. `allowedToolNames` then
+   * queries exactly as it did before.
+   */
+  tools?: { assistantKey: string; names: Set<string> };
   /** Set when `allowed` is false, so a refusal can say something useful. */
   /**
    * Why, when `allowed` is false. See `refusals.ts` for the wording.
@@ -101,23 +139,177 @@ const ALL_CAPABILITIES: Capability[] = [
   "admin",
 ];
 
+/** What `resolve_access_context()` returns. One row, one jsonb, one trip. */
+export interface AccessContext {
+  employee: BrainIdentity["employee"];
+  capabilities: string[];
+  /**
+   * NULL when no agent was named — "nothing was asked", which is what every
+   * caller did before 15.3.3 and what the eval suites and machine callers
+   * still do. Distinct from FALSE, "asked, and the role does not reach it".
+   * Only TRUE is permission, so an unexpected null refuses.
+   */
+  reaches_assistant: boolean | null;
+  tool_names: string[];
+}
+
+export interface ResolveIdentityOptions {
+  larkOpenId?: string | null;
+  email?: string | null;
+  /** e.g. "mira-lark" — scopes channel-specific adjustments. */
+  channelKey?: string | null;
+  /**
+   * Which AGENT is being asked for — 15.3.3.
+   *
+   * Omitted means "do not check", which is what every caller did before this
+   * existed and is what keeps the eval suites and machine callers behaving
+   * exactly as they did. The ask route passes it; nothing else does yet.
+   */
+  assistantKey?: string | null;
+  isServiceCaller?: boolean;
+}
+
+/**
+ * Turn the composite's facts into a decision.
+ *
+ * SEPARATE FROM THE FETCH ON PURPOSE. `probe-access-context.mjs` has to be
+ * able to run the migration's own SQL — before it is applied, over a direct
+ * Postgres connection — and then reach exactly this decision logic. A probe
+ * that carried its own copy of these branches would prove the copy correct and
+ * say nothing about what production does, which is the `readFixtureDates()`
+ * lesson: one implementation, two callers.
+ */
+export function resolveIdentityFromContext(
+  ctx: AccessContext,
+  opts: Pick<ResolveIdentityOptions, "assistantKey">
+): BrainIdentity {
+  const employee = ctx.employee ?? null;
+
+  if (!employee) {
+    // In allow_all this is v1's behaviour: unknown people get through with
+    // everything. In whitelist mode it is the whole point of the feature.
+    const permissive = accessMode() === "allow_all";
+    return {
+      employee: null,
+      capabilities: new Set(permissive ? ALL_CAPABILITIES : []),
+      isServiceCaller: false,
+      allowed: permissive,
+      reason: permissive ? undefined : "unknown_person",
+    };
+  }
+
+  const capabilities = new Set<Capability>((ctx.capabilities ?? []) as Capability[]);
+  const tools = opts.assistantKey
+    ? { assistantKey: opts.assistantKey, names: new Set(ctx.tool_names ?? []) }
+    : undefined;
+
+  // 15.3.3. Checked AFTER the resolver-error branch in `resolveIdentity` and
+  // BEFORE the empty-capabilities branch below, and that ordering is
+  // load-bearing.
+  //
+  // A suspended person's role reaches no agent, so without this ordering they
+  // would be told "your role does not reach this agent" — technically true and
+  // useless. Suspension is the more actionable answer and keeps priority.
+  // Measured before switching this on: the ONLY role with no grant is
+  // `suspended`, whose five holders the whitelist already refuses, so this
+  // refuses nobody new today.
+  //
+  // Fails CLOSED: `reaches_assistant` is only permission when it is exactly
+  // TRUE. A null — which cannot happen when an agent was named, and would mean
+  // the function changed under us — refuses, for the reason given above: a
+  // refusal is visible and gets fixed; a silent grant is not.
+  if (opts.assistantKey && capabilities.size > 0 && ctx.reaches_assistant !== true) {
+    return {
+      employee,
+      capabilities,
+      isServiceCaller: false,
+      allowed: false,
+      reason: "agent_not_permitted",
+      tools,
+    };
+  }
+
+  return {
+    employee,
+    capabilities,
+    isServiceCaller: false,
+    tools,
+    // Someone with a role but no capabilities is suspended, and saying so
+    // beats "you have no permissions", which reads like a bug.
+    allowed: capabilities.size > 0,
+    reason: capabilities.size > 0 ? undefined : "suspended",
+  };
+}
+
+/**
+ * THE SERVICE-CALLER EXEMPTION, IN ONE PLACE BECAUSE IT HAS A SCAR.
+ *
+ * This condition used to be `if (opts.isServiceCaller)` ALONE, and that
+ * defeated the whole feature. The Lark webhook is trusted infrastructure, so it
+ * authenticates with the service token; it also passes the asker's open_id.
+ * Exempting on the token alone meant every question from Lark — the channel
+ * this was built for — skipped the whitelist entirely. Switching
+ * BRAIN_ACCESS_MODE to whitelist would have changed nothing, while looking like
+ * it had.
+ *
+ * The distinction is what the token actually attests. It says **"this request
+ * came from our own infrastructure"**, NOT "this request is on nobody's
+ * behalf". When a trusted caller names a person, it is asking ON BEHALF of that
+ * person, and the person is who the whitelist is about.
+ *
+ * So: no identity hint means a genuine machine request — n8n's scheduled
+ * digest, Dify, the eval suite — and those stay exempt, because running them
+ * through a staff whitelist would break the ticket-briefing workflow the day it
+ * is switched on, for a check never meant to apply to them.
+ *
+ * A FUNCTION RATHER THAN A LINE IN EACH RESOLVER (16.B.16.4). There are now
+ * three paths through this file — the composite, the legacy fallback, and the
+ * probe running the migration's SQL before it is applied — and this rule
+ * copied into three of them is three places for the `&& !namesAPerson` to fall
+ * off again. It stays FIRST in every one of them, ahead of any round trip: a
+ * machine request names nobody, so there is nothing to resolve.
+ *
+ * Returns null to mean "this is not a machine request", which is not the same
+ * as a refusal.
+ */
+export function serviceCallerExemption(
+  opts: Pick<ResolveIdentityOptions, "larkOpenId" | "email" | "isServiceCaller">
+): BrainIdentity | null {
+  const namesAPerson = Boolean(opts.larkOpenId || opts.email);
+  if (!opts.isServiceCaller || namesAPerson) return null;
+  return {
+    employee: null,
+    capabilities: new Set(ALL_CAPABILITIES),
+    isServiceCaller: true,
+    allowed: true,
+  };
+}
+
+/**
+ * Is this error "the function is not there", as opposed to "the call failed"?
+ *
+ * The distinction exists for ONE window and is meant to be deleted with it.
+ * `supabase db push` is manual and lands immediately; Vercel ships a minute or
+ * two later. CLAUDE.md records that gap costing two mis-stamped ledger rows.
+ * Pointed the other way — code deployed before 0113 is applied — the cost is
+ * not two rows: `resolve_access_context` would error on EVERY question, this
+ * resolver would correctly fail closed, and MIRA would refuse all 126 people
+ * including the super admin who has to fix it.
+ *
+ * So absence, and ONLY absence, falls back to the path that ran yesterday.
+ * Every other error still fails closed, unchanged. PGRST202 is PostgREST's
+ * "no such function"; 42883 is Postgres's.
+ */
+function isMissingFunction(error: { code?: string; message?: string } | null): boolean {
+  if (!error) return false;
+  const code = error.code ?? "";
+  if (code === "PGRST202" || code === "42883") return true;
+  return /could not find the function|does not exist/i.test(error.message ?? "");
+}
+
 export async function resolveIdentity(
   supabase: SupabaseClient,
-  opts: {
-    larkOpenId?: string | null;
-    email?: string | null;
-    /** e.g. "mira-lark" — scopes channel-specific adjustments. */
-    channelKey?: string | null;
-    /**
-     * Which AGENT is being asked for — 15.3.3.
-     *
-     * Omitted means "do not check", which is what every caller did before this
-     * existed and is what keeps the eval suites and machine callers behaving
-     * exactly as they did. The ask route passes it; nothing else does yet.
-     */
-    assistantKey?: string | null;
-    isServiceCaller?: boolean;
-  }
+  opts: ResolveIdentityOptions
 ): Promise<BrainIdentity> {
   // Load the policy settings before anything reads them (0061). Cached for 30
   // seconds, so this is a database round trip at most twice a minute rather
@@ -126,34 +318,75 @@ export async function resolveIdentity(
   await refreshSettings();
 
   // Machine callers are exempt — but ONLY when there is genuinely no person
-  // behind the request.
-  //
-  // THIS CONDITION USED TO BE `if (opts.isServiceCaller)` ALONE, AND THAT
-  // DEFEATED THE WHOLE FEATURE. The Lark webhook is trusted infrastructure, so
-  // it authenticates with the service token; it also passes the asker's
-  // open_id. Exempting on the token alone meant every question from Lark —
-  // the channel this was built for — skipped the whitelist entirely. Switching
-  // BRAIN_ACCESS_MODE to whitelist would have changed nothing, while looking
-  // like it had.
-  //
-  // The distinction is what the token actually attests. It says "this request
-  // came from our own infrastructure", not "this request is on nobody's
-  // behalf". When a trusted caller names a person, it is asking ON BEHALF of
-  // that person, and the person is who the whitelist is about.
-  //
-  // So: no identity hint means a genuine machine request — n8n's scheduled
-  // digest, Dify, the eval suite — and those stay exempt, because running them
-  // through a staff whitelist would break the ticket-briefing workflow the day
-  // it is switched on, for a check never meant to apply to them.
-  const namesAPerson = Boolean(opts.larkOpenId || opts.email);
-  if (opts.isServiceCaller && !namesAPerson) {
+  // behind the request. The whole reasoning, and the scar, is on the function.
+  const exempt = serviceCallerExemption(opts);
+  if (exempt) return exempt;
+
+  // ONE trip. Identity, capabilities, agent reach and the tool list, together.
+  const { data, error } = await supabase.rpc("resolve_access_context", {
+    p_lark_open_id: opts.larkOpenId ?? null,
+    p_email: opts.email ?? null,
+    p_assistant_key: opts.assistantKey ?? null,
+    p_channel_key: opts.channelKey ?? null,
+  });
+
+  if (error) {
+    if (isMissingFunction(error)) {
+      // The migrate-before-deploy window, and nothing else. See above.
+      console.error(
+        "[access] resolve_access_context is absent — falling back to the pre-0113 path. " +
+          "Apply supabase/migrations/0113_access_context.sql.",
+        error
+      );
+      return resolveIdentityLegacy(supabase, opts);
+    }
+    // Fail CLOSED on a resolver error. An access check that silently returns
+    // "everything" when the database hiccups is worse than one that refuses:
+    // the refusal is visible and gets fixed, the silent grant is not.
+    //
+    // `suspended` rather than `unknown_person`, matching what the old
+    // capability-error branch already reported: the person may well be on the
+    // list and we could not find out, so telling them they are not on it sends
+    // them asking for access they already have.
+    console.error("[access] resolve_access_context failed", error);
     return {
       employee: null,
-      capabilities: new Set(ALL_CAPABILITIES),
-      isServiceCaller: true,
-      allowed: true,
+      capabilities: new Set(),
+      isServiceCaller: false,
+      allowed: false,
+      reason: "suspended",
     };
   }
+
+  return resolveIdentityFromContext((data ?? {}) as AccessContext, opts);
+}
+
+/**
+ * The pre-0113 resolution, kept verbatim. TWO readers, both temporary.
+ *
+ *   1. `probe-access-context.mjs` — the control arm. Proving the composite
+ *      equivalent means running BOTH paths over all 126 real employees, and a
+ *      "both" where one side is a transcription written the same day is a
+ *      comparison of two things one person believed at once.
+ *   2. `resolveIdentity` above, for the deploy-before-migrate window only.
+ *
+ * NOT a second live definition of who may do what: nothing reaches it while
+ * 0113 is applied. **Delete it, and the fallback branch, once 0113 has been
+ * live for a release** — the same standing instruction as the `web_ui` channel
+ * alias, and for the same reason: a compatibility shim with no expiry becomes
+ * a second implementation nobody remembers is there.
+ *
+ * Four round trips in three waves, which is what 16.B.16 measured at 4.23% of
+ * an answer.
+ */
+export async function resolveIdentityLegacy(
+  supabase: SupabaseClient,
+  opts: ResolveIdentityOptions
+): Promise<BrainIdentity> {
+  await refreshSettings();
+
+  const exempt = serviceCallerExemption(opts);
+  if (exempt) return exempt;
 
   let employee: BrainIdentity["employee"] = null;
 
@@ -164,7 +397,7 @@ export async function resolveIdentity(
       .select("id, full_name, email, role_key, is_super_admin, active")
       .eq("lark_open_id", opts.larkOpenId)
       .maybeSingle();
-    if (data?.active) employee = data;
+    if (data?.active) employee = pickEmployee(data);
   }
 
   if (!employee && opts.email) {
@@ -180,13 +413,11 @@ export async function resolveIdentity(
         .select("id, full_name, email, role_key, is_super_admin, active")
         .eq("id", id)
         .maybeSingle();
-      if (data?.active) employee = data;
+      if (data?.active) employee = pickEmployee(data);
     }
   }
 
   if (!employee) {
-    // In allow_all this is v1's behaviour: unknown people get through with
-    // everything. In whitelist mode it is the whole point of the feature.
     const permissive = accessMode() === "allow_all";
     return {
       employee: null,
@@ -197,21 +428,8 @@ export async function resolveIdentity(
     };
   }
 
-  // 15.3.3. Two questions, ONE round trip's worth of latency.
-  //
-  // `role_assistants` has held 8 rows since 0029 and gated nothing: every
-  // reader was an admin screen, so the table said which roles reach which
-  // agents, the console let somebody toggle it, and the request path never
-  // looked. Same object as `client.money` gating nothing and the three unread
-  // `channels.config` keys.
-  //
-  // Run CONCURRENTLY rather than folded into `employee_capabilities`, and both
-  // halves of that are deliberate. Concurrent, because 16.B.16 measured a
-  // production round trip at 301ms and the pre-model path already makes four —
-  // a fifth in series is 301ms on every question, a fifth in parallel is
-  // roughly free. Not folded, because "your role does not reach this agent"
-  // arriving as "you have no capabilities" would be reported as `suspended`,
-  // and somebody would spend an afternoon looking for a suspension nobody set.
+  // 15.3.3. Two questions, ONE round trip's worth of latency — which is what
+  // 0113 then absorbs entirely.
   const [capsResult, reachResult] = await Promise.all([
     supabase.rpc("employee_capabilities", {
       p_employee_id: employee.id,
@@ -227,9 +445,6 @@ export async function resolveIdentity(
   const { data: rows, error } = capsResult;
 
   if (error) {
-    // Fail CLOSED on a resolver error. An access check that silently returns
-    // "everything" when the database hiccups is worse than one that refuses:
-    // the refusal is visible and gets fixed, the silent grant is not.
     console.error("[access] employee_capabilities failed", error);
     return {
       employee,
@@ -244,18 +459,6 @@ export async function resolveIdentity(
     ((rows ?? []) as { capability_key: Capability }[]).map((r) => r.capability_key)
   );
 
-  // 15.3.3. Checked AFTER the capability error branch above and BEFORE the
-  // empty-capabilities branch below, and that ordering is load-bearing.
-  //
-  // A suspended person's role reaches no agent, so without this ordering they
-  // would be told "your role does not reach this agent" — technically true and
-  // useless. Suspension is the more actionable answer and keeps priority.
-  // Measured before switching this on: the ONLY role with no grant is
-  // `suspended`, whose five holders the whitelist already refuses, so this
-  // refuses nobody new today.
-  //
-  // Fails CLOSED on a resolver error, for the reason given above: a refusal is
-  // visible and gets fixed; a silent grant is not.
   if (opts.assistantKey && capabilities.size > 0) {
     if (reachResult.error) {
       console.error("[access] employee_reaches_assistant failed", reachResult.error);
@@ -275,10 +478,33 @@ export async function resolveIdentity(
     employee,
     capabilities,
     isServiceCaller: false,
-    // Someone with a role but no capabilities is suspended, and saying so
-    // beats "you have no permissions", which reads like a bug.
     allowed: capabilities.size > 0,
     reason: capabilities.size > 0 ? undefined : "suspended",
+  };
+}
+
+/**
+ * The five fields `BrainIdentity` declares, and not the sixth the query needs.
+ *
+ * The old code assigned the whole selected row, so `employee` also carried
+ * `active` at runtime — undeclared, always true by construction, and read by
+ * nothing. 0113 returns the declared shape, so this keeps the legacy path
+ * returning the same object rather than leaving the probe to explain a
+ * difference that means nothing.
+ */
+function pickEmployee(row: {
+  id: string;
+  full_name: string;
+  email: string | null;
+  role_key: string | null;
+  is_super_admin: boolean;
+}): NonNullable<BrainIdentity["employee"]> {
+  return {
+    id: row.id,
+    full_name: row.full_name,
+    email: row.email,
+    role_key: row.role_key,
+    is_super_admin: row.is_super_admin,
   };
 }
 
@@ -297,12 +523,26 @@ export function can(identity: BrainIdentity, capability: Capability): boolean {
  *
  * The route gates are still there underneath — a filtered list is a nudge,
  * a route check is a gate.
+ *
+ * 16.B.16.4: this was the FOURTH round trip on the pre-model path. When the
+ * identity already carries the answer for THIS agent — resolved in the same
+ * trip that resolved the person — it costs nothing. The signature is unchanged
+ * so no caller has to know that, and a caller that resolved identity without
+ * naming an agent still gets the query it always got.
  */
 export async function allowedToolNames(
   supabase: SupabaseClient,
   assistantKey: string,
   identity: BrainIdentity
 ): Promise<Set<string>> {
+  // Keyed on the agent, not merely on presence. A tool list resolved for one
+  // agent and handed to another is a permission bug that reads like a feature.
+  if (identity.tools && identity.tools.assistantKey === assistantKey) {
+    // A copy: a caller that mutates the returned set must not be editing the
+    // identity's own record of what this person may use.
+    return new Set(identity.tools.names);
+  }
+
   const { data, error } = await supabase
     .from("assistant_tools")
     .select("tool_name, enabled, permissions(capability_key)")

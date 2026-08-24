@@ -179,7 +179,7 @@ export function canonicalCapabilities(caps: Iterable<string>): string[] {
   const seen = new Set<string>();
   for (const raw of caps) {
     // `.trim()` removes newlines as well as spaces. The SQL side of this
-    // (`answer_cache_canonical_caps` in 0111) uses an explicit
+    // (`answer_cache_canonical_caps` in 0115) uses an explicit
     // `[[:space:]]` regexp rather than `btrim` for exactly that reason —
     // Postgres's btrim() trims spaces and NOT newlines, which cost this repo
     // two silently-recreated website rows in migration 0012.
