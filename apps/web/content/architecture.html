@@ -657,9 +657,10 @@ per model call  11&ndash;16s            most questions make only 2&ndash;3 calls
 input per call  12,857 tokens, 48% cached
 repeat rate     605 questions, 149 distinct &mdash; 4.06x
 fast path       static:introduction answers in 1,069ms, no model call
-streaming       web SSE since 16.A.4 (2026-08-25); Lark still text-ack only
+streaming       web SSE (16.A.4) and Lark card patching (16.A.15), both 2026-08-25
       </div>
-      <p><b>That last row read &ldquo;none anywhere in the provider layer&rdquo; until 16.A.4.</b> The Moonshot adapter now assembles an identical response from streamed deltas when a caller supplies a token sink, and <code>/api/brain/ask</code> re-delivers them as server-sent events on <code>stream: true</code>. On a real question, <b>4.4s of a 39.8s answer stopped being silence</b>. One channel, not the channels: Lark still acknowledges with a line of text and posts the finished answer.</p>
+      <p><b>That last row read &ldquo;none anywhere in the provider layer&rdquo; until 16.A.4.</b> The Moonshot adapter now assembles an identical response from streamed deltas when a caller supplies a token sink, and <code>/api/brain/ask</code> re-delivers them as server-sent events on <code>stream: true</code>. On a real question, <b>4.4s of a 39.8s answer stopped being silence</b>.</p>
+      <p><b>Lark reaches the same stream through the same gateway; what differs is that a Lark message has to be re-sent to change.</b> 16.A.15 makes the acknowledgement an interactive card and patches it. Lark caps that at <b>5 updates per second on a single message</b>, and one answer is one card, so the constraint shapes the design rather than sitting beside it: the throttle runs at one patch a second, a fifth of the cap. A real <b>478-delta answer cost 14 patches</b>; a 75-delta one cost 3. Every failure &mdash; no card, a refused patch, a dead stream &mdash; falls back to the text reply this system shipped for a year.</p>
       <p><b>Round count is already low &mdash; 354 of 361 conversations use one or two tool rounds.</b> So &ldquo;shorten the loop&rdquo; is the wrong fix, and it is the fix everyone reaches for first. Each individual call is slow, split between processing a 12,857-token prompt and generating around 500 tokens.</p>
       <p class="scope-note" style="margin-bottom:.5rem"><b>Measured against the live database, 2026-08-21.</b> The syncs run nightly, so the totals move &mdash; tickets and websites both grew while this page was being corrected. <b>Read the ratios, not the last digit</b>; the ratio is what any of these rows is claiming.</p>
 <div class="signal">
@@ -712,8 +713,8 @@ contactable clients    398 of 400    (99.5%)      NOT a problem
           <span class="lane-tag">Answer lane &middot; ~95% today</span>
           <h3>The counter</h3>
           <p><em>&ldquo;When does this client&rsquo;s hosting expire?&rdquo;</em></p>
-          <p><b>Reasoner: in-process</b> &mdash; hand-written loop today, <span class="soon">AI SDK<i>16.A.3</i></span><br>streaming: web SSE (16.A.4), Lark <span class="soon">card patching<i>16.A.4</i></span> &middot; tools filtered by capability &middot; abort-signal deadline</p>
-          <p class="lane-target">Target: first token in 2&ndash;3s. Web streams the final round today; measured first delta at 35.4s of a 39.8s answer, so the tool rounds are still the wait</p>
+          <p><b>Reasoner: in-process</b> &mdash; hand-written loop today, <span class="soon">AI SDK<i>16.A.3</i></span><br>streaming: web SSE (16.A.4), Lark card patching (16.A.15) &middot; tools filtered by capability &middot; abort-signal deadline</p>
+          <p class="lane-target">Target: first token in 2&ndash;3s. Both doors stream the final round today; measured first delta at 35.4s of a 39.8s answer, so the tool rounds are still the wait</p>
         </div>
         <div class="lane lane-t">
           <span class="lane-tag">Task lane &middot; ~5%</span>

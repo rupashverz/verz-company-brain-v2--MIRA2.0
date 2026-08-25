@@ -47,7 +47,7 @@ per model call  11–16s            most questions make only 2–3 calls
 input per call  12,857 tokens, 48% cached
 repeat rate     605 questions, 149 distinct — 4.06x
 fast path       static:introduction answers in 1,069ms, no model call
-streaming       web SSE since 16.A.4 (2026-08-25); Lark still text-ack only
+streaming       web SSE (16.A.4) and Lark card patching (16.A.15), both 2026-08-25
 ```
 
 **That last line said `none anywhere in the provider layer` until 16.A.4.** The
@@ -55,9 +55,20 @@ Moonshot adapter now assembles an identical `LlmResponse` from `stream: true`
 deltas when — and only when — a caller supplies a token sink, and
 `/api/brain/ask` re-delivers them as server-sent events on `stream: true`. The
 web chat renders the final generation round as it is written; measured on a
-real question, 4.4s of a 39.8s answer stopped being silence. **It is one
-channel, not "the channels":** Lark still acknowledges with a line of text and
-posts the finished answer, and the card-patching half of 16.A.4 is unbuilt.
+real question, 4.4s of a 39.8s answer stopped being silence.
+
+**Lark reaches the same stream through the same gateway, and the difference is
+that a Lark message has to be re-sent to change.** 16.A.15 makes the
+acknowledgement an interactive card and patches it, via
+`PATCH /open-apis/im/v1/messages/:message_id` — capped at **5 QPS on a single
+message**, which is the constraint that shapes the design because one answer is
+one card. The throttle runs at 1 patch/second, a fifth of that: a real 478-delta
+answer cost **14 patches**, and a 75-delta one cost 3. It falls back completely —
+no card, a refused patch or a dead stream all end in the text reply this repo
+shipped for a year — and `stream_to_card` on the `mira-lark` row turns it off
+with no deploy. CardKit, whose streaming surface would give client-side
+typewriter pacing, needs `cardkit:card:write`, which the released app version
+does not hold.
 
 Round count is already low — 354 of 361 conversations use 1 or 2 tool rounds
 (re-measured 2026-08-23; it was 220 of 232, and the share rose from 95% to 98%).

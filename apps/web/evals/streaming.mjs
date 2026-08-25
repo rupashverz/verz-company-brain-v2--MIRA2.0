@@ -392,10 +392,25 @@ ok(
   "otherwise the component becomes a second place that decides what MIRA said"
 );
 
+// MOVED BY 16.A.15, AND THE ASSERTION MOVED WITH IT. This lived inline in
+// `app/chat.tsx` until the Lark card consumer needed the identical reader; a
+// second copy of "where does one event end" is the shape this repo keeps paying
+// for, and the way it fails here is that ONE channel silently truncates an
+// answer. So the rule is asserted where it now lives, and the second check
+// below is the one that keeps it from being re-copied.
 ok(
-  "the client parses SSE on the frame separator, not on single newlines",
-  /buffered\.indexOf\(\s*\)/.test(chatClean) && /indexOf\("\\n\\n"\)/.test(read("app/chat.tsx")),
+  "SSE frames are split on the blank-line separator, not on single newlines",
+  /this\.buffered\.indexOf\(\s*\)/.test(stripComments(read("lib/sse-frames.ts"))) &&
+    /indexOf\("\\n\\n"\)/.test(read("lib/sse-frames.ts")),
   "splitting on \\n turns a payload delivered in two TCP segments into a parse error mid-answer"
+);
+
+ok(
+  "…and there is exactly ONE decoder: the web client and the Lark card consumer both use it",
+  /new SseDecoder\(\)/.test(chatClean) &&
+    /new SseDecoder\(\)/.test(stripComments(read("lib/integrations/lark-answer-stream.ts"))) &&
+    !/indexOf\("\\n\\n"\)/.test(read("app/chat.tsx")),
+  "two channels reconstructing events differently is two channels disagreeing about what MIRA said"
 );
 
 /* ═══════════════════════════════════════════════════════════════════════════

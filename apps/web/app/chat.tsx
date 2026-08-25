@@ -2,6 +2,8 @@
 
 import { useEffect, useRef, useState } from "react";
 import { Markdown } from "@/components/markdown";
+import { SseDecoder } from "@/lib/sse-frames";
+import { toolLabel } from "@/lib/brain/tool-labels";
 
 /**
  * MIRA-Web — the same assistant as MIRA in Lark, in a browser.
@@ -52,27 +54,11 @@ interface Turn {
 }
 
 /**
- * 16.A.4 — a tool name turned into something a person can read.
- *
- * The names come from `brainTools` in lib/brain/tools.ts and are the model's
- * vocabulary, not a colleague's. An unknown name falls back to its own text
- * with the underscores taken out rather than to a generic "working…", so a tool
- * added later says something true about itself on the day it lands instead of
- * silently disappearing behind a placeholder — the same reason
- * `summariseToolResult` prints "(no summariser for X)" out loud.
+ * 16.A.4 gave this file its own TOOL_LABELS table. 16.A.15 needed the identical
+ * mapping on the Lark card, so it moved to `lib/brain/tool-labels.ts` and both
+ * channels import it — one table, two callers, rather than two narrations of the
+ * same work that drift the first time a tool is renamed.
  */
-const TOOL_LABELS: Record<string, string> = {
-  search_clients: "Searching client records",
-  find_client: "Looking up the client",
-  client_360: "Reading the client's full record",
-  website_360: "Reading the website record",
-  knowledge_search: "Searching Verz's SOPs",
-  expiring_services: "Checking domain, hosting and SSL renewals",
-  expiring_maintenance: "Checking maintenance contracts",
-  portfolio_summary: "Summarising the portfolio",
-  live_site_check: "Checking the site live",
-};
-const toolLabel = (name: string) => TOOL_LABELS[name] ?? name.replace(/_/g, " ");
 
 const SUGGESTIONS = [
   "When is SNM hosting expiring?",
@@ -162,32 +148,21 @@ export function Chat({ email }: { email: string | null }) {
 
       const reader = res.body.getReader();
       const decoder = new TextDecoder();
-      let buffered = "";
+      // SSE frames are separated by a blank line, never by a single newline —
+      // splitting on `\n` is how a JSON payload delivered in two TCP segments
+      // becomes a parse error halfway through an answer. That rule used to live
+      // inline here; 16.A.15 needed the identical reader in the Lark webhook and
+      // moved it to `lib/sse-frames.ts` rather than writing a second copy of it.
+      const sse = new SseDecoder();
 
       for (;;) {
         const { done, value } = await reader.read();
         if (done) break;
-        buffered += decoder.decode(value, { stream: true });
-        // SSE frames are separated by a blank line. Anything after the last one
-        // is a partial frame and stays in the buffer until its terminator
-        // arrives — splitting on single newlines instead is how a JSON payload
-        // that happens to be delivered in two TCP segments becomes a parse
-        // error halfway through an answer.
-        let sep: number;
-        while ((sep = buffered.indexOf("\n\n")) >= 0) {
-          const frame = buffered.slice(0, sep);
-          buffered = buffered.slice(sep + 2);
-          let name = "message";
-          let raw = "";
-          for (const line of frame.split("\n")) {
-            const clean = line.replace(/\r$/, "");
-            if (clean.startsWith("event:")) name = clean.slice(6).trim();
-            else if (clean.startsWith("data:")) raw += clean.slice(5).trim();
-          }
-          if (!raw) continue;
+        for (const frame of sse.push(decoder.decode(value, { stream: true }))) {
+          const name = frame.event;
           let data: Record<string, unknown>;
           try {
-            data = JSON.parse(raw) as Record<string, unknown>;
+            data = JSON.parse(frame.data) as Record<string, unknown>;
           } catch {
             continue;
           }

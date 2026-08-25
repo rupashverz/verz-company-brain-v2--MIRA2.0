@@ -557,6 +557,26 @@ export interface LarkChannelConfig {
   replyInThread: boolean;
   /** Post "on it" before the 20-40 second wait. */
   acknowledgeReceipt: boolean;
+  /**
+   * 16.A.15 — acknowledge with a patchable CARD and write the answer into it as
+   * it arrives, rather than posting a line of text and a second message later.
+   *
+   * A FOURTH KEY, ADDED WITH ITS READER, which is the rule this block records.
+   *
+   * DEFAULTS TO ON, unlike the §13-for-configuration guidance that a new key
+   * should preserve yesterday's behaviour — and the exception is deliberate
+   * rather than an oversight. That guidance exists because a key that quietly
+   * changes behaviour is a behaviour change wearing a refactor's clothes; here
+   * the behaviour change IS the change, the roadmap item is nothing else, and
+   * shipping it defaulted off would ship it dark. What makes ON safe is that
+   * every failure path degrades to the exact text flow that preceded it: no
+   * card id, a refused patch, an oversized answer or a dead stream all end in
+   * `replyToMessage`, unchanged.
+   *
+   * Setting it false on the `mira-lark` row reverts the channel with no deploy,
+   * which is what the key is for.
+   */
+  streamToCard: boolean;
 }
 
 /**
@@ -576,6 +596,7 @@ export function larkChannelConfig(config: Record<string, unknown>): LarkChannelC
         : "allowlist",
     replyInThread: config.reply_in_thread !== false,
     acknowledgeReceipt: config.acknowledge_receipt !== false,
+    streamToCard: config.stream_to_card !== false,
   };
 }
 

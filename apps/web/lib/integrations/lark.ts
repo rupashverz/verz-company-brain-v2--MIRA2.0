@@ -293,6 +293,125 @@ export async function replyToMessage(
   throw lastError;
 }
 
+// ---------------------------------------------------------------------------
+// Interactive cards — 16.A.15, the surface that lets an answer be revised
+// ---------------------------------------------------------------------------
+
+/**
+ * PATCH helper, for the one endpoint that takes one.
+ *
+ * Separate from `larkPost` for the same reason `larkPost` is separate from
+ * `larkGet`: the failure modes differ and the message should say the right
+ * thing. A patch that is refused is almost never a scope problem — `im:message`
+ * covers it and is held — it is the card missing `update_multi`, the message
+ * being older than 14 days, or a rate limit on that one message.
+ */
+async function larkPatch<T>(path: string, payload: unknown): Promise<T> {
+  const call = async () =>
+    fetch(`${LARK_HOST}${path}`, {
+      method: "PATCH",
+      headers: {
+        Authorization: `Bearer ${await tenantToken.get()}`,
+        "Content-Type": "application/json; charset=utf-8",
+      },
+      body: JSON.stringify(payload),
+    });
+
+  let res = await call();
+  if (res.status === 401) {
+    tenantToken.invalidate();
+    res = await call();
+  }
+  if (!res.ok) {
+    throw new Error(`[lark] PATCH ${path} failed: HTTP ${res.status} ${await res.text()}`);
+  }
+  const body = (await res.json()) as LarkEnvelope<T>;
+  // HTTP 200 with a non-zero code is how Lark reports every one of the four
+  // interesting refusals here (230031 = older than 14 days, and the
+  // update_multi / identity / rate-limit codes), so res.ok is not sufficient.
+  if (body.code !== 0) {
+    throw new Error(
+      `[lark] PATCH ${path} rejected: code=${body.code} msg=${body.msg}. ` +
+        `Usual causes: the card was sent without config.update_multi, the message ` +
+        `is more than 14 days old (230031), or this message is over its 5 QPS update limit.`
+    );
+  }
+  return body.data as T;
+}
+
+/**
+ * Send an interactive card as a reply, and return the id needed to patch it.
+ *
+ * RETURNS THE ID OR NULL, NEVER THROWS. A card is an optimisation on top of a
+ * text reply that already works, so every reason it might not send — no scope,
+ * a bad card body, Lark being slow — has to degrade into "answer the way we
+ * always did" rather than into a lost answer. The caller reads a null as
+ * "no card, use the text path", which is the behaviour this repo shipped for a
+ * year.
+ */
+export async function sendInteractiveCardReply(
+  messageId: string,
+  card: unknown,
+  replyInThread = false
+): Promise<string | null> {
+  try {
+    const data = await larkPost<{ message_id?: string }>(
+      `/open-apis/im/v1/messages/${messageId}/reply`,
+      {
+        msg_type: "interactive",
+        content: JSON.stringify(card),
+        ...(replyInThread ? { reply_in_thread: true } : {}),
+      }
+    );
+    return data?.message_id ?? null;
+  } catch (err) {
+    console.warn("[lark] could not send an interactive card, falling back to text:", err);
+    return null;
+  }
+}
+
+/** The same, when there is no message to reply to. */
+export async function sendInteractiveCard(
+  chatId: string,
+  card: unknown
+): Promise<string | null> {
+  try {
+    const data = await larkPost<{ message_id?: string }>(
+      "/open-apis/im/v1/messages?receive_id_type=chat_id",
+      { receive_id: chatId, msg_type: "interactive", content: JSON.stringify(card) }
+    );
+    return data?.message_id ?? null;
+  } catch (err) {
+    console.warn("[lark] could not send an interactive card, falling back to text:", err);
+    return null;
+  }
+}
+
+/**
+ * Replace the content of a card this app already sent.
+ *
+ * `PATCH /open-apis/im/v1/messages/:message_id` — 1000/min and 50/s app-wide,
+ * and **5 QPS on one message**, which is the cap that matters because every
+ * patch in an answer lands on the same card. `lib/integrations/lark-card.ts`
+ * holds the throttle that keeps a run under it, and the reasoning for the
+ * number.
+ *
+ * Returns a boolean rather than throwing, same contract as `leaveChat` and for
+ * the same reason: a failed progress update is cosmetic, and the caller's
+ * fallback — post the answer as text — is what actually has to happen.
+ */
+export async function patchInteractiveCard(messageId: string, card: unknown): Promise<boolean> {
+  try {
+    await larkPatch(`/open-apis/im/v1/messages/${encodeURIComponent(messageId)}`, {
+      content: JSON.stringify(card),
+    });
+    return true;
+  } catch (err) {
+    console.warn(`[lark] could not patch card ${messageId}:`, err);
+    return false;
+  }
+}
+
 /**
  * React to a message with an emoji, e.g. to signal "seen, working on it".
  *

@@ -12,7 +12,15 @@ import {
   getChatName,
   leaveChat,
   getBotOpenId,
+  sendInteractiveCardReply,
+  patchInteractiveCard,
 } from "@/lib/integrations/lark";
+import {
+  acknowledgementLine,
+  answerCard,
+  progressCard,
+} from "@/lib/integrations/lark-card";
+import { streamAnswerOntoCard } from "@/lib/integrations/lark-answer-stream";
 import { resolveIdentity, can } from "@/lib/brain/access";
 import {
   detectFeedback,
@@ -725,9 +733,34 @@ export async function POST(req: NextRequest) {
       // ON, which is what it has always done — the whole point of the line is
       // removing ambiguity during the 20-40 second wait, and a channel that
       // wants silence should have to say so.
-      if (messageId && chConfig.acknowledgeReceipt) {
+      //
+      // ---- 16.A.15 — THE ACKNOWLEDGEMENT IS A CARD, AND IT SAYS THE SAME
+      //      WORDS ------------------------------------------------------------
+      //
+      // A card can be revised after it is sent; a text message cannot. So the
+      // acknowledgement becomes the surface the answer is written INTO, rather
+      // than a line that is superseded by a second message forty seconds later.
+      //
+      // What does NOT change is the wording. `acknowledgementLine()` is the one
+      // implementation of Rupash's sentence, imported by both branches below,
+      // so the card and the text acknowledgement cannot drift — and second zero
+      // in a Lark chat is byte-identical to what it was yesterday.
+      //
+      // FALLS BACK COMPLETELY. `sendInteractiveCardReply` returns null rather
+      // than throwing, so a missing scope, a refused card or an unthreadable
+      // reply all land on the text acknowledgement and the blocking answer path
+      // underneath — which is the flow this file shipped for a year.
+      let cardMessageId: string | null = null;
+      if (messageId && chConfig.acknowledgeReceipt && chConfig.streamToCard) {
+        cardMessageId = await sendInteractiveCardReply(
+          messageId,
+          progressCard({ text: "", status: null }, ASSISTANT_NAME),
+          inThread
+        );
+      }
+      if (messageId && chConfig.acknowledgeReceipt && !cardMessageId) {
         try {
-          await replyToMessage(messageId, `🔎 ${ASSISTANT_NAME} is on it...`, inThread);
+          await replyToMessage(messageId, acknowledgementLine(ASSISTANT_NAME), inThread);
         } catch (ackErr) {
           console.error("[lark/webhook] could not acknowledge receipt", ackErr);
         }
@@ -735,6 +768,64 @@ export async function POST(req: NextRequest) {
 
       let answer = "";
       try {
+        // ---- The streamed branch, when a card is standing by ---------------
+        //
+        // Everything below this block is the unchanged blocking path, and it
+        // stays as the fallback rather than being deleted. Two reasons, and the
+        // second is the load-bearing one: a channel can turn `stream_to_card`
+        // off with no deploy, and a card that could not be sent must still be
+        // answerable.
+        if (cardMessageId) {
+          const outcome = await streamAnswerOntoCard({
+            origin,
+            serviceToken,
+            question,
+            senderId,
+            cardMessageId,
+            assistantName: ASSISTANT_NAME,
+          });
+
+          // The one line that says whether the throttle is doing its job in
+          // production. `patches` against `deltas` is the whole claim of
+          // 16.A.15, and an answer that quietly starts patching 400 times would
+          // otherwise look exactly like an answer that patches 30 times.
+          console.info(
+            "[lark/webhook] card stream",
+            JSON.stringify({ event: eventId, kind: outcome.kind, ...outcome.stats })
+          );
+
+          if (outcome.kind === "failed") {
+            // Rejoins the existing catch, so a streamed failure and a blocking
+            // failure produce the same apology and the same `lark_events` row.
+            throw new Error(outcome.detail);
+          }
+
+          const text = outcome.kind === "answered" ? outcome.answer : outcome.message;
+          // `deliveredOnCard` is the ONLY thing this branch has to know. False
+          // means the card did not take the final patch, so the answer is
+          // posted the way it always was and the card is left on its last
+          // progress state — which is exactly the two-message flow that
+          // preceded this item, not a lost answer.
+          if (!outcome.deliveredOnCard) {
+            if (messageId) await replyToMessage(messageId, text, inThread);
+            else if (chatId) await sendMessage(chatId, text);
+          }
+
+          await supabase
+            .from("lark_events")
+            .update(
+              outcome.kind === "answered"
+                ? { status: "answered", answered_at: new Date().toISOString() }
+                : {
+                    status: "refused",
+                    answered_at: new Date().toISOString(),
+                    error: `${outcome.reason}: ${outcome.message}`.slice(0, 500),
+                  }
+            )
+            .eq("event_id", eventId);
+          return;
+        }
+
         const askRes = await fetch(`${origin}/api/brain/ask`, {
           method: "POST",
           headers: {
@@ -813,7 +904,16 @@ export async function POST(req: NextRequest) {
           const sorry =
             `Sorry — ${ASSISTANT_NAME} couldn't answer that just now. The error has been logged; ` +
             "please try again, or ask a colleague to check the Brain's logs.";
-          if (messageId) await replyToMessage(messageId, sorry, inThread);
+          // 16.A.15: a card left reading "is on it..." forever is the exact
+          // failure this item exists to remove — silence wearing a working
+          // bot's clothes. So the apology goes ONTO the card when there is one,
+          // and only becomes a second message if that patch is refused too.
+          const patched = cardMessageId
+            ? await patchInteractiveCard(cardMessageId, answerCard(sorry))
+            : false;
+          if (patched) {
+            /* the card now says it, and a second message would say it twice */
+          } else if (messageId) await replyToMessage(messageId, sorry, inThread);
           else if (chatId) await sendMessage(chatId, sorry);
         } catch (replyErr) {
           console.error("[lark/webhook] could not send failure notice", replyErr);
