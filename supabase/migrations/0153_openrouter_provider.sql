@@ -157,6 +157,13 @@ on conflict (key) do nothing;
 -- or repriced from /admin/models without a deploy, which is what an operator
 -- needs during an incident.
 --
+-- FIXED 2026-08-25 — migration 0154 (roadmap 16.D.1.9), so this note and that
+-- migration do not disagree. `supports_tools`/`min_completion_tokens` are now
+-- in `admin_writable_fields`, and `add_model` writes through a dedicated
+-- `admin_models_create()` function rather than through that allowlist at all
+-- — 0154's own header explains why the row's identity columns (`key`,
+-- `provider_key`, `model_id`, `name`) could never safely join it.
+--
 -- NO RESPONSE CACHE. 16.A.5 already ships a capability-keyed answer cache at a
 -- higher layer. A second cache here would be two things deciding whether a
 -- question has been answered before.

@@ -197,30 +197,30 @@ export async function POST(req: NextRequest) {
       // Derive the key so there is one field to get wrong, not two.
       const key = modelId.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
 
-      // NOT routed on creation. A newly registered model should be benchmarked
-      // before it answers anything, and defaulting it onto a tier would take
-      // that decision away from whoever added it.
-      const { error } = await supabase.rpc("admin_audited_write", {
-        p_action: "insert",
-        p_table: "models",
-        p_where: {},
-        p_set: {
-          key, provider_key: body.providerKey, model_id: modelId,
-          name: (body.name ?? "").trim() || modelId,
-          tier: null, input_cost_per_mtok: inCost, output_cost_per_mtok: outCost,
-          // FALSE on creation (0093), for the same reason `tier` is null: an
-          // unbenchmarked model should claim nothing. The failure this avoids
-          // is not an API error but a model that ACCEPTS tool definitions,
-          // ignores them, and answers fluently from no data at all.
-          // Turned on from the console once someone has checked.
-          supports_tools: false,
-        },
+      // A dedicated function (0154, admin_models_create), not
+      // admin_audited_write: the row's own identity — key, provider_key,
+      // model_id, name — can never be added to admin_writable_fields without
+      // also making it SETtable on an existing row through the generic update
+      // path, which is exactly the key-as-field hazard 0076 built separate
+      // allowlists to prevent. `tier` is left unset (NULL) on purpose: a
+      // newly registered model should be benchmarked before it answers
+      // anything, and defaulting it onto a tier would take that decision away
+      // from whoever added it.
+      const { error } = await supabase.rpc("admin_models_create", {
+        p_key: key,
+        p_provider_key: body.providerKey,
+        p_model_id: modelId,
+        p_name: (body.name ?? "").trim() || modelId,
+        p_input_cost_per_mtok: inCost,
+        p_output_cost_per_mtok: outCost,
+        // FALSE on creation (0093): an unbenchmarked model should claim
+        // nothing. The failure this avoids is not an API error but a model
+        // that ACCEPTS tool definitions, ignores them, and answers fluently
+        // from no data at all. Turned on from the console once someone has
+        // checked.
+        p_supports_tools: false,
         p_actor_type: "employee",
         p_actor_id: actorId,
-        p_entity_table: "models",
-        p_entity_id: key,
-        p_audit_action: "create",
-        p_after: { model_id: modelId, provider_key: body.providerKey },
       });
       if (error) {
         if (error.code === "23505") {
