@@ -9,7 +9,7 @@ import { loadTruth, qualifier, type TruthDeclaration } from "@/lib/brain/truth-h
 import { isVerzOwnDomain } from "@/lib/verz-domains";
 import { consumePrefetch, firePrefetch } from "@/lib/brain/prefetch";
 import { stripToBareDomain, buildPrefetchCandidates } from "@/lib/brain/prefetch-candidates";
-import type { SecurityContext } from "@/lib/brain/security-context";
+import type { SecurityContext, CapabilitySet } from "@/lib/brain/security-context";
 
 /**
  * 16.A.7 — PRE-EMPTIVE FIRST LOOKUP. Fire `search_clients` speculatively, at
@@ -306,8 +306,19 @@ export async function executeBrainTool(
    * hide three numbers.
    *
    * Undefined means no filtering — service callers, and allow_all mode.
+   *
+   * `CapabilitySet` (16.F.14), not a bare `Set<string>`. This function's own
+   * parameter list was never the swap risk — `identity` below is a
+   * differently-shaped object, not a second Set — the risk was at the CALL
+   * SITE: every real caller here reads `security.capabilities` off a
+   * `SecurityContext`, and before branding that was the same runtime type as
+   * `security.allowedTools` sitting right beside it. Typing this parameter
+   * `CapabilitySet` closes that at the boundary this function itself
+   * controls: a caller that reaches for the wrong field now gets a type
+   * error here, not just at whichever other branded call site it happened to
+   * flow through first.
    */
-  capabilities?: Set<string>,
+  capabilities?: CapabilitySet,
   /**
    * 16.B.14 — the asker's own identity, for ROW-level ABAC. A different axis
    * from `capabilities`: that answers "which fields", this answers "which

@@ -1,4 +1,10 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
+// 16.F.14. Type-only, same as the SupabaseClient import above — erased by
+// Node's type-stripping, so this stays true to "no imports beyond the
+// Supabase type" at runtime: nothing is actually loaded, so access.ts's own
+// settings.ts/supabase.ts imports never enter this module's dependency graph
+// either. See access.ts's header for what CapabilitySet/ToolNameSet are.
+import type { ToolNameSet } from "./access.ts";
 
 /**
  * §16.B.8 — policy as enforceable data, not prose.
@@ -25,6 +31,11 @@ import type { SupabaseClient } from "@supabase/supabase-js";
  * where access.ts and agent-links.ts already point it.
  *
  * ── WHY THIS FILE HAS NO IMPORTS BEYOND THE SUPABASE TYPE ───────────────────
+ *
+ * (Plus one more type-only one, 16.F.14's `ToolNameSet` from `./access.ts` —
+ * erased at compile time, so it changes nothing about what loads at runtime.
+ * Kept out of this rule's title because the rule is about VALUE imports:
+ * `access.ts` itself pulls in `settings.ts`, and this file still never does.)
  *
  * `lib/brain/tools.ts` (brainTools, the full tool registry) would be the
  * obvious place to source "every tool that exists" for the service-caller
@@ -111,6 +122,17 @@ function violatingToolNames(policy: PolicyRow, toolNames: string[]): string[] {
  * Only `scope === "tool_call"` rows are considered, so a caller may pass every
  * active policy without pre-filtering and get the right answer regardless of
  * what other scopes exist by the time 16.B.3/16.E.8 add them.
+ *
+ * `toolNames: Iterable<string>` STAYS unbranded (16.F.14) — deliberately, not
+ * an oversight. This function does not sit beside a same-shaped sibling
+ * parameter the way `checkToolCallPolicies`'s `offeredTools` sits beside
+ * `security.capabilities`: there is nothing here to swap it WITH. It is a
+ * pure evaluator over "some collection of tool-name strings", proven against
+ * hand-built `PolicyRow[]` fixtures that have no reason to know or care
+ * whether the caller's tool names arrived as a `ToolNameSet`, a plain array,
+ * or anything else iterable — narrowing this to `ToolNameSet` would only
+ * make the function harder to test for no hazard closed. It still accepts a
+ * `ToolNameSet` unchanged: a branded set is still an `Iterable<string>`.
  */
 export function evaluateToolCallPolicies(policies: PolicyRow[], toolNames: Iterable<string>): PolicyDecision {
   const names = [...toolNames];
@@ -175,10 +197,18 @@ function isMissingRelation(error: { code?: string; message?: string } | null): b
  * yet. Absence, and ONLY absence, defers to the behaviour that ran
  * yesterday — allow, because there was no policy check at all before this
  * item — exactly `isMissingFunction`'s contract, applied one table over.
+ *
+ * `offeredTools: ToolNameSet | undefined` (16.F.14), not a bare `Set<string>`
+ * — this is the live call site (`route.ts`) handing over `security.allowedTools`
+ * directly, the exact same value `direct.run()` and the fast path also read
+ * off the same `SecurityContext`. Branded so a future edit cannot reach for
+ * `security.capabilities` here by mistake and have it type-check.
+ * `evaluateToolCallPolicies` below stays a plain `Iterable<string>` on
+ * purpose — see its own comment.
  */
 export async function checkToolCallPolicies(
   supabase: SupabaseClient,
-  offeredTools: Set<string> | undefined
+  offeredTools: ToolNameSet | undefined
 ): Promise<PolicyDecision> {
   if (!offeredTools) return ALLOW;
 

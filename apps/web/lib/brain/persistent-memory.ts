@@ -1,4 +1,9 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
+// 16.F.14. Type-only, same as the SupabaseClient import above — erased by
+// Node's type-stripping, so this adds no runtime dependency on access.ts (and
+// therefore none on settings.ts/supabase.ts, which access.ts imports as
+// values). See access.ts's header for what CapabilitySet/ToolNameSet are.
+import type { ToolNameSet } from "./access.ts";
 
 /**
  * §16.E.18 — PERSISTENT memory: a standing fact about a PERSON or ENTITY that
@@ -96,10 +101,13 @@ import type { SupabaseClient } from "@supabase/supabase-js";
  * ── RAW-NODE LOADABLE ────────────────────────────────────────────────────
  *
  * Same discipline as session-memory.ts, episodes.ts, truth-hierarchy.ts: no
- * path aliases, `.ts` extensions on relative imports (none needed — this
- * file imports nothing but a type), no enums, no parameter properties. The
+ * path aliases, `.ts` extensions on relative imports (this file imports
+ * nothing but two types), no enums, no parameter properties. The
  * `SupabaseClient` import is type-only and erased by Node 24's type
- * stripping, so `evals/persistent-memory.mjs` loads this directly.
+ * stripping, so `evals/persistent-memory.mjs` loads this directly. The
+ * `ToolNameSet` import from `./access.ts` (16.F.14) is the same: type-only,
+ * erased, so it adds no runtime dependency on access.ts's own
+ * settings.ts/supabase.ts imports.
  */
 
 export const MEMORY_STORE_KINDS = ["belief", "memory"] as const;
@@ -138,7 +146,7 @@ export interface CurrentAsker {
   employeeId: string | null;
   /** Same contract as session-memory.ts's `resolveSessionReference`:
    *  `undefined` means "no filtering" (service caller / allow_all). */
-  allowedTools: Set<string> | undefined;
+  allowedTools: ToolNameSet | undefined;
   /** `identity.capabilities.has("admin")` for the CURRENT asker. A service
    *  caller is `true` because `ALL_CAPABILITIES` already includes `admin`. */
   isAdmin: boolean;

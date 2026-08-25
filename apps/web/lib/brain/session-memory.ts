@@ -1,4 +1,9 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
+// 16.F.14. Type-only, same as the `SupabaseClient` import above — erased by
+// Node's type-stripping, so this adds no runtime dependency on access.ts (and
+// therefore none on settings.ts/supabase.ts, which access.ts imports as
+// values). See access.ts's header for what CapabilitySet/ToolNameSet are.
+import type { ToolNameSet } from "./access.ts";
 
 /**
  * §16.E.17 — SESSION memory: resolving "what about the hosting?" against the
@@ -41,7 +46,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
  *   2. CAPABILITY. Even for the SAME person, a role can be downgraded between
  *      the candidate turn and now. `resolveSessionReference` only extracts a
  *      reference from a tool call whose tool name is STILL in the CURRENT
- *      asker's `allowedTools` — the exact same `Set<string>`
+ *      asker's `allowedTools` — the exact same `ToolNameSet` (16.F.14)
  *      `lib/brain/access.ts`'s `allowedToolNames()` already computed to
  *      decide what the model may call THIS turn. Nothing here recomputes
  *      "does this capability cover this tool" — it reuses the one place that
@@ -279,7 +284,7 @@ function extractReference(call: RecordedToolCall): SessionReference | null {
 export function resolveSessionReference(
   candidate: CandidateTurn | null,
   toolCalls: readonly RecordedToolCall[],
-  current: { employeeId: string | null; allowedTools: Set<string> | undefined }
+  current: { employeeId: string | null; allowedTools: ToolNameSet | undefined }
 ): SessionReference | null {
   if (!candidate) return null;
 
@@ -335,10 +340,12 @@ export function buildSessionContextLine(candidate: CandidateTurn, ref: SessionRe
 // ---------------------------------------------------------------------------
 // The I/O half — reads `ai_conversations` + `tool_calls`. Kept in this same
 // file, not a raw-Node-unloadable-free module, matching `access.ts`'s and
-// `department-grants.ts`'s own precedent: the `SupabaseClient` import above
-// is TYPE-ONLY, erased by Node 24's own type stripping and by esbuild alike,
-// so `evals/session-memory.mjs` can still import `resolveSessionReference`/
-// `buildSessionContextLine` directly with no Supabase module ever loading.
+// `department-grants.ts`'s own precedent: the `SupabaseClient` AND `ToolNameSet`
+// imports above are both TYPE-ONLY, erased by Node 24's own type stripping and
+// by esbuild alike, so `evals/session-memory.mjs` can still import
+// `resolveSessionReference`/`buildSessionContextLine` directly with no
+// Supabase module — and, since 16.F.14, no access.ts/settings.ts module —
+// ever loading.
 // ---------------------------------------------------------------------------
 
 export interface FindCandidateOptions {
@@ -458,7 +465,7 @@ export interface ResolvedSessionMemory {
  */
 export async function resolveSessionMemory(
   supabase: SupabaseClient,
-  opts: FindCandidateOptions & { currentAllowedTools: Set<string> | undefined }
+  opts: FindCandidateOptions & { currentAllowedTools: ToolNameSet | undefined }
 ): Promise<ResolvedSessionMemory | null> {
   const found = await findCandidateSessionTurn(supabase, opts);
   if (!found) return null;

@@ -1,4 +1,12 @@
-import type { BrainIdentity } from "./access.ts";
+import type { BrainIdentity, Capability, CapabilitySet, ToolNameSet } from "./access.ts";
+
+// Re-exported so a file that already imports SecurityContext from here (most
+// of `lib/brain/`) does not need a second import line from access.ts just for
+// these two types — see 16.F.14's header in access.ts for what they are and
+// why they live there. Type-only, so this re-export is erased at compile
+// time and costs this file nothing at runtime: it stays loadable with no
+// database, no settings cache and no Supabase client, exactly as before.
+export type { CapabilitySet, ToolNameSet };
 
 /**
  * §16.F.10 — "A SECURITY CONTEXT, derived once and carried everywhere."
@@ -161,29 +169,56 @@ import type { BrainIdentity } from "./access.ts";
  * nothing against the threat this item names and would break every
  * `Set<string>` consumer downstream.
  *
- * ── WHAT IS DELIBERATELY STILL `Set<string>` ────────────────────────────────
+ * ── 16.F.14 (2026-08-25): `capabilities` AND `allowedTools` ARE NO LONGER ──
+ * ── THE SAME TYPE ────────────────────────────────────────────────────────
  *
- * `capabilities` and `allowedTools` remain `Set<string> | undefined` — the
- * SAME type — so in principle the builder itself could still map one onto the
- * other. Making them nominally distinct (branded types) was considered and
- * rejected for this wave: it forces `executeBrainTool`, `fast-path.ts`,
- * `session-memory.ts` and `persistent-memory.ts` to change their parameter
- * types, and every eval that hands them a plain `new Set()` fixture to change
- * with them — a wide mechanical change, with no CI run available to catch a
- * miss, for a hazard this file has already reduced from five hand-written
- * copies to one line.
+ * The gap named above — "in principle the builder itself could still map one
+ * onto the other" — is closed. `capabilities: CapabilitySet | undefined` and
+ * `allowedTools: ToolNameSet | undefined` below are branded types
+ * (`access.ts`, right after `Capability`): structurally still
+ * `Set<Capability>`/`Set<string>` at runtime, nominally distinct at compile
+ * time. The two lines inside `buildSecurityContext` that write these fields
+ * can no longer be swapped and still compile — proven by temporarily
+ * swapping them and reading `tsc`'s refusal; see the struck 16.F.14 entry in
+ * `docs/ROADMAP.md` for the exact error text this produced.
  *
- * What replaces the type distinction is a BEHAVIOURAL assertion, which is
- * strictly better than the occurrence count it retires: the eval builds a
- * context from a capability set containing `client.money` and a tool set
- * containing `client_360`, then asserts each landed in its own field. A swap
- * inside this file fails that immediately, where an occurrence count would
- * still read `4`. The branded-type version is named as remaining work in
- * `docs/ROADMAP.md`'s struck 16.F.10 entry.
+ * Scoped narrower than "brand everything permission-shaped" on purpose.
+ * `answer-cache.ts`/`answer-cache-key.ts` take a bare `capabilities:
+ * Iterable<string>` with no sibling `allowedTools`-shaped parameter beside
+ * it — no swap is expressible there, so branding would narrow what they
+ * accept for no hazard closed, and both already accept a `CapabilitySet`
+ * unchanged (a branded set is still an `Iterable<string>`). `policy.ts`'s
+ * `evaluateToolCallPolicies(policies, toolNames: Iterable<string>)` is
+ * deliberately the same shape: a pure function proven against hand-built
+ * fixtures that neither know nor care which kind of set fed them, per its
+ * own header. `department-grants.ts`'s `Set<string>` holds department KEYS,
+ * a different axis entirely (16.F.7), not a capability or a tool name.
+ *
+ * EVAL FIXTURES (`.mjs`) ARE DELIBERATELY NOT PART OF THIS BRANDING, and
+ * that is a checked fact, not an oversight: `tsconfig.json`'s `include` is
+ * `["**\/*.ts", "**\/*.tsx", ".next/types/**\/*.ts"]` — `.mjs` is outside it,
+ * so neither `npm run typecheck` nor `npm run build` (which typechecks the
+ * same way) ever sees an eval fixture. A brand is a compile-time-only
+ * construct with zero runtime representation, so routing a fixture's plain
+ * `new Set([...])` through `asCapabilitySet`/`asToolNameSet` would change
+ * nothing about what runs or what is checked — pure churn across a dozen
+ * files, for a suite that runs on every push, for a benefit that is
+ * consistency rather than safety. `evals/security-context.mjs` §1's
+ * behavioural assertion — building a context from fixtures that share no
+ * member and confirming each lands in its own field — is kept for exactly
+ * this reason: it is the one thing in this repo that still exercises
+ * `buildSecurityContext`'s ACTUAL behaviour at runtime, typed or not, and it
+ * is the check that would still fail if a future edit ever routed around the
+ * type system with an `as any`.
  *
  * Plain types, one type-only relative `.ts` import, nothing non-erasable: raw
  * Node loads this file directly from `evals/security-context.mjs`, the same
- * arrangement `fanout.ts` and `lib/brain/eval-suite.ts` already rely on.
+ * arrangement `fanout.ts` and `lib/brain/eval-suite.ts` already rely on. The
+ * new `CapabilitySet`/`ToolNameSet` import above is the same kind of
+ * type-only, relative, `.ts`-extended import this file already made for
+ * `BrainIdentity` — erased entirely by Node's type-stripping, so it adds no
+ * runtime dependency on `access.ts` (and therefore none on `settings.ts` or
+ * `supabase.ts`, which `access.ts` imports as VALUES).
  */
 
 /**
@@ -222,7 +257,7 @@ export interface SecurityContext {
    * produced in exactly one place, by one rule, rather than by five ternaries
    * any one of which could be written without its `isServiceCaller ?` half.
    */
-  readonly capabilities: Set<string> | undefined;
+  readonly capabilities: CapabilitySet | undefined;
 
   // ── THE TARGET. Per-hop; may only ever be NARROWED by deriveForAgent(). ───
   /** The door this request arrived through — `mira-lark`, `mira-web`, `mira-api`. Null when built outside a channel (the prompt tester). */
@@ -245,7 +280,7 @@ export interface SecurityContext {
    * `undefined` means unrestricted, matching `ReasonerRequest.allowedTools`'s
    * long-standing contract. Same polarity trap as `capabilities`, same fix.
    */
-  readonly allowedTools: Set<string> | undefined;
+  readonly allowedTools: ToolNameSet | undefined;
 
   // ── PROVENANCE. Not a permission input; it is how a trace says where a ────
   // ── context came from, and how the eval proves a hop was a derivation. ────
@@ -270,9 +305,32 @@ export interface SecurityContext {
  * and a helper that "helpfully" returned `new Set()` for an absent input would
  * turn every service caller into a fully-redacted one — silently correct-looking
  * and wrong in the direction that breaks the digest workflows.
+ *
+ * GENERIC OVER THE BRAND (16.F.14), not a plain `Set<string>` in and out. This
+ * is called on BOTH `CapabilitySet | undefined` and `ToolNameSet | undefined`
+ * inputs below, and each call must give back the SAME branded type it was
+ * handed — a `copySet` that quietly returned a plain `Set<string>` would
+ * reopen exactly the hazard branding closes, one function away from the two
+ * fields it copies. `new Set(source)` only knows it built a `Set<Capability>`
+ * or a `Set<string>`, never that it carries the brand `T` already established
+ * by the caller's own input type, so the cast is required — the SAME
+ * "one cast at the point of construction" rule `asCapabilitySet`/
+ * `asToolNameSet` follow in access.ts, applied here because this is a
+ * legitimate second construction site (a COPY of an already-branded set,
+ * never an origination from raw data).
  */
-function copySet(source: ReadonlySet<string> | undefined): Set<string> | undefined {
-  return source === undefined ? undefined : new Set(source);
+function copySet<T extends ReadonlySet<string>>(source: T | undefined): T | undefined {
+  // `as unknown as T`, not `as T` — `tsc` refuses the direct cast ("neither
+  // type sufficiently overlaps with the other"), because a generic `T` bound
+  // only by `extends ReadonlySet<string>` is not known to be a Set at all
+  // (a `ReadonlySet` implementation need not be constructible from
+  // `new Set(...)`'s output). Going through `unknown` is the same two-step
+  // every brand cast in this codebase takes at its one construction site
+  // (`asCapabilitySet`/`asToolNameSet` in access.ts do the narrower version
+  // of the same thing); `T` itself is what keeps this function honest about
+  // which brand it received, so the caller — not this cast — decides what
+  // comes back.
+  return source === undefined ? undefined : (new Set(source) as unknown as T);
 }
 
 /**
@@ -295,7 +353,7 @@ function copySet(source: ReadonlySet<string> | undefined): Set<string> | undefin
 export function buildSecurityContext(input: {
   identity: BrainIdentity;
   /** `allowedToolNames()`'s result. Ignored for a service caller — see above. Undefined means "not resolved / unrestricted". */
-  resolvedTools: Set<string> | undefined;
+  resolvedTools: ToolNameSet | undefined;
   channelKey?: string | null;
   agentKey?: string | null;
   departmentKey?: string | null;
@@ -400,7 +458,7 @@ export function deriveForAgent(
     agentKey: string | null;
     departmentKey: string | null;
     /** What the TARGET agent offers, from its own `allowedToolNames()`. Intersected, never substituted. Undefined = the target imposes no bound of its own. */
-    allowedTools?: Set<string> | undefined;
+    allowedTools?: ToolNameSet | undefined;
     /** Carried through unchanged by default — the hop is still on the same door. */
     channelKey?: string | null;
   }
@@ -433,13 +491,21 @@ export function deriveForAgent(
  * the empty set would yield nothing and silently disarm every downstream tool.
  */
 export function intersectTools(
-  parent: Set<string> | undefined,
-  target: Set<string> | undefined
-): Set<string> | undefined {
+  parent: ToolNameSet | undefined,
+  target: ToolNameSet | undefined
+): ToolNameSet | undefined {
   if (parent === undefined && target === undefined) return undefined;
   if (parent === undefined) return copySet(target);
   if (target === undefined) return copySet(parent);
-  const out = new Set<string>();
+  // A legitimate THIRD construction site (access.ts's header names the
+  // other two): this genuinely builds a NEW tool-name set from the
+  // intersection, so it is cast once here rather than routed through
+  // `asToolNameSet` — importing that function would be a VALUE import of
+  // access.ts, pulling in `settings.ts`/`supabase.ts` at runtime, which is
+  // exactly the dependency-free loadability this file's header says it is
+  // built to avoid. The type-only import above costs nothing; a value one
+  // would.
+  const out = new Set<string>() as ToolNameSet;
   for (const name of target) if (parent.has(name)) out.add(name);
   return out;
 }
@@ -466,8 +532,16 @@ export function redactionLevel(ctx: SecurityContext): RedactionLevel {
  * `!ctx.capabilities || ctx.capabilities.has(k)` from memory and getting the
  * `!` the wrong way round — which produces a check that refuses service
  * callers and passes everyone else.
+ *
+ * `capability: Capability`, not a bare `string` (16.F.14, found by the
+ * compiler rather than by inspection) — `ctx.capabilities` is a
+ * `CapabilitySet` now, so `.has()` itself already refused a plain string
+ * once that branding landed. Tightening the parameter to match is not
+ * optional polish: it is what makes a typo'd capability key a compile error
+ * at this function's own call sites too, the same property branding gives
+ * everywhere else.
  */
-export function contextHasCapability(ctx: SecurityContext, capability: string): boolean {
+export function contextHasCapability(ctx: SecurityContext, capability: Capability): boolean {
   return ctx.capabilities === undefined || ctx.capabilities.has(capability);
 }
 

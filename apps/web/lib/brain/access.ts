@@ -93,6 +93,60 @@ export type Capability =
   | "department.maintenance"
   | "department.read.maintenance";
 
+/**
+ * 16.F.14 — `CapabilitySet` and `ToolNameSet`, branded so the two are no
+ * longer interchangeable AT THE TYPE LEVEL.
+ *
+ * Named as remaining work in security-context.ts's own header since 16.F.10
+ * (2026-08-25): `capabilities` and `allowedTools` were both plain
+ * `Set<string> | undefined` — the SAME runtime type — so the one place that
+ * writes both (`buildSecurityContext`) could have the two lines swapped and
+ * still compile. Only a behavioural fixture (`evals/security-context.mjs`
+ * §1, two sets sharing no member) caught that before. A swap is now a TYPE
+ * ERROR — proven by temporarily swapping the two lines in
+ * `buildSecurityContext` and watching `tsc` refuse it; see the struck
+ * 16.F.14 entry in docs/ROADMAP.md for the exact error text.
+ *
+ * A PHANTOM BRAND, not a new class or a runtime wrapper. `CapabilitySet` and
+ * `ToolNameSet` ARE `Set<Capability>`/`Set<string>` at runtime — same
+ * methods, same iteration, same `instanceof Set` — with a `__brand` property
+ * that exists ONLY in the type system: nothing ever reads or writes it, and
+ * TypeScript adds nothing to the compiled output for an intersection with a
+ * literal type. Every existing `.has()`, `.size`, spread and `for...of` call
+ * site on either field keeps working completely unchanged.
+ *
+ * `CapabilitySet` reuses the real `Capability` union above rather than
+ * widening to `Set<string>` — `Capability` already exists here as a closed
+ * union, so a capability set stays nominally distinct from a tool-name set
+ * AND keeps catching a typo'd capability key the way `Set<Capability>`
+ * always did. `ToolNameSet` has no equivalent union to reuse: tool names are
+ * dynamic — read from `assistant_tools.tool_name` and the tool registry in
+ * `tools.ts`, not a fixed literal set — so it brands `Set<string>` directly.
+ *
+ * CONSTRUCTED ONLY BY `asCapabilitySet`/`asToolNameSet` below, which is
+ * where every REAL capability set and tool-name set in this codebase
+ * actually originates: the RPC-backed paths in this file, the legacy
+ * fallback paths in this file, and the service-caller exemption's
+ * `ALL_CAPABILITIES`. Every other file that touches either type —
+ * `security-context.ts`, `tools.ts`, `policy.ts`, `session-memory.ts`,
+ * `persistent-memory.ts` — receives an already-branded value from here (or
+ * copies/intersects one, in `security-context.ts`) and never constructs one
+ * from raw, untyped data; most of those files import only the TYPE, which is
+ * erased at compile time and costs them nothing at runtime.
+ */
+export type CapabilitySet = Set<Capability> & { readonly __brand: "CapabilitySet" };
+export type ToolNameSet = Set<string> & { readonly __brand: "ToolNameSet" };
+
+/** The ONE place a raw iterable of capability keys becomes a `CapabilitySet`. */
+export function asCapabilitySet(source: Iterable<Capability>): CapabilitySet {
+  return new Set(source) as CapabilitySet;
+}
+
+/** The ONE place a raw iterable of tool names becomes a `ToolNameSet`. */
+export function asToolNameSet(source: Iterable<string>): ToolNameSet {
+  return new Set(source) as ToolNameSet;
+}
+
 export interface BrainIdentity {
   /** The resolved person, or null when nobody could be matched. */
   employee: {
@@ -102,7 +156,7 @@ export interface BrainIdentity {
     role_key: string | null;
     is_super_admin: boolean;
   } | null;
-  capabilities: Set<Capability>;
+  capabilities: CapabilitySet;
   /** n8n, Dify and the scheduled jobs — machines, not people. */
   isServiceCaller: boolean;
   /** May this caller use the Brain at all? */
@@ -121,7 +175,7 @@ export interface BrainIdentity {
    * named no agent, or the legacy fallback path below. `allowedToolNames` then
    * queries exactly as it did before.
    */
-  tools?: { assistantKey: string; names: Set<string> };
+  tools?: { assistantKey: string; names: ToolNameSet };
   /** Set when `allowed` is false, so a refusal can say something useful. */
   /**
    * Why, when `allowed` is false. See `refusals.ts` for the wording.
@@ -272,16 +326,16 @@ export function resolveIdentityFromContext(
     const permissive = accessMode() === "allow_all";
     return {
       employee: null,
-      capabilities: new Set(permissive ? ALL_CAPABILITIES : []),
+      capabilities: asCapabilitySet(permissive ? ALL_CAPABILITIES : []),
       isServiceCaller: false,
       allowed: permissive,
       reason: permissive ? undefined : "unknown_person",
     };
   }
 
-  const capabilities = new Set<Capability>((ctx.capabilities ?? []) as Capability[]);
+  const capabilities = asCapabilitySet((ctx.capabilities ?? []) as Capability[]);
   const tools = opts.assistantKey
-    ? { assistantKey: opts.assistantKey, names: new Set(ctx.tool_names ?? []) }
+    ? { assistantKey: opts.assistantKey, names: asToolNameSet(ctx.tool_names ?? []) }
     : undefined;
 
   // 16.B.11 level 1, migration 0129. Checked BEFORE the level-2 agent check
@@ -415,7 +469,7 @@ export function serviceCallerExemption(
   if (!opts.isServiceCaller || namesAPerson) return null;
   return {
     employee: null,
-    capabilities: new Set(ALL_CAPABILITIES),
+    capabilities: asCapabilitySet(ALL_CAPABILITIES),
     isServiceCaller: true,
     allowed: true,
   };
@@ -487,7 +541,7 @@ export async function resolveIdentity(
     console.error("[access] resolve_access_context failed", error);
     return {
       employee: null,
-      capabilities: new Set(),
+      capabilities: asCapabilitySet([]),
       isServiceCaller: false,
       allowed: false,
       reason: "suspended",
@@ -566,7 +620,7 @@ export async function resolveIdentityLegacy(
     const permissive = accessMode() === "allow_all";
     return {
       employee: null,
-      capabilities: new Set(permissive ? ALL_CAPABILITIES : []),
+      capabilities: asCapabilitySet(permissive ? ALL_CAPABILITIES : []),
       isServiceCaller: false,
       allowed: permissive,
       reason: permissive ? undefined : "unknown_person",
@@ -593,14 +647,14 @@ export async function resolveIdentityLegacy(
     console.error("[access] employee_capabilities failed", error);
     return {
       employee,
-      capabilities: new Set(),
+      capabilities: asCapabilitySet([]),
       isServiceCaller: false,
       allowed: false,
       reason: "suspended",
     };
   }
 
-  const capabilities = new Set<Capability>(
+  const capabilities = asCapabilitySet(
     ((rows ?? []) as { capability_key: Capability }[]).map((r) => r.capability_key)
   );
 
@@ -705,13 +759,13 @@ export async function allowedToolNames(
   supabase: SupabaseClient,
   assistantKey: string,
   identity: BrainIdentity
-): Promise<Set<string>> {
+): Promise<ToolNameSet> {
   // Keyed on the agent, not merely on presence. A tool list resolved for one
   // agent and handed to another is a permission bug that reads like a feature.
   if (identity.tools && identity.tools.assistantKey === assistantKey) {
     // A copy: a caller that mutates the returned set must not be editing the
     // identity's own record of what this person may use.
-    return new Set(identity.tools.names);
+    return asToolNameSet(identity.tools.names);
   }
 
   const { data, error } = await supabase.rpc("assistant_permitted_tools", {
@@ -733,14 +787,14 @@ export async function allowedToolNames(
       return allowedToolNamesLegacy(supabase, assistantKey, identity);
     }
     console.error("[access] could not read assistant_permitted_tools", error);
-    return new Set();
+    return asToolNameSet([]);
   }
 
   const names = new Set<string>();
   for (const row of (data ?? []) as Array<{ tool_name: string; capability_key: Capability }>) {
     if (identity.capabilities.has(row.capability_key)) names.add(row.tool_name);
   }
-  return names;
+  return asToolNameSet(names);
 }
 
 /**
@@ -760,7 +814,7 @@ export async function allowedToolNamesLegacy(
   supabase: SupabaseClient,
   assistantKey: string,
   identity: BrainIdentity
-): Promise<Set<string>> {
+): Promise<ToolNameSet> {
   const { data, error } = await supabase
     .from("assistant_tools")
     .select("tool_name, enabled, permissions(capability_key)")
@@ -768,7 +822,7 @@ export async function allowedToolNamesLegacy(
 
   if (error || !data) {
     console.error("[access] could not read assistant_tools", error);
-    return new Set();
+    return asToolNameSet([]);
   }
 
   const names = new Set<string>();
@@ -781,7 +835,7 @@ export async function allowedToolNamesLegacy(
     const cap = row.permissions?.capability_key;
     if (cap && identity.capabilities.has(cap)) names.add(row.tool_name);
   }
-  return names;
+  return asToolNameSet(names);
 }
 
 /**

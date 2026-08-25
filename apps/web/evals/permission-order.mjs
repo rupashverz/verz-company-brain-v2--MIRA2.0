@@ -622,11 +622,11 @@ console.log(
   "gateway, and carried as one object, so there is no longer a pair of same-typed sibling\n" +
   "arguments anywhere on the request path to swap or forget. See evals/security-context.mjs for\n" +
   "the behavioural half (the model cannot widen it; a hop can only narrow it).\n" +
-  "\nWHAT IS STILL CONVENTION: `capabilities` and `allowedTools` remain the same TYPE\n" +
-  "(Set<string> | undefined), so the two lines inside buildSecurityContext() could in principle\n" +
-  "still be written crossed. That is now ONE greppable place instead of five, and it is asserted\n" +
-  "behaviourally rather than by counting text — but branded types would make it a compile error,\n" +
-  "and that is named as remaining work in docs/ROADMAP.md's struck 16.F.10 entry."
+  "\n16.F.14 (2026-08-25): the one remaining gap named above is closed too. `capabilities` and\n" +
+  "`allowedTools` are now BRANDED distinct types (CapabilitySet, ToolNameSet — lib/brain/access.ts),\n" +
+  "not two same-typed siblings, so the two lines inside buildSecurityContext() being written crossed\n" +
+  "is a COMPILE ERROR rather than a coincidence a behavioural fixture happens to catch. Proven by\n" +
+  "writing exactly that swap once and reading tsc's refusal (full trace in the struck 16.F.14 entry)."
 );
 console.log("=".repeat(78));
 

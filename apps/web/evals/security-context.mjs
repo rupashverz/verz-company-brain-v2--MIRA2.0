@@ -99,17 +99,30 @@ function identity(overrides) {
 }
 
 // ═══════════════════════════════════════════════════════════════════════════
-section("1. THE BUILDER — the two same-typed sets land in the right fields, and the exemption is applied ONCE");
+section("1. THE BUILDER — the two sets land in the right fields, and the exemption is applied ONCE");
 
 {
-  // ── THE ANTI-SWAP PROOF, AND WHY IT IS BEHAVIOURAL RATHER THAN A COUNT ───
+  // ── THE ANTI-SWAP PROOF, BEHAVIOURAL — AND WHY IT STAYS, NOW THAT A TYPE ─
+  // ── ERROR ALSO CATCHES IT (16.F.14, 2026-08-25) ──────────────────────────
   //
-  // `capabilities` and `allowedTools` are both `Set<string> | undefined`, so
-  // TypeScript cannot stop the two lines inside `buildSecurityContext` being
-  // written crossed. What retired the old defence (`evals/permission-order.mjs`
-  // counting `identity.isServiceCaller ? undefined : identity.capabilities`
-  // occurrences and expecting exactly 4) is THIS: fixtures whose two sets share
-  // no member at all, so a swap is not a subtle difference, it is a total one.
+  // Until 16.F.14, `capabilities` and `allowedTools` were both `Set<string> |
+  // undefined`, so TypeScript could not stop the two lines inside
+  // `buildSecurityContext` being written crossed. What retired the older
+  // defence (`evals/permission-order.mjs` counting
+  // `identity.isServiceCaller ? undefined : identity.capabilities`
+  // occurrences and expecting exactly 4) was THIS: fixtures whose two sets
+  // share no member at all, so a swap is not a subtle difference, it is a
+  // total one.
+  //
+  // 16.F.14 branded the two fields (`CapabilitySet`/`ToolNameSet`,
+  // lib/brain/access.ts), so a crossed line inside `buildSecurityContext` no
+  // longer compiles at all — proven by writing exactly that, once, and
+  // reading `tsc`'s refusal (see the struck 16.F.14 roadmap entry). This
+  // section is KEPT rather than retired: raw Node runs THIS FILE directly
+  // (see the file header), and evals/*.mjs sit outside tsconfig.json's
+  // `include`, so nothing ever typechecks the assertions below — only the
+  // .ts source they import. This is the check that still fails if a future
+  // edit to `buildSecurityContext` ever routes around the type system.
   const caps = new Set(["client.records", "client.money"]);
   const tools = new Set(["find_client", "client_360"]);
   const ctx = buildSecurityContext({
@@ -683,11 +696,19 @@ if (notExercised.length) {
   for (const n of notExercised) console.log(`  - ${n}`);
 }
 console.log(
-  "\nWHAT THIS DOES NOT PROVE: `capabilities` and `allowedTools` are still the SAME TYPE\n" +
-  "(Set<string> | undefined), so the two lines inside buildSecurityContext() could be written\n" +
-  "crossed and would compile. Section 1 catches that behaviourally — the fixtures share no member —\n" +
-  "which is why the occurrence count in permission-order.mjs could be retired. Branded types would\n" +
-  "make it a compile error instead, and that is named as remaining work under 16.F.10 in the roadmap."
+  "\n16.F.14 (2026-08-25): `capabilities` and `allowedTools` are NO LONGER the same type.\n" +
+  "CapabilitySet and ToolNameSet (lib/brain/access.ts) brand them, so the two lines inside\n" +
+  "buildSecurityContext() being written crossed is now a TYPE ERROR, not merely a behavioural\n" +
+  "coincidence Section 1 happened to catch. Proven by temporarily swapping them and reading tsc's\n" +
+  "refusal: 'Type \"ToolNameSet\" is not assignable to type \"CapabilitySet\"' (full trace in the struck\n" +
+  "16.F.14 roadmap entry).\n" +
+  "\nSection 1's behavioural assertion is KEPT anyway, not retired — this file is loaded directly by\n" +
+  "raw Node (see this file's own header) and evals/*.mjs sit outside tsconfig.json's `include`, so no\n" +
+  "type ever checks THIS SUITE; only the .ts sources it imports are checked, and only when something\n" +
+  "else runs `tsc`. Section 1 is what still fails if a future edit inside buildSecurityContext() ever\n" +
+  "routes around the type system with an `as any` — belt and braces the type system cannot provide\n" +
+  "from inside a plain .mjs test runner. What it no longer needs to prove is that a crossed assignment\n" +
+  "COULD compile: it can't."
 );
 console.log("═".repeat(78));
 
