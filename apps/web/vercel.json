@@ -4,5 +4,6 @@
     "deploymentEnabled": {
       "backups": false
     }
-  }
+  },
+  "regions": ["sin1"]
 }
