@@ -67,7 +67,9 @@ interface Entry {
 const store = new Map<string, Entry>();
 
 // Generous relative to a request's own lifecycle: reasoner.ts's own
-// WALL_CLOCK_BUDGET_MS is 85s and Vercel's maxDuration on this route is 120s.
+// WALL_CLOCK_BUDGET_MS is 100s (16.A.13.3 raised it from 85s AND re-based it
+// onto the request's own clock, so it now bounds the same span this TTL does)
+// and Vercel's maxDuration on this route is 120s.
 // This only ever needs to outlive ONE request; it is not a cross-request
 // cache (see safety property 4), so a longer TTL buys nothing and a shorter
 // one risks expiring a genuinely slow request's own prefetch out from under

@@ -107,6 +107,7 @@
     "department-gate:probe": "node scripts/department-gate-probe.mjs",
     "cross-department-grant:probe": "node scripts/cross-department-grant-probe.mjs",
     "agent-links:probe": "node scripts/agent-links-probe.mjs",
+    "agent-registry:probe": "node scripts/agent-registry-probe.mjs",
     "pm-scope:measure": "node scripts/pm-scope-measure.mjs",
     "pm-scope:probe": "node scripts/pm-scope-probe.mjs",
     "agent-capability-request:probe": "node scripts/agent-capability-request-probe.mjs",

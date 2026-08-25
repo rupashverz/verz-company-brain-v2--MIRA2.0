@@ -219,14 +219,28 @@ if (!applied) {
   const { data: links, error: linksErr } = await sb.from("assistant_links").select("caller_key,target_key,status");
   if (linksErr) throw new Error(`assistant_links: ${linksErr.message}`);
   ok(
-    "assistant_links holds no real edges yet — the honest state 0131 shipped with, re-measured rather than assumed",
-    (links ?? []).length === 0,
-    (links ?? []).length === 0 ? "0 rows" : `${links.length} row(s): ${links.map((l) => `${l.caller_key}->${l.target_key}`).join(", ")} — a real edge exists now; update this suite's expectation, not this line`,
+    // 16.F.9 (2026-08-25) shipped the two edges this line used to say did not
+    // exist yet — re-measured rather than assumed, per this line's own rule.
+    // Both are the mirror pair the migration's own header names: troubleshooting
+    // holds no client_360 so it cannot reach ticket history, tickets holds no
+    // knowledge_search so it cannot reach an SOP.
+    "assistant_links holds exactly the two edges 16.F.9 registered, re-measured rather than assumed",
+    (links ?? []).length === 2 &&
+      new Set((links ?? []).map((l) => `${l.caller_key}->${l.target_key}`)).size === 2 &&
+      ["troubleshooting->tickets", "tickets->troubleshooting"].every((pair) =>
+        (links ?? []).some((l) => `${l.caller_key}->${l.target_key}` === pair)),
+    `${(links ?? []).length} row(s): ${(links ?? []).map((l) => `${l.caller_key}->${l.target_key}`).join(", ")}`,
   );
 
   const { data: assistants, error: asstErr } = await sb.from("assistants").select("key");
   if (asstErr) throw new Error(`assistants: ${asstErr.message}`);
-  ok("exactly one real agent exists today, matching this suite's own stated limit", (assistants ?? []).length === 1, `${(assistants ?? []).length} row(s)`);
+  ok(
+    // 16.F.9 split mira into eight — this suite's old "exactly one" limit was
+    // the honest count on the day 16.B.13 shipped, not a rule the schema enforces.
+    "eight real agents exist today (mira plus 16.F.9's seven specialists), re-measured rather than assumed",
+    (assistants ?? []).length === 8,
+    `${(assistants ?? []).length} row(s)`,
+  );
 
   // THE LIVE WIRING CHECK — resolveAgentCall's actual Supabase queries
   // (table names, the resolve_access_context RPC) against real PostgREST,

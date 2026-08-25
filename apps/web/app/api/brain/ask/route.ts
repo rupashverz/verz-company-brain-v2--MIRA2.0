@@ -1016,6 +1016,16 @@ export async function POST(req: NextRequest) {
           // dies mid-loop still has an id. Here it decides whether this
           // conversation keeps its tool payloads for replay.
           conversationId,
+          // 16.A.13.3 — THE SAME INSTANT `latency_ms` IS MEASURED FROM, so the
+          // reasoner's wall-clock budget bounds the request rather than just
+          // the loop inside it. Everything between `startedAt` and here —
+          // identity resolution, the rate-limit check, the prefetch and
+          // routeQuestion()'s own model call — used to sit OUTSIDE the budget:
+          // measured at 6,667ms best and 21,684ms worst over the turns that
+          // actually spent it, which is why an "85s" ceiling produced answers
+          // recorded at 106,684ms. Handing the loop the request's own clock is
+          // what makes the number mean what it says.
+          turnStartedAt: startedAt,
           // 16.A.4 — THE ONLY LANE THAT CAN STREAM, and passing it only here
           // is the honest statement of that. The cache hit, the fast path and
           // the stored introduction all produce their whole answer in one

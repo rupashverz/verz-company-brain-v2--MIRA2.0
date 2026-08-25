@@ -481,8 +481,14 @@ if (!hasCredentials) {
   const { data: assistants, error: asstErr } = await sb.from("assistants").select("key,department_key,status");
   if (asstErr) throw new Error(`assistants: ${asstErr.message}`);
   ok(
-    "exactly one real agent exists today ('mira', owned by 'maintenance')",
-    assistants.length === 1 && assistants[0].key === "mira" && assistants[0].department_key === "maintenance",
+    // 16.F.9 (2026-08-25) split mira into eight — re-measured rather than
+    // assumed, per this line's own rule. Still exactly one DEPARTMENT (16.F.5
+    // has not shipped), which is what this eval's own routing logic cares
+    // about — every one of the eight is owned by 'maintenance'.
+    "eight real agents exist today, all owned by the one real department ('maintenance')",
+    assistants.length === 8 &&
+      assistants.every((a) => a.department_key === "maintenance") &&
+      assistants.some((a) => a.key === "mira"),
     JSON.stringify(assistants),
   );
   const agentDepartment = new Map(assistants.map((a) => [a.key, a.department_key]));

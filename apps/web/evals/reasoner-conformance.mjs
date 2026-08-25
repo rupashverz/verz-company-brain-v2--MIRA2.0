@@ -455,27 +455,42 @@ console.log("\n6. deadline observed");
      That assertion has teeth because it once failed. Before 15.4.3 shipped,
      17 of 751 logged answers exceeded 85s, the slowest at 114,152ms — 34
      seconds over budget and within six of the platform kill. */
-  /* WALL_CLOCK_BUDGET_MS bounds the REASONER LOOP, measured from
-     `loopStartedAt`. `ai_conversations.latency_ms` is measured in the ROUTE,
-     from before identity resolution — so it also carries the permission path
-     (16.B.16: four round trips, now one), the complexity classifier (itself a
-     real model call), prompt assembly and the ledger write.
+  /* 16.A.13.3 — THE TWO SPANS ARE NOW THE SAME SPAN, so this compares them.
 
-     The first version of this check compared those two directly and reported
-     two answers at 93,096ms as budget breaches. They are not: 93s is 85s of
-     loop plus about 8s of everything else. **Comparing a bound on one span
-     against a measurement of a wider span is how a correct system gets
-     reported as broken** — the same family as reading a distribution as a
-     caller, or a ratio as a diagnosis.
+     This block used to open by explaining that WALL_CLOCK_BUDGET_MS bounded
+     the REASONER LOOP from `loopStartedAt` while `ai_conversations.latency_ms`
+     was measured in the ROUTE, from before identity resolution — so it also
+     carried the permission path (16.B.16), the complexity classifier (itself a
+     real model call), prompt assembly and the ledger write. The first version
+     of this check compared those two directly and reported two answers at
+     93,096ms as breaches. They were not: 93s was 85s of loop plus about 8s of
+     everything else, and **comparing a bound on one span against a measurement
+     of a wider one is how a correct system gets reported as broken**.
 
-     So the assertion is against the platform kill, which is the thing that
-     actually costs an answer AND its trace. The allowance is stated rather
-     than tuned: 20s over the loop budget, leaving 15s of headroom under
-     Vercel's 120s. If real answers start landing between 105s and 120s this
-     fires before the platform does, which is the point of having it. */
-  const LOOP_BUDGET_MS = 85_000;
-  const PRE_MODEL_ALLOWANCE_MS = 20_000;
-  const BUDGET_MS = LOOP_BUDGET_MS + PRE_MODEL_ALLOWANCE_MS;
+     That was mitigated with a stated 20s pre-model allowance. 16.A.13.3
+     removed the need for it instead: the budget now runs from the route's own
+     `startedAt`, handed to the loop as `turnStartedAt`, so the ceiling and this
+     column finally measure the same thing. The gap that allowance was covering
+     was measured before it was closed — 6,667ms at its fastest, 14,221ms
+     median, 21,684ms at its worst, over the 31 turns that actually spent the
+     budget.
+
+     What is left OUTSIDE the budget is only what happens after the loop
+     returns: the answer guard, writeTrace and the ledger insert. 8s is a
+     round-up over the 6,667ms figure above, which is itself an upper bound on
+     the post-loop half (that measurement contains the pre-loop work too). So
+     the bound is 108s against a 120s kill — 12s of headroom, and if real
+     answers start landing in it this fires before the platform does, which is
+     the point of having it.
+
+     NOTE THE WINDOW. Rows between DEADLINE_SHIPPED_AT and 16.A.13.3 ran under
+     the old 85s-loop regime, so this bound is being applied retroactively to
+     turns the new clock never governed. They pass — the slowest on record is
+     106,684ms — but that is a fact about them, not evidence about the new
+     budget, and an empty post-change window would prove nothing either way. */
+  const TURN_BUDGET_MS = 100_000;
+  const POST_LOOP_ALLOWANCE_MS = 8_000;
+  const BUDGET_MS = TURN_BUDGET_MS + POST_LOOP_ALLOWANCE_MS;
 
   const { data: recent, error: recentErr } = await db
     .from("ai_conversations")
@@ -501,7 +516,7 @@ console.log("\n6. deadline observed");
       over.length === 0,
       recent.length +
         " answers checked, slowest " + slowest + "ms against " + BUDGET_MS + "ms " +
-        "(" + LOOP_BUDGET_MS + " loop + " + PRE_MODEL_ALLOWANCE_MS + " pre-model), kill at 120000ms" +
+        "(" + TURN_BUDGET_MS + " turn + " + POST_LOOP_ALLOWANCE_MS + " post-loop), kill at 120000ms" +
         (over.length ? " — OVER: " + over.map((o) => o.id).join(", ") : "")
     );
     /* A cache hit or the introduction fast path never calls a provider, so a

@@ -185,7 +185,7 @@ async function readStreamedBody(
   //
   // AN EARLIER VERSION WRAPPED IT IN AN `LlmError` HERE, AND THAT WAS A REAL
   // REGRESSION CAUGHT BY RUNNING IT. `PER_CALL_MS` caps a single attempt at 45s
-  // while the reasoner's budget is 85s, so a slow round aborts with time still
+  // while the reasoner's budget is 100s, so a slow round aborts with time still
   // on the clock and the blocking path RETRIES it. A wrapped error is rethrown
   // by that catch without retrying, so a streamed question failed on its first
   // slow round where the identical blocking question would have tried again.

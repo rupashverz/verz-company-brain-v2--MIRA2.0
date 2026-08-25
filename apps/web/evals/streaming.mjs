@@ -199,7 +199,17 @@ ok(
 
 ok(
   "only the model lane is handed the event sink — the cache hit, the fast path and the introduction have nothing to stream",
-  /await direct\.run\(\{[\s\S]{0,1400}?\n\s*onEvent,/.test(routeClean) &&
+  // stripComments BLANKS comments to spaces rather than deleting them, so this
+  // distance grows with every explanatory comment inside the object literal —
+  // 16.A.13.3's own `turnStartedAt` field (with its ~15-line comment two fields
+  // above `onEvent`) pushed the real distance to 2,172, past the old 1,400 cap,
+  // and flipped a still-true property to FAIL. 4,000 is not a tighter measurement
+  // of today's object, it is deliberate headroom: this call keeps gaining
+  // documented fields, and a cap sized to just clear today's number is the same
+  // brittleness one field later. `direct.run(` is called exactly once in this
+  // route (asserted elsewhere in this file), so widening the window cannot make
+  // this match something unrelated.
+  /await direct\.run\(\{[\s\S]{0,4000}?\n\s*onEvent,/.test(routeClean) &&
     !/tryFastPath\([^)]*onEvent/.test(routeClean) &&
     !/lookupAnswer\([^)]*onEvent/.test(routeClean),
   "onEvent appears on direct.run() and on no other answering path"
@@ -318,7 +328,7 @@ ok(
 // The first version read the streamed body AFTER the retry loop and wrapped an
 // abort in its own `LlmError`. Both halves were wrong, and together they gave a
 // streamed question ONE attempt where a blocking question gets three:
-// `PER_CALL_MS` caps an attempt at 45s while the reasoner's budget is 85s, so a
+// `PER_CALL_MS` caps an attempt at 45s while the reasoner's budget is 100s, so a
 // slow round aborts with time on the clock, and `chat()`'s catch retries it —
 // unless the error is already an LlmError, which it rethrows. Observed live on
 // 2026-08-25: a real question aborted at 45s mid-generation and returned the

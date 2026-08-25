@@ -115,6 +115,60 @@ ok(
   String(err2?.message ?? "").slice(0, 90)
 );
 
+/* ── 4. 16.A.13.3 — THE BUDGET AND THE LEDGER MEASURE THE SAME SPAN ────────
+ *
+ * Sections 1-3 prove the socket closes. They say nothing about WHICH CLOCK the
+ * instant was computed from, and that is the whole of 16.A.13.3: the budget
+ * used to run from `loopStartedAt` — after identity resolution, the prefetch
+ * and routeQuestion()'s own model call — while `latency_ms` and Vercel's kill
+ * measure the request. Measured at 6,667ms best and 21,684ms worst, so an
+ * "85s" ceiling produced answers recorded at 106,684ms.
+ *
+ * A wiring that silently reverts is the failure this repo names most often — a
+ * control that looks configured and is not. Nothing else fails if the route
+ * stops passing `turnStartedAt`: the budget just quietly goes back to bounding
+ * the loop, and the number in the constant starts lying again. Source
+ * assertions rather than a live turn, because making a real request miss its
+ * deadline needs a hung provider AND a real gateway; what needs guarding here
+ * is that the two spans stay wired to one clock. */
+console.log("\n4. the budget is measured from the REQUEST, not from the loop");
+{
+  const { readFileSync } = await import("node:fs");
+  const read = (p) => readFileSync(new URL(`../${p}`, import.meta.url), "utf8");
+  const reasoner = read("lib/brain/reasoner.ts");
+  const route = read("app/api/brain/ask/route.ts");
+
+  ok(
+    "reasoner.ts derives ONE deadline instant, preferring the turn's clock over the loop's",
+    /budgetEndsAt\s*=\s*\(opts\.turnStartedAt\s*\?\?\s*loopStartedAt\)\s*\+\s*WALL_CLOCK_BUDGET_MS/.test(
+      reasoner
+    ),
+    "budgetEndsAt = (opts.turnStartedAt ?? loopStartedAt) + WALL_CLOCK_BUDGET_MS"
+  );
+  ok(
+    "…and hands that SAME instant to the provider, rather than recomputing a second one",
+    /deadlineAt:\s*budgetEndsAt/.test(reasoner),
+    "two places deciding when a turn stops is the two-sources-of-truth shape"
+  );
+  ok(
+    "…and the between-rounds check reads it too, so both halves stop at one time",
+    /round > 0 && Date\.now\(\) > budgetEndsAt/.test(reasoner)
+  );
+  /* The one that actually ties the budget to the ledger: `startedAt` is the
+     variable `latency_ms` is computed from, so passing it here is what makes
+     the constant and the recorded duration the same measurement. */
+  ok(
+    "the ask route passes its own startedAt as turnStartedAt",
+    /turnStartedAt:\s*startedAt/.test(route)
+  );
+  ok(
+    "…and that is the same variable latency_ms is derived from, so budget and ledger agree",
+    /const startedAt = Date\.now\(\)/.test(route) &&
+      /latencyMs = Date\.now\(\) - startedAt/.test(route),
+    "a budget compared against a wider span is how a correct system reads as broken"
+  );
+}
+
 hung.close();
 
 if (fail.length) {

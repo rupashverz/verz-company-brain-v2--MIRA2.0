@@ -132,7 +132,7 @@ export interface LlmChatOptions {
    *
    * Called when an attempt that had already streamed text fails and is about to
    * be retried. `PER_CALL_MS` caps one attempt at 45s while the reasoner's
-   * budget is 85s, so a slow round can abort with time left on the clock, and
+   * budget is 100s, so a slow round can abort with time left on the clock, and
    * the adapter's long-standing behaviour is to try again. The second attempt
    * writes the answer again from the beginning — so without this the two
    * attempts concatenate into one reply that says everything twice.

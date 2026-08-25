@@ -536,8 +536,14 @@ if (!hasCredentials) {
   const { data: assistants, error: asstErr } = await sb.from("assistants").select("key,department_key");
   if (asstErr) throw new Error(`assistants: ${asstErr.message}`);
   ok(
-    "exactly one real agent exists today ('mira', owned by 'maintenance')",
-    assistants.length === 1 && assistants[0].key === "mira" && assistants[0].department_key === "maintenance",
+    // 16.F.9 (2026-08-25) split mira into eight — re-measured rather than
+    // assumed. Irrelevant to what THIS eval fans out across (departments,
+    // not agents within one), but still worth re-verifying honestly rather
+    // than leaving a count this file no longer measures.
+    "eight real agents exist today, all owned by the one real department ('maintenance')",
+    assistants.length === 8 &&
+      assistants.every((a) => a.department_key === "maintenance") &&
+      assistants.some((a) => a.key === "mira"),
     JSON.stringify(assistants),
   );
 
@@ -605,14 +611,24 @@ if (!hasCredentials) {
     }
   }
 
-  // assistant_links re-verified too, since this file's header cites it as
-  // the reason there is no second agent to actually fan out to.
+  // assistant_links re-verified too — NOT this file's own gap (fanOut fans out
+  // across DEPARTMENTS, and 16.B.13's edges are agent-to-agent WITHIN one),
+  // but worth confirming honestly rather than leaving a stale "still empty"
+  // claim sitting next to a file that no longer is.
   const { data: links, error: linksErr } = await sb.from("assistant_links").select("caller_key");
   if (linksErr) throw new Error(`assistant_links: ${linksErr.message}`);
-  ok("assistant_links still holds no real edges — re-verified, matching 0131's own honest-empty state", (links ?? []).length === 0, `${(links ?? []).length} row(s)`);
+  ok(
+    "assistant_links holds 16.F.9's two real edges — re-verified rather than assumed still empty",
+    (links ?? []).length === 2,
+    `${(links ?? []).length} row(s)`,
+  );
 
   notExercised.push(
-    "a real fanOut() call dispatching to TWO real departments — needs a second real department (16.F.5) or a second real agent (16.F.9), neither of which exists; proven with a constructed identity carrying an invented 'department.web' capability instead, sections 1-5 above",
+    // 16.F.9 gave this codebase a second real AGENT, but fanOut's own axis is
+    // DEPARTMENTS — eight agents in the one department 'maintenance' still
+    // leave nothing for a second FanoutRequest entry to name. Only 16.F.5 (a
+    // second real department) closes this; 16.F.9 was never going to.
+    "a real fanOut() call dispatching to TWO real departments — needs a second real department (16.F.5), which does not exist; proven with a constructed identity carrying an invented 'department.web' capability instead, sections 1-5 above",
   );
 }
 

@@ -162,26 +162,50 @@ const MAX_TOOL_ROUNDS = 6;
  * silence is indistinguishable from "broken" to whoever is waiting.
  *
  * THE FIX IS NOT TO MAKE THE MODEL FASTER. It is to stop trying before the
- * platform stops us, so SOMETHING honest goes back instead of nothing. This
- * checks BETWEEN tool rounds, not mid-call — the confirmed failure was
- * several rounds compounding (each round re-attempting the exhausted strong
- * tier, falling back, and paying full generation time on a slow provider),
- * not one single call running long. Guarding the common failure shape
- * matters more than guarding every shape; an AbortController on the model
- * call itself would catch a single slow round too, but needs threading
- * through the LlmProvider interface and is deliberately left for later.
+ * platform stops us, so SOMETHING honest goes back instead of nothing.
  *
- * 85s, not 100s or 110s. The reasoner's own clock starts only after the
- * webhook has already spent time on the ack round-trip, the mention-gate
- * and group-approval checks, and /api/brain/ask's own setup — identity
- * resolution, the rate-limit check, and routeQuestion()'s OWN real model
- * call for classification, which is subject to the exact same provider
- * slowness this guard exists for. 85s leaves roughly 35s of headroom inside
- * the shared 120s ceiling for all of that plus the final reply to Lark.
- * The one successful attempt on record finished in 68s end-to-end, well
- * under this budget, so a normal question is never affected.
+ * ── 15.4.3 MADE IT ENFORCEABLE. 16.A.13.3 POINTED IT AT THE RIGHT CLOCK. ───
+ *
+ * This paragraph used to end "an AbortController on the model call itself …
+ * is deliberately left for later". That is DONE: the instant computed from
+ * this constant is handed to `provider.chat` as `deadlineAt`, moonshot.ts
+ * caps every attempt at `min(PER_CALL_MS, remaining)`, and a spent budget
+ * comes back through `direct.run`'s catch as the deadline sentence rather
+ * than as a 502. The between-rounds check below is now the cheap half of a
+ * real limit, not the whole of an advisory one — and measurably the quiet
+ * half: all 32 refusals on record came through the provider abort, and this
+ * check has produced none of them. It is kept because it costs one comparison
+ * and covers the one shape the provider deadline cannot see (tool execution
+ * running long between two calls), not because it is load-bearing.
+ *
+ * WHAT WAS STILL WRONG WAS WHICH CLOCK IT READ. `loopStartedAt` starts only
+ * after identity resolution, the rate-limit check, the prefetch and
+ * routeQuestion()'s OWN real model call — while `ai_conversations.latency_ms`,
+ * Vercel's kill, and the person waiting all measure the REQUEST. Measured on
+ * the 31 turns that actually spent the budget, the work outside this loop is
+ * **6,667ms at its fastest, 14,221ms median, 21,684ms at its worst** — so an
+ * "85s" budget was really a 91.7s-to-106.7s wait. Comparing a bound on one
+ * span against a measurement of a wider one is the trap
+ * `reasoner-conformance.mjs` §6 already names; it covered it with a stated
+ * 20s pre-model allowance instead of moving the clock. The clock has moved:
+ * the budget runs from `turnStartedAt` — the route's own `startedAt`, taken
+ * before identity resolution — whenever a caller supplies one, and from the
+ * loop as before when none does.
+ *
+ * 100s, NOT 85s AND NOT 105s, and this is a product decision with a measured
+ * price rather than a constant tuned by feel. Over 960 answers that actually
+ * COMPLETED (turns already refused at the old budget are not evidence about a
+ * larger one), a request-scoped ceiling refuses 19 at 85s, 11 at 100s, 7 at
+ * 105s and 4 at 110s. So 100s buys back eight real answers — 1.98% → 1.15% —
+ * and the worst case it permits, 100s plus the post-loop write, lands near
+ * 107s: no worse than the 106,684ms already on record, and ~13s clear of the
+ * 120s kill. 105s was rejected for leaving ~8s, and the kill is the one
+ * failure that costs the row AND the trace. Every completed answer above 105s
+ * is `source=machine`: nobody was waiting for them, and 16.A.13's own note
+ * that a person waiting 114 seconds has already given up is why the tail is
+ * not worth 5s of margin.
  */
-const WALL_CLOCK_BUDGET_MS = 85_000;
+const WALL_CLOCK_BUDGET_MS = 100_000;
 
 export interface ReasonResult {
   answer: string;
@@ -331,6 +355,17 @@ export async function answerQuestion(
   // to be one.
   const toolResultGuardMode = guardMode(settingOrEnv("BRAIN_INJECTION_GUARD"));
   const loopStartedAt = Date.now();
+  // 16.A.13.3. THE ONE INSTANT THE WHOLE TURN IS MEASURED AGAINST — computed
+  // once, here, and read by both the between-rounds check and every
+  // provider call, so there is exactly one answer to "when does this turn stop".
+  // Two places deciding that separately is the two-sources-of-truth shape this
+  // repo keeps paying for.
+  //
+  // `turnStartedAt` is the REQUEST's start, which is the span latency_ms and
+  // the platform kill both measure; falling back to `loopStartedAt` keeps every
+  // caller that does not supply one behaving exactly as it did — CLAUDE.md's
+  // rule that wiring a key defaults to what the code did yesterday.
+  const budgetEndsAt = (opts.turnStartedAt ?? loopStartedAt) + WALL_CLOCK_BUDGET_MS;
 
   // Wrapped so a failure mid-loop still surrenders the path it had taken.
   // A model call that dies on round four, after three tool calls, is the most
@@ -342,7 +377,7 @@ export async function answerQuestion(
       // compounding that blew the 2026-08-20 incident past 120s. An honest
       // "still working, try again" beats the platform killing us mid-thought
       // with nothing sent back at all.
-      if (round > 0 && Date.now() - loopStartedAt > WALL_CLOCK_BUDGET_MS) {
+      if (round > 0 && Date.now() > budgetEndsAt) {
         return {
           answer:
             "This is taking longer than usual to answer — likely a slow moment for the AI model. " +
@@ -363,7 +398,7 @@ export async function answerQuestion(
         messages,
         tools,
         tier,
-        deadlineAt: loopStartedAt + WALL_CLOCK_BUDGET_MS,
+        deadlineAt: budgetEndsAt,
         // 16.A.4. Handed to EVERY round, not to a round this loop has somehow
         // decided is the last one — it cannot know that, and a version that
         // guessed would be wrong in exactly the case that matters. A round is

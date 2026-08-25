@@ -223,6 +223,29 @@ export interface ReasonerRequest {
    * NOT part of `ReasonerResult`, and not a guarantee. See `ReasonerEvent`.
    */
   onEvent?: (event: ReasonerEvent) => void;
+  /**
+   * 16.A.13.3 — WHEN THE TURN STARTED, as `Date.now()` at the top of the
+   * request, so the wall-clock budget bounds the span that actually matters.
+   *
+   * The budget in reasoner.ts used to run from the moment the LOOP started,
+   * which is after identity resolution, the rate-limit check, the prefetch and
+   * routeQuestion()'s own real model call. `ai_conversations.latency_ms`, the
+   * platform's 120s kill and the person waiting all measure the REQUEST
+   * instead — and the gap between the two, measured over the 31 turns that
+   * spent the budget, is 6,667ms at its fastest and 21,684ms at its worst. So
+   * "85 seconds" was a 92-to-107 second wait, and the ceiling could not be
+   * compared against the thing it was protecting.
+   *
+   * An INSTANT, not a duration, for 15.4.3.4's reason: a duration is re-based
+   * by every layer that passes it on, and three layers each honouring "thirty
+   * seconds" is ninety seconds nobody agreed to.
+   *
+   * OPTIONAL, and absent means the loop times itself exactly as it always has.
+   * The console's prompt tester and the evals do not supply it; the gateway
+   * does. A caller that forgets it gets the old behaviour rather than an
+   * unbounded one, which is the direction this repo fails in.
+   */
+  turnStartedAt?: number;
   /** The prompt version being exercised, so the result can carry it back. */
   promptVersionId?: string | null;
 }

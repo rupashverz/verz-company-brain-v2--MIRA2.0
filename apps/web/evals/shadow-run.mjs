@@ -607,7 +607,9 @@ async function main() {
 // ───────────────────────────────────────────────────────────────────────────
 
 /* 130s, not unbounded: the route's own `maxDuration = 120` and the reasoner's
-   deadline (15.4.3 — 85s loop + 20s pre-model = 105s) mean a healthy request
+   deadline (15.4.3 made it enforceable; 16.A.13.3 moved it onto the request's
+   own clock, so it is now a flat 100s from the top of the request rather than
+   85s of loop plus a ~20s pre-model tail) mean a healthy request
    ALWAYS resolves, one way or another, well inside two minutes. Discovered
    the hard way, not designed up front: the first live run of this file had
    no client-side bound at all, and one question (already measured at 90.5s
