@@ -842,6 +842,20 @@ that matter once there are twelve agents: `department`, `can_write`,
 `requires_approval`, `confidence_threshold`. Add them when the second agent
 lands, per the capability-column discipline in §13.
 
+**Resolved 2026-08-25 (migration 0152).** The second agent landed as seven,
+not one — `assistants` went from 1 row to 8 in a single migration — and only
+two of the four named columns came with it. `department` was refused: it
+already existed as `department_key` (0129), and a second column spelling the
+same fact is precisely the failure 16.F.3.1 exists to prevent. `confidence_threshold`
+was refused too: 0092 ruled that §16 owns defining what confidence means
+before any column names it, and nothing has since — a threshold with no
+defined producer is worse than the number 0092 already dropped for the
+identical reason. `can_write` and `requires_approval` were added, as a
+CHECK-constrained pair (`not (can_write and not requires_approval)`) rather
+than two unread booleans — both false/true on all eight rows, a record of
+what is true today (nothing in this system writes) rather than a policy
+choice.
+
 **Action risk tiers.** READ → RECOMMEND → ACT → HIGH-RISK, with approval
 required from ACT upward. `docs/PERMISSIONS.md` already states low/medium/high
 with human approval on medium and above, but it is a convention rather than an
