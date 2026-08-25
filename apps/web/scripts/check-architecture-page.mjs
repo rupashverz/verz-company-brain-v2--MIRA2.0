@@ -151,7 +151,19 @@ const NOT_YET_RUNNING = [
   ["pgvector", "Phase G"],
   ["LangBot", "Phase G"],
   ["Dify", "Phase G"],
-  ["AI SDK", "16.A.3"],
+  // "AI SDK" REMOVED 2026-08-25: 16.A.3 landed, and unlike LiteLLM and LLM Guard
+  // above it landed by BUILDING the named tool rather than by closing the gap
+  // another way — `lib/brain/llm/ai-sdk.ts` runs every model call through `ai@7`,
+  // both adapters configure it, and `npm run eval:streaming` exercises it.
+  //
+  // So naming it on the page is now a true statement about a thing that runs,
+  // and leaving the pair here would force the page to keep marking it PENDING —
+  // which is the too-modest direction this checker also guards, and the one
+  // nobody reports because a page is never wrong for understating itself.
+  //
+  // The page still says what the SDK does NOT do (it owns the wire, not the
+  // tool loop). That distinction is the safety argument for the swap and is a
+  // statement about scope, not about pendingness.
   // "golden corpus" REMOVED 2026-08-24: 16.A.1 landed. The tables are applied
   // and seeded (155 questions, 23 with resolved ground truth) and a clean
   // baseline of 23/23 is recorded, so naming it on the page is now a true

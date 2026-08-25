@@ -713,7 +713,7 @@ contactable clients    398 of 400    (99.5%)      NOT a problem
           <span class="lane-tag">Answer lane &middot; ~95% today</span>
           <h3>The counter</h3>
           <p><em>&ldquo;When does this client&rsquo;s hosting expire?&rdquo;</em></p>
-          <p><b>Reasoner: in-process</b> &mdash; hand-written loop today, <span class="soon">AI SDK<i>16.A.3</i></span><br>streaming: web SSE (16.A.4), Lark card patching (16.A.15) &middot; tools filtered by capability &middot; abort-signal deadline</p>
+          <p><b>Reasoner: in-process</b> &mdash; Vercel AI SDK, shipped 16.A.3<br>streaming: web SSE (16.A.4), Lark card patching (16.A.15) &middot; tools filtered by capability &middot; abort-signal deadline</p>
           <p class="lane-target">Target: first token in 2&ndash;3s. Both doors stream the final round today; measured first delta at 35.4s of a 39.8s answer, so the tool rounds are still the wait</p>
         </div>
         <div class="lane lane-t">
@@ -748,7 +748,8 @@ contactable clients    398 of 400    (99.5%)      NOT a problem
 
     <div class="callout col">
       <span class="label">The reasoner &mdash; library, not service</span>
-      <p><b>The reasoner is the loop:</b> decide which tool &rarr; call it &rarr; look at the result &rarr; decide again &rarr; answer. Today that is <code>reasoner.ts</code>, hand-written, six rounds maximum. <b>Decision: adopt the AI SDK</b> (Apache-2.0) as the library that runs it.</p>
+      <p><b>The reasoner is the loop:</b> decide which tool &rarr; call it &rarr; look at the result &rarr; decide again &rarr; answer. That is <code>reasoner.ts</code>, six rounds maximum. <b>The AI SDK</b> (Apache-2.0) runs the model call underneath it &mdash; shipped 16.A.3, 25&nbsp;Aug.</p>
+      <p><b>The SDK owns the wire, not the loop, and that line is the safety argument.</b> A v7 tool given an <code>execute</code> function is run <em>by the SDK</em>, inside the SDK&rsquo;s own loop &mdash; which is exactly where field-level redaction and the capability filter run. Declaring the nine tools <b>without</b> <code>execute</code> makes the SDK stop at the tool call and hand it back, so the loop, the redaction and the filter all stay where they were. What the SDK replaced is two hand-written OpenAI-compatible clients: message assembly, tool-call parsing, the SSE reassembler, usage parsing and HTTP error classification, twice over.</p>
       <p>The distinction that decides it: a reasoner <em>as a service</em> &mdash; Dify&rsquo;s agent node &mdash; runs the loop in someone else&rsquo;s process, so a fast path, a cache check or streaming cannot be added to it. A reasoner <em>as a library</em> runs in ours. We keep every lever and stop hand-writing the mechanics. Streaming, the single biggest gap, is the SDK&rsquo;s core competency.</p>
       <p>Despite the name it is <b>not a hosting dependency</b> &mdash; a plain npm package that runs anywhere JavaScript does. The only Vercel-specific code is <code>waitUntil</code>, at three call sites in one file.</p>
     </div>
@@ -774,7 +775,7 @@ contactable clients    398 of 400    (99.5%)      NOT a problem
           <tr><td><b>Prompt store</b></td><td><b>owned</b> &mdash; Postgres</td><td>&mdash;</td><td><span class="cost c-hours">hours</span></td><td>Already yours. Widened to whole-agent config by 16.E.12</td></tr>
           <tr><td><b>Verification</b></td><td><b>owned</b> &mdash; nightly deep check</td><td>uptime vendors</td><td><span class="cost c-hours">hours</span></td><td>DNS, NS, A, MX, TLS, forms. <b>2 sites, curated</b> &mdash; his 2026-08-18 decision, depth over breadth</td></tr>
           <tr><td><b>Tool protocol</b></td><td>in-process, 9 tools <span style="color:var(--muted)">&rarr; MCP &middot; Phase G</span></td><td>bespoke OpenAPI &middot; direct calls</td><td><span class="cost c-days">days</span></td><td>A standard surface over tools that already exist. Deferred: every consumer is deferred too</td></tr>
-          <tr><td><b>Reasoner</b></td><td>hand-written loop <span style="color:var(--muted)">&rarr; Vercel AI SDK &middot; 16.A.3</span></td><td>LangGraph.js &middot; Mastra &middot; own loop</td><td><span class="cost c-days">days</span></td><td>In-process LIBRARY behind our own interface &mdash; not a hosting dependency. Seam built (16.0.3)</td></tr>
+          <tr><td><b>Reasoner</b></td><td><b>Vercel AI SDK</b> &middot; 16.A.3, shipped</td><td>LangGraph.js &middot; Mastra &middot; own loop</td><td><span class="cost c-days">days</span></td><td>In-process LIBRARY behind our own interface &mdash; not a hosting dependency. Seam built (16.0.3). The SDK owns the wire; the tool loop stays ours, which is what keeps redaction and capability filtering in place</td></tr>
           <tr><td><b>Observability</b></td><td><b>owned</b> &mdash; <code>tool_calls</code> <span style="color:var(--muted)">&rarr; + Langfuse &middot; 16.D.3</span></td><td>Phoenix &middot; Helicone &middot; LangSmith</td><td><span class="cost c-days">days</span></td><td><code>tool_calls</code> stays system of record; the vendor is a viewer</td></tr>
           <tr><td><b>Channel adapter</b></td><td>custom Lark + web console <span style="color:var(--muted)">&rarr; LangBot &middot; Phase G</span></td><td>Botpress &middot; custom</td><td><span class="cost c-days">days</span></td><td>Per-channel identity table (16.D.4, shipped 2026-08-25) now absorbs the <code>open_id</code> churn &mdash; proven against the real MIRA 2.0 app-migration incident, not a hypothetical one</td></tr>
           <tr><td><b>Router</b></td><td>rules + cheap classifier <span style="color:var(--muted)">&rarr; deterministic supervisor, mechanism shipped unwired &middot; 16.F.4</span></td><td>LangGraph supervisor</td><td><span class="cost c-days">days</span></td><td>Routing rules are data, not code. Never a full model call</td></tr>
@@ -1095,7 +1096,7 @@ should be fast" answered latency when the point was ordering.
     </div>
     <ol class="steps col">
       <li><b>Golden corpus first</b>, from the 141 distinct real questions already carrying ratings. Nothing else is provable without it.</li>
-      <li><b>Swap the loop to the AI SDK and add streaming in the same change.</b> First token in 2&ndash;3s instead of 28s of silence. Rewriting the loop twice would be waste.</li>
+      <li><b>Swap the loop to the AI SDK and add streaming in the same change.</b> <b>Both shipped</b> &mdash; streaming 16.A.4/16.A.15 (25&nbsp;Aug), the SDK 16.A.3 (25&nbsp;Aug). Rewriting the loop twice would have been waste, and it was not needed: the SDK took the wire and the loop stayed. The wait is still the tool rounds, not the first token.</li>
       <li><b>Injection guard at the gateway</b>, before the cache, so a poisoned question can never be cached.</li>
       <li><b>Answer cache and fast-path router.</b> A 3.3&times; repeat rate means most questions never need a model at all.</li>
       <li><b>Replayable traces on a sample.</b> <code>tool_calls</code> stores summaries, not payloads &mdash; correct for volume, but it means nothing can be replayed against a candidate today.</li>

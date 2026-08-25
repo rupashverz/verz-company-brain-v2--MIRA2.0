@@ -112,6 +112,45 @@ const TOOLS = [
   },
 ];
 
+/**
+ * THE REAL NINE TOOLS AND THE REAL SYSTEM PROMPT, read out of the source files
+ * rather than restated here — see §5b for the defect that made this necessary.
+ *
+ * PARSED OUT OF SOURCE, NOT IMPORTED. `lib/brain/tools.ts` imports through `@/`
+ * path aliases and pulls in the Supabase client, so raw Node cannot load it
+ * (that is exactly what `scripts/check-eval-imports.mjs` exists to police, and
+ * this file is one of the suites it walks). What §5b needs is the SHAPE AND SIZE
+ * of the payload, and the declaration is a plain literal with no interpolation,
+ * so slicing it out and evaluating it gives the real thing.
+ *
+ * A SECOND COPY WOULD HAVE BEEN WORSE THAN USELESS. The whole point of §5b is
+ * that the request is the size production sends; a hand-copied array would drift
+ * the moment a tool's description changed, and drift DOWNWARD is invisible —
+ * the check would go on passing while the payload it tests shrank away from the
+ * real one. That is the failure §5b was written to catch, applied to itself.
+ */
+function readProductionToolSurface() {
+  const toolsSrc = readFileSync(new URL("../lib/brain/tools.ts", import.meta.url), "utf8");
+  const open = toolsSrc.indexOf("[", toolsSrc.indexOf("export const brainTools: LlmToolDef[] = ["));
+  const close = toolsSrc.indexOf("\n];", open);
+  const tools = open > 0 && close > open ? (0, eval)("(" + toolsSrc.slice(open, close + 2) + ")") : [];
+
+  const rSrc = readFileSync(new URL("../lib/brain/reasoner.ts", import.meta.url), "utf8");
+  const marker = "export const SYSTEM_PROMPT = `";
+  const ps = rSrc.indexOf(marker);
+  const prompt =
+    ps < 0
+      ? ""
+      : rSrc
+          .slice(ps + marker.length, rSrc.indexOf("`;", ps))
+          // The only two interpolations, filled with real values so the byte
+          // count matches what the model is actually sent.
+          .replaceAll("${ASSISTANT_NAME}", "MIRA 2.0")
+          .replaceAll("${ASSISTANT_EXPANSION}", "Maintenance Intelligence & Records Assistant");
+  return { tools, prompt };
+}
+const { tools: PRODUCTION_TOOLS, prompt: SYSTEM_PROMPT_APPROX } = readProductionToolSurface();
+
 async function priceIt(label, response) {
   const { costUsd, reason } = await computeCost(db, response.model, response.usage);
   if (typeof costUsd === "number") totalCostUsd += costUsd;
@@ -304,8 +343,34 @@ console.log("\n3. it actually answers — real model, this system's own tool sch
   }
 }
 
-/* ── 4. a streamed request on an adapter that does not stream ────────────── */
-console.log("\n4. a streamed request degrades to blocking, losing the reveal and nothing else");
+/* ── 4. a streamed request on the failover adapter ───────────────────────── */
+/*
+ * ── THIS SECTION USED TO ASSERT THE OPPOSITE, AND THAT IS THE POINT ────────
+ *
+ * Until 16.A.3 it was headed *"a streamed request degrades to blocking, losing
+ * the reveal and nothing else"*, and it asserted `chunks.length === 0` — that
+ * this adapter accepted a token sink and honestly ignored it. That was a true
+ * statement about a real limitation: `moonshot.ts` owned a 120-line streamed
+ * body parser, `evals/streaming.mjs` pinned it by matching that ONE file's
+ * source text, and the two honest options were a second copy of the parser or
+ * moving it and rewriting the suite that guarded it. 16.D.1 could do neither
+ * and said so out loud rather than leaving a gap.
+ *
+ * 16.A.3 is the change that moved the parser. It belongs to the AI SDK now,
+ * `lib/brain/llm/ai-sdk.ts` is the one body both adapters configure, and
+ * streaming stopped being a per-adapter capability — so this gap closed as a
+ * CONSEQUENCE of the swap rather than as extra work.
+ *
+ * THE SECTION IS RE-AIMED, NOT DELETED. `chunks.length === 0` is now false, and
+ * a check that goes red because the system got better is a check that gets
+ * deleted or loosened; either way the property stops being guarded. What was
+ * always worth guarding is that the CALLER'S CONTRACT holds — a complete answer
+ * on the response, a real finish reason, no spurious retraction — and that the
+ * deltas are a preview of that answer rather than a second version of it. Those
+ * are the assertions below, and they are strictly more than the old ones
+ * checked.
+ */
+console.log("\n4. the failover adapter streams too — and the deltas are a preview, not a second answer");
 {
   const provider = createOpenRouterProvider();
   const chunks = [];
@@ -326,14 +391,23 @@ console.log("\n4. a streamed request degrades to blocking, losing the reveal and
   }
 
   check("supplying onDelta does not break the call", err === null && res !== null, err ? String(err.message).slice(0, 120) : "");
-  check("no tokens are streamed — the adapter is honest about not streaming", chunks.length === 0, `${chunks.length} chunk(s)`);
+  check(
+    "tokens ARRIVE — the failover path is no longer the one channel that cannot show progress",
+    chunks.length > 0,
+    `${chunks.length} chunk(s)`
+  );
   check(
     "the COMPLETE answer still comes back on the response",
     !!res && typeof res.content === "string" && res.content.length > 0,
     JSON.stringify((res?.content ?? "").slice(0, 60))
   );
   check(
-    "onDiscard is never called — nothing was streamed, so there is nothing to retract",
+    "…and the chunks RECONSTRUCT it exactly — a preview that disagrees with the answer is two answers",
+    !!res && chunks.join("") === res.content,
+    `assembled ${chunks.join("").length} chars vs content ${(res?.content ?? "").length}`
+  );
+  check(
+    "onDiscard is never called on a round that succeeded first time — there is nothing to retract",
     discards === 0,
     `${discards} discard(s)`
   );
@@ -341,6 +415,15 @@ console.log("\n4. a streamed request degrades to blocking, losing the reveal and
     "the finish reason is a real one, so the caller cannot mistake this for a truncation",
     res?.finishReason === "stop" || res?.finishReason === "tool_calls",
     `finish=${res?.finishReason}`
+  );
+  check(
+    "usage survives the streamed turn — a streamed answer must not be a free one",
+    (res?.usage?.inputTokens ?? 0) > 0 && (res?.usage?.outputTokens ?? 0) > 0,
+    // `@openrouter/ai-sdk-provider` sends `stream_options.include_usage`
+    // unconditionally, unlike `@ai-sdk/openai-compatible` where it is an opt-in
+    // setting that is off by default. Checked anyway: a cheaper-looking channel
+    // that is actually just unmeasured is worse than no figure.
+    `in=${res?.usage?.inputTokens} out=${res?.usage?.outputTokens}`
   );
   if (res) await priceIt("call", res);
 
@@ -449,6 +532,82 @@ if (!ROWS_PRESENT) {
       typeof costUsd === "number" ? `$${costUsd.toFixed(6)}` : "UNPRICED"
     );
   }
+
+  /* ── 5b. THE SAME FAILOVER, ON A REQUEST THE SIZE PRODUCTION ACTUALLY SENDS
+   *
+   * ── WHY THIS EXISTS: THE CHECKS ABOVE PASSED WHILE THE FAILOVER DID NOT WORK
+   *
+   * Everything above asks with ONE tool and `maxTokens: 512`. A real reasoner
+   * request carries the NINE tools in `lib/brain/tools.ts` (~9.4 KB of JSON
+   * schema), the full 5.3 KB `SYSTEM_PROMPT`, and a 4096-token completion
+   * budget. Found 2026-08-25 while verifying 16.A.3: under a real request
+   * OpenRouter answers **HTTP 402** —
+   *
+   *   "This request requires more credits, or fewer max_tokens. You requested
+   *    up to 4096 tokens, but can only afford 2412."
+   *
+   * — so the tier falls over to a provider that then refuses, and the person
+   * who asked gets a 502. Observed three times in a local corpus run, every
+   * time immediately after `[llm/registry] medium: using moonshotai/kimi-k3 —
+   * kimi-k3 is busy`.
+   *
+   * PRE-EXISTING, AND PROVEN SO RATHER THAN ASSUMED. The identical payload was
+   * replayed with a raw `fetch` in the exact shape the pre-16.A.3 hand-written
+   * adapter built, key order included: also 402. The same request with
+   * `max_tokens: 1024` returns 200. So the cause is the ACCOUNT BALANCE, not
+   * the adapter, and 16.A.3 neither introduced it nor fixed it.
+   *
+   * THE LESSON IS THE PAYLOAD SIZE, AND IT IS THIS REPO'S OWN. A failover
+   * exercised only on a request SMALLER than production ever sends has not
+   * been exercised — the same shape as `larkGet` where "both refusal cases
+   * passed first" made a gate that refused everything look like a gate that
+   * worked. The remedy is a billing action nobody can take from here, so this
+   * is left as a FAILING check rather than papered over: lowering `max_tokens`
+   * in code would trade a visible outage for a truncated answer, and a
+   * reasoning model truncated mid-thought returns EMPTY content (0093).
+   */
+  // CP8 FIRST — AN EMPTY PAYLOAD CANNOT CORROBORATE. If the source extraction
+  // silently returned nothing, §5b would send a REQUEST SMALLER THAN §5's and
+  // pass, reporting that the failover handles production load while proving the
+  // opposite. The size is stated on screen so the number can be disbelieved.
+  const toolBytes = JSON.stringify(PRODUCTION_TOOLS).length;
+  check(
+    "the production tool surface was actually recovered — 9 tools and a real system prompt, or this section is vacuous",
+    PRODUCTION_TOOLS.length === 9 && toolBytes > 5000 && SYSTEM_PROMPT_APPROX.length > 3000,
+    `${PRODUCTION_TOOLS.length} tools, ${toolBytes} bytes of schema, ${SYSTEM_PROMPT_APPROX.length} bytes of prompt`
+  );
+
+  const bigAsk = async () => {
+    const provider = await resolveProviderForTier("medium", { needsTools: true });
+    try {
+      const res = await provider.chat({
+        messages: [
+          { role: "system", content: SYSTEM_PROMPT_APPROX },
+          { role: "user", content: "What is on file for Beauty Language?" },
+        ],
+        tools: PRODUCTION_TOOLS,
+        tier: "medium",
+        // No `maxTokens`, so the adapter applies its own 4096 default — which
+        // is exactly what the reasoner does.
+        deadlineAt: Date.now() + 60_000,
+      });
+      return { res, err: null, provider: provider.name };
+    } catch (e) {
+      return { res: null, err: e, provider: provider.name };
+    }
+  };
+  const big = await bigAsk();
+  check(
+    "THE FAILOVER ANSWERS A PRODUCTION-SIZED REQUEST — 9 tools, the real system prompt, a 4096-token budget",
+    big.err === null && !!big.res && big.res.toolCalls.length > 0,
+    big.err
+      ? `${String(big.err.message).slice(0, 150)}` +
+        (/402|credits/i.test(String(big.err.message))
+          ? "  <<< OPENROUTER IS OUT OF CREDIT. The failover cannot answer a real question until it is topped up; a Moonshot rate-limit becomes a 502 in the meantime. Not a code defect — proven identical on the pre-16.A.3 adapter shape."
+          : "")
+      : `finish=${big.res?.finishReason} model=${big.res?.model} in=${big.res?.usage.inputTokens}`
+  );
+  if (big.res) await priceIt("production-sized failover", big.res);
 }
 
 /* ── 6. the deadline contract, against a server that never answers ───────── */

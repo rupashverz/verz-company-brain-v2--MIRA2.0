@@ -345,10 +345,13 @@ account; `evals/supervisor.mjs` (41/41) has the proof.
 ## 5. The reasoner
 
 **What it is:** the loop. Decide which tool → call it → look at the result →
-decide again → answer. Today that is `apps/web/lib/brain/reasoner.ts`, 17.9 KB,
-`MAX_TOOL_ROUNDS = 6`, with a hand-written 85-second budget check.
+decide again → answer. That is `apps/web/lib/brain/reasoner.ts`,
+`MAX_TOOL_ROUNDS = 6`, inside a request-scoped 100-second budget (16.A.13.3 —
+this paragraph said 85 seconds, and that number was raised after measurement).
 
 **Decision: adopt the AI SDK (`ai`, Apache-2.0) as the reasoner library.**
+**ADOPTED 2026-08-25 (16.A.3), and the shape of the adoption is narrower than
+this section originally described — see the Replaced/Kept table below.**
 
 The distinction that governs this choice is **library versus service**:
 
@@ -367,13 +370,16 @@ second runtime, a second deployment and a network hop — a permanent cost for
 one developer. Of the TypeScript options the AI SDK is the most mature, and
 **streaming, the single biggest gap, is its core competency.**
 
-| Replaced | Kept |
+**What was actually replaced, corrected against what shipped (16.A.3, 2026-08-25).**
+The three left-hand rows this table used to carry were the plan, and two of them
+did not survive contact with the redaction boundary:
+
+| Replaced | Kept, and why |
 |---|---|
-| the `for (round < MAX_TOOL_ROUNDS)` loop | `SYSTEM_PROMPT` and its rules |
-| manual `WALL_CLOCK_BUDGET_MS` check | the 9 tools (rewrapped, Zod) |
-| `lib/brain/llm/` provider adapters | redaction, inside the tools |
-| message assembly and tool plumbing | capability filtering |
-| | fast path and cache, which sit *before* the call |
+| the two hand-written OpenAI-compatible clients under `lib/brain/llm/` — `toWireMessages`, `parseToolCalls`, the SSE reassembler, usage parsing, HTTP error classification | **the `for (round < MAX_TOOL_ROUNDS)` loop.** A v7 tool given an `execute` function is run *by the SDK*, inside its own loop — and that is exactly where `redactMoney`/`stripDeep` (0046) run and where the capability filter refuses an out-of-scope call. Declaring the tools **without** `execute` makes the SDK stop at the tool call and hand it back, so the loop, the redaction and the filter all stay where every eval since 0046 asserts they are |
+| message assembly and tool plumbing | **`WALL_CLOCK_BUDGET_MS`.** Its MECHANISM moved to `abortSignal` on every call; the number and its request-scoped clock (16.A.13.3) carry forward unchanged. The between-rounds check stays as the cheap half — it covers the one shape a provider deadline cannot see, tool execution running long between two calls |
+| a streamed-body parser that only ONE of the two adapters could afford to have | **the 9 tools, unrewrapped.** `jsonSchema()` accepts the raw JSON Schema they already carry, so no Zod rewrite — which matters beyond tidiness, because 16.A.8 measured the tool array as the head of the cached prefix |
+| | `SYSTEM_PROMPT`, redaction inside the tools, capability filtering, and the fast path and cache that sit *before* the call |
 
 **Not a hosting dependency.** Despite the name, the AI SDK is a plain npm
 package that runs anywhere JavaScript runs. The only genuinely Vercel-specific
@@ -381,9 +387,25 @@ code is `waitUntil` from `@vercel/functions`, at **three** call sites in the
 Lark webhook — and on an always-on server that need disappears rather than
 requiring a replacement.
 
-**Verify before committing:** Moonshot returns `reasoning_content` and
-`reasoning_tokens` separately and the cost accounting depends on them. Confirm
-the SDK surfaces both, or reasoning-token visibility is lost.
+**Verified, 2026-08-25 — and it was a real blocker, not a formality.** Moonshot
+returns `reasoning_content` and `reasoning_tokens` separately and the cost
+accounting depends on both. `@ai-sdk/openai` **drops the reasoning TEXT**: it is
+an OpenAI-specific package and OpenAI does not send that field. That is the
+invisible kind of loss — the token COUNT survives either way, so cost accounting
+still looks right, while `lib/brain/router.ts`'s "content beats reasoning, last
+mention wins" rule goes dark. `@ai-sdk/openai-compatible` reads
+`reasoning_content ?? reasoning` on both the blocking and the streaming path, so
+that is the package this adapter uses. Not a preference — a requirement.
+
+**And one the plan did not anticipate, found by probing rather than reading.**
+`@ai-sdk/openai-compatible` reads cached input tokens from
+`usage.prompt_tokens_details.cached_tokens`, the OpenAI/OpenRouter spelling.
+**Moonshot reports them at the top level as `usage.cached_tokens`**, so the
+normalised figure comes back ZERO — which is the 0048 defect returning, since
+cached input bills at a tenth of the normal rate. `lib/brain/llm/ai-sdk.ts`
+reads the vendor's own usage object first and both spellings after it. Confirmed
+live post-swap: 82%, 82% and 90% of input tokens served from cache on three real
+questions, against a pre-swap median of 45%.
 
 ---
 
@@ -449,7 +471,7 @@ one-command rebuild.
 | Document parsing | *none* → **Docling** · Phase G | Unstructured · LlamaParse | **hours** | re-parse; source files unchanged |
 | Prompt store | Postgres (owned) | — | **hours** | already yours; vendors only read it |
 | Tool protocol | in-process, 9 tools → **MCP** · Phase G | bespoke OpenAPI · direct calls | **days** | a standard surface over tools that already exist |
-| **Reasoner** | hand-written loop → **AI SDK** · 16.A.3 | LangGraph.js · Mastra · own loop | **days** | in-process library behind our own interface |
+| **Reasoner** | **AI SDK** · 16.A.3, shipped 2026-08-25 | LangGraph.js · Mastra · own loop | **days** | in-process library behind our own interface. The SDK owns the WIRE; the tool loop stays ours, because tools declared without `execute` are not run by it — which is what keeps redaction and capability filtering where they were |
 | Observability | owned — `tool_calls` → **+ Langfuse** · 16.D.3 | Phoenix · Helicone · LangSmith | **days** | `tool_calls` stays system of record |
 | Channel adapter | Lark custom + web → **LangBot** · Phase G | Botpress · custom | **days** | per-channel identity table absorbs open_id churn |
 | Router | owned — rules + cheap classifier | LangGraph supervisor | **days** | routing rules are data, not code |

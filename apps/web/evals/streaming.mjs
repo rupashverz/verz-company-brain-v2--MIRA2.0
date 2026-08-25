@@ -19,8 +19,9 @@
  *   ① THE OLD CONTRACT IS UNTOUCHED. Eleven callers — the Lark webhook, n8n's
  *     workflow 02, eight eval suites and a benchmark script — send a POST and
  *     parse one JSON document. If `stream` is opt-in but the answering path
- *     changed underneath them, they break in production and not here. §2 asks
- *     the same question twice, once plainly and once streamed, and compares.
+ *     changed underneath them, they break in production and not here. §5 asks
+ *     the same question twice, once plainly and once streamed, and compares;
+ *     §2 asks the same of the ADAPTER, offline, against a canned provider.
  *
  *   ② REDACTION IS UPSTREAM OF THE TOKENS. §3 is the whole reason this suite
  *     exists. Field-level money redaction runs on TOOL RESULTS before the model
@@ -35,7 +36,22 @@
  *   ③ A BROKEN STREAM IS VISIBLE. A stream that stops has no status code left
  *     to fail with, so the only honest outcomes are a terminal `error` event or
  *     a client that refuses to treat unconfirmed text as an answer. §4 asserts
- *     both halves — the route's, and the chat component's.
+ *     both halves — the route's, and the chat component's — and §2 asserts the
+ *     third, that the ADAPTER refuses to hand a truncated stream back as an
+ *     answer at all.
+ *
+ * ── §2 REPLACED NINE REGEXES OVER `moonshot.ts` (16.A.3) ────────────────────
+ *
+ * This suite used to pin the adapter's behaviour by matching its SOURCE TEXT,
+ * which had two costs. It could only ever be a proxy — the `onDelta(` call-site
+ * census would pass against an adapter forwarding reasoning through a variable
+ * named `delta.content` — and, because it pinned ONE file, it is the reason
+ * `lib/brain/llm/openrouter.ts` shipped unable to stream at all. §2 drives the
+ * real adapter against a local canned provider instead: free, offline, still in
+ * `npm run gate`, and strictly stronger. Run with `--no-live` to exercise
+ * sections 1-4 alone, which is how each of those properties was proven to have
+ * teeth — by breaking the implementation six ways and confirming this file goes
+ * red for each.
  *
  * ── WHAT IT DELIBERATELY DOES NOT CLAIM ─────────────────────────────────────
  *
@@ -119,7 +135,12 @@ section("1. STRUCTURE — the gates run before the stream opens, and the tokens 
 const routeSrc = read("app/api/brain/ask/route.ts");
 const routeClean = stripComments(routeSrc);
 const reasonerClean = stripComments(read("lib/brain/reasoner.ts"));
-const moonshotClean = stripComments(read("lib/brain/llm/moonshot.ts"));
+// `lib/brain/llm/moonshot.ts` IS DELIBERATELY NOT READ HERE ANY MORE — 16.A.3.
+// Nine assertions in this file used to match its source text, which is what
+// stopped `lib/brain/llm/openrouter.ts` from streaming at all (a second copy of
+// a parser the gate pins to one file, or move the parser and rewrite the suite
+// that guards it — 16.D.1 chose neither and wrote an apology instead). §2 asks
+// the adapter what it does instead of asking the file what it says.
 const chatClean = stripComments(read("app/chat.tsx"));
 
 ok(
@@ -215,36 +236,27 @@ ok(
   "onEvent appears on direct.run() and on no other answering path"
 );
 
-ok(
-  "the provider streams ONLY when a token sink was supplied — an absent one makes the request byte-identical to the old one",
-  /\.\.\.\(options\.onDelta\s*\?\s*\{\s*stream:\s*true/.test(moonshotClean) &&
-    /if\s*\(res\.ok\s*&&\s*options\.onDelta\)\s*\{\s*streamedBody = await readStreamedBody\(/.test(moonshotClean) &&
-    /const body = streamedBody \?\? \(\(await res\.json\(\)\)/.test(moonshotClean),
-  "`stream: true` and the streamed read are both conditional on options.onDelta; without one, res.json() as before"
-);
-
-ok(
-  "`stream_options.include_usage` is requested — without it a streamed turn reports no tokens and costs nothing",
-  /stream_options:\s*\{\s*include_usage:\s*true\s*\}/.test(moonshotClean),
-  "an unmeasured channel is worse than an expensive one"
-);
-
-// THE REASONING CHANNEL MUST NOT LEAK. LlmResponse documents `reasoning` as
-// "never sent to clients"; a streaming path that forwarded reasoning_content
-// would defeat that in the one place nobody would look.
-{
-  const forwards = moonshotClean.match(/onDelta\(([^)]*)\)/g) ?? [];
-  ok(
-    "the adapter forwards ONLY assistant content to the sink — never reasoning_content, never tool-call arguments",
-    forwards.length === 1 && /onDelta\(delta\.content\)/.test(forwards[0]),
-    `onDelta call sites: ${forwards.join(" | ") || "(none)"}`
-  );
-  ok(
-    "…and reasoning_content is still ACCUMULATED, so cost accounting and the classifier keep seeing it",
-    /reasoning\s*\+=\s*delta\.reasoning_content/.test(moonshotClean),
-    "dropped rather than hidden would have been a different bug"
-  );
-}
+// ── WHERE THE ADAPTER'S OWN PROPERTIES ARE NOW PROVEN — 16.A.3 ─────────────
+//
+// Four assertions used to sit here, and every one of them matched the SOURCE
+// TEXT of `lib/brain/llm/moonshot.ts`: that `stream: true` appeared inside a
+// ternary on `options.onDelta`, that the literal `stream_options: {
+// include_usage: true }` was in the payload builder, that there was EXACTLY ONE
+// textual `onDelta(` call site spelled `onDelta(delta.content)`, and that
+// `reasoning += delta.reasoning_content` appeared verbatim.
+//
+// 16.A.3 replaced that hand-written client with the Vercel AI SDK, and none of
+// those strings exists any more — `include_usage` is now emitted by the SDK's
+// own dist, and forwarding is a choice of which stream PART TYPE to pass on
+// rather than a call site to count. The properties they protected are
+// unchanged, so they moved rather than went: §2 exercises the real adapter
+// against a canned provider and asserts each one from BEHAVIOUR.
+//
+// That is strictly stronger, and the difference is not academic. The old
+// `onDelta(` census would have passed against an adapter that forwarded
+// reasoning through a variable named `delta.content`; §2 asks whether the
+// reasoning text ever arrived at the sink. It found a real defect on its first
+// run — see §2's own note about Moonshot's `cached_tokens`.
 
 ok(
   "a tool progress event carries the tool NAME and round only — never its arguments",
@@ -273,9 +285,461 @@ ok(
 );
 
 /* ═══════════════════════════════════════════════════════════════════════════
- * SECTION 2 — REDACTION IS UPSTREAM OF THE TOKENS (the structural half).
+ * SECTION 2 — THE ADAPTER, EXERCISED. 16.A.3.
+ *
+ * ── WHY THIS REPLACED NINE REGEXES OVER `moonshot.ts` ───────────────────────
+ *
+ * Every property below was pinned by matching that file's SOURCE TEXT, and each
+ * of those pins was a PROXY for the property rather than the property itself.
+ * The census of `onDelta(` call sites is the clearest case: it asserted that
+ * exactly one existed and was spelled `onDelta(delta.content)`, which would pass
+ * against an adapter that forwarded the reasoning channel through a variable
+ * that happened to be named `delta.content`. What anybody actually wants to know
+ * is whether the deliberation reaches the person who asked the question. So this
+ * section asks: it drives the REAL `createMoonshotProvider()` against a local
+ * server emitting a canned Moonshot stream, and reads what came out.
+ *
+ * FREE, OFFLINE, AND STILL IN `npm run gate`. No vendor, no database, no
+ * credentials — the same technique `evals/provider-deadline.mjs` uses, and for
+ * the same reason it uses it: asserting that the code CONTAINS a timeout proves
+ * the arithmetic and nothing about whether the socket closes.
+ *
+ * ── IT FOUND A REAL DEFECT ON ITS FIRST RUN ─────────────────────────────────
+ *
+ * `@ai-sdk/openai-compatible` reads cached input tokens from
+ * `usage.prompt_tokens_details.cached_tokens` — the OpenAI spelling. Moonshot
+ * reports them at the TOP LEVEL as `usage.cached_tokens`. Fed a body carrying
+ * `cached_tokens: 2800` the SDK reported `cacheReadTokens: 0`, which is the 0048
+ * defect returning: cached input bills at a tenth of the normal rate, so every
+ * cost figure would be overstated again and CLAUDE.md's 96.6% prefix-cache
+ * measurement would read as zero forever while looking like a finding. No source
+ * regex could have caught that. Assertion ⑤ does.
  * ═════════════════════════════════════════════════════════════════════════ */
-section("2. REDACTION — proven to sit BEFORE the model, so no token can carry what the model never saw");
+section("2. THE ADAPTER — driven against a canned provider, because a regex over its source is a proxy");
+
+/**
+ * A Moonshot-shaped server whose behaviour is chosen per request, so one
+ * listener can play "answers normally", "dies mid-stream" and "dies once then
+ * answers".
+ *
+ * `requests` records every wire body, which is how the "streams ONLY when a
+ * token sink was supplied" property is asserted — from what was SENT, not from
+ * what the source says it would send.
+ */
+async function withCannedProvider(run) {
+  const http = await import("node:http");
+  const state = { mode: "stream-tool", requests: [], attempts: 0 };
+
+  const server = http.createServer(async (req, res) => {
+    let raw = "";
+    for await (const c of req) raw += c;
+    try { state.requests.push(JSON.parse(raw)); } catch { state.requests.push(null); }
+    state.attempts++;
+    const ev = (o) => res.write(`data: ${JSON.stringify(o)}\n\n`);
+    const sse = () => res.writeHead(200, { "content-type": "text/event-stream" });
+
+    // A full streamed tool round: reasoning first (a reasoning model emits its
+    // whole thinking pass before its first content token), then prose, then a
+    // tool call whose ARGUMENTS are split across two deltas, then usage.
+    const fullStream = () => {
+      sse();
+      ev({ id: "1", model: "kimi-k3", choices: [{ index: 0, delta: { role: "assistant", reasoning_content: "DELIBERATION-" } }] });
+      ev({ id: "1", model: "kimi-k3", choices: [{ index: 0, delta: { reasoning_content: "NOBODY-ASKED-FOR" } }] });
+      ev({ id: "1", model: "kimi-k3", choices: [{ index: 0, delta: { content: "Let me " } }] });
+      ev({ id: "1", model: "kimi-k3", choices: [{ index: 0, delta: { content: "look that up." } }] });
+      ev({ id: "1", model: "kimi-k3", choices: [{ index: 0, delta: { tool_calls: [{ index: 0, id: "c1", type: "function", function: { name: "search_clients", arguments: '{"que' } }] } }] });
+      ev({ id: "1", model: "kimi-k3", choices: [{ index: 0, delta: { tool_calls: [{ index: 0, function: { arguments: 'ry":"Beauty Language"}' } }] } }] });
+      ev({ id: "1", model: "kimi-k3", choices: [{ index: 0, delta: {}, finish_reason: "tool_calls" }] });
+      ev({ id: "1", model: "kimi-k3", choices: [], usage: { prompt_tokens: 3446, completion_tokens: 40, cached_tokens: 3328, completion_tokens_details: { reasoning_tokens: 12 } } });
+      res.write("data: [DONE]\n\n");
+      res.end();
+    };
+
+    if (state.mode === "stream-tool") return fullStream();
+    if (state.mode === "blocking") {
+      res.writeHead(200, { "content-type": "application/json" });
+      return res.end(JSON.stringify({
+        id: "1", model: "kimi-k3",
+        choices: [{ index: 0, finish_reason: "tool_calls", message: {
+          role: "assistant", content: "Let me look that up.", reasoning_content: "DELIBERATION-NOBODY-ASKED-FOR",
+          tool_calls: [{ id: "c1", type: "function", function: { name: "search_clients", arguments: '{"query":"Beauty Language"}' } }],
+        } }],
+        usage: { prompt_tokens: 3446, completion_tokens: 40, cached_tokens: 3328, completion_tokens_details: { reasoning_tokens: 12 } },
+      }));
+    }
+    // Words on the screen, then the socket dies with no finish reason.
+    if (state.mode === "die-mid-stream") {
+      sse();
+      ev({ id: "1", model: "kimi-k3", choices: [{ index: 0, delta: { content: "half an answ" } }] });
+      return res.end();
+    }
+    // Bytes, then silence forever: the abort case. The socket stays open and
+    // no finish reason ever arrives, so only the deadline ends it.
+    if (state.mode === "stream-then-hang") {
+      sse();
+      return ev({ id: "1", model: "kimi-k3", choices: [{ index: 0, delta: { content: "partial " } }] });
+    }
+    // The retry case: the first attempt dies mid-answer, the second succeeds.
+    if (state.mode === "die-then-answer") {
+      if (state.attempts === 1) {
+        sse();
+        ev({ id: "1", model: "kimi-k3", choices: [{ index: 0, delta: { content: "FIRST-ATTEMPT-TEXT" } }] });
+        // FLUSHED BEFORE THE SOCKET IS KILLED, AND THE DELAY IS THE WHOLE POINT.
+        // `res.write()` immediately followed by `res.destroy()` discards the
+        // buffered bytes, so the client sees a connection that died before its
+        // first token — which is a real case, but NOT the one being tested here,
+        // and the assertion below would then be vacuously satisfiable. The first
+        // version of this fixture did exactly that and reported "0 retractions"
+        // for an attempt that had streamed nothing. CP8, in a fixture.
+        return setTimeout(() => res.destroy(), 60);
+      }
+      sse();
+      ev({ id: "1", model: "kimi-k3", choices: [{ index: 0, delta: { content: "SECOND-ATTEMPT-TEXT" } }] });
+      ev({ id: "1", model: "kimi-k3", choices: [{ index: 0, delta: {}, finish_reason: "stop" }] });
+      ev({ id: "1", model: "kimi-k3", choices: [], usage: { prompt_tokens: 10, completion_tokens: 3 } });
+      res.write("data: [DONE]\n\n");
+      return res.end();
+    }
+  });
+
+  await new Promise((r) => server.listen(0, "127.0.0.1", r));
+  const before = { url: process.env.MOONSHOT_BASE_URL, key: process.env.MOONSHOT_API_KEY };
+  process.env.MOONSHOT_BASE_URL = `http://127.0.0.1:${server.address().port}/v1`;
+  process.env.MOONSHOT_API_KEY = process.env.MOONSHOT_API_KEY || "canned-key-not-used";
+  try {
+    // Imported HERE, after the env is repointed — the factory reads both at
+    // construction, which is the property `evals/openrouter.mjs` also relies on.
+    const { createMoonshotProvider } = await import("../lib/brain/llm/moonshot.ts");
+    return await run(createMoonshotProvider(), state);
+  } finally {
+    server.close();
+    if (before.url === undefined) delete process.env.MOONSHOT_BASE_URL;
+    else process.env.MOONSHOT_BASE_URL = before.url;
+    if (before.key === undefined) delete process.env.MOONSHOT_API_KEY;
+    else process.env.MOONSHOT_API_KEY = before.key;
+  }
+}
+
+const CANNED_TOOLS = [{
+  name: "search_clients",
+  description: "Find clients by company name, contact person, website domain or email.",
+  parameters: { type: "object", properties: { query: { type: "string" } }, required: ["query"] },
+}];
+// A conversation that already carries an assistant tool call and its result, so
+// the round trip through the SDK's typed message parts is exercised rather than
+// assumed — that conversion is where a tool NAME has to be recovered from the
+// call id, and getting it wrong would corrupt every round after the first.
+const CANNED_MESSAGES = [
+  { role: "system", content: "SYSTEM PROMPT" },
+  { role: "user", content: "What is on file for Beauty Language?" },
+  { role: "assistant", content: "one moment", toolCalls: [{ id: "p0", name: "search_clients", arguments: { query: "earlier" } }] },
+  { role: "tool", content: '{"clients":[]}', toolCallId: "p0" },
+];
+
+await withCannedProvider(async (provider, state) => {
+  const deltas = [];
+  let discards = 0;
+  const sink = { onDelta: (t) => deltas.push(t), onDiscard: () => discards++ };
+
+  // ── ① STREAMED, and ② BLOCKING, on the same canned answer ────────────────
+  state.mode = "stream-tool";
+  const streamed = await provider.chat({
+    messages: CANNED_MESSAGES, tools: CANNED_TOOLS, tier: "medium",
+    deadlineAt: Date.now() + 30_000, ...sink,
+  });
+  const streamedRequest = state.requests.at(-1);
+
+  state.mode = "blocking";
+  // WRAPPED, because the interesting failure here is a THROW. An adapter that
+  // streams unconditionally sends `stream: true` to a server answering plain
+  // JSON, and the stream parser dies — which without this catch takes the whole
+  // suite down with a stack trace instead of naming the property that broke.
+  // Proven by doing it: forcing the streaming branch on made this file crash at
+  // "the stream ended after 0 character(s)", and a suite that crashes is a suite
+  // whose next reader argues about the harness rather than the defect.
+  let blocking = null;
+  let blockingThrew = null;
+  try {
+    blocking = await provider.chat({
+      messages: CANNED_MESSAGES, tools: CANNED_TOOLS, tier: "medium",
+      deadlineAt: Date.now() + 30_000,
+    });
+  } catch (e) {
+    blockingThrew = e;
+  }
+  const blockingRequest = state.requests.at(-1);
+  ok(
+    "a caller with no token sink still gets an answer — the old, non-streamed contract eleven callers depend on",
+    blockingThrew === null && typeof blocking?.content === "string",
+    blockingThrew ? `threw ${blockingThrew.constructor?.name}: ${String(blockingThrew.message).slice(0, 110)}` : "answered"
+  );
+  if (blockingThrew) {
+    // Everything below compares the two envelopes; with one of them missing the
+    // comparisons would be vacuous rather than informative.
+    skip("every streamed-vs-blocking comparison", "the blocking call threw, so there is nothing to compare against");
+    return;
+  }
+
+  ok(
+    "the provider streams ONLY when a token sink was supplied — an absent one makes the request byte-identical to the old one",
+    streamedRequest?.stream === true && blockingRequest?.stream === undefined,
+    `with a sink: stream=${streamedRequest?.stream} · without: stream=${blockingRequest?.stream ?? "(absent)"}`
+  );
+
+  ok(
+    "`stream_options.include_usage` reaches the wire — without it a streamed turn reports no tokens and costs nothing",
+    streamedRequest?.stream_options?.include_usage === true,
+    // Emitted by `createOpenAICompatible({ includeUsage: true })` and OFF by
+    // default, so this is checked on the WIRE rather than in a settings object:
+    // an unmeasured channel is worse than an expensive one.
+    JSON.stringify(streamedRequest?.stream_options ?? null)
+  );
+
+  ok(
+    "the system prompt still arrives as a leading system message, not demoted to a user turn",
+    streamedRequest?.messages?.[0]?.role === "system" &&
+      streamedRequest.messages[0].content === "SYSTEM PROMPT",
+    // v7 refuses `role: "system"` inside `messages` and takes `instructions`
+    // instead. The wire result must be identical or every answer changes in a
+    // way no other test asserts.
+    `messages[0] = ${JSON.stringify(streamedRequest?.messages?.[0])}`
+  );
+
+  ok(
+    "…and a prior tool round survives the round trip: the assistant's tool_calls and the tool result keep their ids",
+    streamedRequest?.messages?.[2]?.tool_calls?.[0]?.id === "p0" &&
+      streamedRequest.messages[2].tool_calls[0].function.name === "search_clients" &&
+      streamedRequest.messages[3].role === "tool" &&
+      streamedRequest.messages[3].tool_call_id === "p0" &&
+      streamedRequest.messages[3].content === '{"clients":[]}',
+    "a tool result whose id or body changed shape would break every round after the first"
+  );
+
+  // ── ③ THE REASONING CHANNEL MUST NOT LEAK ────────────────────────────────
+  // `LlmResponse` documents visible reasoning as "never sent to clients". This
+  // is the assertion the old `onDelta(` census could only approximate.
+  ok(
+    "the sink receives ONLY assistant text — the deliberation never reaches it",
+    deltas.join("") === "Let me look that up." && !deltas.join("").includes("DELIBERATION"),
+    `${deltas.length} delta(s): ${JSON.stringify(deltas)}`
+  );
+  ok(
+    "…and reasoning is still ACCUMULATED onto the response, so the classifier and cost accounting keep seeing it",
+    streamed.reasoning === "DELIBERATION-NOBODY-ASKED-FOR",
+    // Dropped rather than hidden would be a different bug: lib/brain/router.ts
+    // reads `reasoning` for "content beats reasoning, last mention wins".
+    `reasoning: ${JSON.stringify(streamed.reasoning)}`
+  );
+  ok(
+    "…and no tool-call argument reaches the sink either — those are an instruction to us, not something anybody asked to read",
+    !deltas.join("").includes("Beauty Language"),
+    JSON.stringify(deltas.join(""))
+  );
+
+  // ── ④ ONE FORK, NOT TWO IMPLEMENTATIONS ──────────────────────────────────
+  ok(
+    "streamed and blocking produce the SAME LlmResponse for the same answer — delivery differs, meaning does not",
+    streamed.content === blocking.content &&
+      streamed.finishReason === blocking.finishReason &&
+      streamed.model === blocking.model &&
+      JSON.stringify(streamed.toolCalls) === JSON.stringify(blocking.toolCalls) &&
+      JSON.stringify(streamed.usage) === JSON.stringify(blocking.usage),
+    `streamed=${JSON.stringify({ c: streamed.content, f: streamed.finishReason, t: streamed.toolCalls, u: streamed.usage })}`
+  );
+  ok(
+    "tool-call arguments split across deltas are reassembled, not truncated at the first fragment",
+    streamed.toolCalls.length === 1 &&
+      streamed.toolCalls[0].name === "search_clients" &&
+      streamed.toolCalls[0].arguments?.query === "Beauty Language" &&
+      !("__unparsed" in streamed.toolCalls[0].arguments),
+    // '{"que' + 'ry":"Beauty Language"}'. A parser that concatenated two
+    // concurrent calls' fragments would produce `__unparsed`, and the model
+    // would be told its own tool call was malformed.
+    JSON.stringify(streamed.toolCalls)
+  );
+
+  // ── ⑤ USAGE SURVIVES A STREAMED TURN, INCLUDING MOONSHOT'S OWN SPELLING ──
+  ok(
+    "usage is accounted on a streamed turn, so it cannot be invisible to assistants.spend_cap_usd",
+    streamed.usage.inputTokens === 3446 && streamed.usage.outputTokens === 40,
+    JSON.stringify(streamed.usage)
+  );
+  ok(
+    "…and Moonshot's TOP-LEVEL `cached_tokens` is read — the SDK only knows the nested OpenAI spelling",
+    streamed.usage.cachedInputTokens === 3328,
+    // 3328 of 3446 is CLAUDE.md's own measured prefix-cache figure. Reading 0
+    // here is the 0048 defect returning: cached input bills at a tenth of the
+    // normal rate, so every cost figure would be overstated and the caching
+    // measurement would read as zero forever while looking like a finding.
+    `cachedInputTokens=${streamed.usage.cachedInputTokens} (expected 3328)`
+  );
+  ok(
+    "…and reasoning tokens survive too",
+    streamed.usage.reasoningTokens === 12,
+    `reasoningTokens=${streamed.usage.reasoningTokens}`
+  );
+
+  // ── ⑥ A STREAM THAT STOPS IS A FAILURE, NOT AN ANSWER ────────────────────
+  state.mode = "die-mid-stream";
+  const dyingDeltas = [];
+  let dyingDiscards = 0;
+  let thrown = null;
+  try {
+    await provider.chat({
+      messages: CANNED_MESSAGES, tools: CANNED_TOOLS, tier: "medium",
+      deadlineAt: Date.now() + 30_000,
+      onDelta: (t) => dyingDeltas.push(t),
+      onDiscard: () => dyingDiscards++,
+    });
+  } catch (e) {
+    thrown = e;
+  }
+  ok(
+    "a stream that ends without a finish reason THROWS rather than returning the text it managed",
+    thrown !== null && thrown.constructor?.name === "LlmError",
+    // The SDK does NOT throw for this: it emits an `error` part and resolves
+    // finishReason to "error", so a consumer that only reads the text gets a
+    // truncated answer that looks complete.
+    thrown ? `${thrown.constructor?.name}: ${String(thrown.message).slice(0, 90)}` : "returned normally"
+  );
+  ok(
+    "…and it says how much it had, so the failure is diagnosable rather than generic",
+    thrown !== null && /without a usable finish reason/i.test(String(thrown.message)),
+    String(thrown?.message ?? "").slice(0, 120)
+  );
+  ok(
+    "…and the words it had already put on the screen are RETRACTED",
+    dyingDeltas.length > 0 && dyingDiscards === 1,
+    `${dyingDeltas.length} delta(s) streamed, ${dyingDiscards} retraction(s)`
+  );
+
+  // ── ⑥b THE BRANCH NO PRODUCTION CALLER REACHES ───────────────────────────
+  //
+  // v7 refuses `role: "system"` inside `messages` unless `allowSystemInMessages`
+  // is on, so `toPrompt` lifts a LEADING run of system messages into
+  // `instructions` — which is what both real callers (the reasoner and the
+  // complexity classifier) send. A system message appearing mid-conversation
+  // cannot be lifted without MOVING it, so that branch keeps every message in
+  // place and switches the flag on instead.
+  //
+  // Asserted directly because nothing else can reach it: `LlmMessage` permits
+  // the shape, no caller produces it today, and a branch with no caller and no
+  // test is a branch that silently stops working. The failure it prevents is
+  // not subtle — an `AI_InvalidPromptError` thrown client-side, before a socket
+  // opens, on every request from whichever future caller writes one.
+  {
+    const { toPrompt } = await import("../lib/brain/llm/ai-sdk.ts");
+    const leading = toPrompt([
+      { role: "system", content: "S" },
+      { role: "user", content: "u" },
+    ]);
+    ok(
+      "a LEADING system message is lifted into `instructions`, which is what v7 requires",
+      leading.instructions === "S" &&
+        leading.allowSystemInMessages === false &&
+        leading.messages.length === 1 &&
+        leading.messages[0].role === "user",
+      `instructions=${JSON.stringify(leading.instructions)} roles=[${leading.messages.map((m) => m.role).join(",")}]`
+    );
+    const midway = toPrompt([
+      { role: "system", content: "S1" },
+      { role: "user", content: "u" },
+      { role: "system", content: "S2" },
+      { role: "user", content: "u2" },
+    ]);
+    ok(
+      "…and a MID-CONVERSATION one is left exactly where it was, with the flag switched on instead of being moved",
+      midway.instructions === undefined &&
+        midway.allowSystemInMessages === true &&
+        midway.messages.map((m) => m.role).join(",") === "system,user,system,user",
+      `instructions=${JSON.stringify(midway.instructions)} allow=${midway.allowSystemInMessages} roles=[${midway.messages.map((m) => m.role).join(",")}]`
+    );
+  }
+
+  // ── ⑦ A STREAM DYING MID-ANSWER GETS THE SAME ATTEMPTS AS A DEAD SOCKET ──
+  // The regression this replaces: 16.A.4's first version read the streamed body
+  // AFTER the retry loop, so a streamed question got ONE attempt where a
+  // blocking question gets three. That is a BEHAVIOUR, and it is measured here
+  // by killing a stream mid-answer and counting what the caller ends up with.
+  state.mode = "die-then-answer";
+  state.attempts = 0;
+  const retryDeltas = [];
+  let retryDiscards = 0;
+  const retried = await provider.chat({
+    messages: CANNED_MESSAGES, tools: CANNED_TOOLS, tier: "medium",
+    deadlineAt: Date.now() + 30_000,
+    onDelta: (t) => retryDeltas.push(t),
+    onDiscard: () => retryDiscards++,
+  });
+  ok(
+    "a stream that dies mid-answer is RETRIED, exactly like a connection dropping before the first byte",
+    state.attempts === 2 && retried.content === "SECOND-ATTEMPT-TEXT",
+    `${state.attempts} attempt(s), answer=${JSON.stringify(retried.content)}`
+  );
+  ok(
+    "…and the dead attempt's words are retracted exactly once, so the two attempts cannot concatenate",
+    retryDiscards === 1 && retryDeltas.includes("FIRST-ATTEMPT-TEXT") && retryDeltas.includes("SECOND-ATTEMPT-TEXT"),
+    `${retryDiscards} retraction(s) across ${retryDeltas.length} delta(s): ${JSON.stringify(retryDeltas)}`
+  );
+
+  // ── ⑧ THE DEADLINE FIRING **DURING** A STREAM ────────────────────────────
+  //
+  // `evals/provider-deadline.mjs` proves the budget aborts a call that never
+  // answered. This is the other shape and nothing exercised it: bytes arrive,
+  // the sink is called, and THEN the provider goes silent until the deadline.
+  //
+  // WHY IT IS WORTH ITS OWN CASE. Under the AI SDK a streamed result exposes a
+  // dozen promise-valued properties, and an abort rejects EVERY one of them. A
+  // consumer that awaits them one at a time leaves the rest unhandled, and an
+  // unhandled rejection is FATAL on Node 24 — so the failure mode is not a bad
+  // answer, it is the serverless function dying with no `ai_conversations` row,
+  // no trace, and no reply. That is the 2026-08-20 Lark incident's shape
+  // exactly: not an error, silence. `runStreaming` settles them together for
+  // this reason, and this case is what keeps that true.
+  state.mode = "stream-then-hang";
+  const hungDeltas = [];
+  let hungDiscards = 0;
+  let unhandled = null;
+  const onUnhandled = (r) => { unhandled = r; };
+  process.on("unhandledRejection", onUnhandled);
+  let hungThrew = null;
+  const hungStart = Date.now();
+  try {
+    await provider.chat({
+      messages: CANNED_MESSAGES, tools: CANNED_TOOLS, tier: "medium",
+      deadlineAt: Date.now() + 2_500,
+      onDelta: (t) => hungDeltas.push(t),
+      onDiscard: () => hungDiscards++,
+    });
+  } catch (e) {
+    hungThrew = e;
+  }
+  // A stray rejection surfaces on a later microtask turn than the throw, so it
+  // is given one before the listener comes off.
+  await new Promise((r) => setTimeout(r, 500));
+  process.off("unhandledRejection", onUnhandled);
+
+  ok(
+    "a stream that delivers bytes and then goes silent is ended by the deadline, as an LlmError",
+    hungThrew !== null && hungThrew.constructor?.name === "LlmError" && /timed out after \d+ms/.test(String(hungThrew.message)),
+    hungThrew ? `${Date.now() - hungStart}ms · ${String(hungThrew.message).slice(0, 95)}` : "did not throw"
+  );
+  ok(
+    "…and the partial words are retracted rather than left standing under an error",
+    hungDeltas.length > 0 && hungDiscards === 1,
+    `${hungDeltas.length} delta(s), ${hungDiscards} retraction(s)`
+  );
+  ok(
+    "…and NOTHING is left unhandled — an unhandled rejection here kills the function, losing the row AND the trace",
+    unhandled === null,
+    unhandled ? `${unhandled?.constructor?.name}: ${String(unhandled?.message ?? unhandled).slice(0, 90)}` : "clean"
+  );
+});
+
+/* ═══════════════════════════════════════════════════════════════════════════
+ * SECTION 3 — REDACTION IS UPSTREAM OF THE TOKENS (the structural half).
+ * ═════════════════════════════════════════════════════════════════════════ */
+section("3. REDACTION — proven to sit BEFORE the model, so no token can carry what the model never saw");
 
 const toolsClean = stripComments(read("lib/brain/tools.ts"));
 
@@ -313,58 +777,29 @@ ok(
 );
 
 /* ═══════════════════════════════════════════════════════════════════════════
- * SECTION 3 — A BROKEN STREAM IS VISIBLE, on both sides of the wire.
+ * SECTION 4 — A BROKEN STREAM IS VISIBLE, on both sides of the wire.
  * ═════════════════════════════════════════════════════════════════════════ */
-section("3. FAILURE — a stream that stops must not read as a finished answer");
+section("4. FAILURE — a stream that stops must not read as a finished answer");
 
-ok(
-  "the adapter REFUSES a model stream that ended without a finish reason",
-  /if\s*\(!finishReason\)\s*\{[\s\S]{0,400}?throw new LlmError/.test(moonshotClean),
-  "returning the text accumulated so far would be a truncated answer that reads as complete"
-);
-
-// ── THE REGRESSION THIS SUITE CAUGHT BEFORE IT SHIPPED ────────────────────
+// ── THREE MORE ADAPTER PINS THAT MOVED TO §2 — 16.A.3 ─────────────────────
 //
-// The first version read the streamed body AFTER the retry loop and wrapped an
-// abort in its own `LlmError`. Both halves were wrong, and together they gave a
-// streamed question ONE attempt where a blocking question gets three:
-// `PER_CALL_MS` caps an attempt at 45s while the reasoner's budget is 100s, so a
-// slow round aborts with time on the clock, and `chat()`'s catch retries it —
-// unless the error is already an LlmError, which it rethrows. Observed live on
-// 2026-08-25: a real question aborted at 45s mid-generation and returned the
-// deadline sentence at 56s instead of trying again.
-ok(
-  "the streamed body is read INSIDE the retry loop's try — so a stream dying mid-answer retries like any other dropped connection",
-  (() => {
-    const raw = read("lib/brain/llm/moonshot.ts");
-    const fetchAt = raw.indexOf("res = await fetch(");
-    const readAt = raw.indexOf("streamedBody = await readStreamedBody(");
-    const catchAt = raw.indexOf("} catch (netErr) {");
-    return fetchAt > 0 && readAt > fetchAt && catchAt > readAt;
-  })(),
-  "fetch < streamed read < catch, in that order, in one try block"
-);
-
-ok(
-  "…and readStreamedBody does NOT catch aborts itself — an abort must reach that same classifier unchanged",
-  (() => {
-    const raw = read("lib/brain/llm/moonshot.ts");
-    const from = raw.indexOf("async function readStreamedBody");
-    const to = raw.indexOf("function toWireMessages");
-    if (from < 0 || to < 0 || to < from) return false;
-    const fn = stripComments(raw.slice(from, to));
-    // One `try` remains, around JSON.parse of a single event. A second would be
-    // the wrapping this check exists to forbid.
-    return (fn.match(/\btry\s*\{/g) ?? []).length === 1 && !/TimeoutError|AbortError/.test(fn);
-  })(),
-  "wrapping it made a slow streamed round fail where the identical blocking round would have retried"
-);
-
-ok(
-  "a failed attempt that had already streamed text RETRACTS it before retrying",
-  /if\s*\(streamedBody === undefined\)\s*options\.onDiscard\?\.\(\);/.test(moonshotClean),
-  "otherwise the retry's answer concatenates onto the dead attempt's and the reply says everything twice"
-);
+// These read `moonshot.ts` by literal substring and by the ORDER of three
+// strings inside it: `res = await fetch(`, `streamedBody = await
+// readStreamedBody(` and `} catch (netErr) {`, plus the declaration order of
+// `readStreamedBody` and `toWireMessages`. They existed because a real
+// regression shipped past review — the first version of 16.A.4 read the
+// streamed body AFTER the retry loop and wrapped an abort in its own
+// `LlmError`, which together gave a streamed question ONE attempt where a
+// blocking question gets three. Observed live on 2026-08-25: a real question
+// aborted at 45s mid-generation and returned the deadline sentence at 56s
+// instead of trying again.
+//
+// The regression is a BEHAVIOUR — "a stream that dies mid-answer gets the same
+// number of attempts as a connection that dies before the first byte" — and §2
+// now asserts it by killing a stream mid-answer and counting the attempts. An
+// ordering check over three substrings could only ever have been a proxy for
+// that, and it is a proxy that stops meaning anything the moment the file is
+// written differently, which is exactly what happened.
 
 ok(
   "…and the retraction lands on the same `reset` the tool-round retraction uses",
@@ -424,7 +859,7 @@ ok(
 );
 
 /* ═══════════════════════════════════════════════════════════════════════════
- * SECTION 4 — LIVE. Both envelopes, and the redaction walk over every chunk.
+ * SECTION 5 — LIVE. Both envelopes, and the redaction walk over every chunk.
  * ═════════════════════════════════════════════════════════════════════════ */
 
 /**
@@ -495,7 +930,16 @@ async function readSse(res, startedAt) {
 const NO_MODEL_ANSWER = /taking longer than usual|was cut off before it finished|wasn't able to settle on an answer/i;
 
 async function sectionLive() {
-  section("4. LIVE — the same question through both envelopes, and every chunk walked for money");
+  section("5. LIVE — the same question through both envelopes, and every chunk walked for money");
+
+  // `--no-live`, the same flag `evals/guard-injection.mjs` carries and for the
+  // same reason: sections 1-4 are free and offline, and §2 in particular is
+  // proven by BREAKING the adapter in each dimension and confirming this suite
+  // goes red. Six deliberate breakages should not cost eighteen live questions.
+  if (process.argv.includes("--no-live")) {
+    skip("every live section", "--no-live was passed; sections 1-4 are unaffected and ran in full");
+    return;
+  }
 
   let env;
   try {
@@ -661,7 +1105,7 @@ async function sectionLive() {
   // the target CARRIES money first (CP8 — an empty row cannot corroborate, and
   // "no money in the answer" about a client with no money is a vacuous pass),
   // then ask as somebody who may not see it, then walk every chunk.
-  section("5. LIVE — the redaction proof, over every chunk rather than over the finished answer");
+  section("6. LIVE — the redaction proof, over every chunk rather than over the finished answer");
 
   // `role_capabilities(role_key, capability_key)`, NOT `roles.capabilities` —
   // the first version of this file asked for a column that does not exist and
