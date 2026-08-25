@@ -228,6 +228,21 @@ export interface ReasonResult {
  * The type is `AnswerQuestionOptions`, which is `ReasonerRequest` minus
  * `promptVersionId` — the shape the seam in reasoners.ts was already building
  * and then taking apart again to call this.
+ *
+ * ── 16.F.10 — AND ONE SECURITY CONTEXT INSIDE IT ────────────────────────────
+ *
+ * `allowedTools` and `capabilities` used to arrive as two independent,
+ * optional, identically-typed fields. They now arrive as one `security`
+ * object, destructured HERE, ONCE, into a `const` before the loop starts.
+ *
+ * **That placement is the whole of 16.F.10.1.** Everything below this line
+ * runs inside a loop whose other input is model output — free text and
+ * `call.arguments`. Reading the security context before the loop and never
+ * touching it again means there is no point at which a model turn could
+ * influence what this request is allowed to do: the loop can only ever read
+ * the same frozen object it was handed. A context re-derived per round, or
+ * built from anything a tool call returned, would be the same defect
+ * `promptVersionId` avoids by being an ID rather than prompt text.
  */
 export async function answerQuestion(
   opts: AnswerQuestionOptions
@@ -236,11 +251,17 @@ export async function answerQuestion(
     supabase,
     question,
     clientIdHint,
-    allowedTools,
     systemPrompt,
-    capabilities,
+    security,
     tier = "medium",
   } = opts;
+  // 16.F.10. Read ONCE, before the loop, and never reassigned — see above.
+  // Local `const`s rather than `security.allowedTools` at each use, so the
+  // tool filter, the out-of-scope re-check and the redaction argument are
+  // provably reading the same two values for the whole run rather than
+  // re-reading a field that something could have swapped underneath them.
+  const allowedTools = security.allowedTools;
+  const capabilities = security.capabilities;
 
   // 16.0.4: the MODEL decides the adapter, not BRAIN_LLM_PROVIDER. Resolved
   // once per question rather than per round — a mid-question vendor switch

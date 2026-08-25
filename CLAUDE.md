@@ -783,10 +783,15 @@ the next commit turned it green *by accident* by regenerating the page as part
 of unrelated work. The section above already warned about exactly this, which is
 the point: **the gate was never the weak part — reading CI after pushing is.**
 
-- **`.git/hooks/pre-push` now runs `npm run docs:gate`** after its v1-URL
+- **`.git/hooks/pre-push` now runs `npm run gate`** after its v1-URL
   refusal. A failure blocks the push instead of notifying afterwards. No network
   and no credentials; both checks read local files. `--no-verify` is the escape.
-- **`docs:gate` is one npm script, called by CI *and* the hook**, so they cannot
+  *(Corrected 2026-08-25 — this bullet and the one below it said `docs:gate`,
+  a script that does not exist. `scripts/hooks/pre-push`'s own text has always
+  called `gate`; CI's `verify` job does too (`.github/workflows/ci.yml`). Found
+  by 16.F.10's own lane while it was citing this section as evidence, the same
+  "checker matches its own documentation" shape CLAUDE.md already names twice.)*
+- **`gate` is one npm script, called by CI *and* the hook**, so they cannot
   drift into checking different things — the failure this whole session has been
   about, applied to the checkers themselves.
 - **The hook is VERSIONED at `scripts/hooks/pre-push`, install with

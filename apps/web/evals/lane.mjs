@@ -141,8 +141,12 @@ function phasePure() {
       /const fastPath = cached\.hit[\s\S]{0,40}\?\s*null[\s\S]{0,80}:\s*await tryFastPath/.test(routeSrc)
     );
     check(
-      "16.A.6: the fast-path tool call is gated on the SAME allowedToolNames() set the model is offered (`tools`)",
-      /await tryFastPath\(supabase, body\.question, \{[\s\S]{0,160}?tools,/.test(routeSrc)
+      // 16.F.10 (wave 19): the fast path used to be handed a `{capabilities,
+      // tools}` pair whose two fields had to match, by hand, the two the
+      // reasoner was given. It is now handed the gateway's ONE context, so
+      // "the SAME set" stopped being a claim about matching text.
+      "16.A.6/16.F.10: the fast-path tool call is gated on the SAME security context the model is offered (`security`)",
+      /await tryFastPath\(supabase, body\.question, security\)/.test(routeSrc)
     );
     check(
       "lane is a bare field on conversationRow (persisted on every insert)",

@@ -62,6 +62,13 @@ const {
 // fanout.mjs's own avoidance of the resolveIdentity()/refreshSettings()
 // crash trap (ROADMAP.md's struck 16.F.8 entry documents it in full).
 const { resolveIdentityFromContext } = await import("../lib/brain/access.ts");
+// 16.F.10 (wave 19). `decideSupervisor`/`settle` take the gateway's
+// `SecurityContext` now, because `settle` delegates to `isDepartmentReachable`
+// in fanout.ts and that function moved with it. Fixtures go through the REAL
+// builder for the same reason fanout.mjs's do: this is JavaScript, and the
+// first run after the signature changed passed 41/41 unchanged against the old
+// hand-rolled identity literals — which proves only that they were duck-shaped.
+const { buildSecurityContext } = await import("../lib/brain/security-context.ts");
 
 let pass = 0;
 let fail = 0;
@@ -100,9 +107,21 @@ function identity(overrides) {
   };
 }
 
-const MAINTENANCE_ONLY = identity({ capabilities: new Set(["client.records", "department.maintenance"]) });
-const WEB_ONLY = identity({ capabilities: new Set(["client.records", "department.web"]) });
-const NOT_ALLOWED = identity({ capabilities: new Set(), allowed: false, reason: "suspended" });
+/** 16.F.10 — the same fixture, put through the REAL gateway builder. */
+function context(overrides) {
+  return buildSecurityContext({
+    identity: identity(overrides),
+    resolvedTools: new Set(["find_client", "client_360"]),
+    channelKey: "mira-api",
+    agentKey: "mira",
+    departmentKey: "maintenance",
+    origin: "evals/supervisor",
+  });
+}
+
+const MAINTENANCE_ONLY = context({ capabilities: new Set(["client.records", "department.maintenance"]) });
+const WEB_ONLY = context({ capabilities: new Set(["client.records", "department.web"]) });
+const NOT_ALLOWED = context({ capabilities: new Set(), allowed: false, reason: "suspended" });
 
 // ---------------------------------------------------------------------------
 // Section 1 — decideFromChannelBinding, in memory, exhaustive branches
@@ -525,7 +544,15 @@ if (!hasCredentials) {
     if (!larkChannel) {
       notExercised.push("decideSupervisor against the real mira-lark channel — channel row not found");
     } else {
-      const decision = await decideSupervisor(identityLive, {
+      const securityLive = buildSecurityContext({
+        identity: identityLive,
+        resolvedTools: undefined,
+        channelKey: larkChannel.key,
+        agentKey: larkChannel.assistant_key,
+        departmentKey: larkChannel.assistant_key ? agentDepartment.get(larkChannel.assistant_key) ?? null : null,
+        origin: "evals/supervisor live",
+      });
+      const decision = await decideSupervisor(securityLive, {
         question: "when does abc.com expire", // irrelevant — channel binding resolves before this is ever read
         channel: {
           boundAgentKey: larkChannel.assistant_key,

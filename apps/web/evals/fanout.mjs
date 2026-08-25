@@ -62,6 +62,19 @@ const { fanOut, planFanout, isDepartmentReachable } = await import("../lib/brain
 // same `BrainIdentity` `resolveIdentity()` would have produced, with none of
 // the crash risk.
 const { resolveIdentityFromContext } = await import("../lib/brain/access.ts");
+// 16.F.10 (wave 19). `fanOut`/`planFanout`/`isDepartmentReachable` now take the
+// gateway's `SecurityContext` instead of a bare `BrainIdentity`.
+//
+// THE FIXTURES BELOW GO THROUGH THE REAL BUILDER, and that is not tidiness.
+// This is JavaScript: the first run after the signature changed passed 38/38
+// UNCHANGED, because the old hand-rolled identity literals happen to carry
+// `allowed` and `capabilities`, which is all these functions read. A suite
+// that passes because its fixture is duck-shaped proves the fixture is
+// duck-shaped — the same vacuous-pass family as CP8's empty row and the
+// blinded merge detector. Building through `buildSecurityContext` means these
+// cases exercise the object production actually carries, including the
+// service-caller exemption and the defensive Set copies.
+const { buildSecurityContext, deriveForAgent } = await import("../lib/brain/security-context.ts");
 
 let pass = 0;
 let fail = 0;
@@ -100,11 +113,27 @@ function identity(overrides) {
   };
 }
 
-const MAINTENANCE_ONLY = identity({ capabilities: new Set(["client.records", "department.maintenance"]) });
-const WEB_ONLY = identity({ capabilities: new Set(["client.records", "department.web"]) });
-const BOTH = identity({ capabilities: new Set(["client.records", "department.maintenance", "department.web"]) });
-const NEITHER = identity({ capabilities: new Set(["client.records"]) });
-const NOT_ALLOWED = identity({ capabilities: new Set(), allowed: false, reason: "suspended" });
+/**
+ * 16.F.10 — the same fixture, put through the REAL gateway builder, so every
+ * case below exercises a genuine `SecurityContext` rather than an object that
+ * merely happens to have the two fields these functions read.
+ */
+function context(overrides) {
+  return buildSecurityContext({
+    identity: identity(overrides),
+    resolvedTools: new Set(["find_client", "client_360"]),
+    channelKey: "mira-api",
+    agentKey: "mira",
+    departmentKey: "maintenance",
+    origin: "evals/fanout",
+  });
+}
+
+const MAINTENANCE_ONLY = context({ capabilities: new Set(["client.records", "department.maintenance"]) });
+const WEB_ONLY = context({ capabilities: new Set(["client.records", "department.web"]) });
+const BOTH = context({ capabilities: new Set(["client.records", "department.maintenance", "department.web"]) });
+const NEITHER = context({ capabilities: new Set(["client.records"]) });
+const NOT_ALLOWED = context({ capabilities: new Set(), allowed: false, reason: "suspended" });
 
 const REQ_BOTH = [
   { departmentKey: "maintenance", question: "How many hours does Acme have left?" },
@@ -130,7 +159,7 @@ ok(
 );
 ok(
   "isDepartmentReachable: false when identity.allowed is false, REGARDLESS of capabilities held",
-  isDepartmentReachable({ ...MAINTENANCE_ONLY, allowed: false }, "maintenance") === false,
+  isDepartmentReachable(context({ capabilities: new Set(["client.records", "department.maintenance"]), allowed: false }), "maintenance") === false,
   "defensive guard — should be unreachable via the real request path, but must fail closed if it is",
 );
 ok(
@@ -352,15 +381,76 @@ section("4. PROPERTIES 3 & 4 — refusal is inspectable, no cross-department lea
   // scope by inspecting a DIFFERENT, more permissive identity is not even
   // possible here, because there is only ONE identity in the whole call —
   // proven by checking referential identity, not merely capability content.
-  let sawIdentity = null;
-  const dispatch = async (dept, q, identityArg) => {
-    sawIdentity = identityArg;
+  let sawContext = null;
+  const dispatch = async (dept, q, contextArg) => {
+    sawContext = contextArg;
     return { answer: "x" };
   };
   await fanOut(MAINTENANCE_ONLY, [REQ_BOTH[0]], dispatch);
   ok(
-    "the identity object the dispatcher receives is REFERENTIALLY the same object fanOut was called with — never cloned, never re-derived",
-    sawIdentity === MAINTENANCE_ONLY,
+    "the SecurityContext the dispatcher receives is REFERENTIALLY the same object fanOut was called with — never cloned, never re-derived",
+    sawContext === MAINTENANCE_ONLY,
+  );
+  // 16.F.10 — and it is a REAL context, not merely something with the two
+  // fields fanOut happens to read. Asserted because the first run after the
+  // signature change passed 38/38 with the OLD identity literals still in
+  // place; the fixture being duck-shaped is exactly what this catches.
+  ok(
+    "…and it is a genuine gateway-built SecurityContext (frozen, carrying agent/department/tool scope), not a duck-typed identity literal",
+    Object.isFrozen(sawContext) &&
+      sawContext.agentKey === "mira" &&
+      sawContext.departmentKey === "maintenance" &&
+      sawContext.allowedTools instanceof Set &&
+      sawContext.origin === "evals/fanout",
+    JSON.stringify({
+      frozen: Object.isFrozen(sawContext),
+      agentKey: sawContext?.agentKey,
+      departmentKey: sawContext?.departmentKey,
+      tools: sawContext?.allowedTools ? [...sawContext.allowedTools] : null,
+    }),
+  );
+}
+{
+  // ── 16.F.10.2 — ONE HOP DOWN: NOTHING LOST, NOTHING INVENTED ─────────────
+  //
+  // 16.F.8 stops rights MERGING across a fan-out. This is the other half: a
+  // dispatcher that hands its own department's agent a NARROWED context must
+  // not be able to hand it a WIDER one. `deriveForAgent` is the only exported
+  // way to produce a per-hop context, and it takes no parameter that could
+  // express "give this hop more".
+  const sub = deriveForAgent(MAINTENANCE_ONLY, {
+    agentKey: "web-agent",
+    departmentKey: "web",
+    // Deliberately WIDER than the parent's {find_client, client_360}, and
+    // containing a tool the parent never held. If this were a substitution
+    // rather than an intersection, `portfolio_summary` would survive.
+    allowedTools: new Set(["find_client", "client_360", "portfolio_summary"]),
+  });
+  ok(
+    "16.F.10.2: a hop offered a WIDER tool set than the parent held is still bounded by the parent — intersection, never substitution",
+    sub.allowedTools.has("find_client") &&
+      sub.allowedTools.has("client_360") &&
+      !sub.allowedTools.has("portfolio_summary"),
+    JSON.stringify([...sub.allowedTools]),
+  );
+  ok(
+    "16.F.10.2: the SUBJECT survives the hop verbatim — same person, same capabilities, nothing dropped",
+    sub.employee?.id === MAINTENANCE_ONLY.employee.id &&
+      sub.capabilities.size === MAINTENANCE_ONLY.capabilities.size &&
+      [...MAINTENANCE_ONLY.capabilities].every((c) => sub.capabilities.has(c)),
+    JSON.stringify({ parent: [...MAINTENANCE_ONLY.capabilities], hop: [...sub.capabilities] }),
+  );
+  ok(
+    "16.F.10.2: the TARGET is the new agent's, not the parent's — a hop that kept the caller's agent key would misattribute every trace and refusal",
+    sub.agentKey === "web-agent" && sub.departmentKey === "web" && sub.derivedFrom === MAINTENANCE_ONLY.origin,
+    JSON.stringify({ agentKey: sub.agentKey, departmentKey: sub.departmentKey, derivedFrom: sub.derivedFrom }),
+  );
+  // THE POINT OF THE WHOLE FILE, restated one hop down: a narrowed context
+  // still cannot address a department its SUBJECT never had standing for.
+  // The derivation targeted 'web'; the person holds only department.maintenance.
+  ok(
+    "16.F.10.2 × 16.F.8: narrowing to a department the asker may not address does NOT grant it — the hop inherits the refusal",
+    isDepartmentReachable(sub, "web") === false && isDepartmentReachable(sub, "maintenance") === true,
   );
 }
 {
@@ -482,9 +572,20 @@ if (!hasCredentials) {
     });
     if (ctxErr) throw new Error(`resolve_access_context: ${ctxErr.message}`);
     const identityLive = resolveIdentityFromContext(ctx ?? {}, { assistantKey: null });
+    // 16.F.10: through the real builder, exactly as `/api/brain/ask` does,
+    // so the in-memory check below is comparing what production carries
+    // against the RPC — not a hand-shaped object against the RPC.
+    const securityLive = buildSecurityContext({
+      identity: identityLive,
+      resolvedTools: undefined,
+      channelKey: "mira-api",
+      agentKey: "mira",
+      departmentKey: "maintenance",
+      origin: "evals/fanout live",
+    });
     ok(`resolved a real identity for ${person.email} (role=${person.role_key})`, Boolean(identityLive.employee), JSON.stringify({ allowed: identityLive.allowed, caps: [...identityLive.capabilities] }));
 
-    const inMemory = isDepartmentReachable(identityLive, "maintenance");
+    const inMemory = isDepartmentReachable(securityLive, "maintenance");
 
     const { data: rpcResult, error: rpcErr } = await sb.rpc("employee_reaches_department", {
       p_employee_id: person.id,

@@ -1,4 +1,5 @@
-import type { BrainIdentity, Capability } from "./access.ts";
+import type { Capability } from "./access.ts";
+import type { SecurityContext } from "./security-context.ts";
 
 /**
  * §16.F.8 — "Multi-department requests fan out; rights never merge."
@@ -70,12 +71,33 @@ import type { BrainIdentity, Capability } from "./access.ts";
  * wanting BOTH a fan-out AND an agent-to-agent hop), that is a finding for
  * whoever builds it, not something to pre-merge or duplicate here now.
  *
+ * ── 16.F.10: WHAT TRAVELS IS THE SECURITY CONTEXT, NOT A BARE IDENTITY ──────
+ *
+ * This file took a `BrainIdentity` until 2026-08-25. It now takes the
+ * `SecurityContext` the gateway built (`lib/brain/security-context.ts`), and
+ * that is the whole of 16.F.10.2 — *"the asker's context travels with the call,
+ * and the receiving agent re-checks it rather than trusting the caller."*
+ *
+ * The distinction is not cosmetic. A `BrainIdentity` carries WHO and WHAT THEY
+ * MAY DO but not WHICH TOOLS this hop may reach, so a dispatcher handed one had
+ * to RE-DERIVE the tool set for its own department — which is precisely
+ * 16.F.10.2's "invented one hop down". A dispatcher handed a `SecurityContext`
+ * either passes it straight to its own agent, or narrows it through
+ * `deriveForAgent()`, which copies the subject verbatim and can only INTERSECT
+ * the tool set. There is no third option, because there is no exported function
+ * that widens one.
+ *
+ * `identity.capabilities` became `security.capabilities` and nothing else about
+ * the checks below changed: they read the SAME already-resolved capability set,
+ * still computed exactly once by `resolve_access_context()` before `fanOut` was
+ * ever called.
+ *
  * ── PROPERTY (a): THE COMBINER RUNS WITH THE ASKER'S RIGHTS ─────────────────
  *
- * Every dispatched call receives the exact SAME `BrainIdentity` object the
+ * Every dispatched call receives the exact SAME `SecurityContext` object the
  * caller passed to `fanOut` — never re-resolved per department, never a
  * per-department clone, never a union with anything. `isDepartmentReachable`
- * reads `identity.capabilities` directly rather than issuing a fresh
+ * reads `security.capabilities` directly rather than issuing a fresh
  * `employee_reaches_department()` round trip per department: that RPC (0129)
  * and this check decide the identical fact — is `'department.' || key` in
  * this person's resolved capability set — and the capability set was already
@@ -212,7 +234,7 @@ export interface DepartmentDispatchResult {
 export type DepartmentDispatcher = (
   departmentKey: string,
   question: string,
-  identity: BrainIdentity
+  security: SecurityContext
 ) => Promise<DepartmentDispatchResult>;
 
 export type FanoutVerdict = "ok" | "refused" | "error";
@@ -280,8 +302,8 @@ interface FanoutPlanItem {
  * `employee_reaches_department()` RPC — can call the identical rule this
  * module uses without re-deriving it.
  */
-export function isDepartmentReachable(identity: BrainIdentity, departmentKey: string): boolean {
-  if (!identity.allowed) return false;
+export function isDepartmentReachable(security: SecurityContext, departmentKey: string): boolean {
+  if (!security.allowed) return false;
   if (!departmentKey.trim()) return false;
   // Cast for the same reason `resolveIdentityFromContext` casts
   // `ctx.capabilities` to `Capability[]` (access.ts): the capability
@@ -290,7 +312,14 @@ export function isDepartmentReachable(identity: BrainIdentity, departmentKey: st
   // and `Capability` only lists the departments that exist today. A future
   // department's migration extends that union in the same change it adds
   // the capability row; this check does not need to change either time.
-  return identity.capabilities.has(`department.${departmentKey}` as Capability);
+  // `undefined` capabilities means UNRESTRICTED (a service caller), matching
+  // security-context.ts's stated polarity and tools.ts's own
+  // `!capabilities || capabilities.has(...)` money gate. A machine caller
+  // already holds every `department.*` key via ALL_CAPABILITIES, so this is the
+  // same answer that set would have given — written as its own branch so it is
+  // a decision rather than an accident of which object is being read.
+  if (security.capabilities === undefined) return true;
+  return security.capabilities.has(`department.${departmentKey}` as Capability);
 }
 
 /**
@@ -309,7 +338,7 @@ export function isDepartmentReachable(identity: BrainIdentity, departmentKey: st
  * conversationId: "refused outright, not silently namespaced under an empty
  * string").
  */
-export function planFanout(identity: BrainIdentity, requests: readonly FanoutRequest[]): FanoutPlanItem[] {
+export function planFanout(security: SecurityContext, requests: readonly FanoutRequest[]): FanoutPlanItem[] {
   return requests.map((request) => {
     if (!request.departmentKey?.trim() || !request.question?.trim()) {
       return {
@@ -322,11 +351,11 @@ export function planFanout(identity: BrainIdentity, requests: readonly FanoutReq
     // Defensive, and should be unreachable via the real request path: the
     // top-level `/api/brain/ask` gate already refuses the whole request
     // before anything downstream (fanOut included) would ever be reached
-    // when `identity.allowed` is false. Kept as its own reason rather than
+    // when `security.allowed` is false. Kept as its own reason rather than
     // folding into `department_not_permitted`, because it is not really a
     // department-shaped refusal — it is "this asker may not use the Brain at
     // all", which is a different, broader fact.
-    if (!identity.allowed) {
+    if (!security.allowed) {
       return {
         request,
         reachable: false,
@@ -334,7 +363,7 @@ export function planFanout(identity: BrainIdentity, requests: readonly FanoutReq
         refusalMessage: "This asker is not permitted to use the Brain at all, so no department was addressed.",
       };
     }
-    if (isDepartmentReachable(identity, request.departmentKey)) {
+    if (isDepartmentReachable(security, request.departmentKey)) {
       return { request, reachable: true };
     }
     return {
@@ -351,7 +380,7 @@ export function planFanout(identity: BrainIdentity, requests: readonly FanoutReq
 /** One dispatch, refused or attempted. Never throws — a rejecting dispatcher becomes verdict "error", not a rejected promise, so `Promise.all` in `fanOut` needs no `allSettled`. */
 async function dispatchOne(
   item: FanoutPlanItem,
-  identity: BrainIdentity,
+  security: SecurityContext,
   dispatch: DepartmentDispatcher
 ): Promise<FanoutPart> {
   const startedAt = Date.now();
@@ -370,10 +399,10 @@ async function dispatchOne(
   }
 
   try {
-    // `identity` here is the exact object `fanOut` was called with — never
+    // `security` here is the exact object `fanOut` was called with — never
     // cloned, never re-derived, never unioned with anything. See this
     // file's header, property (a).
-    const result = await dispatch(item.request.departmentKey, item.request.question, identity);
+    const result = await dispatch(item.request.departmentKey, item.request.question, security);
     return {
       departmentKey: item.request.departmentKey,
       question: item.request.question,
@@ -393,19 +422,19 @@ async function dispatchOne(
 }
 
 /**
- * THE COMBINER. Given the asker's already-resolved identity and a set of
- * {department, question} pairs, dispatch to every department this identity
+ * THE COMBINER. Given the asker's already-resolved security context and a set
+ * of {department, question} pairs, dispatch to every department that context
  * may reach, CONCURRENTLY, and combine the results — refused and errored
  * parts included, never dropped. See this file's header for the four
  * properties this satisfies and how.
  */
 export async function fanOut(
-  identity: BrainIdentity,
+  security: SecurityContext,
   requests: readonly FanoutRequest[],
   dispatch: DepartmentDispatcher
 ): Promise<FanoutResult> {
   const startedAt = Date.now();
-  const plan = planFanout(identity, requests);
+  const plan = planFanout(security, requests);
 
   // THE CONCURRENCY PROPERTY. `plan.map(...)` calls `dispatchOne` for every
   // item in one synchronous pass — each reachable item's `dispatch(...)`
@@ -414,7 +443,7 @@ export async function fanOut(
   // invoked. `Promise.all` then waits for the slowest one, not the sum.
   // `dispatchOne` never rejects (it catches internally, see above), so
   // `Promise.all` is safe here — no `allSettled` needed.
-  const parts = await Promise.all(plan.map((item) => dispatchOne(item, identity, dispatch)));
+  const parts = await Promise.all(plan.map((item) => dispatchOne(item, security, dispatch)));
 
   let okCount = 0;
   let refusedCount = 0;

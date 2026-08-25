@@ -9,6 +9,7 @@ import { loadTruth, qualifier, type TruthDeclaration } from "@/lib/brain/truth-h
 import { isVerzOwnDomain } from "@/lib/verz-domains";
 import { consumePrefetch, firePrefetch } from "@/lib/brain/prefetch";
 import { stripToBareDomain, buildPrefetchCandidates } from "@/lib/brain/prefetch-candidates";
+import type { SecurityContext } from "@/lib/brain/security-context";
 
 /**
  * 16.A.7 — PRE-EMPTIVE FIRST LOOKUP. Fire `search_clients` speculatively, at
@@ -27,16 +28,33 @@ import { stripToBareDomain, buildPrefetchCandidates } from "@/lib/brain/prefetch
  * there is only one implementation of what `search_clients` does, and this
  * runs it early.
  *
- * TOOL-GATED, THE SAME GATE A LIVE CALL GETS. `allowedTools` is exactly what
- * `route.ts` already computed via `allowedToolNames()` before this is called
- * — undefined means unrestricted (service callers, allow_all mode), and a
- * restricted set that lacks BOTH `search_clients` and `find_client` (which
- * recurses into it) means this identity could never have reached this tool
- * live, so a prefetch must not reach it on their behalf either. `capabilities`
- * is threaded through for the same reason, even though `search_clients`'s own
- * result carries no money fields today (verified by reading its case body) —
- * if that ever changes, the prefetch inherits the fix automatically, because
- * it calls the exact same function.
+ * TOOL-GATED, THE SAME GATE A LIVE CALL GETS. `security.allowedTools` is
+ * exactly what `route.ts` already computed via `allowedToolNames()` before this
+ * is called — undefined means unrestricted (service callers, allow_all mode),
+ * and a restricted set that lacks BOTH `search_clients` and `find_client`
+ * (which recurses into it) means this identity could never have reached this
+ * tool live, so a prefetch must not reach it on their behalf either.
+ * `security.capabilities` rides along for the same reason, even though
+ * `search_clients`'s own result carries no money fields today (verified by
+ * reading its case body) — if that ever changes, the prefetch inherits the fix
+ * automatically, because it calls the exact same function.
+ *
+ * ── 16.F.10: ONE CONTEXT, NOT TWO ADJACENT `Set<string> | undefined` ────────
+ *
+ * This function's signature WAS the roadmap item's own worked example, still
+ * live on 2026-08-25 after 15.3.1 had fixed the one it actually named:
+ *
+ *     firePrefetchForQuestion(conversationId, supabase, question,
+ *                             capabilities, allowedTools)
+ *
+ * Five positional parameters whose last two were the identical type, so
+ * `firePrefetchForQuestion(id, sb, q, tools, caps)` compiled cleanly and gated
+ * on the wrong thing at both ends — the tool gate would test a capability set
+ * for `search_clients` and the redactor would test a tool-name set for
+ * `client.money`. It happens to fail CLOSED in both directions, which is luck
+ * about which strings live in which set, not a property anybody designed.
+ *
+ * There is now one argument and nothing to swap.
  *
  * FIRE-AND-FORGET. This function itself is synchronous — it starts up to
  * three concurrent `executeBrainTool` calls and returns without waiting on
@@ -48,9 +66,9 @@ export function firePrefetchForQuestion(
   conversationId: string,
   supabase: SupabaseClient,
   question: string,
-  capabilities: Set<string> | undefined,
-  allowedTools: Set<string> | undefined
+  security: SecurityContext
 ): void {
+  const allowedTools = security.allowedTools;
   if (allowedTools && !allowedTools.has("search_clients") && !allowedTools.has("find_client")) return;
 
   for (const candidate of buildPrefetchCandidates(question)) {
@@ -58,7 +76,7 @@ export function firePrefetchForQuestion(
     // Postgres-querying path, never short-circuit against the very cache
     // entry it is in the middle of populating.
     firePrefetch(conversationId, candidate, () =>
-      executeBrainTool(supabase, "search_clients", { query: candidate }, capabilities)
+      executeBrainTool(supabase, "search_clients", { query: candidate }, security.capabilities)
     );
   }
 }

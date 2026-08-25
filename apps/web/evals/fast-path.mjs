@@ -550,7 +550,7 @@ function sectionFour() {
       "fast-path.ts does NOT import anything from tools.ts other than executeBrainTool (no reimplementation of search_clients-style matching)",
       !/from ["']@\/lib\/brain\/tools["']/.test(fp) || /import \{ executeBrainTool \} from ["']@\/lib\/brain\/tools["']/.test(fp)
     );
-    const gateIdx = fp.indexOf("opts.tools && !opts.tools.has(plan.toolName)");
+    const gateIdx = fp.indexOf("security.allowedTools && !security.allowedTools.has(plan.toolName)");
     const callIdx = fp.indexOf("executeBrainTool(supabase, plan.toolName");
     check(
       "the tool-access gate check runs BEFORE executeBrainTool is called (refuse before any Postgres round trip)",
@@ -559,7 +559,14 @@ function sectionFour() {
     );
     check(
       "on a gate refusal, the function returns null WITHOUT reaching executeBrainTool (same statement, immediate return)",
-      /if \(opts\.tools && !opts\.tools\.has\(plan\.toolName\)\) return null;/.test(fp)
+      // 16.F.10: `opts.tools` became `security.allowedTools` — the gateway's
+      // one object rather than a two-field options bag whose fields were the
+      // identical type. The gate itself is unchanged.
+      /if \(security\.allowedTools && !security\.allowedTools\.has\(plan\.toolName\)\) return null;/.test(fp)
+    );
+    check(
+      "16.F.10: the redaction argument handed to executeBrainTool is the CONTEXT's capability set, not a separately-derived one",
+      /executeBrainTool\(supabase, plan\.toolName, plan\.toolArgs, security\.capabilities\)/.test(fp)
     );
   }
 
@@ -571,23 +578,28 @@ function sectionFour() {
   }
   if (routeSrc) {
     check("route.ts imports tryFastPath from lib/brain/fast-path", /import \{ tryFastPath \} from ["']@\/lib\/brain\/fast-path["']/.test(routeSrc));
-    // The call site must pass the SAME `tools` variable computed for the
-    // model (allowedToolNames()'s result), not a second, separately-derived
-    // set — proven by matching the literal call shape, not merely its
-    // presence.
-    const callMatch = routeSrc.match(/await tryFastPath\(supabase, body\.question, \{([\s\S]{0,300}?)\}\);/);
-    check("tryFastPath is called with the request's question", Boolean(callMatch));
-    if (callMatch) {
-      const args = callMatch[1];
-      check(
-        "tryFastPath is passed `tools` — the exact allowedToolNames() result the model itself is offered",
-        /\btools,/.test(args)
-      );
-      check(
-        "tryFastPath is passed capabilities via the SAME expression used for direct.run() (identity.isServiceCaller ? undefined : identity.capabilities)",
-        /capabilities:\s*identity\.isServiceCaller \? undefined : identity\.capabilities/.test(args)
-      );
-    }
+    // 16.F.10 — THE ASSERTION GOT SHORTER AND STRONGER, which is the point of
+    // the item. This used to match a two-field options object and then check
+    // that each field carried the SAME EXPRESSION direct.run() was given a few
+    // lines below:
+    //
+    //     await tryFastPath(supabase, body.question, {
+    //       capabilities: identity.isServiceCaller ? undefined : identity.capabilities,
+    //       tools,
+    //     })
+    //
+    // "the SAME gate" was therefore a claim about two pieces of text being
+    // written identically at two call sites — true when checked, and re-broken
+    // by anyone who edited one and not the other. It is now a claim about the
+    // SAME OBJECT being passed to both, which nothing can write differently.
+    check(
+      "tryFastPath is called with the request's question and the gateway's ONE security context",
+      /await tryFastPath\(supabase, body\.question, security\)/.test(routeSrc)
+    );
+    check(
+      "16.F.10: `security` is the identical object handed to direct.run() — not a second, separately-derived pair of sets",
+      /direct\.run\(\{[\s\S]{0,600}?\n\s*security,/.test(routeSrc)
+    );
     // Ordering: the fast-path attempt must be computed before
     // firePrefetchForQuestion/routeQuestion/direct.run are reached, so a hit
     // never triggers the prefetch or the model.

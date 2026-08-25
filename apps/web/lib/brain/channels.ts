@@ -272,6 +272,28 @@ export interface ResolvedChannel {
    * than the feature is worth.
    */
   agentReasonerKey: string | null;
+  /**
+   * The AGENT's own `assistants.department_key` — 16.F.10.
+   *
+   * Free, for the same reason `agentReasonerKey` is: it rides on the
+   * `assistants` embed this query already makes, and 16.B.16 measured a
+   * production round trip at 301ms on the pre-model path of every question.
+   * Asking a second time for one string that is already coming back would cost
+   * more than the field is worth.
+   *
+   * NOT NULL in the schema since 0129, so a real row always has one. Nullable
+   * here anyway because the error branch below fabricates a channel from NO
+   * row at all, and inventing `"maintenance"` there would assert a department
+   * nobody read — the same reason `agentReasonerKey` is null on that branch
+   * and `agentName` falls back to the key.
+   *
+   * This is what lets `/api/brain/ask` put a real department on the security
+   * context without a query of its own, and it is the first live producer of
+   * the fact `supervisor.ts`'s `ChannelBindingFacts.boundAgentDepartmentKey`
+   * has been declaring since 16.F.4. Wiring the supervisor to it is that
+   * item's job, not this one's.
+   */
+  agentDepartmentKey: string | null;
 }
 
 export type ChannelResolution =
@@ -313,7 +335,13 @@ export async function resolveChannel(
 ): Promise<ChannelResolution> {
   const { data, error } = await supabase
     .from("channels")
-    .select("key, kind, name, status, config, assistant_key, assistants(name, status, reasoner_key)")
+    // `department_key` added to the EXISTING embed (16.F.10) rather than
+    // queried separately — see `ResolvedChannel.agentDepartmentKey`. Safe to
+    // add to this select: the column is NOT NULL and live since 0129, so this
+    // is not the migrate-before-deploy direction that breaks (deploying a read
+    // of a column that does not exist yet). Verified live before the edit —
+    // `assistants` holds one row, `mira` / `maintenance`.
+    .select("key, kind, name, status, config, assistant_key, assistants(name, status, reasoner_key, department_key)")
     .eq("assistant_key", assistantKey)
     .eq("kind", kind)
     .maybeSingle();
@@ -354,6 +382,12 @@ export async function resolveChannel(
         // No row was read, so no per-agent choice is known. Null falls back to
         // the platform default, which is the behaviour that existed before this.
         agentReasonerKey: null,
+        // No row was read, so no department is known. Null rather than a
+        // plausible guess: a fabricated "maintenance" here would put a
+        // department on the security context that nothing ever confirmed, and
+        // `isDepartmentReachable` would then be checking a capability against
+        // a key this code invented.
+        agentDepartmentKey: null,
         agentKey: asAgentKey(assistantKey),
       },
     };
@@ -409,6 +443,15 @@ export async function resolveChannel(
           | { reasoner_key?: string | null }
           | null
           | undefined)?.reasoner_key ?? null,
+      // Same embed, same array-or-object guard (16.F.10). `?? null` rather
+      // than a fallback to anything: an absent department is reported as
+      // absent, and the one caller that acts on it (fan-out's level-1 check)
+      // refuses a blank key outright.
+      agentDepartmentKey:
+        ((Array.isArray(data.assistants) ? data.assistants[0] : data.assistants) as
+          | { department_key?: string | null }
+          | null
+          | undefined)?.department_key ?? null,
       // From the ROW, not echoed back from the argument. Identical today; the
       // difference is that this line keeps being correct when it stops being.
       agentKey: asAgentKey(data.assistant_key as string),

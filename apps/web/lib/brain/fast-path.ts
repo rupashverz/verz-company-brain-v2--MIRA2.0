@@ -2,6 +2,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { executeBrainTool } from "@/lib/brain/tools";
 import { summariseToolResult, type ToolTrace } from "@/lib/brain/trace";
 import { planFastPathRule, interpretFastPathResult } from "@/lib/brain/fast-path-rules";
+import type { SecurityContext } from "@/lib/brain/security-context";
 
 /**
  * 16.A.6 — FAST-PATH ROUTER, the Supabase-dependent half.
@@ -15,14 +16,22 @@ import { planFastPathRule, interpretFastPathResult } from "@/lib/brain/fast-path
  *
  * ── THE SAME GATE, NOT A NEW ONE (16.A.6.3) ──────────────────────────────────
  *
- * `tools` is exactly the `allowedToolNames()` result route.ts already
- * computed for the live model call. If the tool this plan needs is not in
- * that set, this returns null (fall through) without calling anything — the
- * identical refusal shape `firePrefetchForQuestion` already uses for the
- * same reason. `capabilities` is threaded into `executeBrainTool` unchanged,
- * so `redactMoney`/`stripDeep` run on the result exactly as they do on the
- * slow path — there is no second call to `client_360`/`website_360` with a
- * looser gate, because there is no second implementation of either.
+ * `security` is the exact object route.ts's gateway built for the live model
+ * call (16.F.10) — the same one `direct.run()` is handed a few lines later. If
+ * the tool this plan needs is not in `security.allowedTools`, this returns null
+ * (fall through) without calling anything — the identical refusal shape
+ * `firePrefetchForQuestion` already uses for the same reason.
+ * `security.capabilities` is threaded into `executeBrainTool` unchanged, so
+ * `redactMoney`/`stripDeep` run on the result exactly as they do on the slow
+ * path — there is no second call to `client_360`/`website_360` with a looser
+ * gate, because there is no second implementation of either.
+ *
+ * This used to take `{capabilities, tools}` as a two-field options object whose
+ * fields were the identical type, filled at the call site by two hand-written
+ * ternaries that had to match `direct.run()`'s own two. "The SAME gate" was
+ * therefore a claim about two expressions being written identically, checked by
+ * an eval matching their literal text. It is now a claim about one object being
+ * passed twice, which is not a claim at all.
  *
  * ── WHY THIS RUNS BEFORE THE PREFETCH, NOT ALONGSIDE IT ──────────────────────
  *
@@ -44,11 +53,7 @@ export interface FastPathHit {
 export async function tryFastPath(
   supabase: SupabaseClient,
   question: string,
-  opts: {
-    capabilities: Set<string> | undefined;
-    /** allowedToolNames() result. undefined = unrestricted (service callers, allow_all mode). */
-    tools: Set<string> | undefined;
-  }
+  security: SecurityContext
 ): Promise<FastPathHit | null> {
   const plan = planFastPathRule(question);
   if (!plan) return null;
@@ -56,13 +61,13 @@ export async function tryFastPath(
   // THE TOOL IS REFUSED IF THE ASKER MAY NOT CALL IT (16.A.6.3), checked
   // BEFORE any Postgres round trip — the identical early-bailout shape
   // firePrefetchForQuestion already uses in tools.ts.
-  if (opts.tools && !opts.tools.has(plan.toolName)) return null;
+  if (security.allowedTools && !security.allowedTools.has(plan.toolName)) return null;
 
   const startedAt = Date.now();
   // `identity` (row-level ABAC, 16.B.14) is omitted here — see route.ts's
   // call site for why matching reasoner.ts's own omission is the correct
   // parity, not a gap.
-  const result = await executeBrainTool(supabase, plan.toolName, plan.toolArgs, opts.capabilities);
+  const result = await executeBrainTool(supabase, plan.toolName, plan.toolArgs, security.capabilities);
   const durationMs = Date.now() - startedAt;
 
   const answer = interpretFastPathResult(plan, result);

@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { supabaseService } from "@/lib/supabase";
 import { requireAdminApi } from "@/lib/admin/guard";
 import { answerQuestion } from "@/lib/brain/reasoner";
+import { unrestrictedSecurityContext } from "@/lib/brain/security-context";
 import { getPromptVersion } from "@/lib/brain/assistant-config";
 import { buildEvalQuestions, fixtureTickets, readFixtureDates, EVAL_CLIENT_ID } from "@/lib/brain/eval-suite";
 
@@ -204,11 +205,22 @@ export async function POST(req: NextRequest) {
       // to read `undefined, version.systemPrompt, undefined, "medium"` — two
       // placeholders existing only to reach the argument after them, and an
       // unlabelled "medium" whose meaning depended on counting commas.
+      // 16.F.10: the "unfiltered" above is now WRITTEN DOWN rather than
+      // expressed by omission. This call used to pass no `allowedTools` and no
+      // `capabilities` at all, and both fields defaulted to undefined, which
+      // `tools.ts` reads as SHOW EVERYTHING. That was deliberate and correct
+      // here — and completely indistinguishable from a call site that had
+      // simply forgotten one. `security` is a required field now, so the
+      // choice has to be made, and `unrestrictedSecurityContext` records why.
       const result = await answerQuestion({
         supabase,
         question: question.question,
         clientIdHint: EVAL_CLIENT_ID,
         systemPrompt: version.systemPrompt,
+        security: unrestrictedSecurityContext(
+          "prompt eval measures the PROMPT, not the administrator's own role",
+          "admin/prompt-eval"
+        ),
         tier: "medium",
       });
       answer = result.answer;

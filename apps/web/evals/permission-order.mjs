@@ -187,13 +187,19 @@ section("1. THE ROUTE'S FIVE GATES, EXTRACTED FROM CURRENT SOURCE — not a tabl
 // built it (out of its own file ownership), the same "extend rather than
 // leave to go stale immediately" discipline this file exists to enforce on
 // everyone else.
-const DECLARED_ROUTE_ORDER = ["resolveChannel", "resolveIdentity", "checkLimits", "allowedToolNames", "checkToolCallPolicies", "directRun"];
+//
+// 16.F.10 (wave 19) inserted buildSecurityContext between allowedToolNames and
+// checkToolCallPolicies. Same discipline as 16.B.8's insertion above: the item
+// that added the node extends this declaration in the same change, rather than
+// leaving the suite green about a sequence that has grown a step.
+const DECLARED_ROUTE_ORDER = ["resolveChannel", "resolveIdentity", "checkLimits", "allowedToolNames", "buildSecurityContext", "checkToolCallPolicies", "directRun"];
 
 const routeCalls = {
   resolveChannel: findCall(routeRaw, routeClean, /await\s+resolveChannel\(\s*supabase/, "resolveChannel"),
   resolveIdentity: findCall(routeRaw, routeClean, /await\s+resolveIdentity\(\s*supabase/, "resolveIdentity"),
   checkLimits: findCall(routeRaw, routeClean, /await\s+checkLimits\(\s*supabase/, "checkLimits"),
   allowedToolNames: findCall(routeRaw, routeClean, /await\s+allowedToolNames\(\s*supabase/, "allowedToolNames"),
+  buildSecurityContext: findCall(routeRaw, routeClean, /buildSecurityContext\(\{/, "buildSecurityContext"),
   checkToolCallPolicies: findCall(routeRaw, routeClean, /await\s+checkToolCallPolicies\(\s*supabase/, "checkToolCallPolicies"),
   directRun: findCall(routeRaw, routeClean, /direct\.run\(\{/, "directRun"),
 };
@@ -215,7 +221,7 @@ section("2. DECLARED ORDER HOLDS, TODAY, ON THE REAL SEQUENCE");
   const seq = Object.values(routeCalls).filter(Boolean);
   const result = assertOrder(seq, DECLARED_ROUTE_ORDER);
   check(
-    "resolveChannel < resolveIdentity < checkLimits < allowedToolNames < checkToolCallPolicies < directRun",
+    "resolveChannel < resolveIdentity < checkLimits < allowedToolNames < buildSecurityContext < checkToolCallPolicies < directRun",
     result.ok,
     result.ok ? result.observed.join(" < ") : result.violations.join("; ")
   );
@@ -259,14 +265,22 @@ section("4. STRUCTURAL (compiler-enforced) vs CONVENTION-ONLY (position alone) �
     ["resolveChannel", "resolveIdentity", /\bchannelKey\b/, "structural"],
     ["resolveIdentity", "checkLimits", /\bidentity\.|(?:^|\W)employee\b/, "structural"],
     ["checkLimits", "allowedToolNames", /\blimits\b/, "convention-only"],
-    // 16.B.8 (wave 10) inserted a new node between allowedToolNames and
-    // directRun, splitting the old single pair into two: the check's OWN
-    // arguments reference `tools` (structural), but directRun's own
+    // 16.F.10 (wave 19). The old `allowedToolNames -> checkToolCallPolicies`
+    // link ran through a local `tools`; the gateway's security context now
+    // sits between them, so the single link became two — and BOTH are
+    // structural, which is a strict improvement rather than a renaming.
+    // `buildSecurityContext({...})`'s own argument object names
+    // `resolvedTools`, which does not exist until `allowedToolNames` has
+    // returned; `checkToolCallPolicies(...)`'s argument names `security`,
+    // which does not exist until `buildSecurityContext` has run. Move either
+    // above its predecessor and `tsc` refuses to build.
+    ["allowedToolNames", "buildSecurityContext", /\bresolvedTools\b/, "structural"],
+    ["buildSecurityContext", "checkToolCallPolicies", /\bsecurity\b/, "structural"],
+    // 16.B.8 (wave 10) inserted a new node before directRun: directRun's own
     // arguments reference nothing checkToolCallPolicies produced —
     // `policyVerdict` is read only by the early-return guard above, never
     // passed on — so this is a SECOND convention-only link, not a third
     // structural one.
-    ["allowedToolNames", "checkToolCallPolicies", /\btools\b/, "structural"],
     ["checkToolCallPolicies", "directRun", /\bpolicyVerdict\b/, "convention-only"],
   ];
   for (const [fromKey, toKey, depPattern, expected] of LINKS) {
@@ -345,32 +359,76 @@ section("6. 16.B.18.3's NAMED HOLE — frozen as documented, intentional, CURREN
       : `found ${toolsHole.length} occurrences, expected exactly 1 — the shape changed`
   );
 
-  // The SECOND, coupled fact 16.B.18.3 does not name but the same ternary
-  // shape produces: `capabilities` goes undefined too, and tools.ts treats
-  // undefined capabilities as UNFILTERED for money redaction
-  // (`!capabilities || capabilities.has(...)`) — so the service-caller
-  // exemption is not only "sees every tool", it is also "sees every field".
+  // ── 16.F.10 (wave 19) RETIRED THE OCCURRENCE COUNT THAT USED TO BE HERE ───
   //
-  // THIRD SITE ADDED 16.A.7 — counted here rather than silently changing the
-  // number, exactly as this check's own failure message asks. The prefetch
-  // fired for the pre-emptive first lookup is a SPECULATIVE tool call and
-  // must be held to the same rule a real one is: a service caller sees every
-  // field, everyone else is filtered by their own capabilities — so this
-  // third occurrence is the SAME pattern applied consistently, not a new one.
+  // This check read `capsHole.length === 4` and its failure message asked the
+  // next person to "count this if a fifth call site is added". Four
+  // hand-written copies of `identity.isServiceCaller ? undefined :
+  // identity.capabilities` really did sit in route.ts — at direct.run(), the
+  // cache-eligibility check, 16.A.7's prefetch and 16.A.6's fast path — and a
+  // COUNT was the only thing holding them in step. A count fires when the
+  // NUMBER changes and is silent when the fifth copy is written differently,
+  // which is the failure it was guarding against.
   //
-  // FOURTH SITE ADDED 16.A.6 — same reasoning again, applied to the fast-path
-  // attempt: `tryFastPath()` calls the exact same `executeBrainTool` a live
-  // tool call or the prefetch would, so it must be handed the exact same
-  // capabilities expression — a service caller unredacted, everyone else
-  // filtered by their own rights. Not a new pattern; the same one at a
-  // fourth call site, counted rather than silently changing the number.
+  // The rule now lives once, in `buildSecurityContext` (lib/brain/security-
+  // context.ts), and route.ts states it ZERO times in executable code. So the
+  // assertion inverts: the expression must be ABSENT here and PRESENT exactly
+  // once there. Both halves matter — asserting only the absence would pass on
+  // a route that had stopped applying the exemption altogether.
+  //
+  // Read against comment-stripped source on BOTH sides, deliberately: route.ts
+  // carries a comment quoting the retired expression while explaining why it is
+  // gone, and security-context.ts's header quotes it too. CLAUDE.md has two
+  // incidents on record of a checker matching its own documentation (the
+  // struck-id regex reading `~~16.A.3~~` out of the roadmap entry describing
+  // the check; check-eval-imports firing on the comment in `types.ts` that
+  // quoted the syntax it forbids). This is the third, avoided by construction.
+  const SEC_CTX_PATH = path.resolve(here, "../lib/brain/security-context.ts");
+  const ctxRaw = fs.readFileSync(SEC_CTX_PATH, "utf8");
+  const ctxClean = stripComments(ctxRaw);
+
   const capsHole = [...routeClean.matchAll(/identity\.isServiceCaller\s*\?\s*undefined\s*:\s*identity\.capabilities/g)];
   check(
-    "the SAME exemption also strips field-level redaction — `capabilities: identity.isServiceCaller ? undefined : identity.capabilities`",
-    capsHole.length === 4,
-    capsHole.length === 4
-      ? `route.ts:${capsHole.map((m) => lineOf(routeRaw, m.index)).join(", ")} (tool-call path + cache-eligibility path + 16.A.7's prefetch + 16.A.6's fast path)`
-      : `found ${capsHole.length} occurrences, expected exactly 4 — count this if a fifth call site is added`
+    "16.F.10: route.ts no longer hand-writes the service-caller capability exemption AT ALL — it was four copies, held in step by a count",
+    capsHole.length === 0,
+    capsHole.length === 0
+      ? "0 occurrences in executable source; the rule moved into buildSecurityContext()"
+      : `found ${capsHole.length} at route.ts:${capsHole.map((m) => lineOf(routeRaw, m.index)).join(", ")} — a call site is re-deriving what the gateway already built`
+  );
+
+  // The other half. `serviceCaller ? undefined : copySet(...)`, twice — once
+  // for capabilities, once for the tool set — inside the one builder.
+  const builderExemptions = [...ctxClean.matchAll(/serviceCaller\s*\?\s*undefined\s*:\s*copySet\(/g)];
+  check(
+    "…and the exemption is applied exactly twice in security-context.ts — once for capabilities, once for allowedTools, in ONE function",
+    builderExemptions.length === 2,
+    `${builderExemptions.length} occurrence(s) of \`serviceCaller ? undefined : copySet(...)\` — expected 2 (capabilities + allowedTools)`
+  );
+
+  // THE CONSTRUCTION-SITE CENSUS — 16.F.10.1's "built by the gateway and never
+  // by the model", asserted as a count over real source rather than described.
+  // One live construction in the request path (route.ts) and one named,
+  // deliberate unrestricted context (the admin prompt tester). A third would
+  // mean somebody started building rights somewhere new.
+  const buildSites = [];
+  for (const rel of ["app/api/brain/ask/route.ts", "app/api/admin/assistants/route.ts", "lib/brain/reasoner.ts", "lib/brain/tools.ts", "lib/brain/fast-path.ts"]) {
+    const abs = path.resolve(here, "..", rel);
+    if (!fs.existsSync(abs)) continue;
+    const clean = stripComments(fs.readFileSync(abs, "utf8"));
+    const n = (clean.match(/\bbuildSecurityContext\(|\bunrestrictedSecurityContext\(|\bderiveForAgent\(/g) ?? []).length;
+    if (n) buildSites.push(`${rel}×${n}`);
+  }
+  check(
+    "16.F.10.1: a security context is CONSTRUCTED in the gateway and the named prompt-tester exemption, and nowhere the model can reach",
+    buildSites.join(",") === "app/api/brain/ask/route.ts×1,app/api/admin/assistants/route.ts×1",
+    buildSites.length ? buildSites.join(", ") : "no construction sites found at all — the gateway is not building one"
+  );
+  check(
+    "16.F.10.1: the reasoner's tool loop NEVER constructs, derives or reassigns one — it reads opts.security once, before the loop",
+    !/\bbuildSecurityContext\(|\bderiveForAgent\(|\bunrestrictedSecurityContext\(|\bsecurity\s*=/.test(reasonerClean) &&
+      /const\s+allowedTools\s*=\s*security\.allowedTools;/.test(reasonerClean) &&
+      /const\s+capabilities\s*=\s*security\.capabilities;/.test(reasonerClean),
+    "a context built or reassigned inside the loop could be influenced by a model turn, which is the one thing 16.F.10.1 forbids"
   );
 
   const toolsSrc = fs.readFileSync(TOOLS_PATH, "utf8");
@@ -535,8 +593,18 @@ if (notExercised.length) {
 }
 console.log(
   "\nA floor, not a proof: this suite catches a swapped or hoisted call site. It cannot see a\n" +
-  "rewrite that keeps the same five names in the same five relative positions while gutting what\n" +
-  "runs between them — that is what 16.B.18.4's security-context object (16.F.10, not built) is for."
+  "rewrite that keeps the same names in the same relative positions while gutting what runs\n" +
+  "between them.\n" +
+  "\n16.F.10's security-context object SHIPPED 2026-08-25, so the half of that gap this file used\n" +
+  "to name as 'not built' is now closed at the CALL SITES: rights are derived once, by the\n" +
+  "gateway, and carried as one object, so there is no longer a pair of same-typed sibling\n" +
+  "arguments anywhere on the request path to swap or forget. See evals/security-context.mjs for\n" +
+  "the behavioural half (the model cannot widen it; a hop can only narrow it).\n" +
+  "\nWHAT IS STILL CONVENTION: `capabilities` and `allowedTools` remain the same TYPE\n" +
+  "(Set<string> | undefined), so the two lines inside buildSecurityContext() could in principle\n" +
+  "still be written crossed. That is now ONE greppable place instead of five, and it is asserted\n" +
+  "behaviourally rather than by counting text — but branded types would make it a compile error,\n" +
+  "and that is named as remaining work in docs/ROADMAP.md's struck 16.F.10 entry."
 );
 console.log("=".repeat(78));
 

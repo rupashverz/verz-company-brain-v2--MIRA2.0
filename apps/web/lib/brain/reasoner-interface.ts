@@ -19,18 +19,23 @@
  * Any implementation registered here MUST, and 16.C.2's conformance suite is
  * what will hold it to them:
  *
- *   1. TOOLS HONOURED. Only tools in `allowedTools` are offered to the model.
- *      The model is not told about the rest — it cannot call what it never
- *      saw, so someone without a capability gets an answer that simply does
- *      not mention it, rather than a refusal mid-sentence that reads like a
- *      malfunction.
+ *   1. TOOLS HONOURED. Only tools in `security.allowedTools` are offered to
+ *      the model. The model is not told about the rest — it cannot call what
+ *      it never saw, so someone without a capability gets an answer that
+ *      simply does not mention it, rather than a refusal mid-sentence that
+ *      reads like a malfunction.
  *
  *   2. REDACTION APPLIED. Field-level gating runs on every tool result before
- *      it reaches the model, driven by `capabilities`. This is check ⑤, and it
- *      is separate from guarantee 1 because a capability that maps onto a few
- *      FIELDS cannot be enforced by withholding the whole tool: hiding
- *      `client_360` to conceal a contract value would take contacts, websites
- *      and ticket history with it.
+ *      it reaches the model, driven by `security.capabilities`. This is check
+ *      ⑤, and it is separate from guarantee 1 because a capability that maps
+ *      onto a few FIELDS cannot be enforced by withholding the whole tool:
+ *      hiding `client_360` to conceal a contract value would take contacts,
+ *      websites and ticket history with it.
+ *
+ *      **16.F.10 made both of these read from ONE object rather than two
+ *      optional, identically-typed, independently-passed sets.** A reasoner
+ *      cannot now honour guarantee 1 against one asker's rights and guarantee
+ *      2 against another's, because there is only one thing to read.
  *
  *   3. TRACE EMITTED. One entry per tool invocation, returned rather than
  *      written, so the reasoner keeps no opinion about persistence. **A run
@@ -79,16 +84,25 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { LlmUsage } from "@/lib/brain/llm/types";
 import type { ToolTrace } from "@/lib/brain/trace";
+import type { SecurityContext } from "@/lib/brain/security-context";
 
 export type ReasonerTier = "cheap" | "medium" | "strong";
 
 /**
- * One options object rather than seven positional parameters (§15.3.1).
+ * One options object rather than seven positional parameters (§15.3.1), and
+ * since 16.F.10 ONE SECURITY CONTEXT rather than two same-typed siblings
+ * inside it.
  *
- * The old signature was `(supabase, question, clientIdHint, allowedTools,
+ * The 15.3.1 signature was `(supabase, question, clientIdHint, allowedTools,
  * systemPrompt, capabilities, tier)`. Four of those are optional and three are
  * sets or strings, so a caller that passed `capabilities` where `allowedTools`
  * belonged would type-check cleanly and silently gate on the wrong thing.
+ * 15.3.1 fixed the POSITIONS. It did not fix the pair: `allowedTools?:
+ * Set<string>` and `capabilities?: Set<string>` sat here as siblings of the
+ * identical type, so `{ allowedTools: caps, capabilities: tools }` still
+ * compiled, and — worse — OMITTING either was legal and meant UNFILTERED, not
+ * "none". 16.F.10 replaces both with one `security` object that the gateway
+ * builds and nothing downstream re-derives. See `lib/brain/security-context.ts`.
  */
 export interface ReasonerRequest {
   supabase: SupabaseClient;
@@ -96,16 +110,34 @@ export interface ReasonerRequest {
   /** The client the asker is currently looking at, if any. Context, not a filter. */
   clientIdHint?: string;
   /**
-   * Which tools this asker may use, from lib/brain/access.ts. Undefined means
-   * "no filtering" — the v1 behaviour, kept so the eval suite and any machine
-   * caller behave exactly as before.
+   * WHO IS ASKING AND WHAT THEY MAY SEE — 16.F.10. Built ONCE by the gateway,
+   * never re-derived here, never influenced by anything the model produced.
    *
-   * The model is only SHOWN the permitted tools. It cannot call what it never
-   * saw, so someone without the Money capability gets an answer that simply
-   * does not mention prices, rather than a refusal mid-sentence that reads
-   * like a malfunction.
+   * REQUIRED, and that is the point. It replaced two OPTIONAL fields —
+   * `allowedTools?: Set<string>` and `capabilities?: Set<string>` — whose
+   * absence meant *unfiltered*, so a caller that simply forgot one shipped an
+   * unredacted answer and compiled cleanly. The console's prompt tester
+   * genuinely wanted that, and nothing distinguished its deliberate omission
+   * from an accidental one. It now says so out loud via
+   * `unrestrictedSecurityContext(reason, origin)`.
+   *
+   * Two guarantees this interface makes about it, both exercised by
+   * `evals/security-context.mjs`:
+   *
+   *   TOOLS. `security.allowedTools` is the ONLY set the model is offered.
+   *   Undefined means unrestricted — the long-standing contract, unchanged, so
+   *   machine callers behave exactly as before. The model cannot call what it
+   *   never saw, so someone without the Money capability gets an answer that
+   *   simply omits prices rather than a refusal mid-sentence.
+   *
+   *   FIELDS. `security.capabilities` drives field-level redaction inside a
+   *   tool result. Separate from the tool set because they solve different
+   *   halves of one problem: a capability mapping onto a whole tool is enforced
+   *   by withholding the tool, but Money maps onto a few FIELDS inside
+   *   client_360, so hiding the tool to conceal a contract value would take
+   *   contacts, websites and ticket history with it.
    */
-  allowedTools?: Set<string>;
+  security: SecurityContext;
   /**
    * The live system prompt, resolved by the caller via getAssistantConfig().
    *
@@ -115,16 +147,6 @@ export interface ReasonerRequest {
    * built-in, which is what every existing caller gets.
    */
   systemPrompt?: string;
-  /**
-   * The asker's capabilities, for FIELD-level gating inside a tool result.
-   *
-   * Separate from `allowedTools` because they solve different halves of the
-   * same problem. A capability that maps onto a whole tool is enforced by not
-   * showing the tool. Money maps onto a few FIELDS inside client_360, so it
-   * has to be enforced inside the result — hiding the tool entirely to conceal
-   * a contract value would take contacts, websites and ticket history with it.
-   */
-  capabilities?: Set<string>;
   /**
    * Which tier answers this question, from lib/brain/router.ts.
    *

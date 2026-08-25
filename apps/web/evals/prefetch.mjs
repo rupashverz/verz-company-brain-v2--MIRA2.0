@@ -499,15 +499,41 @@ function phaseStatic() {
       }
     }
     const callText = routeClean.slice(fireCallMatch.index, end + 1);
+    // ── 16.F.10 (wave 19) — THIS CALL WAS THE ITEM'S OWN WORKED EXAMPLE ──────
+    //
+    // Until 2026-08-25 this read:
+    //
+    //     firePrefetchForQuestion(conversationId, supabase, body.question,
+    //                             identity.isServiceCaller ? undefined : identity.capabilities,
+    //                             tools)
+    //
+    // FIVE positional parameters whose LAST TWO were both `Set<string> |
+    // undefined` — so `(…, tools, capabilities)` compiled cleanly and gated on
+    // the wrong thing at both ends. 16.F.10's roadmap text describes exactly
+    // that hazard and attributes it to `answerQuestion`'s "seven positional
+    // parameters", which §15.3.1 had already fixed on 2026-08-24. THIS was
+    // where it actually still lived.
+    //
+    // The two checks below therefore became one: there is a single argument,
+    // and it is the same object the model's own tool calls are gated by.
     check(
-      "the prefetch call passes `tools` (the same allowedToolNames() result the model is offered) as an argument",
-      /,\s*tools\s*\)/.test(callText.replace(/\s+/g, " ")),
+      "16.F.10: the prefetch is gated by the gateway's ONE security context — not by two adjacent, identically-typed, swappable Sets",
+      /,\s*security\s*\)/.test(callText.replace(/\s+/g, " ")),
       callText.replace(/\s+/g, " ")
     );
     check(
-      "…and passes the SAME service-caller capability exemption every other tool-call path uses",
-      /identity\.isServiceCaller\s*\?\s*undefined\s*:\s*identity\.capabilities/.test(callText),
-      callText.replace(/\s+/g, " ")
+      "…and `security` is the identical object direct.run() is handed, so the speculative call cannot be gated more loosely than a live one",
+      /direct\.run\(\{[\s\S]{0,600}?\n\s*security,/.test(routeClean),
+      "direct.run({ … security, … }) not found — the prefetch and the model would be reading different rights"
+    );
+    // The gate INSIDE tools.ts reads that object rather than a parameter of
+    // its own. Asserted here because the call site above proves only what was
+    // passed, not what the callee does with it.
+    check(
+      "…and firePrefetchForQuestion itself reads `security.allowedTools` / `security.capabilities`, with no parameter of its own to disagree with them",
+      /const allowedTools = security\.allowedTools;/.test(toolsClean) &&
+        /executeBrainTool\(supabase, "search_clients", \{ query: candidate \}, security\.capabilities\)/.test(toolsRaw),
+      "tools.ts's prefetch helper is not reading the context it was handed"
     );
   }
 

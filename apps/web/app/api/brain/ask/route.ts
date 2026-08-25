@@ -20,6 +20,7 @@ import { ReasonerError, writeTrace, type ToolTrace } from "@/lib/brain/trace";
 import { direct } from "@/lib/brain/reasoners";
 import type { LlmUsage } from "@/lib/brain/llm/types";
 import { resolveIdentity, allowedToolNames, touchEmployee } from "@/lib/brain/access";
+import { buildSecurityContext } from "@/lib/brain/security-context";
 import { checkToolCallPolicies } from "@/lib/brain/policy";
 import { hasValidServiceToken } from "@/lib/auth";
 import {
@@ -506,6 +507,69 @@ export async function POST(req: NextRequest) {
     console.warn(`[brain/ask] injection guard flagged the question — ${questionGuard.detail}`);
   }
 
+  // Only the tools this person may use are offered to the model. The model
+  // cannot call what it never saw, so a missing capability produces an answer
+  // that omits that ground rather than a mid-sentence refusal.
+  //
+  // FREE ON THIS PATH, which is why it can sit above every branch: the identity
+  // was resolved WITH `assistantKey`, so `resolve_access_context()` already
+  // returned this agent's permitted tool names in the same trip (16.B.16.4),
+  // and `allowedToolNames` returns a copy of them without querying anything.
+  const resolvedTools = identity.isServiceCaller
+    ? undefined
+    : await allowedToolNames(supabase, assistantKey, identity);
+
+  // ── 16.F.10 — THE GATEWAY BUILDS THE SECURITY CONTEXT, ONCE ───────────────
+  //
+  // THIS LINE, and nowhere else on the live request path. Everything after it
+  // reads `security.*`; nothing re-derives who this is or what they may see.
+  //
+  // ABOVE EVERY BRANCH, deliberately, and for the same reason 16.B.1's
+  // injection guard sits above every branch a few lines up: a request's rights
+  // are a property of the REQUEST, not of whichever lane happens to answer it.
+  // Built inside the reasoner branch it would exist for a model answer and not
+  // for the dify handoff, the static introduction, the fast path or the cache —
+  // and the cache-eligibility check at the bottom of this function, which
+  // decides whether an answer may be STORED under a capability fingerprint,
+  // runs outside that branch. That check reading a hand-written copy of the
+  // rule while the reasoner read the real one is exactly the two-sources-of-
+  // truth split this object exists to end.
+  //
+  // This is also the first point where every input exists: `resolveChannel`
+  // gave the door, agent and department; `resolveIdentity` gave the person and
+  // their capabilities; `allowedToolNames` — the line immediately above — gave
+  // the tool set. Building it earlier would mean building it from facts that
+  // had not been resolved yet, which is how a context ends up carrying a
+  // placeholder that reads like a decision.
+  //
+  // WHAT THIS REPLACED, because the shape is the point. Four hand-written
+  // copies of `identity.isServiceCaller ? undefined : identity.capabilities`
+  // and one of the tool equivalent were spread across this file — at the fast
+  // path, the prefetch, direct.run() and the cache-eligibility check — and the
+  // only thing keeping them in step was `evals/permission-order.mjs` COUNTING
+  // them (`capsHole.length === 4`), with a failure message asking the next
+  // person to update the number by hand. The rule now lives in
+  // `buildSecurityContext`, and this file contains it ZERO times in executable
+  // code — the sentence above is a comment, which is why the eval asserting
+  // that reads comment-stripped source. CLAUDE.md has two incidents on record
+  // of a checker matching its own documentation; this is the third shape of it,
+  // caught while writing rather than on the first run.
+  //
+  // The service-caller exemption is applied INSIDE the builder, so passing
+  // `resolvedTools` here is safe even though a service caller must be offered
+  // everything: the builder discards it rather than trusting this call site to
+  // have remembered the ternary.
+  const security = buildSecurityContext({
+    identity,
+    resolvedTools,
+    channelKey: channel.key,
+    agentKey: channel.agentKey,
+    // From the `assistants` embed resolveChannel already makes — no extra round
+    // trip on a pre-model path measured at 301ms per trip (16.B.16).
+    departmentKey: channel.agentDepartmentKey,
+    origin: "brain/ask",
+  });
+
   if (isIdentityQuestion(body.question)) {
     // Read from the assistant record so an edit in the console takes effect,
     // falling back to the built-in constant when nobody has overridden it.
@@ -563,13 +627,6 @@ export async function POST(req: NextRequest) {
     lane = "model";
   } else {
     try {
-      // Only the tools this person may use are offered to the model. The
-      // model cannot call what it never saw, so a missing capability produces
-      // an answer that omits that ground rather than a mid-sentence refusal.
-      const tools = identity.isServiceCaller
-        ? undefined
-        : await allowedToolNames(supabase, assistantKey, identity);
-
       // 16.B.8. THE POLICY ENGINE. docs/ARCHITECTURE_DECISION.md's gateway
       // diagram places this between identity and the (not yet built) unified
       // permission context, i.e. as early as possible after identity — but
@@ -587,7 +644,12 @@ export async function POST(req: NextRequest) {
       // lib/brain/policy.ts's header for the same gap stated against
       // `undefined` tools (the service-caller case), which this inherits
       // rather than re-deciding.
-      const policyVerdict = await checkToolCallPolicies(supabase, tools);
+      // 16.F.10: reads the gateway's context rather than a separately-derived
+      // local. Still a compiler-enforced ordering link — `security` does not
+      // exist until `buildSecurityContext` has run, which does not exist until
+      // `allowedToolNames` has returned — so hoisting this above either still
+      // fails to build.
+      const policyVerdict = await checkToolCallPolicies(supabase, security.allowedTools);
       if (policyVerdict.verdict === "flag") {
         console.warn(`[brain/ask] policy flagged — ${policyVerdict.detail}`);
       } else if (policyVerdict.verdict !== "allow") {
@@ -679,11 +741,14 @@ export async function POST(req: NextRequest) {
       // Skipped entirely on a cache hit: a stored answer is already cheaper
       // than the one Postgres round trip this costs.
       //
-      // SAME GATE AS A LIVE TOOL CALL (16.A.6.3): `tools` and `capabilities`
-      // are exactly what the reasoner below would be given, so a refused or
-      // redacted result here refuses/redacts identically to the slow path —
-      // see lib/brain/fast-path.ts for why that is automatic rather than
-      // re-implemented.
+      // SAME GATE AS A LIVE TOOL CALL (16.A.6.3), and since 16.F.10 that is
+      // true BY CONSTRUCTION rather than by two expressions being written
+      // identically: this is handed the same `security` object direct.run()
+      // gets a few lines below, so a refused or redacted result here refuses
+      // and redacts identically to the slow path — see lib/brain/fast-path.ts.
+      // The pair of arguments it used to take (`{capabilities, tools}`, both
+      // `Set<string> | undefined`) is gone; there is one object and nothing to
+      // mismatch.
       // `identity` (row-level ABAC, 16.B.14) is deliberately NOT passed here,
       // matching reasoner.ts's own call to executeBrainTool exactly: that
       // parameter is not yet threaded through a live question anywhere on
@@ -691,12 +756,7 @@ export async function POST(req: NextRequest) {
       // "NOT YET POPULATED FROM A LIVE QUESTION"), so passing it only here
       // would apply a row-scope restriction to the fast path that the slow
       // path does not apply, which is the opposite of "the SAME gate".
-      const fastPath = cached.hit
-        ? null
-        : await tryFastPath(supabase, body.question, {
-            capabilities: identity.isServiceCaller ? undefined : identity.capabilities,
-            tools,
-          });
+      const fastPath = cached.hit ? null : await tryFastPath(supabase, body.question, security);
 
       if (cached.hit) {
         answer = cached.answer;
@@ -731,11 +791,18 @@ export async function POST(req: NextRequest) {
       } else {
         // 16.A.7 — PRE-EMPTIVE FIRST LOOKUP, fired here and nowhere earlier.
         //
-        // This is the first point in the request where BOTH facts it needs are
-        // already resolved: `tools` (the same allowedToolNames() result the
-        // model itself will be offered, computed above) and `identity.capabilities`
-        // — a prefetch is not exempt from the gate a live tool call gets, and
-        // firing before either was known would mean guessing at both.
+        // Everything it needs is already resolved: since 16.F.10 that is the
+        // single `security` object — the same one the model's own tool calls
+        // are gated by — instead of the two loose `Set<string> | undefined`
+        // arguments it used to take in positions 4 and 5. A prefetch is not
+        // exempt from the gate a live tool call gets, and firing before the
+        // context existed would mean guessing at both halves of it.
+        //
+        // THIS CALL WAS THE ITEM'S OWN WORKED EXAMPLE, STILL LIVE. It read
+        // `firePrefetchForQuestion(conversationId, supabase, body.question,
+        // capabilities, tools)` — five positional parameters whose last two
+        // were the identical type, so swapping them compiled. There is now one
+        // argument and nothing to swap.
         //
         // Placed BEFORE routeQuestion() and its own Promise.all, not after:
         // this call is synchronous and does not await anything, so the
@@ -751,13 +818,7 @@ export async function POST(req: NextRequest) {
         // one extra concurrent query and nothing else; see
         // lib/brain/prefetch-candidates.ts for the measured reason most
         // sentence-shaped questions will miss it safely rather than use it.
-        firePrefetchForQuestion(
-          conversationId,
-          supabase,
-          body.question,
-          identity.isServiceCaller ? undefined : identity.capabilities,
-          tools
-        );
+        firePrefetchForQuestion(conversationId, supabase, body.question, security);
 
         // 16.F.12 — TWO SEPARATE QUERIES, deliberately, not one .select() list
         // naming all four columns together. PostgREST errors — and returns
@@ -838,10 +899,13 @@ export async function POST(req: NextRequest) {
           supabase,
           question: body.question,
           clientIdHint: body.clientId,
-          allowedTools: tools,
           systemPrompt,
-          // Undefined for service callers, so nothing changes for n8n or Dify.
-          capabilities: identity.isServiceCaller ? undefined : identity.capabilities,
+          // 16.F.10. ONE object, built by the gateway above, carrying the tool
+          // set AND the capability set that used to arrive here as two
+          // independent, optional, identically-typed fields. The service-caller
+          // exemption (both undefined, so nothing changes for n8n or Dify) is
+          // applied once inside the builder rather than restated here.
+          security,
           tier,
           promptVersionId: promptVersionUsed,
           // 16.A.2: generated above, before any of this started, so a question that
@@ -1021,12 +1085,21 @@ export async function POST(req: NextRequest) {
   // writeTrace is: the function can be frozen the moment the response returns.
   if (cacheEnabled && cacheAddress && cacheStatus !== "hit") {
     const eligible = cacheEligibility({
-      isServiceCaller: identity.isServiceCaller,
+      isServiceCaller: security.isServiceCaller,
       turnSource,
-      // The SAME expression handed to direct.run(), so eligibility sees exactly
-      // what redaction saw. Passing identity.capabilities here instead would let
-      // a service caller’s unredacted answer be stored under a narrow fingerprint.
-      capabilities: identity.isServiceCaller ? undefined : identity.capabilities,
+      // 16.F.10 — the SAME OBJECT handed to direct.run(), so eligibility sees
+      // exactly what redaction saw. It used to be the same EXPRESSION, written
+      // out again here, and the comment on it warned that passing
+      // `identity.capabilities` instead would let a service caller's unredacted
+      // answer be stored under a narrow fingerprint. That warning is now
+      // structural: there is one object, built once, and this reads it.
+      //
+      // `cacheEligibility` still takes the two as separate parameters rather
+      // than a context, deliberately — they are a `boolean` and a `Set`, so
+      // there is no swap hazard between them, and its own eval
+      // (`evals/cache-capability-split.mjs`) constructs them directly in a
+      // dozen fixtures. Changing its signature would be churn for no boundary.
+      capabilities: security.capabilities,
       answer,
       trace,
     });

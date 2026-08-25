@@ -1,4 +1,10 @@
-import type { BrainIdentity } from "./access.ts";
+// 16.F.10: the cascade takes the gateway's SecurityContext, not a bare
+// BrainIdentity. `settle()` delegates to `isDepartmentReachable` in fanout.ts
+// — never a second copy of the rule — so the two files must agree on what a
+// reachability decision is made ABOUT, and the answer is now "the one object
+// the gateway built" rather than "whichever of several loose facts a caller
+// happened to have to hand".
+import type { SecurityContext } from "./security-context.ts";
 // `.ts` on a relative import, deliberately — the same reason access.ts and
 // fanout.ts state for their own imports. `evals/supervisor.mjs` loads this
 // module with raw Node, which does no extension resolution.
@@ -410,8 +416,8 @@ export async function decideFromClassifier(
  * that decides "decided" vs "refused" — see this file's header for why this
  * runs uniformly across all three steps, including channel binding.
  */
-function settle(identity: BrainIdentity, departmentKey: string, method: SupervisorMethod): SupervisorDecision {
-  if (!isDepartmentReachable(identity, departmentKey)) {
+function settle(security: SecurityContext, departmentKey: string, method: SupervisorMethod): SupervisorDecision {
+  if (!isDepartmentReachable(security, departmentKey)) {
     return {
       verdict: "refused",
       method,
@@ -432,7 +438,7 @@ function settle(identity: BrainIdentity, departmentKey: string, method: Supervis
  * header for the full reasoning; this is the composition alone.
  */
 export async function decideSupervisor(
-  identity: BrainIdentity,
+  security: SecurityContext,
   input: SupervisorInput
 ): Promise<SupervisorDecision> {
   // Defensive, and should be unreachable via a real request path — the
@@ -442,7 +448,7 @@ export async function decideSupervisor(
   // `fanout.ts`'s `planFanout`'s identical guard and identical reasoning: this
   // is not "may not ask THIS department", it is "may not use the Brain at
   // all", a different, broader fact.
-  if (!identity.allowed) {
+  if (!security.allowed) {
     return {
       verdict: "refused",
       refusalReason: "identity_not_allowed",
@@ -451,14 +457,14 @@ export async function decideSupervisor(
   }
 
   const bound = decideFromChannelBinding(input.channel);
-  if (bound) return settle(identity, bound, "channel_binding");
+  if (bound) return settle(security, bound, "channel_binding");
 
   const ruled = decideFromRules(input.question, input.rules ?? []);
-  if (ruled) return settle(identity, ruled, "rule");
+  if (ruled) return settle(security, ruled, "rule");
 
   if (input.classify) {
     const classified = await decideFromClassifier(input.question, input.classify.candidates, input.classify.call);
-    if (classified) return settle(identity, classified, "classifier");
+    if (classified) return settle(security, classified, "classifier");
   }
 
   return {
