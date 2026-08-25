@@ -89,6 +89,48 @@ import type { SecurityContext } from "@/lib/brain/security-context";
 export type ReasonerTier = "cheap" | "medium" | "strong";
 
 /**
+ * ── 16.A.4 — WHAT A RUN CAN SAY WHILE IT IS STILL RUNNING ───────────────────
+ *
+ * A seventh guarantee is NOT being added here, and that is deliberate. These
+ * events are a PROGRESS REPORT, never the answer: every one of the six
+ * guarantees is about what a run produces and records, and a caller that
+ * ignores this callback entirely — which is every caller but the web chat's SSE
+ * mode — gets a byte-identical result. Anything that made the answer depend on
+ * having consumed a stream would have made the stream load-bearing, and a
+ * progress channel that is load-bearing is a second source of truth about what
+ * MIRA said.
+ *
+ *   delta  A fragment of assistant TEXT, exactly as the model produced it, in
+ *          order. Never reasoning, never tool-call arguments — see `onDelta` in
+ *          lib/brain/llm/types.ts for why the adapter refuses to forward those.
+ *
+ *   tool   A tool is being called. Name and round only; never arguments, and
+ *          never results. The tool NAMES are already visible to this asker (the
+ *          model was offered exactly the tools they may use), so this discloses
+ *          nothing the request did not already grant — which is not true of the
+ *          arguments, which can carry a client name, or the results, which are
+ *          the thing redaction exists for.
+ *
+ *   reset  DISCARD EVERY `delta` RECEIVED SINCE THE LAST `reset`. A model is
+ *          allowed to write a sentence and then call a tool, and nothing says
+ *          which is coming until the round ends. Without this, that preamble
+ *          would sit above the real answer on screen while
+ *          `ai_conversations.answer` recorded only the answer — a screen and a
+ *          ledger disagreeing about what was said, which is the failure this
+ *          repo keeps re-learning under other names.
+ *
+ * The transport-level guarantee that makes all of this safe is stated where it
+ * is implemented, in `/api/brain/ask`: the stream ends with the authoritative
+ * answer, and the client REPLACES its accumulated preview with it. So a bug in
+ * any of the three event kinds costs a flicker, never a wrong answer left on
+ * screen.
+ */
+export type ReasonerEvent =
+  | { type: "delta"; text: string }
+  | { type: "tool"; name: string; round: number }
+  | { type: "reset" };
+
+/**
  * One options object rather than seven positional parameters (§15.3.1), and
  * since 16.F.10 ONE SECURITY CONTEXT rather than two same-typed siblings
  * inside it.
@@ -169,6 +211,18 @@ export interface ReasonerRequest {
    * that decision is deterministic on the id so every call in one chain agrees.
    */
   conversationId?: string | null;
+  /**
+   * 16.A.4 — where progress goes while the run is still running.
+   *
+   * OPTIONAL, AND ABSENT IS THE DEFAULT FOR EVERY CALLER THAT EXISTED BEFORE
+   * IT. When it is not supplied the run makes exactly the provider request it
+   * always made (`onDelta` is what turns streaming on at the adapter, and it is
+   * only built when this is present), so n8n, the Lark webhook, the console's
+   * prompt tester and eleven evals are untouched by this field existing.
+   *
+   * NOT part of `ReasonerResult`, and not a guarantee. See `ReasonerEvent`.
+   */
+  onEvent?: (event: ReasonerEvent) => void;
   /** The prompt version being exercised, so the result can carry it back. */
   promptVersionId?: string | null;
 }

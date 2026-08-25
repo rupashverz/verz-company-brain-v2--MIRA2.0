@@ -47,8 +47,17 @@ per model call  11–16s            most questions make only 2–3 calls
 input per call  12,857 tokens, 48% cached
 repeat rate     605 questions, 149 distinct — 4.06x
 fast path       static:introduction answers in 1,069ms, no model call
-streaming       none anywhere in the provider layer
+streaming       web SSE since 16.A.4 (2026-08-25); Lark still text-ack only
 ```
+
+**That last line said `none anywhere in the provider layer` until 16.A.4.** The
+Moonshot adapter now assembles an identical `LlmResponse` from `stream: true`
+deltas when — and only when — a caller supplies a token sink, and
+`/api/brain/ask` re-delivers them as server-sent events on `stream: true`. The
+web chat renders the final generation round as it is written; measured on a
+real question, 4.4s of a 39.8s answer stopped being silence. **It is one
+channel, not "the channels":** Lark still acknowledges with a line of text and
+posts the finished answer, and the card-patching half of 16.A.4 is unbuilt.
 
 Round count is already low — 354 of 361 conversations use 1 or 2 tool rounds
 (re-measured 2026-08-23; it was 220 of 232, and the share rose from 95% to 98%).

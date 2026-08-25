@@ -96,6 +96,53 @@ export interface LlmChatOptions {
    * directly may not, and should not be forced to invent one.
    */
   deadlineAt?: number;
+  /**
+   * INCREMENTAL TEXT, as the model produces it — 16.A.4.
+   *
+   * PRESENCE IS THE SWITCH. Omitted (every caller before this existed, and
+   * every caller today except the web chat's SSE mode) means the adapter makes
+   * exactly the request it always made and this file's other contracts are
+   * untouched. Supplied means the adapter asks the provider to stream and
+   * assembles the same `LlmResponse` from the deltas — so the RESULT is
+   * identical either way and only the arrival is different.
+   *
+   * A CALLBACK RATHER THAN AN ASYNC ITERATOR, deliberately. The reasoner's loop
+   * is not one generation: it is up to six rounds, most of which produce tool
+   * calls and no prose at all. An iterator would force every caller to consume
+   * a stream even when it wants the finished answer, and would have to invent a
+   * meaning for "the stream" across rounds. A callback is additive: the one
+   * caller that wants tokens passes one, and nothing else changes shape.
+   *
+   * ONLY ASSISTANT TEXT REACHES IT. Never `reasoning_content` — `LlmResponse`
+   * already says visible reasoning is "never sent to clients", and a streaming
+   * path that forwarded it would defeat that in the one place nobody would
+   * think to look. Never tool-call arguments either: those are an internal
+   * instruction to us, not something anybody asked to read.
+   *
+   * IT MAY BE CALLED FOR A ROUND THAT TURNS OUT NOT TO BE THE LAST. A model is
+   * allowed to write a sentence and then call a tool, and nothing in the
+   * protocol says which is coming until the round finishes. Deciding what to do
+   * about that is the caller's job, not the adapter's — see `onEvent` in
+   * lib/brain/reasoner-interface.ts, where the loop turns a tool round's
+   * discarded preamble into an explicit `reset`.
+   */
+  onDelta?: (text: string) => void;
+  /**
+   * EVERYTHING SENT TO `onDelta` SINCE THE LAST CALL TO THIS IS VOID — 16.A.4.
+   *
+   * Called when an attempt that had already streamed text fails and is about to
+   * be retried. `PER_CALL_MS` caps one attempt at 45s while the reasoner's
+   * budget is 85s, so a slow round can abort with time left on the clock, and
+   * the adapter's long-standing behaviour is to try again. The second attempt
+   * writes the answer again from the beginning — so without this the two
+   * attempts concatenate into one reply that says everything twice.
+   *
+   * Separate from `onDelta` rather than a `null` sentinel through it: a
+   * retraction is a different statement from a fragment of text, and the two
+   * being the same channel is how "" and "the answer so far is void" end up
+   * being told apart by a truthiness check somebody later tidies away.
+   */
+  onDiscard?: () => void;
 }
 
 export interface LlmProvider {

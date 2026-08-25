@@ -262,6 +262,17 @@ export async function answerQuestion(
   // re-reading a field that something could have swapped underneath them.
   const allowedTools = security.allowedTools;
   const capabilities = security.capabilities;
+  // 16.A.4. Read once, beside the security context, for the same reason: it is
+  // a property of the REQUEST and nothing a model turn produces may change it.
+  // Absent for every caller but the web chat's SSE mode, and absent is what
+  // keeps the provider call byte-identical to what it has always been.
+  const onEvent = opts.onEvent;
+  const onDelta = onEvent ? (text: string) => onEvent({ type: "delta", text }) : undefined;
+  // The provider's retry retraction and this loop's tool-round retraction are
+  // the same statement to the client — "what you have is void" — so they land
+  // on the same event rather than on two the caller would have to handle
+  // identically.
+  const onDiscard = onEvent ? () => onEvent({ type: "reset" }) : undefined;
 
   // 16.0.4: the MODEL decides the adapter, not BRAIN_LLM_PROVIDER. Resolved
   // once per question rather than per round — a mid-question vendor switch
@@ -353,6 +364,16 @@ export async function answerQuestion(
         tools,
         tier,
         deadlineAt: loopStartedAt + WALL_CLOCK_BUDGET_MS,
+        // 16.A.4. Handed to EVERY round, not to a round this loop has somehow
+        // decided is the last one — it cannot know that, and a version that
+        // guessed would be wrong in exactly the case that matters. A round is
+        // revealed as terminal only by its own finish reason, so what the
+        // model writes on a round that then calls a tool is retracted below
+        // rather than withheld here. In practice a tool round emits no prose
+        // at all, so what a person sees is the existing waiting state through
+        // the lookups and then the final answer arriving as it is written.
+        onDelta,
+        onDiscard,
       });
       lastModel = response.model;
       totalUsage.inputTokens += response.usage.inputTokens;
@@ -398,6 +419,14 @@ export async function answerQuestion(
         (totalUsage.reasoningTokens ?? 0) + (response.usage.reasoningTokens ?? 0);
 
       if (response.finishReason === "tool_calls" && response.toolCalls.length) {
+        // 16.A.4. THE RETRACTION. This round produced text AND then decided to
+        // call a tool, so whatever was streamed a moment ago is a preamble to
+        // work that has not happened yet — not part of the answer, which is
+        // assembled from a later round and is the only thing
+        // `ai_conversations.answer` will hold. Emitted only when there is
+        // something to retract, so an ordinary tool round (which writes no
+        // prose at all) stays silent.
+        if (response.content) onEvent?.({ type: "reset" });
         messages.push({ role: "assistant", content: response.content, toolCalls: response.toolCalls });
         for (const call of response.toolCalls) {
           // Belt and braces. The model was only shown the permitted tools, so
@@ -413,6 +442,14 @@ export async function answerQuestion(
             });
             continue;
           }
+          // 16.A.4. AFTER the out-of-scope refusal, not before it. Announcing
+          // a tool this asker may not use would put a capability they do not
+          // hold on their screen, and would report work that never happened —
+          // the progress line has to describe the run, not the model's wish.
+          // Name and round only, never `call.arguments`: those can carry a
+          // client name, and a progress line is not a disclosure channel. See
+          // ReasonerEvent in lib/brain/reasoner-interface.ts.
+          onEvent?.({ type: "tool", name: call.name, round: round + 1 });
           const startedAt = Date.now();
           // 16.A.7 — a fresh telemetry slot per call, not one shared across
           // the round: find_client recurses into search_clients internally,

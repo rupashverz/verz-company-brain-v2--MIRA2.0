@@ -18,6 +18,7 @@ import { tierChains, type Tier } from "@/lib/brain/llm/registry";
 import { readModelPolicy, applyModelPolicy, type ChainEntry } from "@/lib/brain/model-policy";
 import { ReasonerError, writeTrace, type ToolTrace } from "@/lib/brain/trace";
 import { direct } from "@/lib/brain/reasoners";
+import type { ReasonerEvent } from "@/lib/brain/reasoner-interface";
 import type { LlmUsage } from "@/lib/brain/llm/types";
 import { resolveIdentity, allowedToolNames, touchEmployee } from "@/lib/brain/access";
 import { buildSecurityContext } from "@/lib/brain/security-context";
@@ -112,14 +113,55 @@ interface AskRequestBody {
    * known key, so the surface is a single value.
    */
   assistantKey?: string;
+  /**
+   * Deliver the answer as server-sent events instead of one JSON document —
+   * 16.A.4.
+   *
+   * NOT PRIVILEGED, unlike `promptVersionId` and `source`, and that is a
+   * decision rather than an oversight. This changes the SHAPE OF THE ENVELOPE
+   * and nothing else: the same gates run, the same reasoner runs, the same
+   * redaction runs, the same row is written, and the closing `final` event
+   * carries byte-for-byte what the JSON body would have carried. There is
+   * nothing here for a caller to gain by asking for it, so gating it would be
+   * ceremony — and it has to be reachable from an ordinary signed-in browser
+   * session, which is the only client that wants it.
+   *
+   * Strictly `=== true`. A truthy string like "false" arriving from a
+   * hand-rolled caller must not silently switch the envelope on a machine that
+   * is parsing JSON.
+   */
+  stream?: boolean;
 }
 
 export async function POST(req: NextRequest) {
-  const body = (await req.json()) as Partial<AskRequestBody>;
+  const parsed = (await req.json()) as Partial<AskRequestBody>;
 
-  if (!body.question || typeof body.question !== "string") {
+  if (!parsed.question || typeof parsed.question !== "string") {
     return NextResponse.json({ error: "question is required" }, { status: 400 });
   }
+
+  // 16.A.4 — REBOUND SO THE NARROWING SURVIVES A CLOSURE, and this is a real
+  // constraint rather than a stylistic preference.
+  //
+  // The guard above narrows `parsed.question` to `string`, but TypeScript
+  // discards property narrowing at every function boundary: `body` is a const
+  // holding a MUTABLE object, so inside the nested `produceAnswer` below the
+  // compiler has to assume something reassigned the field in between. Eight
+  // reads of `body.question` therefore stop compiling the moment the answering
+  // phase becomes its own function.
+  //
+  // The alternative was hoisting a `const question` and rewriting those eight
+  // call sites — which would have changed `tryFastPath(supabase, body.question,
+  // security)` and `firePrefetchForQuestion(..., body.question, ...)`, two
+  // expressions that `evals/fast-path.mjs` and `evals/prefetch.mjs` match
+  // against this file's source by exact text. Rebinding the type instead leaves
+  // every one of those reads untouched and makes the guarantee stronger: the
+  // question is a `string` for the whole function, not merely on the paths the
+  // compiler could follow.
+  const body: Partial<AskRequestBody> & { question: string } = {
+    ...parsed,
+    question: parsed.question,
+  };
 
   const supabase = supabaseService();
   const startedAt = Date.now();
@@ -162,8 +204,8 @@ export async function POST(req: NextRequest) {
   // anything else. The strict check stays — a typo must not become a channel
   // nobody can filter for — but an old spelling of one of our kinds is not a
   // typo, and treating it as one took the web console down for two hours.
-  const kind = normaliseKind(body.channel ?? "api");
-  if (!kind) {
+  const resolvedKind = normaliseKind(body.channel ?? "api");
+  if (!resolvedKind) {
     // An unknown kind is a caller bug, not a permission problem, and it must
     // not fall through to a default: that is how "lark " with a trailing space
     // would have become a channel nobody could ever filter for again.
@@ -172,6 +214,11 @@ export async function POST(req: NextRequest) {
       { status: 400 }
     );
   }
+  // 16.A.4 — the same rebinding `body.question` needs, and for the same reason:
+  // the guard above proves this is a real kind, and that proof is discarded at
+  // the boundary of the nested answering phase, where `kind` is read twice.
+  // Named once here rather than asserted at each read.
+  const kind = resolvedKind;
 
   // 15.3.2. Which agent, resolved once and threaded from here.
   //
@@ -327,43 +374,13 @@ export async function POST(req: NextRequest) {
   // jobs, not two copies of one.
   const reasoner =
     channel.agentReasonerKey?.trim() || settingOrEnv("BRAIN_REASONER") || "direct";
-  let answer: string;
-  let modelUsed: string;
-  // 16.A.11 — THE LANE. Did this turn reach a model AT ALL, decided once, at
-  // the same four points modelUsed is already set below, never inferred from
-  // model_used afterwards. Distinct from routingLabel: that answers WHICH
-  // TIER and only means anything once a request is already known to need a
-  // model, so it stays null for two of this variable's three values. See
-  // lib/brain/lane.ts for what each value means and why a fourth
-  // ("fast_path", 16.A.6) is not on the list yet.
-  let lane: Lane;
-  // Undefined for the Dify branch and for the static introduction — neither
-  // reports tokens. Left undefined rather than zeroed: zero is a claim that a
-  // call consumed nothing, which is a different statement from "not measured".
-  let usage: LlmUsage | undefined;
-  // What the router decided, so a downgrade is visible in the log rather than
-  // something to infer from which model happened to answer.
-  let routingLabel: string | null = null;
-  // 15.1.3 — THE LEDGER. Every one of these is a value this route already has
-  // and used to throw away. Declared beside answer/modelUsed/usage because
-  // they are decided inside the branch and written after it, the same shape.
-  // Null for the Dify branch and the static introduction, correctly: neither
-  // picks a tier or runs a prompt, and zero would be a claim rather than an
-  // absence.
-  let tierUsed: string | null = null;
-  let providerKey: string | null = null;
-  let promptVersionUsed: string | null = null;
-  // Empty for the Dify branch and the static introduction, correctly: neither
-  // calls a tool, so there is no path to record.
-  let trace: ToolTrace[] = [];
-
-  // 16.A.5. Resolved inside the reasoner branch, because the key includes the
-  // FULLY ASSEMBLED prompt — base or pinned, plus the escalation block, plus the
-  // channel formatting rules. Keying on the prompt VERSION would miss the last
-  // two, and 0101/0102 made them differ per channel.
-  let cacheAddress: ResolvedAddress | null = null;
-  let cacheStatus: "hit" | "miss" | "disabled" | "not_eligible" | "stored" | "error" = "disabled";
-  let cachedAt: string | null = null;
+  // 16.A.4: the per-answer ledger variables that used to be declared here —
+  // answer, modelUsed, lane, usage, routingLabel, tierUsed, providerKey,
+  // promptVersionUsed, trace and the three cache locals — now live at the top
+  // of `produceAnswer` below, which is the only place any of them is written or
+  // read. Nothing about them changed; they moved down one scope so that the
+  // answering phase can be RUN two ways (a JSON reply, or an SSE stream)
+  // without either delivery mode reaching into the other's state.
   // Default OFF, and an unrecognised value reads as off rather than on — 15.2.2.
   const cacheEnabled = isCacheEnabled(settingOrEnv("BRAIN_ANSWER_CACHE"));
 
@@ -570,6 +587,87 @@ export async function POST(req: NextRequest) {
     origin: "brain/ask",
   });
 
+  // ── 16.A.4 — THE ANSWERING PHASE, WHICH CAN BE DELIVERED TWO WAYS ─────────
+  //
+  // Everything ABOVE this line decides whether the request may run at all, and
+  // every one of those decisions is an HTTP STATUS: 400 for a caller bug, 403
+  // for identity, channel, policy and privileged parameters, 404 for an unknown
+  // prompt version, 429 for the rate limit and the spend cap. Everything BELOW
+  // it produces the answer.
+  //
+  // **That is the split streaming forces, and it is the reason the gates are
+  // not inside here.** The moment a `text/event-stream` response is returned
+  // the status code is already 200 and already sent; a refusal after that point
+  // can only be a line of text in a body the client has begun rendering. So the
+  // gates run first, unstreamed, exactly as they always have, and the stream
+  // does not open until the request has been cleared to run. A caller that is
+  // rate-limited gets the same 429 whether or not it asked for a stream.
+  //
+  // WHY A NESTED CLOSURE AND NOT A MODULE-LEVEL FUNCTION. This body reads about
+  // thirty things the gates above resolved — `security`, `channel`, `identity`,
+  // `employee`, `questionGuard`, `turnSource`, `pinnedPrompt`, the conversation
+  // id, the clock. Lifting it out would mean an argument list of that size, and
+  // an argument list of that size is precisely what 16.F.10 has just finished
+  // removing from this request path for the second time. Keeping it in this
+  // file is also what keeps `buildSecurityContext` appearing here exactly ONCE
+  // — `evals/permission-order.mjs` counts construction sites across named files
+  // and a new file would have been invisible to that census, which is the
+  // quietest possible way to grow a second gateway.
+  //
+  // IT RETURNS A VALUE RATHER THAN A `NextResponse`. The three refusals that
+  // genuinely belong inside the answering phase (policy, an unconfigured Dify,
+  // a reasoner that threw) still carry their exact status, and the caller turns
+  // that into a 403/502/503 in JSON mode or a visible `error` event in stream
+  // mode. Nothing about which turns are refused, or with what words, changed.
+  //
+  // ITS BODY IS DELIBERATELY NOT RE-INDENTED. Six hundred lines shifted two
+  // columns would be a six-hundred-line diff over a change that moved no logic
+  // at all, on a wave with no CI run and no deployment to catch what such a
+  // diff hides. The reviewable diff is the one where the only lines that
+  // changed are the lines that changed.
+  type AskOutcome =
+    | { kind: "ok"; body: Record<string, unknown> }
+    | { kind: "http"; status: number; body: Record<string, unknown> };
+
+  async function produceAnswer(onEvent?: (event: ReasonerEvent) => void): Promise<AskOutcome> {
+  let answer: string;
+  let modelUsed: string;
+  // 16.A.11 — THE LANE. Did this turn reach a model AT ALL, decided once, at
+  // the same four points modelUsed is already set below, never inferred from
+  // model_used afterwards. Distinct from routingLabel: that answers WHICH
+  // TIER and only means anything once a request is already known to need a
+  // model, so it stays null for two of this variable's three values. See
+  // lib/brain/lane.ts for what each value means and why a fourth
+  // ("fast_path", 16.A.6) is not on the list yet.
+  let lane: Lane;
+  // Undefined for the Dify branch and for the static introduction — neither
+  // reports tokens. Left undefined rather than zeroed: zero is a claim that a
+  // call consumed nothing, which is a different statement from "not measured".
+  let usage: LlmUsage | undefined;
+  // What the router decided, so a downgrade is visible in the log rather than
+  // something to infer from which model happened to answer.
+  let routingLabel: string | null = null;
+  // 15.1.3 — THE LEDGER. Every one of these is a value this route already has
+  // and used to throw away. Declared beside answer/modelUsed/usage because
+  // they are decided inside the branch and written after it, the same shape.
+  // Null for the Dify branch and the static introduction, correctly: neither
+  // picks a tier or runs a prompt, and zero would be a claim rather than an
+  // absence.
+  let tierUsed: string | null = null;
+  let providerKey: string | null = null;
+  let promptVersionUsed: string | null = null;
+  // Empty for the Dify branch and the static introduction, correctly: neither
+  // calls a tool, so there is no path to record.
+  let trace: ToolTrace[] = [];
+
+  // 16.A.5. Resolved inside the reasoner branch, because the key includes the
+  // FULLY ASSEMBLED prompt — base or pinned, plus the escalation block, plus the
+  // channel formatting rules. Keying on the prompt VERSION would miss the last
+  // two, and 0101/0102 made them differ per channel.
+  let cacheAddress: ResolvedAddress | null = null;
+  let cacheStatus: "hit" | "miss" | "disabled" | "not_eligible" | "stored" | "error" = "disabled";
+  let cachedAt: string | null = null;
+
   if (isIdentityQuestion(body.question)) {
     // Read from the assistant record so an edit in the console takes effect,
     // falling back to the built-in constant when nobody has overridden it.
@@ -581,14 +679,15 @@ export async function POST(req: NextRequest) {
     const difyApiKey = process.env.DIFY_APP_API_KEY;
 
     if (!difyBaseUrl || !difyApiKey) {
-      return NextResponse.json(
-        {
+      return {
+        kind: "http",
+        status: 503,
+        body: {
           error:
             "BRAIN_REASONER=dify but Dify is not configured (DIFY_API_BASE_URL / DIFY_APP_API_KEY missing). " +
             "See ai/dify/apps/maintenance-brain-agent.yml.",
         },
-        { status: 503 }
-      );
+      };
     }
 
     // Dify's Chat Messages API — https://docs.dify.ai (Chat App API).
@@ -612,10 +711,11 @@ export async function POST(req: NextRequest) {
 
     if (!difyResponse.ok) {
       const text = await difyResponse.text();
-      return NextResponse.json(
-        { error: `Dify request failed: ${difyResponse.status} ${text}` },
-        { status: 502 }
-      );
+      return {
+        kind: "http",
+        status: 502,
+        body: { error: `Dify request failed: ${difyResponse.status} ${text}` },
+      };
     }
 
     const difyResult = await difyResponse.json();
@@ -661,10 +761,14 @@ export async function POST(req: NextRequest) {
           question: body.question,
           detail: policyVerdict.detail,
         });
-        return NextResponse.json(
-          { error: policyVerdict.message ?? "This request is blocked by policy.", reason: policyVerdict.reason },
-          { status: 403 }
-        );
+        return {
+          kind: "http",
+          status: 403,
+          body: {
+            error: policyVerdict.message ?? "This request is blocked by policy.",
+            reason: policyVerdict.reason,
+          },
+        };
       }
 
       let { systemPrompt } = await getAssistantConfig(supabase, assistantKey);
@@ -912,6 +1016,15 @@ export async function POST(req: NextRequest) {
           // dies mid-loop still has an id. Here it decides whether this
           // conversation keeps its tool payloads for replay.
           conversationId,
+          // 16.A.4 — THE ONLY LANE THAT CAN STREAM, and passing it only here
+          // is the honest statement of that. The cache hit, the fast path and
+          // the stored introduction all produce their whole answer in one
+          // step with no model involved, so there is nothing incremental for
+          // them to report; they arrive on the `final` event a few hundred
+          // milliseconds later, which is faster than any streamed answer.
+          // Undefined in JSON mode, which is what makes the provider request
+          // identical to the one this route has always made.
+          onEvent,
         });
         answer = result.answer;
         modelUsed = result.model;
@@ -947,10 +1060,11 @@ export async function POST(req: NextRequest) {
       // that one instead — nothing runs here at all when Vercel kills the
       // function outright).
       clearPrefetch(conversationId);
-      return NextResponse.json(
-        { error: `Reasoner failed: ${e instanceof Error ? e.message : String(e)}` },
-        { status: 502 }
-      );
+      return {
+        kind: "http",
+        status: 502,
+        body: { error: `Reasoner failed: ${e instanceof Error ? e.message : String(e)}` },
+      };
     }
   }
 
@@ -1128,7 +1242,17 @@ export async function POST(req: NextRequest) {
 
   await writeTrace(supabase, conversationId, trace, channel.agentKey);
 
-  return NextResponse.json({
+  // 16.A.4. THE AUTHORITATIVE PAYLOAD, and it is the SAME OBJECT in both
+  // delivery modes — this is what the JSON response body is, and what the
+  // stream's closing `final` event carries. One expression, so a streamed turn
+  // and a blocking turn cannot report different answers, different conversation
+  // ids or different caveats for the same question. Notice what it comes after:
+  // the conversation insert, the cache write and the trace write have all
+  // already happened, so `final` describes a turn that is fully recorded rather
+  // than one still being written down.
+  return {
+    kind: "ok",
+    body: {
     answer,
     // Reported from the row that was actually written, not from the id we
     // minted: if the insert failed there is no conversation to point a
@@ -1164,5 +1288,120 @@ export async function POST(req: NextRequest) {
             "cost and usage reporting and cannot be rated. The answer itself is unaffected.",
         }
       : {}),
+    },
+  };
+  }
+
+  // ── 16.A.4 — DELIVERY ─────────────────────────────────────────────────────
+  //
+  // OPT-IN, AND THE DEFAULT IS EXACTLY WHAT IT WAS. Eleven callers reach this
+  // endpoint — the Lark webhook, n8n's workflow 02, the console's suggestion
+  // buttons and eight eval suites — and every one of them wants a single JSON
+  // document. Grepped before writing this: NOTHING sends `stream` today, so an
+  // absent value cannot break a caller, and a present one can only come from a
+  // client written after this line existed. That is the same split 15.3.2's
+  // `assistantKey` uses, and for the same reason: strict on a present value,
+  // defaulting on an absent one.
+  //
+  // A FIELD RATHER THAN A SECOND ROUTE. A parallel `/api/brain/ask/stream`
+  // would need its own copy of the channel resolution, the identity gate, the
+  // rate limit, the injection guard and — worst of all — its own
+  // `buildSecurityContext` call. That last one is not a maintenance cost, it is
+  // a second gateway: 16.F.10 spent a whole wave collapsing four hand-written
+  // copies of one rule into one object, and the first thing a new route would
+  // do is write a fifth. One door, two ways out of it.
+  if (body.stream !== true) {
+    const outcome = await produceAnswer();
+    return outcome.kind === "http"
+      ? NextResponse.json(outcome.body, { status: outcome.status })
+      : NextResponse.json(outcome.body);
+  }
+
+  // ── THE STREAM ────────────────────────────────────────────────────────────
+  //
+  // Server-sent events, one JSON object per event, `event:` naming the kind so
+  // a client can switch on it without inspecting the payload:
+  //
+  //   status  the lane has been decided, or a tool is running. Cosmetic.
+  //   delta   a fragment of the answer, in order.
+  //   reset   discard every delta since the last reset (see ReasonerEvent).
+  //   final   THE ANSWER, plus everything the JSON response carries. The client
+  //           REPLACES its accumulated text with `answer` rather than trusting
+  //           what it assembled — so the screen and `ai_conversations.answer`
+  //           cannot disagree even if every delta above was wrong.
+  //   error   a refusal or failure that arrived after the 200. Terminal.
+  //
+  // WHY `final` IS AUTHORITATIVE RATHER THAN DECORATIVE. A client that renders
+  // the concatenation of deltas is trusting a transport to reconstruct an
+  // answer, and the moment that is true, a dropped chunk becomes a silently
+  // truncated answer that reads as complete — the same failure the provider
+  // adapter refuses to commit when a stream ends with no finish reason. Here
+  // the deltas are a preview and the last event is the record.
+  const encoder = new TextEncoder();
+  const stream = new ReadableStream<Uint8Array>({
+    async start(controller) {
+      let closed = false;
+      const send = (event: string, data: unknown) => {
+        if (closed) return;
+        try {
+          controller.enqueue(encoder.encode(`event: ${event}\ndata: ${JSON.stringify(data)}\n\n`));
+        } catch {
+          // The client hung up. The run continues to completion deliberately:
+          // it has already spent the model tokens, and abandoning it here would
+          // skip the conversation insert — so the turn's cost would never reach
+          // the spend cap, which is 15.1.4's failure in a new place.
+          closed = true;
+        }
+      };
+
+      try {
+        const outcome = await produceAnswer((event) => {
+          if (event.type === "delta") send("delta", { text: event.text });
+          else if (event.type === "reset") send("reset", {});
+          else send("status", { phase: "tool", tool: event.name, round: event.round });
+        });
+
+        if (outcome.kind === "http") {
+          // A refusal that could only be decided once the answering phase had
+          // begun — policy, an unconfigured Dify, a reasoner that threw. The
+          // status is carried in the payload rather than in the HTTP status
+          // line, which was already sent as 200 when the stream opened, and the
+          // client shows it exactly where it shows a failed fetch today.
+          send("error", { ...outcome.body, status: outcome.status });
+        } else {
+          send("final", outcome.body);
+        }
+      } catch (e) {
+        // The answering phase is not supposed to throw — its own reasoner catch
+        // turns a failure into an `http` outcome. This is the backstop for
+        // everything else (a Supabase client that dies, a bug in this file), and
+        // its whole job is that the client sees SOMETHING terminal. A stream
+        // that simply stops leaves the UI spinning forever, which is the exact
+        // shape of the 2026-08-20 Lark incident: not an error, silence.
+        console.error("[brain/ask] streamed answer failed outside the answering phase", e);
+        send("error", {
+          error: `The answer failed while streaming: ${e instanceof Error ? e.message : String(e)}`,
+          status: 500,
+        });
+      } finally {
+        if (!closed) controller.close();
+      }
+    },
+  });
+
+  return new Response(stream, {
+    status: 200,
+    headers: {
+      "Content-Type": "text/event-stream; charset=utf-8",
+      // `no-transform` is the load-bearing half. A proxy that helpfully
+      // compresses or re-chunks the body would buffer it, and a buffered stream
+      // is a slow blocking request wearing a stream's content type — which
+      // would look exactly like this feature working right up until it was
+      // deployed behind something that does that.
+      "Cache-Control": "no-cache, no-transform",
+      Connection: "keep-alive",
+      // nginx and several CDNs read this; harmless everywhere else.
+      "X-Accel-Buffering": "no",
+    },
   });
 }

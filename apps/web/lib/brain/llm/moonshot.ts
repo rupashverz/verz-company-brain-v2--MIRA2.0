@@ -84,6 +84,170 @@ interface MoonshotResponse {
   error?: { message?: string; type?: string };
 }
 
+/**
+ * ── 16.A.4 — THE STREAMED BODY ──────────────────────────────────────────────
+ *
+ * Reassembles an OpenAI-style `stream: true` response into exactly the
+ * `MoonshotResponse` the non-streamed branch parses, so everything after the
+ * fetch in `chat()` is shared and neither mode can drift into interpreting a
+ * finish reason, a usage figure or a tool call differently from the other.
+ *
+ * That sharing is the whole design. The alternative — a second `return {...}`
+ * assembled from deltas — is two implementations of "what did the model say",
+ * which is the shape this repo has paid for repeatedly (one `readFixtureDates`
+ * for two callers; one filter inside `v_service_expiry`).
+ *
+ * THREE THINGS THAT ARE EASY TO GET WRONG HERE, all of them load-bearing:
+ *
+ *   TOOL CALLS ARRIVE IN FRAGMENTS, KEYED BY `index`. The arguments of one call
+ *   are split across many deltas as raw JSON TEXT, and a second concurrent call
+ *   interleaves with it. Accumulating into a flat list rather than per-index
+ *   concatenates two calls' arguments into one unparseable string — and
+ *   `parseToolCalls` would swallow that as `__unparsed`, so the model would be
+ *   told its own tool call was malformed rather than anything erroring.
+ *
+ *   A STREAM THAT STOPS WITHOUT A FINISH REASON IS A FAILURE, NOT AN ANSWER.
+ *   Returning the text accumulated so far would hand the caller a truncated
+ *   answer that reads as complete, which is the exact failure `finish_reason:
+ *   "length"` already has a branch for a few lines below. It throws instead.
+ *
+ *   `reasoning_content` IS ACCUMULATED AND NEVER FORWARDED. It is returned on
+ *   the response like the non-streamed path (which is where cost accounting and
+ *   the classifier's "content beats reasoning" rule read it) and it never
+ *   reaches `onDelta`. A reasoning model emits its whole thinking pass before
+ *   its first content token, so a version of this that forwarded both would
+ *   stream the deliberation to whoever asked the question.
+ */
+interface MoonshotStreamDelta {
+  content?: string;
+  reasoning_content?: string;
+  tool_calls?: Array<{
+    index?: number;
+    id?: string;
+    type?: string;
+    function?: { name?: string; arguments?: string };
+  }>;
+}
+
+async function readStreamedBody(
+  res: Response,
+  onDelta: (text: string) => void
+): Promise<MoonshotResponse> {
+  if (!res.body) throw new LlmError("moonshot", "streamed response carried no body");
+
+  const reader = res.body.getReader();
+  const decoder = new TextDecoder();
+  let buffered = "";
+  let content = "";
+  let reasoning = "";
+  let finishReason: string | undefined;
+  let model: string | undefined;
+  let usage: MoonshotResponse["usage"] | undefined;
+  const calls = new Map<number, { id: string; name: string; args: string }>();
+
+  const handleEvent = (ev: Record<string, unknown>) => {
+    if (typeof ev.model === "string") model = ev.model;
+    if (ev.usage) usage = ev.usage as MoonshotResponse["usage"];
+    const err = ev.error as { message?: string } | undefined;
+    if (err) throw new LlmError("moonshot", err.message ?? "error delivered inside the stream");
+
+    const choice = (ev.choices as Array<Record<string, unknown>> | undefined)?.[0];
+    if (!choice) return;
+    if (typeof choice.finish_reason === "string") finishReason = choice.finish_reason;
+
+    const delta = choice.delta as MoonshotStreamDelta | undefined;
+    if (!delta) return;
+    if (typeof delta.reasoning_content === "string") reasoning += delta.reasoning_content;
+    if (typeof delta.content === "string" && delta.content.length) {
+      content += delta.content;
+      onDelta(delta.content);
+    }
+    for (const tc of delta.tool_calls ?? []) {
+      const idx = tc.index ?? 0;
+      const slot = calls.get(idx) ?? { id: "", name: "", args: "" };
+      // Assigned for the id (sent once, whole) and APPENDED for name and
+      // arguments, which the protocol allows to be split at any byte.
+      if (tc.id) slot.id = tc.id;
+      if (tc.function?.name) slot.name += tc.function.name;
+      if (tc.function?.arguments) slot.args += tc.function.arguments;
+      calls.set(idx, slot);
+    }
+  };
+
+  // NOTHING IS CAUGHT HERE, AND THAT IS THE DECISION — see the call site.
+  //
+  // An abort during the body read is the SAME EVENT as an abort before the
+  // first byte: `AbortSignal.timeout` fires once for the whole request, body
+  // included. Because this runs inside `chat()`'s own try, the existing catch
+  // classifies it exactly as it classifies the pre-first-byte case — retried
+  // while the caller's overall budget still has time, and translated into "the
+  // request budget is spent" only when it does not.
+  //
+  // AN EARLIER VERSION WRAPPED IT IN AN `LlmError` HERE, AND THAT WAS A REAL
+  // REGRESSION CAUGHT BY RUNNING IT. `PER_CALL_MS` caps a single attempt at 45s
+  // while the reasoner's budget is 85s, so a slow round aborts with time still
+  // on the clock and the blocking path RETRIES it. A wrapped error is rethrown
+  // by that catch without retrying, so a streamed question failed on its first
+  // slow round where the identical blocking question would have tried again.
+  // Measured live: "Tell me everything about Sree Narayana Mission" aborted at
+  // 45s mid-generation and returned the deadline sentence at 56s instead of
+  // retrying. A delivery change must not quietly change how many attempts a
+  // question gets.
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    buffered += decoder.decode(value, { stream: true });
+    let nl: number;
+    while ((nl = buffered.indexOf("\n")) >= 0) {
+      const line = buffered.slice(0, nl).trim();
+      buffered = buffered.slice(nl + 1);
+      if (!line.startsWith("data:")) continue;
+      const payload = line.slice(5).trim();
+      if (!payload || payload === "[DONE]") continue;
+      let ev: Record<string, unknown>;
+      try {
+        ev = JSON.parse(payload) as Record<string, unknown>;
+      } catch {
+        // A partial JSON payload cannot happen once the line is complete, so
+        // this is a malformed event rather than a split one. Skipped rather
+        // than thrown: the missing-finish-reason check below is what catches
+        // a stream that genuinely did not deliver an answer.
+        continue;
+      }
+      handleEvent(ev);
+    }
+  }
+
+  if (!finishReason) {
+    throw new LlmError(
+      "moonshot",
+      `the stream ended after ${content.length} character(s) without a finish reason — ` +
+        "treating a truncated answer as a complete one is the failure this refuses to commit",
+      undefined,
+      true
+    );
+  }
+
+  return {
+    model,
+    choices: [
+      {
+        finish_reason: finishReason,
+        message: {
+          content,
+          reasoning_content: reasoning || undefined,
+          tool_calls: calls.size
+            ? [...calls.entries()]
+                .sort((a, b) => a[0] - b[0])
+                .map(([, c]) => ({ id: c.id, type: "function", function: { name: c.name, arguments: c.args } }))
+            : undefined,
+        },
+      },
+    ],
+    usage,
+  };
+}
+
 function toWireMessages(messages: LlmMessage[]) {
   return messages.map((m) => {
     if (m.role === "tool") {
@@ -190,6 +354,13 @@ export function createMoonshotProvider(): LlmProvider {
         // of the model, not of that one caller. Any caller with too tight a cap
         // is protected, and a model with no floor recorded is charged nothing.
         max_tokens: Math.max(options.maxTokens ?? 4096, picked?.minCompletionTokens ?? 0),
+        // 16.A.4. Requested ONLY when a caller supplied a sink for the tokens.
+        // `include_usage` is not optional decoration: without it a streamed
+        // response carries no `usage` object at all, so every streamed turn
+        // would report zero tokens, cost nothing, and be invisible to
+        // `assistants.spend_cap_usd`. A cheaper-looking channel that is
+        // actually just unmeasured is worse than no figure.
+        ...(options.onDelta ? { stream: true, stream_options: { include_usage: true } } : {}),
       });
 
       // RETRY ON OVERLOAD.
@@ -210,6 +381,12 @@ export function createMoonshotProvider(): LlmProvider {
       // different hat.
       const MAX_ATTEMPTS = 3;
       let res!: Response;
+      // 16.A.4. The budget the SUCCESSFUL attempt was started with, kept so the
+      // streamed body, assembled inside the retry loop below so that a stream
+      // dying mid-answer takes the SAME path as a connection dying before the
+      // first byte. Left undefined in blocking mode, which is how the parse
+      // after the loop knows which shape it is dealing with.
+      let streamedBody: MoonshotResponse | undefined;
 
       // 15.4.3. Until this existed, none of the up-to-eighteen fetches a single
       // question can issue had any timeout at all — the wall-clock budget in
@@ -269,7 +446,29 @@ export function createMoonshotProvider(): LlmProvider {
             // diagnostic thing this system produces (0049).
             signal: AbortSignal.timeout(budget),
           });
+
+          // 16.A.4 — THE STREAMED BODY IS READ INSIDE THIS TRY, ON PURPOSE.
+          //
+          // In blocking mode a slow generation shows up as a slow `fetch` and
+          // lands in the catch below, where a timeout with budget remaining is
+          // retried. In streaming mode the response headers arrive in
+          // milliseconds and the slowness moves into the body — so reading it
+          // after the loop, as the first version did, put a whole class of
+          // failure outside the retry that already exists for it. A question
+          // then got ONE attempt streamed where it gets up to three blocking.
+          // Same code path, same number of attempts, one delivery difference.
+          if (res.ok && options.onDelta) {
+            streamedBody = await readStreamedBody(res, options.onDelta);
+          }
         } catch (netErr) {
+          // 16.A.4 — RETRACT WHAT THE FAILED ATTEMPT ALREADY SHOWED. A stream
+          // that died mid-answer has put real words on somebody's screen, and
+          // the retry about to happen will write them again from the start.
+          // Without this the two attempts would concatenate into one answer
+          // that says everything twice. Fired before the classification below,
+          // because every branch from here either retries or throws, and both
+          // want the partial text gone.
+          if (streamedBody === undefined) options.onDiscard?.();
           // 15.4.3, and the eval caught this before it shipped: a deliberate
           // LlmError thrown INSIDE this try — the spent-budget refusal below —
           // was landing in this catch, being rewrapped as "network error", and
@@ -349,7 +548,12 @@ export function createMoonshotProvider(): LlmProvider {
         await sleep(waitMs);
       }
 
-      const body = (await res.json()) as MoonshotResponse;
+      // 16.A.4. THE ONLY FORK. One mode reads a whole JSON document, the other
+      // assembled the identical document from server-sent deltas inside the
+      // retry loop above; every line below this one is shared, so finish
+      // reasons, usage, tool calls and the `length` guard cannot mean two
+      // different things depending on how the bytes arrived.
+      const body = streamedBody ?? ((await res.json()) as MoonshotResponse);
 
       if (body.error) {
         throw new LlmError("moonshot", body.error.message ?? "unknown error");

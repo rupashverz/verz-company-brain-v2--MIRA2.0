@@ -230,26 +230,48 @@ section("2. DECLARED ORDER HOLDS, TODAY, ON THE REAL SEQUENCE");
 // ═══════════════════════════════════════════════════════════════════════════
 section("3. THE FIRST THREE ARE EARLY-RETURN GATES, NOT MERELY EARLIER CODE");
 {
+  // ── 16.A.4 — THE RETURN SHAPE IS NOW PER-GATE, AND THAT IS STRONGER ───────
+  //
+  // Every entry used to share one `return NextResponse.json` check. Streaming
+  // split this route into a PRE-FLIGHT phase, whose refusals are HTTP statuses
+  // decided before any response has been committed, and an ANSWERING phase,
+  // which by then may already have sent `200 text/event-stream` and can only
+  // return a decided outcome for the delivery layer to render.
+  //
+  // The first three gates are pre-flight and MUST still be literal
+  // `NextResponse.json` returns — that is the whole reason they run before the
+  // stream opens, and loosening their pattern to match the fourth would erase
+  // the distinction this item had to create. The policy gate is inside the
+  // answering phase, so its refusal is asserted on the STATUS IT CARRIES (403)
+  // rather than on which function renders it, which pins more than the old
+  // check did: "some return exists" would have passed on a `return null`.
   const GUARDS = [
-    ["resolveChannel", "checkLimits", /if\s*\(\s*!channelResolution\.ok\s*\)/],
-    ["resolveIdentity", "checkLimits", /if\s*\(\s*!identity\.allowed\s*\)/],
-    ["checkLimits", "allowedToolNames", /if\s*\(\s*!limits\.allowed\s*\)/],
+    ["resolveChannel", "checkLimits", /if\s*\(\s*!channelResolution\.ok\s*\)/, /return\s+NextResponse\.json/],
+    ["resolveIdentity", "checkLimits", /if\s*\(\s*!identity\.allowed\s*\)/, /return\s+NextResponse\.json/],
+    ["checkLimits", "allowedToolNames", /if\s*\(\s*!limits\.allowed\s*\)/, /return\s+NextResponse\.json/],
     // 16.B.8 (wave 10). `flag` warns and falls through; only `!== "allow"`
     // (refuse or require_approval, today only refuse is seeded) is a real
     // gate — the else-if is the guard, not the flag branch above it. No
     // trailing string literal in this pattern: routeClean blanks out quoted
     // content char-for-char (including the quote marks themselves), so
     // matching `"allow"` literally against the CLEANED text never succeeds —
-    // \s* alone covers whatever a blanked string leaves behind.
-    ["checkToolCallPolicies", "directRun", /else\s+if\s*\(\s*policyVerdict\.verdict\s*!==/],
+    // \s* alone covers whatever a blanked string leaves behind. The same
+    // blanking is why the return pattern below cannot name `kind: "http"`
+    // either, and matches the 403 instead.
+    [
+      "checkToolCallPolicies",
+      "directRun",
+      /else\s+if\s*\(\s*policyVerdict\.verdict\s*!==/,
+      /return\s*\{[\s\S]{0,200}?status:\s*403\s*,/,
+    ],
   ];
-  for (const [gateKey, boundKey, guardPattern] of GUARDS) {
+  for (const [gateKey, boundKey, guardPattern, returnPattern] of GUARDS) {
     const gate = routeCalls[gateKey];
     const bound = routeCalls[boundKey];
     if (!gate || !bound) { unexercised(`${gateKey} early-return`, "call site not found above"); continue; }
     const window = routeClean.slice(gate.index, bound.index);
     const hasGuard = guardPattern.test(window);
-    const hasReturn = /return\s+NextResponse\.json/.test(window);
+    const hasReturn = returnPattern.test(window);
     check(
       `${gateKey}'s refusal RETURNS before ${boundKey} can run (a refused request cannot fall through)`,
       hasGuard && hasReturn,
