@@ -123,7 +123,22 @@ if (!CLAIMS_ONLY) {
 // Naming the tool is fine. Naming it with nothing nearby to say it is not
 // running yet is the defect.
 const NOT_YET_RUNNING = [
-  ["LiteLLM", "16.D.1"],
+  // "LiteLLM" REMOVED 2026-08-25: 16.D.1 landed, and — exactly like LLM Guard
+  // below — it landed by CLOSING THE GAP rather than by building the named
+  // tool. Failover across providers now works via an OpenRouter adapter
+  // (lib/brain/llm/openrouter.ts, migration 0153), proven by forcing Moonshot
+  // to 503 and watching the same question answered by another vendor.
+  //
+  // LiteLLM was not merely skipped, it was DECLINED: it is a standalone Python
+  // proxy server, this codebase is TypeScript end to end, and the host that
+  // would run one is 16.D.5 — deferred. So there is no longer a live trigger
+  // that would bring it in, and leaving the pair here would force the page to
+  // keep marking a decision as open that no longer is one.
+  //
+  // The page still NAMES LiteLLM once, to say why it was not chosen. That is
+  // the "framed as a choice" case this list's own FRAMING regex exists for, so
+  // it stays honest without needing an entry here.
+  //
   // LLM Guard REMOVED 2026-08-25: 16.B.19 landed, and unlike "golden corpus"
   // below, it landed by CLOSING the gap rather than by BUILDING the named
   // tool — tool-result scanning shipped natively in guard-injection.ts, not

@@ -372,8 +372,8 @@
   <text x="120" y="538" font-size="9.5" fill="var(--muted)" text-anchor="end" font-family="JetBrains Mono, monospace">MODEL GATEWAY</text>
   <text x="120" y="553" font-size="9.5" fill="var(--muted)" text-anchor="end" font-family="JetBrains Mono, monospace">MODELS</text>
   <rect x="132" y="522" width="724" height="50" rx="5" fill="var(--surface)" stroke="var(--line)" stroke-width="1"/>
-  <text x="494" y="541" font-size="11" fill="currentColor" text-anchor="middle" font-weight="600">LiteLLM &mdash; routing, failover across PROVIDERS, budgets, virtual keys &middot; 16.D.1</text>
-  <text x="494" y="561" font-size="10" fill="var(--muted)" text-anchor="middle">Kimi K2.6 / K3 today &rarr; Claude &middot; GPT &middot; DeepSeek &middot; local Llama. Failover is tier-only until LiteLLM lands</text>
+  <text x="494" y="541" font-size="11" fill="currentColor" text-anchor="middle" font-weight="600">OpenRouter &mdash; routing and failover across PROVIDERS &middot; 16.D.1</text>
+  <text x="494" y="561" font-size="10" fill="var(--muted)" text-anchor="middle">Kimi K2.6 / K3 direct, then the SAME models via OpenRouter, then GPT-4o mini &middot; GPT-4.1 mini. Failover now crosses vendors, not only tiers</text>
   <line x1="494" y1="572" x2="494" y2="586" stroke="var(--muted)" stroke-width="1.2" marker-end="url(#sa)"/>
   <text x="120" y="606" font-size="9.5" fill="var(--muted)" text-anchor="end" font-family="JetBrains Mono, monospace">TOOL PROTOCOL</text>
   <rect x="132" y="590" width="724" height="46" rx="5" fill="var(--surface)" stroke="var(--line)" stroke-width="1"/>
@@ -732,7 +732,7 @@ contactable clients    398 of 400    (99.5%)      NOT a problem
       <div class="flowmark">&#9660;</div>
       <div class="layer">
         <span class="name">Model</span>
-        <span class="body">direct to provider &mdash; routing and failover across TIERS, owned<br><span class="soon">LiteLLM<i>16.D.1</i></span> &mdash; 100+ providers &middot; <span class="soon">per-department budgets<i>16.D.1</i></span></span>
+        <span class="body">Moonshot direct, then OpenRouter &mdash; routing and failover across PROVIDERS, owned<br>a Python proxy such as LiteLLM would need a host that does not exist, so a hosted aggregator was chosen instead &middot; per-department budgets deliberately not built &mdash; one department cannot show one works</span>
       </div>
       <div class="flowmark">&#9660;</div>
       <div class="layer">
@@ -766,7 +766,7 @@ contactable clients    398 of 400    (99.5%)      NOT a problem
         <tbody>
           <tr><td><b>Gateway</b></td><td><b>owned</b> &mdash; <code>access.ts</code>, <code>stripDeep</code></td><td>&mdash;</td><td><span class="cost c-moat">the moat</span></td><td>Never delegated. This is the product.</td></tr>
           <tr><td><b>Model</b></td><td>Kimi K2.6 / K3</td><td>Claude &middot; GPT &middot; DeepSeek &middot; Llama</td><td><span class="cost c-hours">hours</span></td><td>Provider interface exists; the golden corpus (16.A.1) gates the swap</td></tr>
-          <tr><td><b>Model gateway</b></td><td>direct to provider <span style="color:var(--muted)">&rarr; LiteLLM &middot; 16.D.1</span></td><td>OpenRouter &middot; Portkey</td><td><span class="cost c-hours">hours</span></td><td>OpenAI-compatible in both directions. <b>Failover today is between TIERS of one provider</b></td></tr>
+          <tr><td><b>Model gateway</b></td><td><b>OpenRouter</b> &mdash; behind Moonshot at <code>fallback_order</code> 2&ndash;3 <span style="color:var(--muted)">&middot; 16.D.1</span></td><td>Portkey &middot; a self-hosted proxy</td><td><span class="cost c-hours">hours</span></td><td>OpenAI-compatible in both directions. <b>Failover now crosses PROVIDERS</b> &mdash; proven by forcing Moonshot to 503 and watching the same question answered by OpenRouter</td></tr>
           <tr><td><b>Guardrail</b></td><td><b>owned</b> &mdash; injection guard, 15 rules, two call sites <span style="color:var(--muted)">&rarr; measured 0 hits across 30,445 ticket subjects</span></td><td>NeMo &middot; Rebuff &middot; Lakera</td><td><span class="cost c-hours">hours</span></td><td>Stateless filter at one call site. <b>The only layer both absent and untested</b></td></tr>
           <tr><td><b>Answer cache</b></td><td><em>none</em> <span style="color:var(--muted)">&rarr; own cache &middot; 16.A.5</span></td><td>GPTCache &middot; Postgres</td><td><span class="cost c-hours">hours</span></td><td>Derived data; a cold cache is the only cost. Keyed on the asker&rsquo;s capabilities, or a redacted answer is served to someone else</td></tr>
           <tr><td><b>Retrieval</b></td><td>Postgres full-text + GIN <span style="color:var(--muted)">&rarr; pgvector + HNSW &middot; Phase G</span></td><td>Qdrant &middot; Weaviate &middot; Milvus</td><td><span class="cost c-hours">hours</span></td><td>Trigger: corpus past ~5&nbsp;MB. It is 127&nbsp;kB. Only if rebuildable from source in one command</td></tr>
@@ -815,7 +815,7 @@ contactable clients    398 of 400    (99.5%)      NOT a problem
         <span class="sev sev-high">Task lane</span>
         <h3>Multi-agent multiplies cost and latency</h3>
         <p>A four-agent workflow is eight to twelve model calls, not one. At 11&ndash;16s and ~$0.02 each, one request becomes two minutes and $0.20.</p>
-        <p class="fix"><b>Contained:</b> task lane only, where minutes are expected. Hard max-hop cap, per-department LiteLLM budgets, cost measured <em>per workflow</em>.</p>
+        <p class="fix"><b>Contained:</b> task lane only, where minutes are expected. Hard max-hop cap, cost measured <em>per workflow</em>. <em>Per-department budgets were deliberately not built at 16.D.1 &mdash; there is one real department, so a budget with nothing to differentiate by cannot be shown to work; they would arrive with the second department.</em></p>
       </article>
 
       <article class="risk">
@@ -856,7 +856,7 @@ contactable clients    398 of 400    (99.5%)      NOT a problem
       <article class="risk">
         <span class="sev sev-med">Reduced</span>
         <h3>Ops burden on one developer</h3>
-        <p>LiteLLM, Langfuse, a worker &mdash; and Dify on top of that. <em>The guardrail itself is no longer absent: 16.B.1 shipped an owned one on 2026-08-24, and the one gap it named &mdash; scanning tool RESULTS, not only the question and the answer &mdash; shipped natively too (16.B.19, 2026-08-25). LLM Guard is no longer listed with a trigger: the specific capability gap that would have justified adding it is closed, and readopting a third-party guard now competes with a working, evaluated one rather than filling an absence.</em></p>
+        <p>Langfuse, a worker &mdash; and Dify on top of that. <em>The model gateway left this list on 2026-08-25: 16.D.1 chose OpenRouter, a hosted endpoint, precisely because a self-hosted proxy would have added a service to operate &mdash; it cost one adapter and five configuration rows and nothing to run. The guardrail itself is no longer absent: 16.B.1 shipped an owned one on 2026-08-24, and the one gap it named &mdash; scanning tool RESULTS, not only the question and the answer &mdash; shipped natively too (16.B.19, 2026-08-25). LLM Guard is no longer listed with a trigger: the specific capability gap that would have justified adding it is closed, and readopting a third-party guard now competes with a working, evaluated one rather than filling an absence.</em></p>
         <p class="fix"><b>Reduced:</b> Dify deferred until a department has a real workflow. Managed hosting where it exists. Every addition needs a named trigger.</p>
       </article>
 
@@ -1082,7 +1082,7 @@ should be fast" answered latency when the point was ordering.
 
     <div class="callout col">
       <span class="label">What the review got wrong about us &mdash; and it is this page&rsquo;s fault</span>
-      <p>It credited the system with <b>LiteLLM</b> and an <b>answer cache</b>. Both are marked <em>planned</em> right here (16.D.1 and 16.A.5), so its <em>&ldquo;you already have this&rdquo;</em> list is not evidence about what runs.</p>
+      <p>It credited the system with <b>LiteLLM</b> and an <b>answer cache</b>. Both were marked <em>planned</em> right here (16.D.1 and 16.A.5), so its <em>&ldquo;you already have this&rdquo;</em> list is not evidence about what runs. <em>16.D.1 has since landed &mdash; but as OpenRouter, and the review&rsquo;s actual claim stays wrong: LiteLLM is not running and is not planned to be. A guess that later turns out half right was still a guess when it was made.</em></p>
       <p><b>That is the same hazard the dashed marks exist for, seen from outside.</b> A designed page reads as a description <em>of</em> the system whether or not it still is &mdash; which is why <code>npm run architecture:claims</code> now fails CI when a tool is named here with nothing beside it to say it is not running yet.</p>
     </div>
   </section>
@@ -1111,7 +1111,7 @@ should be fast" answered latency when the point was ordering.
         <thead><tr><th>Scale</th><th>What binds first</th><th>Answer</th></tr></thead>
         <tbody>
           <tr><td class="num">~670/day</td><td>Vercel&rsquo;s 120s ceiling for long jobs</td><td>async queue + always-on worker</td></tr>
-          <tr><td class="num">~2,500/day</td><td>model rate limits</td><td>fill the <code>strong</code> tier; second provider via LiteLLM</td></tr>
+          <tr><td class="num">~2,500/day</td><td>model rate limits</td><td>fill the <code>strong</code> tier; <b>the second provider is live</b> &mdash; OpenRouter, 16.D.1</td></tr>
           <tr><td class="num">~2,500/day</td><td>trace volume beyond human review</td><td>Langfuse sampling + alerting</td></tr>
           <tr><td class="num">10k+/day</td><td>Supabase tier</td><td>upgrade; pooler already in use</td></tr>
         </tbody>

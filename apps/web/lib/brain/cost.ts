@@ -1,5 +1,11 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
-import type { LlmUsage } from "./llm/types";
+// The `.ts` extension is load-bearing, not tidiness: Node's ESM resolver needs
+// it, and without it this module cannot be imported by a raw-Node eval at all.
+// It went unnoticed until 16.D.1's suite became the first eval to reach this
+// file — the same hazard CLAUDE.md records for lib/brain/llm/, which was also
+// unloadable for exactly as long as nothing had tried. `check:eval-imports` is
+// what caught it, on its first run against the new import graph.
+import type { LlmUsage } from "./llm/types.ts";
 
 /**
  * What a call cost, in dollars, at the prices in force right now.

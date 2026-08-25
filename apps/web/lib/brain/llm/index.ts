@@ -1,4 +1,5 @@
 import { createMoonshotProvider } from "./moonshot.ts";
+import { createOpenRouterProvider } from "./openrouter.ts";
 import { settingOrEnv } from "../../settings.ts";
 import { pickModel, type Tier } from "./registry.ts";
 import type { LlmProvider } from "./types.ts";
@@ -46,11 +47,29 @@ export * from "./types.ts";
 const ADAPTERS: Record<string, () => LlmProvider> = {
   moonshot: createMoonshotProvider,
 
-  // Deliberately absent rather than stubbed. Writing it is straightforward,
-  // but a second untested path built before there is anything to benchmark it
-  // against is how a worse model ships looking like a better one. It lands
-  // with the golden corpus (16.A.1), where it can be compared with Moonshot on
-  // the same questions instead of assumed.
+  // 16.D.1. The first genuinely second adapter this codebase has had, and the
+  // reason the map above stopped being a list of one. OpenRouter is itself a
+  // multi-provider aggregator behind one OpenAI-compatible endpoint, so this
+  // single entry is what gives every tier a failover partner — including
+  // `moonshotai/kimi-k*`, the same models Moonshot serves directly, reached by
+  // a different route. See openrouter.ts for why LiteLLM was not adopted
+  // literally.
+  openrouter: createOpenRouterProvider,
+
+  // ANTHROPIC IS STILL DELIBERATELY ABSENT rather than stubbed, and 16.D.1 did
+  // not change that. Writing it is straightforward, but a second untested path
+  // built before there is anything to benchmark it against is how a worse model
+  // ships looking like a better one. It lands with the golden corpus (16.A.1),
+  // where it can be compared with Moonshot on the same questions instead of
+  // assumed. `model_providers` still carries `anthropic` as INACTIVE, and
+  // `providerFor("anthropic")` still throwing is what evals/provider-routing.mjs
+  // asserts — that behaviour is load-bearing, not leftover.
+  //
+  // Worth noting that Claude models ARE reachable today through the entry
+  // above: OpenRouter lists seventeen tool-capable `anthropic/*` ids. That is a
+  // route to those weights, not an Anthropic adapter, and the distinction is
+  // real — a native adapter is where explicit `cache_control` would live, which
+  // is the thing the interface's own header calls out as vendor-specific.
 };
 
 const cache = new Map<string, LlmProvider>();
