@@ -394,6 +394,18 @@ code change. Surfaced as `credit_type` ('paid' | 'free') on
 `v_maintenance_expiry` and in `client360`, and the reasoner is instructed
 never to quote a balance without saying which kind it is.
 
+**The same paid/free split shows up in whether hours get LOGGED at all, not
+just in whether a plan carries hours (16.0.8.12, 2026-08-24).** Of plans in
+the tracking era, **paid credits are zero-used 39.2% of the time; free
+package hours are zero-used 63.2%** — a client who paid for hours is nearly
+twice as likely to actually have some logged against them as a client whose
+hours came bundled with a plan. One type accounts for most of the gap:
+`Website Maintenance (Free)` (`laravel_type_id` 7) holds 1,562 of the 2,243
+zero-used plans system-wide. Not a data-quality question — `lib/brain/hours-
+tracking.ts`'s own five-state breakdown (`tracked`/`ended_unlogged`/
+`none_logged`/`unknown`/`too_early`) already rules out a sync defect — it is
+a business fact about which kind of hours actually get drawn down.
+
 ## MIRA is the assistant's name, and `npm run lark:doctor` is how you check it
 
 **MIRA** — *Maintenance Intelligence & Records Assistant, by Rupash Pratap*.
