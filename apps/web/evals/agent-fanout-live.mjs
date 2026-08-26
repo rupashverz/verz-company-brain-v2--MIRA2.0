@@ -1,0 +1,269 @@
+#!/usr/bin/env node
+/**
+ * §16.F.19 wiring — "agent-level fan-out, actually reachable through
+ * /api/brain/ask now, not just a proven-but-unwired mechanism."
+ *
+ *   node evals/agent-fanout-live.mjs
+ *   BRAIN_URL=http://localhost:3001 node evals/agent-fanout-live.mjs
+ *       ^ points the live sections at a LOCAL dev server rather than
+ *         whatever `.env.local` names — use this before the change is
+ *         deployed, the same convention evals/streaming.mjs documents.
+ *
+ * ── WHAT THIS PROVES ─────────────────────────────────────────────────────
+ *
+ * 1. STRUCTURAL — route.ts, read as text (the same technique
+ *    evals/streaming.mjs and evals/permission-order.mjs already use for
+ *    this exact file, which cannot be imported by raw Node): the new
+ *    imports exist, `produceFanoutAnswer` is a real sibling closure of
+ *    `produceAnswer`, and BOTH delivery call sites (blocking and streamed)
+ *    select between them via the same `answerFn` — proving there are not
+ *    two different copies of "which closure answers" for the two delivery
+ *    modes.
+ * 2. LIVE — a genuine multi-agent question through mira-lark (the one real
+ *    ROUTING door, 16.F.17) gets a combined answer: `fanoutGroupId`
+ *    present, 2+ `agentKeys` named, `hasGaps: false` for a fully-reachable
+ *    asker, and REAL `ai_conversations` rows — one per participating
+ *    agent, correctly attributed, sharing that `fanoutGroupId` — land in
+ *    the database with real, non-null cost.
+ * 3. LIVE REGRESSION — a NON-spanning question through the SAME door still
+ *    gets the ORIGINAL single-agent response shape (`conversationId`,
+ *    never `fanoutGroupId`), and the SAME multi-agent-shaped question sent
+ *    through a BOUND door (mira-api) does not fan out at all — proving
+ *    `decideAgent()`'s own channel-binding priority holds: a door that
+ *    names an agent is answered by that agent, full stop, regardless of
+ *    what the question's own shape suggests.
+ *
+ * ── WHY THIS IS A SEPARATE FILE FROM evals/agent-span-detect.mjs ───────────
+ *
+ * That file proves the DECISION (detectAgentSpan, the genericized fanOut())
+ * against fixtures and a fixture dispatcher — deliberately never touching
+ * route.ts, so it stays raw-Node loadable with no live model spend for its
+ * bulk of checks. This file's whole job is the WIRING: is the decision
+ * actually reachable from a real request, and does a real dispatch produce
+ * real, correctly-shaped rows. Every other Phase F item that reached this
+ * stage (16.F.15.2, 16.F.17) got its own live door-routing proof rather
+ * than folding it into the decision-function's own suite; same shape here.
+ */
+import { readFileSync } from "node:fs";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+import { loadEnvLocal, v2Client } from "../scripts/corpus-measure.mjs";
+
+const HERE = path.dirname(fileURLToPath(import.meta.url));
+const ROUTE_PATH = path.join(HERE, "..", "app", "api", "brain", "ask", "route.ts");
+
+let pass = 0;
+let fail = 0;
+function ok(name, cond, detail = "") {
+  if (cond) {
+    pass++;
+    console.log(`  PASS  ${name}${detail ? `  — ${detail}` : ""}`);
+  } else {
+    fail++;
+    console.log(`  FAIL  ${name}${detail ? `  — ${detail}` : ""}`);
+  }
+}
+function section(title) {
+  console.log(`\n${title}`);
+  console.log("─".repeat(78));
+}
+
+/** Same as evals/streaming.mjs's own — blanks comments and string literals so a regex cannot match this repo's own prose. */
+function stripComments(src) {
+  let out = "";
+  let i = 0;
+  while (i < src.length) {
+    const two = src.slice(i, i + 2);
+    if (two === "//") {
+      while (i < src.length && src[i] !== "\n") { out += " "; i++; }
+    } else if (two === "/*") {
+      out += "  ";
+      i += 2;
+      while (i < src.length && src.slice(i, i + 2) !== "*/") { out += src[i] === "\n" ? "\n" : " "; i++; }
+      out += "  ";
+      i += 2;
+    } else if (src[i] === '"' || src[i] === "'" || src[i] === "`") {
+      const q = src[i];
+      out += " ";
+      i++;
+      while (i < src.length && src[i] !== q) {
+        if (src[i] === "\\") { out += "  "; i += 2; continue; }
+        out += src[i] === "\n" ? "\n" : " ";
+        i++;
+      }
+      out += " ";
+      i++;
+    } else {
+      out += src[i];
+      i++;
+    }
+  }
+  return out;
+}
+
+console.log("\n16.F.19 wiring — AGENT-LEVEL FAN-OUT, LIVE\n");
+
+// ═══════════════════════════════════════════════════════════════════════════
+section("1. STRUCTURAL — the wiring is real, not just present");
+const routeClean = stripComments(readFileSync(ROUTE_PATH, "utf8"));
+
+ok("route.ts imports detectAgentSpan", /import\s*\{\s*detectAgentSpan\s*\}\s*from/.test(routeClean));
+ok("route.ts imports fanOut and isDepartmentReachable", /import\s*\{\s*fanOut,\s*isDepartmentReachable/.test(routeClean));
+ok(
+  "produceFanoutAnswer is declared with the SAME signature shape as produceAnswer — (onEvent?) => Promise<AskOutcome>",
+  /async function produceFanoutAnswer\(onEvent\?:\s*\(event:\s*ReasonerEvent\)\s*=>\s*void\):\s*Promise<AskOutcome>/.test(routeClean)
+);
+ok(
+  "a span selects the fan-out closure via one ternary, not a hand-written if/else duplicated per delivery mode",
+  /const answerFn\s*=\s*agentSpan\s*\?\s*produceFanoutAnswer\s*:\s*produceAnswer/.test(routeClean)
+);
+const answerFnCallSites = (routeClean.match(/\banswerFn\(/g) ?? []).length;
+ok(
+  "BOTH delivery modes (blocking and streamed) call answerFn — exactly 2 call sites, not produceAnswer called directly by either",
+  answerFnCallSites === 2,
+  `${answerFnCallSites} call site(s)`
+);
+ok(
+  "span detection is gated on an UNBOUND door — a bound door's boundAgentKey short-circuits it",
+  /if \(!channel\.boundAgentKey && channel\.agentDepartmentKey/.test(routeClean)
+);
+ok(
+  "department reachability is checked via the REUSED isDepartmentReachable, not a second refusal path",
+  /if \(isDepartmentReachable\(gatewaySecurity, channel\.agentDepartmentKey\)\)/.test(routeClean)
+);
+ok(
+  "the fan-out dispatcher resolves each agent's OWN tier policy — readModelPolicy/applyModelPolicy called inside dispatchOneFanoutAgent, not once for the whole request",
+  /async function dispatchOneFanoutAgent[\s\S]{0,2000}readModelPolicy\(policyRow\)/.test(routeClean)
+);
+ok(
+  "each participating agent's row carries fanout_group_id — the migration 0162 column, not a hand-invented one",
+  /fanout_group_id:\s*conversationId/.test(routeClean)
+);
+
+// ═══════════════════════════════════════════════════════════════════════════
+section("2-4. LIVE — real requests, real rows");
+
+const env = (() => {
+  try {
+    return loadEnvLocal();
+  } catch {
+    return null;
+  }
+})();
+const baseUrl = env && (process.env.BRAIN_URL || env.BRAIN_URL || env.BRAIN_BASE_URL);
+const token = env?.BRAIN_SERVICE_TOKEN;
+
+if (!env || !baseUrl || !token) {
+  console.log("  SKIPPED — no BRAIN_URL/BRAIN_SERVICE_TOKEN in this environment (expected in CI / npm run gate).");
+} else {
+  console.log(`  ---- against ${baseUrl}`);
+  const sb = v2Client(env);
+
+  const post = (payload) =>
+    fetch(`${baseUrl}/api/brain/ask`, {
+      method: "POST",
+      headers: { "content-type": "application/json", "x-brain-service-token": token },
+      body: JSON.stringify({ channel: "lark", source: "eval", employeeEmail: "rupash@verzdesign.com", ...payload }),
+    });
+
+  // ── 2. A genuine multi-agent question fans out ──────────────────────────
+  section("2. A genuine multi-agent question through mira-lark fans out");
+  let fanoutGroupId = null;
+  let agentKeys = [];
+  try {
+    // A REAL, named client — the earlier "a client" (no name given) sent one
+    // sub-agent into an unproductive tool-calling loop until it hit its own
+    // wall-clock deadline, which is a real behaviour worth knowing about but
+    // not what this section exists to prove. SNM is used throughout this
+    // repo's own real investigations today for the identical reason: a real,
+    // resolvable client with real data behind every one of these three lines.
+    const res = await post({ question: "check SNM's domain, hosting and SSL, in general terms" });
+    ok("the request succeeds", res.status === 200, `status=${res.status}`);
+    const json = await res.json();
+    ok("the response carries fanoutGroupId, not conversationId — this turn genuinely fanned out", typeof json.fanoutGroupId === "string" && !("conversationId" in json), JSON.stringify(Object.keys(json)));
+    ok("2 or more agents are named", Array.isArray(json.agentKeys) && json.agentKeys.length >= 2, JSON.stringify(json.agentKeys));
+    ok("hasGaps is false — a super_admin reaches every specialist", json.hasGaps === false, JSON.stringify(json.hasGaps));
+    ok("the combined answer names each participating agent under its own heading", json.agentKeys?.every((k) => new RegExp(`### ${k.charAt(0).toUpperCase() + k.slice(1)}`, "i").test(json.answer)), json.answer?.slice(0, 200));
+    fanoutGroupId = json.fanoutGroupId;
+    agentKeys = json.agentKeys ?? [];
+  } catch (e) {
+    ok("the fan-out request reached the API", false, String(e));
+  }
+
+  if (fanoutGroupId) {
+    const { data: rows, error } = await sb
+      .from("ai_conversations")
+      .select("id, assistant_key, fanout_group_id, cost_usd, model_used, answer")
+      .eq("fanout_group_id", fanoutGroupId);
+    if (error) {
+      ok("real ai_conversations rows exist for this fanout_group_id", false, error.message);
+    } else {
+      ok(
+        `real ai_conversations rows exist — one per participating agent (${agentKeys.length} expected)`,
+        (rows ?? []).length === agentKeys.length,
+        `${(rows ?? []).length} row(s): ${(rows ?? []).map((r) => r.assistant_key).join(", ")}`
+      );
+      ok(
+        "every row is attributed to a REAL participating agent, each exactly once",
+        agentKeys.every((k) => (rows ?? []).filter((r) => r.assistant_key === k).length === 1),
+        JSON.stringify((rows ?? []).map((r) => r.assistant_key))
+      );
+      // A leg is exempt from pricing, never from EXISTING: lib/brain/reasoners.ts's
+      // `direct.run` deliberately catches a spent wall-clock budget and returns
+      // model:"deadline:exceeded" with zero usage rather than throwing — "a spent
+      // budget is an outcome, not a crash", in that file's own words — and
+      // computeCost() (lib/brain/cost.ts) correctly reports that sentinel as
+      // unpriced (it is not a real model_id). evals/reasoner-conformance.mjs
+      // already asserts this exact contract for the single-agent path; 3
+      // concurrent sub-calls sharing one provider's capacity makes it more
+      // likely one leg meets it than a lone call would, not less legitimate.
+      ok(
+        "every row is either priced, or a legitimate deadline:exceeded leg (zero usage, unpriced by design)",
+        (rows ?? []).every(
+          (r) => (typeof r.cost_usd === "number" && r.cost_usd > 0) || r.model_used === "deadline:exceeded"
+        ),
+        JSON.stringify((rows ?? []).map((r) => `${r.assistant_key}:${r.model_used}:${r.cost_usd}`))
+      );
+    }
+  }
+
+  // ── 3. A non-spanning question through the SAME door is unaffected ──────
+  section("3. A non-spanning question through mira-lark is UNCHANGED — the ternary falls through");
+  try {
+    const res = await post({ question: "Who are you?" });
+    const json = await res.json();
+    ok(
+      "the ordinary single-agent shape is returned — conversationId, never fanoutGroupId",
+      typeof json.conversationId !== "undefined" && !("fanoutGroupId" in json),
+      JSON.stringify(Object.keys(json))
+    );
+  } catch (e) {
+    ok("the non-spanning request reached the API", false, String(e));
+  }
+
+  // ── 4. The same multi-agent question through a BOUND door does not fan out ──
+  section("4. The SAME multi-agent question through a BOUND door (mira-api) does not fan out");
+  try {
+    const res = await fetch(`${baseUrl}/api/brain/ask`, {
+      method: "POST",
+      headers: { "content-type": "application/json", "x-brain-service-token": token },
+      body: JSON.stringify({
+        channel: "api",
+        source: "eval",
+        employeeEmail: "rupash@verzdesign.com",
+        question: "check the domain, hosting and SSL for a client, in general terms",
+      }),
+    });
+    const json = await res.json();
+    ok(
+      "a BOUND door answers as mira, single-agent — never fanoutGroupId, regardless of the question's own shape",
+      typeof json.conversationId !== "undefined" && !("fanoutGroupId" in json),
+      JSON.stringify(Object.keys(json))
+    );
+  } catch (e) {
+    ok("the bound-door request reached the API", false, String(e));
+  }
+}
+
+console.log(`\n${pass} passed, ${fail} failed\n`);
+process.exitCode = fail === 0 ? 0 : 1;

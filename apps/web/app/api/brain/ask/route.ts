@@ -7,6 +7,12 @@ import {
   loadAgentDescriptions,
   makeAgentReachCheck,
 } from "@/lib/brain/door-agent";
+// Agent-level fan-out, wired in this wave. detectAgentSpan is the decision
+// (16.F.19); fanOut/isDepartmentReachable are the same generic mechanism
+// department-level fan-out would use, unwired there still — see fanout.ts's
+// own header for why genericizing it cost nothing in production behaviour.
+import { detectAgentSpan } from "@/lib/brain/agent-span-detect";
+import { fanOut, isDepartmentReachable, type FanoutReachabilityRefusal } from "@/lib/brain/fanout";
 import { makeAgentClassifier } from "@/lib/brain/agent-classifier";
 import { settingOrEnv } from "@/lib/settings";
 import { supabaseService } from "@/lib/supabase";
@@ -649,6 +655,33 @@ export async function POST(req: NextRequest) {
     departmentKey: channel.agentDepartmentKey,
     origin: "brain/ask",
   });
+
+  // ── 16.F.19 wiring — AGENT-LEVEL FAN-OUT, ROUTING DOORS ONLY ──────────────
+  //
+  // Checked BEFORE resolveAgentForDoor()'s single-agent cascade below, not
+  // as a fallback after it returns undecided — a genuine span (R1-R4 all
+  // pass) is stronger evidence than what the classifier step would have to
+  // work with, and running both in sequence would double latency on the
+  // common ambiguous-but-not-spanning case for no benefit.
+  //
+  // BOUND DOORS NEVER REACH THIS. `decideAgent()`'s own channel-binding step
+  // already gives a bound door zero decision to make — a door that NAMES an
+  // agent is answered by that agent, full stop — and fan-out must respect
+  // the identical priority. Only mira-lark is unbound today (16.F.17); the
+  // roster load below is genuinely zero-cost for mira-api/mira-web, which
+  // never evaluate the condition that reaches it.
+  let agentSpan: ReturnType<typeof detectAgentSpan> = null;
+  if (!channel.boundAgentKey && channel.agentDepartmentKey && !isIdentityQuestion(body.question)) {
+    // Same precondition decideAgent() applies internally for the
+    // non-fan-out path — reused, not reimplemented. An unreachable
+    // department falls through to the cascade below, which refuses it with
+    // the exact reason it always has; this file does not need a second
+    // refusal path for the same fact.
+    if (isDepartmentReachable(gatewaySecurity, channel.agentDepartmentKey)) {
+      const roster = await loadDepartmentRoster(supabase, channel.agentDepartmentKey, BUILT_IN_ASSISTANT_KEY);
+      agentSpan = detectAgentSpan(gatewaySecurity, body.question, channel.agentDepartmentKey, roster);
+    }
+  }
 
   // ── 16.F.15.2 — WHICH AGENT ANSWERS. A NO-OP FOR EVERY REAL DOOR TODAY ────
   //
@@ -1468,6 +1501,230 @@ export async function POST(req: NextRequest) {
   };
   }
 
+  // ── 16.F.19 wiring — THE FAN-OUT ANSWERING PHASE ──────────────────────────
+  //
+  // A SIBLING of produceAnswer(), not a modification of it — deliberately.
+  // That closure is ~670 lines the single-agent path has been proven
+  // against for weeks; refactoring it to share code with a brand-new branch
+  // would risk the one thing that must not happen here, which is breaking
+  // mira-api/mira-web or the non-spanning mira-lark case. This function
+  // reuses the SAME underlying primitives (getAssistantConfig,
+  // getEscalationRoutes, routeQuestion, readModelPolicy/applyModelPolicy,
+  // direct.run, computeCost, guardAnswer, writeTrace) rather than
+  // reimplementing any of their logic — only the ORCHESTRATION of "call
+  // these in order, once per participating agent" is written twice, and
+  // that is a much smaller, more mechanical duplication than a decision
+  // rule would be.
+  //
+  // SAME OUTCOME SHAPE AS produceAnswer(): both are `(onEvent?) =>
+  // Promise<AskOutcome>`, so the streaming/non-streaming envelope at the
+  // bottom of this file needs no change at all — it already treats
+  // produceAnswer() as a value, and picking between the two is one ternary
+  // there, not two copies of the delivery code.
+  //
+  // NO INCREMENTAL DELTAS. `onEvent` is accepted (so the signature matches)
+  // but never called — a fan-out has no single token stream to preview,
+  // the identical shape cache-hit and fast-path already use for the same
+  // reason. The streaming wrapper still sends exactly one `final` event
+  // once this resolves, which is what those two paths already prove works.
+  //
+  // KNOWN, NAMED LIMITATION: a sub-agent whose direct.run() throws loses
+  // its PARTIAL trace. fanOut()'s own dispatchOne already guarantees the
+  // failure becomes a real, visible `verdict: "error"` part rather than
+  // aborting the whole turn — that property is reused, not rebuilt — but
+  // it captures only `err.message`, not the ReasonerError-carried partial
+  // trace the single-agent path's catch block writes. Acceptable for v1: a
+  // failed sub-agent is still named and visible, just without a trace row
+  // to inspect afterward.
+  async function produceFanoutAnswer(onEvent?: (event: ReasonerEvent) => void): Promise<AskOutcome> {
+    void onEvent;
+    const span = agentSpan;
+    if (!span) {
+      // Defensive — produceFanoutAnswer is only ever selected when agentSpan
+      // is set. See the ternary at the two call sites below.
+      return { kind: "http", status: 500, body: { error: "internal: fan-out selected with no span" } };
+    }
+
+    async function assembleFanoutPrompt(assistantKey: string): Promise<string> {
+      let systemPrompt = (await getAssistantConfig(supabase, assistantKey)).systemPrompt;
+      const routes = await getEscalationRoutes(supabase, assistantKey);
+      systemPrompt += escalationPromptBlock(routes);
+      const formatting = channel.config.formatting_rules;
+      if (typeof formatting === "string" && formatting.trim()) {
+        systemPrompt += `\n\n${formatting.trim()}`;
+      }
+      return systemPrompt;
+    }
+
+    async function dispatchOneFanoutAgent(
+      assistantKey: string,
+      question: string,
+      agentSecurity: typeof gatewaySecurity
+    ) {
+      const rowId = crypto.randomUUID();
+      const dispatchStartedAt = Date.now();
+
+      const [systemPrompt, [{ data: routingCfg }, policyRow]] = await Promise.all([
+        assembleFanoutPrompt(assistantKey),
+        Promise.all([
+          supabase.from("assistants").select("model_routing").eq("key", assistantKey).maybeSingle(),
+          supabase
+            .from("assistants")
+            .select("preferred_tier, fallback_tier, task_ceiling_tier")
+            .eq("key", assistantKey)
+            .maybeSingle()
+            .then(({ data, error }) => {
+              if (error) {
+                console.warn(`[brain/ask fan-out] could not read model policy for "${assistantKey}" — ${error.message}`);
+                return null;
+              }
+              return data;
+            }),
+        ]),
+      ]);
+
+      // Per agent, not shared across the fan-out — an agent's own
+      // `model_routing` flag and its own tier policy (16.F.18) can
+      // genuinely differ from a sibling's, and a fan-out that silently
+      // picked one tier for everyone would make that per-agent setting
+      // pointless for exactly the questions that most need it.
+      const routed = await routeQuestion(question, Boolean(routingCfg?.model_routing));
+      const policy = readModelPolicy(policyRow);
+      let chains: Partial<Record<Tier, ChainEntry[]>> = {};
+      if (policy?.fallbackTier) chains = await tierChains();
+      const adjusted = applyModelPolicy(routed, policy, chains);
+      const tier = adjusted.tier;
+      const routingLabel = adjusted.policyApplied ? `${routed.label}+${adjusted.policyApplied}` : routed.label;
+
+      // No cache lookup, no fast path — both are single-question
+      // optimisations with no established multi-agent shape yet, and
+      // skipping them is safe: a sub-call is simply not sped up by them,
+      // never wrong. No prompt-version pinning either (service-caller-only,
+      // out of scope for a mechanism nowhere near that testing workflow).
+      const result = await direct.run({
+        supabase,
+        question,
+        clientIdHint: body.clientId,
+        systemPrompt,
+        security: agentSecurity,
+        tier,
+        conversationId: rowId,
+        turnStartedAt: dispatchStartedAt,
+        // onEvent deliberately omitted — see this function's own header.
+      });
+
+      const { costUsd, reason: costReason } = await computeCost(supabase, result.model, result.usage);
+      if (result.usage && costUsd === null) {
+        console.warn(`[brain/ask fan-out] not priced — ${costReason}`);
+      }
+
+      const fanoutAnswerGuard = guardAnswer(result.answer, injectionMode);
+      const fanoutGuardVerdict =
+        injectionMode === "off"
+          ? null
+          : !questionGuard.cacheSafe
+            ? `flagged:${questionGuard.hits.map((h) => h.rule).join(",") || questionGuard.reason}`
+            : !fanoutAnswerGuard.cacheSafe
+              ? `flagged:answer/${fanoutAnswerGuard.hits.map((h) => h.rule).join(",") || fanoutAnswerGuard.reason}`
+              : "clean";
+
+      const conversationRow = {
+        id: rowId,
+        channel: body.channel ?? "api",
+        requested_by_employee_id: employee?.id ?? null,
+        client_id: body.clientId ?? null,
+        question,
+        model_used: result.model,
+        answer: result.answer,
+        latency_ms: Date.now() - dispatchStartedAt,
+        input_tokens: result.usage?.inputTokens ?? null,
+        output_tokens: result.usage?.outputTokens ?? null,
+        reasoning_tokens: result.usage?.reasoningTokens ?? null,
+        cached_input_tokens: result.usage?.cachedInputTokens ?? null,
+        cost_usd: costUsd,
+        assistant_key: assistantKey,
+        channel_key: channel.key,
+        tier,
+        reasoner_key: reasoner,
+        provider_key: result.providerKey ?? null,
+        prompt_version_id: null,
+        routing_label: routingLabel,
+        lane: "model" as Lane,
+        guard_verdict: fanoutGuardVerdict,
+        source: turnSource,
+        // The correlator — the OUTER, request-level id every participating
+        // agent's own row shares, so a future rollup can group them back
+        // into one user-facing exchange. See migration 0162.
+        fanout_group_id: conversationId,
+      };
+
+      // RETRY ONCE, THEN SAY SO — same discipline the single-agent path
+      // applies at its own insert, for the identical reason: this row
+      // carries cost_usd, and a lost insert is a lost dollar as far as the
+      // spend cap is concerned.
+      let inserted = false;
+      for (let attempt = 0; attempt < 2; attempt++) {
+        const res = await supabase.from("ai_conversations").insert(conversationRow).select().single();
+        if (!res.error) {
+          inserted = true;
+          break;
+        }
+        if (attempt === 0) {
+          console.warn(`[brain/ask fan-out] conversation insert failed for "${assistantKey}", retrying once`, res.error.message);
+        } else {
+          console.error(`[brain/ask fan-out] failed to log "${assistantKey}"'s turn after a retry — this cost will NOT reach the spend cap`, res.error.message);
+        }
+      }
+      void inserted;
+
+      await writeTrace(supabase, rowId, result.trace, assistantKey);
+
+      return { answer: result.answer, model: result.model, usage: result.usage, agentKey: assistantKey };
+    }
+
+    const reach = makeAgentReachCheck(supabase, identity);
+    const unreachableRefusal: FanoutReachabilityRefusal = {
+      reason: "agent_not_permitted",
+      message: (key) => `You are not set up to reach the ${key} agent, so this part was not answered.`,
+    };
+
+    const result = await fanOut(
+      gatewaySecurity,
+      span.requests,
+      (key, question, dispatchSecurity) => dispatchOneFanoutAgent(key, question, dispatchSecurity),
+      reach,
+      unreachableRefusal
+    );
+
+    // Combined, cheaply — each agent's answer under its own heading, no
+    // extra synthesis model call. Keeps this in the question lane's cost
+    // profile by construction: N concurrent calls, never N+1. Nothing is
+    // dropped: a refused or errored part is still named, in order.
+    const sections = result.parts.map((part) => {
+      const heading = part.key.charAt(0).toUpperCase() + part.key.slice(1);
+      if (part.verdict === "ok") return `### ${heading}\n\n${part.result?.answer ?? ""}`;
+      if (part.verdict === "refused") return `### ${heading} (not answered)\n\n${part.refusalMessage ?? "This part was refused."}`;
+      return `### ${heading} (could not answer)\n\n${part.error ?? "This part failed."}`;
+    });
+    const answer = sections.join("\n\n");
+    const latencyMs = Date.now() - startedAt;
+
+    return {
+      kind: "ok",
+      body: {
+        answer,
+        // No single conversationId — see fanoutGroupId, which correlates
+        // the N real rows this turn wrote (one per participating agent,
+        // see migration 0162's own header for why that shape was chosen
+        // over one combined row).
+        fanoutGroupId: conversationId,
+        agentKeys: result.parts.map((p) => p.key),
+        hasGaps: result.hasGaps,
+        latencyMs,
+      },
+    };
+  }
+
   // ── 16.A.4 — DELIVERY ─────────────────────────────────────────────────────
   //
   // OPT-IN, AND THE DEFAULT IS EXACTLY WHAT IT WAS. Eleven callers reach this
@@ -1486,8 +1743,14 @@ export async function POST(req: NextRequest) {
   // a second gateway: 16.F.10 spent a whole wave collapsing four hand-written
   // copies of one rule into one object, and the first thing a new route would
   // do is write a fifth. One door, two ways out of it.
+  // 16.F.19 — a span selects the fan-out closure instead, everywhere
+  // produceAnswer() would otherwise be called. One ternary, not two copies
+  // of the delivery code below — see produceFanoutAnswer's own header for
+  // why it was built as a same-shaped sibling specifically so this works.
+  const answerFn = agentSpan ? produceFanoutAnswer : produceAnswer;
+
   if (body.stream !== true) {
-    const outcome = await produceAnswer();
+    const outcome = await answerFn();
     return outcome.kind === "http"
       ? NextResponse.json(outcome.body, { status: outcome.status })
       : NextResponse.json(outcome.body);
@@ -1531,7 +1794,7 @@ export async function POST(req: NextRequest) {
       };
 
       try {
-        const outcome = await produceAnswer((event) => {
+        const outcome = await answerFn((event) => {
           if (event.type === "delta") send("delta", { text: event.text });
           else if (event.type === "reset") send("reset", {});
           else send("status", { phase: "tool", tool: event.name, round: event.round });

@@ -216,13 +216,26 @@ ok(
   "the same outcome becomes a real HTTP status in JSON mode and a terminal error event in stream mode"
 );
 
+// CORRECTED 16.F.19 (agent-level fan-out wiring) — this used to assert
+// exactly ONE `return { kind:, body: {` site, a literal from when there was
+// exactly one answering-phase closure. produceFanoutAnswer() is a second,
+// legitimate one (a SIBLING of produceAnswer(), not a second copy of it —
+// see that function's own header) for a genuinely different answering mode,
+// each with its own single outcome-construction site. The invariant that
+// actually matters — "one decision site PER answering-phase closure, never
+// two for the same one" — still holds and is what this now asserts:
+// derived from how many `async function produce*(` closures exist, not a
+// hardcoded number that goes stale the next time a mode is added.
+const answeringPhaseClosures = (routeClean.match(/async function produce\w*\(/g) ?? []).length;
+ok(
+  "each answering-phase closure has exactly one `return { kind: \"ok\", body: {...} }` — never two for the same mode",
+  answeringPhaseClosures >= 1 &&
+    (routeClean.match(/return\s*\{\s*\n?\s*kind:\s*,\s*\n?\s*body:\s*\{/g) ?? []).length === answeringPhaseClosures,
+  `${answeringPhaseClosures} answering-phase closure(s)`
+);
 ok(
   "the closing `final` event carries the SAME payload object the JSON response body is",
-  // ONE `return { kind: "ok", body: {...} }` in the answering phase, and both
-  // delivery modes read `outcome.body`. Two would mean two places deciding what
-  // MIRA said, which is the split this repo keeps paying for.
-  (routeClean.match(/return\s*\{\s*\n?\s*kind:\s*,\s*\n?\s*body:\s*\{/g) ?? []).length === 1 &&
-    /send\(\s*,\s*outcome\.body\s*\)/.test(routeClean),
+  /send\(\s*,\s*outcome\.body\s*\)/.test(routeClean),
   "final is sent outcome.body verbatim"
 );
 
