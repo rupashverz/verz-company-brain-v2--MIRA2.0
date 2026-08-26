@@ -496,10 +496,16 @@ if (!hasCredentials) {
   const { data: channels, error: chErr } = await sb.from("channels").select("key,kind,assistant_key,status");
   if (chErr) throw new Error(`channels: ${chErr.message}`);
   const routingChannels = (channels ?? []).filter((c) => c.assistant_key === null);
+  // 16.F.17 (2026-08-26) deliberately flipped mira-lark to routing, so this
+  // reports the live split rather than asserting zero -- 0147's own
+  // self-check is about the AGENT-routing column existing at all and stays
+  // true regardless; DEPARTMENT-routing (this file's own scope) is still
+  // unwired, which the checks below prove directly rather than inferring
+  // from a channel count.
   ok(
-    "zero routing channels exist today (0147's own self-check, re-verified) — matches this file's stated scope",
-    routingChannels.length === 0,
-    `${(channels ?? []).length} channel(s) total, ${routingChannels.length} routing`,
+    "at least one real channel row exists to check the next assertion against",
+    (channels ?? []).length > 0,
+    `${(channels ?? []).length} channel(s) total, ${routingChannels.length} agent-routing`,
   );
 
   if ((channels ?? []).length === 0) {
@@ -559,16 +565,40 @@ if (!hasCredentials) {
         origin: "evals/supervisor live",
       });
       const decision = await decideSupervisor(securityLive, {
-        question: "when does abc.com expire", // irrelevant — channel binding resolves before this is ever read
+        question: "when does abc.com expire", // irrelevant when channel binding resolves before this is ever read
         channel: {
           boundAgentKey: larkChannel.assistant_key,
           boundAgentDepartmentKey: larkChannel.assistant_key ? agentDepartment.get(larkChannel.assistant_key) ?? null : null,
         },
       });
+      // 16.F.17 (2026-08-26) deliberately flipped mira-lark to AGENT routing
+      // — a decision this file does not make and does not need to reproduce.
+      // What it still owns is DEPARTMENT routing, one altitude up, and that IS
+      // affected: mira-lark's `boundAgentKey` is null now, so `channel`
+      // carries `{boundAgentKey: null, ...}` and decideSupervisor's own step 1
+      // correctly does not resolve via channel_binding any more.
+      //
+      // MEASURED RATHER THAN ASSUMED, and the first version of this fix
+      // assumed wrong: with exactly one active department, `decideSupervisor`
+      // does NOT fall back to it the way `decideAgent` falls back to a
+      // roster's declared default agent — there is no equivalent "declared
+      // default department" input here, so a channel with no binding and a
+      // department-ambiguous question genuinely comes back `undecided`. That
+      // is the honest, correct outcome (refuse rather than guess, the same
+      // discipline `decideAgent` applies one level down), not a regression —
+      // whatever calls this live (nothing does yet) owns deciding what
+      // 'undecided' means for a single-department system, the same way
+      // 16.F.17 left routed-agent fallback to `resolveAgentForDoor`, not to
+      // `decideAgent` itself.
+      const expectBinding = larkChannel.assistant_key !== null;
       ok(
-        `decideSupervisor resolves the REAL mira-lark channel to 'maintenance' via channel_binding for a real, department.maintenance-holding employee`,
-        decision.verdict === "decided" && decision.method === "channel_binding" && decision.departmentKey === "maintenance",
-        JSON.stringify(decision),
+        expectBinding
+          ? `decideSupervisor resolves the REAL mira-lark channel to 'maintenance' via channel_binding, while it is bound`
+          : `decideSupervisor correctly comes back UNDECIDED for the REAL mira-lark channel now that it routes — no binding to read, no rule or classifier resolves this question, and there is no single-department fallback to silently apply`,
+        expectBinding
+          ? decision.verdict === "decided" && decision.method === "channel_binding" && decision.departmentKey === "maintenance"
+          : decision.verdict === "undecided" && decision.departmentKey == null,
+        JSON.stringify({ ...decision, larkBoundAgentKey: larkChannel.assistant_key }),
       );
     }
   }

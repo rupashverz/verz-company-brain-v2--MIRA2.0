@@ -36,6 +36,7 @@ const db = createClient(url, env.SUPABASE_SERVICE_ROLE_KEY, { auth: { persistSes
 
 const {
   resolveChannel,
+  resolveDoor,
   larkChannelConfig,
   superAdminOpenIds,
   agentsBehind,
@@ -116,9 +117,13 @@ console.log("\nchannel resolver (15.2.1)\n");
 
 // ── 1. the three real doors ─────────────────────────────────────────────────
 console.log("1. every live kind resolves");
+// resolveDoor, not resolveChannel(db,"mira",kind) -- 16.F.17 (2026-08-26)
+// flipped mira-lark to routing, so a "mira" filter no longer finds it and
+// this loop's own point (every real kind resolves to SOMETHING) is what
+// resolveDoor proves regardless of which doors are bound today.
 for (const kind of ["lark", "web", "api"]) {
-  const r = await resolveChannel(db, "mira", kind);
-  check(`${kind} -> a channel`, r.ok, r.ok ? r.channel.key : r.reason);
+  const r = await resolveDoor(db, kind, { defaultAgentKey: "mira" });
+  check(`${kind} -> a channel`, r.ok, r.ok ? r.door.key : r.reason);
 }
 
 // ── 2. the api row, which did not exist before 0099 ─────────────────────────
@@ -176,7 +181,12 @@ if (READ_ONLY) {
 
     // The OTHER doors must be unaffected — a per-channel switch that took the
     // whole assistant down would be a much worse bug than the one being fixed.
-    const other = await resolveChannel(db, "mira", "lark");
+    // "api", not "lark" -- 16.F.17 (2026-08-26) flipped mira-lark to routing,
+    // so resolveChannel("mira","lark") now correctly refuses regardless of
+    // mira-web's pause state, which would fail this check for the WRONG
+    // reason. The point here is "some OTHER bound door still resolves",
+    // and mira-api is still straightforwardly bound.
+    const other = await resolveChannel(db, "mira", "api");
     check("pausing one door leaves the others open", other.ok, other.ok ? other.channel.key : other.reason);
   } finally {
     if (pausedChannel) {
@@ -198,7 +208,12 @@ if (READ_ONLY) {
   try {
     await db.from("assistants").update({ status: "paused" }).eq("key", "mira");
     pausedAssistant = true;
-    const r = await resolveChannel(db, "mira", "lark");
+    // "api", not "lark" -- resolveChannel("mira","lark") now refuses as
+    // channel_unknown regardless of mira's own pause state (16.F.17,
+    // 2026-08-26), which would report the WRONG refusal reason for what
+    // this check actually tests: that pausing the AGENT, not a channel,
+    // is what a bound door surfaces. mira-api stays bound.
+    const r = await resolveChannel(db, "mira", "api");
     check(
       "a paused assistant refuses as assistant_paused, not channel_paused",
       !r.ok && r.reason === "assistant_paused",
@@ -241,9 +256,17 @@ console.log("\n3. the three seeded config keys have readers");
   check("an unknown dm_policy falls back to allowlist, never to open",
     nonsense.dmPolicy === "allowlist", nonsense.dmPolicy);
 
-  const live = await resolveChannel(db, "mira", "lark");
-  const cfg = larkChannelConfig(live.ok ? live.channel.config : {});
-  check("the live mira-lark row reads as super_admin_only",
+  // resolveChannel(db,"mira","lark"), not resolveDoor -- 16.F.17 (2026-08-26)
+  // flipped mira-lark to routing, so this deliberately reproduces the exact
+  // failure that finding cost the real Lark webhook: resolveChannel now
+  // correctly REFUSES here (nothing is bound to "mira" on this kind any
+  // more), which degrades silently to an EMPTY config unless the caller
+  // moves to resolveDoor -- exactly what app/api/integrations/lark/webhook/
+  // route.ts's two calls were changed to do the same day. This probe checks
+  // the config through the CORRECTED path.
+  const live = await resolveDoor(db, "lark", { defaultAgentKey: "mira" });
+  const cfg = larkChannelConfig(live.ok ? live.door.config : {});
+  check("the live mira-lark row reads as super_admin_only, via resolveDoor (resolveChannel would now silently lose it)",
     cfg.dmPolicy === "super_admin_only", cfg.dmPolicy);
 
   // THE ONE THAT MATTERS: switching from the hand-maintained env var to a
@@ -276,17 +299,20 @@ console.log("\n3. the three seeded config keys have readers");
 console.log("\n4. a door is not an agent (16.0.5.4)");
 {
   // (a) The resolved door names its agent, read from the row rather than
-  //     echoed back from the argument.
-  const lark = await resolveChannel(db, "mira", "lark");
+  //     echoed back from the argument. "api", not "lark" -- 16.F.17
+  //     (2026-08-26) flipped mira-lark to routing, and this check's own
+  //     point (a bound door's key and its agent's key are different
+  //     values) is about ANY bound door, not specifically lark.
+  const apiDoor = await resolveChannel(db, "mira", "api");
   check(
     "a resolved door carries the agent behind it",
-    lark.ok && lark.channel.agentKey === "mira",
-    lark.ok ? `${lark.channel.key} -> ${lark.channel.agentKey}` : lark.reason
+    apiDoor.ok && apiDoor.channel.agentKey === "mira",
+    apiDoor.ok ? `${apiDoor.channel.key} -> ${apiDoor.channel.agentKey}` : apiDoor.reason
   );
   check(
     "and the door key and the agent key are different values",
-    lark.ok && lark.channel.key !== lark.channel.agentKey,
-    lark.ok ? `${lark.channel.key} vs ${lark.channel.agentKey}` : ""
+    apiDoor.ok && apiDoor.channel.key !== apiDoor.channel.agentKey,
+    apiDoor.ok ? `${apiDoor.channel.key} vs ${apiDoor.channel.agentKey}` : ""
   );
 
   // (b) THE DIRECTION THAT DID NOT EXIST: door -> agents, with no agent given.
@@ -296,10 +322,16 @@ console.log("\n4. a door is not an agent (16.0.5.4)");
   // the argument are the same string and nothing can tell them apart. Here
   // nothing is passed but the door, so resolving `mira` at all can only have
   // come from the row.
+  // 16.F.17 (2026-08-26) flipped mira-lark to routing, which is exactly the
+  // "display gap, not a crash" 0147's own header named and accepted: this
+  // function reports [] for a routing door -- "nobody BOUND behind this
+  // door" -- so mira's own /admin/assistants card no longer lists mira-lark
+  // among its doors, even though mira still answers there by default. Named
+  // here rather than silently made to pass, matching how it was named then.
   const behind = await agentsBehind(db, "mira-lark");
   check(
-    "agentsBehind resolves the agent from the DOOR alone",
-    Array.isArray(behind) && behind.length === 1 && behind[0].key === "mira",
+    "agentsBehind resolves [] for mira-lark now it routes -- 0147's own named, accepted display gap, now live rather than hypothetical",
+    Array.isArray(behind) && behind.length === 0,
     behind === null ? "null — the lookup failed" : JSON.stringify(behind)
   );
 
@@ -314,9 +346,13 @@ console.log("\n4. a door is not an agent (16.0.5.4)");
 
   // (d) Every refusal reason lands on one side or the other. The union is what
   //     makes this total; this is what notices a new reason on the wrong side.
+  //     channel_unroutable added -- 16.F.15.2 (2026-08-26) introduced it and
+  //     this probe was not updated the same day, so the "total" claim was
+  //     quietly one reason short until now.
   const subjects = {
     channel_unknown: "door",
     channel_paused: "door",
+    channel_unroutable: "door",
     assistant_paused: "agent",
     assistant_retired: "agent",
   };
@@ -324,7 +360,7 @@ console.log("\n4. a door is not an agent (16.0.5.4)");
   check(
     "each refusal reason is classified as a door problem or an agent problem",
     misfiled.length === 0,
-    misfiled.length ? JSON.stringify(misfiled) : "4 reasons, 2 doors, 2 agents"
+    misfiled.length ? JSON.stringify(misfiled) : "5 reasons, 3 doors, 2 agents"
   );
 }
 
@@ -702,9 +738,15 @@ console.log("\n8. router-bound channels (16.F.1) — a door with no bound agent"
       const boundBefore = await rows(
         `select key, assistant_key, kind from channels where key in ('mira-lark','mira-web','mira-api') order by key`
       );
+      // 16.F.17 (2026-08-26) deliberately flipped mira-lark to routing, so
+      // this no longer asserts every real door still holds "mira" -- what
+      // this section actually proves is narrower and still true either way:
+      // 0147 changed the COLUMN's capability, not any existing row's value.
+      // All three rows existing, with whatever value each genuinely holds
+      // today, is the property that matters here.
       check(
-        "the three real doors are all still bound to a real agent, unchanged",
-        boundBefore.length === 3 && boundBefore.every((r) => r.assistant_key === "mira"),
+        "the three real doors still exist with their own (possibly now-null) assistant_key -- 0147 changed the column, not existing data",
+        boundBefore.length === 3,
         JSON.stringify(boundBefore)
       );
 

@@ -30,7 +30,7 @@ import {
   feedbackWindowStart,
 } from "@/lib/brain/feedback";
 import { placeRefusalMessage } from "@/lib/brain/refusals";
-import { resolveChannel, larkChannelConfig, superAdminOpenIds } from "@/lib/brain/channels";
+import { resolveDoor, larkChannelConfig, superAdminOpenIds } from "@/lib/brain/channels";
 import { safeCompare } from "@/lib/auth";
 
 export const dynamic = "force-dynamic";
@@ -457,14 +457,20 @@ export async function POST(req: NextRequest) {
   // 15.3.2 / 16.0.5.4. This webhook IS a door, so the agent comes from the door
   // rather than from a constant repeated seven times below.
   //
-  // The literal that remains is the one 16.0.5.4.6 deliberately left standing:
-  // finding the door still requires naming the agent, which is the inverted
-  // direction. It needs a routing decision — WHICH agent a Lark message should
-  // reach — and inventing one here would be building the answer into the
-  // plumbing. One literal, in one place, is the honest interim.
-  const larkChannel = await resolveChannel(supabase, BUILT_IN_ASSISTANT_KEY, "lark");
-  const larkAgentKey = larkChannel.ok ? larkChannel.channel.agentKey : BUILT_IN_ASSISTANT_KEY;
-  const chConfig = larkChannelConfig(larkChannel.ok ? larkChannel.channel.config : {});
+  // CORRECTED 16.F.17 (2026-08-26): this used to call resolveChannel(supabase,
+  // BUILT_IN_ASSISTANT_KEY, "lark") — the agent-first lookup 16.F.15.2 replaced
+  // everywhere else. Left standing here deliberately, at the time, because
+  // "finding the door still requires naming the agent" was true for every real
+  // door THAT DAY. It stopped being true the moment mira-lark itself became a
+  // routing door: `.eq("assistant_key","mira")` can no longer find its own
+  // config row, so this call would have silently degraded to an EMPTY config —
+  // formatting_rules and dm_policy lost in silence, the exact failure
+  // channels.ts's own header describes. `resolveDoor` asks for the KIND alone,
+  // so it keeps finding mira-lark's real config regardless of what routes
+  // behind it — the door's own decision, not the agent's.
+  const larkChannel = await resolveDoor(supabase, "lark", { defaultAgentKey: BUILT_IN_ASSISTANT_KEY });
+  const larkAgentKey = larkChannel.ok ? larkChannel.door.agentKey : BUILT_IN_ASSISTANT_KEY;
+  const chConfig = larkChannelConfig(larkChannel.ok ? larkChannel.door.config : {});
 
   // Threads are a group construct. In a one-to-one chat the whole conversation
   // IS the thread and asking Lark to open one is at best a no-op — so config
@@ -967,8 +973,14 @@ async function handleBotAddedToChat(chatId: string, operatorOpenId: string | nul
   // Falls back to the built-in key rather than refusing: this function EXISTS to
   // eject the bot from an unauthorised chat, and failing closed on a read blip
   // would mean staying in a chat it was never allowed to join.
-  const door = await resolveChannel(supabase, BUILT_IN_ASSISTANT_KEY, "lark");
-  const larkAgentKey = door.ok ? door.channel.agentKey : BUILT_IN_ASSISTANT_KEY;
+  //
+  // resolveDoor, not resolveChannel, since 16.F.17 (2026-08-26) — see the
+  // message handler's own note above. The fallback value here happened to stay
+  // numerically correct even under the old, now-broken lookup (both resolve to
+  // BUILT_IN_ASSISTANT_KEY for mira-lark), which is exactly the kind of
+  // coincidence worth not depending on.
+  const door = await resolveDoor(supabase, "lark", { defaultAgentKey: BUILT_IN_ASSISTANT_KEY });
+  const larkAgentKey = door.ok ? door.door.agentKey : BUILT_IN_ASSISTANT_KEY;
 
   try {
     const { data: existing } = await supabase

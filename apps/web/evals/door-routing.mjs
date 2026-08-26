@@ -420,10 +420,14 @@ if (!hasCredentials) {
     .select("key,kind,assistant_key,status")
     .order("key");
   if (cErr) throw new Error(`channels: ${cErr.message}`);
+  // 16.F.17 (2026-08-26) deliberately flipped mira-lark to routing, so this
+  // no longer asserts every real door is bound — it reports the live split
+  // instead, which is what the rest of this section actually branches on.
+  const routingKeys = new Set(channelsBefore.filter((c) => c.assistant_key === null).map((c) => c.key));
   ok(
-    "the live starting point: three doors, ALL bound to `mira` — nothing routes, asserted rather than assumed",
-    channelsBefore.length === 3 && channelsBefore.every((c) => c.assistant_key === "mira"),
-    channelsBefore.map((c) => `${c.key}→${c.assistant_key}`).join(" ")
+    "the live starting point: exactly three real doors, whichever are bound vs routing today — asserted, not assumed",
+    channelsBefore.length === 3,
+    channelsBefore.map((c) => `${c.key}→${c.assistant_key ?? "NULL(routes)"}`).join(" ")
   );
 
   const KINDS = ["lark", "api", "web"];
@@ -443,70 +447,108 @@ if (!hasCredentials) {
 
     // ── THE NEW PATH, with NO agent supplied — what /api/brain/ask now does.
     const now = await resolveDoor(sb, kind, { defaultAgentKey: "mira" });
+    const doorKey = now.ok ? now.door.key : channelsBefore.find((c) => c.kind === kind)?.key;
+    const routes = routingKeys.has(doorKey);
 
-    const embedded = Array.isArray(oldRow.assistants) ? oldRow.assistants[0] : oldRow.assistants;
-    const before = {
-      key: oldRow.key,
-      kind: oldRow.kind,
-      name: oldRow.name,
-      config: oldRow.config ?? {},
-      agentKey: oldRow.assistant_key,
-      agentName: embedded?.name?.trim() || oldRow.assistant_key,
-      agentReasonerKey: embedded?.reasoner_key ?? null,
-      agentDepartmentKey: embedded?.department_key ?? null,
-    };
-    const after = now.ok
-      ? {
+    if (!routes) {
+      // ── STILL BOUND: the original byte-for-byte no-op proof, unchanged. ────
+      const embedded = Array.isArray(oldRow.assistants) ? oldRow.assistants[0] : oldRow.assistants;
+      const before = {
+        key: oldRow.key,
+        kind: oldRow.kind,
+        name: oldRow.name,
+        config: oldRow.config ?? {},
+        agentKey: oldRow.assistant_key,
+        agentName: embedded?.name?.trim() || oldRow.assistant_key,
+        agentReasonerKey: embedded?.reasoner_key ?? null,
+        agentDepartmentKey: embedded?.department_key ?? null,
+      };
+      const after = now.ok
+        ? {
+            key: now.door.key,
+            kind: now.door.kind,
+            name: now.door.name,
+            config: now.door.config,
+            agentKey: now.door.agentKey,
+            agentName: now.door.agentName,
+            agentReasonerKey: now.door.agentReasonerKey,
+            agentDepartmentKey: now.door.agentDepartmentKey,
+          }
+        : { refused: now.reason };
+
+      ok(
+        `${kind}: still BOUND — the door the NEW lookup picks is BYTE-IDENTICAL to what the OLD (agent, kind) query returned`,
+        JSON.stringify(before) === JSON.stringify(after),
+        `${before.key} → ${before.agentKey}` +
+          (JSON.stringify(before) === JSON.stringify(after)
+            ? ""
+            : `\n          before=${JSON.stringify(before)}\n          after =${JSON.stringify(after)}`)
+      );
+
+      // And through the SURVIVING old entry point, which now delegates — so
+      // the Lark webhook's two calls are proven unchanged for a BOUND door.
+      const viaOld = await resolveChannel(sb, "mira", kind);
+      ok(
+        `${kind}: \`resolveChannel("mira", …)\` — still what a bound door resolves through — returns the same door`,
+        viaOld.ok && now.ok && JSON.stringify(viaOld.channel) === JSON.stringify({
           key: now.door.key,
           kind: now.door.kind,
           name: now.door.name,
           config: now.door.config,
-          agentKey: now.door.agentKey,
           agentName: now.door.agentName,
           agentReasonerKey: now.door.agentReasonerKey,
           agentDepartmentKey: now.door.agentDepartmentKey,
-        }
-      : { refused: now.reason };
+          agentKey: now.door.agentKey,
+          boundAgentKey: now.door.boundAgentKey,
+          boundAgentDepartmentKey: now.door.boundAgentDepartmentKey,
+        }),
+        viaOld.ok ? `${viaOld.channel.key} → ${viaOld.channel.agentKey}` : viaOld.reason
+      );
 
-    ok(
-      `${kind}: the door the NEW lookup picks is BYTE-IDENTICAL to what the OLD (agent, kind) query returned`,
-      JSON.stringify(before) === JSON.stringify(after),
-      `${before.key} → ${before.agentKey}` +
-        (JSON.stringify(before) === JSON.stringify(after)
-          ? ""
-          : `\n          before=${JSON.stringify(before)}\n          after =${JSON.stringify(after)}`)
-    );
-
-    // And through the SURVIVING old entry point, which now delegates — so the
-    // Lark webhook's two calls are proven unchanged as well.
-    const viaOld = await resolveChannel(sb, "mira", kind);
-    ok(
-      `${kind}: \`resolveChannel("mira", …)\` — still what the Lark webhook calls — returns the same door`,
-      viaOld.ok && now.ok && JSON.stringify(viaOld.channel) === JSON.stringify({
-        key: now.door.key,
-        kind: now.door.kind,
-        name: now.door.name,
-        config: now.door.config,
-        agentName: now.door.agentName,
-        agentReasonerKey: now.door.agentReasonerKey,
-        agentDepartmentKey: now.door.agentDepartmentKey,
-        agentKey: now.door.agentKey,
-        boundAgentKey: now.door.boundAgentKey,
-        boundAgentDepartmentKey: now.door.boundAgentDepartmentKey,
-      }),
-      viaOld.ok ? `${viaOld.channel.key} → ${viaOld.channel.agentKey}` : viaOld.reason
-    );
-
-    // STEP 1 OF THE ROUTER, on the real row.
-    const decided = decideAgentFromChannelBinding({
-      boundAgentKey: now.ok ? now.door.boundAgentKey : null,
-      boundAgentDepartmentKey: now.ok ? now.door.boundAgentDepartmentKey : null,
-    });
-    ok(
-      `${kind}: \`decideAgentFromChannelBinding\` — the router's own step 1 — resolves it to \`mira\``,
-      decided === "mira",
-      `→ ${JSON.stringify(decided)}`
-    );
+      const decided = decideAgentFromChannelBinding({
+        boundAgentKey: now.ok ? now.door.boundAgentKey : null,
+        boundAgentDepartmentKey: now.ok ? now.door.boundAgentDepartmentKey : null,
+      });
+      ok(
+        `${kind}: \`decideAgentFromChannelBinding\` — the router's own step 1 — resolves it to \`mira\``,
+        decided === "mira",
+        `→ ${JSON.stringify(decided)}`
+      );
+    } else {
+      // ── NOW ROUTES (16.F.17): the old query structurally cannot see this ──
+      // door any more — proven, not assumed — and resolveChannel("mira", …)
+      // correctly refuses rather than silently degrading, which is exactly
+      // why 16.F.17 also moved the Lark webhook's own two calls off
+      // resolveChannel onto resolveDoor (app/api/integrations/lark/webhook/
+      // route.ts) — a refusal here would have meant an EMPTY config on every
+      // real Lark message, the wall-of-pipe-characters failure this file's
+      // own header already names.
+      ok(
+        `${kind}: the OLD (assistant_key='mira', kind) filter finds NOTHING for this door any more — proven, not assumed`,
+        oldRow === null,
+        oldRow === null ? "no row" : `unexpectedly found ${JSON.stringify(oldRow)}`
+      );
+      ok(
+        `${kind}: the NEW resolveDoor finds it anyway, reporting it as ROUTING (boundAgentKey null)`,
+        now.ok && now.door.boundAgentKey === null,
+        now.ok ? `${now.door.key} bound=${JSON.stringify(now.door.boundAgentKey)} gated-as=${now.door.agentKey}` : now.reason
+      );
+      const viaOld = await resolveChannel(sb, "mira", kind);
+      ok(
+        `${kind}: \`resolveChannel("mira", …)\` correctly REFUSES now (channel_unknown) rather than silently degrading`,
+        !viaOld.ok && viaOld.reason === "channel_unknown",
+        !viaOld.ok ? `refused: ${viaOld.reason}` : "unexpectedly resolved"
+      );
+      const decided = decideAgentFromChannelBinding({
+        boundAgentKey: now.ok ? now.door.boundAgentKey : null,
+        boundAgentDepartmentKey: now.ok ? now.door.boundAgentDepartmentKey : null,
+      });
+      ok(
+        `${kind}: \`decideAgentFromChannelBinding\` correctly returns null for a routing door — step 1 does not resolve here`,
+        decided === null,
+        `→ ${JSON.stringify(decided)}`
+      );
+    }
   }
 }
 
@@ -533,6 +575,7 @@ if (!sb) {
 
   for (const kind of ["lark", "api", "web"]) {
     const door = await resolveDoor(sb, kind, { defaultAgentKey: "mira" });
+    const routes = door.ok && door.door.boundAgentKey === null;
     let rosterCalls = 0;
     let reachCalls = 0;
     let classifyCalls = 0;
@@ -556,16 +599,37 @@ if (!sb) {
         },
       },
     });
-    ok(
-      `${kind}: the real composition resolves to \`mira\` — a rule that WOULD have matched \`ssl\` never runs`,
-      outcome.ok && outcome.agentKey === "mira" && outcome.routed === false && outcome.decision === null,
-      JSON.stringify(outcome)
-    );
-    ok(
-      `${kind}: and it cost NOTHING — roster ${rosterCalls}, reach RPC ${reachCalls}, classifier ${classifyCalls}`,
-      rosterCalls === 0 && reachCalls === 0 && classifyCalls === 0,
-      "a bound door must not add a round trip to a pre-model path measured at ~301ms per trip"
-    );
+    if (!routes) {
+      // BOUND — the original zero-cost no-op proof, unchanged.
+      ok(
+        `${kind}: still BOUND, the real composition resolves to \`mira\` — a rule that WOULD have matched \`ssl\` never runs`,
+        outcome.ok && outcome.agentKey === "mira" && outcome.routed === false && outcome.decision === null,
+        JSON.stringify(outcome)
+      );
+      ok(
+        `${kind}: and it cost NOTHING — roster ${rosterCalls}, reach RPC ${reachCalls}, classifier ${classifyCalls}`,
+        rosterCalls === 0 && reachCalls === 0 && classifyCalls === 0,
+        "a bound door must not add a round trip to a pre-model path measured at ~301ms per trip"
+      );
+    } else {
+      // ROUTES (16.F.17, 2026-08-26) — the deliberately OPPOSITE property.
+      // An SSL-shaped question through a routing door MUST reach the `ssl`
+      // specialist, which means the roster and one reach check are real,
+      // paid costs now — that is the point of routing, not a regression.
+      // What must still hold, "rules first" (16.F.4/16.A.6's own discipline):
+      // a RULE match never spends the classifier, so classifyCalls stays 0
+      // even on a door that genuinely routes.
+      ok(
+        `${kind}: now ROUTES — the same SSL question resolves to the \`ssl\` specialist, via the RULES step`,
+        outcome.ok && outcome.agentKey === "ssl" && outcome.routed === true && outcome.decision?.method === "rule",
+        JSON.stringify(outcome)
+      );
+      ok(
+        `${kind}: routing genuinely costs a roster load and a reach check — but the RULE match means the classifier still costs nothing`,
+        rosterCalls === 1 && reachCalls >= 1 && classifyCalls === 0,
+        `roster ${rosterCalls}, reach RPC ${reachCalls}, classifier ${classifyCalls} — rules-first must never spend a model call to learn it did not need one`
+      );
+    }
   }
 }
 
@@ -575,6 +639,17 @@ section("6. A CONSTRUCTED ROUTING DOOR, END TO END — real roster, real reach R
 if (!sb) {
   console.log("  SKIPPED — needs the live roster and the real employee_reaches_assistant().");
 } else {
+  // This section's OWN before-snapshot -- section 4's `channelsBefore` lives
+  // inside section 4's own `else` block and is out of scope here, each
+  // section having its own `if (!sb) {…} else {…}` rather than one shared
+  // block. Captured fresh so "nothing was written" is provable within this
+  // section alone, not borrowed from a binding that does not reach this far.
+  const { data: channelsBeforeSection6, error: cb6Err } = await sb
+    .from("channels")
+    .select("key,kind,assistant_key,status")
+    .order("key");
+  if (cb6Err) throw new Error(`channels (section 6 before-snapshot): ${cb6Err.message}`);
+
   // The fixture door. `channels` is intercepted; everything else is live.
   const stub = doorStub(sb, [channelRow("constructed-router", "api", null)]);
   const door = await resolveDoor(stub, "api", { defaultAgentKey: "mira" });
@@ -749,14 +824,22 @@ if (!sb) {
   }
 
   // ── NOTHING WAS WRITTEN. The assertion that makes the rest safe to believe.
+  //
+  // Compared against `channelsBeforeSection6` (this section's own snapshot,
+  // captured above), not against a hardcoded "all bound to mira" — 16.F.17
+  // (2026-08-26) made that literal false for mira-lark, and a genuine
+  // before/after comparison is the stronger property anyway: this section
+  // constructed a FIXTURE routing door via a stub, and what actually matters
+  // is that doing so left the REAL table exactly as THIS SECTION found it,
+  // whatever that state is.
   const { data: channelsAfter, error: aErr } = await sb
     .from("channels")
     .select("key,kind,assistant_key,status")
     .order("key");
   ok(
-    "AFTER everything above: `channels` still holds three rows, all bound to `mira` — this file constructed a door and wrote none",
-    !aErr && channelsAfter.length === 3 && channelsAfter.every((c) => c.assistant_key === "mira"),
-    aErr ? aErr.message : channelsAfter.map((c) => `${c.key}→${c.assistant_key}`).join(" ")
+    "AFTER everything above: `channels` is byte-identical to how THIS SECTION found it — it constructed a door and wrote none",
+    !aErr && JSON.stringify(channelsAfter) === JSON.stringify(channelsBeforeSection6),
+    aErr ? aErr.message : channelsAfter.map((c) => `${c.key}→${c.assistant_key ?? "NULL(routes)"}`).join(" ")
   );
 }
 

@@ -598,10 +598,19 @@ if (!hasCredentials) {
 
   const { data: channels, error: cErr } = await sb.from("channels").select("key,kind,assistant_key,status");
   if (cErr) throw new Error(`channels: ${cErr.message}`);
+  // 16.F.17 (2026-08-26) deliberately flipped mira-lark to routing, so this
+  // file no longer asserts a single hardcoded binding state for every real
+  // door — that claim was true for 16.F.15.1's own scope (the decision
+  // function existing changes nothing live) and stopped being the right
+  // thing to assert the moment a door was meant to change. What stays true
+  // regardless of which doors route: exactly three real channel rows exist,
+  // reported here rather than promised, and the NEXT check below proves
+  // decideAgentFromChannelBinding reproduces every one of them correctly —
+  // bound or routing — which is the property this file actually owns.
   ok(
-    "NOTHING IS WIRED: all three real doors still resolve to `mira`, exactly as yesterday — asserted, not promised",
-    channels.length === 3 && channels.every((c) => c.assistant_key === "mira"),
-    channels.map((c) => `${c.key}→${c.assistant_key}`).join(" "),
+    "exactly three real channel rows exist, whatever each one's current binding",
+    channels.length === 3,
+    channels.map((c) => `${c.key}→${c.assistant_key ?? "NULL(routes)"}`).join(" "),
   );
 
   // Every real door, through the real step 1.
@@ -858,7 +867,7 @@ if (!hasCredentials) {
     "…and that probe COULD NOT RUN in this checkout: the `pg` package is not installed anywhere here, so no direct Postgres connection is reachable and PostgREST cannot see an uncommitted transaction. This is a PRE-EXISTING environment gap, not a defect of this lane — `npm run agent-registry:probe` (16.F.9's own, whose 45 checks are quoted in ROADMAP.md) reports exactly the same NOT EXERCISED against the same tree today. Both probes are correct and wired; both need `pg` present to say anything",
   );
   notExercised.push(
-    "steps 2 and 3 behind a REAL routing door — zero channels have assistant_key null, so no live door reaches the rules or the classifier; every rule case above is a REAL question run through the REAL rules, but dispatched by this eval rather than by a door",
+    "steps 2 and 3 dispatched by a REAL live door, from THIS file — this file calls decideAgent/decideFromRules directly, never through resolveDoor/resolveAgentForDoor, so a door-level proof isn't this file's own shape. mira-lark IS a real routing door now (16.F.17, 2026-08-26), and evals/door-routing.mjs proves exactly this — a rule match and a classifier match, both reached through the real resolveAgentForDoor composition, not a hand-dispatched call.",
   );
   notExercised.push(
     "a real cheap-tier classifier call — the model call is injected by design (this module stays raw-Node loadable), and a real implementation belongs with the live-wiring half of 16.F.15",
