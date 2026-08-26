@@ -140,6 +140,8 @@ h1 {
 }
 .count span { font-size: 12.5px; color: var(--ink-3); }
 .count.is-you b { color: var(--brand); }
+.count-link { display: block; text-decoration: none; color: inherit; transition: border-color .15s, background .15s; }
+.count-link:hover { border-color: var(--brand-line); background: var(--brand-soft); }
 
 /* ── Rendered markdown ──────────────────────────────────────────────── */
 .md { max-width: 78ch; }
@@ -475,6 +477,7 @@ tr.d3 .tl-tx, tr.d4 .tl-tx { color: var(--muted, #6B6663); }
         <div class="count"><b>129</b><span>headings</span></div>
         <div class="count is-you"><b>19</b><span>waiting on you</span></div>
         <div class="count"><b>16</b><span>gated on a trigger</span></div>
+        <a class="count count-link" href="#phase-g-on-trigger-only-never-ahead"><b>15</b><span>Phase G &middot; on trigger only</span></a>
       </div>
 
       <p class="doingnow idle"><b>Nothing in hand right now.</b> Next up: <code>16.0.5.4</code> Done 2026-08-24 except .6, which is deliberately left standing — and the ledger was already right, which is the larger half of…</p>

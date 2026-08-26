@@ -94,6 +94,33 @@ const tocHtml = toc
 const openItems = [...md.matchAll(/^\| (R\d+) \|/gm)].map((m) => m[1]);
 const sections = toc.filter((t) => t.tag === "h2").length;
 
+/* PHASE G IS STRUCTURALLY INVISIBLE TO EVERY OTHER COUNTER ON THIS PAGE, and
+   that used to mean invisible on the page, full stop — Rupash asked for it
+   after scrolling past it once. Its rows are a plain markdown table
+   (`| Work | Trigger |`), never a numbered `- 16.G.1 ⬜ …` bullet, so TASK_ID
+   (below) never matches a line in it: zero contribution to the progress bar,
+   "Every task", or "Progress by section" — all three legitimately have
+   nothing to show, which is not a bug in them. Counted here in the shape the
+   table is actually written in — one row is one trigger, so "the nine gated
+   Phase E items" stays ONE row, matching what a reader sees, and not
+   double-counted against `gated` below, which already counts those nine by
+   their own ⏸ marks under Phase E. */
+let phaseGRows = 0;
+{
+  let inPhaseG = false;
+  for (const line of md.split(/\r?\n/)) {
+    if (/^### Phase G\b/.test(line)) { inPhaseG = true; continue; }
+    if (inPhaseG && /^#{2,3} /.test(line)) break;
+    if (inPhaseG && /^\|/.test(line) && !/^\|\s*Work\s*\|/.test(line) && !/^\|\s*-+\s*\|/.test(line)) {
+      phaseGRows++;
+    }
+  }
+}
+/* From `toc`, not hardcoded — a heading rename moves the anchor, and a
+   hand-typed id would silently keep pointing at wherever "phase-g-…" used
+   to be, the same drift `roadmap:check` exists to catch everywhere else. */
+const phaseGId = toc.find((t) => /^Phase G\b/.test(t.label))?.id ?? "";
+
 /* PROGRESS. Only lines that are actually tasks — a bullet carrying a status
    marker. Prose that mentions ✅ is not a task, and the table rows in the
    requirements list are counted separately as "waiting on you". */
@@ -248,6 +275,7 @@ ${tocHtml}
         <div class="count"><b>${toc.length}</b><span>headings</span></div>
         <div class="count is-you"><b>${openItems.length}</b><span>waiting on you</span></div>
         <div class="count"><b>${gated}</b><span>gated on a trigger</span></div>
+        ${phaseGId ? `<a class="count count-link" href="#${phaseGId}"><b>${phaseGRows}</b><span>Phase G &middot; on trigger only</span></a>` : ""}
       </div>
 
       ${(() => {

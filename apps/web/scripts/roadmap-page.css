@@ -135,6 +135,8 @@ h1 {
 }
 .count span { font-size: 12.5px; color: var(--ink-3); }
 .count.is-you b { color: var(--brand); }
+.count-link { display: block; text-decoration: none; color: inherit; transition: border-color .15s, background .15s; }
+.count-link:hover { border-color: var(--brand-line); background: var(--brand-soft); }
 
 /* ── Rendered markdown ──────────────────────────────────────────────── */
 .md { max-width: 78ch; }
