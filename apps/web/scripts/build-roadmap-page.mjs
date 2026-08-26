@@ -96,23 +96,41 @@ const sections = toc.filter((t) => t.tag === "h2").length;
 
 /* PHASE G IS STRUCTURALLY INVISIBLE TO EVERY OTHER COUNTER ON THIS PAGE, and
    that used to mean invisible on the page, full stop — Rupash asked for it
-   after scrolling past it once. Its rows are a plain markdown table
-   (`| Work | Trigger |`), never a numbered `- 16.G.1 ⬜ …` bullet, so TASK_ID
-   (below) never matches a line in it: zero contribution to the progress bar,
-   "Every task", or "Progress by section" — all three legitimately have
-   nothing to show, which is not a bug in them. Counted here in the shape the
-   table is actually written in — one row is one trigger, so "the nine gated
-   Phase E items" stays ONE row, matching what a reader sees, and not
-   double-counted against `gated` below, which already counts those nine by
-   their own ⏸ marks under Phase E. */
-let phaseGRows = 0;
+   after scrolling past it once, then again after the header tile shipped:
+   the header tells you it EXISTS, but the "Every task" list — the thing a
+   reader actually scans phase by phase — still jumped straight from
+   "Phase F — departments 20/26" to "Progress by section" with nothing
+   between them, because that list is built from `taskIndex`, and `taskIndex`
+   only understands one row shape.
+   Its rows are a plain markdown table (`| Work | Trigger |`), never a
+   numbered `- 16.G.1 ⬜ …` bullet, so TASK_ID (below) never matches a line
+   in it: zero contribution to the progress bar or "Progress by section" —
+   both legitimately have nothing to show, which is not a bug in them, and
+   both stay that way. "Every task" gets its own Phase G block below instead,
+   in the table's own two-column shape (Work / Trigger) rather than forced
+   into id/status/text, because a done-or-not status is not a fact these rows
+   have — inventing one would be exactly the "percentage against a guessed
+   plan" this file already refuses to do for the real bar above.
+   `phaseGRows` is text, not a count of empty struct — captured once, used
+   twice: the header tile's number, and this list's own rows. One row is one
+   trigger, so "the nine gated Phase E items" stays ONE row here too, not
+   expanded and double-counted against `gated`, which already counts those
+   nine by their own ⏸ marks under Phase E. */
+const cleanCell = (s) =>
+  s
+    .replace(/`([^`]+)`/g, "$1")
+    .replace(/\*\*([^*]+)\*\*/g, "$1")
+    .replace(/\*([^*]+)\*/g, "$1")
+    .trim();
+const phaseGRows = [];
 {
   let inPhaseG = false;
   for (const line of md.split(/\r?\n/)) {
     if (/^### Phase G\b/.test(line)) { inPhaseG = true; continue; }
     if (inPhaseG && /^#{2,3} /.test(line)) break;
     if (inPhaseG && /^\|/.test(line) && !/^\|\s*Work\s*\|/.test(line) && !/^\|\s*-+\s*\|/.test(line)) {
-      phaseGRows++;
+      const cells = line.split("|").slice(1, -1).map((c) => cleanCell(c));
+      if (cells.length >= 2) phaseGRows.push({ work: cells[0], trigger: cells[1] });
     }
   }
 }
@@ -275,7 +293,7 @@ ${tocHtml}
         <div class="count"><b>${toc.length}</b><span>headings</span></div>
         <div class="count is-you"><b>${openItems.length}</b><span>waiting on you</span></div>
         <div class="count"><b>${gated}</b><span>gated on a trigger</span></div>
-        ${phaseGId ? `<a class="count count-link" href="#${phaseGId}"><b>${phaseGRows}</b><span>Phase G &middot; on trigger only</span></a>` : ""}
+        ${phaseGId ? `<a class="count count-link" href="#${phaseGId}"><b>${phaseGRows.length}</b><span>Phase G &middot; on trigger only</span></a>` : ""}
       </div>
 
       ${(() => {
@@ -310,7 +328,7 @@ ${tocHtml}
             if (!bySec.has(t.section)) bySec.set(t.section, []);
             bySec.get(t.section).push(t);
           }
-          return [...bySec].map(([sec, rows]) => {
+          const bySecHtml = [...bySec].map(([sec, rows]) => {
             const d = rows.filter((r) => r.status === "✅").length;
             return `<details class="tl-sec"${/^1[56]\./.test(sec) ? " open" : ""}>
               <summary>${sec} <span class="tl-count">${d}/${rows.length}</span></summary>
@@ -325,6 +343,31 @@ ${tocHtml}
               </table>
             </details>`;
           }).join("");
+
+          /* PHASE G, APPENDED HERE RATHER THAN FOLDED INTO `bySec`, because it
+             is not one — nothing in `taskIndex` ever carries this section
+             name, so a reader landing on "Phase F — departments 20/26" with
+             nothing after it would reasonably read that as the end of the
+             list, which is the exact complaint this block exists to fix.
+             Own row shape (Work / Trigger), not id/status/text: these rows
+             have no done-or-not status to report, and `${STATUS[undefined]}`
+             would either throw or print "undefined" — printing a fact this
+             list does not have would be worse than the row it replaces. */
+          const phaseGHtml = phaseGId
+            ? `<details class="tl-sec">
+                <summary>Phase G &mdash; on trigger only, never ahead <span class="tl-count">${phaseGRows.length} on trigger</span></summary>
+                <table class="tl">
+                  <tbody>
+                  ${phaseGRows.map((r) => `<tr>
+                    <td class="tl-work">${r.work.replace(/&/g, "&amp;").replace(/</g, "&lt;")}</td>
+                    <td class="tl-trigger">${r.trigger.replace(/&/g, "&amp;").replace(/</g, "&lt;")}</td>
+                  </tr>`).join("")}
+                  </tbody>
+                </table>
+              </details>`
+            : "";
+
+          return bySecHtml + phaseGHtml;
         })()}
       </details>
 
