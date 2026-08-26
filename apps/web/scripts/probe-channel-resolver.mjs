@@ -361,10 +361,18 @@ console.log("\n5. one door per (agent, kind) — the assumption behind .maybeSin
       multiErr ? `${multiErr.code}: ${multiErr.details ?? multiErr.message}` : "no error!"
     );
     console.log(
-      "        That error is the branch resolveChannel ALLOWS THROUGH, with an\n" +
-      "        empty config — losing formatting_rules and the DM policy in\n" +
-      "        silence. 0104 makes the pair a unique index so the duplicate\n" +
-      "        fails on insert instead."
+      "        That error USED TO BE the branch resolveChannel allowed through,\n" +
+      "        with an empty config — losing formatting_rules and the DM policy\n" +
+      "        in silence. 0104 made the pair a unique index so a duplicate\n" +
+      "        fails on insert instead.\n" +
+      "        CORRECTED 16.F.15.2 (2026-08-26): resolveChannel no longer calls\n" +
+      "        .maybeSingle() at all. It delegates to resolveDoor(), which asks\n" +
+      "        for a LIST of the doors of one KIND — so several rows is an\n" +
+      "        ordinary result its preference order decides between, and only a\n" +
+      "        genuine read failure reaches the fabricate-and-allow branch. The\n" +
+      "        shape above is still worth reproducing (it is what any\n" +
+      "        .maybeSingle() over a non-unique filter does), but this file must\n" +
+      "        not keep claiming resolveChannel is one of them."
     );
   }
 }

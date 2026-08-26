@@ -155,11 +155,19 @@ ok(
 {
   const streamReturn = routeClean.indexOf("new Response(stream");
   const gates = [
-    ["resolveChannel(", "the door"],
+    // 16.F.15.2 renamed this gate: `resolveChannel` took the AGENT as a filter
+    // and travelled agent -> door; `resolveDoor` filters on the KIND alone, so
+    // a routing door is reachable at all. Same position, same refusal, and it
+    // must still be settled before a 200 has been committed.
+    ["resolveDoor(", "the door"],
     ["resolveIdentity(", "who is asking"],
     ["checkLimits(", "the rate limit and the spend cap"],
     ["guardQuestion(", "the injection guard"],
     ["buildSecurityContext(", "the security context"],
+    // 16.F.15.2. WHICH AGENT answers is decided pre-flight too, and it has to
+    // be: a routing door that can name no agent refuses with a 403, which has
+    // nowhere to go once `200 text/event-stream` has been sent.
+    ["resolveAgentForDoor(", "which agent answers"],
   ];
   ok("the streaming Response is constructed at all", streamReturn > 0, `index=${streamReturn}`);
   for (const [needle, what] of gates) {

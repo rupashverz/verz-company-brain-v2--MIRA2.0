@@ -1,6 +1,13 @@
 import { NextRequest, NextResponse } from "next/server";
 import { refusalMessage, recordRefusal } from "@/lib/brain/refusals";
-import { resolveChannel, channelRefusalMessage, normaliseKind, CHANNEL_KINDS } from "@/lib/brain/channels";
+import { resolveDoor, channelRefusalMessage, normaliseKind, CHANNEL_KINDS } from "@/lib/brain/channels";
+import {
+  resolveAgentForDoor,
+  loadDepartmentRoster,
+  loadAgentDescriptions,
+  makeAgentReachCheck,
+} from "@/lib/brain/door-agent";
+import { makeAgentClassifier } from "@/lib/brain/agent-classifier";
 import { settingOrEnv } from "@/lib/settings";
 import { supabaseService } from "@/lib/supabase";
 import { answerQuestion } from "@/lib/brain/reasoner";
@@ -21,7 +28,7 @@ import { direct } from "@/lib/brain/reasoners";
 import type { ReasonerEvent } from "@/lib/brain/reasoner-interface";
 import type { LlmUsage } from "@/lib/brain/llm/types";
 import { resolveIdentity, allowedToolNames, touchEmployee } from "@/lib/brain/access";
-import { buildSecurityContext } from "@/lib/brain/security-context";
+import { buildSecurityContext, deriveForAgent } from "@/lib/brain/security-context";
 import { checkToolCallPolicies } from "@/lib/brain/policy";
 import { hasValidServiceToken } from "@/lib/auth";
 import {
@@ -220,7 +227,7 @@ export async function POST(req: NextRequest) {
   // Named once here rather than asserted at each read.
   const kind = resolvedKind;
 
-  // 15.3.2. Which agent, resolved once and threaded from here.
+  // 15.3.2. An agent the caller NAMED, if it named one at all.
   //
   // STRICT ON A PRESENT VALUE, DEFAULTING ON AN ABSENT ONE. That split is the
   // lesson from 16.0.5.1: strict validation of a caller-supplied value needs
@@ -232,12 +239,32 @@ export async function POST(req: NextRequest) {
   //
   // Trimmed, for the same reason BRAIN_ACCESS_MODE is: "mira " with a trailing
   // carriage return is the same agent, and PowerShell adds one when piping.
-  const assistantKey = (body.assistantKey ?? BUILT_IN_ASSISTANT_KEY).trim();
-  if (!assistantKey) {
+  //
+  // ── 16.F.15.2 — THIS NO LONGER DEFAULTS TO AN AGENT, AND THAT IS THE ITEM ──
+  //
+  // It used to read `body.assistantKey ?? BUILT_IN_ASSISTANT_KEY` and then look
+  // the door up BY that agent. The lookup therefore travelled agent → door,
+  // which is backwards for a door whose whole definition is that its agent is
+  // decided rather than fixed — `channels.ts`'s own header has said so since
+  // 16.0.5.4 ("both live callers work around that by hardcoding the string
+  // 'mira'"), and 16.F.15.1 named it as the first of two structural obstacles.
+  //
+  // Now the DOOR is resolved first, from the kind alone, and the agent is read
+  // off it. `BUILT_IN_ASSISTANT_KEY` survives as the DEFAULT AGENT — what a
+  // routing door falls through to — not as the thing the door is found by. An
+  // absent value is unchanged for every existing caller: `channels` holds one
+  // row per kind, all three bound to `mira`, so the door found is the same row
+  // the old `(mira, kind)` filter found. `evals/door-routing.mjs` §1 asserts
+  // that live, against the real database, rather than leaving it as prose.
+  const requestedAgentKey = (body.assistantKey ?? "").trim();
+  if (body.assistantKey != null && !requestedAgentKey) {
     return NextResponse.json({ error: "assistantKey cannot be blank." }, { status: 400 });
   }
 
-  const channelResolution = await resolveChannel(supabase, assistantKey, kind);
+  const channelResolution = await resolveDoor(supabase, kind, {
+    requestedAgentKey: requestedAgentKey || null,
+    defaultAgentKey: BUILT_IN_ASSISTANT_KEY,
+  });
   if (!channelResolution.ok) {
     // Distinct reasons, as 15.2.1 asks. "Access denied" for an unregistered
     // door sends somebody hunting a permission that was never the problem.
@@ -249,12 +276,33 @@ export async function POST(req: NextRequest) {
       detail: channelResolution.detail,
     });
     return NextResponse.json(
-      { error: channelRefusalMessage(channelResolution.reason, assistantKey), reason: channelResolution.reason },
+      {
+        error: channelRefusalMessage(
+          channelResolution.reason,
+          // The agent that was ASKED FOR, or the default that would have taken
+          // the question. No door was resolved, so there is no row to name one
+          // from — the same honest-weaker-value rule `resolveDoor`'s own error
+          // branch applies to `agentName`.
+          requestedAgentKey || BUILT_IN_ASSISTANT_KEY
+        ),
+        reason: channelResolution.reason,
+      },
       { status: 403 }
     );
   }
-  const channel = channelResolution.channel;
+  const channel = channelResolution.door;
   const channelKey = channel.key;
+  // WHICH AGENT THIS REQUEST IS GATED AS — read off the door, never defaulted
+  // to a literal (16.F.15.2).
+  //
+  // For a BOUND door this is `channels.assistant_key`, so it is `mira` for
+  // every real request today and identical to the value this file used to
+  // compute before the lookup. For a ROUTING door it is the department's
+  // declared generalist, which is the honest answer to "may this person use
+  // this door at all"; WHICH specialist finally answers is decided below, after
+  // the security context exists, and gated separately by
+  // `employee_reaches_assistant()`.
+  const gateAgentKey = channel.agentKey;
   // THE RAW CREDENTIAL, kept separate from what `resolveIdentity` makes of it.
   //
   // `identity.isServiceCaller` is NOT this. It is this AND "names nobody",
@@ -275,7 +323,13 @@ export async function POST(req: NextRequest) {
     channelKey,
     // 15.3.3: which agent this person is asking for, so role_assistants can
     // refuse a route their role does not have.
-    assistantKey,
+    //
+    // 16.F.15.2: the DOOR's agent, not a caller-supplied default. Unchanged for
+    // every real request (all three doors are bound to `mira`). On a routing
+    // door this is the department's generalist — the level-2 gate for whichever
+    // SPECIALIST is chosen afterwards is `employee_reaches_assistant()`, run by
+    // `decideAgent()` itself, so no agent answers without that check.
+    assistantKey: gateAgentKey,
     isServiceCaller: fromOurInfrastructure,
   });
 
@@ -330,7 +384,12 @@ export async function POST(req: NextRequest) {
   // still be told what has happened rather than getting a cheerful
   // introduction.
   const limits = await checkLimits(supabase, {
-    assistantKey,
+    // 16.F.15.2: the DOOR's agent. Unchanged for every real request. On a
+    // routing door this is the department's generalist, so its spend cap and
+    // rate limit govern the door — deliberately, because the cap has to be
+    // decided BEFORE a model is spent and the specialist is not known until
+    // after the security context exists.
+    assistantKey: gateAgentKey,
     employeeId: employee?.id ?? null,
     isServiceCaller: identity.isServiceCaller,
     isSuperAdmin: Boolean(employee?.is_super_admin),
@@ -434,13 +493,17 @@ export async function POST(req: NextRequest) {
       });
       return NextResponse.json({ error: "promptVersionId is not available to this caller" }, { status: 403 });
     }
-    const version = await getPromptVersion(supabase, assistantKey, body.promptVersionId);
+    // 16.F.15.2: the DOOR's agent, for the same reason `checkLimits` uses it —
+    // this gate runs before the routing decision. A service caller pinning a
+    // prompt version is testing a named agent's prompt, and it names that agent
+    // explicitly via `assistantKey`, which resolves that agent's own door.
+    const version = await getPromptVersion(supabase, gateAgentKey, body.promptVersionId);
     if (!version) {
       // A hard failure, not a fall-through to the live prompt: an eval that
       // quietly tests the wrong prompt reports a green run for a change it
       // never exercised — a gate that says "safe" without looking.
       return NextResponse.json(
-        { error: `No prompt version ${body.promptVersionId} for ${assistantKey}` },
+        { error: `No prompt version ${body.promptVersionId} for ${gateAgentKey}` },
         { status: 404 }
       );
     }
@@ -529,12 +592,12 @@ export async function POST(req: NextRequest) {
   // that omits that ground rather than a mid-sentence refusal.
   //
   // FREE ON THIS PATH, which is why it can sit above every branch: the identity
-  // was resolved WITH `assistantKey`, so `resolve_access_context()` already
+  // was resolved WITH `gateAgentKey`, so `resolve_access_context()` already
   // returned this agent's permitted tool names in the same trip (16.B.16.4),
   // and `allowedToolNames` returns a copy of them without querying anything.
   const resolvedTools = identity.isServiceCaller
     ? undefined
-    : await allowedToolNames(supabase, assistantKey, identity);
+    : await allowedToolNames(supabase, gateAgentKey, identity);
 
   // ── 16.F.10 — THE GATEWAY BUILDS THE SECURITY CONTEXT, ONCE ───────────────
   //
@@ -576,16 +639,119 @@ export async function POST(req: NextRequest) {
   // `resolvedTools` here is safe even though a service caller must be offered
   // everything: the builder discards it rather than trusting this call site to
   // have remembered the ternary.
-  const security = buildSecurityContext({
+  const gatewaySecurity = buildSecurityContext({
     identity,
     resolvedTools,
     channelKey: channel.key,
-    agentKey: channel.agentKey,
-    // From the `assistants` embed resolveChannel already makes — no extra round
+    agentKey: gateAgentKey,
+    // From the `assistants` embed resolveDoor already makes — no extra round
     // trip on a pre-model path measured at 301ms per trip (16.B.16).
     departmentKey: channel.agentDepartmentKey,
     origin: "brain/ask",
   });
+
+  // ── 16.F.15.2 — WHICH AGENT ANSWERS. A NO-OP FOR EVERY REAL DOOR TODAY ────
+  //
+  // The second half of the resolution order this item fixed. The door was
+  // resolved first, above, from the kind alone; this is where what it implies
+  // gets read. `resolveAgentForDoor` runs `decideAgentFromChannelBinding` —
+  // 16.F.15.1's own step 1, the router's exported function and not a `"mira"`
+  // literal — and for a door that NAMES an agent, that is the whole decision:
+  // no roster query, no `employee_reaches_assistant()` round trip, no
+  // classifier, no model call. All three real doors are bound, so every real
+  // request takes exactly that branch and `agentKey === gateAgentKey`.
+  //
+  // WHY IT SITS HERE AND NOT EARLIER. `decideAgent()` takes a `SecurityContext`,
+  // and there is exactly ONE in this request path — the line above. Building a
+  // second one to decide an agent with would be a second gateway, which is the
+  // thing 16.F.10 exists to have removed and `evals/permission-order.mjs`
+  // counts construction sites to keep removed. So the agent is decided
+  // immediately AFTER the context exists, and the only thing that has to be
+  // reconciled afterwards is the TOOL SET — see the narrowing below.
+  //
+  // WHY IT IS NOT BEFORE `resolveIdentity` EITHER: that call gates on
+  // `role_assistants` for the agent it is given, and on a routing door there is
+  // no agent to give it yet. The gate is not skipped, it MOVES — to
+  // `decideAgent()`'s own `employee_reaches_assistant()` check, which is the
+  // same 0108 function `resolve_access_context` reads for `reaches_assistant`.
+  const routed = await resolveAgentForDoor(gatewaySecurity, {
+    question: body.question,
+    boundAgentKey: channel.boundAgentKey,
+    boundAgentDepartmentKey: channel.boundAgentDepartmentKey,
+    departmentKey: channel.agentDepartmentKey,
+    // LAZY. Never awaited for a bound door, so this query does not run for any
+    // real request today.
+    loadRoster: () =>
+      loadDepartmentRoster(supabase, channel.agentDepartmentKey ?? "", BUILT_IN_ASSISTANT_KEY),
+    reaches: makeAgentReachCheck(supabase, identity),
+    // Step 3, the real one (16.F.15.2's second structural obstacle). Built here
+    // rather than inside the router for the reason `agent-router.ts`'s header
+    // gives: that module must stay loadable with no model call and no database.
+    // The factory itself is cheap — no provider is resolved and no model is
+    // called until `decideAgent` actually reaches step 3, which it cannot do
+    // for a bound door.
+    classify: {
+      call: makeAgentClassifier(() =>
+        loadAgentDescriptions(supabase, channel.agentDepartmentKey ?? "")
+      ),
+    },
+  });
+  if (!routed.ok) {
+    // A routing door that could name no agent at all. Unreachable today (no
+    // door routes), and a refusal rather than a fall-through for the reason
+    // 16.F.15.1 states: substituting a different specialist for one that was
+    // refused is the "silently reroute" failure this whole layer prevents.
+    await recordRefusal(supabase, {
+      channel: kind,
+      reason: routed.decision.refusalReason ?? "agent_not_permitted",
+      employeeId: employee?.id ?? null,
+      identityHint: employee?.email ?? body.employeeExternalId ?? null,
+      question: body.question,
+      detail: routed.detail,
+    });
+    return NextResponse.json(
+      {
+        error:
+          routed.decision.refusalMessage ??
+          "No agent could be chosen to answer this question through this channel.",
+        reason: routed.decision.refusalReason ?? "agent_not_permitted",
+      },
+      { status: 403 }
+    );
+  }
+  const agentKey = routed.agentKey;
+
+  // THE TOOL SET FOLLOWS THE AGENT, and this is the one thing the ordering
+  // above leaves to reconcile.
+  //
+  // `resolvedTools` was resolved for `gateAgentKey`. When a routing door lands
+  // on a different agent, that agent's own `assistant_permitted_tools()` set is
+  // what it must answer with — a specialist's narrow tool set is part of what
+  // the specialist IS, and letting it keep the generalist's wider one would
+  // hand it tools its remit does not cover.
+  //
+  // `deriveForAgent` and NOT a second `buildSecurityContext`, deliberately.
+  // 16.F.10.2 built it for exactly this hop: it copies the SUBJECT verbatim
+  // (who is asking, what they may see) and can only ever INTERSECT
+  // `allowedTools` — widening is not expressible in its parameter type, which
+  // `evals/security-context.mjs` asserts against its source. So this cannot
+  // grant anything the gateway did not already grant, which is why it is not a
+  // second gateway.
+  //
+  // NOT the `identity.isServiceCaller ? undefined : await allowedToolNames(...)`
+  // shape used above, and that matters: `evals/permission-order.mjs` asserts
+  // that expression appears EXACTLY ONCE in this file. A machine caller is
+  // offered every tool unfiltered (16.B.18.3's named hole), so there is nothing
+  // to narrow for one.
+  let security = gatewaySecurity;
+  if (routed.routed && agentKey !== gateAgentKey && !identity.isServiceCaller) {
+    const agentTools = await allowedToolNames(supabase, agentKey, identity);
+    security = deriveForAgent(gatewaySecurity, {
+      agentKey,
+      departmentKey: channel.agentDepartmentKey,
+      allowedTools: agentTools,
+    });
+  }
 
   // ── 16.A.4 — THE ANSWERING PHASE, WHICH CAN BE DELIVERED TWO WAYS ─────────
   //
@@ -671,7 +837,7 @@ export async function POST(req: NextRequest) {
   if (isIdentityQuestion(body.question)) {
     // Read from the assistant record so an edit in the console takes effect,
     // falling back to the built-in constant when nobody has overridden it.
-    answer = (await getAssistantConfig(supabase, assistantKey)).introduction;
+    answer = (await getAssistantConfig(supabase, agentKey)).introduction;
     modelUsed = "static:introduction";
     lane = "static_answer";
   } else if (reasoner === "dify") {
@@ -771,7 +937,7 @@ export async function POST(req: NextRequest) {
         };
       }
 
-      let { systemPrompt } = await getAssistantConfig(supabase, assistantKey);
+      let { systemPrompt } = await getAssistantConfig(supabase, agentKey);
 
       // Pin a candidate prompt. Validated ABOVE this branch (16.0.2.8); by the
       // time we are here it has already resolved, so this is the application.
@@ -787,7 +953,7 @@ export async function POST(req: NextRequest) {
       // stored in the prompt itself so an edit in the console cannot delete it,
       // and so a person changing roles is a database change rather than a
       // deploy. It sits at the end of the stable prefix, so it caches.
-      const routes = await getEscalationRoutes(supabase, assistantKey);
+      const routes = await getEscalationRoutes(supabase, agentKey);
       systemPrompt += escalationPromptBlock(routes);
 
       // FORMATTING, from THIS channel's config (15.2.3).
@@ -811,7 +977,7 @@ export async function POST(req: NextRequest) {
       cacheAddress = resolveAddress({
         question: body.question,
         capabilities: identity.capabilities,
-        assistantKey: channel.agentKey,
+        assistantKey: agentKey,
         channelKey: channel.key,
         clientIdHint: body.clientId ?? null,
         systemPrompt,
@@ -936,15 +1102,15 @@ export async function POST(req: NextRequest) {
         // the exact regression this item was built not to cause. Run
         // concurrently so the split costs no latency.
         const [{ data: routingCfg }, policyRow] = await Promise.all([
-          supabase.from("assistants").select("model_routing").eq("key", assistantKey).maybeSingle(),
+          supabase.from("assistants").select("model_routing").eq("key", agentKey).maybeSingle(),
           supabase
             .from("assistants")
             .select("preferred_tier, fallback_tier, task_ceiling_tier")
-            .eq("key", assistantKey)
+            .eq("key", agentKey)
             .maybeSingle()
             .then(({ data, error }) => {
               if (error) {
-                console.warn(`[brain/ask] could not read model policy for "${assistantKey}" — ${error.message}`);
+                console.warn(`[brain/ask] could not read model policy for "${agentKey}" — ${error.message}`);
                 return null;
               }
               return data;
@@ -1063,7 +1229,7 @@ export async function POST(req: NextRequest) {
       // without this a failed answer leaves nothing at all behind and the only
       // evidence is a line in the Vercel log that scrolls away in a week.
       if (e instanceof ReasonerError)
-        await writeTrace(supabase, conversationId, e.trace, channel.agentKey);
+        await writeTrace(supabase, conversationId, e.trace, agentKey);
       // 16.A.7 — this branch is the one realistic path that fires a prefetch
       // and then never reaches the cleanup below (a platform-level kill is
       // the other, and lib/brain/prefetch.ts's own TTL sweep is what bounds
@@ -1138,7 +1304,7 @@ export async function POST(req: NextRequest) {
       // "mira answered this in August" survives mira being renamed or retired.
       // 16.0.5.4: read from the resolved door, not compiled in. A door names
     // the agent behind it; the route does not get to decide which.
-    assistant_key: channel.agentKey,
+    assistant_key: agentKey,
       // The real `channels.key` (0099). This held the KIND until now, which
       // duplicated `channel` in a column named as though it referenced
       // channels.key — and a column that reads like a foreign key gets joined
@@ -1233,7 +1399,7 @@ export async function POST(req: NextRequest) {
       const res = await storeAnswer(supabase, {
         address: cacheAddress,
         question: body.question,
-        assistantKey: channel.agentKey,
+        assistantKey: agentKey,
         channelKey: channel.key,
         clientIdHint: body.clientId ?? null,
         answer,
@@ -1250,7 +1416,7 @@ export async function POST(req: NextRequest) {
     }
   }
 
-  await writeTrace(supabase, conversationId, trace, channel.agentKey);
+  await writeTrace(supabase, conversationId, trace, agentKey);
 
   // 16.A.4. THE AUTHORITATIVE PAYLOAD, and it is the SAME OBJECT in both
   // delivery modes — this is what the JSON response body is, and what the

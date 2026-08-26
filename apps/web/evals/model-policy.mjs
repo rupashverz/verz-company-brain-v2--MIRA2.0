@@ -185,7 +185,16 @@ if (routeText === null) {
   // it into the policy select, an unknown column in THAT list fails the WHOLE
   // query (PostgREST errors, not a partial result) and would silently read
   // model_routing as undefined during the migrate-before-deploy window.
-  const modelRoutingSelect = /\.from\("assistants"\)\s*\.select\("model_routing"\)\s*\.eq\("key",\s*assistantKey\)\s*\.maybeSingle\(\)/;
+  // 16.F.15.2 renamed the binding this reads FROM, not the query's shape. The
+  // route used to compute `const assistantKey = body.assistantKey ??
+  // BUILT_IN_ASSISTANT_KEY` before it knew which door the request came through;
+  // it now resolves the DOOR first and reads `agentKey` off it, so the agent
+  // whose `model_routing` applies is the agent that will actually answer. The
+  // property this check exists for — model_routing gets its OWN select, never
+  // merged with the policy columns — is untouched, so the regex is updated
+  // rather than loosened to `\w+`: a name this file does not recognise should
+  // fail here and be looked at, which is what happened on this very change.
+  const modelRoutingSelect = /\.from\("assistants"\)\s*\.select\("model_routing"\)\s*\.eq\("key",\s*agentKey\)\s*\.maybeSingle\(\)/;
   ok(
     "assistants.model_routing is still read by its own standalone .select(\"model_routing\")",
     modelRoutingSelect.test(routeText)

@@ -192,14 +192,32 @@ section("1. THE ROUTE'S FIVE GATES, EXTRACTED FROM CURRENT SOURCE — not a tabl
 // checkToolCallPolicies. Same discipline as 16.B.8's insertion above: the item
 // that added the node extends this declaration in the same change, rather than
 // leaving the suite green about a sequence that has grown a step.
-const DECLARED_ROUTE_ORDER = ["resolveChannel", "resolveIdentity", "checkLimits", "allowedToolNames", "buildSecurityContext", "checkToolCallPolicies", "directRun"];
+//
+// 16.F.15.2 (wave 25) did TWO things to this declaration, and both are the
+// same discipline as 16.B.8's and 16.F.10's insertions above.
+//
+//   * `resolveChannel` BECAME `resolveDoor`. Not a rename for taste: the old
+//     call took the AGENT as a filter and found the door by it, so the lookup
+//     travelled agent -> door and every caller had to know the agent first
+//     (both live call sites hardcoded the string "mira", which channels.ts's
+//     own header has said since 16.0.5.4). `resolveDoor` filters on the KIND
+//     alone, so a routing door — `channels.assistant_key IS NULL` — is
+//     reachable, which the old filter structurally could not load.
+//   * `resolveAgentForDoor` was INSERTED between buildSecurityContext and
+//     checkToolCallPolicies. That position is forced, not chosen:
+//     `decideAgent()` takes a SecurityContext, and there is exactly one in this
+//     request path, so the agent is decided the moment after it exists. For a
+//     BOUND door it resolves at the router's own step 1 with no query, no RPC
+//     and no model call — which is every real door today.
+const DECLARED_ROUTE_ORDER = ["resolveDoor", "resolveIdentity", "checkLimits", "allowedToolNames", "buildSecurityContext", "resolveAgentForDoor", "checkToolCallPolicies", "directRun"];
 
 const routeCalls = {
-  resolveChannel: findCall(routeRaw, routeClean, /await\s+resolveChannel\(\s*supabase/, "resolveChannel"),
+  resolveDoor: findCall(routeRaw, routeClean, /await\s+resolveDoor\(\s*supabase/, "resolveDoor"),
   resolveIdentity: findCall(routeRaw, routeClean, /await\s+resolveIdentity\(\s*supabase/, "resolveIdentity"),
   checkLimits: findCall(routeRaw, routeClean, /await\s+checkLimits\(\s*supabase/, "checkLimits"),
   allowedToolNames: findCall(routeRaw, routeClean, /await\s+allowedToolNames\(\s*supabase/, "allowedToolNames"),
   buildSecurityContext: findCall(routeRaw, routeClean, /buildSecurityContext\(\{/, "buildSecurityContext"),
+  resolveAgentForDoor: findCall(routeRaw, routeClean, /await\s+resolveAgentForDoor\(\s*gatewaySecurity/, "resolveAgentForDoor"),
   checkToolCallPolicies: findCall(routeRaw, routeClean, /await\s+checkToolCallPolicies\(\s*supabase/, "checkToolCallPolicies"),
   directRun: findCall(routeRaw, routeClean, /direct\.run\(\{/, "directRun"),
 };
@@ -221,7 +239,7 @@ section("2. DECLARED ORDER HOLDS, TODAY, ON THE REAL SEQUENCE");
   const seq = Object.values(routeCalls).filter(Boolean);
   const result = assertOrder(seq, DECLARED_ROUTE_ORDER);
   check(
-    "resolveChannel < resolveIdentity < checkLimits < allowedToolNames < buildSecurityContext < checkToolCallPolicies < directRun",
+    "resolveDoor < resolveIdentity < checkLimits < allowedToolNames < buildSecurityContext < resolveAgentForDoor < checkToolCallPolicies < directRun",
     result.ok,
     result.ok ? result.observed.join(" < ") : result.violations.join("; ")
   );
@@ -246,7 +264,13 @@ section("3. THE FIRST THREE ARE EARLY-RETURN GATES, NOT MERELY EARLIER CODE");
   // rather than on which function renders it, which pins more than the old
   // check did: "some return exists" would have passed on a `return null`.
   const GUARDS = [
-    ["resolveChannel", "checkLimits", /if\s*\(\s*!channelResolution\.ok\s*\)/, /return\s+NextResponse\.json/],
+    ["resolveDoor", "checkLimits", /if\s*\(\s*!channelResolution\.ok\s*\)/, /return\s+NextResponse\.json/],
+    // 16.F.15.2. A routing door that could name NO agent refuses with a 403
+    // before the answering phase, exactly like the three gates above it — it
+    // must not fall through to "answer with something". Pre-flight, so a
+    // literal NextResponse.json like its neighbours rather than the
+    // answering-phase status shape the policy gate uses.
+    ["resolveAgentForDoor", "checkToolCallPolicies", /if\s*\(\s*!routed\.ok\s*\)/, /return\s+NextResponse\.json/],
     ["resolveIdentity", "checkLimits", /if\s*\(\s*!identity\.allowed\s*\)/, /return\s+NextResponse\.json/],
     ["checkLimits", "allowedToolNames", /if\s*\(\s*!limits\.allowed\s*\)/, /return\s+NextResponse\.json/],
     // 16.B.8 (wave 10). `flag` warns and falls through; only `!== "allow"`
@@ -284,7 +308,7 @@ section("3. THE FIRST THREE ARE EARLY-RETURN GATES, NOT MERELY EARLIER CODE");
 section("4. STRUCTURAL (compiler-enforced) vs CONVENTION-ONLY (position alone) — 16.B.18's own claim, operationalised");
 {
   const LINKS = [
-    ["resolveChannel", "resolveIdentity", /\bchannelKey\b/, "structural"],
+    ["resolveDoor", "resolveIdentity", /\bchannelKey\b/, "structural"],
     ["resolveIdentity", "checkLimits", /\bidentity\.|(?:^|\W)employee\b/, "structural"],
     ["checkLimits", "allowedToolNames", /\blimits\b/, "convention-only"],
     // 16.F.10 (wave 19). The old `allowedToolNames -> checkToolCallPolicies`
@@ -297,7 +321,16 @@ section("4. STRUCTURAL (compiler-enforced) vs CONVENTION-ONLY (position alone) �
     // which does not exist until `buildSecurityContext` has run. Move either
     // above its predecessor and `tsc` refuses to build.
     ["allowedToolNames", "buildSecurityContext", /\bresolvedTools\b/, "structural"],
-    ["buildSecurityContext", "checkToolCallPolicies", /\bsecurity\b/, "structural"],
+    // 16.F.15.2 (wave 25). The old single `buildSecurityContext ->
+    // checkToolCallPolicies` link became two, and BOTH are structural — the
+    // same strict improvement 16.F.10's own insertion made.
+    // `resolveAgentForDoor(...)`'s first argument IS `gatewaySecurity`, which
+    // does not exist until `buildSecurityContext` has run; and
+    // `checkToolCallPolicies(...)` names `security`, a binding declared after
+    // `routed` and initialised from the routing outcome. Move either above its
+    // predecessor and `tsc` refuses to build.
+    ["buildSecurityContext", "resolveAgentForDoor", /\bgatewaySecurity\b/, "structural"],
+    ["resolveAgentForDoor", "checkToolCallPolicies", /\bsecurity\b/, "structural"],
     // 16.B.8 (wave 10) inserted a new node before directRun: directRun's own
     // arguments reference nothing checkToolCallPolicies produced —
     // `policyVerdict` is read only by the early-return guard above, never
@@ -432,19 +465,71 @@ section("6. 16.B.18.3's NAMED HOLE — frozen as documented, intentional, CURREN
   // One live construction in the request path (route.ts) and one named,
   // deliberate unrestricted context (the admin prompt tester). A third would
   // mean somebody started building rights somewhere new.
+  // ── 16.F.15.2 (wave 25) SPLIT THIS COUNT IN TWO, WHICH IS STRICTLY MORE ───
+  //
+  // The census used to be one number per file and expected `route.ts×1`. That
+  // number now has to be 2, because the route DERIVES a narrower context when a
+  // routing door lands on a specialist — the specialist's own
+  // `assistant_permitted_tools()` set, not the generalist's wider one it was
+  // gated with.
+  //
+  // A LOOSENED COUNT WOULD BE A REAL LOSS, so the count is not loosened: it is
+  // replaced by two exact counts. **CONSTRUCTION and DERIVATION are different
+  // acts and only one of them is a gateway.** `buildSecurityContext` mints
+  // rights from an identity and must happen once; `deriveForAgent` copies the
+  // subject verbatim and can only ever INTERSECT `allowedTools` — widening is
+  // not expressible in its parameter type, which `evals/security-context.mjs`
+  // asserts against that file's own source. So `route.ts×2` under one regex
+  // would have hidden a second gateway; `build===1 && derive===1` cannot.
+  const censusRe = /\bbuildSecurityContext\(|\bunrestrictedSecurityContext\(|\bderiveForAgent\(/g;
+  const CENSUS_FILES = [
+    "app/api/brain/ask/route.ts",
+    "app/api/admin/assistants/route.ts",
+    "lib/brain/reasoner.ts",
+    "lib/brain/tools.ts",
+    "lib/brain/fast-path.ts",
+    // 16.F.15.2's own composition module. Listed so that it is COUNTED rather
+    // than merely absent from the list — a new file is exactly how a second
+    // gateway grows invisibly, which is this census's whole reason for being.
+    // It must build ZERO: it takes the context as an argument.
+    "lib/brain/door-agent.ts",
+  ];
   const buildSites = [];
-  for (const rel of ["app/api/brain/ask/route.ts", "app/api/admin/assistants/route.ts", "lib/brain/reasoner.ts", "lib/brain/tools.ts", "lib/brain/fast-path.ts"]) {
+  const routeCounts = { build: 0, derive: 0 };
+  for (const rel of CENSUS_FILES) {
     const abs = path.resolve(here, "..", rel);
     if (!fs.existsSync(abs)) continue;
     const clean = stripComments(fs.readFileSync(abs, "utf8"));
-    const n = (clean.match(/\bbuildSecurityContext\(|\bunrestrictedSecurityContext\(|\bderiveForAgent\(/g) ?? []).length;
+    const n = (clean.match(censusRe) ?? []).length;
+    if (rel === "app/api/brain/ask/route.ts") {
+      routeCounts.build = (clean.match(/\bbuildSecurityContext\(/g) ?? []).length;
+      routeCounts.derive = (clean.match(/\bderiveForAgent\(/g) ?? []).length;
+    }
     if (n) buildSites.push(`${rel}×${n}`);
   }
   check(
     "16.F.10.1: a security context is CONSTRUCTED in the gateway and the named prompt-tester exemption, and nowhere the model can reach",
-    buildSites.join(",") === "app/api/brain/ask/route.ts×1,app/api/admin/assistants/route.ts×1",
+    buildSites.join(",") === "app/api/brain/ask/route.ts×2,app/api/admin/assistants/route.ts×1",
     buildSites.length ? buildSites.join(", ") : "no construction sites found at all — the gateway is not building one"
   );
+  check(
+    "16.F.15.2: the route still MINTS rights exactly once (buildSecurityContext×1) and only NARROWS them once (deriveForAgent×1)",
+    routeCounts.build === 1 && routeCounts.derive === 1,
+    `buildSecurityContext×${routeCounts.build}, deriveForAgent×${routeCounts.derive} — a second mint would be a second gateway; a derive can only intersect`
+  );
+  {
+    // The composition module takes a context and never makes one. Asserted
+    // rather than assumed, because "put it in another file" is the quietest
+    // way a census like this gets bypassed.
+    const doorAgent = path.resolve(here, "../lib/brain/door-agent.ts");
+    const clean = fs.existsSync(doorAgent) ? stripComments(fs.readFileSync(doorAgent, "utf8")) : "";
+    check(
+      "16.F.15.2: lib/brain/door-agent.ts builds NO security context of its own — it receives one",
+      Boolean(clean) && !censusRe.test(clean) && /security:\s*SecurityContext/.test(clean),
+      clean ? "takes `security: SecurityContext` as a parameter, constructs nothing" : "file not found"
+    );
+    censusRe.lastIndex = 0;
+  }
   check(
     "16.F.10.1: the reasoner's tool loop NEVER constructs, derives or reassigns one — it reads opts.security once, before the loop",
     !/\bbuildSecurityContext\(|\bderiveForAgent\(|\bunrestrictedSecurityContext\(|\bsecurity\s*=/.test(reasonerClean) &&
@@ -504,7 +589,7 @@ if (PROVE_FAILURE) {
   // names as the one link nothing else stops. The real source (correctly)
   // still has checkLimits first, so checking it against this wrong
   // declaration MUST report a violation.
-  const wrongDeclaration = ["resolveChannel", "resolveIdentity", "allowedToolNames", "checkLimits", "directRun"];
+  const wrongDeclaration = ["resolveDoor", "resolveIdentity", "allowedToolNames", "checkLimits", "directRun"];
   const seeded = assertOrder(real, wrongDeclaration);
   const caught = check(
     "[SEEDED] a declaration requiring allowedToolNames before checkLimits is contradicted by the real source",
@@ -542,7 +627,7 @@ section("9. LIVE — a single, zero-cost proof that step 1 refuses before step 2
       failed++;
     } else {
       // A nonsense assistantKey can only ever resolve to channel_unknown —
-      // resolveChannel's own reason taxonomy (lib/brain/channels.ts) shares
+      // resolveDoor's own reason taxonomy (lib/brain/channels.ts) shares
       // NO reason string with identity's (unknown_person/suspended/
       // agent_not_permitted/department_not_permitted) or limits' (rate_limited
       // /spend cap). So the reason string alone proves WHICH gate fired,
