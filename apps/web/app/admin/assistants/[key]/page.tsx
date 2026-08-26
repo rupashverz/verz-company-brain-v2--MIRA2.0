@@ -14,7 +14,13 @@ import { shortDigest } from "@/lib/brain/prompt-digest";
 import { agentsBehind, asChannelKey, type AgentBehindDoor } from "@/lib/brain/channels";
 import { GroupsTable } from "./groups-table";
 import { ConfigEditor } from "./config-editor";
+import { AgentSettings } from "./agent-settings";
 import { requireAdmin } from "@/lib/admin/guard";
+// Side-effect import + registeredReasonerKeys, same pairing route.ts's
+// save_agent_settings uses — see that file's own comment for why this
+// cannot be a hardcoded ['direct','dify'] literal (0110's migration header).
+import "@/lib/brain/reasoners";
+import { registeredReasonerKeys } from "@/lib/brain/reasoner-interface";
 
 export const dynamic = "force-dynamic";
 
@@ -54,11 +60,22 @@ export default async function AssistantPage({ params }: { params: { key: string 
 
   const { data: assistant } = await supabase
     .from("assistants")
-    .select("key, name, description, status, introduction, spend_cap_usd, live_prompt_version_id")
+    .select(
+      "key, name, description, status, introduction, spend_cap_usd, live_prompt_version_id, department_key, preferred_tier, fallback_tier, task_ceiling_tier, reasoner_key"
+    )
     .eq("key", key)
     .maybeSingle();
 
   if (!assistant) notFound();
+
+  // 16.F.18 — the department's NAME, for AgentSettings' display line. One
+  // row, not the whole table: this page already fetches per-assistant things
+  // as their own small queries rather than one large join.
+  const { data: department } = await supabase
+    .from("departments")
+    .select("name")
+    .eq("key", assistant.department_key)
+    .maybeSingle();
 
   const [{ data: channels }, { data: chats }, { data: sources }, { data: tools }, { data: roles }] =
     await Promise.all([
@@ -631,6 +648,20 @@ export default async function AssistantPage({ params }: { params: { key: string 
           </ul>
         </Callout>
       )}
+
+      {/* ---- Model & routing settings (16.F.18) ---- */}
+      <div className="mt-8 max-w-3xl">
+        <AgentSettings
+          assistantKey={key}
+          assistantName={assistant.name}
+          departmentName={department?.name ?? assistant.department_key}
+          preferredTier={assistant.preferred_tier}
+          fallbackTier={assistant.fallback_tier}
+          taskCeilingTier={assistant.task_ceiling_tier}
+          reasonerKey={assistant.reasoner_key}
+          reasonerOptions={registeredReasonerKeys()}
+        />
+      </div>
 
       {/* ---- Prompt, introduction, tools, DM policy ---- */}
       <ConfigEditor

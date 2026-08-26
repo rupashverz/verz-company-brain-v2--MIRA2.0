@@ -5,6 +5,13 @@ import { answerQuestion } from "@/lib/brain/reasoner";
 import { unrestrictedSecurityContext } from "@/lib/brain/security-context";
 import { getPromptVersion } from "@/lib/brain/assistant-config";
 import { buildEvalQuestions, fixtureTickets, readFixtureDates, EVAL_CLIENT_ID } from "@/lib/brain/eval-suite";
+// Side-effect import: reasoners.ts calls registerReasoner() for every real
+// reasoner at module load. registeredReasonerKeys() below reads that same
+// registry, so this import must run before save_agent_settings validates
+// against it — 0110's own header names the registry in lib/brain/reasoners.ts
+// as the ONE place the valid set lives, deliberately uncopied into a DB CHECK.
+import "@/lib/brain/reasoners";
+import { registeredReasonerKeys } from "@/lib/brain/reasoner-interface";
 
 export const dynamic = "force-dynamic";
 // `eval_question` runs one real model call with a full tool loop — 40-70s
@@ -47,6 +54,11 @@ export async function POST(req: NextRequest) {
     copyToolsFrom?: string | null;
     roleKeys?: string[];
     roleKey?: string;
+    departmentKey?: string;
+    preferredTier?: string | null;
+    fallbackTier?: string | null;
+    taskCeilingTier?: string | null;
+    reasonerKey?: string | null;
     versionId?: string;
     questionId?: number;
     results?: Array<{ id: number; passed: boolean; answer?: string; [k: string]: unknown }>;
@@ -76,6 +88,11 @@ export async function POST(req: NextRequest) {
     // Insert + channel + optional tool copy + role links + audit, one
     // transaction (0076/0078) — a crash between the insert and the role links
     // used to leave an assistant that exists but is reachable by nobody.
+    //
+    // 16.F.18 (0160): p_department_key passed explicitly from the console's
+    // own field, not left to the SQL default. The default exists as a floor
+    // for any caller that predates this change — there are none today — the
+    // same relationship BRAIN_LLM_PROVIDER has to the model registry.
     const { data: rpcResult, error: insErr } = await supabase.rpc("admin_assistants_create", {
       p_key: assistantKey,
       p_name: name,
@@ -84,6 +101,7 @@ export async function POST(req: NextRequest) {
       p_role_keys: body.roleKeys ?? [],
       p_actor_type: "employee",
       p_actor_id: actorId,
+      p_department_key: body.departmentKey || "maintenance",
     });
     if (insErr) {
       if (insErr.code === "23505") {
@@ -355,6 +373,68 @@ export async function POST(req: NextRequest) {
       p_audit_action: "update",
       p_before: { enabled: tool.enabled },
       p_after: { enabled: !tool.enabled },
+    });
+    if (error) return NextResponse.json({ error: error.message }, { status: 400 });
+    return NextResponse.json({ ok: true });
+  }
+
+  // ---- 16.F.18 — the model/routing settings model-policy.ts already reads
+  // live, exposed for the first time. See migration 0144 (tiers) and 0110
+  // (reasoner_key) for what each column means and why null means "inherit
+  // the platform default" for all four.
+  if (action === "save_agent_settings") {
+    const TIER_VALUES = new Set(["cheap", "medium", "strong"]);
+    const normaliseTier = (v: unknown): string | null | undefined => {
+      if (v === null || v === undefined || v === "") return null;
+      return typeof v === "string" && TIER_VALUES.has(v) ? v : undefined;
+    };
+    const preferredTier = normaliseTier(body.preferredTier);
+    const fallbackTier = normaliseTier(body.fallbackTier);
+    const taskCeilingTier = normaliseTier(body.taskCeilingTier);
+    if (preferredTier === undefined || fallbackTier === undefined || taskCeilingTier === undefined) {
+      return NextResponse.json({ error: `Tier must be one of ${[...TIER_VALUES].join(", ")}, or empty.` }, { status: 400 });
+    }
+
+    // The live registry, not a hardcoded ['direct','dify'] — 0110's own
+    // migration deliberately left this column with no DB CHECK because the
+    // valid set lives in code, and a second, hand-typed copy here would be
+    // exactly the "third copy that drifts" that migration warned against.
+    const reasonerKey =
+      body.reasonerKey === null || body.reasonerKey === undefined || body.reasonerKey === ""
+        ? null
+        : registeredReasonerKeys().includes(body.reasonerKey)
+          ? body.reasonerKey
+          : undefined;
+    if (reasonerKey === undefined) {
+      return NextResponse.json(
+        { error: `reasonerKey must be one of ${registeredReasonerKeys().join(", ")}, or empty.` },
+        { status: 400 }
+      );
+    }
+
+    const { data: before } = await supabase
+      .from("assistants")
+      .select("preferred_tier, fallback_tier, task_ceiling_tier, reasoner_key")
+      .eq("key", assistantKey)
+      .maybeSingle();
+
+    const { error } = await supabase.rpc("admin_audited_write", {
+      p_action: "update",
+      p_table: "assistants",
+      p_where: { key: assistantKey },
+      p_set: {
+        preferred_tier: preferredTier,
+        fallback_tier: fallbackTier,
+        task_ceiling_tier: taskCeilingTier,
+        reasoner_key: reasonerKey,
+      },
+      p_actor_type: "employee",
+      p_actor_id: actorId,
+      p_entity_table: "assistants",
+      p_entity_id: assistantKey,
+      p_audit_action: "update",
+      p_before: before,
+      p_after: { preferred_tier: preferredTier, fallback_tier: fallbackTier, task_ceiling_tier: taskCeilingTier, reasoner_key: reasonerKey },
     });
     if (error) return NextResponse.json({ error: error.message }, { status: 400 });
     return NextResponse.json({ ok: true });

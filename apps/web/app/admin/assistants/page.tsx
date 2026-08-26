@@ -4,7 +4,7 @@ import { ArrowRight } from "lucide-react";
 import { supabaseService } from "@/lib/supabase";
 import { NewAssistant } from "./new-assistant";
 import { requireAdmin } from "@/lib/admin/guard";
-import { PageHeader } from "@/components/ui/section";
+import { PageHeader, SectionHeader } from "@/components/ui/section";
 import { Badge } from "@/components/ui/badge";
 import { TableWrap, Table, THead, TBody, TR, TH, TD } from "@/components/ui/table";
 
@@ -32,9 +32,11 @@ export default async function AssistantsPage() {
 
   const supabase = supabaseService();
 
-  const [{ data: assistants }, { data: channels }, { data: tools }, { data: chats }, { data: roleLinks }, { data: roles }] =
+  const [{ data: assistants }, { data: channels }, { data: tools }, { data: chats }, { data: roleLinks }, { data: roles }, { data: departments }] =
     await Promise.all([
-      supabase.from("assistants").select("key, name, description, status").order("key"),
+      // department_key since 16.F.18 -- a NOT NULL FK to departments (0129),
+      // read but never shown until now.
+      supabase.from("assistants").select("key, name, description, status, department_key").order("key"),
       // assistant_key is nullable since 16.F.1 (0147) -- a row with it NULL
       // is a routing door, not a bug. The `=== a.key` filter below simply
       // never matches such a row for any real agent, so it does not appear
@@ -48,6 +50,7 @@ export default async function AssistantsPage() {
       supabase.from("assistant_chats").select("assistant_key, status"),
       supabase.from("role_assistants").select("assistant_key, role_key"),
       supabase.from("roles").select("key, name").order("key"),
+      supabase.from("departments").select("key, name, status").order("key"),
     ]);
 
   // assistant_key: string | null because channels.assistant_key is nullable
@@ -58,6 +61,74 @@ export default async function AssistantsPage() {
   const count = <T extends { assistant_key: string | null }>(rows: T[] | null, key: string, pred?: (r: T) => boolean) =>
     (rows ?? []).filter((r) => r.assistant_key === key && (!pred || pred(r))).length;
 
+  // Grouped by department (16.F.18) -- one visible group, 'maintenance',
+  // with all 8 rows under it today. Correct, not a bug, until 16.F.5.
+  //
+  // department_key is a NOT NULL FK, so an orphan should be structurally
+  // impossible -- kept anyway rather than silently dropped by a plain
+  // `.filter(a.department_key === d.key)` per department, the same "an
+  // absent row must be visible, never equivalent to zero" rule this repo
+  // applies everywhere else (CP8, unrated-never-neutral, an erroring tool
+  // looking like an empty one).
+  const departmentList = departments ?? [];
+  const knownDeptKeys = new Set(departmentList.map((d) => d.key));
+  const orphaned = (assistants ?? []).filter((a) => !knownDeptKeys.has(a.department_key));
+  const groups = [
+    ...departmentList.map((d) => ({
+      key: d.key,
+      name: d.name,
+      status: d.status,
+      rows: (assistants ?? []).filter((a) => a.department_key === d.key),
+    })),
+    ...(orphaned.length
+      ? [{ key: "__orphaned__", name: "No department on file", status: null, rows: orphaned }]
+      : []),
+  ];
+
+  function assistantRow(a: { key: string; name: string; description: string | null; status: string }) {
+    return (
+      <TR key={a.key}>
+        <TD>
+          <div className="flex flex-wrap items-center gap-2">
+            <Link
+              href={`/admin/assistants/${a.key}`}
+              className="font-display text-sm font-semibold text-brand hover:underline"
+            >
+              {a.name}
+            </Link>
+            <Badge tone={a.status === "active" ? "success" : "neutral"}>{a.status}</Badge>
+          </div>
+          <p className="mt-1 max-w-[380px] text-xs leading-relaxed text-muted-foreground">
+            {a.description}
+          </p>
+        </TD>
+        <TD className="text-muted-foreground">
+          {(channels ?? [])
+            .filter((c) => c.assistant_key === a.key)
+            .map((c) => c.kind)
+            .join(", ") || <Badge tone="warning">none</Badge>}
+        </TD>
+        <TD className="text-muted-foreground tabular">
+          {count(tools, a.key, (t) => (t as { enabled: boolean }).enabled)} of {count(tools, a.key)}
+        </TD>
+        <TD className="text-muted-foreground tabular">
+          {count(chats, a.key, (c) => (c as { status: string }).status === "approved")} approved
+        </TD>
+        <TD className="text-muted-foreground tabular">
+          {count(roleLinks, a.key) || <Badge tone="warning">no roles</Badge>}
+        </TD>
+        <TD>
+          <Link
+            href={`/admin/assistants/${a.key}`}
+            className="inline-flex items-center gap-1 whitespace-nowrap text-xs text-brand hover:underline"
+          >
+            Configure <ArrowRight className="size-3" />
+          </Link>
+        </TD>
+      </TR>
+    );
+  }
+
   return (
     <>
       <PageHeader
@@ -65,64 +136,40 @@ export default async function AssistantsPage() {
         description="Each one is a set of rows, not a set of files. Adding TIRA needs no migration and no deploy, which is the point of keeping every per-assistant thing keyed by assistant rather than global."
       />
 
-      <Panel title="Assistants" count={(assistants ?? []).length}>
-        <TableWrap flush>
-        <Table>
-          <THead>
-            <tr>
-              {["Assistant", "Channels", "Tools", "Groups", "Reachable by", ""].map((h, i) => (
-                <TH key={i}>{h}</TH>
-              ))}
-            </tr>
-          </THead>
-          <TBody>
-            {(assistants ?? []).map((a) => (
-              <TR key={a.key}>
-                <TD>
-                  <div className="flex flex-wrap items-center gap-2">
-                    <Link
-                      href={`/admin/assistants/${a.key}`}
-                      className="font-display text-sm font-semibold text-brand hover:underline"
-                    >
-                      {a.name}
-                    </Link>
-                    <Badge tone={a.status === "active" ? "success" : "neutral"}>{a.status}</Badge>
-                  </div>
-                  <p className="mt-1 max-w-[380px] text-xs leading-relaxed text-muted-foreground">
-                    {a.description}
-                  </p>
-                </TD>
-                <TD className="text-muted-foreground">
-                  {(channels ?? [])
-                    .filter((c) => c.assistant_key === a.key)
-                    .map((c) => c.kind)
-                    .join(", ") || <Badge tone="warning">none</Badge>}
-                </TD>
-                <TD className="text-muted-foreground tabular">
-                  {count(tools, a.key, (t) => (t as { enabled: boolean }).enabled)} of {count(tools, a.key)}
-                </TD>
-                <TD className="text-muted-foreground tabular">
-                  {count(chats, a.key, (c) => (c as { status: string }).status === "approved")} approved
-                </TD>
-                <TD className="text-muted-foreground tabular">
-                  {count(roleLinks, a.key) || <Badge tone="warning">no roles</Badge>}
-                </TD>
-                <TD>
-                  <Link
-                    href={`/admin/assistants/${a.key}`}
-                    className="inline-flex items-center gap-1 whitespace-nowrap text-xs text-brand hover:underline"
-                  >
-                    Configure <ArrowRight className="size-3" />
-                  </Link>
-                </TD>
-              </TR>
-            ))}
-          </TBody>
-        </Table>
-        </TableWrap>
-      </Panel>
+      {groups.map((g) => (
+        <Panel
+          key={g.key}
+          title={
+            g.status && g.status !== "active" ? (
+              <span className="flex items-center gap-2">
+                {g.name} <Badge tone="neutral">{g.status}</Badge>
+              </span>
+            ) : (
+              g.name
+            )
+          }
+          count={g.rows.length}
+        >
+          <TableWrap flush>
+            <Table>
+              <THead>
+                <tr>
+                  {["Assistant", "Channels", "Tools", "Groups", "Reachable by", ""].map((h, i) => (
+                    <TH key={i}>{h}</TH>
+                  ))}
+                </tr>
+              </THead>
+              <TBody>{g.rows.map(assistantRow)}</TBody>
+            </Table>
+          </TableWrap>
+        </Panel>
+      ))}
 
-      <NewAssistant roles={roles ?? []} existingKeys={(assistants ?? []).map((a) => a.key)} />
+      <NewAssistant
+        roles={roles ?? []}
+        departments={departmentList}
+        existingKeys={(assistants ?? []).map((a) => a.key)}
+      />
 
       <p className="mt-6 max-w-3xl text-xs leading-relaxed text-muted-foreground">
         A new assistant starts with <strong className="text-foreground">no tools and no roles</strong>,

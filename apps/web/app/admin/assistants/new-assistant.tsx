@@ -4,7 +4,7 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { AlertTriangle, Plus } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/table";
+import { Input, Select } from "@/components/ui/table";
 
 /**
  * Creating an assistant.
@@ -18,9 +18,11 @@ import { Input } from "@/components/ui/table";
  */
 export function NewAssistant({
   roles,
+  departments,
   existingKeys,
 }: {
   roles: { key: string; name: string }[];
+  departments: { key: string; name: string }[];
   existingKeys: string[];
 }) {
   const router = useRouter();
@@ -31,6 +33,10 @@ export function NewAssistant({
   const [description, setDescription] = useState("");
   const [copyTools, setCopyTools] = useState(false);
   const [roleKeys, setRoleKeys] = useState<string[]>([]);
+  // Pre-selected to the only real department today (16.F.18) -- a real
+  // control from day one, not a decoration, so 16.F.5 (a second department)
+  // is a data change to this list rather than a UI change to this form.
+  const [departmentKey, setDepartmentKey] = useState(departments[0]?.key ?? "");
 
   // Same derivation the API uses, shown live so nobody is surprised by the
   // identifier their name turned into.
@@ -52,6 +58,7 @@ export function NewAssistant({
           description: description.trim(),
           copyToolsFrom: copyTools ? "mira" : null,
           roleKeys,
+          departmentKey,
         }),
       });
       const json = await res.json();
@@ -61,6 +68,7 @@ export function NewAssistant({
       setDescription("");
       setCopyTools(false);
       setRoleKeys([]);
+      setDepartmentKey(departments[0]?.key ?? "");
       router.push(`/admin/assistants/${key}`);
     } catch (e2) {
       setError(e2 instanceof Error ? e2.message : String(e2));
@@ -114,6 +122,23 @@ export function NewAssistant({
           {clash && " — already taken"}
         </div>
       )}
+
+      <label className="mt-4 block text-[13px]">
+        Department
+        <Select
+          required
+          value={departmentKey}
+          onChange={(e) => setDepartmentKey(e.target.value)}
+          aria-label="Department"
+          className="ml-2 w-48"
+        >
+          {departments.map((d) => (
+            <option key={d.key} value={d.key}>
+              {d.name}
+            </option>
+          ))}
+        </Select>
+      </label>
 
       <label className="mt-4 block text-[13px]">
         <input
