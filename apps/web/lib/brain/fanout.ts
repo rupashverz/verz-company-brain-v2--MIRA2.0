@@ -92,6 +92,48 @@ import type { SecurityContext } from "./security-context.ts";
  * still computed exactly once by `resolve_access_context()` before `fanOut` was
  * ever called.
  *
+ * ── GENERICIZED FOR 16.F.19, AND WHY THAT WAS A REAL CHANGE, NOT A RENAME ───
+ *
+ * Until 2026-08-26 every type here spelled `departmentKey` as a literal field,
+ * and `planFanout` called `isDepartmentReachable` directly, hardcoded — true
+ * to how this file reads above, and NOT what 16.F.16's own text claimed
+ * ("fanOut() is generic and already proven"). It was proven concurrent,
+ * rights-preserving and non-dropping; it was not yet generic. 16.F.19 needed
+ * agent-level fan-out ("domain + hosting + ssl, combined") and grepping the
+ * whole repo first found ZERO live callers of `fanOut`/`planFanout` — not in
+ * `route.ts`, nowhere outside `span-detect.ts`'s doc comments and the two
+ * eval files — so this generalization costs nothing in production behaviour;
+ * the concurrency, refusal-shape and rights-never-merge properties above are
+ * unchanged and still hold at every altitude that calls this file.
+ *
+ * `departmentKey` is now `key` everywhere, and the ONE reachability check
+ * (`isDepartmentReachable`) is now an INJECTED `reachable` parameter rather
+ * than a hardcoded call — `isDepartmentReachable` itself is untouched, still
+ * exported, still exactly what a department-level caller passes in (wrapped:
+ * `(key) => isDepartmentReachable(security, key)`); an agent-level caller
+ * passes `makeAgentReachCheck(supabase, identity)` (`door-agent.ts`) instead,
+ * unmodified — that factory already exists and is already live at
+ * `route.ts`'s `decideAgent()` call site. Because agent reachability needs a
+ * real RPC per key (`employee_reaches_assistant`, no in-memory set to
+ * consult — `agent-router.ts`'s own header explains why) where department
+ * reachability is synchronous, `reachable` returns `boolean | Promise<boolean>`
+ * and `planFanout` is now `async` — its reachability checks run CONCURRENTLY
+ * via `Promise.all`, the identical discipline `fanOut` itself already applies
+ * to dispatch, not serialized behind an `await` in a loop.
+ *
+ * The refusal WORDING for "this key is unreachable" is also now supplied by
+ * the caller (`unreachableRefusal`), rather than fixed to the word
+ * "department" — a department refusal and an agent refusal are genuinely
+ * differently worded elsewhere in this codebase already
+ * (`isDepartmentReachable`'s message here vs. `decideAgent()`'s own
+ * `agent_not_permitted` message in `agent-router.ts`), and forcing both
+ * through one noun-substituted template would make one of them read worse
+ * than the wording this repo already shipped for it. What stays fixed HERE,
+ * because it is not department/agent-specific at all: `invalid_request` (a
+ * blank key or question) and `identity_not_allowed` (the asker may not use
+ * the Brain at all) — both facts about the REQUEST or the ASKER, identical
+ * regardless of what altitude is being fanned out to.
+ *
  * ── PROPERTY (a): THE COMBINER RUNS WITH THE ASKER'S RIGHTS ─────────────────
  *
  * Every dispatched call receives the exact SAME `SecurityContext` object the
@@ -124,12 +166,13 @@ import type { SecurityContext } from "./security-context.ts";
  * reimplement them and must not, or a future second layer of scoping would
  * have two places deciding the same thing.
  *
- * ── PROPERTY (b): A REFUSED DEPARTMENT IS A REAL, INSPECTABLE FIELD ─────────
+ * ── PROPERTY (b): A REFUSED KEY IS A REAL, INSPECTABLE FIELD ────────────────
  *
  * `FanoutResult.parts` carries exactly one `FanoutPart` per REQUESTED
- * department — reachable or not, successful or not — in request order.
- * Nothing is ever dropped from that array; a department this asker may not
- * address gets a part with `verdict: "refused"` and a human-readable
+ * key — reachable or not, successful or not — in request order.
+ * Nothing is ever dropped from that array; a department (or agent) this
+ * asker may not address gets a part with `verdict: "refused"` and a
+ * human-readable
  * `refusalMessage`, not an absent entry. `hasGaps` is the cheap, impossible-
  * to-miss flag a future caller (16.F.4's supervisor, most likely) checks
  * before treating a combined answer as complete — the identical shape this
@@ -184,39 +227,46 @@ import type { SecurityContext } from "./security-context.ts";
  *
  * ── NOT WIRED INTO THE LIVE ASK ROUTE, DELIBERATELY ─────────────────────────
  *
- * There is genuinely nothing for this to fan out to yet — one department,
- * one agent. Wiring an unused code path into `/api/brain/ask`'s hot path for
- * a mechanism nothing calls would be premature, the same restraint 16.A.7's
- * own header applies to its speculative prefetch. This ships as a proven,
- * ready primitive — the same "ready primitive, not yet wired" framing
- * `lib/brain/department-grants.ts` used for its own two functions the
- * immediately preceding wave. Wiring it in later most likely needs ONE of:
- * (a) 16.F.4's deterministic supervisor deciding a question genuinely spans
- * departments and building the `FanoutRequest[]` to call `fanOut` with, or
- * (b) 16.F.9's second agent existing at all, so there is a real
- * `DepartmentDispatcher` to hand in rather than a mocked one. Either way,
- * the caller supplies the dispatcher — this file will never import
- * `reasoner.ts`/`tools.ts` itself, the same reason `prefetch.ts` takes a
- * runner rather than importing `executeBrainTool` (see that file's own
- * header: importing would risk a cycle, and it would also cost this module
- * its raw-Node loadability, which is what lets `evals/fanout.mjs` test the
+ * DEPARTMENT-level fan-out (this file's original job, 16.F.8) still has
+ * genuinely nothing to fan out to — Verz has exactly one department. That
+ * half is unchanged by the 2026-08-26 generalization: still a proven, ready
+ * primitive, still not wired into `/api/brain/ask`'s hot path, the same
+ * restraint 16.A.7's own header applies to its speculative prefetch.
+ * AGENT-level fan-out (16.F.19) is different in exactly one way — the
+ * roster is real (16.F.9/16.F.20's seven specialists) — and is STILL not
+ * wired here either, for the same reason every other Phase F decision
+ * function shipped unwired first: `lib/brain/agent-span-detect.ts` proves
+ * the decision against real `AGENT_RULES` markers, this file proves the
+ * dispatch mechanism against a fixture dispatcher, and live wiring is its
+ * own later, named step — not a rewrite of either.
+ *
+ * Wiring department-level fan-out in later most likely needs 16.F.4's
+ * deterministic supervisor deciding a question genuinely spans departments
+ * and building the `FanoutRequest[]` to call `fanOut` with. Either
+ * altitude's real caller supplies its own dispatcher — this file will never
+ * import `reasoner.ts`/`tools.ts` itself, the same reason `prefetch.ts`
+ * takes a runner rather than importing `executeBrainTool` (see that file's
+ * own header: importing would risk a cycle, and it would also cost this
+ * module its raw-Node loadability, which is what lets `evals/fanout.mjs`
+ * and `evals/agent-span-detect.mjs` test the
  * concurrency and refusal-shape logic directly, with no live database).
  */
 
-/** One thing the asker wants to know from one department. */
+/** One thing the asker wants to know from one department, or (16.F.19) one agent. */
 export interface FanoutRequest {
-  departmentKey: string;
+  key: string;
   question: string;
 }
 
 /**
- * What one department's own agent produced for this asker. Deliberately
- * minimal rather than shaped after any one reasoner's return type — `answer`
- * is the one field any future combiner-of-prose would need at minimum;
- * everything else (model, usage, trace, …) rides through under its own keys
- * exactly as the dispatcher produced them, opaque to this file.
+ * What one dispatch — one department's or one agent's own reasoner turn —
+ * produced for this asker. Deliberately minimal rather than shaped after any
+ * one reasoner's return type — `answer` is the one field any future
+ * combiner-of-prose would need at minimum; everything else (model, usage,
+ * trace, …) rides through under its own keys exactly as the dispatcher
+ * produced them, opaque to this file.
  */
-export interface DepartmentDispatchResult {
+export interface DispatchResult {
   answer: string;
   [key: string]: unknown;
 }
@@ -228,50 +278,79 @@ export interface DepartmentDispatchResult {
  * and importing either here for real would risk the same import cycle
  * `prefetch.ts`'s header describes) to stay independently, database-free
  * testable. A real caller's dispatcher would close over `supabase` and call
- * that department's own agent (`direct.run`, today's only agent); a test's
- * dispatcher is a plain function returning a fixture.
+ * that department's or agent's own reasoner turn; a test's dispatcher is a
+ * plain function returning a fixture.
  */
-export type DepartmentDispatcher = (
-  departmentKey: string,
+export type FanoutDispatcher = (
+  key: string,
   question: string,
   security: SecurityContext
-) => Promise<DepartmentDispatchResult>;
+) => Promise<DispatchResult>;
 
 export type FanoutVerdict = "ok" | "refused" | "error";
 
+/**
+ * How the caller decides whether ONE key is reachable by this asker.
+ * Department-level: `(key) => isDepartmentReachable(security, key)`, sync.
+ * Agent-level (16.F.19): `makeAgentReachCheck(supabase, identity)`
+ * (`door-agent.ts`), unmodified — a real RPC per key, no in-memory set to
+ * consult (`agent-router.ts`'s own header explains why), hence the
+ * `Promise<boolean>` half of this union.
+ */
+export type FanoutReachCheck = (key: string) => boolean | Promise<boolean>;
+
+/**
+ * How the caller wants an unreachable key described. `fanout.ts` itself does
+ * not know whether `key` names a department or an agent, so it cannot word
+ * this refusal — see this file's header for why forcing both through one
+ * shared template would read worse than the wording each altitude already
+ * has.
+ */
+export interface FanoutReachabilityRefusal {
+  reason: FanoutRefusalReason;
+  message: (key: string) => string;
+}
+
 export interface FanoutPart {
-  departmentKey: string;
+  key: string;
   question: string;
   verdict: FanoutVerdict;
   /** Present only when verdict === "ok". */
-  result?: DepartmentDispatchResult;
+  result?: DispatchResult;
   /**
    * Present only when verdict === "refused". Machine-readable, and
    * deliberately reuses `RefusalReason`'s own vocabulary
-   * ("department_not_permitted", `lib/brain/refusals.ts`) rather than
-   * inventing a parallel one — the underlying fact ("this person's role does
-   * not carry `department.<key>`") is the exact same fact that reason code
-   * already names for a whole-request refusal.
+   * ("department_not_permitted", `lib/brain/refusals.ts`) plus
+   * `agent-router.ts`'s own `AgentRefusalReason` ("agent_not_permitted")
+   * rather than inventing a parallel one — the underlying fact ("this
+   * person's role does not carry the standing this key needs") is the exact
+   * same fact that reason code already names one level up, at each altitude.
    */
-  refusalReason?: "department_not_permitted" | "identity_not_allowed" | "invalid_request";
+  refusalReason?: FanoutRefusalReason;
   /**
    * Present only when verdict === "refused". A self-contained sentence, NOT
    * a call to `refusalMessage()` — that function is written for refusing an
    * entire request ("You are not set up to use MIRA") and its grammar
    * assumes the asker got nothing back at all. Here the asker DID get an
-   * answer, just not from every department asked, so the sentence has to say
-   * that: naming the specific department and staying legible as one part of
-   * an otherwise-successful combined answer, not the whole verdict.
+   * answer, just not from every part asked, so the sentence has to say that:
+   * naming the specific key and staying legible as one part of an
+   * otherwise-successful combined answer, not the whole verdict.
    */
   refusalMessage?: string;
-  /** Present only when verdict === "error" — the dispatcher itself threw or rejected for a REACHABLE department. Never confused with "refused": this asker COULD address the department; something else went wrong. */
+  /** Present only when verdict === "error" — the dispatcher itself threw or rejected for a REACHABLE key. Never confused with "refused": this asker COULD address it; something else went wrong. */
   error?: string;
   /** Wall-clock time for this one part. ~0 for a refused part — no dispatcher was ever invoked. */
   tookMs: number;
 }
 
+export type FanoutRefusalReason =
+  | "department_not_permitted"
+  | "agent_not_permitted"
+  | "identity_not_allowed"
+  | "invalid_request";
+
 export interface FanoutResult {
-  /** One entry per REQUESTED department, in request order. Never shorter than `requests` — nothing is ever dropped from this array. */
+  /** One entry per REQUESTED key, in request order. Never shorter than `requests` — nothing is ever dropped from this array. */
   parts: FanoutPart[];
   okCount: number;
   refusedCount: number;
@@ -330,66 +409,79 @@ export function isDepartmentReachable(security: SecurityContext, departmentKey: 
  * concurrency property is a completely separate thing to prove about the
  * async half below.
  *
- * A blank `departmentKey` or `question` is refused outright as
- * `invalid_request` rather than silently reaching `isDepartmentReachable`
- * with `""` (which would also correctly refuse, since no capability is named
- * `"department."` — but naming the REASON honestly is worth the one extra
- * branch, the same discipline `firePrefetch` applies to a blank
+ * A blank `key` or `question` is refused outright as `invalid_request`
+ * rather than silently reaching `reachable("")` (which, for
+ * `isDepartmentReachable`, would also correctly refuse, since no capability
+ * is named `"department."` — but naming the REASON honestly is worth the one
+ * extra branch, the same discipline `firePrefetch` applies to a blank
  * conversationId: "refused outright, not silently namespaced under an empty
- * string").
+ * string"). Not assumed to hold for every future `reachable` a caller might
+ * inject, so the branch stays regardless.
+ *
+ * ASYNC since 16.F.19 (see this file's header): `reachable` may need a real
+ * RPC per key. Every request's check runs CONCURRENTLY —
+ * `Promise.all(requests.map(...))` — the identical discipline `fanOut`
+ * itself already applies to dispatch one phase later, not serialized behind
+ * an `await` in a loop.
  */
-export function planFanout(security: SecurityContext, requests: readonly FanoutRequest[]): FanoutPlanItem[] {
-  return requests.map((request) => {
-    if (!request.departmentKey?.trim() || !request.question?.trim()) {
+export async function planFanout(
+  security: SecurityContext,
+  requests: readonly FanoutRequest[],
+  reachable: FanoutReachCheck,
+  unreachableRefusal: FanoutReachabilityRefusal
+): Promise<FanoutPlanItem[]> {
+  return Promise.all(
+    requests.map(async (request): Promise<FanoutPlanItem> => {
+      if (!request.key?.trim() || !request.question?.trim()) {
+        return {
+          request,
+          reachable: false,
+          refusalReason: "invalid_request",
+          refusalMessage: "This request named no key or no question, so it was never dispatched.",
+        };
+      }
+      // Defensive, and should be unreachable via the real request path: the
+      // top-level `/api/brain/ask` gate already refuses the whole request
+      // before anything downstream (fanOut included) would ever be reached
+      // when `security.allowed` is false. Kept as its own reason rather than
+      // folding into the caller's own unreachable-key reason, because it is
+      // not really a key-shaped refusal — it is "this asker may not use the
+      // Brain at all", which is a different, broader fact, identical
+      // regardless of what altitude is being fanned out to.
+      if (!security.allowed) {
+        return {
+          request,
+          reachable: false,
+          refusalReason: "identity_not_allowed",
+          refusalMessage: "This asker is not permitted to use the Brain at all, so no part of it was addressed.",
+        };
+      }
+      if (await reachable(request.key)) {
+        return { request, reachable: true };
+      }
       return {
         request,
         reachable: false,
-        refusalReason: "invalid_request",
-        refusalMessage: "This department request named no department or no question, so it was never dispatched.",
+        refusalReason: unreachableRefusal.reason,
+        refusalMessage: unreachableRefusal.message(request.key),
       };
-    }
-    // Defensive, and should be unreachable via the real request path: the
-    // top-level `/api/brain/ask` gate already refuses the whole request
-    // before anything downstream (fanOut included) would ever be reached
-    // when `security.allowed` is false. Kept as its own reason rather than
-    // folding into `department_not_permitted`, because it is not really a
-    // department-shaped refusal — it is "this asker may not use the Brain at
-    // all", which is a different, broader fact.
-    if (!security.allowed) {
-      return {
-        request,
-        reachable: false,
-        refusalReason: "identity_not_allowed",
-        refusalMessage: "This asker is not permitted to use the Brain at all, so no department was addressed.",
-      };
-    }
-    if (isDepartmentReachable(security, request.departmentKey)) {
-      return { request, reachable: true };
-    }
-    return {
-      request,
-      reachable: false,
-      refusalReason: "department_not_permitted",
-      refusalMessage:
-        `You are not set up to ask the ${request.departmentKey} department anything at all — your role ` +
-        `does not have that standing, so this part was not answered.`,
-    };
-  });
+    })
+  );
 }
 
 /** One dispatch, refused or attempted. Never throws — a rejecting dispatcher becomes verdict "error", not a rejected promise, so `Promise.all` in `fanOut` needs no `allSettled`. */
 async function dispatchOne(
   item: FanoutPlanItem,
   security: SecurityContext,
-  dispatch: DepartmentDispatcher
+  dispatch: FanoutDispatcher
 ): Promise<FanoutPart> {
   const startedAt = Date.now();
 
   if (!item.reachable) {
-    // THE PROPERTY: a refused department's dispatcher is never invoked.
-    // Nothing below this branch calls `dispatch` at all.
+    // THE PROPERTY: a refused key's dispatcher is never invoked. Nothing
+    // below this branch calls `dispatch` at all.
     return {
-      departmentKey: item.request.departmentKey,
+      key: item.request.key,
       question: item.request.question,
       verdict: "refused",
       refusalReason: item.refusalReason,
@@ -402,9 +494,9 @@ async function dispatchOne(
     // `security` here is the exact object `fanOut` was called with — never
     // cloned, never re-derived, never unioned with anything. See this
     // file's header, property (a).
-    const result = await dispatch(item.request.departmentKey, item.request.question, security);
+    const result = await dispatch(item.request.key, item.request.question, security);
     return {
-      departmentKey: item.request.departmentKey,
+      key: item.request.key,
       question: item.request.question,
       verdict: "ok",
       result,
@@ -412,7 +504,7 @@ async function dispatchOne(
     };
   } catch (err) {
     return {
-      departmentKey: item.request.departmentKey,
+      key: item.request.key,
       question: item.request.question,
       verdict: "error",
       error: err instanceof Error ? err.message : String(err),
@@ -423,18 +515,21 @@ async function dispatchOne(
 
 /**
  * THE COMBINER. Given the asker's already-resolved security context and a set
- * of {department, question} pairs, dispatch to every department that context
- * may reach, CONCURRENTLY, and combine the results — refused and errored
- * parts included, never dropped. See this file's header for the four
- * properties this satisfies and how.
+ * of {key, question} pairs — one department each (16.F.8), or (16.F.19) one
+ * agent each — dispatch to every key that context may reach, CONCURRENTLY,
+ * and combine the results — refused and errored parts included, never
+ * dropped. See this file's header for the four properties this satisfies and
+ * how, and for what `reachable`/`unreachableRefusal` are at each altitude.
  */
 export async function fanOut(
   security: SecurityContext,
   requests: readonly FanoutRequest[],
-  dispatch: DepartmentDispatcher
+  dispatch: FanoutDispatcher,
+  reachable: FanoutReachCheck,
+  unreachableRefusal: FanoutReachabilityRefusal
 ): Promise<FanoutResult> {
   const startedAt = Date.now();
-  const plan = planFanout(security, requests);
+  const plan = await planFanout(security, requests, reachable, unreachableRefusal);
 
   // THE CONCURRENCY PROPERTY. `plan.map(...)` calls `dispatchOne` for every
   // item in one synchronous pass — each reachable item's `dispatch(...)`

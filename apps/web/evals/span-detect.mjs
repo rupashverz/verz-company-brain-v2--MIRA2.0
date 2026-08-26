@@ -61,7 +61,19 @@ const {
 // decision. `supervisor.ts` was not modified by 16.F.16; `decideFromRules` has
 // been exported since 16.F.4.
 const { decideFromRules } = await import("../lib/brain/supervisor.ts");
-const { fanOut } = await import("../lib/brain/fanout.ts");
+const { fanOut, isDepartmentReachable } = await import("../lib/brain/fanout.ts");
+// 16.F.19 — fanOut/planFanout now take an INJECTED reachability check rather
+// than calling isDepartmentReachable directly; see fanout.ts's own header.
+// Wording byte-identical to what was hardcoded before the generalization.
+const DEPARTMENT_REFUSAL = {
+  reason: "department_not_permitted",
+  message: (key) =>
+    `You are not set up to ask the ${key} department anything at all — your role ` +
+    `does not have that standing, so this part was not answered.`,
+};
+function departmentReachable(security) {
+  return isDepartmentReachable.bind(null, security);
+}
 // Fixtures go through the REAL gateway builder, for the reason
 // `evals/fanout.mjs` records against its own first run: a hand-rolled literal
 // carrying just the fields the code happens to read passes vacuously, and a
@@ -463,11 +475,11 @@ section("3b. THE REAL fanOut() CONSUMES THIS OUTPUT UNMODIFIED");
     return { answer: `${dept} answered` };
   };
   // The REAL fanOut, handed the detector's REAL output. Not a shape assertion.
-  const result = await fanOut(BOTH, span.requests, dispatch);
+  const result = await fanOut(BOTH, span.requests, dispatch, departmentReachable(BOTH), DEPARTMENT_REFUSAL);
   ok(
     "fanOut() accepted the detector's FanoutRequest[] with no adaptation and dispatched to both departments",
     result.okCount === 2 && result.parts.length === 2 && result.hasGaps === false,
-    JSON.stringify(result.parts.map((p) => ({ d: p.departmentKey, v: p.verdict }))),
+    JSON.stringify(result.parts.map((p) => ({ d: p.key, v: p.verdict }))),
   );
   ok(
     "each department's dispatcher received the WHOLE original question — what the trace will show is what was typed",
@@ -497,10 +509,10 @@ section("4. REACHABILITY — the detector NAMES it, planFanout REFUSES it, nobod
     calls.push(dept);
     return { answer: `${dept} answered` };
   };
-  const result = await fanOut(MAINTENANCE_ONLY, span.requests, dispatch);
+  const result = await fanOut(MAINTENANCE_ONLY, span.requests, dispatch, departmentReachable(MAINTENANCE_ONLY), DEPARTMENT_REFUSAL);
 
-  const sales = result.parts.find((p) => p.departmentKey === "sales");
-  const maint = result.parts.find((p) => p.departmentKey === "maintenance");
+  const sales = result.parts.find((p) => p.key === "sales");
+  const maint = result.parts.find((p) => p.key === "maintenance");
   ok(
     "…and fanOut turns it into a REFUSED part with a message naming 'sales' — a real field, never a dropped array entry",
     result.parts.length === 2 &&
@@ -521,10 +533,16 @@ section("4. REACHABILITY — the detector NAMES it, planFanout REFUSES it, nobod
   const NEITHER = context({ capabilities: new Set(["client.records"]) });
   const span = detectDepartmentSpan(NEITHER, SPANNING, TWO_DEPARTMENTS);
   const calls = [];
-  const result = await fanOut(NEITHER, span.requests, async (d) => {
-    calls.push(d);
-    return { answer: "x" };
-  });
+  const result = await fanOut(
+    NEITHER,
+    span.requests,
+    async (d) => {
+      calls.push(d);
+      return { answer: "x" };
+    },
+    departmentReachable(NEITHER),
+    DEPARTMENT_REFUSAL,
+  );
   ok(
     "an asker who can reach NEITHER department still gets both named, both refused, nothing dispatched",
     span?.departmentKeys.length === 2 && result.refusedCount === 2 && result.okCount === 0 && calls.length === 0,

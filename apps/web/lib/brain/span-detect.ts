@@ -262,7 +262,11 @@ export type SpanDisqualifier = "disjunction" | "comparison" | "exclusion";
  * Anchored at the start of the remaining text so it only ever inspects the
  * word DIRECTLY after the match, never anything later in the sentence.
  */
-const RECORD_NOUN_AFTER_RE =
+// Exported since 16.F.19 — reused unmodified by `agent-span-detect.ts`'s own
+// R2. Neither regex reads a department name or anything else department-
+// specific; both only inspect the word immediately before/after WHATEVER
+// matched, so they are already correct at any altitude.
+export const RECORD_NOUN_AFTER_RE =
   /^[\s'’-]*(?:s\b[\s'’]*)?(?:plans?|contracts?|records?|renewals?|renewing|renews|portals?|expiry|expiries|expir(?:e|es|ed|ing)|due|dates?|hours?|credits?|tickets?|invoices?|fees?|costs?|prices?|reports?|history|agreements?|packages?|subscriptions?|quotes?|orders?|types?|status|statuses|balances?|notes?|lines?|items?)\b/i;
 
 /**
@@ -276,7 +280,7 @@ const RECORD_NOUN_AFTER_RE =
  * Anchored at the END of the preceding text, so only the word DIRECTLY before
  * the match is inspected.
  */
-const PRODUCT_WORD_BEFORE_RE =
+export const PRODUCT_WORD_BEFORE_RE =
   /\b(?:wordpress|wp|shopify|magento|woocommerce|drupal|laravel|website|site|annual|monthly|yearly|custom|free|paid|basic|optimize|optimise|gold|platinum|silver|turquoise|premium)[\s-]*$/i;
 
 /**
@@ -285,8 +289,16 @@ const PRODUCT_WORD_BEFORE_RE =
  * that says "the maintenance plan expires — can maintenance and sales both
  * confirm?" mentions the same department twice, once as a modifier and once as
  * a reference, and the reference is the one that counts.
+ *
+ * Typed to exactly `{at, end}` since 16.F.19, not the wider `DepartmentMention`
+ * — the body below never reads `.departmentKey`, and narrowing to what is
+ * actually used is what lets `agent-span-detect.ts` reuse this function
+ * unmodified against its own positioned mentions, without either file
+ * needing to share a field name that would only be true by coincidence.
+ * `DepartmentMention` itself stays untouched (8 call sites inside this
+ * file's own proven 44/44 detector — no reason to touch it for this).
  */
-export function isModifierUse(question: string, mention: DepartmentMention): boolean {
+export function isModifierUse(question: string, mention: { at: number; end: number }): boolean {
   const after = question.slice(mention.end);
   if (RECORD_NOUN_AFTER_RE.test(after)) return true;
   const before = question.slice(0, mention.at);
@@ -307,10 +319,12 @@ export function isModifierUse(question: string, mention: DepartmentMention): boo
  * because it happened to contain a URL degrades to today's single-department
  * behaviour exactly, which is the cheap failure.
  */
-const SENTENCE_BREAK_RE = /[.?!;\n]/;
+// Exported since 16.F.19 — reused unmodified by `agent-span-detect.ts`'s own
+// R3. Pure sentence-structure regexes, no department vocabulary at all.
+export const SENTENCE_BREAK_RE = /[.?!;\n]/;
 
 /** An explicit coordinator joining the two references — "and", "&", a comma, … */
-const COORDINATOR_RE = /\band\b|\bplus\b|\balso\b|\bas\s+well\s+as\b|\balong\s+with\b|\btogether\s+with\b|&|,/i;
+export const COORDINATOR_RE = /\band\b|\bplus\b|\balso\b|\bas\s+well\s+as\b|\balong\s+with\b|\btogether\s+with\b|&|,/i;
 
 // ---------------------------------------------------------------------------
 // R4 — question-wide disqualifiers.
@@ -503,7 +517,9 @@ export function detectDepartmentSpan(
     departmentKeys: order,
     // The whole question, verbatim, to each department — see this file's
     // header for why nothing is split, rewritten or dropped.
-    requests: order.map((departmentKey): FanoutRequest => ({ departmentKey, question: q })),
+    // FanoutRequest.key, generalized for 16.F.19 — this caller's own `key`
+    // is always a department key, unchanged.
+    requests: order.map((departmentKey): FanoutRequest => ({ key: departmentKey, question: q })),
     evidence: references,
   };
 }

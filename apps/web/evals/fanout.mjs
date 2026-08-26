@@ -6,16 +6,16 @@
  *
  * Proves the four properties `lib/brain/fanout.ts`'s own header names:
  *
- *   1. A department is checked against the ASKER's rights before it is
- *      dispatched to — never dispatched when unreachable, never skipped by
- *      trusting the sub-agent would refuse anyway.
- *   2. Reachable departments are dispatched CONCURRENTLY — the whole
- *      fan-out's wall-clock time tracks the slowest part, not the sum.
- *   3. A refused (or errored) department is a real, inspectable field on the
+ *   1. A key is checked against the ASKER's rights before it is dispatched
+ *      to — never dispatched when unreachable, never skipped by trusting
+ *      the sub-agent would refuse anyway.
+ *   2. Reachable keys are dispatched CONCURRENTLY — the whole fan-out's
+ *      wall-clock time tracks the slowest part, not the sum.
+ *   3. A refused (or errored) key is a real, inspectable field on the
  *      result — never a dropped array entry, never merely a log line.
- *   4. Rights never merge and results never leak: a refused department's
+ *   4. Rights never merge and results never leak: a refused key's
  *      dispatcher is never invoked at all, the SAME identity object (never a
- *      clone, never a union) reaches every dispatcher, and two departments'
+ *      clone, never a union) reaches every dispatcher, and two keys'
  *      results survive independently even when their internal shapes share
  *      a key name.
  *
@@ -30,6 +30,21 @@
  * real SQL gate, against a REAL employee's REAL resolved capabilities — so
  * the day the two diverge, this eval is what says so, the same discipline
  * `probe:channel-resolver` already applies to its own equivalence claim.
+ *
+ * ── GENERICIZED FOR 16.F.19 — `reachable`/`unreachableRefusal` ──────────────
+ *
+ * `planFanout`/`fanOut` took a hardcoded `isDepartmentReachable` call until
+ * 2026-08-26; both now take an INJECTED `reachable` check and an injected
+ * `unreachableRefusal` descriptor, so the SAME mechanism serves 16.F.19's
+ * agent-level fan-out (`evals/agent-span-detect.mjs`) without a duplicate
+ * implementation. Every case below passes
+ * `isDepartmentReachable.bind(null, <the security context under test>)` as
+ * `reachable` and the shared `DEPARTMENT_REFUSAL` descriptor as
+ * `unreachableRefusal` — byte-identical wording to what this file asserted
+ * before the generalization, proven by the same `.includes("web")`-shaped
+ * checks that already existed. `FanoutRequest.departmentKey` and
+ * `FanoutPart.departmentKey` are both `key` now — see `fanout.ts`'s own
+ * header for the full reasoning.
  *
  * ── THE HONEST LIMIT, STATED FIRST ──────────────────────────────────────────
  *
@@ -136,9 +151,23 @@ const NEITHER = context({ capabilities: new Set(["client.records"]) });
 const NOT_ALLOWED = context({ capabilities: new Set(), allowed: false, reason: "suspended" });
 
 const REQ_BOTH = [
-  { departmentKey: "maintenance", question: "How many hours does Acme have left?" },
-  { departmentKey: "web", question: "Is the Acme redesign on schedule?" },
+  { key: "maintenance", question: "How many hours does Acme have left?" },
+  { key: "web", question: "Is the Acme redesign on schedule?" },
 ];
+
+// 16.F.19 — the department-level reachability descriptor every case below
+// injects. Wording is byte-identical to what `planFanout` hardcoded before
+// the generalization.
+const DEPARTMENT_REFUSAL = {
+  reason: "department_not_permitted",
+  message: (key) =>
+    `You are not set up to ask the ${key} department anything at all — your role ` +
+    `does not have that standing, so this part was not answered.`,
+};
+/** `(key) => isDepartmentReachable(security, key)`, for a given security context. */
+function departmentReachable(security) {
+  return isDepartmentReachable.bind(null, security);
+}
 
 // ---------------------------------------------------------------------------
 // Section 1 — planFanout / isDepartmentReachable, IN MEMORY, exhaustively
@@ -168,8 +197,8 @@ ok(
 );
 
 {
-  const plan = planFanout(MAINTENANCE_ONLY, REQ_BOTH);
-  ok("planFanout returns exactly one item per request, in order", plan.length === 2 && plan[0].request.departmentKey === "maintenance" && plan[1].request.departmentKey === "web");
+  const plan = await planFanout(MAINTENANCE_ONLY, REQ_BOTH, departmentReachable(MAINTENANCE_ONLY), DEPARTMENT_REFUSAL);
+  ok("planFanout returns exactly one item per request, in order", plan.length === 2 && plan[0].request.key === "maintenance" && plan[1].request.key === "web");
   ok("planFanout: maintenance is reachable for MAINTENANCE_ONLY", plan[0].reachable === true && plan[0].refusalReason === undefined);
   ok(
     "planFanout: web is refused for MAINTENANCE_ONLY, reason='department_not_permitted', with a human message naming 'web'",
@@ -180,11 +209,11 @@ ok(
 {
   // THE INVERSE — proves the check reads the actual capability set rather
   // than being hardcoded to favour either literal department name.
-  const plan = planFanout(WEB_ONLY, REQ_BOTH);
+  const plan = await planFanout(WEB_ONLY, REQ_BOTH, departmentReachable(WEB_ONLY), DEPARTMENT_REFUSAL);
   ok("planFanout, INVERTED identity: maintenance is now refused, web is now reachable", plan[0].reachable === false && plan[1].reachable === true, JSON.stringify(plan));
 }
 {
-  const plan = planFanout(NEITHER, REQ_BOTH);
+  const plan = await planFanout(NEITHER, REQ_BOTH, departmentReachable(NEITHER), DEPARTMENT_REFUSAL);
   ok(
     "planFanout: an identity with NEITHER department capability refuses BOTH — not a vacuous pass, both branches actually fire",
     plan.every((p) => p.reachable === false && p.refusalReason === "department_not_permitted"),
@@ -192,7 +221,7 @@ ok(
   );
 }
 {
-  const plan = planFanout(NOT_ALLOWED, REQ_BOTH);
+  const plan = await planFanout(NOT_ALLOWED, REQ_BOTH, departmentReachable(NOT_ALLOWED), DEPARTMENT_REFUSAL);
   ok(
     "planFanout: identity.allowed=false refuses both with reason='identity_not_allowed', not the department reason — a different, broader fact",
     plan.every((p) => p.reachable === false && p.refusalReason === "identity_not_allowed"),
@@ -200,9 +229,14 @@ ok(
   );
 }
 {
-  const plan = planFanout(BOTH, [{ departmentKey: "  ", question: "x" }, { departmentKey: "maintenance", question: "  " }]);
+  const plan = await planFanout(
+    BOTH,
+    [{ key: "  ", question: "x" }, { key: "maintenance", question: "  " }],
+    departmentReachable(BOTH),
+    DEPARTMENT_REFUSAL,
+  );
   ok(
-    "planFanout: a blank departmentKey or blank question is refused as 'invalid_request', never silently dispatched",
+    "planFanout: a blank key or blank question is refused as 'invalid_request', never silently dispatched",
     plan.every((p) => p.reachable === false && p.refusalReason === "invalid_request"),
     JSON.stringify(plan),
   );
@@ -221,7 +255,7 @@ section("2. PROPERTY 1 — never dispatch to an unreachable department, never sk
     calls.push(dept);
     return { answer: `${dept} says hi` };
   };
-  const result = await fanOut(MAINTENANCE_ONLY, REQ_BOTH, dispatch);
+  const result = await fanOut(MAINTENANCE_ONLY, REQ_BOTH, dispatch, departmentReachable(MAINTENANCE_ONLY), DEPARTMENT_REFUSAL);
   ok(
     "web's dispatcher was NEVER invoked — the strongest form of 'never dispatch to an unreachable department'",
     !calls.includes("web"),
@@ -230,8 +264,8 @@ section("2. PROPERTY 1 — never dispatch to an unreachable department, never sk
   ok("maintenance's dispatcher WAS invoked exactly once", calls.filter((c) => c === "maintenance").length === 1, `calls=${JSON.stringify(calls)}`);
   ok(
     "the combined result still carries a part for 'web' (refused), not merely the one dispatched part",
-    result.parts.length === 2 && result.parts.some((p) => p.departmentKey === "web" && p.verdict === "refused"),
-    JSON.stringify(result.parts.map((p) => ({ d: p.departmentKey, v: p.verdict }))),
+    result.parts.length === 2 && result.parts.some((p) => p.key === "web" && p.verdict === "refused"),
+    JSON.stringify(result.parts.map((p) => ({ k: p.key, v: p.verdict }))),
   );
 }
 {
@@ -244,7 +278,7 @@ section("2. PROPERTY 1 — never dispatch to an unreachable department, never sk
     calls.push(dept);
     return { answer: "should never happen" };
   };
-  const result = await fanOut(NEITHER, REQ_BOTH, dispatch);
+  const result = await fanOut(NEITHER, REQ_BOTH, dispatch, departmentReachable(NEITHER), DEPARTMENT_REFUSAL);
   ok("zero reachable departments: no dispatcher call at all", calls.length === 0, `calls=${JSON.stringify(calls)}`);
   ok(
     "…and the result says so explicitly: okCount=0, refusedCount=2, hasGaps=true — not an empty/absent result",
@@ -275,7 +309,7 @@ function delayedDispatch(dept, delayMs) {
   const dispatch = (dept) => runners[dept]();
 
   const t0 = Date.now();
-  const result = await fanOut(BOTH, REQ_BOTH, dispatch);
+  const result = await fanOut(BOTH, REQ_BOTH, dispatch, departmentReachable(BOTH), DEPARTMENT_REFUSAL);
   const elapsed = Date.now() - t0;
 
   const sum = DELAY_MAINT_MS + DELAY_WEB_MS;
@@ -310,7 +344,7 @@ section("3b. PROVE THE TIMING CHECK HAS TEETH — a deliberately SEQUENTIAL fan-
   async function sequentialFanOut(reqs, dispatch) {
     const parts = [];
     for (const r of reqs) {
-      parts.push(await dispatch(r.departmentKey));
+      parts.push(await dispatch(r.key));
     }
     return parts;
   }
@@ -342,10 +376,10 @@ section("4. PROPERTIES 3 & 4 — refusal is inspectable, no cross-department lea
 
 {
   const dispatch = async (dept) => ({ answer: `${dept} ok`, data: { secret: `${dept}-only-value` } });
-  const result = await fanOut(MAINTENANCE_ONLY, REQ_BOTH, dispatch);
+  const result = await fanOut(MAINTENANCE_ONLY, REQ_BOTH, dispatch, departmentReachable(MAINTENANCE_ONLY), DEPARTMENT_REFUSAL);
 
-  const maint = result.parts.find((p) => p.departmentKey === "maintenance");
-  const web = result.parts.find((p) => p.departmentKey === "web");
+  const maint = result.parts.find((p) => p.key === "maintenance");
+  const web = result.parts.find((p) => p.key === "web");
 
   ok("maintenance part: verdict ok, carries its own result", maint?.verdict === "ok" && maint.result?.data?.secret === "maintenance-only-value", JSON.stringify(maint));
   ok(
@@ -366,9 +400,9 @@ section("4. PROPERTIES 3 & 4 — refusal is inspectable, no cross-department lea
   // Object.assign-ing them into one object where the second would silently
   // overwrite the first.
   const dispatch = async (dept) => ({ answer: `${dept} answer`, sharedKeyName: `value-from-${dept}` });
-  const result = await fanOut(BOTH, REQ_BOTH, dispatch);
-  const maint = result.parts.find((p) => p.departmentKey === "maintenance");
-  const web = result.parts.find((p) => p.departmentKey === "web");
+  const result = await fanOut(BOTH, REQ_BOTH, dispatch, departmentReachable(BOTH), DEPARTMENT_REFUSAL);
+  const maint = result.parts.find((p) => p.key === "maintenance");
+  const web = result.parts.find((p) => p.key === "web");
   ok(
     "two departments returning an OVERLAPPING key name both survive independently — neither overwrites the other",
     maint?.result?.sharedKeyName === "value-from-maintenance" && web?.result?.sharedKeyName === "value-from-web",
@@ -386,7 +420,7 @@ section("4. PROPERTIES 3 & 4 — refusal is inspectable, no cross-department lea
     sawContext = contextArg;
     return { answer: "x" };
   };
-  await fanOut(MAINTENANCE_ONLY, [REQ_BOTH[0]], dispatch);
+  await fanOut(MAINTENANCE_ONLY, [REQ_BOTH[0]], dispatch, departmentReachable(MAINTENANCE_ONLY), DEPARTMENT_REFUSAL);
   ok(
     "the SecurityContext the dispatcher receives is REFERENTIALLY the same object fanOut was called with — never cloned, never re-derived",
     sawContext === MAINTENANCE_ONLY,
@@ -465,10 +499,10 @@ section("4. PROPERTIES 3 & 4 — refusal is inspectable, no cross-department lea
     calls.push(dept);
     return { answer: "x" };
   };
-  const result = await fanOut(MAINTENANCE_ONLY, REQ_BOTH, dispatch);
+  const result = await fanOut(MAINTENANCE_ONLY, REQ_BOTH, dispatch, departmentReachable(MAINTENANCE_ONLY), DEPARTMENT_REFUSAL);
   ok(
     "a second, more permissive identity existing ELSEWHERE (WEB_ONLY, unused in this call) has no effect on this call's outcome",
-    !calls.includes("web") && result.parts.find((p) => p.departmentKey === "web")?.verdict === "refused",
+    !calls.includes("web") && result.parts.find((p) => p.key === "web")?.verdict === "refused",
     `calls=${JSON.stringify(calls)}, WEB_ONLY.capabilities=${JSON.stringify([...WEB_ONLY.capabilities])} (present in the process, irrelevant to this call)`,
   );
 }
@@ -485,8 +519,8 @@ section("5. A REACHABLE department whose dispatcher fails is 'error', not 'refus
     if (dept === "web") throw new Error("simulated: web's own agent timed out");
     return { answer: "maintenance ok" };
   };
-  const result = await fanOut(BOTH, REQ_BOTH, dispatch);
-  const web = result.parts.find((p) => p.departmentKey === "web");
+  const result = await fanOut(BOTH, REQ_BOTH, dispatch, departmentReachable(BOTH), DEPARTMENT_REFUSAL);
+  const web = result.parts.find((p) => p.key === "web");
   ok(
     "a thrown error becomes verdict='error' with the message captured, not a rejected fanOut() call",
     web?.verdict === "error" && web.error?.includes("timed out"),
@@ -497,10 +531,10 @@ section("5. A REACHABLE department whose dispatcher fails is 'error', not 'refus
 
   // A rejecting (not throwing) dispatcher must behave identically.
   const dispatchRejects = async (dept) => (dept === "web" ? Promise.reject(new Error("simulated rejection")) : { answer: "ok" });
-  const result2 = await fanOut(BOTH, REQ_BOTH, dispatchRejects);
+  const result2 = await fanOut(BOTH, REQ_BOTH, dispatchRejects, departmentReachable(BOTH), DEPARTMENT_REFUSAL);
   ok(
     "a REJECTING (not throwing) dispatcher degrades the same way — verdict='error', fanOut itself never rejects",
-    result2.parts.find((p) => p.departmentKey === "web")?.verdict === "error",
+    result2.parts.find((p) => p.key === "web")?.verdict === "error",
     JSON.stringify(result2.parts),
   );
 }
@@ -628,6 +662,8 @@ if (!hasCredentials) {
     // DEPARTMENTS — eight agents in the one department 'maintenance' still
     // leave nothing for a second FanoutRequest entry to name. Only 16.F.5 (a
     // second real department) closes this; 16.F.9 was never going to.
+    // 16.F.19's own AGENT-level fan-out (a real, distinct axis this file
+    // does not test) is proven live in evals/agent-span-detect.mjs instead.
     "a real fanOut() call dispatching to TWO real departments — needs a second real department (16.F.5), which does not exist; proven with a constructed identity carrying an invented 'department.web' capability instead, sections 1-5 above",
   );
 }

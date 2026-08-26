@@ -372,7 +372,7 @@ const INTERNAL_ROUTING_RE =
   /\bwho\s+(?:can\s+i|do\s+i|should\s+i|i\s+can|to)\s+contact\b|\bwho\s+handles?\b|\bwho\s+(?:is|are)\s+(?:responsible|in\s+charge)\b|\bescalat\w*\b/i;
 
 /** One agent's recognisable question shapes. Word-boundary anchored, never bare substrings. */
-interface AgentRule {
+export interface AgentRule {
   agentKey: string;
   markers: readonly RegExp[];
 }
@@ -388,8 +388,15 @@ interface AgentRule {
  * (see `decideAgentFromRules`), so a rule naming an agent this department does
  * not hold is inert rather than wrong — the same closed-vocabulary discipline
  * `extractDepartmentLabel` applies to a classifier's answer.
+ *
+ * Exported since 16.F.19 — `agent-span-detect.ts` needs the raw, positioned
+ * markers themselves (which `matchAgentRules` below deliberately does not
+ * return — it answers "which agents", not "where"), the same reason
+ * `findDepartmentMentions` needs `DepartmentRule[]` rather than a
+ * yes/no verdict. Read-only from the outside; nothing about how THIS file
+ * uses it changes.
  */
-const AGENT_RULES: Readonly<Record<string, readonly AgentRule[]>> = {
+export const AGENT_RULES: Readonly<Record<string, readonly AgentRule[]>> = {
   maintenance: [
     {
       // Certificates. `\bhttps\b` was CONSIDERED AND REJECTED: a real question
