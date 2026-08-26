@@ -377,7 +377,7 @@
   <line x1="494" y1="572" x2="494" y2="586" stroke="var(--muted)" stroke-width="1.2" marker-end="url(#sa)"/>
   <text x="120" y="606" font-size="9.5" fill="var(--muted)" text-anchor="end" font-family="JetBrains Mono, monospace">TOOL PROTOCOL</text>
   <rect x="132" y="590" width="724" height="46" rx="5" fill="var(--surface)" stroke="var(--line)" stroke-width="1"/>
-  <text x="494" y="608" font-size="11" fill="currentColor" text-anchor="middle" font-weight="600">9 tools in-process &rarr; MCP server on trigger &middot; 16.D.2</text>
+  <text x="494" y="608" font-size="11" fill="currentColor" text-anchor="middle" font-weight="600">10 tools in-process &rarr; MCP server on trigger &middot; 16.D.2</text>
   <text x="494" y="626" font-size="9" fill="var(--muted)" text-anchor="middle" font-family="JetBrains Mono, monospace">search_clients &middot; find_client &middot; client_360 &middot; website_360 &middot; knowledge_search &middot; expiring_* &middot; portfolio &middot; live_site_check</text>
   <line x1="494" y1="636" x2="494" y2="650" stroke="var(--muted)" stroke-width="1.2" marker-end="url(#sa)"/>
   <text x="120" y="670" font-size="9.5" fill="var(--muted)" text-anchor="end" font-family="JetBrains Mono, monospace">CHECK &#9316;</text>
@@ -473,7 +473,7 @@
     </div>
 
     <div class="sec-head col" style="margin-top:1rem">
-      <h3>The nine tools</h3>
+      <h3>The ten tools</h3>
       <p>Everything the agent can do. Each is defined in <code>lib/brain/tools.ts</code>, dispatched in <code>executeBrainTool</code>, and has its own case in <code>summariseToolResult</code> &mdash; a tool without the third goes a year with traces that say nothing.</p>
     </div>
     <div class="scroll">
@@ -489,6 +489,7 @@
           <tr><td><code>expiring_maintenance</code></td><td>contracts ending</td><td>with credits used and remaining, and whether they were paid for or included</td></tr>
           <tr><td><code>portfolio_summary</code></td><td>counts across the book</td><td>how many on Shopify, how many on Business 40</td></tr>
           <tr><td><code>live_site_check</code></td><td>the site <em>right now</em></td><td>the certificate the server actually presents, rather than what our records claim. This is the tool the truth hierarchy's rank 1 runs on</td></tr>
+          <tr><td><code>client_tickets</code></td><td>one client's fuller ticket history</td><td><code>client_360</code>/<code>find_client</code> already bundle the 5 most recent &mdash; this is for when that is not enough, human-sourced only by default, capped at 50</td></tr>
         </tbody>
       </table>
     </div>
@@ -734,7 +735,7 @@ contactable clients    398 of 400    (99.5%)      NOT a problem
       <div class="flowmark">&#9660; &nbsp; every lane reaches data the same way &mdash; and passes the same gate</div>
       <div class="layer owned">
         <span class="name">Brain API<span class="tag">OWNED</span></span>
-        <span class="body">token &rarr; identity &rarr; run tool &rarr; <b>REDACT</b> &rarr; return<br><em>The only path to data. Nine tools over Postgres, to be served as an <span class="soon"><b>MCP server</b><i>Phase G</i></span> so any orchestrator consumes them under the same redaction.</em></span>
+        <span class="body">token &rarr; identity &rarr; run tool &rarr; <b>REDACT</b> &rarr; return<br><em>The only path to data. Ten tools over Postgres, to be served as an <span class="soon"><b>MCP server</b><i>Phase G</i></span> so any orchestrator consumes them under the same redaction.</em></span>
       </div>
       <div class="flowmark">&#9660;</div>
       <div class="layer">
@@ -756,7 +757,7 @@ contactable clients    398 of 400    (99.5%)      NOT a problem
     <div class="callout col">
       <span class="label">The reasoner &mdash; library, not service</span>
       <p><b>The reasoner is the loop:</b> decide which tool &rarr; call it &rarr; look at the result &rarr; decide again &rarr; answer. That is <code>reasoner.ts</code>, six rounds maximum. <b>The AI SDK</b> (Apache-2.0) runs the model call underneath it &mdash; shipped 16.A.3, 25&nbsp;Aug.</p>
-      <p><b>The SDK owns the wire, not the loop, and that line is the safety argument.</b> A v7 tool given an <code>execute</code> function is run <em>by the SDK</em>, inside the SDK&rsquo;s own loop &mdash; which is exactly where field-level redaction and the capability filter run. Declaring the nine tools <b>without</b> <code>execute</code> makes the SDK stop at the tool call and hand it back, so the loop, the redaction and the filter all stay where they were. What the SDK replaced is two hand-written OpenAI-compatible clients: message assembly, tool-call parsing, the SSE reassembler, usage parsing and HTTP error classification, twice over.</p>
+      <p><b>The SDK owns the wire, not the loop, and that line is the safety argument.</b> A v7 tool given an <code>execute</code> function is run <em>by the SDK</em>, inside the SDK&rsquo;s own loop &mdash; which is exactly where field-level redaction and the capability filter run. Declaring the ten tools <b>without</b> <code>execute</code> makes the SDK stop at the tool call and hand it back, so the loop, the redaction and the filter all stay where they were. What the SDK replaced is two hand-written OpenAI-compatible clients: message assembly, tool-call parsing, the SSE reassembler, usage parsing and HTTP error classification, twice over.</p>
       <p>The distinction that decides it: a reasoner <em>as a service</em> &mdash; Dify&rsquo;s agent node &mdash; runs the loop in someone else&rsquo;s process, so a fast path, a cache check or streaming cannot be added to it. A reasoner <em>as a library</em> runs in ours. We keep every lever and stop hand-writing the mechanics. Streaming, the single biggest gap, is the SDK&rsquo;s core competency.</p>
       <p>Despite the name it is <b>not a hosting dependency</b> &mdash; a plain npm package that runs anywhere JavaScript does. The only Vercel-specific code is <code>waitUntil</code>, at three call sites in one file.</p>
     </div>
@@ -781,7 +782,7 @@ contactable clients    398 of 400    (99.5%)      NOT a problem
           <tr><td><b>Document parsing</b></td><td><em>none</em> <span style="color:var(--muted)">&rarr; Docling &middot; Phase G</span></td><td>Unstructured &middot; LlamaParse &middot; Marker</td><td><span class="cost c-hours">hours</span></td><td>Re-parse and re-index; source files unchanged</td></tr>
           <tr><td><b>Prompt store</b></td><td><b>owned</b> &mdash; Postgres</td><td>&mdash;</td><td><span class="cost c-hours">hours</span></td><td>Already yours. Widened to whole-agent config by 16.E.12</td></tr>
           <tr><td><b>Verification</b></td><td><b>owned</b> &mdash; nightly deep check</td><td>uptime vendors</td><td><span class="cost c-hours">hours</span></td><td>DNS, NS, A, MX, TLS, forms. <b>2 sites, curated</b> &mdash; his 2026-08-18 decision, depth over breadth</td></tr>
-          <tr><td><b>Tool protocol</b></td><td>in-process, 9 tools <span style="color:var(--muted)">&rarr; MCP &middot; Phase G</span></td><td>bespoke OpenAPI &middot; direct calls</td><td><span class="cost c-days">days</span></td><td>A standard surface over tools that already exist. Deferred: every consumer is deferred too</td></tr>
+          <tr><td><b>Tool protocol</b></td><td>in-process, 10 tools <span style="color:var(--muted)">&rarr; MCP &middot; Phase G</span></td><td>bespoke OpenAPI &middot; direct calls</td><td><span class="cost c-days">days</span></td><td>A standard surface over tools that already exist. Deferred: every consumer is deferred too</td></tr>
           <tr><td><b>Reasoner</b></td><td><b>Vercel AI SDK</b> &middot; 16.A.3, shipped</td><td>LangGraph.js &middot; Mastra &middot; own loop</td><td><span class="cost c-days">days</span></td><td>In-process LIBRARY behind our own interface &mdash; not a hosting dependency. Seam built (16.0.3). The SDK owns the wire; the tool loop stays ours, which is what keeps redaction and capability filtering in place</td></tr>
           <tr><td><b>Observability</b></td><td><b>owned</b> &mdash; <code>tool_calls</code> <span style="color:var(--muted)">&rarr; + Langfuse &middot; 16.D.3</span></td><td>Phoenix &middot; Helicone &middot; LangSmith</td><td><span class="cost c-days">days</span></td><td><code>tool_calls</code> stays system of record; the vendor is a viewer</td></tr>
           <tr><td><b>Channel adapter</b></td><td>custom Lark + web console <span style="color:var(--muted)">&rarr; LangBot &middot; Phase G</span></td><td>Botpress &middot; custom</td><td><span class="cost c-days">days</span></td><td>Per-channel identity table (16.D.4, shipped 2026-08-25) now absorbs the <code>open_id</code> churn &mdash; proven against the real MIRA 2.0 app-migration incident, not a hypothetical one</td></tr>

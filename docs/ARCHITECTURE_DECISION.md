@@ -217,7 +217,7 @@ many per dept   7 agents      │ next      │ later     │ later
 MODEL GATEWAY   LiteLLM — routing, failover ACROSS PROVIDERS, budgets · 16.D.1
 MODELS          Kimi K2.6 / K3 → Claude · GPT · DeepSeek · local Llama
                    │
-TOOL PROTOCOL   9 tools in-process → MCP server on trigger · 16.D.2
+TOOL PROTOCOL   10 tools in-process → MCP server on trigger · 16.D.2
                    │
 CHECK ⑤         REDACTION — stripDeep, field level, any depth
                 the last line, and the only one that catches a bug in ①–④
@@ -340,6 +340,40 @@ needs, so wiring step 1 in would mean reordering the route rather than adding
 an inert branch beside it. `docs/ROADMAP.md`'s struck 16.F.4 has the full
 account; `evals/supervisor.mjs` (41/41) has the proof.
 
+**SUPERSEDED for the AGENT layer, 2026-08-26 (16.F.15/16.F.17/16.F.19/16.F.20)
+— the "still not wired" line above is about the DEPARTMENT cascade
+(`decideSupervisor`) and remains true of it; it stopped being the whole
+picture the moment a layer below it went live.** 16.F.9 split MIRA into
+seven real specialists with no way to choose among them — "a door with eight
+agents behind it and no rule for picking one is not more routable than a
+door with one," in that item's own words. 16.F.15 (`lib/brain/agent-router.ts`)
+built the one-altitude-lower decision function this needs: channel binding →
+rules (`AGENT_RULES`, a real table this time, not a caller-supplied fixture —
+unlike `decideSupervisor()`, seven real agents with real remits exist to
+write rules for) → cheap classifier, composed from `decideAgentFromRules` /
+`decideAgentFromClassifier` rather than reimplemented. **16.F.17 wired it
+in**: `mira-lark` routes for real, door-first, and `mira-api`/`mira-web`
+remain bound to `mira`, proven byte-identical rather than promised —
+`scripts/probe-live-door-routing.mjs` shows a real SSL-shaped question
+resolving to the `ssl` agent live. So "an agent is chosen deterministically,
+under one department" is no longer the fixture-only claim it was when this
+note was first written; it is production behaviour on the one door watched
+first, by design, before deciding whether the other two should follow.
+
+**16.F.19 adds the sibling this note does not otherwise mention: AGENT-level
+fan-out, the identical mechanism one altitude down from what §3 already
+describes for departments.** `fanOut()`/`planFanout()` were generalized in
+place — `departmentKey` became `key`, the hardcoded `isDepartmentReachable`
+call became an injected `reachable` check — because reading them found they
+were not yet the generic primitive earlier drafts of this document assumed;
+zero live callers made that safe. `lib/brain/agent-span-detect.ts` is
+`span-detect.ts`'s R1–R4 requirements reused almost unmodified, driven by
+`matchAgentRules` instead of a department vocabulary — proven against a real
+historical question ("when is snm hosting and maintenance expiring?") that
+must NOT span, and a live sweep of real traffic for ones that plausibly
+should. Same honest limit as 16.F.16's own department-level version: a
+proven, ready primitive, not yet a change to `/api/brain/ask`.
+
 ---
 
 ## 5. The reasoner
@@ -378,7 +412,7 @@ did not survive contact with the redaction boundary:
 |---|---|
 | the two hand-written OpenAI-compatible clients under `lib/brain/llm/` — `toWireMessages`, `parseToolCalls`, the SSE reassembler, usage parsing, HTTP error classification | **the `for (round < MAX_TOOL_ROUNDS)` loop.** A v7 tool given an `execute` function is run *by the SDK*, inside its own loop — and that is exactly where `redactMoney`/`stripDeep` (0046) run and where the capability filter refuses an out-of-scope call. Declaring the tools **without** `execute` makes the SDK stop at the tool call and hand it back, so the loop, the redaction and the filter all stay where every eval since 0046 asserts they are |
 | message assembly and tool plumbing | **`WALL_CLOCK_BUDGET_MS`.** Its MECHANISM moved to `abortSignal` on every call; the number and its request-scoped clock (16.A.13.3) carry forward unchanged. The between-rounds check stays as the cheap half — it covers the one shape a provider deadline cannot see, tool execution running long between two calls |
-| a streamed-body parser that only ONE of the two adapters could afford to have | **the 9 tools, unrewrapped.** `jsonSchema()` accepts the raw JSON Schema they already carry, so no Zod rewrite — which matters beyond tidiness, because 16.A.8 measured the tool array as the head of the cached prefix |
+| a streamed-body parser that only ONE of the two adapters could afford to have | **the tools, unrewrapped** (9 when this row was written, 10 since 16.F.20 added `client_tickets`). `jsonSchema()` accepts the raw JSON Schema they already carry, so no Zod rewrite — which matters beyond tidiness, because 16.A.8 measured the tool array as the head of the cached prefix |
 | | `SYSTEM_PROMPT`, redaction inside the tools, capability filtering, and the fast path and cache that sit *before* the call |
 
 **Not a hosting dependency.** Despite the name, the AI SDK is a plain npm
@@ -421,14 +455,14 @@ questions, against a pre-swap median of 45%.
 | Guardrail | **LLM Guard** / NeMo | injection + PII at the gateway, before the cache |
 | Channel gateway | **LangBot** | normalises Slack/WhatsApp/Telegram. Lark keeps its custom adapter |
 | Document parsing | **Docling** | layout-aware parsing when real documents arrive |
-| Tool protocol | **MCP** | expose the Brain API's nine tools as an MCP server — any orchestrator consumes them under the same redaction, with no per-consumer integration (§14.1) |
+| Tool protocol | **MCP** | expose the Brain API's ten tools as an MCP server — any orchestrator consumes them under the same redaction, with no per-consumer integration (§14.1) |
 | Vectors | **pgvector + HNSW** | already installed; hybrid with the existing tsvector/pg_trgm |
 | Task orchestration | **Dify**, task lane only | visual multi-agent building. **Defer until a department has a real workflow** |
 
 ### Build (nobody sells these)
 
 **Gateway** — identity, capability, redaction, guard, cache, fast path.
-**Brain API** — the 9 tools, the only path to data, redaction enforced here.
+**Brain API** — the 10 tools, the only path to data, redaction enforced here.
 **Router** — deterministic lane and agent selection.
 **Golden corpus + shadow runner** — the gate that makes every swap safe.
 
@@ -470,7 +504,7 @@ one-command rebuild.
 | Vector index | Postgres full-text + GIN → **pgvector + HNSW** · Phase G | Qdrant · Weaviate · Milvus | **hours** | *only if* rebuildable from source |
 | Document parsing | *none* → **Docling** · Phase G | Unstructured · LlamaParse | **hours** | re-parse; source files unchanged |
 | Prompt store | Postgres (owned) | — | **hours** | already yours; vendors only read it |
-| Tool protocol | in-process, 9 tools → **MCP** · Phase G | bespoke OpenAPI · direct calls | **days** | a standard surface over tools that already exist |
+| Tool protocol | in-process, 10 tools → **MCP** · Phase G | bespoke OpenAPI · direct calls | **days** | a standard surface over tools that already exist |
 | **Reasoner** | **AI SDK** · 16.A.3, shipped 2026-08-25 | LangGraph.js · Mastra · own loop | **days** | in-process library behind our own interface. The SDK owns the WIRE; the tool loop stays ours, because tools declared without `execute` are not run by it — which is what keeps redaction and capability filtering where they were |
 | Observability | owned — `tool_calls` → **+ Langfuse** · 16.D.3 | Phoenix · Helicone · LangSmith | **days** | `tool_calls` stays system of record |
 | Channel adapter | Lark custom + web → **LangBot** · Phase G | Botpress · custom | **days** | per-channel identity table absorbs open_id churn |
@@ -850,7 +884,7 @@ one structural recommendation that the measurements in §2 contradict.
 ### 14.1 Adopted
 
 **MCP as the tool protocol.** The strongest idea in the proposal. The Brain API
-already exposes nine tools with redaction; exposing them as an **MCP server**
+already exposes ten tools with redaction; exposing them as an **MCP server**
 rather than a bespoke OpenAPI surface means *any* orchestrator — Dify,
 LangGraph, Claude, an IDE — consumes the same tools under the same redaction,
 with no per-consumer integration. It also collapses the task-lane token design
