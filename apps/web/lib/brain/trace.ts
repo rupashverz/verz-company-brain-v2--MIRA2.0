@@ -262,6 +262,16 @@ function summariseCore(
       return { summary: n ? `${n} document${n === 1 ? "" : "s"}` : "NO DOCUMENTS", rows: n, ok: true };
     }
 
+    case "client_tickets": {
+      // 16.F.20. `note` only appears when the result hit its own limit — the
+      // same truncation-is-not-silent discipline expiring_services applies
+      // to `total_matching` above, pointed at a per-client cap instead of a
+      // cross-client one.
+      const n = Array.isArray(r.tickets) ? r.tickets.length : 0;
+      const truncated = r.note ? " (capped)" : "";
+      return { summary: n ? `${n} ticket${n === 1 ? "" : "s"}${truncated}` : "NO TICKETS", rows: n, ok: true };
+    }
+
     case "expiring_services": {
       const returned = Array.isArray(r.services) ? r.services.length : 0;
       const total = typeof r.total_matching === "number" ? r.total_matching : returned;

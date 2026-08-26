@@ -188,6 +188,48 @@ export const brainTools: LlmToolDef[] = [
     },
   },
   {
+    name: "client_tickets",
+    /**
+     * 16.F.20 — the tool `tickets`'s own system prompt used to say did not
+     * exist: "There is no ticket-specific tool... you cannot search ticket
+     * text across clients." client_360/find_client both cap ticket history
+     * at 5 rows (client360.ts, human-sourced only — machine/monitor tickets
+     * are 40% of the table and were making a "recent activity" list show no
+     * activity, 16.0.7.2.2). This tool is per-client, not cross-client — the
+     * gap actually named was "cannot see past a client's first 5 tickets",
+     * not "cannot search ticket text everywhere"; the second is a bigger,
+     * differently-scoped capability nobody has asked for.
+     */
+    description:
+      "All of ONE client's Freshdesk tickets, beyond the 5 most recent client_360/find_client already include. Same human-only filter as those (monitoring/automated tickets excluded by default — pass include_machine to see them too). Returns subject, status, priority, category, dates and Verz's own AI-generated summary of each ticket, newest first. Use this when a question needs ticket HISTORY beyond a handful of recent ones — 'has this come up before', 'how many tickets has this client raised this year', 'what was the outcome last time'. For a client's most recent few tickets alongside their other records, client_360/find_client already have that; call this only when you need more.",
+    parameters: {
+      type: "object",
+      properties: {
+        clientId: {
+          type: "string",
+          description: "The client's Supabase id (uuid), from search_clients or find_client.",
+        },
+        status: {
+          type: "string",
+          description: "Optional filter: 'open', 'pending', 'resolved' or 'closed'. Omit for all statuses.",
+        },
+        category: {
+          type: "string",
+          description: "Optional filter, e.g. 'domain', 'ssl', 'bug', 'billing'. Omit for all categories.",
+        },
+        include_machine: {
+          type: "boolean",
+          description: "Include automated/monitoring tickets (uptime alerts, etc). Defaults to false — most questions mean tickets a person actually raised.",
+        },
+        limit: {
+          type: "number",
+          description: "Max rows to return. Defaults to 20, capped at 50.",
+        },
+      },
+      required: ["clientId"],
+    },
+  },
+  {
     name: "knowledge_search",
     description:
       "Search Verz's internal SOPs, troubleshooting guides and policy documents by keyword. Use this for 'how do we handle X' process questions, not for client-specific data.",
@@ -890,6 +932,47 @@ export async function executeBrainTool(
             relevance: Number(d.score.toFixed(4)),
           })
         ),
+      };
+    }
+
+    case "client_tickets": {
+      const clientId = String(args.clientId ?? "").trim();
+      if (!clientId) return { error: "clientId is required" };
+
+      const limit = Math.min(Math.max(Number(args.limit ?? 20) || 20, 1), 50);
+      const includeMachine = args.include_machine === true;
+
+      let query = supabase
+        .from("tickets")
+        .select("id, freshdesk_ticket_id, subject, status, priority, category, created_at, resolved_at, ai_summary")
+        .eq("client_id", clientId)
+        .order("created_at", { ascending: false })
+        .limit(limit);
+
+      // Same filter client360.ts's own ticket fetch applies, for the same
+      // reason (16.0.7.2.2): 40% of this table is automated monitoring mail,
+      // and a history request answered with five copies of "Monitor is UP"
+      // is a request that found nothing while looking like it found plenty.
+      if (!includeMachine) query = query.eq("source_class", "human");
+
+      const status = String(args.status ?? "").trim();
+      if (status) query = query.eq("status", status);
+      const category = String(args.category ?? "").trim();
+      if (category) query = query.eq("category", category);
+
+      const { data, error } = await query;
+      if (error) {
+        console.error("[client_tickets] failed", error);
+        return { error: "Ticket lookup failed" };
+      }
+
+      return {
+        tickets: data ?? [],
+        count: (data ?? []).length,
+        // Honest about the cap, the same discipline expiring_services'
+        // window_provenance already applies: a caller that hit the limit
+        // should know there may be more, not read "20" as "all of them".
+        note: (data ?? []).length === limit ? `Showing the ${limit} most recent — there may be more.` : undefined,
       };
     }
 

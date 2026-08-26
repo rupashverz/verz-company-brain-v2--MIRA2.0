@@ -28,10 +28,24 @@
  * ── IT READS THE SOURCE FILES, NOT THE DATABASE ─────────────────────────────
  *
  * The declarations are the thing under test, and both of them are in the tree:
- * the tool list in `lib/brain/tools.ts` and the seed in
- * `supabase/migrations/0117_agent_sources.sql`. So the static half runs with no
+ * the tool list in `lib/brain/tools.ts` and every `insert into tool_sources`
+ * block across `supabase/migrations/`. So the static half runs with no
  * credentials and no database, which is what lets it sit in `npm run gate`
  * beside the other assertions CI runs on a build that has none.
+ *
+ * CORRECTED 16.F.20 (2026-08-26) — `parseToolSources()` used to read ONLY
+ * `0117_agent_sources.sql`, the migration that happened to be the first (and,
+ * until this item, the only) one to insert into `tool_sources`. Every real
+ * tool this app had ever gained after 0117 arrived through 0152 granting an
+ * EXISTING tool to a new agent, never a genuinely new tool — so the gap
+ * stayed latent for four waves. `client_tickets` (16.F.20) was the first new
+ * tool since 0117, and this file failed it outright: "client_tickets has no
+ * tool_sources row" against a database where it plainly does, because the
+ * row lives in 0158, not 0117. `parseConnectionKeys()` a few lines down
+ * already scans the whole migrations directory — this brings the tool_sources
+ * parser in line with the pattern sitting right next to it, rather than
+ * leaving two functions in one file disagreeing about how many migrations
+ * matter.
  *
  * Reading `tools.ts` as TEXT rather than importing it is deliberate and is the
  * house pattern: it pulls in the whole Supabase client stack and uses `@/`
@@ -56,7 +70,6 @@ const WEB = path.resolve(HERE, "..");
 const REPO = path.resolve(WEB, "..", "..");
 const TOOLS_TS = path.join(WEB, "lib", "brain", "tools.ts");
 const MIGRATIONS = path.join(REPO, "supabase", "migrations");
-const SOURCES_SQL = path.join(MIGRATIONS, "0117_agent_sources.sql");
 
 /**
  * Seed a real defect into the real declarations and let it flow through the
@@ -77,16 +90,29 @@ function parseToolNames() {
   return [...src.matchAll(/^\s*name:\s*"([a-z_0-9]+)",/gm)].map((m) => m[1]);
 }
 
-/** The `insert into tool_sources ... values ('a','b'), ...` block in 0117. */
+/**
+ * Every `insert into tool_sources ... values ('a','b'), ...` block across the
+ * whole migrations directory — 0117 seeded the table, but it is not the only
+ * migration allowed to add to it (16.F.20's 0158 is the second). Same
+ * directory-scan shape as `parseConnectionKeys()` below, on purpose: two
+ * parsers in one file reading a different number of migrations is exactly
+ * the drift this file exists to catch in OTHER code, so it must not have it
+ * itself.
+ */
 function parseToolSources() {
-  const sql = fs.readFileSync(SOURCES_SQL, "utf8");
-  const start = sql.indexOf("insert into tool_sources");
-  if (start < 0) return [];
-  const block = sql.slice(start, sql.indexOf(";", start));
-  return [...block.matchAll(/\(\s*'([a-z_0-9]+)'\s*,\s*'([a-z_0-9]+)'\s*\)/g)].map((m) => ({
-    tool: m[1],
-    connection: m[2],
-  }));
+  const rows = [];
+  for (const f of fs.readdirSync(MIGRATIONS).filter((f) => f.endsWith(".sql")).sort()) {
+    const sql = fs.readFileSync(path.join(MIGRATIONS, f), "utf8");
+    let at = sql.indexOf("insert into tool_sources");
+    while (at >= 0) {
+      const block = sql.slice(at, sql.indexOf(";", at));
+      for (const m of block.matchAll(/\(\s*'([a-z_0-9]+)'\s*,\s*'([a-z_0-9]+)'\s*\)/g)) {
+        rows.push({ tool: m[1], connection: m[2] });
+      }
+      at = sql.indexOf("insert into tool_sources", at + 1);
+    }
+  }
+  return rows;
 }
 
 /** Every connection key any migration seeds, across the whole directory. */
@@ -116,7 +142,7 @@ function checkDeclarations({ tools, toolSources, connections }) {
   if (tools.length === 0)
     problems.push("parsed 0 tool names from lib/brain/tools.ts — the pattern has drifted");
   if (toolSources.length === 0)
-    problems.push("parsed 0 tool_sources rows from 0117 — the pattern has drifted");
+    problems.push("parsed 0 tool_sources rows from any migration — the pattern has drifted");
   if (connections.length === 0)
     problems.push("parsed 0 connection keys from the migrations — the pattern has drifted");
 

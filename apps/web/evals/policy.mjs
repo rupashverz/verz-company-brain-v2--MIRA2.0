@@ -38,7 +38,7 @@
  * choice evals/permission-order.mjs, check-reasoners.mjs and
  * check-sources-drift.mjs already made for the same reason.
  */
-import { readFileSync } from "node:fs";
+import { readFileSync, readdirSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { loadEnvLocal, v2Client } from "../scripts/corpus-measure.mjs";
@@ -50,7 +50,7 @@ const WEB = path.resolve(HERE, "..");
 const REPO = path.resolve(WEB, "..", "..");
 const ROUTE_PATH = path.join(WEB, "app", "api", "brain", "ask", "route.ts");
 const TOOLS_PATH = path.join(WEB, "lib", "brain", "tools.ts");
-const MIGRATION_PATH = path.join(REPO, "supabase", "migrations", "0133_policies.sql");
+const MIGRATIONS_DIR = path.join(REPO, "supabase", "migrations");
 
 const PROVE_FAILURE = process.argv.includes("--prove-failure");
 
@@ -354,14 +354,28 @@ const toolsRaw = readFileSync(TOOLS_PATH, "utf8");
 const toolNameMatches = [...toolsRaw.matchAll(/^ {4}name: "([a-z_0-9]+)",?\s*$/gm)].map((m) => m[1]);
 check("lib/brain/tools.ts: found tool name declarations", toolNameMatches.length > 0, `${toolNameMatches.length} found`);
 
+// Scan every migration, not just 0133 — CORRECTED 16.F.20 (2026-08-26). 0133
+// is applied and immutable, so a later change to this seeded row (0159 added
+// client_tickets) can only ever be a fresh UPDATE in its own migration, same
+// as any other seeded data. Reading 0133 alone found the row's ORIGINAL
+// shape forever and would have flagged every real future addition as
+// "missing from the seed" — the same single-migration blind spot
+// sources-gate.mjs's parseToolSources() had, fixed there minutes before this
+// exact class of bug turned up here too. Migrations sort in application
+// order, so the LAST 'allowed_tool_names' found across the directory is
+// what the live row actually holds — same reasoning Postgres itself applies
+// to a row touched by an INSERT and then a later UPDATE.
 let migrationAllowlist = [];
 try {
-  const migrationRaw = readFileSync(MIGRATION_PATH, "utf8");
-  const seedMatch = migrationRaw.match(/'allowed_tool_names',\s*jsonb_build_array\(([\s\S]*?)\)/);
-  if (seedMatch) migrationAllowlist = [...seedMatch[1].matchAll(/'([a-z_0-9]+)'/g)].map((m) => m[1]);
-  check("0133's seeded allowed_tool_names was extracted", migrationAllowlist.length > 0, `${migrationAllowlist.length} found`);
+  const files = readdirSync(MIGRATIONS_DIR).filter((f) => f.endsWith(".sql")).sort();
+  for (const f of files) {
+    const raw = readFileSync(path.join(MIGRATIONS_DIR, f), "utf8");
+    const seedMatch = raw.match(/'allowed_tool_names',\s*jsonb_build_array\(([\s\S]*?)\)/);
+    if (seedMatch) migrationAllowlist = [...seedMatch[1].matchAll(/'([a-z_0-9]+)'/g)].map((m) => m[1]);
+  }
+  check("unvetted_tool_requires_approval's current allowed_tool_names was extracted (latest migration to touch it, not just 0133)", migrationAllowlist.length > 0, `${migrationAllowlist.length} found`);
 } catch (e) {
-  check("supabase/migrations/0133_policies.sql is readable", false, String(e.message ?? e));
+  check("supabase/migrations is readable", false, String(e.message ?? e));
 }
 
 const toolSet = new Set(toolNameMatches);
@@ -378,7 +392,20 @@ check(
   extraInSeed.length === 0,
   extraInSeed.length ? `extra: ${extraInSeed.join(", ")}` : "exact match"
 );
-check("exactly 9 tools, matching the count measured live 2026-08-24 against assistant_tools", toolNameMatches.length === 9, `${toolNameMatches.length}`);
+// CORRECTED 16.F.20 (2026-08-26) — this used to assert "exactly 9 tools",
+// a literal from the day 0133 shipped. client_tickets (16.F.20) was the
+// first new tool added since, and this check failed against its own correct
+// state: the allowlist DID grow to 10, in the same migration, matching
+// tools.ts exactly -- which the two checks above already prove both
+// directions. A hardcoded count adds nothing a set-equality check does not
+// already cover and goes stale on every legitimately added tool; what those
+// two checks cannot see is a DUPLICATE declaration inside tools.ts, since a
+// Set silently absorbs one -- that is the one thing worth checking here.
+check(
+  "lib/brain/tools.ts declares no tool name twice (a Set would hide it from the checks above)",
+  toolNameMatches.length === toolSet.size,
+  toolNameMatches.length === toolSet.size ? `${toolSet.size} distinct` : `${toolNameMatches.length} declared, only ${toolSet.size} distinct`
+);
 
 // ═══════════════════════════════════════════════════════════════════════════
 section("5. LIVE — the real seeded row, the real reader function, a constructed subject. Nothing written.");

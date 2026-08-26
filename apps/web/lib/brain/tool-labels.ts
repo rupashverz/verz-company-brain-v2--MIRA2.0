@@ -21,6 +21,7 @@ export const TOOL_LABELS: Record<string, string> = {
   find_client: "Looking up the client",
   client_360: "Reading the client's full record",
   website_360: "Reading the website record",
+  client_tickets: "Checking the client's ticket history",
   knowledge_search: "Searching Verz's SOPs",
   expiring_services: "Checking domain, hosting and SSL renewals",
   expiring_maintenance: "Checking maintenance contracts",
