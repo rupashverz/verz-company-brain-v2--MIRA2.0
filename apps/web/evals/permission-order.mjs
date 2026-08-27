@@ -362,7 +362,14 @@ section("5. THE REASONER'S TOOL LOOP — where 16.B.19's guard actually sits (ne
     executeBrainTool: findCall(reasonerRaw, reasonerClean, /await\s+executeBrainTool\(\s*supabase/, "executeBrainTool"),
     guardToolResult: findCall(reasonerRaw, reasonerClean, /guardToolResult\(\s*call\.name/, "guardToolResult"),
     tracePush: findCall(reasonerRaw, reasonerClean, /trace\.push\(\{/, "tracePush"),
-    guardedContentEntersContext: findCall(reasonerRaw, reasonerClean, /content:\s*toolResultGuardMode/, "guardedContentEntersContext"),
+    // 16.E.18: the ternary now sits inside a wrapping `(...)` so a
+    // persistent-memory block (found separately, scanned and fenced on its
+    // own) can be appended after it — content is still assigned directly
+    // from toolResultGuardMode's branch, just no longer the FIRST character
+    // after the colon. \(? tolerates that without weakening what this
+    // checks: the guarded branch, not the wrapper, is still what the regex
+    // anchors on.
+    guardedContentEntersContext: findCall(reasonerRaw, reasonerClean, /content:\s*\(?\s*toolResultGuardMode/, "guardedContentEntersContext"),
   };
   for (const key of DECLARED_LOOP_ORDER) {
     const c = loopCalls[key];

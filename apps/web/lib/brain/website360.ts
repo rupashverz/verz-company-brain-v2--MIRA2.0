@@ -47,7 +47,7 @@ export async function getWebsite360(supabase: SupabaseClient, websiteId: string)
 
   const [
     { data: status },
-    { data: lines },
+    { data: lineCoverage },
     { data: plans },
     { data: tickets },
     { data: uptime },
@@ -58,11 +58,13 @@ export async function getWebsite360(supabase: SupabaseClient, websiteId: string)
       .select("site_status, latest_plan_end, latest_line_expiry, maintenance_plans, hosting_lines, ssl_lines, domain_lines, cdn_lines")
       .eq("website_id", websiteId)
       .maybeSingle(),
-    supabase
-      .from("service_lines")
-      .select("*")
-      .eq("website_id", websiteId)
-      .order("expires_at", { ascending: true }),
+    // 0163. Almost always exactly this website's own service_lines rows —
+    // v_service_line_coverage (0163) only differs when a real purchase is
+    // shared across several domains (domain_linked holding more than one),
+    // which a plain `.eq("website_id", ...)` fetch silently misses, as it
+    // did live for tipex.com.sg's real, active hosting ("is this website
+    // hosted by us?" answered "no") until this was found and fixed.
+    supabase.from("v_service_line_coverage").select("line_id").eq("website_id", websiteId),
     supabase
       .from("maintenance_plans")
       .select("*, maintenance_types(id, title, is_paid_service_credit)")
@@ -87,6 +89,17 @@ export async function getWebsite360(supabase: SupabaseClient, websiteId: string)
       ? supabase.from("clients").select("id, name, status, parent_account_id").eq("id", website.client_id).maybeSingle()
       : Promise.resolve({ data: null }),
   ]);
+
+  // 0163/0164 — the covered lines' actual rows, fetched once the coverage
+  // mapping (above, in the parallel batch) is known. Deliberately no
+  // source_deleted_at filter here, matching this function's own pre-0163
+  // behaviour: `live`/`removed` below is where that split has always
+  // happened, and v_service_line_coverage (0164) surfaces a soft-deleted
+  // line's coverage row unconditionally for exactly this reason.
+  const lineIds = (lineCoverage ?? []).map((c) => c.line_id);
+  const { data: lines } = lineIds.length
+    ? await supabase.from("service_lines").select("*").in("id", lineIds).order("expires_at", { ascending: true })
+    : { data: [] as never[] };
 
   // Contacts are held at CLIENT level, so they are fetched from the owner and
   // flagged rather than filtered. A contact whose email domain matches this

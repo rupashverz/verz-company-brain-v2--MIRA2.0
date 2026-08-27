@@ -116,12 +116,15 @@ export async function getClient360(supabase: SupabaseClient, id: string, scope?:
       .limit(5),
   ]);
 
-  const [{ data: serviceLines }, { data: projectTypes }, { data: hostingTypes }] = await Promise.all([
-    supabase
-      .from("service_lines")
-      .select("*")
-      .eq("client_id", client.id)
-      .order("expires_at", { ascending: true }),
+  const [{ data: coverage }, { data: projectTypes }, { data: hostingTypes }] = await Promise.all([
+    // 0163/0164. Almost always exactly this client's own service_lines rows
+    // — v_service_line_coverage only differs when a real purchase is shared
+    // across several domains belonging to DIFFERENT clients (domain_linked
+    // holding more than one), which a plain `.eq("client_id", ...)` fetch
+    // silently misses, as it did live for Tipex's real, active hosting
+    // (linked only to the shared line's OTHER client, "Hanwell") until this
+    // was found and fixed via a website_360 report of the same gap.
+    supabase.from("v_service_line_coverage").select("line_id").eq("client_id", client.id),
     // Fetched separately rather than embedded: there is deliberately no FK
     // from maintenance_plans.project_type_raw to project_types (see
     // migration 0013 — the lookup isn't synced from Laravel, so an FK would
@@ -133,6 +136,17 @@ export async function getClient360(supabase: SupabaseClient, id: string, scope?:
   ]);
   const projectTypeById = new Map((projectTypes ?? []).map((t) => [t.id, t.title]));
   const hostingTypeById = new Map((hostingTypes ?? []).map((t) => [t.id, t]));
+
+  // 0163/0164 — the covered lines' actual rows, fetched once the coverage
+  // mapping (above) is known. No source_deleted_at filter here, matching
+  // this function's own pre-0163 behaviour: the live/removed split below is
+  // exactly where that has always happened, and v_service_line_coverage
+  // (0164) surfaces a soft-deleted line's coverage row unconditionally so
+  // this history is not silently lost.
+  const coverageLineIds = (coverage ?? []).map((c) => c.line_id);
+  const { data: serviceLines } = coverageLineIds.length
+    ? await supabase.from("service_lines").select("*").in("id", coverageLineIds).order("expires_at", { ascending: true })
+    : { data: [] as never[] };
 
   // Lines deleted in Lark are split out, not filtered away (migration 0067).
   //

@@ -44,7 +44,10 @@ avg total        31.2s   (median 27.9s, p90 49.9s)
   tool time       2.4s   (6.6%)   the database is not the problem
   model time     33.7s   (93%)
 per model call  11–16s            most questions make only 2–3 calls
-input per call  12,857 tokens, 48% cached
+input per call  3,423 tokens, ~39% cached pooled (16.A.8: 12,857/48% was a
+                unit error — a per-question sum of input_tokens ACROSS
+                rounds, not a per-call prompt size; 48% matched only a
+                recent-slice median)
 repeat rate     605 questions, 149 distinct — 4.06x
 fast path       static:introduction answers in 1,069ms, no model call
 streaming       web SSE (16.A.4) and Lark card patching (16.A.15), both 2026-08-25
@@ -73,7 +76,7 @@ does not hold.
 Round count is already low — 354 of 361 conversations use 1 or 2 tool rounds
 (re-measured 2026-08-23; it was 220 of 232, and the share rose from 95% to 98%).
 "Shorten the loop" is the wrong fix. **Each individual call is slow**, split
-between processing a 12,857-token prompt and generating ~500 tokens.
+between processing a 3,423-token prompt (16.A.8 correction — see §2) and generating ~500 tokens.
 
 **Coverage of the inputs, measured 2026-08-21.** The figures above are about
 how the system answers. These are about what it answers *from*, and they were
@@ -214,7 +217,7 @@ many per dept   7 agents      │ next      │ later     │ later
                 SSL·fix       │           │           │
                 + ITS OWN wiki · base · docs, private to each
                    │
-MODEL GATEWAY   LiteLLM — routing, failover ACROSS PROVIDERS, budgets · 16.D.1
+MODEL GATEWAY   OpenRouter — routing, failover ACROSS PROVIDERS, budgets · 16.D.1
 MODELS          Kimi K2.6 / K3 → Claude · GPT · DeepSeek · local Llama
                    │
 TOOL PROTOCOL   10 tools in-process → MCP server on trigger · 16.D.2
@@ -295,7 +298,7 @@ ROUTER        channel binding → rules → cheap classifier (last resort)
         └────────────► BRAIN API ◄─────────────────┘
                   [OWNED] token → identity → tool → REDACT
                               ▼
-                  direct to provider (owned) → LiteLLM · 16.D.1
+                  direct to provider (owned) → OpenRouter · 16.D.1
                               ▼
                   Postgres — structured · full-text+GIN · pgvector Phase G
 
@@ -450,7 +453,7 @@ questions, against a pre-swap median of 45%.
 | Component | Choice | Why |
 |---|---|---|
 | Reasoner library | **AI SDK** (Apache-2.0) | streaming, step control, abort signals, provider abstraction — in TypeScript |
-| Model gateway | **LiteLLM** (MIT) | one API over 100+ providers; caching, failover, per-department budgets |
+| Model gateway | **OpenRouter** | one API over 100+ providers; caching, failover, per-department budgets — shipped 16.D.1 as a hosted aggregator rather than LiteLLM, so the capability landed with no proxy host to run |
 | Observability | **Langfuse** (MIT core) | traces, prompt versions, datasets. 75k/month cannot be eyeballed |
 | Guardrail | **LLM Guard** / NeMo | injection + PII at the gateway, before the cache |
 | Channel gateway | **LangBot** | normalises Slack/WhatsApp/Telegram. Lark keeps its custom adapter |
@@ -498,7 +501,7 @@ one-command rebuild.
 |---|---|---|---|---|
 | **Gateway / Brain API** | owned code | — | **the moat** | never delegated; this is the product |
 | Model | Kimi K2.6 / K3 | Claude · GPT · DeepSeek · Llama | **hours** | provider interface; golden corpus gates it |
-| Model gateway | direct to provider → **LiteLLM** · 16.D.1 | OpenRouter · Portkey · direct | **hours** | OpenAI-compatible both directions |
+| Model gateway | direct to provider → **OpenRouter** · 16.D.1 | LiteLLM · Portkey · direct | **hours** | OpenAI-compatible both directions |
 | Guardrail | *none* → **LLM Guard** · 16.B.1 | NeMo · Rebuff · Lakera | **hours** | stateless filter at one call site |
 | Answer cache | *none* → **own cache** · 16.A.5 | GPTCache · Postgres | **hours** | derived data; a cold cache is the cost |
 | Vector index | Postgres full-text + GIN → **pgvector + HNSW** · Phase G | Qdrant · Weaviate · Milvus | **hours** | *only if* rebuildable from source |
@@ -537,7 +540,7 @@ The lane split removes most of what the single-stack design carried.
 
 | Risk | Lane | Containment |
 |---|---|---|
-| Multi-agent multiplies cost and latency — a 4-agent flow is 8–12 model calls | task only | hard max-hop cap; per-department LiteLLM budgets; cost measured *per workflow* |
+| Multi-agent multiplies cost and latency — a 4-agent flow is 8–12 model calls | task only | hard max-hop cap; per-department OpenRouter budgets; cost measured *per workflow* |
 | Errors compound down a chain — 3 steps at 90% is 73% end to end | task only | verifier step before an answer leaves; citations; corpus tests whole workflows |
 | Dify is a hard dependency | **removed** | questions never touch it; Dify down loses the workshop, not the counter |
 | Extra network hop per tool call | **removed** | question lane is in-process |
@@ -762,8 +765,8 @@ this data.**
   rules achieve the same outcome and survive a model swap.
 - **Auto-promotion.** No candidate ships without passing the corpus and a
   human. The cost of a wrong prompt rule is every future answer.
-- **Growing the system prompt without bound.** It is already 12,857 tokens per
-  call, paid on every request. Learnings belong in *retrievable* knowledge, so
+- **Growing the system prompt without bound.** It is already 3,423 tokens per
+  call (16.A.8 correction — see §2), paid on every request. Learnings belong in *retrievable* knowledge, so
   only the relevant one loads — not in a prompt that carries all of them
   forever.
 - **Letting the agent write knowledge unsupervised.** See the redaction trap
@@ -801,7 +804,7 @@ question can never be cached. PII scan on ingestion.
 stores summaries, so nothing is replayable today); shadow runner that executes
 a candidate against history and diffs.
 
-**D — The seams.** LiteLLM behind the model layer. Langfuse as viewer.
+**D — The seams.** OpenRouter behind the model layer (shipped, 16.D.1). Langfuse as viewer.
 Per-channel identity table. Async queue + always-on worker.
 
 **E — Departments.** Router-bound channels; agent as a parameter (§15 Phase 3);
@@ -824,7 +827,7 @@ performing.
 | Scale | First constraint | Answer |
 |---|---|---|
 | ~670/day | Vercel's 120s ceiling for long jobs | async queue + always-on worker |
-| ~2,500/day | model rate limits | fill the `strong` tier; second provider via LiteLLM |
+| ~2,500/day | model rate limits | fill the `strong` tier; second provider via OpenRouter |
 | ~2,500/day | trace volume beyond human review | Langfuse sampling + alerting |
 | 10k+/day | Supabase tier | upgrade; pooler already in use |
 
@@ -839,12 +842,16 @@ GitHub runners get a fresh one every run.
 1. **Data residency.** Does any client contract forbid external processing?
    Whatever reaches a model is *already redacted for the asker*, so the
    exposure is narrower than it sounds. If the concern is jurisdiction and
-   training, a regional or private API deployment is a LiteLLM config change.
+   training, a regional or private API deployment is an OpenRouter config change.
    If it is "nothing leaves our infrastructure", hybrid — local model for
    money-bearing responses, hosted for the rest — beats fully local at roughly
    half the cost. Hard constraints: a 70B needs ~140GB at FP16 and ~40GB at
-   4-bit, so 24GB is not a starting point; and any context below 16k truncates
-   prompts that measure 12,857 tokens today.
+   4-bit, so 24GB is not a starting point. The context-window constraint
+   this line once stated is weaker than claimed: the real prompt (16.A.8,
+   §2) is 3,423 tokens, not 12,857 — that was a per-question sum of
+   input_tokens across rounds, not a per-call prompt size — so an 8k
+   context comfortably fits it with room for a real answer; 16k was never
+   the actual floor.
 2. **The empty `strong` tier.** Only `cheap` and `medium` rows exist in
    `models`, in both v1 and v2, so every hard question silently downgrades and
    logs it as an incident. A cost decision, not an engineering one.
@@ -980,7 +987,7 @@ what §3 is for.
 ### 14.5 Where it agrees, which is worth stating
 
 Three points arrived at independently and are now confirmed from two
-directions: **LiteLLM** as the model gateway, **Langfuse** for observability,
+directions: an **owned/hosted model gateway** (shipped as OpenRouter, 16.D.1 — a hosted aggregator rather than LiteLLM specifically, per that item's own reasoning), **Langfuse** for observability,
 and **MIRA as the Maintenance department's interface rather than the whole
 Company Brain** — which is exactly the agent-versus-channel distinction in §4.
 

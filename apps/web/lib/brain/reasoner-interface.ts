@@ -152,6 +152,15 @@ export interface ReasonerRequest {
   /** The client the asker is currently looking at, if any. Context, not a filter. */
   clientIdHint?: string;
   /**
+   * 16.E.17 wiring. `resolveSessionMemory`'s own `.contextLine` — a POINTER
+   * to a prior turn's already-permission-checked entity, never a fetched
+   * value (see `lib/brain/session-memory.ts`'s header). Same treatment as
+   * `clientIdHint`: appended to the first user message, never asserted as
+   * fact, and the model is instructed to re-resolve it through its own gated
+   * tool call rather than trust it verbatim.
+   */
+  sessionContext?: string;
+  /**
    * WHO IS ASKING AND WHAT THEY MAY SEE — 16.F.10. Built ONCE by the gateway,
    * never re-derived here, never influenced by anything the model produced.
    *

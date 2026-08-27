@@ -13,6 +13,7 @@ import {
 // own header for why genericizing it cost nothing in production behaviour.
 import { detectAgentSpan } from "@/lib/brain/agent-span-detect";
 import { fanOut, isDepartmentReachable, type FanoutReachabilityRefusal } from "@/lib/brain/fanout";
+import { resolveSessionMemory } from "@/lib/brain/session-memory";
 import { makeAgentClassifier } from "@/lib/brain/agent-classifier";
 import { settingOrEnv } from "@/lib/settings";
 import { supabaseService } from "@/lib/supabase";
@@ -144,6 +145,16 @@ interface AskRequestBody {
    * is parsing JSON.
    */
   stream?: boolean;
+  /**
+   * 16.E.17 wiring. The prior turn's `conversationId`, when the caller
+   * already tracks one (today: `chat.tsx`'s own `Turn[]` state, used until
+   * now only for the 👍/👎 rating). NOT privileged — naming a real prior
+   * conversation id proves nothing by itself; `resolveSessionMemory`'s own
+   * identity gate is what decides whether it may be used, exactly as it does
+   * for the implicit recency-based fallback every other caller gets for free.
+   * Absent means "no explicit hint" — the implicit path, unchanged.
+   */
+  previousConversationId?: string;
 }
 
 export async function POST(req: NextRequest) {
@@ -360,8 +371,14 @@ export async function POST(req: NextRequest) {
     //
     // `employee` is null for unknown_person, which is the common case and the
     // point: the identity HINT is then the only trace of who tried.
+    // 16.0.5.4.6: the DOOR (`channelKey`, e.g. "mira-api"), not the raw KIND
+    // the caller sent — `ai_conversations.channel_key` names the same request
+    // by its door, and a refusal spelled by kind alone is unmatchable against
+    // it. A door is always resolved by this point (the one refusal above that
+    // predates door resolution keeps `kind`, honestly, since there is no door
+    // to name yet).
     await recordRefusal(supabase, {
-      channel: body.channel ?? "api",
+      channel: channelKey,
       reason: identity.reason ?? "suspended",
       employeeId: identity.employee?.id ?? null,
       identityHint: identity.employee?.email ?? body.employeeExternalId ?? null,
@@ -409,7 +426,7 @@ export async function POST(req: NextRequest) {
     // loop hammering the API.
     const limitReason = limits.reason ?? "rate_limited";
     await recordRefusal(supabase, {
-      channel: body.channel ?? "api",
+      channel: channelKey,
       reason: limitReason,
       employeeId: employee?.id ?? null,
       identityHint: employee?.email ?? body.employeeExternalId ?? null,
@@ -490,7 +507,7 @@ export async function POST(req: NextRequest) {
       // somebody exploring the API, and both are things to notice rather than
       // merely count.
       await recordRefusal(supabase, {
-        channel: body.channel ?? "api",
+        channel: channelKey,
         reason: "privileged_parameter",
         employeeId: employee?.id ?? null,
         identityHint: employee?.email ?? body.employeeExternalId ?? null,
@@ -531,7 +548,7 @@ export async function POST(req: NextRequest) {
   }
   if (body.source === "eval" && !fromOurInfrastructure) {
     await recordRefusal(supabase, {
-      channel: body.channel ?? "api",
+      channel: channelKey,
       reason: "privileged_parameter",
       employeeId: employee?.id ?? null,
       identityHint: employee?.email ?? body.employeeExternalId ?? null,
@@ -575,7 +592,7 @@ export async function POST(req: NextRequest) {
   // refusal, and one on the answer side costs a single cache miss.
   if (questionGuard.verdict === "refused") {
     await recordRefusal(supabase, {
-      channel: kind,
+      channel: channelKey,
       reason: INJECTION_REFUSAL_REASON,
       employeeId: identity.employee?.id ?? null,
       identityHint: identity.employee?.email ?? body.employeeExternalId ?? null,
@@ -735,7 +752,7 @@ export async function POST(req: NextRequest) {
     // 16.F.15.1 states: substituting a different specialist for one that was
     // refused is the "silently reroute" failure this whole layer prevents.
     await recordRefusal(supabase, {
-      channel: kind,
+      channel: channelKey,
       reason: routed.decision.refusalReason ?? "agent_not_permitted",
       employeeId: employee?.id ?? null,
       identityHint: employee?.email ?? body.employeeExternalId ?? null,
@@ -953,7 +970,7 @@ export async function POST(req: NextRequest) {
         console.warn(`[brain/ask] policy flagged — ${policyVerdict.detail}`);
       } else if (policyVerdict.verdict !== "allow") {
         await recordRefusal(supabase, {
-          channel: kind,
+          channel: channelKey,
           reason: policyVerdict.reason ?? "policy_refused",
           employeeId: identity.employee?.id ?? null,
           identityHint: identity.employee?.email ?? body.employeeExternalId ?? null,
@@ -1198,10 +1215,32 @@ export async function POST(req: NextRequest) {
         // deliberately: it is a different request shape end to end, and routing
         // it through here would imply the guarantees hold — which is the one
         // claim that must not be made about a handoff.
+
+        // 16.E.17 wiring — single-agent path only (produceAnswer), never the
+        // fan-out dispatcher (dispatchOneFanoutAgent): no established
+        // multi-agent shape for "the previous turn" when this turn is itself
+        // N concurrent sub-answers, the same restraint cache/fast-path
+        // already apply to fan-out sub-calls.
+        //
+        // `channelKey` below is session-memory.ts's OWN param name for what
+        // it actually queries — ai_conversations.channel, the KIND ("lark"/
+        // "web"/"api") — NOT this file's own `channelKey` local (the
+        // resolved DOOR, e.g. "mira-api", used for 16.0.5.4.6's fix a few
+        // waves ago). Passing the wrong one here would not error; it would
+        // just silently never match a row.
+        const sessionMemory = await resolveSessionMemory(supabase, {
+          currentEmployeeId: employee?.id ?? null,
+          channelKey: kind,
+          excludeConversationId: conversationId,
+          explicitPreviousConversationId: body.previousConversationId ?? null,
+          currentAllowedTools: security.allowedTools,
+        });
+
         const result = await direct.run({
           supabase,
           question: body.question,
           clientIdHint: body.clientId,
+          sessionContext: sessionMemory?.contextLine,
           systemPrompt,
           // 16.F.10. ONE object, built by the gateway above, carrying the tool
           // set AND the capability set that used to arrive here as two

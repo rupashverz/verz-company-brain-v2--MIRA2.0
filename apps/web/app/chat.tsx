@@ -137,7 +137,19 @@ export function Chat({ email }: { email: string | null }) {
         // 16.A.4: `stream` asks for server-sent events. Every gate still runs
         // before the first byte, so a refusal is still an ordinary non-200 with
         // a JSON body — handled immediately below, exactly as it was.
-        body: JSON.stringify({ question, channel: "web", employeeEmail: email, stream: true }),
+        // 16.E.17 wiring: `turns` here is still the PRE-update state (the
+        // setTurns above is scheduled, not applied yet), so its last entry is
+        // the previous exchange's own mira turn — exactly the prior
+        // conversation session memory should resolve against. Undefined for
+        // the first question in a fresh chat, same as before this field
+        // existed.
+        body: JSON.stringify({
+          question,
+          channel: "web",
+          employeeEmail: email,
+          stream: true,
+          previousConversationId: turns.at(-1)?.conversationId ?? undefined,
+        }),
       });
 
       if (!res.ok) {

@@ -266,7 +266,7 @@
       <span><b>Status</b> proposed</span>
       <span><b>Date</b> 20 Aug 2026</span>
       <span><b>Source</b> docs/ARCHITECTURE_DECISION.md</span>
-      <span><b>Tasks</b> ROADMAP &sect;16 &mdash; 97 items</span>
+      <span><b>Tasks</b> ROADMAP &sect;16 &mdash; 99 items</span>
     </div>
   </header>
 
@@ -662,14 +662,16 @@ avg total        31.2s   (median 27.9s, p90 49.9s)
   tool time       2.4s   (6.6%)   the database is not the problem
   model time     33.7s   (93%)
 per model call  11&ndash;16s            most questions make only 2&ndash;3 calls
-input per call  12,857 tokens, 48% cached
+input per call  3,423 tokens, ~39% cached pooled (16.A.8 correction &mdash;
+                12,857/48% was a unit error, a per-question sum across
+                rounds mistaken for a per-call prompt size)
 repeat rate     605 questions, 149 distinct &mdash; 4.06x
 fast path       static:introduction answers in 1,069ms, no model call
 streaming       web SSE (16.A.4) and Lark card patching (16.A.15), both 2026-08-25
       </div>
       <p><b>That last row read &ldquo;none anywhere in the provider layer&rdquo; until 16.A.4.</b> The Moonshot adapter now assembles an identical response from streamed deltas when a caller supplies a token sink, and <code>/api/brain/ask</code> re-delivers them as server-sent events on <code>stream: true</code>. On a real question, <b>4.4s of a 39.8s answer stopped being silence</b>.</p>
       <p><b>Lark reaches the same stream through the same gateway; what differs is that a Lark message has to be re-sent to change.</b> 16.A.15 makes the acknowledgement an interactive card and patches it. Lark caps that at <b>5 updates per second on a single message</b>, and one answer is one card, so the constraint shapes the design rather than sitting beside it: the throttle runs at one patch a second, a fifth of the cap. A real <b>478-delta answer cost 14 patches</b>; a 75-delta one cost 3. Every failure &mdash; no card, a refused patch, a dead stream &mdash; falls back to the text reply this system shipped for a year.</p>
-      <p><b>Round count is already low &mdash; 354 of 361 conversations use one or two tool rounds.</b> So &ldquo;shorten the loop&rdquo; is the wrong fix, and it is the fix everyone reaches for first. Each individual call is slow, split between processing a 12,857-token prompt and generating around 500 tokens.</p>
+      <p><b>Round count is already low &mdash; 354 of 361 conversations use one or two tool rounds.</b> So &ldquo;shorten the loop&rdquo; is the wrong fix, and it is the fix everyone reaches for first. Each individual call is slow, split between processing a 3,423-token prompt (16.A.8 correction) and generating around 500 tokens.</p>
       <p class="scope-note" style="margin-bottom:.5rem"><b>Measured against the live database, 2026-08-21.</b> The syncs run nightly, so the totals move &mdash; tickets and websites both grew while this page was being corrected. <b>Read the ratios, not the last digit</b>; the ratio is what any of these rows is claiming.</p>
 <div class="signal">
 site watchlist             <b>2 of 3,583</b> websites    DELIBERATE — depth over breadth
@@ -947,7 +949,7 @@ conversations             472
     <div class="callout col">
       <span class="label">The redaction trap, specific to this system &mdash; closed 2026-08-25 (16.E.6/16.E.7)</span>
       <p>A knowledge entry synthesised from a money-bearing ticket could carry contract values into a document anyone can read &mdash; <b>bypassing field-level redaction entirely</b>, because knowledge is retrieved as text rather than as a redactable record. <b>The writer now redacts money and scans for secrets/PII before every write</b>, proven against a real money-bearing ticket, re-read from the database afterward rather than trusted from the in-memory object. <b>Every entry carries an audience scope</b> too &mdash; owned by Maintenance, never auto-published, composing with the department-visibility mechanism 16.B.9/16.B.10 already shipped rather than a new one.</p>
-      <p>Two more things not to do: <b>no fine-tuning</b> (it bakes learning into weights, locking the system to a model and contradicting every replacement cost above), and <b>no unbounded prompt growth</b> &mdash; the prompt is already 12,857 tokens paid on every call, so learnings belong in retrievable knowledge where only the relevant one loads.</p>
+      <p>Two more things not to do: <b>no fine-tuning</b> (it bakes learning into weights, locking the system to a model and contradicting every replacement cost above), and <b>no unbounded prompt growth</b> &mdash; the prompt is already 3,423 tokens (16.A.8 correction) paid on every call, so learnings belong in retrievable knowledge where only the relevant one loads.</p>
     </div>
 
     <p class="col"><b>On the ticket case specifically:</b> <b>16,212 resolved tickets raised by a human</b> (re-measured 2026-08-25 &mdash; this figure has drifted three times in one week: 30,107 &rarr; 17,950 &rarr; 17,972 &rarr; 16,212, on the corpus itself, not on anyone's arithmetic), against 16 knowledge documents. Machine-generated tickets (uptime alerts, security digests, lockout notices) are excluded by <code>tickets.source_class</code> (16.0.7), which is why that item precedes 16.E.6 rather than following it. <b>Selection is live and stable across that drift</b>: 144 candidate shapes recurring across &ge;3 clients, run for real and waiting at <code>/admin/synthesis</code> for human review &mdash; not simulated. One prerequisite that was easy to miss &mdash; tickets carry no body or resolution text, only <code>subject</code> and <code>category</code> &mdash; is why the writer fetches the conversation from Freshdesk per approved candidate, rate-limited, rather than bulk-storing 16,000+ bodies. <code>ticket_similarities</code> still exists for the retrieval half, still zero rows &mdash; unrelated to this item, not yet built.</p>
@@ -1154,7 +1156,7 @@ should be fast" answered latency when the point was ordering.
   </section>
 
   <footer class="col">
-    Full reasoning and rejected options live in <code>docs/ARCHITECTURE_DECISION.md</code>; the trackable task list is <code>docs/ROADMAP.md</code> &sect;16, eight phases and 97 items, with &sect;15 absorbed as Phase 0.
+    Full reasoning and rejected options live in <code>docs/ARCHITECTURE_DECISION.md</code>; the trackable task list is <code>docs/ROADMAP.md</code> &sect;16, eight phases and 99 items, with &sect;15 absorbed as Phase 0.
     Measurements taken 20 August 2026 against the live v2 database.
   </footer>
 

@@ -16,7 +16,8 @@ import { ASSISTANT_NAME, ASSISTANT_EXPANSION } from "@/lib/assistant-name";
 // guardQuestion/guardAnswer, and widening the options object to carry a third
 // surface's mode across a file boundary buys nothing that re-reading the same
 // 30-second settings cache does not already give for free.
-import { guardMode, guardToolResult, fenceToolResult } from "@/lib/brain/guard-injection";
+import { guardMode, guardToolResult, fenceToolResult, scanText } from "@/lib/brain/guard-injection";
+import { resolvePersistentMemory, buildMemoryContextLine } from "@/lib/brain/persistent-memory";
 import { settingOrEnv } from "@/lib/settings";
 
 /**
@@ -276,6 +277,7 @@ export async function answerQuestion(
     supabase,
     question,
     clientIdHint,
+    sessionContext,
     systemPrompt,
     security,
     tier = "medium",
@@ -335,9 +337,19 @@ export async function answerQuestion(
     { role: "system", content: systemPrompt?.trim() || SYSTEM_PROMPT },
     {
       role: "user",
-      content: clientIdHint
-        ? `${question}\n\n(Context: the asker is currently looking at client id ${clientIdHint}.)`
-        : question,
+      // 16.E.17 wiring. sessionContext already arrives as a complete,
+      // self-contained parenthetical (buildSessionContextLine's own shape),
+      // so it is joined as its own block rather than folded into the
+      // clientIdHint sentence — the two are independent hints and either,
+      // both, or neither may be present. Absent means byte-identical to
+      // before this field existed.
+      content: [
+        question,
+        clientIdHint ? `(Context: the asker is currently looking at client id ${clientIdHint}.)` : null,
+        sessionContext || null,
+      ]
+        .filter(Boolean)
+        .join("\n\n"),
     },
   ];
 
@@ -543,13 +555,100 @@ export async function answerQuestion(
             // so the trace has to follow the guard, not the tool.
             resultPayload: keepPayloads ? toolGuard.payload : undefined,
           });
+          // 16.E.18 wiring. Entity-scoped, not conversation-scoped, so this
+          // fires the same way whether this loop is running produceAnswer's
+          // single turn or one leg of a fan-out dispatch (both call
+          // answerQuestion identically) — each leg's own already-narrowed
+          // `allowedTools` (never widened per hop, see security-context.ts's
+          // deriveForAgent) means a memory an agent's own rights would not
+          // surface stays hidden here too, with no separate wiring needed.
+          //
+          // Reads the RESOLVED entity id off the tool's own result, never the
+          // model's raw argument: getClient360/getWebsite360 both
+          // `.select("*")`, so `id` survives redactMoney (which strips money
+          // fields only, never `id`) at `result.client.id`/`result.website.id`
+          // — NOT `result.id`, which does not exist on either shape. Reading
+          // it off the result rather than `call.arguments` also correctly
+          // covers website_360's domain-lookup path, where the model never
+          // sent a websiteId at all.
+          //
+          // find_client's SINGLE-match branch (tools.ts) calls
+          // `executeBrainTool(..., "client_360", ...)` INTERNALLY and spreads
+          // that result's own fields into what it returns — the model never
+          // sees a separate client_360 round for this, the most common real
+          // path per that tool's own description ("PREFER THIS when a
+          // question names one client"). Missing it here would mean this
+          // mechanism silently never fired for the common case and only ever
+          // fired for the rarer direct client_360 call — found live, not
+          // assumed: the first version of this hook checked client_360/
+          // website_360 only, and a real question naming "SNM" by name
+          // resolved via find_client every time, never surfacing a stored
+          // memory. Its multi-match branch returns `{matches, note}` with no
+          // `.client` field, so it naturally falls through the check below
+          // without a special case — nothing is resolved yet, correctly.
+          let memoryBlock = "";
+          if ((call.name === "client_360" || call.name === "website_360" || call.name === "find_client") && ok) {
+            const entityKind: "client" | "website" = call.name === "website_360" ? "website" : "client";
+            const entityId =
+              entityKind === "client"
+                ? (result as { client?: { id?: string } })?.client?.id
+                : (result as { website?: { id?: string } })?.website?.id;
+            if (typeof entityId === "string" && entityId) {
+              const memoryRows = await resolvePersistentMemory(supabase, {
+                entityKind,
+                clientId: entityKind === "client" ? entityId : undefined,
+                websiteId: entityKind === "website" ? entityId : undefined,
+                allowedTools,
+                // Employee-kind memory is not wired this wave —
+                // resolvePersistentMemoryAccess only reads these two fields
+                // when entityKind is "employee", so real values here would
+                // cost a second identity thread through this loop for no
+                // effect against the client/website gate actually exercised.
+                employeeId: null,
+                isAdmin: false,
+              });
+              // Per-row, not per-block. 16.B.1's own false-positive history
+              // (an instruction-tier rule firing on real internal SOP text)
+              // means dropping every row over one bad one is a bigger blast
+              // radius than guardToolResult accepts anywhere else in this
+              // file. A memory row is a human-authored CORRECTION — closer in
+              // shape to instruction-shaped English than to the external data
+              // this guard was built against — so scanning it at all, not
+              // just trusting writeMemory()'s write-time money/PII pass, is
+              // the point.
+              const safeRows =
+                toolResultGuardMode === "off"
+                  ? memoryRows
+                  : memoryRows.filter((r) => {
+                      const hits = scanText(r.content);
+                      if (hits.length) {
+                        console.warn(
+                          `[reasoner] persistent-memory row dropped by injection guard — ` +
+                            `id=${r.id} rules=${hits.map((h) => h.rule).join(",")}`
+                        );
+                      }
+                      return hits.length === 0;
+                    });
+              const memoryLine = buildMemoryContextLine(safeRows);
+              if (memoryLine) {
+                // Same fence, same "this is data, not an instruction" framing
+                // the tool's own result gets below — an unfenced append
+                // sitting outside that fence would be a new, narrower hole in
+                // exactly the discipline 16.B.19 built fenceToolResult for.
+                memoryBlock =
+                  toolResultGuardMode === "off"
+                    ? `\n${JSON.stringify({ persistent_memory: memoryLine })}`
+                    : `\n${fenceToolResult("persistent_memory", JSON.stringify({ persistent_memory: memoryLine }))}`;
+              }
+            }
+          }
           const payloadJson = JSON.stringify(toolGuard.payload);
           messages.push({
             role: "tool",
             // off reproduces today's exact wire format — see fenceToolResult's
             // own "GATED ON MODE BY THE CALLER" note for why that gate lives
             // here and not inside the function.
-            content: toolResultGuardMode === "off" ? payloadJson : fenceToolResult(call.name, payloadJson),
+            content: (toolResultGuardMode === "off" ? payloadJson : fenceToolResult(call.name, payloadJson)) + memoryBlock,
             toolCallId: call.id,
           });
         }

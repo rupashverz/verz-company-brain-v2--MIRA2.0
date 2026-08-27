@@ -60,7 +60,7 @@ export default async function AdminOverview() {
   ] = await Promise.all([
     supabase
       .from("ai_conversations")
-      .select("id, requested_by_employee_id, channel, source, cost_usd, rating, created_at, model_used, input_tokens")
+      .select("id, requested_by_employee_id, channel, channel_key, source, cost_usd, rating, created_at, model_used, input_tokens")
       .gte("created_at", since7),
     // The week before, so "is it growing" is a comparison rather than a feeling.
     // `created_at` is selected here as well as in the block above because the
@@ -342,9 +342,13 @@ export default async function AdminOverview() {
           />
         )}
         <Stat
-          value={count(new Set(asked.map((c) => c.channel)).size)}
+          value={count(new Set(asked.map((c) => c.channel_key).filter(Boolean)).size)}
           label="channels in use"
-          note={[...new Set(asked.map((c) => c.channel))].join(", ") || "none yet"}
+          // 16.0.5.4.6: channel_key (the resolved DOOR, e.g. "mira-api"), not
+          // the legacy `channel` kind column — the latter carries dirty
+          // historical spellings (a trailing-space "lark ", the old "web_ui")
+          // that inflated this count to 5 distinct values for 3 real doors.
+          note={[...new Set(asked.map((c) => c.channel_key).filter(Boolean))].join(", ") || "none yet"}
         />
       </StatRow>
       </Panel>
