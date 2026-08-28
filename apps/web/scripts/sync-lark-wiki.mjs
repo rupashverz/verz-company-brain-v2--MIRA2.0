@@ -365,8 +365,24 @@ async function main() {
       // what gets written. Scanning the input and writing the output is how a
       // redactor comes to certify text it never looked at — the same gap
       // `assertNoMoney` closes by re-scanning the final string next door.
-      const scan = scanDocument({ title: n.title.trim(), content: body }, MODE);
-      if (MODE === "enforce") assertNoSecrets(scan);
+      //
+      // 16.B.2.7 — per-document, per-credential exceptions. Fetched by THIS
+      // document's own (source, source_url) — the identity this same upsert
+      // uses below — so an exception approved for one node can never bleed
+      // into another. Only this script consults this table: teaching.ts and
+      // synthesis-write.mjs have no document identity of this shape and stay
+      // unconditionally enforced.
+      const { data: exceptionRows, error: exErr } = await supabase
+        .from("pii_scan_exceptions")
+        .select("value_hash")
+        .eq("source", "lark_wiki")
+        .eq("source_url", n.node_token)
+        .eq("active", true);
+      if (exErr) throw new Error(`pii_scan_exceptions ${n.node_token}: ${exErr.message}`);
+      const exemptHashes = new Set((exceptionRows ?? []).map((r) => r.value_hash));
+
+      const scan = scanDocument({ title: n.title.trim(), content: body }, MODE, exemptHashes);
+      if (MODE === "enforce") assertNoSecrets(scan, exemptHashes);
 
       if (scan.secrets.length) {
         credentialDocs.push({ title: n.title.trim(), rules: [...new Set(scan.secrets.map((h) => h.rule))] });
@@ -498,7 +514,16 @@ async function main() {
   // redacted copy is not a rotated key and a green run would say it was.
   if (credentialDocs.length) {
     reportCredentials(credentialDocs, MODE, false);
-    process.exitCode = 1;
+    // The settings row's own description promises this: "flag: scan and
+    // record, change nothing and fail nothing." Before this fix the exit
+    // code was unconditional -- flag mode correctly skipped the throw and
+    // the redaction, but still failed the run, contradicting its own
+    // documented contract. A cron consumer (GitHub Actions) reads THIS
+    // exit code, so an operator who deliberately chose flag mode -- because
+    // a specific credential is meant to stay, e.g. a shared low-stakes
+    // account the team is meant to see -- would still get told every night,
+    // forever, that the run failed. Reported either way; only enforce fails.
+    if (MODE === "enforce") process.exitCode = 1;
   }
 }
 

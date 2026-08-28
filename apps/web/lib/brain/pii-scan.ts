@@ -1,3 +1,5 @@
+import { createHash } from "node:crypto";
+
 /**
  * PII AND CREDENTIAL SCAN ON KNOWLEDGE INGESTION — ROADMAP 16.B.2.
  *
@@ -135,6 +137,20 @@
  */
 
 export const PII_SCANNER_VERSION = "16.B.2-1";
+
+/**
+ * 16.B.2.7 — the hash half of `pii_scan_exceptions` (migration 0165).
+ *
+ * sha256 hex, never the value itself. This is the ONLY thing that may ever
+ * be compared against a stored exception: the table's whole reason to exist
+ * is that a credential's plaintext must never gain a second home, so the
+ * comparison has to work without one. Node's built-in `crypto` — no new
+ * dependency, and `createHash` is available in every Node runtime this file
+ * already claims to load in (RAW-NODE LOADABLE, see header).
+ */
+export function hashSecretValue(value: string): string {
+  return createHash("sha256").update(value, "utf8").digest("hex");
+}
 
 /**
  * What replaces a secret. A PLACEHOLDER, NOT A DELETION, and it names the
@@ -526,8 +542,17 @@ export interface SecretRedaction {
  * personal loses the sentence's meaning on a judgement it cannot defend, and
  * the person who notices is the colleague whose SOP stopped making sense.
  */
-export function redactSecrets(text: string | null | undefined): SecretRedaction {
-  const removed = findPii(text).filter((h) => h.family === "secret");
+export function redactSecrets(
+  text: string | null | undefined,
+  exemptValueHashes?: ReadonlySet<string>
+): SecretRedaction {
+  const allSecrets = findPii(text).filter((h) => h.family === "secret");
+  // 16.B.2.7. `removed` means what it says — what was ACTUALLY redacted —
+  // so an exempted hit is filtered out here, before the splice logic below
+  // ever sees it, rather than redacted-then-un-redacted.
+  const removed = exemptValueHashes
+    ? allSecrets.filter((h) => !exemptValueHashes.has(hashSecretValue(h.cutText)))
+    : allSecrets;
   let out = String(text ?? "");
   if (!removed.length) return { text: out, removed };
 
@@ -618,7 +643,18 @@ export function piiVerdict(secrets: PiiHit[], personal: PiiHit[], mode: PiiMode)
  */
 export function scanDocument(
   doc: { title: string; content: string },
-  mode: PiiMode = "enforce"
+  mode: PiiMode = "enforce",
+  /**
+   * 16.B.2.7. Hashes (see `hashSecretValue`) of ALREADY-APPROVED, document-
+   * specific credentials — `pii_scan_exceptions` (migration 0165), resolved
+   * and passed in by the ONE caller that knows which document this is
+   * (`scripts/sync-lark-wiki.mjs`). Optional and unused by every other
+   * caller (`lib/brain/teaching.ts`, `scripts/synthesis-write.mjs`), which
+   * stay byte-identical to before this parameter existed — this file still
+   * does no I/O and knows nothing about documents, sources, or a database;
+   * it is handed a plain set and treats it as such.
+   */
+  exemptValueHashes?: ReadonlySet<string>
 ): DocumentScan {
   if (mode === "off") {
     return {
@@ -633,11 +669,18 @@ export function scanDocument(
   }
 
   const hits = [...findPii(doc.title), ...findPii(doc.content)];
-  const secrets = hits.filter((h) => h.family === "secret");
+  const allSecrets = hits.filter((h) => h.family === "secret");
+  // Exempted hits are not "found" for reporting/mustRotate purposes either —
+  // an approved credential is not a rotation-pending finding any more than
+  // it is a redaction target. Both readings come from the SAME filtered
+  // list, so a caller cannot see one without the other.
+  const secrets = exemptValueHashes
+    ? allSecrets.filter((h) => !exemptValueHashes.has(hashSecretValue(h.cutText)))
+    : allSecrets;
   const personal = hits.filter((h) => h.family === "personal");
 
-  const content = mode === "enforce" ? redactSecrets(doc.content).text : doc.content;
-  const title = mode === "enforce" ? redactSecrets(doc.title).text : doc.title;
+  const content = mode === "enforce" ? redactSecrets(doc.content, exemptValueHashes).text : doc.content;
+  const title = mode === "enforce" ? redactSecrets(doc.title, exemptValueHashes).text : doc.title;
 
   return {
     verdict: piiVerdict(secrets, personal, mode),
@@ -672,9 +715,19 @@ export class SecretSurvivedError extends Error {
  * row, `redactMoney` rewriting `service_lines` while `hosting` pointed at the
  * same objects.
  */
-export function assertNoSecrets(scan: DocumentScan): void {
+export function assertNoSecrets(scan: DocumentScan, exemptValueHashes?: ReadonlySet<string>): void {
+  // 16.B.2.7. Without this, an exempted credential — deliberately left
+  // unredacted by `scanDocument`/`redactSecrets` above — would be re-found
+  // by this exact re-scan and thrown on anyway, since this function has
+  // never known anything about exemptions. Re-scanning what was ACTUALLY
+  // written is still the point (see header: "re-scan... rather than
+  // trusting the redactor's own account of itself"); an exempted hit is
+  // simply not a survival this gate needs to refuse.
   const surviving = [...findPii(scan.title), ...findPii(scan.content)].filter(
-    (h) => h.family === "secret" && !h.text.includes(SECRET_PLACEHOLDER)
+    (h) =>
+      h.family === "secret" &&
+      !h.text.includes(SECRET_PLACEHOLDER) &&
+      !(exemptValueHashes && exemptValueHashes.has(hashSecretValue(h.cutText)))
   );
   if (surviving.length) throw new SecretSurvivedError(surviving);
 }

@@ -8,13 +8,15 @@
  *
  * ── WHY THIS EXISTS AT ALL: CP8 ─────────────────────────────────────────────
  *
- * The live corpus contains exactly ONE finding — the UptimeRobot password — and
- * nothing else. Nine of the ten rules fire on nothing. **A clean scan of a
- * clean corpus is not evidence that a scanner works**, in the same way an empty
- * row cannot corroborate a merge and an erroring tool looks like an empty one.
- * So the rules are proved on PLANTED values, and each one is planted in the
- * shape a person would actually paste into an SOP rather than in the shape the
- * regex was written for.
+ * The live corpus holds ZERO findings as of 2026-08-27 (it held exactly ONE —
+ * the UptimeRobot password — from 2026-08-24 until the source SOP was hand-
+ * edited that day; see section 8's own header for the full story). All ten
+ * rules fire on nothing today. **A clean scan of a clean corpus is not
+ * evidence that a scanner works**, in the same way an empty row cannot
+ * corroborate a merge and an erroring tool looks like an empty one. So the
+ * rules are proved on PLANTED values, and each one is planted in the shape a
+ * person would actually paste into an SOP rather than in the shape the regex
+ * was written for.
  *
  * ── THE FALSE POSITIVE IS THE POINT, AND IT IS MEASURED FROM REAL TEXT ──────
  *
@@ -55,6 +57,7 @@ import {
   isValidNric,
   isLuhnValid,
   maskBenign,
+  hashSecretValue,
   PII_RULES,
   SECRET_PLACEHOLDER,
   PII_SCANNER_VERSION,
@@ -341,10 +344,18 @@ check(
 // rules are safe against 127 KB of text nobody wrote for them. Same discipline
 // as `eval:money` running against the live database rather than a fixture.
 //
-// The assertion is EXACT, not "at least one": the corpus holds precisely one
-// credential and zero personal identifiers, measured on 2026-08-24. A new
-// finding means either somebody pasted something, or a rule widened. Both are
-// worth a red run.
+// The assertion is EXACT, not "at most one": the corpus holds precisely zero
+// credentials and zero personal identifiers, re-measured 2026-08-27. It held
+// one -- the UptimeRobot password this whole item exists because of -- from
+// 2026-08-24 until 2026-08-27, when the "Maintenance Report" SOP was edited
+// at the source: the line that read `Password: Verz123$%` (block
+// EW3ud2tN0oXKfpxIOkIl3B5MgMf, unchanged) now reads `Password: Our Default
+// Password`, which no longer matches credential-assignment at all -- the
+// captured group stops at the first space ("Our", 3 characters, fails
+// looksLikeSecretValue's length floor). Confirmed directly against the live
+// document (revision 1493 to 1498), not inferred from this eval's own result.
+// A new finding from here means either somebody pasted something, or a rule
+// widened. Both are worth a red run.
 if (!skipLive) {
   console.log("\n8. LIVE CORPUS");
   let sb = null;
@@ -372,9 +383,9 @@ if (!skipLive) {
     check("LIVE", `${live.length} documents scanned`, live.length >= 15, `only ${live.length}`);
     check(
       "LIVE",
-      "exactly one document holds a credential",
-      secretDocs.length === 1 && secretDocs[0] === "Maintenance Report",
-      `got [${secretDocs.join(", ")}] — a NEW one means somebody pasted a secret; NONE means the source was cleaned (good) or a rule broke (not)`
+      "no document holds a credential",
+      secretDocs.length === 0,
+      `got [${secretDocs.join(", ")}] — the source was cleaned 2026-08-27 (see header); any finding now is either a NEW paste or a widened rule, both worth a red run`
     );
     check(
       "LIVE",
@@ -386,8 +397,110 @@ if (!skipLive) {
     // The false-positive assertion that would catch a widened rule, stated as a
     // number rather than as a feeling.
     const totalHits = live.reduce((n, d) => n + S.findPii(`${d.title}\n${d.content}`).length, 0);
-    check("LIVE", "exactly 1 hit across the whole corpus", totalHits === 1, `${totalHits} hits`);
+    check("LIVE", "zero hits across the whole corpus", totalHits === 0, `${totalHits} hits`);
   }
+}
+
+// ---------------------------------------------------------------------------
+// 9. EXCEPTIONS — 16.B.2.7, pii_scan_exceptions (migration 0165)
+// ---------------------------------------------------------------------------
+//
+// Fixture-only, deliberately: the live corpus no longer carries a real
+// credential to exempt (section 8's own header), so this proves the
+// DISCRIMINATION itself against constructed values rather than against
+// whatever happens to be live today. Three properties, each a real way this
+// mechanism could have been wrong rather than merely present:
+//   (a) the exact approved value is left alone, in both scanDocument's
+//       content AND redactSecrets' own output;
+//   (b) a DIFFERENT value matching the SAME rule, in the SAME call, is still
+//       caught — hash-scoped, not rule-scoped, so a second real leak next to
+//       an approved one is not silently covered by the same exemption;
+//   (c) assertNoSecrets — the gate a caller actually relies on — does not
+//       throw on the approved value and DOES throw on the unapproved one,
+//       proving the mechanism at the one point a real script depends on it.
+console.log("\n9. EXCEPTIONS — hash-scoped, not rule-scoped");
+{
+  const approvedValue = "Sv7$mK2pQx";
+  const otherValue = "AKIAABCDEFGHIJKLMNOP1234";
+  const approvedHash = hashSecretValue(approvedValue);
+  const exempt = new Set([approvedHash]);
+
+  const doc = {
+    title: "Fixture SOP",
+    content: `Shared account.\nPassword: ${approvedValue}\napi_key: ${otherValue}\n`,
+  };
+
+  const scanNoExempt = scanDocument(doc, "enforce");
+  check(
+    "EXCEPTIONS",
+    "sanity: with no exemption set, BOTH values are found and redacted",
+    scanNoExempt.secrets.length === 2 && !scanNoExempt.content.includes(approvedValue) && !scanNoExempt.content.includes(otherValue),
+    JSON.stringify({ n: scanNoExempt.secrets.length, content: scanNoExempt.content })
+  );
+
+  const scanExempt = scanDocument(doc, "enforce", exempt);
+  check(
+    "EXCEPTIONS",
+    "(a) the approved value survives in scanDocument's own content untouched",
+    scanExempt.content.includes(`Password: ${approvedValue}`),
+    scanExempt.content
+  );
+  check(
+    "EXCEPTIONS",
+    "(b) a DIFFERENT value matching the SAME rule is still redacted, not covered by the same exemption",
+    !scanExempt.content.includes(otherValue) && scanExempt.content.includes(SECRET_PLACEHOLDER),
+    scanExempt.content
+  );
+  check(
+    "EXCEPTIONS",
+    "the approved value is not reported as a finding, but the other one still is",
+    scanExempt.secrets.length === 1 && scanExempt.secrets[0].cutText === otherValue,
+    JSON.stringify(scanExempt.secrets.map((h) => h.rule))
+  );
+  check("EXCEPTIONS", "mustRotate is true — one real, unapproved finding remains", scanExempt.mustRotate === true);
+  check("EXCEPTIONS", "verdict names only the surviving rule, not a clean bill it has not earned", scanExempt.verdict.startsWith("redacted:"), scanExempt.verdict);
+
+  const redactedExempt = redactSecrets(doc.content, exempt);
+  check(
+    "EXCEPTIONS",
+    "redactSecrets alone (the function sync-lark-wiki.mjs's scanDocument call wraps) agrees",
+    redactedExempt.text.includes(approvedValue) && !redactedExempt.text.includes(otherValue),
+    redactedExempt.text
+  );
+
+  // (c) THE GATE A REAL CALLER ACTUALLY DEPENDS ON.
+  let threwOnApproved = false;
+  try {
+    assertNoSecrets(
+      { title: "Fixture SOP", content: `Password: ${approvedValue}\n`, secrets: [], personal: [], verdict: "x", mustRotate: false, scannerVersion: "x" },
+      exempt
+    );
+  } catch {
+    threwOnApproved = true;
+  }
+  check("EXCEPTIONS", "(c) assertNoSecrets does NOT throw when the only survivor is the approved value", !threwOnApproved);
+
+  let threwOnUnapproved = false;
+  try {
+    assertNoSecrets(
+      { title: "Fixture SOP", content: `Password: ${otherValue}\n`, secrets: [], personal: [], verdict: "x", mustRotate: false, scannerVersion: "x" },
+      exempt
+    );
+  } catch {
+    threwOnUnapproved = true;
+  }
+  check("EXCEPTIONS", "(c) assertNoSecrets STILL throws on a value that was never approved, exemption set non-empty", threwOnUnapproved);
+
+  // Every other real caller (teaching.ts, synthesis-write.mjs) never passes
+  // this parameter at all -- the exact same call as before 16.B.2.7 existed
+  // must still behave identically, or the "optional, unused elsewhere"
+  // claim in pii-scan.ts's own header is untested prose.
+  const scanNoParam = scanDocument(doc, "enforce");
+  check(
+    "EXCEPTIONS",
+    "omitting the parameter entirely (every caller but sync-lark-wiki.mjs) reproduces the no-exemption behaviour exactly",
+    scanNoParam.secrets.length === scanNoExempt.secrets.length && scanNoParam.content === scanNoExempt.content
+  );
 }
 
 // ---------------------------------------------------------------------------
