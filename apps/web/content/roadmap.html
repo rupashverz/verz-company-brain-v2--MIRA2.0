@@ -456,10 +456,10 @@ tr.d3 .tl-tx, tr.d4 .tl-tx { color: var(--muted, #6B6663); }
       </p>
       <div class="progress">
         <div class="progress-head">
-          <span class="progress-pct">76%</span>
-          <span class="progress-say"><b>708</b> done of <b>928</b> tracked tasks &middot; <b>214</b> to go (22 part done)</span>
+          <span class="progress-pct">77%</span>
+          <span class="progress-say"><b>713</b> done of <b>931</b> tracked tasks &middot; <b>212</b> to go (22 part done)</span>
         </div>
-        <div class="bar"><i style="width:76%"></i></div>
+        <div class="bar"><i style="width:77%"></i></div>
         <p class="progress-note">
           <b>6</b> blocked (real work, waiting on something outside this repo)
           ARE divided by, for the same reason retired is not: blocking a task must not
@@ -486,7 +486,7 @@ tr.d3 .tl-tx, tr.d4 .tl-tx { color: var(--muted, #6B6663); }
       <p class="doingnow idle"><b>Nothing in hand right now.</b> Next up: <code>1.4.6</code> im.chat.member.bot.deleted_v1 — not subscribed; the row goes stale</p>
 
       <details class="tasklist" open>
-        <summary>Every task, 950 of them</summary>
+        <summary>Every task, 953 of them</summary>
         <p class="tl-note">
           Generated from the same lines the bar counts, so the two cannot disagree.
           <b>Part done</b> means started and unfinished — it does <em>not</em> mean somebody is
@@ -4714,7 +4714,7 @@ tr.d3 .tl-tx, tr.d4 .tl-tx { color: var(--muted, #6B6663); }
                 </tbody>
               </table>
             </details><details class="tl-sec">
-              <summary>Phase F — departments <span class="tl-count">28/35</span></summary>
+              <summary>Phase F — departments <span class="tl-count">33/38</span></summary>
               <table class="tl">
                 <tbody>
                 <tr class="d3">
@@ -4851,12 +4851,24 @@ tr.d3 .tl-tx, tr.d4 .tl-tx { color: var(--muted, #6B6663); }
                   <td class="tl-tx">The route flattened a distinction the module goes to trouble to preserve.* fanout.ts keeps refused (permission) apart from error…</td>
                 </tr><tr class="d3">
                   <td class="tl-id"><code>16.F.24</code></td>
-                  <td class="tl-st"><span class="st-open">Not started</span></td>
-                  <td class="tl-tx">Persist an errored fan-out leg. Follows directly from 16.F.23.5: three concurrent sub-calls share one provider's capacity, so a…</td>
+                  <td class="tl-st"><span class="st-done">Done</span></td>
+                  <td class="tl-tx">DONE 2026-08-28 — an errored fan-out leg now leaves a ROW. It was shown to the asker as ### Hosting (could not answer) and…</td>
                 </tr><tr class="d4">
                   <td class="tl-id"><code>16.F.24.1</code></td>
-                  <td class="tl-st"><span class="st-open">Not started</span></td>
-                  <td class="tl-tx">THE CAUSE OF 16.F.23 IS STILL UNKNOWN, AND THAT IS WHY THIS ITEM EXISTS. An errored leg is shown to the asker — ### Hosting…</td>
+                  <td class="tl-st"><span class="st-done">Done</span></td>
+                  <td class="tl-tx">model_used: "leg:error" is a SENTINEL, matching the deadline:exceeded one the reasoner already writes for a spent budget** — not…</td>
+                </tr><tr class="d4">
+                  <td class="tl-id"><code>16.F.24.3</code></td>
+                  <td class="tl-st"><span class="st-done">Done</span></td>
+                  <td class="tl-tx">Best-effort, and NOT retried — unlike the insert beside it.** That one carries cost_usd, so a lost row is a lost dollar against…</td>
+                </tr><tr class="d4">
+                  <td class="tl-id"><code>16.F.24.4</code></td>
+                  <td class="tl-st"><span class="st-done">Done</span></td>
+                  <td class="tl-tx">eval:agent-fanout-live asserts the row, conditionally on a leg actually failing.** A green run there means no leg failed, not…</td>
+                </tr><tr class="d4">
+                  <td class="tl-id"><code>16.F.24.5</code></td>
+                  <td class="tl-st"><span class="st-done">Done</span></td>
+                  <td class="tl-tx">SUPERSEDED BY THE ITEM ABOVE — its premise is no longer true.* It read "an errored leg is persisted NOWHERE ... the evidence had…</td>
                 </tr>
                 </tbody>
               </table>
@@ -4920,7 +4932,7 @@ tr.d3 .tl-tx, tr.d4 .tl-tx { color: var(--muted, #6B6663); }
         <table>
           <thead><tr><th>Section</th><th>Done</th><th>Open</th><th></th></tr></thead>
           <tbody>
-          <tr><td>1. Access & identity</td><td class="n">36</td><td class="n">4</td><td class="pcell"><span class="minibar"><i style="width:90%"></i></span> 90%</td></tr><tr><td>2. Admin Console</td><td class="n">61</td><td class="n">40</td><td class="pcell"><span class="minibar"><i style="width:60%"></i></span> 60%</td></tr><tr><td>2.9 Model benchmarking</td><td class="n">4</td><td class="n">1</td><td class="pcell"><span class="minibar"><i style="width:80%"></i></span> 80%</td></tr><tr><td>2.10 Admin console v2 — 🔨 *raised by Rupash 2026-08-17*</td><td class="n">20</td><td class="n">14</td><td class="pcell"><span class="minibar"><i style="width:59%"></i></span> 59%</td></tr><tr><td>2.11 Enterprise-grade sweep</td><td class="n">11</td><td class="n">10</td><td class="pcell"><span class="minibar"><i style="width:52%"></i></span> 52%</td></tr><tr><td>3. Infrastructure</td><td class="n">8</td><td class="n">16</td><td class="pcell"><span class="minibar"><i style="width:33%"></i></span> 33%</td></tr><tr><td>4. Data quality</td><td class="n">6</td><td class="n">3</td><td class="pcell"><span class="minibar"><i style="width:67%"></i></span> 67%</td></tr><tr><td>5. Knowledge — *Plan Phase 3, "ongoing"*</td><td class="n">2</td><td class="n">5</td><td class="pcell"><span class="minibar"><i style="width:29%"></i></span> 29%</td></tr><tr><td>6. MIRA's capability ladder — *Plan Phases 2, 6, 7, 8, 9, 10*</td><td class="n">26</td><td class="n">60</td><td class="pcell"><span class="minibar"><i style="width:30%"></i></span> 30%</td></tr><tr><td>7. Freshdesk AI assistant</td><td class="n">1</td><td class="n">6</td><td class="pcell"><span class="minibar"><i style="width:14%"></i></span> 14%</td></tr><tr><td>8. Commercial / Xero</td><td class="n">0</td><td class="n">6</td><td class="pcell"><span class="minibar"><i style="width:0%"></i></span> 0%</td></tr><tr><td>9. The other Brains</td><td class="n">4</td><td class="n">17</td><td class="pcell"><span class="minibar"><i style="width:19%"></i></span> 19%</td></tr><tr><td>10. Cost staging — *Plan §9*</td><td class="n">1</td><td class="n">6</td><td class="pcell"><span class="minibar"><i style="width:14%"></i></span> 14%</td></tr><tr><td>11. Adoption — *plan §10's third role*</td><td class="n">1</td><td class="n">4</td><td class="pcell"><span class="minibar"><i style="width:20%"></i></span> 20%</td></tr><tr><td>12. The role only Verz can fill — *Plan §10*</td><td class="n">0</td><td class="n">5</td><td class="pcell"><span class="minibar"><i style="width:0%"></i></span> 0%</td></tr><tr><td>13. Money redaction leaked through the byType buckets</td><td class="n">6</td><td class="n">2</td><td class="pcell"><span class="minibar"><i style="width:75%"></i></span> 75%</td></tr><tr><td>15. Platform architecture — Agent / Channel / Reasoner / Model separation</td><td class="n">71</td><td class="n">2</td><td class="pcell"><span class="minibar"><i style="width:97%"></i></span> 97%</td></tr><tr><td>16. The Company Brain platform — speed, learning, and the seams</td><td class="n">450</td><td class="n">13</td><td class="pcell"><span class="minibar"><i style="width:97%"></i></span> 97%</td></tr>
+          <tr><td>1. Access & identity</td><td class="n">36</td><td class="n">4</td><td class="pcell"><span class="minibar"><i style="width:90%"></i></span> 90%</td></tr><tr><td>2. Admin Console</td><td class="n">61</td><td class="n">40</td><td class="pcell"><span class="minibar"><i style="width:60%"></i></span> 60%</td></tr><tr><td>2.9 Model benchmarking</td><td class="n">4</td><td class="n">1</td><td class="pcell"><span class="minibar"><i style="width:80%"></i></span> 80%</td></tr><tr><td>2.10 Admin console v2 — 🔨 *raised by Rupash 2026-08-17*</td><td class="n">20</td><td class="n">14</td><td class="pcell"><span class="minibar"><i style="width:59%"></i></span> 59%</td></tr><tr><td>2.11 Enterprise-grade sweep</td><td class="n">11</td><td class="n">10</td><td class="pcell"><span class="minibar"><i style="width:52%"></i></span> 52%</td></tr><tr><td>3. Infrastructure</td><td class="n">8</td><td class="n">16</td><td class="pcell"><span class="minibar"><i style="width:33%"></i></span> 33%</td></tr><tr><td>4. Data quality</td><td class="n">6</td><td class="n">3</td><td class="pcell"><span class="minibar"><i style="width:67%"></i></span> 67%</td></tr><tr><td>5. Knowledge — *Plan Phase 3, "ongoing"*</td><td class="n">2</td><td class="n">5</td><td class="pcell"><span class="minibar"><i style="width:29%"></i></span> 29%</td></tr><tr><td>6. MIRA's capability ladder — *Plan Phases 2, 6, 7, 8, 9, 10*</td><td class="n">26</td><td class="n">60</td><td class="pcell"><span class="minibar"><i style="width:30%"></i></span> 30%</td></tr><tr><td>7. Freshdesk AI assistant</td><td class="n">1</td><td class="n">6</td><td class="pcell"><span class="minibar"><i style="width:14%"></i></span> 14%</td></tr><tr><td>8. Commercial / Xero</td><td class="n">0</td><td class="n">6</td><td class="pcell"><span class="minibar"><i style="width:0%"></i></span> 0%</td></tr><tr><td>9. The other Brains</td><td class="n">4</td><td class="n">17</td><td class="pcell"><span class="minibar"><i style="width:19%"></i></span> 19%</td></tr><tr><td>10. Cost staging — *Plan §9*</td><td class="n">1</td><td class="n">6</td><td class="pcell"><span class="minibar"><i style="width:14%"></i></span> 14%</td></tr><tr><td>11. Adoption — *plan §10's third role*</td><td class="n">1</td><td class="n">4</td><td class="pcell"><span class="minibar"><i style="width:20%"></i></span> 20%</td></tr><tr><td>12. The role only Verz can fill — *Plan §10*</td><td class="n">0</td><td class="n">5</td><td class="pcell"><span class="minibar"><i style="width:0%"></i></span> 0%</td></tr><tr><td>13. Money redaction leaked through the byType buckets</td><td class="n">6</td><td class="n">2</td><td class="pcell"><span class="minibar"><i style="width:75%"></i></span> 75%</td></tr><tr><td>15. Platform architecture — Agent / Channel / Reasoner / Model separation</td><td class="n">71</td><td class="n">2</td><td class="pcell"><span class="minibar"><i style="width:97%"></i></span> 97%</td></tr><tr><td>16. The Company Brain platform — speed, learning, and the seams</td><td class="n">455</td><td class="n">11</td><td class="pcell"><span class="minibar"><i style="width:98%"></i></span> 98%</td></tr>
           </tbody>
         </table>
       </details>
@@ -11075,9 +11087,13 @@ allowedTools: serviceCaller ? undefined : copySet(identity.capabilities),
 <li><del>16.F.23.4</del> ⚠️ <strong>A vacuous-pass trap, caught before it could fire.</strong> This suite runs against the DEPLOYED app, so until the fields shipped both new checks would read <code>undefined</code>, fall through <code>?? []</code>, and pass on an empty array — green while testing nothing. An explicit presence assertion now fails if the deployment predates the fields. <strong>An assertion an absent field can satisfy is not an assertion</strong>, the same family as the eval that passed a refusal because the client&#39;s name appeared in it</li>
 </ul>
 </li>
-<li><p>16.F.24 ⬜ <strong>Persist an errored fan-out leg.</strong> Follows directly from 16.F.23.5: three concurrent sub-calls share one provider&#39;s capacity, so a leg failing is expected occasionally and is currently unobservable after the fact. A leg that breaks should leave the same kind of trace a <code>deadline:exceeded</code> leg does — a row with a sentinel <code>model_used</code> and zero usage — so the rate is measurable rather than anecdotal. <strong>Do not build it as a log line</strong>; the shape this repo already trusts is a row, because a rate nobody can query is a rate nobody checks</p>
+<li><p><del>16.F.24</del> ✅ <strong>DONE 2026-08-28 — an errored fan-out leg now leaves a ROW.</strong> It was shown to the asker as <code>### Hosting (could not answer)</code> and persisted NOWHERE: no row, no <code>tool_calls</code> entry, no audit line. The 16.F.23 flake was investigated hours later and the evidence had already been destroyed by design — <code>hasGaps</code> said a gap existed and could never say why. Three concurrent sub-calls share one provider’s capacity, so a leg failing is expected occasionally, and <strong>a rate nobody can query is a rate nobody checks</strong></p>
 <ul>
-<li>16.F.24.1 ⬜ <strong>THE CAUSE OF 16.F.23 IS STILL UNKNOWN, AND THAT IS WHY THIS ITEM EXISTS.</strong> An errored leg is shown to the asker — <code>### Hosting (could not answer)</code> carries the message — and is persisted <strong>nowhere</strong>: no row, no <code>tool_calls</code> entry, no audit line. By the time the failure was investigated the evidence had already been destroyed by design. <code>hasGaps</code> says a gap existed and never says why. The eval now dumps the full combined answer whenever a leg errors, so the <em>next</em> occurrence is diagnosable; that is a capture, not a fix. <strong>Whether the <code>hosting</code> leg hit provider capacity, a rate limit, or a real bug is not known and is not guessed at here</strong></li>
+<li><del>16.F.24.1</del> ✅ <strong><code>model_used: &quot;leg:error&quot;</code> is a SENTINEL, matching the <code>deadline:exceeded</code> one the reasoner already writes for a spent budget</strong> — not a real model id, so <code>computeCost()</code> leaves it unpriced, with zero usage because none was spent. That keeps &quot;unpriced&quot; meaning exactly one thing rather than two</li>
+<li><del>16.F.24.2</del> ⚠️ <strong><code>tier</code> and <code>routing_label</code> are deliberately left NULL.</strong> They are the outcome of a routing decision this leg never got far enough to make, and writing the gateway’s own values there would put a figure in a column describing a choice nobody took — the flattering-number failure in miniature</li>
+<li><del>16.F.24.3</del> ✅ <strong>Best-effort, and NOT retried — unlike the insert beside it.</strong> That one carries <code>cost_usd</code>, so a lost row is a lost dollar against the spend cap. This one is diagnostic and costs nothing, so failing a user’s answer in order to record why part of it is missing would be the wrong trade</li>
+<li><del>16.F.24.4</del> ✅ <strong><code>eval:agent-fanout-live</code> asserts the row, conditionally on a leg actually failing.</strong> A green run there means no leg failed, not that the check is absent — the distinction 16.F.23.4 had to build a presence assertion to preserve</li>
+<li><del>16.F.24.5</del> ✅ <strong>SUPERSEDED BY THE ITEM ABOVE — its premise is no longer true.</strong> It read <em>&quot;an errored leg is persisted NOWHERE ... the evidence had already been destroyed by design&quot;</em>, which was the argument FOR 16.F.24 and stopped being a fact the moment 16.F.24 shipped. Renumbered from 16.F.24.1, which collided with the sub-items the finished work added — caught by <code>roadmap:consistent</code>, not by reading. <strong>What remains true, and is not a task:</strong> the cause of the ORIGINAL 2026-08-28 flake is unrecoverable and always will be, because nothing recorded it at the time. That is closed as unknowable rather than left open as work, since no future effort can retrieve it. The next occurrence is a different question and is now answerable</li>
 </ul>
 </li>
 </ul>

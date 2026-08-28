@@ -259,6 +259,26 @@ if (!env || !baseUrl || !token) {
         ),
         JSON.stringify((rows ?? []).map((r) => `${r.assistant_key}:${r.model_used}:${r.cost_usd}`))
       );
+
+      // 16.F.24 — a leg that ERRORED must also leave a row, with the
+      // `leg:error` sentinel and zero usage. Only exercised when a leg
+      // actually fails, which is the point: before this, that was the one
+      // outcome that persisted nothing at all, so the 16.F.23 flake could not
+      // be diagnosed after the fact. Conditional, not skipped — a green run
+      // here means no leg failed, not that the check is absent.
+      if (erroredKeys.length > 0) {
+        const errorRows = (rows ?? []).filter((r) => r.model_used === "leg:error");
+        ok(
+          `each of the ${erroredKeys.length} failed leg(s) left a leg:error row`,
+          erroredKeys.every((k) => errorRows.some((r) => r.assistant_key === k)),
+          JSON.stringify(errorRows.map((r) => `${r.assistant_key}:${r.model_used}`))
+        );
+        ok(
+          "...unpriced and zero-usage, so a failure never looks like spend",
+          errorRows.every((r) => Number(r.cost_usd) === 0),
+          JSON.stringify(errorRows.map((r) => r.cost_usd))
+        );
+      }
     }
   }
 

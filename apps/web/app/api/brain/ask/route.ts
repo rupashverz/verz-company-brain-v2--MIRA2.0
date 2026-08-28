@@ -1735,6 +1735,58 @@ export async function POST(req: NextRequest) {
       unreachableRefusal
     );
 
+    // 16.F.24 — AN ERRORED LEG LEAVES A ROW, NOT JUST A SENTENCE.
+    //
+    // A leg that throws never reaches the insert above, so before this it was
+    // shown to the asker as "### Hosting (could not answer)" and persisted
+    // NOWHERE — no row, no tool_calls entry, no audit line. On 2026-08-28 the
+    // 16.F.23 flake was investigated hours later and the evidence had already
+    // been destroyed by design: `hasGaps` said a gap existed and could never
+    // say why. Three concurrent sub-calls share one provider's capacity, so a
+    // leg failing is expected occasionally — and a rate nobody can query is a
+    // rate nobody checks.
+    //
+    // `model_used: "leg:error"` is a SENTINEL, exactly like the
+    // "deadline:exceeded" one the reasoner already writes for a spent budget:
+    // not a real model id, so computeCost() leaves it unpriced, and zero usage
+    // because none was spent. That keeps "unpriced" meaning one thing.
+    //
+    // Best-effort and deliberately NOT retried, unlike the insert above: that
+    // row carries cost_usd and a lost one is a lost dollar against the spend
+    // cap. This one is diagnostic and costs nothing, so failing a user's
+    // answer in order to record why part of it is missing would be the wrong
+    // trade.
+    for (const part of result.parts) {
+      if (part.verdict !== "error") continue;
+      const { error: legErr } = await supabase.from("ai_conversations").insert({
+        channel: body.channel ?? "api",
+        requested_by_employee_id: employee?.id ?? null,
+        client_id: body.clientId ?? null,
+        // The question THIS leg was given, not the user's original — for a
+        // spanning turn they differ, and the per-leg one is what failed.
+        question: span.requests.find((r) => r.key === part.key)?.question ?? body.question,
+        model_used: "leg:error",
+        answer: `[leg failed] ${part.error ?? "no message"}`,
+        latency_ms: part.tookMs,
+        input_tokens: 0,
+        output_tokens: 0,
+        cost_usd: 0,
+        assistant_key: part.key,
+        channel_key: channel.key,
+        // tier and routing_label are deliberately LEFT NULL. They are the
+        // outcome of a routing decision this leg never got far enough to make,
+        // and writing the gateway's own values here would put a number in the
+        // column that describes a choice nobody took — the flattering-figure
+        // failure, in miniature.
+        lane: "model" as Lane,
+        source: turnSource,
+        fanout_group_id: conversationId,
+      });
+      if (legErr) {
+        console.error(`[brain/ask fan-out] could not record the failure of leg "${part.key}"`, legErr.message);
+      }
+    }
+
     // Combined, cheaply — each agent's answer under its own heading, no
     // extra synthesis model call. Keeps this in the question lane's cost
     // profile by construction: N concurrent calls, never N+1. Nothing is

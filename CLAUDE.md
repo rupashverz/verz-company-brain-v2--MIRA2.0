@@ -878,8 +878,13 @@ the next commit turned it green *by accident* by regenerating the page as part
 of unrelated work. The section above already warned about exactly this, which is
 the point: **the gate was never the weak part — reading CI after pushing is.**
 
-- **`.git/hooks/pre-push` now runs `npm run gate`** after its v1-URL
-  refusal. A failure blocks the push instead of notifying afterwards. No network
+- **`.git/hooks/pre-push` now runs `npm run gate:push`** after its v1-URL
+  refusal. *(Was `gate` until 2026-08-28. `gate` grew from 7 entries to 48 and a
+  dozen of the new ones are LIVE suites; they self-skip in CI, which has no
+  `.env.local`, so the hook was quietly running strictly MORE than CI did —
+  minutes and real model spend per push. `gate:push` runs `gate` under
+  GATE_OFFLINE=1, reproducing CI's condition rather than curating a second
+  list. 44s. See roadmap 16.C.5.)* A failure blocks the push instead of notifying afterwards. No network
   and no credentials; both checks read local files. `--no-verify` is the escape.
   *(Corrected 2026-08-25 — this bullet and the one below it said `docs:gate`,
   a script that does not exist. `scripts/hooks/pre-push`'s own text has always
