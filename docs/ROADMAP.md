@@ -3458,7 +3458,14 @@ exactly what the other session overwrites.
 
 | Item | Session | Started |
 |---|---|---|
-| `16.0.7` | **session 2** | 2026-08-21 13:46 — migration 0088 landed, backfill + classifier built |
+| *nothing claimed* | | |
+
+**Cleared 2026-08-28.** This table sat carrying `16.0.7`/session 2 for a week
+after that item was finished and struck through above. **A stale claim is worse
+than no claim** — it tells a fresh session to avoid a scope nobody holds, and
+it makes the board read as maintained when it is not, which is the reason to
+distrust it exactly when a second session is being opened. Same failure as the
+worktree row CLAUDE.md had to correct for pointing at a branch already deleted.
 
 #### The merge back
 

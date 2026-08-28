@@ -30,10 +30,38 @@ rewritten, because the reasoning in it is what makes it worth keeping.
   | `git push upstream` | its push URL is set to an invalid string, so it fails on DNS |
   | a push to v1 by ANY route | `.git/hooks/pre-push` matches the URL, not the remote name, so re-pointing a remote does not get around it. Tested both ways: v1 URL refused, v2 URL allowed |
   | writing v1's FILES | `confine-to-cwd.ps1` blocks Read/Edit/Write outside the shell's live cwd, so while cwd is inside v2, v1 is untouchable |
+  | `gh` acting on v1 | `git config remote.origin.gh-resolved base`, installed by `scripts/hooks/install.sh`. **Added 2026-08-28 because it was NOT true before** |
+
+  **`gh` POINTED AT v1 FROM INSIDE THIS TREE, AND NOTHING SAID SO
+  (found 2026-08-28).** This clone has two remotes, `origin` (v2) and
+  `upstream` (v1). With no default set, `gh` picks **v1**: `gh repo view`
+  here answered `rupashverz/verz-company-brain`, and `gh run list` returned
+  v1's workflow runs against v1's HEAD `92f1e1e`, a commit that does not
+  exist in this repository. The pre-push hook does not cover it, because it
+  matches URLs on `git push` and **`gh` is not a push** — `gh workflow run`,
+  `gh secret set` and `gh api -X POST` would all have acted on production.
+  **This also means a `gh`-based verification can certify the wrong system**,
+  the same shape as `BRAIN_URL` defaulting to v1 in the eval suites. The
+  2026-08-27/28 entry below records CI and deploy being checked green
+  "directly via `gh api`"; if that ran from this checkout it read v1's CI.
+  Re-checked after the fix: v2's own CI is green on `c66092f`.
+  Fixed, and put in the installer because `.git/config` is untracked for the
+  same reason `.git/hooks` is. **Check `gh repo view --json nameWithOwner`
+  before trusting any `gh` output.**
+
 
   **Not enforced, and worth knowing rather than assuming:**
   - `cd` to the parent directory WIDENS the confinement hook and makes v1
     writable again. Stay inside v2.
+  - **AND THE `cd` ONLY LASTS ONE TURN (measured 2026-08-28).** A standalone
+    `cd` holds for the rest of that turn — verified with `pwd`, and by a v1
+    `Read` being refused — and the live cwd is back at the WORKSPACE ROOT by
+    the first tool call of the next turn, with nothing on screen to say so. A
+    session that narrowed the boundary once and believes it is still narrow is
+    wrong on every turn after. **Re-assert the `cd` at the top of each turn,
+    before the first Read/Edit/Write.** A compound `cd X && …` is narrower
+    still: it prints *"Shell cwd was reset"* and drops back after that one
+    command.
   - The pre-push hook lives in THIS clone's `.git/hooks`. It does not protect
     v1's own checkout, so never run `git -C ../verz-company-brain …`.
   - A node script can read or write anything the process can reach; the
