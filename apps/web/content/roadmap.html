@@ -456,7 +456,7 @@ tr.d3 .tl-tx, tr.d4 .tl-tx { color: var(--muted, #6B6663); }
       <div class="progress">
         <div class="progress-head">
           <span class="progress-pct">76%</span>
-          <span class="progress-say"><b>698</b> done of <b>919</b> tracked tasks &middot; <b>215</b> to go (24 part done)</span>
+          <span class="progress-say"><b>701</b> done of <b>924</b> tracked tasks &middot; <b>217</b> to go (24 part done)</span>
         </div>
         <div class="bar"><i style="width:76%"></i></div>
         <p class="progress-note">
@@ -477,7 +477,7 @@ tr.d3 .tl-tx, tr.d4 .tl-tx { color: var(--muted, #6B6663); }
       <div class="counts">
         <div class="count"><b>22</b><span>sections</span></div>
         <div class="count"><b>129</b><span>headings</span></div>
-        <div class="count is-you"><b>19</b><span>waiting on you</span></div>
+        <div class="count is-you"><b>18</b><span>waiting on you</span></div>
         <div class="count"><b>16</b><span>gated on a trigger</span></div>
         <a class="count count-link" href="#phase-g-on-trigger-only-never-ahead"><b>15</b><span>Phase G &middot; on trigger only</span></a>
       </div>
@@ -485,7 +485,7 @@ tr.d3 .tl-tx, tr.d4 .tl-tx { color: var(--muted, #6B6663); }
       <p class="doingnow idle"><b>Nothing in hand right now.</b> Next up: <code>1.4.6</code> im.chat.member.bot.deleted_v1 — not subscribed; the row goes stale</p>
 
       <details class="tasklist" open>
-        <summary>Every task, 941 of them</summary>
+        <summary>Every task, 946 of them</summary>
         <p class="tl-note">
           Generated from the same lines the bar counts, so the two cannot disagree.
           <b>Part done</b> means started and unfinished — it does <em>not</em> mean somebody is
@@ -4403,7 +4403,7 @@ tr.d3 .tl-tx, tr.d4 .tl-tx { color: var(--muted, #6B6663); }
                 </tbody>
               </table>
             </details><details class="tl-sec">
-              <summary>Phase D — the seams <span class="tl-count">14/21</span></summary>
+              <summary>Phase D — the seams <span class="tl-count">17/26</span></summary>
               <table class="tl">
                 <tbody>
                 <tr class="d3">
@@ -4488,8 +4488,28 @@ tr.d3 .tl-tx, tr.d4 .tl-tx { color: var(--muted, #6B6663); }
                   <td class="tl-tx">The worker itself.** Deliberately NOT declared in docker-compose.yml yet: a compose service pointing at a command nobody can…</td>
                 </tr><tr class="d4">
                   <td class="tl-id"><code>16.D.5.8</code></td>
+                  <td class="tl-st"><span class="st-done">Done</span></td>
+                  <td class="tl-tx">R5 CLOSED 2026-08-28 — 194.233.66.89 whitelisted, and PROVEN by running the sync, not by reading a config screen. Three levels of…</td>
+                </tr><tr class="d4">
+                  <td class="tl-id"><code>16.D.5.11</code></td>
+                  <td class="tl-st"><span class="st-done">Done</span></td>
+                  <td class="tl-tx">The sync is installed and unattended on the shared host. Build context copied rather than git cloned, deliberately: the repo is…</td>
+                </tr><tr class="d4">
+                  <td class="tl-id"><code>16.D.5.9</code></td>
+                  <td class="tl-st"><span class="st-done">Done</span></td>
+                  <td class="tl-tx">2 GB swap added 2026-08-28, swappiness 10. The box had no swap at all**, so memory pressure went straight to the OOM killer with…</td>
+                </tr><tr class="d4">
+                  <td class="tl-id"><code>16.D.5.10</code></td>
                   <td class="tl-st"><span class="st-open">Not started</span></td>
-                  <td class="tl-tx">R5 — whitelist the VPS IP on Laravel's MySQL.** 194.233.66.89. No amount of local configuration substitutes for it; the sync is…</td>
+                  <td class="tl-tx">HOST EXPOSURE — approved by Rupash to do later, with a hard constraint: the other project must not go down or break. Measured…</td>
+                </tr><tr class="d4">
+                  <td class="tl-id"><code>16.D.5.10.1</code></td>
+                  <td class="tl-st"><span class="st-open">Not started</span></td>
+                  <td class="tl-tx">Two candidate fixes, and the choice is his: enable ufw allowing 22/80/443 plus his own address on 8000; or put Coolify behind its…</td>
+                </tr><tr class="d4">
+                  <td class="tl-id"><code>16.D.5.10.2</code></td>
+                  <td class="tl-st"><span class="st-open">Not started</span></td>
+                  <td class="tl-tx">Whichever is chosen, it changes the other project's exposure too**, which is why it is a scheduled task rather than something…</td>
                 </tr>
                 </tbody>
               </table>
@@ -4883,7 +4903,7 @@ tr.d3 .tl-tx, tr.d4 .tl-tx { color: var(--muted, #6B6663); }
         <table>
           <thead><tr><th>Section</th><th>Done</th><th>Open</th><th></th></tr></thead>
           <tbody>
-          <tr><td>1. Access & identity</td><td class="n">36</td><td class="n">4</td><td class="pcell"><span class="minibar"><i style="width:90%"></i></span> 90%</td></tr><tr><td>2. Admin Console</td><td class="n">61</td><td class="n">40</td><td class="pcell"><span class="minibar"><i style="width:60%"></i></span> 60%</td></tr><tr><td>2.9 Model benchmarking</td><td class="n">4</td><td class="n">1</td><td class="pcell"><span class="minibar"><i style="width:80%"></i></span> 80%</td></tr><tr><td>2.10 Admin console v2 — 🔨 *raised by Rupash 2026-08-17*</td><td class="n">20</td><td class="n">14</td><td class="pcell"><span class="minibar"><i style="width:59%"></i></span> 59%</td></tr><tr><td>2.11 Enterprise-grade sweep</td><td class="n">11</td><td class="n">10</td><td class="pcell"><span class="minibar"><i style="width:52%"></i></span> 52%</td></tr><tr><td>3. Infrastructure</td><td class="n">8</td><td class="n">16</td><td class="pcell"><span class="minibar"><i style="width:33%"></i></span> 33%</td></tr><tr><td>4. Data quality</td><td class="n">6</td><td class="n">3</td><td class="pcell"><span class="minibar"><i style="width:67%"></i></span> 67%</td></tr><tr><td>5. Knowledge — *Plan Phase 3, "ongoing"*</td><td class="n">2</td><td class="n">5</td><td class="pcell"><span class="minibar"><i style="width:29%"></i></span> 29%</td></tr><tr><td>6. MIRA's capability ladder — *Plan Phases 2, 6, 7, 8, 9, 10*</td><td class="n">26</td><td class="n">60</td><td class="pcell"><span class="minibar"><i style="width:30%"></i></span> 30%</td></tr><tr><td>7. Freshdesk AI assistant</td><td class="n">1</td><td class="n">6</td><td class="pcell"><span class="minibar"><i style="width:14%"></i></span> 14%</td></tr><tr><td>8. Commercial / Xero</td><td class="n">0</td><td class="n">6</td><td class="pcell"><span class="minibar"><i style="width:0%"></i></span> 0%</td></tr><tr><td>9. The other Brains</td><td class="n">4</td><td class="n">17</td><td class="pcell"><span class="minibar"><i style="width:19%"></i></span> 19%</td></tr><tr><td>10. Cost staging — *Plan §9*</td><td class="n">1</td><td class="n">6</td><td class="pcell"><span class="minibar"><i style="width:14%"></i></span> 14%</td></tr><tr><td>11. Adoption — *plan §10's third role*</td><td class="n">1</td><td class="n">4</td><td class="pcell"><span class="minibar"><i style="width:20%"></i></span> 20%</td></tr><tr><td>12. The role only Verz can fill — *Plan §10*</td><td class="n">0</td><td class="n">5</td><td class="pcell"><span class="minibar"><i style="width:0%"></i></span> 0%</td></tr><tr><td>13. Money redaction leaked through the byType buckets</td><td class="n">6</td><td class="n">2</td><td class="pcell"><span class="minibar"><i style="width:75%"></i></span> 75%</td></tr><tr><td>15. Platform architecture — Agent / Channel / Reasoner / Model separation</td><td class="n">71</td><td class="n">2</td><td class="pcell"><span class="minibar"><i style="width:97%"></i></span> 97%</td></tr><tr><td>16. The Company Brain platform — speed, learning, and the seams</td><td class="n">440</td><td class="n">14</td><td class="pcell"><span class="minibar"><i style="width:97%"></i></span> 97%</td></tr>
+          <tr><td>1. Access & identity</td><td class="n">36</td><td class="n">4</td><td class="pcell"><span class="minibar"><i style="width:90%"></i></span> 90%</td></tr><tr><td>2. Admin Console</td><td class="n">61</td><td class="n">40</td><td class="pcell"><span class="minibar"><i style="width:60%"></i></span> 60%</td></tr><tr><td>2.9 Model benchmarking</td><td class="n">4</td><td class="n">1</td><td class="pcell"><span class="minibar"><i style="width:80%"></i></span> 80%</td></tr><tr><td>2.10 Admin console v2 — 🔨 *raised by Rupash 2026-08-17*</td><td class="n">20</td><td class="n">14</td><td class="pcell"><span class="minibar"><i style="width:59%"></i></span> 59%</td></tr><tr><td>2.11 Enterprise-grade sweep</td><td class="n">11</td><td class="n">10</td><td class="pcell"><span class="minibar"><i style="width:52%"></i></span> 52%</td></tr><tr><td>3. Infrastructure</td><td class="n">8</td><td class="n">16</td><td class="pcell"><span class="minibar"><i style="width:33%"></i></span> 33%</td></tr><tr><td>4. Data quality</td><td class="n">6</td><td class="n">3</td><td class="pcell"><span class="minibar"><i style="width:67%"></i></span> 67%</td></tr><tr><td>5. Knowledge — *Plan Phase 3, "ongoing"*</td><td class="n">2</td><td class="n">5</td><td class="pcell"><span class="minibar"><i style="width:29%"></i></span> 29%</td></tr><tr><td>6. MIRA's capability ladder — *Plan Phases 2, 6, 7, 8, 9, 10*</td><td class="n">26</td><td class="n">60</td><td class="pcell"><span class="minibar"><i style="width:30%"></i></span> 30%</td></tr><tr><td>7. Freshdesk AI assistant</td><td class="n">1</td><td class="n">6</td><td class="pcell"><span class="minibar"><i style="width:14%"></i></span> 14%</td></tr><tr><td>8. Commercial / Xero</td><td class="n">0</td><td class="n">6</td><td class="pcell"><span class="minibar"><i style="width:0%"></i></span> 0%</td></tr><tr><td>9. The other Brains</td><td class="n">4</td><td class="n">17</td><td class="pcell"><span class="minibar"><i style="width:19%"></i></span> 19%</td></tr><tr><td>10. Cost staging — *Plan §9*</td><td class="n">1</td><td class="n">6</td><td class="pcell"><span class="minibar"><i style="width:14%"></i></span> 14%</td></tr><tr><td>11. Adoption — *plan §10's third role*</td><td class="n">1</td><td class="n">4</td><td class="pcell"><span class="minibar"><i style="width:20%"></i></span> 20%</td></tr><tr><td>12. The role only Verz can fill — *Plan §10*</td><td class="n">0</td><td class="n">5</td><td class="pcell"><span class="minibar"><i style="width:0%"></i></span> 0%</td></tr><tr><td>13. Money redaction leaked through the byType buckets</td><td class="n">6</td><td class="n">2</td><td class="pcell"><span class="minibar"><i style="width:75%"></i></span> 75%</td></tr><tr><td>15. Platform architecture — Agent / Channel / Reasoner / Model separation</td><td class="n">71</td><td class="n">2</td><td class="pcell"><span class="minibar"><i style="width:97%"></i></span> 97%</td></tr><tr><td>16. The Company Brain platform — speed, learning, and the seams</td><td class="n">443</td><td class="n">16</td><td class="pcell"><span class="minibar"><i style="width:97%"></i></span> 97%</td></tr>
           </tbody>
         </table>
       </details>
@@ -4975,10 +4995,10 @@ for the record, struck through.</p>
 <td>✅</td>
 </tr>
 <tr>
-<td>R5</td>
-<td>Create the DigitalOcean droplet, whitelist its IP on Laravel&#39;s MySQL</td>
-<td>DigitalOcean</td>
-<td><strong>Purpose narrowed 2026-08-20.</strong> The Lark sync now runs on GitHub Actions and is proven, and n8n is retired (§3.4). Two jobs remain and both are real: the <strong>Laravel sync</strong>, which cannot run on a runner because that MySQL host whitelists source IPs, and the <strong>async worker</strong> for §16.D.5, which removes Vercel&#39;s 120s ceiling for long tasks</td>
+<td><del>R5</del></td>
+<td><del>Create the DigitalOcean droplet, whitelist its IP on Laravel’s MySQL</del> — <strong>DONE 2026-08-28, and not a droplet.</strong> Rupash supplied an EXISTING 6 vCPU / 12 GB VPS already running Coolify and a separate project, so the item became &quot;add a workload without disturbing a tenant&quot; rather than &quot;provision a box&quot;. <code>194.233.66.89</code> is whitelisted and proven end to end: real MariaDB handshake, real authenticated sync, exit 0 with 19 integrity checks passing, now on cron at 02:15. See 16.D.5.8 and 16.D.5.11</td>
+<td>Rupash</td>
+<td><strong>closed</strong></td>
 </tr>
 <tr>
 <td><del>R6</del></td>
@@ -10346,7 +10366,14 @@ now has to land before Phase F, not merely before production.</strong></p>
 <li><del>16.D.5.5</del> ✅ <strong><code>bootstrap.sh</code> deleted, and this is the finding worth carrying.</strong> Two of its steps are destructive to a shared host: <code>ufw --force reset</code> wipes every firewall rule and re-adds only 22/80/443, removing Coolify&#39;s dashboard port and anything the other project publishes; <code>apt-get install docker-ce</code> can restart the daemon and bounce every container on the box. <strong>Neither is visible from the script&#39;s name.</strong> It was deleted rather than guarded because it could only fail or be dangerous — it hard-requires a <code>.env</code> of settings for <code>caddy</code> and <code>n8n</code>, which no longer exist, so it either dies on a missing file or gets past that check and reconfigures somebody else&#39;s machine. A guard was written and proven to fire on a stubbed Coolify host first; deleting was the better answer once the script could not work at all</li>
 <li><del>16.D.5.6</del> ✅ <strong>The property that makes sharing the host safe, written down where it will be read.</strong> Nothing in this stack publishes a port — <code>brain-sync</code> dials out to MySQL, the worker will poll Supabase — so there is no proxy contention, no certificate, no domain. And nothing in the QUESTION lane may move here: ADR §15.2 rejected &quot;everything on one VPS&quot; precisely because it would put the ~95% of traffic that is questions behind a single point of failure. If this box dies, queued work stalls and MIRA keeps answering. <strong>Both are stated in the compose file and the README as rules for future work</strong>, not as observations about today&#39;s one job</li>
 <li>16.D.5.7 ⬜ <strong>The worker itself.</strong> Deliberately NOT declared in <code>docker-compose.yml</code> yet: a compose service pointing at a command nobody can start is a control that looks configured and is not, which is the failure 16.D.1.1 already records. It lands in the same commit as the binary</li>
-<li>16.D.5.8 ⬜ <strong>R5 — whitelist the VPS IP on Laravel&#39;s MySQL.</strong> <code>194.233.66.89</code>. No amount of local configuration substitutes for it; the sync is simply refused. This is also Rupash&#39;s own note #6 about cPanel not authorising his address</li>
+<li><del>16.D.5.8</del> ✅ <strong>R5 CLOSED 2026-08-28 — <code>194.233.66.89</code> whitelisted, and PROVEN by running the sync, not by reading a config screen.</strong> Three levels of proof, because a TCP connect alone would not have distinguished them: the port answered, then the server sent a real MariaDB <code>11.4.12-MariaDB-cll-lve</code> handshake rather than the <code>Host ... is not allowed to connect</code> error packet the GitHub runner got, then the sync itself authenticated and read real rows from both ends. <strong>A wrong test on the way, corrected:</strong> a first probe read <code>head -c 150</code> from the socket and timed out, which read exactly like a blocked port — the greeting is only 95 bytes, so it was the TEST blocking, not the connection</li>
+<li><del>16.D.5.11</del> ✅ <strong>The sync is installed and unattended on the shared host.</strong> Build context copied rather than <code>git clone</code>d, deliberately: the repo is private and cloning would have put a GitHub credential on a box that runs somebody else’s project. 3.6 MB — only the three paths the Dockerfile actually reads. <code>sync.env</code> holds the <strong>11 keys <code>sync.env.example</code> names and nothing else</strong>, at mode 600, rather than a copy of <code>.env.local</code>. Real run: <strong>exit 0, its own 19 integrity checks all passing.</strong> Cron at 02:15 daily via <code>/etc/cron.d/verz-brain-sync</code>, with logrotate, both scoped to our own files — nothing shared with the other project was touched</li>
+<li><del>16.D.5.9</del> ✅ <strong>2 GB swap added 2026-08-28, swappiness 10.</strong> The box had <strong>no swap at all</strong>, so memory pressure went straight to the OOM killer with no degradation phase — and the kernel picks a victim by footprint, not by whose project is whose. Low swappiness deliberately: this is an OOM cushion, not somewhere the kernel should page active containers into, which would slow the other project down to buy headroom nobody asked for. Non-disruptive — nothing was restarted</li>
+<li>16.D.5.10 ⬜ <strong>HOST EXPOSURE — approved by Rupash to do later, with a hard constraint: the other project must not go down or break.</strong> Measured 2026-08-28, not assumed: <code>ufw</code> is <strong>inactive</strong> (no host firewall at all), and <code>curl http://194.233.66.89:8000/</code> from outside answered <strong>HTTP 302</strong> — Coolify&#39;s admin dashboard is reachable from the open internet with only its login page in front of it, for this box and for the unrelated project on it. Port 8080 did not answer externally<ul>
+<li>16.D.5.10.1 ⬜ Two candidate fixes, and the choice is his: enable <code>ufw</code> allowing 22/80/443 plus his own address on 8000; or put Coolify behind its own domain through the Traefik that already runs there and stop publishing 8000 on <code>0.0.0.0</code></li>
+<li>16.D.5.10.2 ⬜ <strong>Whichever is chosen, it changes the other project&#39;s exposure too</strong>, which is why it is a scheduled task rather than something done in passing. Enabling a firewall on a host whose services were never firewalled is exactly the change that takes something down at 2am — the published-port inventory (17 containers, Traefik on 80/443/8080, Coolify on 8000, realtime on 6001-6002) has to be walked first, and the rollback (<code>ufw disable</code>) agreed before the enable</li>
+</ul>
+</li>
 </ul>
 </li>
 </ul>
