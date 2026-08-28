@@ -271,6 +271,44 @@ claim** — this table sat here after the branch was gone, telling a future
 session to avoid every admin file and to look for a worktree that no longer
 existed. Add a row when you take a scope, and delete it when you merge.
 
+**A LIVE DEMONSTRATION OF WHY, NOT JUST THE RULE (2026-08-27/28).** Two
+sessions ran against this SAME shared checkout at once — not a worktree on
+either side, the exact setup this section says not to use. Both ended up
+building the identical item (16.E.19, session + persistent memory wiring)
+independently, at the same time, on the same files. It was caught mid-flight:
+a live eval run in this session hit a genuine compile error in
+`website360.ts` — a duplicate `const coverage` — that this session had not
+written. Investigating found real, substantive, UNCOMMITTED changes on disk
+(a different item, 16.C.4, a real shared-hosting bug fix) mid-edit, sitting
+under the same checkout. Rupash confirmed the other session was real and
+closed it. Its own next act, before closing, was `git add -A && commit &&
+push` — which by definition swept up everything sitting on disk at that
+moment, **including this session's own uncommitted edits**, since one shared
+working tree cannot tell whose half-finished work is whose. This session's own
+follow-up `git stash` immediately after found "no local changes to save" —
+everything had already left in someone else's commit.
+
+**No data was lost, and that was luck, not the arrangement working.** The two
+sessions' work happened to be complementary rather than conflicting: this
+session's route.ts/reasoner.ts edits and the other session's website360.ts fix
+touched different files, and both were independently re-verified afterward —
+diffed against what this session had built, and CI + Vercel deploy checked
+green on the resulting commit directly via `gh api`, not assumed from a
+commit message. **Had the two sessions instead been mid-edit on the SAME
+file**, the identical `add -A && commit` would have produced a commit neither
+session had reviewed as a whole, with no conflict marker to say so — exactly
+what a worktree exists to make structurally impossible. The mid-edit
+`website360.ts` collision this session actually observed (a file transiently
+broken because it was mid-save on someone else's disk) is what that failure
+mode looks like from the outside, on a file that happened not to matter to
+the final result.
+
+**If you are about to open a second session (a different Claude account
+included) against this same checkout: use a worktree.** Nothing here argues
+the rule was wrong to skip this once and get away with it — it argues the
+opposite, from the one time this file can point at a live instance of the
+exact hazard rather than a hypothetical.
+
 **THE MERGE BACK, DONE ONCE AND WORTH COPYING (2026-08-18).** The rule above
 says the merge is explicit and never says how. A worktree session finished the
 money-redaction fix while the shared checkout held two unpushed commits of its
@@ -523,6 +561,35 @@ values had been removed. Reproduced on live data before fixing.
 **Where else this shape lives: anywhere one array is filtered into another and
 something later rewrites only the first.** Redaction is the case that matters
 because the failure is silent and looks like success.
+
+## A GLOBAL TOGGLE IS NOT THE FIX FOR ONE DOCUMENT (2026-08-27)
+
+The PII/credential scanner (16.B.2, `lib/brain/pii-scan.ts`, `BRAIN_PII_SCAN`
+setting) found one real, deliberately-shared credential Rupash wanted the team
+to keep seeing. The fix that shipped is `pii_scan_exceptions` (migration
+0165) — a per-document, per-rule, per-VALUE-HASH exception (never the
+plaintext), consulted only by `scripts/sync-lark-wiki.mjs`.
+
+**The first attempt was `BRAIN_PII_SCAN` → `flag`, globally, and it was wrong
+— caught by the gate suite, not reasoned out first.** That setting is read by
+THREE write paths, not the one it was described as covering:
+`sync-lark-wiki.mjs`, `lib/brain/teaching.ts` (every human correction into
+`persistent_memory`) and `scripts/synthesis-write.mjs` (AI-synthesized ticket
+content). Flipping it silently stopped redacting credentials in the other two
+as well — proven live in minutes, `evals/teaching.mjs`'s own synthetic-AWS-key
+fixture survived unredacted the moment the setting changed. Reverted
+immediately.
+
+**Before reaching for a setting that already exists, check every consumer of
+it, not just the one you're thinking about.** `grep` for every reader before
+changing a shared toggle's value — this is the second time this file records
+that exact lesson (`client.money`, `model_providers.status`), and the fix both
+times was the same shape: narrow the mechanism to what actually needs to
+change, not the blast radius of the nearest existing switch. Full story,
+including two more real bugs found building the narrow fix (an
+`admin_writable_fields` gap, and the exempted document turning out to have
+already been hand-edited independently while this was in flight):
+`docs/ROADMAP.md` 16.B.2.7.
 
 ## MODEL ORCHESTRATION — routing, failover, caching (2026-08-15)
 
