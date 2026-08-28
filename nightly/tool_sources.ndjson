@@ -2,6 +2,7 @@
 {"tool_name":"client_360","connection_key":"laravel"}
 {"tool_name":"client_360","connection_key":"lark"}
 {"tool_name":"client_360","connection_key":"live_checks"}
+{"tool_name":"client_tickets","connection_key":"freshdesk"}
 {"tool_name":"expiring_maintenance","connection_key":"laravel"}
 {"tool_name":"expiring_maintenance","connection_key":"lark"}
 {"tool_name":"expiring_services","connection_key":"laravel"}
