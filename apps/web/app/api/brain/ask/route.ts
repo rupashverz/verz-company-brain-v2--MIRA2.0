@@ -1759,6 +1759,17 @@ export async function POST(req: NextRequest) {
         fanoutGroupId: conversationId,
         agentKeys: result.parts.map((p) => p.key),
         hasGaps: result.hasGaps,
+        // WHICH keys gapped, and WHY, not just that something did.
+        // fanout.ts goes to deliberate trouble to keep "refused" (permission —
+        // you may not ask this) distinct from "error" (reachable, but it
+        // broke), for the same reason tool_calls distinguishes an erroring
+        // tool from an empty one. Collapsing both into one boolean here threw
+        // that distinction away at the boundary: a caller could see a gap and
+        // not tell a permission decision from an outage. Additive fields, so
+        // no existing caller changes. Added 2026-08-28 (16.F.23) after a flaky
+        // eval could not say which of the two it had hit.
+        refusedKeys: result.parts.filter((p) => p.verdict === "refused").map((p) => p.key),
+        erroredKeys: result.parts.filter((p) => p.verdict === "error").map((p) => p.key),
         latencyMs,
       },
     };

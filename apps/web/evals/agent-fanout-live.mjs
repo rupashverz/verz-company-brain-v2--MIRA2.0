@@ -170,6 +170,7 @@ if (!env || !baseUrl || !token) {
   section("2. A genuine multi-agent question through mira-lark fans out");
   let fanoutGroupId = null;
   let agentKeys = [];
+  let erroredKeys = [];
   try {
     // A REAL, named client — the earlier "a client" (no name given) sent one
     // sub-agent into an unproductive tool-calling loop until it hit its own
@@ -182,13 +183,42 @@ if (!env || !baseUrl || !token) {
     const json = await res.json();
     ok("the response carries fanoutGroupId, not conversationId — this turn genuinely fanned out", typeof json.fanoutGroupId === "string" && !("conversationId" in json), JSON.stringify(Object.keys(json)));
     ok("2 or more agents are named", Array.isArray(json.agentKeys) && json.agentKeys.length >= 2, JSON.stringify(json.agentKeys));
-    ok("hasGaps is false — a super_admin reaches every specialist", json.hasGaps === false, JSON.stringify(json.hasGaps));
+    // SPLIT, 2026-08-28 (16.F.23). This was one assertion on `hasGaps`, and it
+    // was two claims wearing one coat. "A super_admin reaches every
+    // specialist" is a PERMISSION claim and is deterministic. `hasGaps` is
+    // also true when a reachable leg simply broke, which is a LIVENESS claim
+    // this design never promised — the comment 30 lines below blesses a
+    // `deadline:exceeded` leg as legitimate, so the same suite accepted a
+    // failed leg in one assertion and failed on it in another.
+    //
+    // Observed: 3 failures, then 19/19 on identical code minutes later. The
+    // `hosting` leg errored, and because the eval printed only 200 chars of
+    // the answer, the error message — which IS in it, under
+    // "### Hosting (could not answer)" — was lost. Hence the dump below.
+    // ASSERT THE FIELDS EXIST FIRST. This suite runs against the DEPLOYED app,
+    // so before this change shipped both checks below would read undefined,
+    // fall through `?? []`, and pass on an empty array — green while testing
+    // nothing, against a deployment that does not have the fields at all.
+    ok("the response reports WHICH keys gapped, not just that some did", Array.isArray(json.refusedKeys) && Array.isArray(json.erroredKeys), JSON.stringify({refusedKeys: json.refusedKeys, erroredKeys: json.erroredKeys}));
+    ok("no leg was REFUSED — a super_admin reaches every specialist", (json.refusedKeys ?? []).length === 0, JSON.stringify(json.refusedKeys));
+    ok("no leg ERRORED — reachable, but it broke (flaky: capture the reason below)", (json.erroredKeys ?? []).length === 0, JSON.stringify(json.erroredKeys));
+    if ((json.erroredKeys ?? []).length > 0) {
+      console.log("\n  ---- a leg errored; the full combined answer, so the next flake is diagnosable ----");
+      console.log(json.answer);
+      console.log("  ---- end ----\n");
+    }
     ok("the combined answer names each participating agent under its own heading", json.agentKeys?.every((k) => new RegExp(`### ${k.charAt(0).toUpperCase() + k.slice(1)}`, "i").test(json.answer)), json.answer?.slice(0, 200));
     fanoutGroupId = json.fanoutGroupId;
     agentKeys = json.agentKeys ?? [];
+    erroredKeys = json.erroredKeys ?? [];
   } catch (e) {
     ok("the fan-out request reached the API", false, String(e));
   }
+
+  // The legs that actually ran. An errored leg never reached the reasoner, so
+  // it has no row to find; asserting against every REQUESTED key turned a
+  // provider hiccup into three failures that read like a persistence bug.
+  const ranKeys = agentKeys.filter((k) => !erroredKeys.includes(k));
 
   if (fanoutGroupId) {
     const { data: rows, error } = await sb
@@ -199,13 +229,18 @@ if (!env || !baseUrl || !token) {
       ok("real ai_conversations rows exist for this fanout_group_id", false, error.message);
     } else {
       ok(
-        `real ai_conversations rows exist — one per participating agent (${agentKeys.length} expected)`,
-        (rows ?? []).length === agentKeys.length,
+        // One row per leg that actually RAN. An errored leg never reaches the
+        // reasoner, so it writes nothing — unlike a `deadline:exceeded` leg,
+        // which does write (see the comment below: exempt from pricing, never
+        // from existing). Counting against every REQUESTED key conflated the
+        // two and made an outage look like a persistence bug.
+        `real ai_conversations rows exist — one per leg that ran (${ranKeys.length} expected)`,
+        (rows ?? []).length === ranKeys.length,
         `${(rows ?? []).length} row(s): ${(rows ?? []).map((r) => r.assistant_key).join(", ")}`
       );
       ok(
         "every row is attributed to a REAL participating agent, each exactly once",
-        agentKeys.every((k) => (rows ?? []).filter((r) => r.assistant_key === k).length === 1),
+        ranKeys.every((k) => (rows ?? []).filter((r) => r.assistant_key === k).length === 1),
         JSON.stringify((rows ?? []).map((r) => r.assistant_key))
       );
       // A leg is exempt from pricing, never from EXISTING: lib/brain/reasoners.ts's

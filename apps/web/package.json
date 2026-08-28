@@ -168,7 +168,8 @@
     "eval:persistent-memory": "node evals/persistent-memory.mjs",
     "eval:memory-wiring-live": "node evals/memory-wiring-live.mjs",
     "eval:streaming": "node evals/streaming.mjs",
-    "eval:lark-card": "node evals/lark-card-stream.mjs"
+    "eval:lark-card": "node evals/lark-card-stream.mjs",
+    "gate:push": "node scripts/gate-push.mjs"
   },
   "dependencies": {
     "@ai-sdk/openai-compatible": "^3.0.37",

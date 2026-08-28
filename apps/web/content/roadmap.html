@@ -456,7 +456,7 @@ tr.d3 .tl-tx, tr.d4 .tl-tx { color: var(--muted, #6B6663); }
       <div class="progress">
         <div class="progress-head">
           <span class="progress-pct">76%</span>
-          <span class="progress-say"><b>690</b> done of <b>905</b> tracked tasks &middot; <b>209</b> to go (21 part done)</span>
+          <span class="progress-say"><b>695</b> done of <b>912</b> tracked tasks &middot; <b>211</b> to go (21 part done)</span>
         </div>
         <div class="bar"><i style="width:76%"></i></div>
         <p class="progress-note">
@@ -485,7 +485,7 @@ tr.d3 .tl-tx, tr.d4 .tl-tx { color: var(--muted, #6B6663); }
       <p class="doingnow idle"><b>Nothing in hand right now.</b> Next up: <code>1.4.6</code> im.chat.member.bot.deleted_v1 — not subscribed; the row goes stale</p>
 
       <details class="tasklist" open>
-        <summary>Every task, 927 of them</summary>
+        <summary>Every task, 934 of them</summary>
         <p class="tl-note">
           Generated from the same lines the bar counts, so the two cannot disagree.
           <b>Part done</b> means started and unfinished — it does <em>not</em> mean somebody is
@@ -4316,7 +4316,7 @@ tr.d3 .tl-tx, tr.d4 .tl-tx { color: var(--muted, #6B6663); }
                 </tbody>
               </table>
             </details><details class="tl-sec">
-              <summary>Phase C — the safety net <span class="tl-count">17/17</span></summary>
+              <summary>Phase C — the safety net <span class="tl-count">20/20</span></summary>
               <table class="tl">
                 <tbody>
                 <tr class="d3">
@@ -4387,6 +4387,18 @@ tr.d3 .tl-tx, tr.d4 .tl-tx { color: var(--muted, #6B6663); }
                   <td class="tl-id"><code>16.C.4</code></td>
                   <td class="tl-st"><span class="st-done">Done</span></td>
                   <td class="tl-tx">DONE 2026-08-27 — a live wrong answer, investigated to a real root cause and fixed at the layer every caller reads from, not…</td>
+                </tr><tr class="d3">
+                  <td class="tl-id"><code>16.C.5</code></td>
+                  <td class="tl-st"><span class="st-done">Done</span></td>
+                  <td class="tl-tx">DONE 2026-08-28 — the pre-push gate had quietly become the most expensive thing in the repo, and its own comment said the…</td>
+                </tr><tr class="d4">
+                  <td class="tl-id"><code>16.C.5.3</code></td>
+                  <td class="tl-st"><span class="st-done">Done</span></td>
+                  <td class="tl-tx">Fixed by reproducing CI's CONDITION, not by curating a second list. gate:push runs gate under GATE_OFFLINE=1, honoured in…</td>
+                </tr><tr class="d4">
+                  <td class="tl-id"><code>16.C.5.4</code></td>
+                  <td class="tl-st"><span class="st-done">Done</span></td>
+                  <td class="tl-tx">Measured, both directions: 47s and exit 0, 30 suites skipped, 0 failures, against minutes before. And proven it can still fail:…</td>
                 </tr>
                 </tbody>
               </table>
@@ -4637,7 +4649,7 @@ tr.d3 .tl-tx, tr.d4 .tl-tx { color: var(--muted, #6B6663); }
                 </tbody>
               </table>
             </details><details class="tl-sec">
-              <summary>Phase F — departments <span class="tl-count">26/31</span></summary>
+              <summary>Phase F — departments <span class="tl-count">28/35</span></summary>
               <table class="tl">
                 <tbody>
                 <tr class="d3">
@@ -4764,6 +4776,22 @@ tr.d3 .tl-tx, tr.d4 .tl-tx { color: var(--muted, #6B6663); }
                   <td class="tl-id"><code>16.F.22</code></td>
                   <td class="tl-st"><span class="st-done">Done</span></td>
                   <td class="tl-tx">DONE 2026-08-26 — the 16.F.17 ticket-omission finding, investigated and resolved as a direct consequence of 16.F.20 and 16.F.21,…</td>
+                </tr><tr class="d3">
+                  <td class="tl-id"><code>16.F.23</code></td>
+                  <td class="tl-st"><span class="st-done">Done</span></td>
+                  <td class="tl-tx">DONE 2026-08-28 — eval:agent-fanout-live was flaky, and the flakiness was the eval asserting more than the design promises.…</td>
+                </tr><tr class="d4">
+                  <td class="tl-id"><code>16.F.23.3</code></td>
+                  <td class="tl-st"><span class="st-done">Done</span></td>
+                  <td class="tl-tx">The route flattened a distinction the module goes to trouble to preserve.* fanout.ts keeps refused (permission) apart from error…</td>
+                </tr><tr class="d3">
+                  <td class="tl-id"><code>16.F.24</code></td>
+                  <td class="tl-st"><span class="st-open">Not started</span></td>
+                  <td class="tl-tx">Persist an errored fan-out leg. Follows directly from 16.F.23.5: three concurrent sub-calls share one provider's capacity, so a…</td>
+                </tr><tr class="d4">
+                  <td class="tl-id"><code>16.F.24.1</code></td>
+                  <td class="tl-st"><span class="st-open">Not started</span></td>
+                  <td class="tl-tx">THE CAUSE OF 16.F.23 IS STILL UNKNOWN, AND THAT IS WHY THIS ITEM EXISTS. An errored leg is shown to the asker — ### Hosting…</td>
                 </tr>
                 </tbody>
               </table>
@@ -4827,7 +4855,7 @@ tr.d3 .tl-tx, tr.d4 .tl-tx { color: var(--muted, #6B6663); }
         <table>
           <thead><tr><th>Section</th><th>Done</th><th>Open</th><th></th></tr></thead>
           <tbody>
-          <tr><td>1. Access & identity</td><td class="n">36</td><td class="n">4</td><td class="pcell"><span class="minibar"><i style="width:90%"></i></span> 90%</td></tr><tr><td>2. Admin Console</td><td class="n">61</td><td class="n">40</td><td class="pcell"><span class="minibar"><i style="width:60%"></i></span> 60%</td></tr><tr><td>2.9 Model benchmarking</td><td class="n">4</td><td class="n">1</td><td class="pcell"><span class="minibar"><i style="width:80%"></i></span> 80%</td></tr><tr><td>2.10 Admin console v2 — 🔨 *raised by Rupash 2026-08-17*</td><td class="n">20</td><td class="n">14</td><td class="pcell"><span class="minibar"><i style="width:59%"></i></span> 59%</td></tr><tr><td>2.11 Enterprise-grade sweep</td><td class="n">11</td><td class="n">10</td><td class="pcell"><span class="minibar"><i style="width:52%"></i></span> 52%</td></tr><tr><td>3. Infrastructure</td><td class="n">8</td><td class="n">16</td><td class="pcell"><span class="minibar"><i style="width:33%"></i></span> 33%</td></tr><tr><td>4. Data quality</td><td class="n">6</td><td class="n">3</td><td class="pcell"><span class="minibar"><i style="width:67%"></i></span> 67%</td></tr><tr><td>5. Knowledge — *Plan Phase 3, "ongoing"*</td><td class="n">2</td><td class="n">5</td><td class="pcell"><span class="minibar"><i style="width:29%"></i></span> 29%</td></tr><tr><td>6. MIRA's capability ladder — *Plan Phases 2, 6, 7, 8, 9, 10*</td><td class="n">26</td><td class="n">60</td><td class="pcell"><span class="minibar"><i style="width:30%"></i></span> 30%</td></tr><tr><td>7. Freshdesk AI assistant</td><td class="n">1</td><td class="n">6</td><td class="pcell"><span class="minibar"><i style="width:14%"></i></span> 14%</td></tr><tr><td>8. Commercial / Xero</td><td class="n">0</td><td class="n">6</td><td class="pcell"><span class="minibar"><i style="width:0%"></i></span> 0%</td></tr><tr><td>9. The other Brains</td><td class="n">4</td><td class="n">17</td><td class="pcell"><span class="minibar"><i style="width:19%"></i></span> 19%</td></tr><tr><td>10. Cost staging — *Plan §9*</td><td class="n">1</td><td class="n">6</td><td class="pcell"><span class="minibar"><i style="width:14%"></i></span> 14%</td></tr><tr><td>11. Adoption — *plan §10's third role*</td><td class="n">1</td><td class="n">4</td><td class="pcell"><span class="minibar"><i style="width:20%"></i></span> 20%</td></tr><tr><td>12. The role only Verz can fill — *Plan §10*</td><td class="n">0</td><td class="n">5</td><td class="pcell"><span class="minibar"><i style="width:0%"></i></span> 0%</td></tr><tr><td>13. Money redaction leaked through the byType buckets</td><td class="n">6</td><td class="n">2</td><td class="pcell"><span class="minibar"><i style="width:75%"></i></span> 75%</td></tr><tr><td>15. Platform architecture — Agent / Channel / Reasoner / Model separation</td><td class="n">71</td><td class="n">2</td><td class="pcell"><span class="minibar"><i style="width:97%"></i></span> 97%</td></tr><tr><td>16. The Company Brain platform — speed, learning, and the seams</td><td class="n">432</td><td class="n">8</td><td class="pcell"><span class="minibar"><i style="width:98%"></i></span> 98%</td></tr>
+          <tr><td>1. Access & identity</td><td class="n">36</td><td class="n">4</td><td class="pcell"><span class="minibar"><i style="width:90%"></i></span> 90%</td></tr><tr><td>2. Admin Console</td><td class="n">61</td><td class="n">40</td><td class="pcell"><span class="minibar"><i style="width:60%"></i></span> 60%</td></tr><tr><td>2.9 Model benchmarking</td><td class="n">4</td><td class="n">1</td><td class="pcell"><span class="minibar"><i style="width:80%"></i></span> 80%</td></tr><tr><td>2.10 Admin console v2 — 🔨 *raised by Rupash 2026-08-17*</td><td class="n">20</td><td class="n">14</td><td class="pcell"><span class="minibar"><i style="width:59%"></i></span> 59%</td></tr><tr><td>2.11 Enterprise-grade sweep</td><td class="n">11</td><td class="n">10</td><td class="pcell"><span class="minibar"><i style="width:52%"></i></span> 52%</td></tr><tr><td>3. Infrastructure</td><td class="n">8</td><td class="n">16</td><td class="pcell"><span class="minibar"><i style="width:33%"></i></span> 33%</td></tr><tr><td>4. Data quality</td><td class="n">6</td><td class="n">3</td><td class="pcell"><span class="minibar"><i style="width:67%"></i></span> 67%</td></tr><tr><td>5. Knowledge — *Plan Phase 3, "ongoing"*</td><td class="n">2</td><td class="n">5</td><td class="pcell"><span class="minibar"><i style="width:29%"></i></span> 29%</td></tr><tr><td>6. MIRA's capability ladder — *Plan Phases 2, 6, 7, 8, 9, 10*</td><td class="n">26</td><td class="n">60</td><td class="pcell"><span class="minibar"><i style="width:30%"></i></span> 30%</td></tr><tr><td>7. Freshdesk AI assistant</td><td class="n">1</td><td class="n">6</td><td class="pcell"><span class="minibar"><i style="width:14%"></i></span> 14%</td></tr><tr><td>8. Commercial / Xero</td><td class="n">0</td><td class="n">6</td><td class="pcell"><span class="minibar"><i style="width:0%"></i></span> 0%</td></tr><tr><td>9. The other Brains</td><td class="n">4</td><td class="n">17</td><td class="pcell"><span class="minibar"><i style="width:19%"></i></span> 19%</td></tr><tr><td>10. Cost staging — *Plan §9*</td><td class="n">1</td><td class="n">6</td><td class="pcell"><span class="minibar"><i style="width:14%"></i></span> 14%</td></tr><tr><td>11. Adoption — *plan §10's third role*</td><td class="n">1</td><td class="n">4</td><td class="pcell"><span class="minibar"><i style="width:20%"></i></span> 20%</td></tr><tr><td>12. The role only Verz can fill — *Plan §10*</td><td class="n">0</td><td class="n">5</td><td class="pcell"><span class="minibar"><i style="width:0%"></i></span> 0%</td></tr><tr><td>13. Money redaction leaked through the byType buckets</td><td class="n">6</td><td class="n">2</td><td class="pcell"><span class="minibar"><i style="width:75%"></i></span> 75%</td></tr><tr><td>15. Platform architecture — Agent / Channel / Reasoner / Model separation</td><td class="n">71</td><td class="n">2</td><td class="pcell"><span class="minibar"><i style="width:97%"></i></span> 97%</td></tr><tr><td>16. The Company Brain platform — speed, learning, and the seams</td><td class="n">437</td><td class="n">10</td><td class="pcell"><span class="minibar"><i style="width:98%"></i></span> 98%</td></tr>
           </tbody>
         </table>
       </details>
@@ -8976,10 +9004,10 @@ Phase E items gated, two deferred to Phase G, one merged.</p>
 </tr>
 <tr>
 <td>C — safety net</td>
-<td><strong>4</strong></td>
+<td><strong>5</strong></td>
 <td>4–6</td>
 <td>~54</td>
-<td>Shadow runner ~2d; the other two ride on 16.A.1&#39;s corpus. <strong>+1 on 2026-08-27</strong>: 16.C.4, a live wrong-answer (shared-hosting coverage) investigated and fixed</td>
+<td>Shadow runner ~2d; the other two ride on 16.A.1&#39;s corpus. <strong>+1 on 2026-08-27</strong>: 16.C.4, a live wrong-answer (shared-hosting coverage) investigated and fixed. <strong>+1 on 2026-08-28</strong>: 16.C.5, the pre-push gate had grown from 7 to 48 entries and was running live suites CI skips, so a flaky eval could block a push and push you toward <code>--no-verify</code>, which also disables the v1 refusal</td>
 </tr>
 <tr>
 <td>D — the seams</td>
@@ -8997,10 +9025,10 @@ Phase E items gated, two deferred to Phase G, one merged.</p>
 </tr>
 <tr>
 <td>F — departments</td>
-<td><strong>21</strong></td>
+<td><strong>23</strong></td>
 <td><strong>28.5–36</strong></td>
 <td>~112</td>
-<td>16.F.5, the second department, is ~4d and is the proof that everything before it worked. <strong>Grew 2026-08-25 three times</strong>: 16.F.14 (branding the two fields 16.F.10 shipped as the same runtime type, deferred out of that item for lack of a CI run to catch a wide mechanical miss — CI is back), 16.F.15 (agent-within-department routing — the layer 16.F.4 stops one above, and the reason 16.F.9 built eight agents with no way to reach seven of them), then 16.F.16 (deciding a question spans departments in the first place, the piece <code>fanOut()</code> was always waiting on and 16.F.13.1 deliberately refused to supply itself). <strong>+1 on 2026-08-26</strong>: 16.F.17, flipping a real door into routing mode — 16.F.15.2 wired the mechanism in and deliberately stopped short of the act itself. <strong>+3 later the same day</strong>: 16.F.18 (admin console never grew a way to see or set the department/model settings that already exist and are already live), 16.F.19 (agent-level fan-out — <code>fanOut()</code> itself is generic and already proven, so this is the decision function and dispatcher one altitude below 16.F.16, not a second combiner), 16.F.20 (the 8 Maintenance agents overlap more than their names suggest — <code>tickets</code> has no ticket tool at all — found while diagnosing why a routed answer lost its ticket section). <strong>+2 the same day again</strong>: 16.F.21 (wiring 16.F.19 into <code>/api/brain/ask</code>, mira-lark only — Rupash asked directly, the same day 16.F.19 shipped it unwired), 16.F.22 (the 16.F.17 ticket-omission finding, closed by 16.F.20+16.F.21 together rather than by a fix of its own — confirmed live, not assumed)</td>
+<td>16.F.5, the second department, is ~4d and is the proof that everything before it worked. <strong>Grew 2026-08-25 three times</strong>: 16.F.14 (branding the two fields 16.F.10 shipped as the same runtime type, deferred out of that item for lack of a CI run to catch a wide mechanical miss — CI is back), 16.F.15 (agent-within-department routing — the layer 16.F.4 stops one above, and the reason 16.F.9 built eight agents with no way to reach seven of them), then 16.F.16 (deciding a question spans departments in the first place, the piece <code>fanOut()</code> was always waiting on and 16.F.13.1 deliberately refused to supply itself). <strong>+1 on 2026-08-26</strong>: 16.F.17, flipping a real door into routing mode — 16.F.15.2 wired the mechanism in and deliberately stopped short of the act itself. <strong>+3 later the same day</strong>: 16.F.18 (admin console never grew a way to see or set the department/model settings that already exist and are already live), 16.F.19 (agent-level fan-out — <code>fanOut()</code> itself is generic and already proven, so this is the decision function and dispatcher one altitude below 16.F.16, not a second combiner), 16.F.20 (the 8 Maintenance agents overlap more than their names suggest — <code>tickets</code> has no ticket tool at all — found while diagnosing why a routed answer lost its ticket section). <strong>+2 the same day again</strong>: 16.F.21 (wiring 16.F.19 into <code>/api/brain/ask</code>, mira-lark only — Rupash asked directly, the same day 16.F.19 shipped it unwired), 16.F.22 (the 16.F.17 ticket-omission finding, closed by 16.F.20+16.F.21 together rather than by a fix of its own — confirmed live, not assumed). <strong>+2 on 2026-08-28</strong>: 16.F.23 (<code>eval:agent-fanout-live</code> flaky because the eval asserted more than the design promises, and the route flattened <code>refused</code> vs <code>error</code> into one boolean), 16.F.24 (an errored leg is persisted nowhere, so the cause of 16.F.23 was already destroyed by the time it was investigated)</td>
 </tr>
 <tr>
 <td>G</td>
@@ -10241,6 +10269,16 @@ now has to land before Phase F, not merely before production.</strong></p>
 <p><strong><code>v_website_status</code> and <code>v_client_rollup</code> both now read coverage from this one view</strong> instead of each re-deriving its own join against <code>service_lines</code> directly — the same &quot;the filter lives in the view, not in each caller&quot; rule <code>v_service_expiry</code> already established (0067). Fixing only <code>website_360</code> would have left <code>client_360</code> for &quot;Tipex&quot; the CLIENT still reporting no coverage — a fresh version of the exact two-answers-one-question bug this item exists to close, caught by checking rather than assuming client-level and website-level would agree once one was fixed. <strong><code>client360.ts</code> and <code>website360.ts</code></strong> (the only two real, user-facing direct <code>service_lines</code> queries by <code>client_id</code>/<code>website_id</code> — audited across <code>lib/brain/</code>, the other two hits are eval-fixture-only) now fetch the covered line ids from <code>v_service_line_coverage</code> first, then the real rows — one added round trip each, on the SAME parallel <code>Promise.all</code> batch both files already run.</p>
 <p><strong>Verified live, twice, against the actual incident</strong>: the exact reported question, re-asked through the fixed code — <em>&quot;Yes, tipex.com.sg is hosted by Verz... Expires: 10 Mar 2027... Status: Active&quot;</em>. And a client-level check for Tipex correctly surfaces the SAME coverage while transparently naming the shared-plan nuance unprompted — <em>&quot;the hosting line is a shared plan filed under Hanwell, not under Tipex directly... worth pulling Hanwell&#39;s record before quoting anything&quot;</em> — proving the fix doesn&#39;t just flip a boolean, it makes the real, honest shape of the record visible. Both migrations carry a <code>do $$ ... raise exception</code> self-check run at apply time against live data, not trusted from intent. <code>npm run build</code> and the full <code>npm run gate</code> both clean, run against the local dev server and again with <code>.env.local</code> moved aside.</p>
 </li>
+<li><p><del>16.C.5</del> ✅ <strong>DONE 2026-08-28 — the pre-push gate had quietly become the most expensive thing in the repo, and its own comment said the opposite.</strong> The hook ran <code>npm run gate</code> and described it as <em>&quot;exactly what CI runs … No network and no credentials&quot;</em>. True when written on 2026-08-21, when the hook called a narrow <code>docs:gate</code>. Measured: <code>gate</code> went from <strong>7 entries to 48</strong> between 2026-08-24 and 2026-08-28, one or two per commit, and a dozen of the new ones are LIVE suites calling deployed v2</p>
+<ul>
+<li><del>16.C.5.1</del> ⚠️ <strong>The drift was invisible because the live suites self-skip.</strong> They check <code>BRAIN_URL</code>/<code>BRAIN_SERVICE_TOKEN</code> and print SKIPPED when absent, so <strong>CI stayed fast and green throughout</strong> — CI has no <code>.env.local</code>. Locally <code>.env.local</code> exists, so the hook ran strictly MORE than CI did: minutes per push and real model spend, on every push, chosen by nobody. <strong>The asymmetry is the whole bug</strong> — the same script name meaning two different workloads depending on where it runs</li>
+<li><del>16.C.5.2</del> ⚠️ <strong>Worse than slow, which is why this is Phase C and not a chore.</strong> <code>eval:agent-fanout-live</code> is flaky (measured the same day: 3 failures, then 19/19 on identical code — see 16.F.23). The documented escape is <code>--no-verify</code>, and <strong><code>--no-verify</code> skips the WHOLE hook, including the refusal to push to v1</strong>. A gate that fails for reasons unrelated to its purpose trains you to disable the guard that matters. Cost and latency were the symptom; this was the actual risk</li>
+<li><del>16.C.5.3</del> ✅ <strong>Fixed by reproducing CI&#39;s CONDITION, not by curating a second list.</strong> <code>gate:push</code> runs <code>gate</code> under <code>GATE_OFFLINE=1</code>, honoured in <code>loadEnvLocal()</code> — the one function all <strong>137</strong> of these files already call — so every live suite skips for precisely the reason it skips in CI. Hand-picking &quot;safe&quot; suites would give two lists that can disagree, and <strong>this repo&#39;s whole history is two-places-that-disagree</strong>; there is nothing here to keep in step. <code>gate</code> itself is unchanged and CI still runs it</li>
+<li><del>16.C.5.4</del> ✅ <strong>Measured, both directions: 47s and exit 0, 30 suites skipped, 0 failures, against minutes before.</strong> And proven it can still fail: appending one line to <code>docs/ROADMAP.md</code> without regenerating makes <code>gate:push</code> exit 1 naming the stale page, restored clean after. <strong>A check that cannot fail is worse than no check</strong>, so the teeth were tested through the hook&#39;s real command rather than through its parts</li>
+<li><del>16.C.5.5</del> ⚠️ <strong>Two real bugs in the runner itself, both the &quot;looks fine, silently broken&quot; shape.</strong> <code>spawnSync(&quot;npm.cmd&quot;, [...])</code> fails instantly on Node 24 — it refuses to spawn a <code>.cmd</code> without a shell (the CVE-2024-27980 mitigation) — and because <code>r.error</code> was never checked it surfaced as <strong>exit 1 with no output, indistinguishable from the gate failing</strong>, blocking a push while saying nothing. Now one fixed command STRING with <code>shell: true</code> (which also clears DEP0190, since it is the args ARRAY with a shell that is deprecated), plus an explicit <code>r.error</code> branch that says <em>&quot;this is not a gate failure … do not reach for --no-verify&quot;</em></li>
+<li><del>16.C.5.6</del> ⚠️ <strong>The principle already existed, in writing, twice — and drifted anyway.</strong> 16.C.1.8 and 16.C.2.5 both reason explicitly about keeping a live suite OUT of <code>gate</code>, on cost grounds, and both are right. They were notes. The gate grew past them one commit at a time, and nobody re-read them. <strong>A rule written down is not a rule enforced</strong> — the same sentence this repo already carries about rule S5 being broken twice inside the section documenting it</li>
+</ul>
+</li>
 </ul>
 <h3 id="phase-d-the-seams">Phase D — the seams</h3>
 <ul>
@@ -10886,6 +10924,19 @@ allowedTools: serviceCaller ? undefined : copySet(identity.capabilities),
 <p><strong>Live-reproduced against today&#39;s system, twice, with 16.F.20 and 16.F.21 both in place</strong>: the exact historical question — &quot;what services SNM has with us along with their expiry dates and any recent support tickets?&quot; — now correctly fans out to <code>records</code>+<code>tickets</code> (both name <code>records</code> via its <code>what services</code> marker and <code>tickets</code> via <code>support tickets</code>), and the <code>tickets</code> sub-answer both times contains real, accurate, correctly-dated ticket data. <strong>The original failure mode — a records-routed answer completely silent about tickets — is now structurally impossible for this exact question shape</strong>: it no longer routes to <code>records</code> alone. No additional fix was needed or made; 16.F.20 (the prompt rewrite plus <code>client_tickets</code>) and 16.F.21 (fan-out actually reaching this question) together closed it as a side effect of work already planned and shipped today, not a coincidence — this is the exact question shape that motivated building both.</p>
 <p><strong>One real, smaller finding named rather than fixed</strong>: in one of the two live trials, <code>records</code>&#39;s own sub-answer included a brief &quot;Recent tickets&quot; section despite its prompt stating &quot;You do not report ticket history ... name the Tickets agent instead&quot; — a real prompt-compliance gap, not a data-loss bug (the ticket data shown was accurate), and narrower in scope than what motivated this investigation. Left for its own look: tightening <code>records</code>&#39;s prompt further risks the opposite failure (a model that now omits useful context) without a measured basis for the tighter wording, the identical caution 16.F.19&#39;s own header already states about <code>RECORD_NOUN_AFTER_RE</code>&#39;s unmeasured edge case.</p>
 <p>No new eval — <code>evals/agent-fanout-live.mjs</code> (16.F.21) already exercises the identical multi-agent dispatch mechanism this finding depends on staying fixed; a regression here would already fail that suite.</p>
+</li>
+<li><p><del>16.F.23</del> ✅ <strong>DONE 2026-08-28 — <code>eval:agent-fanout-live</code> was flaky, and the flakiness was the eval asserting more than the design promises.</strong> Measured: <strong>3 failures, then 19/19 on identical code</strong> minutes later. All three failures had one cause — the <code>hosting</code> leg errored — and the suite reported it as three unrelated-looking problems</p>
+<ul>
+<li><del>16.F.23.1</del> ⚠️ <strong>One assertion was two claims wearing one coat.</strong> <code>hasGaps === false</code>, labelled <em>&quot;a super_admin reaches every specialist&quot;</em> — a PERMISSION claim, deterministic. But <code>fanout.ts</code> sets <code>hasGaps = refusedCount + erroredCount &gt; 0</code>, so it is equally true when a reachable leg simply breaks, which is a LIVENESS claim this design never made. <strong>The same suite blessed a failed leg 30 lines further down</strong> (<em>&quot;a legitimate deadline:exceeded leg, unpriced by design&quot;</em>) while failing on one above. Now split: <code>refusedKeys</code> empty is asserted as the permission claim, <code>erroredKeys</code> empty separately as the liveness one</li>
+<li><del>16.F.23.2</del> ⚠️ <strong>The row-count assertion turned a provider hiccup into what read like a persistence bug.</strong> It expected one <code>ai_conversations</code> row per REQUESTED key. An errored leg never reaches the reasoner and writes nothing — unlike a <code>deadline:exceeded</code> leg, which does write (exempt from pricing, never from existing). Counting against every requested key conflated the two. Now counts legs that actually ran</li>
+<li><del>16.F.23.3</del> ✅ <strong>The route flattened a distinction the module goes to trouble to preserve.</strong> <code>fanout.ts</code> keeps <code>refused</code> (permission) apart from <code>error</code> (reachable, broke) <em>&quot;for the same reason <code>tool_calls</code> distinguishes an erroring tool from an empty one&quot;</em> — and <code>/api/brain/ask</code> collapsed both into one boolean at the boundary, so a caller could see a gap and not tell an access decision from an outage. <code>refusedKeys</code>/<code>erroredKeys</code> now ship alongside <code>hasGaps</code>. Additive, so no existing caller changes</li>
+<li><del>16.F.23.4</del> ⚠️ <strong>A vacuous-pass trap, caught before it could fire.</strong> This suite runs against the DEPLOYED app, so until the fields shipped both new checks would read <code>undefined</code>, fall through <code>?? []</code>, and pass on an empty array — green while testing nothing. An explicit presence assertion now fails if the deployment predates the fields. <strong>An assertion an absent field can satisfy is not an assertion</strong>, the same family as the eval that passed a refusal because the client&#39;s name appeared in it</li>
+</ul>
+</li>
+<li><p>16.F.24 ⬜ <strong>Persist an errored fan-out leg.</strong> Follows directly from 16.F.23.5: three concurrent sub-calls share one provider&#39;s capacity, so a leg failing is expected occasionally and is currently unobservable after the fact. A leg that breaks should leave the same kind of trace a <code>deadline:exceeded</code> leg does — a row with a sentinel <code>model_used</code> and zero usage — so the rate is measurable rather than anecdotal. <strong>Do not build it as a log line</strong>; the shape this repo already trusts is a row, because a rate nobody can query is a rate nobody checks</p>
+<ul>
+<li>16.F.24.1 ⬜ <strong>THE CAUSE OF 16.F.23 IS STILL UNKNOWN, AND THAT IS WHY THIS ITEM EXISTS.</strong> An errored leg is shown to the asker — <code>### Hosting (could not answer)</code> carries the message — and is persisted <strong>nowhere</strong>: no row, no <code>tool_calls</code> entry, no audit line. By the time the failure was investigated the evidence had already been destroyed by design. <code>hasGaps</code> says a gap existed and never says why. The eval now dumps the full combined answer whenever a leg errors, so the <em>next</em> occurrence is diagnosable; that is a capture, not a fix. <strong>Whether the <code>hosting</code> leg hit provider capacity, a rate limit, or a real bug is not known and is not guessed at here</strong></li>
+</ul>
 </li>
 </ul>
 <h3 id="phase-g-on-trigger-only-never-ahead">Phase G — on trigger only, never ahead</h3>

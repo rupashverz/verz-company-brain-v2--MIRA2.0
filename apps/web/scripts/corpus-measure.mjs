@@ -78,6 +78,19 @@ export function normaliseQuestion(q) {
 }
 
 export function loadEnvLocal() {
+  // GATE_OFFLINE makes this behave exactly as CI does: CI has no `.env.local`,
+  // so every live suite finds no BRAIN_URL/token and prints SKIPPED. The
+  // pre-push hook sets it so that the hook and CI run the SAME effective set.
+  //
+  // Why a flag here rather than a second list of "safe" scripts in the gate:
+  // two lists that can disagree eventually do, and this repo has the scars.
+  // 137 files call this one function, so they all inherit the behaviour and
+  // there is nothing to keep in step.
+  //
+  // NOT a way to force an offline run generally - it is read only where a
+  // missing credential already means SKIP, and a script that needs a
+  // credential to do its job still fails loudly without one.
+  if (process.env.GATE_OFFLINE === "1") return { ...process.env, BRAIN_URL: "", BRAIN_BASE_URL: "", BRAIN_API_BASE_URL: "", BRAIN_SERVICE_TOKEN: "" };
   const env = { ...process.env };
   try {
     for (const line of readFileSync(new URL("../.env.local", import.meta.url), "utf8").split("\n")) {
