@@ -1,191 +1,88 @@
 # The VPS
 
-Everything in this programme is serverless except three things. This is where
-those three live.
+Almost everything in this programme is serverless — the app is on Vercel, the
+database is Supabase, the Freshdesk and Lark syncs are GitHub Actions. This
+directory is for the work that genuinely cannot be.
 
 | | Why it cannot be serverless |
 |---|---|
-| **brain-sync** | The Laravel MySQL server whitelists source IPs. A GitHub Actions runner gets a fresh one out of most of Azure on every run, and was refused outright: `Host '64.236.134.56' is not allowed to connect to this MariaDB server`. **A stable IP is the actual product of this box.** |
-| **n8n** | Scheduled workflows and a webhook endpoint need something always on. |
-| **Dify** | Phase 4+ reasoning. Self-hosted by design, so Verz's data never leaves infrastructure Verz controls. **Needs the paid instance — see sizing below.** |
+| **brain-sync** (Laravel) | That MySQL server whitelists source IPs. A GitHub Actions runner gets a fresh one out of most of Azure on every run, and was refused outright: `Host '64.236.134.56' is not allowed to connect to this MariaDB server`. **A stable IP is the actual product of this box.** |
+| **the 16.D.5 worker** *(not built yet)* | Vercel's ceiling is 120s, measured from a real `Vercel Runtime Timeout Error`. Task-lane work runs for minutes. |
 
----
+## What changed on 2026-08-28, and why most of this file was rewritten
 
-## Sizing, and choosing where to run it
+This directory was written on 2026-08-15 for a **fresh, dedicated DigitalOcean
+droplet running n8n, Dify and the syncs**. All three premises are now wrong:
 
-Nothing here is provider-specific — it is Ubuntu, Docker Compose and cron. Any
-of the options below runs it unchanged. What differs is only how big a box the
-free period gets you, and that decides whether **Dify** fits.
+- **n8n is retired** (§3.4). Its workflows moved to GitHub Actions.
+- **Dify has not been triggered.** It is a Phase G item — *"on trigger only,
+  never ahead"* — waiting on a department with a genuinely multi-step workflow.
+  The old sizing section here specified 8 GB / 4 vCPU on Dify's account, which
+  sized a machine for software nobody has been asked to run.
+- **The box is not fresh and not dedicated.** It is an existing 6 vCPU / 12 GB
+  VPS that already runs **Coolify and an unrelated project**.
 
-**The number that decides everything: Dify's own README requires
-`CPU >= 2 Core, RAM >= 4 GiB`,** and that is a floor for a roughly nine-service
-stack, not a comfortable figure. Below it Dify does not start — it is not a
-question of being slow. n8n, Caddy and the syncs are far lighter and fit
-almost anywhere.
+That last one is the constraint everything else here now bends around.
 
-So the free offers split into two kinds, and the distinction matters more than
-the headline number:
+## The rules that come from sharing the host
 
-**Spec-locked trials** give you a fixed, small machine for a long time.
-Alibaba's individual ECS trial is 1 core / 1 GB for 12 months, or 2 core / 2 GB
-for 3 months. Both are **below Dify's minimum**, so this kind of trial can
-carry n8n and the syncs — the half that needs the fixed IP — but never Dify.
+**1. Nothing here publishes a port.** `brain-sync` dials out to Laravel's
+MySQL; the worker will poll a queue table in Supabase. Neither listens. So
+there is no domain to route, no certificate to obtain, and nothing to contend
+with Coolify's proxy over. The old `caddy` service bound `80:80` and `443:443`
+and has been removed — starting it as written would have fought Coolify's own
+proxy and taken down the other project.
 
-**Credit-based trials** give you a budget and let you size the machine
-yourself, which is the only way to run Dify for free:
+If a service here ever needs `ports:`, stop and re-read this section. That
+property is what makes sharing the host safe.
 
-| | Credit | Window | Singapore | 8 GB box fits? |
-|---|---|---|---|---|
-| **DigitalOcean** | $200 | 60 days | SGP1 | Yes — $48/mo droplet, ~$96 for the window |
-| **Google Cloud** | $300 | 90 days | asia-southeast1 | Yes, with the longest runway |
-| **Vultr** | up to $300 | 30 days | Singapore | Yes, but only a month |
-| **Linode** | $100 | 60 days | Singapore | Tight at 8 GB; fine at 4 GB |
+**2. Nothing in the question lane moves here.** ADR §15.2 rejected *"everything
+on one VPS"* because it puts the ~95% of traffic that is questions behind a
+single point of failure. If this box dies, queued work stalls and MIRA keeps
+answering from Vercel. Sharing a host with an unrelated project is acceptable
+**because** of that, and stops being acceptable the moment something
+user-facing lands here.
 
-**Chosen, 2026-08-15: DigitalOcean.** 60 days is enough to get Dify genuinely
-evaluated rather than merely installed, an 8 GB droplet costs well under the
-credit, the Singapore region is one dropdown, and a droplet's public IP is
-stable for its lifetime — no separate reserved-IP resource to remember, which
-matters because that IP is what goes in the cPanel whitelist. Everything in
-this directory assumes exactly this shape: Ubuntu 24.04 + Docker + ufw.
+**3. `bootstrap.sh` has been deleted, and it is worth knowing what it did.**
+It provisioned a bare Ubuntu box, and two of its steps are destructive to
+anything already running on a host:
 
-**Google Cloud** if the longest free window matters more than simplicity: $300
-over 90 days, same Singapore region. The cost is setup — VPC firewall rules,
-and a static external IP is a separate resource you must reserve or the
-address changes on stop/start.
+- `ufw --force reset` wipes every firewall rule and re-adds only 22/80/443 —
+  removing Coolify's own dashboard port and any port the other project
+  publishes. Silently, from a script whose name sounds harmless.
+- `apt-get install docker-ce` on a host where Docker is already installed can
+  upgrade and restart the daemon, bouncing every container on the box.
 
-Whichever you pick, size it **4 vCPU / 8 GB**. 4 GB technically clears Dify's
-minimum and then leaves nothing for n8n, Postgres and a sync container that
-briefly loads several thousand rows.
+It was removed rather than guarded because it could only fail or be dangerous:
+it hard-requires a `.env` of settings for `caddy` and `n8n`, both of which are
+gone from the compose file, so on any host it either dies on a missing file or
+gets past that check and reconfigures the machine. `.env.example` went with it
+— the compose file now interpolates no variables at all.
 
-**If you deliberately start small** — a 1 GB box for n8n and the syncs, adding
-Dify later — that works too, and `bootstrap.sh` creates a 2 GB swapfile
-automatically on anything under 2 GB. Without it the 02:15 sync spike triggers
-the OOM killer, which tends to kill n8n rather than the sync that caused the
-spike, so the symptom appears hours later as "the digest stopped posting".
+Git history keeps both if a genuinely dedicated box is ever provisioned, but
+it would need rewriting for the current stack rather than re-running.
 
-### Two things to get right at creation time, on any provider
+**4. Set container limits.** They do not stop the kernel's OOM killer choosing
+a victim by footprint, but they stop this stack being the reason it has to
+choose. `brain-sync` is capped at 768 MB and 1 CPU.
 
-- **Region: Singapore.** Next to Supabase, and on a spec-locked trial the
-  region is usually fixed when you claim it.
-- **A stable public IP.** This is the entire reason the box exists. On
-  DigitalOcean the droplet's IP qualifies; on Google Cloud and Alibaba you
-  must reserve a static IP / bind an Elastic IP explicitly. If the address
-  changes, the Laravel sync starts failing exactly as it did on GitHub's
-  runners, and the error reads as a database problem rather than a
-  networking one.
+## Standing it up on the shared host
 
-**Migrating later is cheap** — clone the repo, fill in two env files, run
-`bootstrap.sh`. The one thing that must follow you is the whitelisted IP, so
-update cPanel → Remote MySQL when you move.
-
-**Two DNS records**, both A records pointing at the server's IP, created
-**before** the first `docker compose up`:
-
-```
-n8n.verzdesign.com   ->  <server ip>
-ai.verzdesign.com    ->  <server ip>
-```
-
-Caddy asks Let's Encrypt for certificates the moment it starts. If the
-records are not live, the challenge fails and Caddy retries on a backoff that
-looks like a hang rather than an error.
-
-**One cPanel change.** Add the server's IP under **Remote MySQL** on the
-Laravel host. Without it the Laravel sync fails on this box exactly as it
-did on GitHub's runners, and the main reason for the server is unrealised.
-
----
-
-## Standing it up
+Everything `bootstrap.sh` would have provisioned — Docker, Compose — is
+already present. What remains:
 
 ```bash
-git clone https://github.com/rupashverz/verz-company-brain.git /opt/verz-brain
+git clone https://github.com/rupashverz/verz-company-brain-v2.git /opt/verz-brain
 cd /opt/verz-brain/infra/vps
-cp .env.example .env && cp sync.env.example sync.env
-# fill both in — every secret marked GENERATE with: openssl rand -base64 32
-sudo ./bootstrap.sh
+cp sync.env.example sync.env && chmod 600 sync.env   # then fill it in
+docker compose --profile manual build brain-sync
 ```
 
-`bootstrap.sh` installs Docker, sets the clock to Singapore, configures ufw
-(22/80/443 only), enables unattended security upgrades, builds the sync image,
-and installs the cron schedule and log rotation. It is re-runnable and it
-**does not start anything** — starting is deliberate, and it checks your
-config first so a missing value fails in five seconds rather than halfway
-through a deploy.
+Then the cron entry — see `crontab.example`, and substitute `__COMPOSE_DIR__`.
 
-Then:
-
-```bash
-docker compose up -d
-docker compose logs -f caddy    # watch the certificate be issued
-```
-
-### Import the workflows
-
-They are mounted read-only at `/workflows` inside the container:
-
-```bash
-docker compose exec n8n n8n import:workflow --separate --input=/workflows
-```
-
-Then open `https://n8n.verzdesign.com`, and for each workflow:
-
-1. Create the two credentials (`automation/n8n/README.md` lists them) and
-   select them on the nodes that need them.
-2. **Execute once by hand before activating.** A scheduled workflow that has
-   never been run is a workflow whose first run happens at 08:00 with nobody
-   watching.
-3. Activate.
-
-### Point the Brain at n8n
-
-In Vercel, set `N8N_WEBHOOK_BASE_URL=https://n8n.verzdesign.com/webhook` and
-`N8N_WEBHOOK_SECRET` to the same value as the n8n Header Auth credential.
-Until **both** are set the Freshdesk route deliberately skips the handoff and
-logs why — it will not call n8n unauthenticated.
-
----
-
-## Dify
-
-**Stage 2 only.** Check you are on the paid instance first — `free -g` should
-show at least 4, and Dify's own minimum is `CPU >= 2 Core, RAM >= 4 GiB`. On
-the 1 GB trial box this section will fail partway through container startup,
-which is a slow and confusing way to discover the box is too small.
-
-Dify ships around nine services and its compose file changes between
-releases. Copying it into this repo would mean running a stale fork of
-someone else's deployment, so run theirs:
-
-```bash
-git clone https://github.com/langgenius/dify.git /opt/dify
-cd /opt/dify/docker
-cp .env.example .env
-```
-
-Two edits to that `.env` before starting:
-
-```
-EXPOSE_NGINX_PORT=8080
-# Bind to loopback. Caddy reaches it via host.docker.internal; nothing else
-# should be able to reach it at all. Dify's default exposes it on 0.0.0.0,
-# where the firewall is then the only thing between the internet and an
-# unauthenticated setup page.
-NGINX_HOST=127.0.0.1
-```
-
-```bash
-docker compose up -d
-```
-
-Configure it at `https://ai.verzdesign.com` — the first visitor sets the admin
-account, so do that immediately rather than leaving it open.
-
-Then follow `docs/DIFY_SETUP.md`, which covers the part that actually matters
-architecturally: pointing Dify's knowledge at the Brain's own retrieval
-endpoint so Verz's SOPs are never copied into Dify.
-
----
+**The IP still has to be whitelisted** on the Laravel MySQL host before any of
+this works. That is R5, and no amount of local configuration substitutes for
+it: the sync will simply be refused.
 
 ## Running and checking things
 
@@ -203,52 +100,42 @@ cat /etc/cron.d/verz-brain-sync
 docker compose run --rm brain-sync node scripts/reconcile-laravel.mjs
 ```
 
-`docker compose run --rm` is used rather than a long-running scheduler
-container: cron owns the logging and the failure mail, nothing holds a MySQL
-connection open between runs, and the manual command above is identical to
-the scheduled one.
-
----
+`docker compose run --rm` rather than a long-running scheduler container: cron
+owns the logging and the failure mail, nothing holds a MySQL connection open
+between runs, and the manual command above is identical to the scheduled one.
 
 ## What this box does *not* do, stated plainly
 
-**The Lark sync cannot be scheduled *yet*.** `sync-lark.mjs` runs lark-cli
-under a *user* OAuth token cached in an OS keychain, and a container has
-neither keychain nor browser. Its cron entry is present but commented out.
+**The Lark sync is not scheduled here, and no longer needs to be.** An earlier
+version of this file said it *could* not be — that `sync-lark.mjs` needed a
+user OAuth token in an OS keychain a container does not have. That was true
+when written and is **stale now**: `--as bot` mints a tenant token from the app
+secret with no user session, `base:record:read` was subsequently applied, and
+the sync runs on GitHub Actions on a schedule. Running it here as well would
+double-sync — two writers, same tables, no coordination — so its cron line has
+been removed rather than left commented out.
 
-An earlier version of this file called the fix "a rewrite of the fetch
-layer". That was wrong, and probing it settled the matter — lark-cli accepts
-`--as bot`:
-
-```
-lark-cli base +record-list --base-token <production> --table-id <t> --as bot
--> {"identity":"bot","code":99991672,"missing_scopes":["base:record:read"]}
-```
-
-The request reached Lark's API and was rejected **purely on scope**, which
-means `--as bot` already mints a tenant token from the app secret with no
-user session involved. The fix is three steps: apply `base:record:read` in
-the developer console, release a version, add `--as bot` to the sync's
-arguments. Probably a fourth — adding the app as a collaborator on the Base
-document, which Lark gates separately from API scopes; unverified, because
-the scope check fails first.
+Still true and worth keeping: the bot identity holds `base:record:read` and
+nothing else. `base:table:read` remains unapplied, so `base +table-list` and
+its authoritative `records_count` are unavailable to anything running as the
+bot.
 
 **Freshdesk stays in GitHub Actions.** It works there and needs no fixed IP.
-Its cron entry here is commented out. Run it in one place — two syncs writing
-at once race on the same read-then-write client resolution.
+Run it in one place — two syncs writing at once race on the same
+read-then-write client resolution.
 
----
+**No TLS, no reverse proxy, no inbound anything.** See rule 1.
 
 ## Backups
 
-`docker compose` volumes hold n8n's database (workflows, credentials,
-execution history) and Caddy's certificates. Dify's volumes hold its apps and
-conversation history.
+There is nothing here to back up, and that is deliberate.
 
-Neither holds client data — that lives in Supabase, which has its own
-backups. So the realistic loss from this box burning down is the workflow
-configuration, which is version-controlled in `automation/n8n/workflows/`,
-and the credentials, which are re-enterable.
+The old version of this section listed n8n's database and Caddy's
+certificates. Both services are gone. What remains is a one-shot container
+built from this repo and a `sync.env` file — the image is reproducible from
+git, and the secrets are re-enterable from the same place they came from.
 
-Worth a weekly `docker compose exec n8n-db pg_dump -U n8n n8n` to object
-storage anyway, once there is more here than three workflows.
+**No client data lives on this box.** It passes through `brain-sync` on its way
+from Laravel to Supabase, which has its own backups. The realistic loss from
+this machine burning down is an afternoon of re-provisioning, and that is the
+correct amount of loss for a machine shared with somebody else's project.

@@ -29,7 +29,10 @@ PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
 # lark-cli defaulted to a USER OAuth token cached in an OS keychain — no
 # keychain and no browser in a container.
 #
-# sync-lark.mjs now passes `--as bot`, which mints a tenant token from the app
+# REMOVED 2026-08-28 — the Lark sync runs on GitHub Actions and is proven there
+# (R5). Leaving it here too would double-sync: two writers, same tables, no
+# coordination. This box exists for the LARAVEL sync, which is the one a
+# runner cannot do because that MySQL host whitelists source IPs.
 # id and secret instead. Two things had to land on the Lark side, and both were
 # confirmed by the error CHANGING rather than by anyone saying so:
 #   base:record:read granted   ->  99991672 app_scope_not_applied  disappeared
@@ -53,6 +56,7 @@ PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
 # 30 3 * * * root cd __COMPOSE_DIR__ && docker compose run --rm brain-sync node scripts/sync-freshdesk.mjs >> /var/log/verz-brain-sync.log 2>&1
 
 # Log rotation is handled by logrotate (/etc/logrotate.d/verz-brain-sync,
-# installed by bootstrap.sh), not by a cron line that truncates. Truncating
+# install it by hand; bootstrap.sh was removed 2026-08-28), not by a cron
+# line that truncates. Truncating
 # weekly would throw away the record of a failure that happened an hour
 # before it ran, which is exactly the record you want.
