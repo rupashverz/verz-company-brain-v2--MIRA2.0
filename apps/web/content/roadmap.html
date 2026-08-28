@@ -431,6 +431,7 @@ tr.d3 .tl-tx, tr.d4 .tl-tx { color: var(--muted, #6B6663); }
       <a class="t3" href="#working-two-sessions-at-once-the-claim-board">Working two sessions at once — the claim board</a>
       <a class="t3" href="#how-this-roadmap-is-amended-a-standing-rule">How this roadmap is amended — a standing rule</a>
       <a class="t3" href="#phase-0-step-by-step">Phase 0, step by step</a>
+      <a class="t3" href="#the-waves-agreed-2026-08-28">The waves, agreed 2026-08-28</a>
       <a class="t3" href="#phase-0-15-39-s-live-defects-wiring-and-the-idle-capability-">Phase 0 — §15's live defects, wiring, and the idle capability (~7 days)</a>
       <a class="t3" href="#phase-a-speed-the-risk-that-matters">Phase A — speed (the risk that matters)</a>
       <a class="t3" href="#phase-b-security-now-the-largest-phase-deliberately">Phase B — security (now the largest phase, deliberately)</a>
@@ -456,7 +457,7 @@ tr.d3 .tl-tx, tr.d4 .tl-tx { color: var(--muted, #6B6663); }
       <div class="progress">
         <div class="progress-head">
           <span class="progress-pct">76%</span>
-          <span class="progress-say"><b>701</b> done of <b>924</b> tracked tasks &middot; <b>217</b> to go (24 part done)</span>
+          <span class="progress-say"><b>708</b> done of <b>928</b> tracked tasks &middot; <b>214</b> to go (22 part done)</span>
         </div>
         <div class="bar"><i style="width:76%"></i></div>
         <p class="progress-note">
@@ -476,7 +477,7 @@ tr.d3 .tl-tx, tr.d4 .tl-tx { color: var(--muted, #6B6663); }
 
       <div class="counts">
         <div class="count"><b>22</b><span>sections</span></div>
-        <div class="count"><b>129</b><span>headings</span></div>
+        <div class="count"><b>130</b><span>headings</span></div>
         <div class="count is-you"><b>18</b><span>waiting on you</span></div>
         <div class="count"><b>16</b><span>gated on a trigger</span></div>
         <a class="count count-link" href="#phase-g-on-trigger-only-never-ahead"><b>15</b><span>Phase G &middot; on trigger only</span></a>
@@ -485,7 +486,7 @@ tr.d3 .tl-tx, tr.d4 .tl-tx { color: var(--muted, #6B6663); }
       <p class="doingnow idle"><b>Nothing in hand right now.</b> Next up: <code>1.4.6</code> im.chat.member.bot.deleted_v1 — not subscribed; the row goes stale</p>
 
       <details class="tasklist" open>
-        <summary>Every task, 946 of them</summary>
+        <summary>Every task, 950 of them</summary>
         <p class="tl-note">
           Generated from the same lines the bar counts, so the two cannot disagree.
           <b>Part done</b> means started and unfinished — it does <em>not</em> mean somebody is
@@ -4403,7 +4404,7 @@ tr.d3 .tl-tx, tr.d4 .tl-tx { color: var(--muted, #6B6663); }
                 </tbody>
               </table>
             </details><details class="tl-sec">
-              <summary>Phase D — the seams <span class="tl-count">17/26</span></summary>
+              <summary>Phase D — the seams <span class="tl-count">24/30</span></summary>
               <table class="tl">
                 <tbody>
                 <tr class="d3">
@@ -4464,12 +4465,16 @@ tr.d3 .tl-tx, tr.d4 .tl-tx { color: var(--muted, #6B6663); }
                   <td class="tl-tx">Async queue plus an always-on worker. Removes Vercel's 120s ceiling for long work, and is the only way the Laravel sync can run…</td>
                 </tr><tr class="d4">
                   <td class="tl-id"><code>16.D.5.1</code></td>
-                  <td class="tl-st"><span class="st-part">Part done</span></td>
-                  <td class="tl-tx">The queue schema — migration 0167_job_queue.sql, written and reviewed, NOT YET APPLIED. supabase db push was refused by the…</td>
+                  <td class="tl-st"><span class="st-done">Done</span></td>
+                  <td class="tl-tx">The queue schema — migration 0167_job_queue.sql, APPLIED 2026-08-28. Four states (pending/running/succeeded/dead) with…</td>
                 </tr><tr class="d4">
                   <td class="tl-id"><code>16.D.5.2</code></td>
-                  <td class="tl-st"><span class="st-part">Part done</span></td>
-                  <td class="tl-tx">Claim semantics, and the proof they can fail — evals/job-queue.mjs, written, NOT YET RUN (it needs 16.D.5.1 applied). Ten…</td>
+                  <td class="tl-st"><span class="st-done">Done</span></td>
+                  <td class="tl-tx">Claim semantics PROVEN — evals/job-queue.mjs, 33 passed, 0 failed against the real database. The two that carry the weight:…</td>
+                </tr><tr class="d4">
+                  <td class="tl-id"><code>16.D.5.12</code></td>
+                  <td class="tl-st"><span class="st-done">Done</span></td>
+                  <td class="tl-tx">A REAL BUG, FOUND ONLY BY RUNNING IT — claim_job returned a ROW OF NULLS on an empty queue (migration 0168). returns jobs in…</td>
                 </tr><tr class="d4">
                   <td class="tl-id"><code>16.D.5.4</code></td>
                   <td class="tl-st"><span class="st-done">Done</span></td>
@@ -4484,8 +4489,20 @@ tr.d3 .tl-tx, tr.d4 .tl-tx { color: var(--muted, #6B6663); }
                   <td class="tl-tx">The property that makes sharing the host safe, written down where it will be read. Nothing in this stack publishes a port —…</td>
                 </tr><tr class="d4">
                   <td class="tl-id"><code>16.D.5.7</code></td>
-                  <td class="tl-st"><span class="st-open">Not started</span></td>
-                  <td class="tl-tx">The worker itself.** Deliberately NOT declared in docker-compose.yml yet: a compose service pointing at a command nobody can…</td>
+                  <td class="tl-st"><span class="st-done">Done</span></td>
+                  <td class="tl-tx">WAVE 1 DONE 2026-08-28 — the worker runs on the VPS and does work.** scripts/worker.mjs, plus scripts/enqueue.mjs to put a job on…</td>
+                </tr><tr class="d4">
+                  <td class="tl-id"><code>16.D.5.7.1</code></td>
+                  <td class="tl-st"><span class="st-done">Done</span></td>
+                  <td class="tl-tx">One job at a time, deliberately.** The failure being avoided is not a slow queue, it is N jobs deciding together that they need…</td>
+                </tr><tr class="d4">
+                  <td class="tl-id"><code>16.D.5.7.3</code></td>
+                  <td class="tl-st"><span class="st-done">Done</span></td>
+                  <td class="tl-tx">The lease is sized per KIND, in a second round trip.** A single lease long enough for the slowest possible handler would leave a…</td>
+                </tr><tr class="d4">
+                  <td class="tl-id"><code>16.D.5.7.4</code></td>
+                  <td class="tl-st"><span class="st-done">Done</span></td>
+                  <td class="tl-tx">The Laravel sync was deliberately NOT moved onto the queue.** It runs on cron from this same box and works — exit 0, 19 integrity…</td>
                 </tr><tr class="d4">
                   <td class="tl-id"><code>16.D.5.8</code></td>
                   <td class="tl-st"><span class="st-done">Done</span></td>
@@ -4903,7 +4920,7 @@ tr.d3 .tl-tx, tr.d4 .tl-tx { color: var(--muted, #6B6663); }
         <table>
           <thead><tr><th>Section</th><th>Done</th><th>Open</th><th></th></tr></thead>
           <tbody>
-          <tr><td>1. Access & identity</td><td class="n">36</td><td class="n">4</td><td class="pcell"><span class="minibar"><i style="width:90%"></i></span> 90%</td></tr><tr><td>2. Admin Console</td><td class="n">61</td><td class="n">40</td><td class="pcell"><span class="minibar"><i style="width:60%"></i></span> 60%</td></tr><tr><td>2.9 Model benchmarking</td><td class="n">4</td><td class="n">1</td><td class="pcell"><span class="minibar"><i style="width:80%"></i></span> 80%</td></tr><tr><td>2.10 Admin console v2 — 🔨 *raised by Rupash 2026-08-17*</td><td class="n">20</td><td class="n">14</td><td class="pcell"><span class="minibar"><i style="width:59%"></i></span> 59%</td></tr><tr><td>2.11 Enterprise-grade sweep</td><td class="n">11</td><td class="n">10</td><td class="pcell"><span class="minibar"><i style="width:52%"></i></span> 52%</td></tr><tr><td>3. Infrastructure</td><td class="n">8</td><td class="n">16</td><td class="pcell"><span class="minibar"><i style="width:33%"></i></span> 33%</td></tr><tr><td>4. Data quality</td><td class="n">6</td><td class="n">3</td><td class="pcell"><span class="minibar"><i style="width:67%"></i></span> 67%</td></tr><tr><td>5. Knowledge — *Plan Phase 3, "ongoing"*</td><td class="n">2</td><td class="n">5</td><td class="pcell"><span class="minibar"><i style="width:29%"></i></span> 29%</td></tr><tr><td>6. MIRA's capability ladder — *Plan Phases 2, 6, 7, 8, 9, 10*</td><td class="n">26</td><td class="n">60</td><td class="pcell"><span class="minibar"><i style="width:30%"></i></span> 30%</td></tr><tr><td>7. Freshdesk AI assistant</td><td class="n">1</td><td class="n">6</td><td class="pcell"><span class="minibar"><i style="width:14%"></i></span> 14%</td></tr><tr><td>8. Commercial / Xero</td><td class="n">0</td><td class="n">6</td><td class="pcell"><span class="minibar"><i style="width:0%"></i></span> 0%</td></tr><tr><td>9. The other Brains</td><td class="n">4</td><td class="n">17</td><td class="pcell"><span class="minibar"><i style="width:19%"></i></span> 19%</td></tr><tr><td>10. Cost staging — *Plan §9*</td><td class="n">1</td><td class="n">6</td><td class="pcell"><span class="minibar"><i style="width:14%"></i></span> 14%</td></tr><tr><td>11. Adoption — *plan §10's third role*</td><td class="n">1</td><td class="n">4</td><td class="pcell"><span class="minibar"><i style="width:20%"></i></span> 20%</td></tr><tr><td>12. The role only Verz can fill — *Plan §10*</td><td class="n">0</td><td class="n">5</td><td class="pcell"><span class="minibar"><i style="width:0%"></i></span> 0%</td></tr><tr><td>13. Money redaction leaked through the byType buckets</td><td class="n">6</td><td class="n">2</td><td class="pcell"><span class="minibar"><i style="width:75%"></i></span> 75%</td></tr><tr><td>15. Platform architecture — Agent / Channel / Reasoner / Model separation</td><td class="n">71</td><td class="n">2</td><td class="pcell"><span class="minibar"><i style="width:97%"></i></span> 97%</td></tr><tr><td>16. The Company Brain platform — speed, learning, and the seams</td><td class="n">443</td><td class="n">16</td><td class="pcell"><span class="minibar"><i style="width:97%"></i></span> 97%</td></tr>
+          <tr><td>1. Access & identity</td><td class="n">36</td><td class="n">4</td><td class="pcell"><span class="minibar"><i style="width:90%"></i></span> 90%</td></tr><tr><td>2. Admin Console</td><td class="n">61</td><td class="n">40</td><td class="pcell"><span class="minibar"><i style="width:60%"></i></span> 60%</td></tr><tr><td>2.9 Model benchmarking</td><td class="n">4</td><td class="n">1</td><td class="pcell"><span class="minibar"><i style="width:80%"></i></span> 80%</td></tr><tr><td>2.10 Admin console v2 — 🔨 *raised by Rupash 2026-08-17*</td><td class="n">20</td><td class="n">14</td><td class="pcell"><span class="minibar"><i style="width:59%"></i></span> 59%</td></tr><tr><td>2.11 Enterprise-grade sweep</td><td class="n">11</td><td class="n">10</td><td class="pcell"><span class="minibar"><i style="width:52%"></i></span> 52%</td></tr><tr><td>3. Infrastructure</td><td class="n">8</td><td class="n">16</td><td class="pcell"><span class="minibar"><i style="width:33%"></i></span> 33%</td></tr><tr><td>4. Data quality</td><td class="n">6</td><td class="n">3</td><td class="pcell"><span class="minibar"><i style="width:67%"></i></span> 67%</td></tr><tr><td>5. Knowledge — *Plan Phase 3, "ongoing"*</td><td class="n">2</td><td class="n">5</td><td class="pcell"><span class="minibar"><i style="width:29%"></i></span> 29%</td></tr><tr><td>6. MIRA's capability ladder — *Plan Phases 2, 6, 7, 8, 9, 10*</td><td class="n">26</td><td class="n">60</td><td class="pcell"><span class="minibar"><i style="width:30%"></i></span> 30%</td></tr><tr><td>7. Freshdesk AI assistant</td><td class="n">1</td><td class="n">6</td><td class="pcell"><span class="minibar"><i style="width:14%"></i></span> 14%</td></tr><tr><td>8. Commercial / Xero</td><td class="n">0</td><td class="n">6</td><td class="pcell"><span class="minibar"><i style="width:0%"></i></span> 0%</td></tr><tr><td>9. The other Brains</td><td class="n">4</td><td class="n">17</td><td class="pcell"><span class="minibar"><i style="width:19%"></i></span> 19%</td></tr><tr><td>10. Cost staging — *Plan §9*</td><td class="n">1</td><td class="n">6</td><td class="pcell"><span class="minibar"><i style="width:14%"></i></span> 14%</td></tr><tr><td>11. Adoption — *plan §10's third role*</td><td class="n">1</td><td class="n">4</td><td class="pcell"><span class="minibar"><i style="width:20%"></i></span> 20%</td></tr><tr><td>12. The role only Verz can fill — *Plan §10*</td><td class="n">0</td><td class="n">5</td><td class="pcell"><span class="minibar"><i style="width:0%"></i></span> 0%</td></tr><tr><td>13. Money redaction leaked through the byType buckets</td><td class="n">6</td><td class="n">2</td><td class="pcell"><span class="minibar"><i style="width:75%"></i></span> 75%</td></tr><tr><td>15. Platform architecture — Agent / Channel / Reasoner / Model separation</td><td class="n">71</td><td class="n">2</td><td class="pcell"><span class="minibar"><i style="width:97%"></i></span> 97%</td></tr><tr><td>16. The Company Brain platform — speed, learning, and the seams</td><td class="n">450</td><td class="n">13</td><td class="pcell"><span class="minibar"><i style="width:97%"></i></span> 97%</td></tr>
           </tbody>
         </table>
       </details>
@@ -9832,6 +9849,59 @@ the same page say the same thing again.</p>
 </li>
 </ul>
 <hr>
+<h3 id="the-waves-agreed-2026-08-28">The waves, agreed 2026-08-28</h3>
+<p>Rupash: <em>&quot;what next tasks? can you do it in Waves?&quot;</em> — then <em>&quot;run now&quot;</em>.</p>
+<p>Ordering only. <strong>No item below is new</strong> and none is restated here; each wave
+names ids that already exist above, so the progress bar keeps counting them
+once. A wave is a claim about SEQUENCE and DEPENDENCY, not a new scope.</p>
+<div class="tscroll"><table>
+<thead>
+<tr>
+<th>Wave</th>
+<th>Items</th>
+<th>Why these, in this order</th>
+<th>Needs Rupash</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><strong>1 — a queue that does work</strong></td>
+<td>16.D.5.7</td>
+<td>The schema is applied and proven (33/33). The worker is the only thing between a queue that passes tests and a queue that runs jobs</td>
+<td>no</td>
+</tr>
+<tr>
+<td><strong>2 — see what is happening</strong></td>
+<td>16.D.5.10 → 16.D.3 → 16.F.24</td>
+<td><strong>The order is a dependency, not a preference.</strong> Langfuse needs inbound HTTP on a subdomain through Traefik, so the host-exposure question must be settled BEFORE it, not after — standing up a second public surface on a box with no firewall would be adding to the problem while measuring it. 16.F.24 then closes the gap that made the 16.F.23 flake undiagnosable</td>
+<td>the ufw-vs-Traefik choice</td>
+</tr>
+<tr>
+<td><strong>3 — the three risks that are not preferences</strong></td>
+<td>R25 · R16 · R24</td>
+<td>R25: the nightly backup has never once been restored. R16: it writes real client names, emails and contract values to a git branch. R24: there is no way to export or erase one person&#39;s data — <strong>that one IS PDPA</strong>, which his own notes put at the top</td>
+<td>R24 is a policy call</td>
+</tr>
+<tr>
+<td><strong>4 — the permission model</strong></td>
+<td>R12 → 16.F.5</td>
+<td>The per-user / per-agent / per-data specification he wrote out in full. 16.F.5 is its proof, not a separate feature: a second department is what demonstrates the third is configuration</td>
+<td>R45 — which department</td>
+</tr>
+<tr>
+<td><strong>5 — answer quality</strong></td>
+<td>R8 · notes 12/14/15/19</td>
+<td>What counts as a good answer; citations and last-synced stamps in replies; the AI-generated disclaimer; hallucination controls; token cost</td>
+<td>R8 is a judgement only he can make</td>
+</tr>
+</tbody></table></div>
+<p><strong>Waves 1 and 2 run largely unattended. Waves 3, 4 and 5 each OPEN with a
+decision</strong>, so starting one of them cold stalls on its first item rather than
+its last — which is the reason for this order and not a claim that the risks in
+wave 3 matter less than the worker in wave 1.</p>
+<p><strong>What this ordering deliberately does NOT do:</strong> bring any Phase G item
+forward. Dify, MCP, pgvector and the nine gated Phase E items stay on their
+triggers. A wave plan is exactly the kind of document that quietly promotes
+&quot;next&quot; into &quot;now&quot;.</p>
 <h3 id="phase-0-15-39-s-live-defects-wiring-and-the-idle-capability-">Phase 0 — §15&#39;s live defects, wiring, and the idle capability (~7 days)</h3>
 <blockquote>
 <p><strong>Three items added 2026-08-21 from <code>docs/INDEPENDENT_REVIEW.md</code>.</strong> All
@@ -10359,13 +10429,20 @@ now has to land before Phase F, not merely before production.</strong></p>
 </ul>
 </li>
 <li>16.D.5 🔨 Async queue plus an always-on worker. Removes Vercel&#39;s 120s ceiling for long work, and is the only way the Laravel sync can run unattended, because that MySQL host whitelists source IPs. <strong>Host decided 2026-08-28: Rupash&#39;s EXISTING 6 vCPU / 12 GB VPS, already running Coolify and an unrelated project.</strong> That reversed the shape of the item — it is no longer &quot;provision a droplet&quot; but &quot;add a workload to a host somebody else is on&quot;, and most of the work below follows from that constraint rather than from the queue<ul>
-<li>16.D.5.1 🔨 <strong>The queue schema — migration <code>0167_job_queue.sql</code>, written and reviewed, NOT YET APPLIED.</strong> <code>supabase db push</code> was refused by the harness&#39;s own permission layer, so the table does not exist in v2 yet and nothing below it has run against a real database. <strong>Recorded as unapplied rather than done</strong>, because a migration that exists in the tree and not in the database is the exact state a future session would otherwise assume away. Four states (<code>pending</code>/<code>running</code>/<code>succeeded</code>/<code>dead</code>) with deliberately <strong>no separate <code>failed</code></strong> — a failure is either retried, in which case the claim query must see it as pending, or it is terminal; a third name is a state two readers eventually disagree about</li>
-<li>16.D.5.2 🔨 <strong>Claim semantics, and the proof they can fail — <code>evals/job-queue.mjs</code>, written, NOT YET RUN</strong> (it needs 16.D.5.1 applied). Ten sections. The one that matters is N concurrent <code>claim_job()</code> calls against one job expecting exactly one winner; the one that makes it worth anything is section 3, which implements the <strong>naive select-then-update claim</strong> and asserts it DOES double-deliver under the same load. If the naive version also comes out clean, the suite is not exercising concurrency and section 2&#39;s pass means nothing — the same discipline as 16.C.2.4&#39;s seeded-bad-input section</li>
+<li><del>16.D.5.1</del> ✅ <strong>The queue schema — migration <code>0167_job_queue.sql</code>, APPLIED 2026-08-28.</strong> Four states (<code>pending</code>/<code>running</code>/<code>succeeded</code>/<code>dead</code>) with deliberately <strong>no separate <code>failed</code></strong> — a failure is either retried, in which case the claim query must see it as pending, or it is terminal; a third name is a state two readers eventually disagree about. Claiming is <code>for update skip locked</code> inside the sub-select with the UPDATE in the same statement, so a second worker neither takes the row nor blocks on it. RLS on, select for authenticated, no write policy — the shape 0080 had to exist to restore</li>
+<li><del>16.D.5.2</del> ✅ <strong>Claim semantics PROVEN — <code>evals/job-queue.mjs</code>, 33 passed, 0 failed against the real database.</strong> The two that carry the weight: <strong>exactly 1 of 8 concurrent <code>claim_job()</code> calls took the job</strong>, and — the reason that number means anything — section 3’s deliberately NAIVE select-then-update claim <strong>took 8 of 8 under the same load</strong>. If the naive version had also come out clean, the suite would not have been exercising concurrency and section 2’s pass would have been worthless. Same discipline as 16.C.2.4’s seeded-bad-input section</li>
+<li><del>16.D.5.12</del> ✅ <strong>A REAL BUG, FOUND ONLY BY RUNNING IT — <code>claim_job</code> returned a ROW OF NULLS on an empty queue (migration 0168).</strong> <code>returns jobs</code> in plpgsql with the UPDATE matching nothing leaves <code>v_job</code> unassigned, and <code>return v_job</code> hands back a composite of nulls — <code>{&quot;id&quot;:null,...}</code> over PostgREST, which is a <strong>truthy JavaScript object</strong>. The obvious worker (<code>const job = await claim(); if (job) run(job)</code>) would have taken that as work and spun on a null id as fast as it could poll: <strong>an idle queue would have looked like a busy one</strong>. Fixed with <code>returns setof jobs</code>, so nothing-to-do is zero rows. <strong>0167’s own header preaches against exactly this</strong> — <em>&quot;absence of a result is always visible as its own state&quot;</em> — in the file that introduced it. Writing the rule down did not prevent it; running the suite did. It surfaced as THREE unrelated-looking assertion failures from one cause, which is the argument for asserting an absence in more than one place</li>
 <li>16.D.5.3 ⚠️ <strong>A real bug in that eval, found before running it rather than by running it.</strong> The naive claim originally set <code>locked_by</code> on a <code>pending</code> row — which the new <code>jobs_lease_matches_status</code> constraint rejects, so all eight callers would have failed and the prove-it-can-fail section would have failed for a reason that had nothing to do with concurrency. The naive claim now writes a COMPLETE, VALID lease; what it omits is the only thing that matters, the status guard and the lock across two round trips</li>
 <li><del>16.D.5.4</del> ✅ <strong><code>infra/vps/</code> corrected — it described a box that no longer exists for reasons that no longer apply.</strong> Written 2026-08-15 for a fresh dedicated droplet running n8n, Dify and the syncs. n8n is retired, Dify is an untriggered Phase G item, and the host is neither fresh nor dedicated. Removed <code>caddy</code> (bound <code>80:80</code>/<code>443:443</code>, which <strong>Coolify&#39;s own proxy owns</strong> — starting it as written would have taken down the other project), <code>n8n</code> and <code>n8n-db</code>, and the <code>sync-lark</code> cron line, which would have double-synced against the GitHub Action that already does it</li>
 <li><del>16.D.5.5</del> ✅ <strong><code>bootstrap.sh</code> deleted, and this is the finding worth carrying.</strong> Two of its steps are destructive to a shared host: <code>ufw --force reset</code> wipes every firewall rule and re-adds only 22/80/443, removing Coolify&#39;s dashboard port and anything the other project publishes; <code>apt-get install docker-ce</code> can restart the daemon and bounce every container on the box. <strong>Neither is visible from the script&#39;s name.</strong> It was deleted rather than guarded because it could only fail or be dangerous — it hard-requires a <code>.env</code> of settings for <code>caddy</code> and <code>n8n</code>, which no longer exist, so it either dies on a missing file or gets past that check and reconfigures somebody else&#39;s machine. A guard was written and proven to fire on a stubbed Coolify host first; deleting was the better answer once the script could not work at all</li>
 <li><del>16.D.5.6</del> ✅ <strong>The property that makes sharing the host safe, written down where it will be read.</strong> Nothing in this stack publishes a port — <code>brain-sync</code> dials out to MySQL, the worker will poll Supabase — so there is no proxy contention, no certificate, no domain. And nothing in the QUESTION lane may move here: ADR §15.2 rejected &quot;everything on one VPS&quot; precisely because it would put the ~95% of traffic that is questions behind a single point of failure. If this box dies, queued work stalls and MIRA keeps answering. <strong>Both are stated in the compose file and the README as rules for future work</strong>, not as observations about today&#39;s one job</li>
-<li>16.D.5.7 ⬜ <strong>The worker itself.</strong> Deliberately NOT declared in <code>docker-compose.yml</code> yet: a compose service pointing at a command nobody can start is a control that looks configured and is not, which is the failure 16.D.1.1 already records. It lands in the same commit as the binary</li>
+<li><del>16.D.5.7</del> ✅ <strong>WAVE 1 DONE 2026-08-28 — the worker runs on the VPS and does work.</strong> <code>scripts/worker.mjs</code>, plus <code>scripts/enqueue.mjs</code> to put a job on by hand. Proven END TO END, not by unit test: a job enqueued from Rupash’s laptop was claimed and completed by <code>vps-worker-1</code> in 36ms, and the stored result carries <code>&quot;by&quot;:&quot;vps-worker-1&quot;</code> — the executor is on the record, not inferred from a log line<ul>
+<li><del>16.D.5.7.1</del> ✅ <strong>One job at a time, deliberately.</strong> The failure being avoided is not a slow queue, it is N jobs deciding together that they need memory on a box shared with another project. Throughput, if it ever binds, is a second container with its own <code>WORKER_ID</code> — which <code>for update skip locked</code> already makes safe, and which internal threading would make harder rather than easier</li>
+<li><del>16.D.5.7.2</del> ⚠️ <strong>It claims EVERY kind, not just the ones it handles, and that is the non-obvious half.</strong> Filtering to known kinds is the instinctive choice and is wrong with one worker: an unhandled kind would sit <code>pending</code> forever, claimable by nobody, visible as nothing — silent starvation, the same family as 0168’s row of nulls. Claiming it and dead-lettering it makes the mistake a ROW. <strong>This inverts the day a second worker with a different handler set exists</strong>, and the fix is both halves together — pass <code>p_kinds</code>, AND move dead-lettering to a sweeper that knows the union of handlers. Doing only the first re-creates the starvation. Written into the file where that session will meet it</li>
+<li><del>16.D.5.7.3</del> ✅ <strong>The lease is sized per KIND, in a second round trip.</strong> A single lease long enough for the slowest possible handler would leave a crashed short job unreclaimable for that whole window. <code>claim_job</code> cannot size it itself, because the handler table lives in the worker and putting it in both places is the disagreement this repo keeps re-learning. Both paths verified live: <code>worker:echo</code> succeeded with attempts=1, an unhandled kind went to <code>dead</code> with attempts exhausted and a reason on the row</li>
+<li><del>16.D.5.7.4</del> ✅ <strong>The Laravel sync was deliberately NOT moved onto the queue.</strong> It runs on cron from this same box and works — exit 0, 19 integrity checks. Moving a working production path onto new infrastructure on the day that infrastructure is born loses both if either is wrong. It becomes a job kind when there is a reason past tidiness; wanting its attempts and errors as rows rather than a log file is a real one, and it can wait for the queue to have run something less important first</li>
+</ul>
+</li>
 <li><del>16.D.5.8</del> ✅ <strong>R5 CLOSED 2026-08-28 — <code>194.233.66.89</code> whitelisted, and PROVEN by running the sync, not by reading a config screen.</strong> Three levels of proof, because a TCP connect alone would not have distinguished them: the port answered, then the server sent a real MariaDB <code>11.4.12-MariaDB-cll-lve</code> handshake rather than the <code>Host ... is not allowed to connect</code> error packet the GitHub runner got, then the sync itself authenticated and read real rows from both ends. <strong>A wrong test on the way, corrected:</strong> a first probe read <code>head -c 150</code> from the socket and timed out, which read exactly like a blocked port — the greeting is only 95 bytes, so it was the TEST blocking, not the connection</li>
 <li><del>16.D.5.11</del> ✅ <strong>The sync is installed and unattended on the shared host.</strong> Build context copied rather than <code>git clone</code>d, deliberately: the repo is private and cloning would have put a GitHub credential on a box that runs somebody else’s project. 3.6 MB — only the three paths the Dockerfile actually reads. <code>sync.env</code> holds the <strong>11 keys <code>sync.env.example</code> names and nothing else</strong>, at mode 600, rather than a copy of <code>.env.local</code>. Real run: <strong>exit 0, its own 19 integrity checks all passing.</strong> Cron at 02:15 daily via <code>/etc/cron.d/verz-brain-sync</code>, with logrotate, both scoped to our own files — nothing shared with the other project was touched</li>
 <li><del>16.D.5.9</del> ✅ <strong>2 GB swap added 2026-08-28, swappiness 10.</strong> The box had <strong>no swap at all</strong>, so memory pressure went straight to the OOM killer with no degradation phase — and the kernel picks a victim by footprint, not by whose project is whose. Low swappiness deliberately: this is an OOM cushion, not somewhere the kernel should page active containers into, which would slow the other project down to buy headroom nobody asked for. Non-disruptive — nothing was restarted</li>

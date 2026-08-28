@@ -12,12 +12,12 @@
 #                '64.236.134.56' is not allowed to connect to this MariaDB
 #                server". A STABLE IP is the actual product of this box.
 #
-#   (soon)       the 16.D.5 async worker, which removes Vercel's 120s ceiling
-#                for long task-lane work. NOT DECLARED HERE YET, deliberately:
-#                the worker binary does not exist, and a compose service
-#                pointing at a command nobody can start is a control that looks
-#                configured and is not — the failure 16.D.1.1 already records.
-#                It lands in the same commit as the worker.
+#   worker       the 16.D.5 async worker, which removes Vercel's 120s ceiling
+#                for long task-lane work. Declared here from 2026-08-28, in the
+#                same commit as the binary it starts — it was deliberately
+#                absent until then, because a compose service pointing at a
+#                command nobody can run is a control that looks configured and
+#                is not, the failure 16.D.1.1 already records.
 #
 # WHAT THIS FILE USED TO CONTAIN, AND WHY IT NO LONGER DOES (2026-08-28)
 #
@@ -91,6 +91,49 @@ services:
       # into the image.
       - ./sync.env:/app/.env.local:ro
     networks: [brain]
+
+  # ---------------------------------------------------------------------------
+  # worker: the ONLY long-running service here (16.D.5.7).
+  #
+  # Same image as brain-sync — the Dockerfile already copies apps/web/scripts
+  # and apps/web/lib, which is everything the worker reads. A second image
+  # would be a second thing to rebuild and a second place for the Node version
+  # to drift.
+  #
+  # `restart: unless-stopped`, not `always`: a deliberate `docker compose stop`
+  # during maintenance should stay stopped across a host reboot rather than
+  # coming back on its own.
+  #
+  # No `ports`. Nothing about this listens — it polls. That is the property
+  # that lets this stack share a host with an unrelated project, so a `ports:`
+  # key appearing here later is a signal to stop and re-read the header.
+  # ---------------------------------------------------------------------------
+  worker:
+    build:
+      context: ../..
+      dockerfile: infra/vps/sync/Dockerfile
+    command: ["node", "scripts/worker.mjs"]
+    restart: unless-stopped
+    environment:
+      TZ: Asia/Singapore
+      # Identifies the lease holder. `claim_job` refuses an empty one, because
+      # a lease nobody can be traced to cannot be reaped or debugged.
+      WORKER_ID: vps-worker-1
+    # A single job at a time and no model calls in-process today, so this is
+    # generous. It exists so this container cannot be the reason the kernel has
+    # to choose a victim on a host it shares.
+    mem_limit: 1g
+    cpus: 1.5
+    stop_grace_period: 60s # SIGTERM stops claiming and finishes the job in hand
+    volumes:
+      - ./sync.env:/app/.env.local:ro
+    networks: [brain]
+    logging:
+      # Bounded, because this box is not watched daily and an unbounded json
+      # log on a shared host is a full disk that takes the other project down
+      # with it.
+      driver: json-file
+      options: { max-size: "10m", max-file: "5" }
 
 # An explicit, project-scoped network. Compose would create one anyway; naming
 # it keeps these containers off any default bridge shared with whatever else
