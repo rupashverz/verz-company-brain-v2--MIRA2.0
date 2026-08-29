@@ -17,6 +17,15 @@ export interface ToolTrace {
   ok: boolean;
   resultSummary: string;
   resultRows: number | null;
+  /**
+   * The specific records this call rested on — Rupash's "quote the source".
+   *
+   * IDENTIFIERS ONLY, never the rows themselves. `resultPayload` above is
+   * sampled per conversation precisely because payloads are large; these are
+   * a handful of ids and labels, so they can be captured on EVERY call
+   * without the cost that made payloads a sample.
+   */
+  citations?: import("./citations.ts").Citation[];
   error?: string;
   durationMs: number;
   /**

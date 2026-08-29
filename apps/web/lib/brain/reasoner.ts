@@ -9,6 +9,9 @@ import {
   keepsPayloads,
   type ToolTrace,
 } from "@/lib/brain/trace";
+// What the answer rested on, by RECORD — the sibling of the provenance line,
+// which names systems. See citations.ts.
+import { extractCitations } from "@/lib/brain/citations";
 import { ASSISTANT_NAME, ASSISTANT_EXPANSION } from "@/lib/assistant-name";
 // 16.B.19. The surface 16.B.1 named and could not reach — see guard-injection.ts's
 // header. `settingOrEnv` is read here independently rather than threaded through
@@ -529,6 +532,11 @@ export async function answerQuestion(
             );
           }
           const { summary, rows, ok, error } = summariseToolResult(call.name, result);
+          // Captured HERE, beside the summary, because this is the only place
+          // the full result object exists. `resultPayload` is sampled and
+          // `result_summary` holds counts, so neither can name a record after
+          // the fact — measured: payloads are present on 48 of 1,673 calls.
+          const citations = extractCitations(call.name, result);
           trace.push({
             seq: trace.length + 1,
             round: round + 1,
@@ -545,6 +553,7 @@ export async function answerQuestion(
             // reuses that shape rather than asking for a migration mid-wave.
             resultSummary: prefetchTelemetry.prefetchServed ? `${summary} [prefetch]` : summary,
             resultRows: rows,
+            ...(citations.length ? { citations } : {}),
             error,
             durationMs: Date.now() - startedAt,
             // 16.A.2's own invariant, kept true rather than quietly broken:

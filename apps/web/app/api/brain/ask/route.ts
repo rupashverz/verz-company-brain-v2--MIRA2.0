@@ -39,6 +39,7 @@ import { resolveIdentity, allowedToolNames, touchEmployee } from "@/lib/brain/ac
 import { buildSecurityContext, deriveForAgent } from "@/lib/brain/security-context";
 import { withDisclaimer } from "@/lib/brain/disclaimer";
 import { buildProvenanceLine } from "@/lib/brain/answer-provenance";
+import { renderCitations } from "@/lib/brain/citations";
 import { deriveConfidence, LOW_CONFIDENCE } from "@/lib/brain/answer-confidence";
 import { buildUncertaintyLine } from "@/lib/brain/uncertainty-line";
 import { checkToolCallPolicies } from "@/lib/brain/policy";
@@ -1385,6 +1386,19 @@ export async function POST(req: NextRequest) {
       }
       const line = buildProvenanceLine(trace, toolSources, connRows ?? []);
       if (line) answer = `${answer}\n\n${line}`;
+
+      // WHICH RECORDS, not just which systems. Rupash: "quote the source of
+      // the information ... so that we can know if the answer is accurate or
+      // not." The provenance line above names Freshdesk and Laravel; this one
+      // names maintenance record #4087 and Lark line recuTxHnLm.
+      //
+      // Read out of what the tools RETURNED, never asked of the model — a
+      // model will happily produce a plausible record number for an answer it
+      // invented, and a fabricated citation is worse than none because it is
+      // more convincing.
+      const cited = renderCitations(trace.flatMap((t) => t.citations ?? []));
+      if (cited) answer = `${answer}
+${cited}`;
 
       // 16.E.11.12 — UNCERTAINTY, NAMED. Rupash asked for this in the live
       // group chat after seeing the measured rate: 5.2% of human questions.

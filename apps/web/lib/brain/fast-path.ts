@@ -1,6 +1,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { executeBrainTool } from "@/lib/brain/tools";
 import { summariseToolResult, type ToolTrace } from "@/lib/brain/trace";
+import { extractCitations } from "@/lib/brain/citations";
 import { planFastPathRule, interpretFastPathResult } from "@/lib/brain/fast-path-rules";
 import type { SecurityContext } from "@/lib/brain/security-context";
 
@@ -74,6 +75,10 @@ export async function tryFastPath(
   if (!answer) return null; // ambiguous/insufficient once the real data came back — fall through
 
   const { summary, rows, ok, error } = summariseToolResult(plan.toolName, result);
+  // The fast path answers without a model round, so its citations matter as
+  // much as the reasoner’s — an answer nobody deliberated over still has to
+  // say what it rested on.
+  const citations = extractCitations(plan.toolName, result);
   return {
     answer,
     trace: {
@@ -92,6 +97,7 @@ export async function tryFastPath(
       // own tool dispatch.
       resultSummary: `${summary} [fast_path]`,
       resultRows: rows,
+      ...(citations.length ? { citations } : {}),
       error,
       durationMs,
     },
