@@ -295,6 +295,12 @@ export interface AgentRouterInput {
   reaches?: AgentReachCheck;
   /** Omit to skip step 3 entirely — a caller declining to spend a model call at all. */
   classify?: AgentClassifyStep;
+  /**
+   * 16.G.1, `assistant_capabilities`. OPTIONAL: omit and routing is exactly
+   * what it was before the matrix existed. Consulted only when step 2 matched
+   * MORE than one agent, and only ever to pick among those.
+   */
+  capabilities?: readonly AgentPrecedence[];
 }
 
 export interface AgentRouteDecision {
@@ -501,10 +507,87 @@ export function matchAgentRules(
 export function decideAgentFromRules(
   departmentKey: string,
   question: string,
-  roster: readonly DepartmentAgent[]
+  roster: readonly DepartmentAgent[],
+  /**
+   * 16.G.1 — the capability matrix (`assistant_capabilities`, 0172).
+   *
+   * OPTIONAL, and omitting it leaves this function byte-identical to what it
+   * did before. That is the point: the matrix is an addition to a fall-through
+   * that is already correct and safe, not a replacement for it.
+   */
+  capabilities?: readonly AgentPrecedence[]
 ): string | null {
   const hit = matchAgentRules(departmentKey, question, roster);
-  return hit.length === 1 ? hit[0] : null;
+  if (hit.length === 1) return hit[0];
+  // A single unambiguous match is NEVER revisited — see resolveByPrecedence.
+  if (hit.length > 1 && capabilities?.length) return resolveByPrecedence(hit, capabilities);
+  return null;
+}
+
+/** One row of `assistant_capabilities`, reduced to what the tie-break needs. */
+export interface AgentPrecedence {
+  assistant_key: string;
+  precedence: number;
+}
+
+/**
+ * 16.G.1 — break a tie between agents that ALREADY matched, or decline.
+ *
+ * ── WHY PRECEDENCE ALONE, WITH NO QUESTION CLASSIFICATION ───────────────────
+ *
+ * The obvious design maps the question to a capability and then picks the agent
+ * that owns it. That needs a second classifier — another model call, another
+ * thing to be wrong — to decide something the agent rules have already decided
+ * by matching. The agents that matched ARE the signal; what was missing was an
+ * ordering among them.
+ *
+ * So precedence is read as SPECIFICITY: `records` sits at 80 and every
+ * specialist at 90, which encodes the one relationship that is unambiguous —
+ * **a narrow agent should beat the broad one.** A question mentioning a client
+ * and their certificate matches both `records` and `ssl`; `ssl` is the better
+ * answer and today neither gets it.
+ *
+ * ── AND TWO SPECIALISTS STILL FALL THROUGH, DELIBERATELY ────────────────────
+ *
+ * `ssl` and `domains` are both at 90, so a question matching both resolves to
+ * nothing and behaviour is exactly what it is today: the generalist answers, or
+ * fan-out handles it. That is not a gap in the seed — it is the seed refusing
+ * to invent an ordering between two genuine peers. A question about a
+ * certificate AND a registrar really is two subjects, and 0172's own assertion
+ * forbids equal precedences within one capability precisely so this stays a
+ * fall-through rather than becoming list order.
+ *
+ * Returns null unless exactly ONE agent holds a strict maximum.
+ */
+export function resolveByPrecedence(
+  matched: readonly string[],
+  capabilities: readonly AgentPrecedence[]
+): string | null {
+  const best = new Map<string, number>();
+  for (const c of capabilities) {
+    // Only agents the question already pointed at. The matrix can never
+    // introduce one, which is the second of the three safety constraints in
+    // 0172's header.
+    if (!matched.includes(c.assistant_key)) continue;
+    const current = best.get(c.assistant_key);
+    if (current === undefined || c.precedence > current) best.set(c.assistant_key, c.precedence);
+  }
+  if (best.size < 2) return null;
+
+  let top = -1;
+  let winners: string[] = [];
+  for (const [key, p] of best) {
+    if (p > top) {
+      top = p;
+      winners = [key];
+    } else if (p === top) {
+      winners.push(key);
+    }
+  }
+  // A STRICT maximum, or nothing. Two agents tied at the top is the genuine-span
+  // case, and picking one would answer half the question out of the other half's
+  // tool set — the exact failure the fall-through above exists to avoid.
+  return winners.length === 1 ? winners[0] : null;
 }
 
 // ---------------------------------------------------------------------------
@@ -666,7 +749,18 @@ export async function decideAgent(
     return settle(bound, "channel_binding");
   }
 
-  const ruled = decideAgentFromRules(input.departmentKey, input.question, input.roster);
+  // 16.G.1 — the matrix is passed INTO step 2 rather than added as a step of
+  // its own. It is not a way of choosing an agent; it is a tie-break inside
+  // the rules, and a separate step would imply it can decide on its own.
+  //
+  // WHAT IT DISPLACES IS THE CLASSIFIER, NOT THE GENERALIST. When the rules
+  // match several agents this router does not give up — it falls to step 3,
+  // which on the live path is a real model call. So resolving a tie here
+  // replaces a model’s guess with a declared rule: cheaper, deterministic and
+  // reviewable. Measured on the real corpus that is 5 of 198 questions; the
+  // other 79 multi-matches are peers the matrix declines, and the classifier
+  // still handles those exactly as before.
+  const ruled = decideAgentFromRules(input.departmentKey, input.question, input.roster, input.capabilities);
   if (ruled) return settle(ruled, "rule");
 
   if (input.classify) {

@@ -1,0 +1,296 @@
+<title>Company Brain Stack</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Poppins:wght@500;600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --orange: #F27835;
+    --orange-dim: #d9631f;
+    --teal: #13A99B;
+    --teal-dim: #0e8579;
+    --charcoal: #3A3838;
+    --bg: #FBF9F7;
+    --surface: #FFFFFF;
+    --surface-2: #F4F0EC;
+    --border: #E7E0D8;
+    --text: #2A2827;
+    --text-muted: #756F68;
+    --text-faint: #9B948B;
+    --radius: 10px;
+
+    --tag-oss-bg: #E9F6F4;
+    --tag-oss-text: #0e7d71;
+    --tag-paid-bg: #FDEEE4;
+    --tag-paid-text: #b8531a;
+    --tag-internal-bg: #EFEAE4;
+    --tag-internal-text: #6b6259;
+
+    --status-live-bg: #E9F6F4;
+    --status-live-text: #0e7d71;
+    --status-progress-bg: #FEF3E1;
+    --status-progress-text: #9a6b00;
+    --status-planned-bg: #EEF1F6;
+    --status-planned-text: #5b6472;
+    --status-declined-bg: #F5EFEC;
+    --status-declined-text: #8a7d72;
+  }
+
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      --bg: #1C1A18;
+      --surface: #252220;
+      --surface-2: #2C2926;
+      --border: #3D3835;
+      --text: #F0EBE5;
+      --text-muted: #B3AAA0;
+      --text-faint: #857C72;
+
+      --tag-oss-bg: #123834;
+      --tag-oss-text: #5FD3C4;
+      --tag-paid-bg: #3A2717;
+      --tag-paid-text: #F2A876;
+      --tag-internal-bg: #332F2C;
+      --tag-internal-text: #B3AAA0;
+
+      --status-live-bg: #123834;
+      --status-live-text: #5FD3C4;
+      --status-progress-bg: #3A2E10;
+      --status-progress-text: #F2C879;
+      --status-planned-bg: #262A33;
+      --status-planned-text: #9AA6BB;
+      --status-declined-bg: #2E2A26;
+      --status-declined-text: #9B9188;
+    }
+  }
+  :root[data-theme="dark"] {
+    --bg: #1C1A18;
+    --surface: #252220;
+    --surface-2: #2C2926;
+    --border: #3D3835;
+    --text: #F0EBE5;
+    --text-muted: #B3AAA0;
+    --text-faint: #857C72;
+
+    --tag-oss-bg: #123834;
+    --tag-oss-text: #5FD3C4;
+    --tag-paid-bg: #3A2717;
+    --tag-paid-text: #F2A876;
+    --tag-internal-bg: #332F2C;
+    --tag-internal-text: #B3AAA0;
+
+    --status-live-bg: #123834;
+    --status-live-text: #5FD3C4;
+    --status-progress-bg: #3A2E10;
+    --status-progress-text: #F2C879;
+    --status-planned-bg: #262A33;
+    --status-planned-text: #9AA6BB;
+    --status-declined-bg: #2E2A26;
+    --status-declined-text: #9B9188;
+  }
+
+  * { box-sizing: border-box; }
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'Inter', system-ui, sans-serif;
+    font-size: 15px;
+    line-height: 1.5;
+    margin: 0;
+    padding: 0;
+  }
+  .wrap { max-width: 980px; margin: 0 auto; padding: 56px 28px 100px; }
+
+  h1, h2, h3 { font-family: 'Poppins', system-ui, sans-serif; font-weight: 600; text-wrap: balance; margin: 0; }
+
+  header.hero { margin-bottom: 44px; }
+  .eyebrow {
+    font-size: 12px; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase;
+    color: var(--teal-dim); margin-bottom: 10px; display: block;
+  }
+  h1 { font-size: 34px; color: var(--charcoal); letter-spacing: -0.01em; margin-bottom: 10px; }
+  .subtitle { color: var(--text-muted); font-size: 15.5px; max-width: 640px; line-height: 1.6; }
+
+  .legend {
+    display: flex; flex-wrap: wrap; gap: 8px 18px; margin-top: 22px; padding-top: 20px;
+    border-top: 1px solid var(--border);
+  }
+  .legend-group { display: flex; align-items: center; gap: 8px; font-size: 12.5px; color: var(--text-muted); }
+  .legend-group b { color: var(--text-faint); font-weight: 600; text-transform: uppercase; font-size: 10.5px; letter-spacing: 0.06em; }
+
+  section.category { margin-top: 40px; }
+  .cat-head { display: flex; align-items: baseline; gap: 12px; margin-bottom: 4px; }
+  .cat-head h2 { font-size: 19px; color: var(--charcoal); }
+  .cat-count { font-size: 12.5px; color: var(--text-faint); font-variant-numeric: tabular-nums; }
+  .cat-desc { color: var(--text-muted); font-size: 13.5px; margin: 6px 0 16px; max-width: 620px; }
+
+  .grid { display: grid; grid-template-columns: 1fr; gap: 10px; }
+
+  .row {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 14px 16px;
+    display: grid;
+    grid-template-columns: 200px 1fr auto;
+    gap: 16px;
+    align-items: center;
+  }
+  .row .name { font-weight: 600; color: var(--text); font-size: 14.5px; }
+  .row .name span.sub { display: block; font-weight: 400; color: var(--text-faint); font-size: 12px; margin-top: 2px; }
+  .row .desc { color: var(--text-muted); font-size: 13.5px; line-height: 1.5; }
+  .row .tags { display: flex; gap: 6px; flex-shrink: 0; flex-wrap: wrap; justify-content: flex-end; }
+
+  .tag {
+    font-size: 11px; font-weight: 600; padding: 3px 9px; border-radius: 100px;
+    white-space: nowrap; letter-spacing: 0.01em;
+  }
+  .tag-oss { background: var(--tag-oss-bg); color: var(--tag-oss-text); }
+  .tag-paid { background: var(--tag-paid-bg); color: var(--tag-paid-text); }
+  .tag-internal { background: var(--tag-internal-bg); color: var(--tag-internal-text); }
+
+  .status { font-size: 11px; font-weight: 600; padding: 3px 9px; border-radius: 100px; white-space: nowrap; }
+  .status-live { background: var(--status-live-bg); color: var(--status-live-text); }
+  .status-progress { background: var(--status-progress-bg); color: var(--status-progress-text); }
+  .status-planned { background: var(--status-planned-bg); color: var(--status-planned-text); }
+  .status-declined { background: var(--status-declined-bg); color: var(--status-declined-text); }
+
+  @media (max-width: 720px) {
+    .row { grid-template-columns: 1fr; }
+    .row .tags { justify-content: flex-start; }
+  }
+
+  .note {
+    background: var(--surface-2);
+    border-left: 3px solid var(--orange);
+    border-radius: 0 8px 8px 0;
+    padding: 14px 18px;
+    margin: 20px 0 8px;
+    font-size: 13.5px;
+    color: var(--text-muted);
+    line-height: 1.6;
+  }
+  .note b { color: var(--text); }
+
+  footer {
+    margin-top: 56px; padding-top: 24px; border-top: 1px solid var(--border);
+    font-size: 12.5px; color: var(--text-faint); display: flex; justify-content: space-between; flex-wrap: wrap; gap: 8px;
+  }
+</style>
+
+<div class="wrap">
+  <header class="hero">
+    <span class="eyebrow">Verz Company Brain — v2</span>
+    <h1>The full stack, tool by tool</h1>
+    <p class="subtitle">Every framework, service, and library actually in play — plus what was seriously considered and turned down, and why. Grouped by what it does, tagged by who pays for it and whether it's live.</p>
+
+    <div class="legend">
+      <div class="legend-group"><b>Cost</b> <span class="tag tag-oss">open source</span> <span class="tag tag-paid">paid</span> <span class="tag tag-internal">built in-house</span></div>
+      <div class="legend-group"><b>Status</b> <span class="status status-live">live</span> <span class="status status-progress">in progress</span> <span class="status status-planned">planned</span> <span class="status status-declined">declined</span></div>
+    </div>
+  </header>
+
+  <section class="category">
+    <div class="cat-head"><h2>Application framework</h2><span class="cat-count">5</span></div>
+    <p class="cat-desc">The web app itself — the admin console and the API routes everything else calls into.</p>
+    <div class="grid">
+      <div class="row"><div class="name">Next.js<span class="sub">App Router</span></div><div class="desc">The whole app — admin console, chat UI, every API route, deployed as Vercel serverless functions.</div><div class="tags"><span class="tag tag-oss">OSS</span><span class="status status-live">live</span></div></div>
+      <div class="row"><div class="name">React</div><div class="desc">Next.js's UI layer.</div><div class="tags"><span class="tag tag-oss">OSS</span><span class="status status-live">live</span></div></div>
+      <div class="row"><div class="name">TypeScript</div><div class="desc">End to end — app code, scripts, and every eval script.</div><div class="tags"><span class="tag tag-oss">OSS</span><span class="status status-live">live</span></div></div>
+      <div class="row"><div class="name">Node.js</div><div class="desc">Runtime. CI tests both v22 and v24; local dev runs v24.</div><div class="tags"><span class="tag tag-oss">OSS</span><span class="status status-live">live</span></div></div>
+      <div class="row"><div class="name">Tailwind CSS<span class="sub">+ owned shadcn-style primitives</span></div><div class="desc">Styling, on the real Verz brand palette. Components are owned source in <code>components/ui</code>, not an installed kit.</div><div class="tags"><span class="tag tag-oss">OSS</span><span class="status status-live">live</span></div></div>
+    </div>
+  </section>
+
+  <section class="category">
+    <div class="cat-head"><h2>Database &amp; backend platform</h2><span class="cat-count">4</span></div>
+    <p class="cat-desc">Where every client record, permission, and trace actually lives.</p>
+    <div class="grid">
+      <div class="row"><div class="name">Supabase</div><div class="desc">Hosted Postgres, Auth (magic-link sign-in), and the auto-generated REST layer the app queries through. Own project per environment (v1 and v2 are fully separate).</div><div class="tags"><span class="tag tag-paid">paid</span><span class="status status-live">live</span></div></div>
+      <div class="row"><div class="name">PostgreSQL</div><div class="desc">The actual datastore underneath Supabase.</div><div class="tags"><span class="tag tag-oss">OSS</span><span class="status status-live">live</span></div></div>
+      <div class="row"><div class="name">Row-Level Security<span class="sub">Postgres RLS</span></div><div class="desc">The enforcement boundary under every table — the app-layer permission model sits on top of it, never instead of it.</div><div class="tags"><span class="tag tag-oss">OSS</span><span class="status status-live">live</span></div></div>
+      <div class="row"><div class="name">pg_trgm</div><div class="desc">Trigram indexing for fuzzy name/domain search (client name, contact, project name all match on partial or misspelled input).</div><div class="tags"><span class="tag tag-oss">OSS</span><span class="status status-live">live</span></div></div>
+    </div>
+  </section>
+
+  <section class="category">
+    <div class="cat-head"><h2>AI model providers</h2><span class="cat-count">3</span></div>
+    <p class="cat-desc">Who actually answers a question, and who's on standby if they can't.</p>
+    <div class="grid">
+      <div class="row"><div class="name">Moonshot AI<span class="sub">Kimi K2.6 &middot; K3</span></div><div class="desc">The primary models. K2.6 for simple questions, K3 (a reasoning model) for everything that needs to combine records.</div><div class="tags"><span class="tag tag-paid">paid, pay-per-use</span><span class="status status-live">live</span></div></div>
+      <div class="row"><div class="name">OpenRouter</div><div class="desc">Second provider — 400+ models behind one endpoint. Registered as the failover for every tier: first the same Kimi weights via a different host, then a different vendor entirely. Failover proven live by forcing a real outage.</div><div class="tags"><span class="tag tag-paid">paid, pay-per-use</span><span class="status status-live">live</span></div></div>
+      <div class="row"><div class="name">Anthropic<span class="sub">Claude</span></div><div class="desc">Deliberately left unbuilt — a second untested model path with nothing to benchmark it against is how a worse model ships looking like a better one. Lands with the golden-corpus comparison.</div><div class="tags"><span class="tag tag-paid">paid</span><span class="status status-declined">not active</span></div></div>
+    </div>
+  </section>
+
+  <section class="category">
+    <div class="cat-head"><h2>Reasoning &amp; orchestration</h2><span class="cat-count">4</span></div>
+    <p class="cat-desc">The loop that decides which tool to call, reads the result, and writes an answer.</p>
+    <div class="grid">
+      <div class="row"><div class="name">Vercel AI SDK<span class="sub">the <code>ai</code> package, v7</span></div><div class="desc">Replacing the hand-written tool-calling loop below. Live-verified against real Moonshot and OpenRouter calls before the swap began.</div><div class="tags"><span class="tag tag-oss">OSS</span><span class="status status-progress">in progress</span></div></div>
+      <div class="row"><div class="name">@ai-sdk/openai-compatible</div><div class="desc">The connector used for Moonshot specifically — the OpenAI-branded connector was tested and found to silently drop reasoning content; this one doesn't.</div><div class="tags"><span class="tag tag-oss">OSS</span><span class="status status-progress">in progress</span></div></div>
+      <div class="row"><div class="name">@openrouter/ai-sdk-provider</div><div class="desc">Community-maintained AI SDK connector for OpenRouter.</div><div class="tags"><span class="tag tag-oss">OSS</span><span class="status status-progress">in progress</span></div></div>
+      <div class="row"><div class="name">Hand-written reasoner loop<span class="sub">being replaced</span></div><div class="desc">The current, still-live tool-use loop and provider adapters it's being swapped out from under.</div><div class="tags"><span class="tag tag-internal">built in-house</span><span class="status status-live">live (mid-swap)</span></div></div>
+    </div>
+  </section>
+
+  <section class="category">
+    <div class="cat-head"><h2>Observability &amp; quality</h2><span class="cat-count">3</span></div>
+    <p class="cat-desc">How a change gets proven safe before it ships, and how a real question gets traced after.</p>
+    <div class="grid">
+      <div class="row"><div class="name">Custom eval harness</div><div class="desc">50+ hand-written test scripts, each proving one real property against real (or deliberately broken) data. No third-party test runner.</div><div class="tags"><span class="tag tag-internal">built in-house</span><span class="status status-live">live</span></div></div>
+      <div class="row"><div class="name">Trace ledger<span class="sub"><code>tool_calls</code> &middot; <code>ai_conversations</code></span></div><div class="desc">Records every tool call and every answer — the system of record for what MIRA actually did on a real question.</div><div class="tags"><span class="tag tag-internal">built in-house</span><span class="status status-live">live</span></div></div>
+      <div class="row"><div class="name">Langfuse</div><div class="desc">Decided as a viewer on top of the ledger above (which stays system of record) — traces, prompt versions, cost. Self-hosted specifically to keep trace data off a third party; waiting on the VPS below.</div><div class="tags"><span class="tag tag-oss">OSS, self-hosted</span><span class="status status-planned">decided, not built</span></div></div>
+    </div>
+  </section>
+
+  <section class="category">
+    <div class="cat-head"><h2>Source systems</h2><span class="cat-count">3</span></div>
+    <p class="cat-desc">Where the actual client, maintenance, and ticket data comes from. All read-only — nothing here is ever written back to.</p>
+    <div class="grid">
+      <div class="row"><div class="name">Laravel / MySQL</div><div class="desc">Verz's own existing maintenance system. Read via a SELECT-only database user — no API, direct read-only connection.</div><div class="tags"><span class="tag tag-internal">Verz-owned</span><span class="status status-live">live</span></div></div>
+      <div class="row"><div class="name">Lark<span class="sub">Base &middot; Wiki &middot; IM</span></div><div class="desc">Two roles at once: a data source (renewals, staff directory, SOPs) and the channel MIRA 2.0 actually runs in as a bot.</div><div class="tags"><span class="tag tag-paid">paid (Lark Suite)</span><span class="status status-live">live</span></div></div>
+      <div class="row"><div class="name">Freshdesk</div><div class="desc">Support tickets — historical backfill via API, real-time via webhook on ticket create/update.</div><div class="tags"><span class="tag tag-paid">paid</span><span class="status status-live">live</span></div></div>
+    </div>
+  </section>
+
+  <section class="category">
+    <div class="cat-head"><h2>Deployment &amp; infrastructure</h2><span class="cat-count">4</span></div>
+    <div class="grid">
+      <div class="row"><div class="name">Vercel</div><div class="desc">Hosting, serverless functions, preview deploys, commit-status checks.</div><div class="tags"><span class="tag tag-paid">paid</span><span class="status status-live">live</span></div></div>
+      <div class="row"><div class="name">GitHub</div><div class="desc">Source control, private repo.</div><div class="tags"><span class="tag tag-paid">free/paid tier</span><span class="status status-live">live</span></div></div>
+      <div class="row"><div class="name">GitHub Actions</div><div class="desc">CI — typecheck, lint, build, the full eval gate, on every push. Runs on a monthly minutes allowance.</div><div class="tags"><span class="tag tag-paid">free tier (capped)</span><span class="status status-live">live</span></div></div>
+      <div class="row"><div class="name">A VPS<span class="sub">DigitalOcean droplet, not yet provisioned</span></div><div class="desc">Waiting on you to stand it up. Unlocks three things at once: the always-on background worker, self-hosted Langfuse, and unattended Laravel sync (that MySQL host whitelists IPs).</div><div class="tags"><span class="tag tag-paid">paid, ~$12&ndash;24/mo</span><span class="status status-planned">planned</span></div></div>
+    </div>
+  </section>
+
+  <section class="category">
+    <div class="cat-head"><h2>Seriously considered, deliberately turned down</h2><span class="cat-count">5</span></div>
+    <p class="cat-desc">Not gaps — each of these was evaluated against a real need and lost to a specific, recorded reason.</p>
+    <div class="grid">
+      <div class="row"><div class="name">LiteLLM</div><div class="desc">The originally-planned model gateway. It's a standalone Python proxy server; this codebase has no host to run one on. OpenRouter delivers the same routing-and-failover value with zero new infrastructure.</div><div class="tags"><span class="tag tag-oss">OSS</span><span class="status status-declined">declined</span></div></div>
+      <div class="row"><div class="name">Vercel AI Gateway</div><div class="desc">A first-party hosted alternative to the OpenRouter setup above. Needs new Vercel account/credit setup, and would add a second hosted intermediary on top of an architecture just proven live. Revisit if that calculus changes.</div><div class="tags"><span class="tag tag-paid">paid</span><span class="status status-declined">declined for now</span></div></div>
+      <div class="row"><div class="name">LLM Guard</div><div class="desc">Considered for prompt-injection defense. The specific gap it would have closed — scanning tool results, not just the question — shipped natively instead.</div><div class="tags"><span class="tag tag-oss">OSS</span><span class="status status-declined">declined</span></div></div>
+      <div class="row"><div class="name">n8n</div><div class="desc">Tried early on for scheduled sync automation. Retired once GitHub Actions cron proved sufficient for the same jobs.</div><div class="tags"><span class="tag tag-oss">OSS</span><span class="status status-declined">retired</span></div></div>
+      <div class="row"><div class="name">Dify</div><div class="desc">The original plan's reasoning engine. Replaced by the hand-written loop (soon the AI SDK) because Dify's agent node is a hosted service, not a library — that kills a fast path, a cache, and streaming. Deferred to task-workflow use only, if a department ever needs one.</div><div class="tags"><span class="tag tag-oss">OSS/paid</span><span class="status status-declined">deferred, narrow use only</span></div></div>
+    </div>
+  </section>
+
+  <section class="category">
+    <div class="cat-head"><h2>Planned, on a trigger — not a timeline</h2><span class="cat-count">5</span></div>
+    <p class="cat-desc">Named in the architecture, deliberately not built until a real, named condition fires.</p>
+    <div class="grid">
+      <div class="row"><div class="name">Docling</div><div class="desc">Document parsing. Trigger: real documents (proposals, contracts, transcripts) start arriving.</div><div class="tags"><span class="tag tag-oss">OSS</span><span class="status status-planned">on trigger</span></div></div>
+      <div class="row"><div class="name">pgvector</div><div class="desc">Hybrid vector retrieval. Trigger: the corpus outgrows lexical (full-text) search, or search quality starts missing.</div><div class="tags"><span class="tag tag-oss">OSS</span><span class="status status-planned">on trigger</span></div></div>
+      <div class="row"><div class="name">Qdrant</div><div class="desc">Only if pgvector itself stops performing at scale.</div><div class="tags"><span class="tag tag-oss">OSS</span><span class="status status-planned">on trigger</span></div></div>
+      <div class="row"><div class="name">MCP<span class="sub">Model Context Protocol</span></div><div class="desc">Exposing the nine tools as a standard protocol surface. Trigger: a second consumer besides this reasoner shows up (an IDE, another orchestrator).</div><div class="tags"><span class="tag tag-oss">OSS</span><span class="status status-planned">on trigger</span></div></div>
+      <div class="row"><div class="name">LangBot</div><div class="desc">A third channel gateway, beyond Lark and the web chat. Trigger: channel #3 is actually commissioned.</div><div class="tags"><span class="tag tag-oss">OSS</span><span class="status status-planned">on trigger</span></div></div>
+    </div>
+  </section>
+
+  <div class="note"><b>Everything homegrown exists because a real gap made the case for it</b> — the eval harness, the trace ledger, the permission/redaction layer, the whole reasoner loop (until the AI SDK swap finishes). Nothing here is "not invented here" for its own sake; each build-vs-adopt call is recorded with its reasoning in <code>docs/ARCHITECTURE_DECISION.md</code> §6.</div>
+
+  <footer>
+    <span>Verz Company Brain v2 &middot; generated from the live codebase and architecture decisions</span>
+    <span>as of 2026-08-25</span>
+  </footer>
+</div>

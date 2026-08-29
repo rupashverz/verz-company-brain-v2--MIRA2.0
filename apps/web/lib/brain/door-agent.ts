@@ -6,7 +6,7 @@
 // credentials. The CALLER composes the two.
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { SecurityContext } from "./security-context.ts";
-import { decideAgent, decideAgentFromChannelBinding } from "./agent-router.ts";
+import { decideAgent, decideAgentFromChannelBinding, type AgentPrecedence } from "./agent-router.ts";
 import type {
   AgentClassifyStep,
   AgentReachCheck,
@@ -100,6 +100,12 @@ export interface DoorAgentInput {
   reaches: AgentReachCheck;
   /** Omit to skip the classifier step entirely — a caller declining to spend a model call. */
   classify?: AgentClassifyStep;
+  /**
+   * 16.G.1, from `loadAgentCapabilities()`. Threaded rather than loaded here:
+   * this module takes its inputs and does not reach the database itself, the
+   * same reason `loadRoster` is a callback. Omit and routing is unchanged.
+   */
+  capabilities?: readonly AgentPrecedence[];
 }
 
 export type DoorAgentOutcome =
@@ -160,6 +166,7 @@ export async function resolveAgentForDoor(
     roster,
     reaches: input.reaches,
     ...(input.classify ? { classify: input.classify } : {}),
+    ...(input.capabilities?.length ? { capabilities: input.capabilities } : {}),
   });
 
   if (decision.verdict === "decided" && decision.agentKey) {
@@ -217,6 +224,38 @@ export async function loadDepartmentRoster(
     key: row.key as string,
     departmentKey: row.department_key as string,
     isDefault: row.key === defaultAgentKey,
+  }));
+}
+
+/**
+ * 16.G.1 — the agent capability matrix, for `decideAgent`’s tie-break.
+ *
+ * FAILS TO AN EMPTY LIST, NOT TO A THROW, AND THAT IS THE RIGHT DIRECTION
+ * HERE — unlike the roster above, which fails loudly because an empty roster
+ * turns into a refusal for the asker. An empty capability list is not a
+ * degraded state: it is precisely the behaviour this router had before the
+ * matrix existed, so a table that is missing, empty or unreadable costs the
+ * tie-break and nothing else. The error is still logged, because silently
+ * reverting to the old behaviour forever is how a control comes to look
+ * configured while doing nothing.
+ *
+ * Not filtered by department: the resolver only ever considers agents that
+ * already matched, so a row for another department’s agent cannot be selected
+ * and filtering here would only add a way for the two to disagree.
+ */
+export async function loadAgentCapabilities(
+  supabase: SupabaseClient
+): Promise<AgentPrecedence[]> {
+  const { data, error } = await supabase
+    .from("assistant_capabilities")
+    .select("assistant_key, precedence");
+  if (error) {
+    console.error("[door-agent] could not load assistant_capabilities — routing falls back to the classifier", error);
+    return [];
+  }
+  return (data ?? []).map((row) => ({
+    assistant_key: row.assistant_key as string,
+    precedence: Number(row.precedence),
   }));
 }
 

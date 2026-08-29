@@ -6,6 +6,7 @@ import {
   loadDepartmentRoster,
   loadAgentDescriptions,
   makeAgentReachCheck,
+  loadAgentCapabilities,
 } from "@/lib/brain/door-agent";
 // Agent-level fan-out, wired in this wave. detectAgentSpan is the decision
 // (16.F.19); fanOut/isDepartmentReachable are the same generic mechanism
@@ -747,6 +748,12 @@ export async function POST(req: NextRequest) {
         loadAgentDescriptions(supabase, channel.agentDepartmentKey ?? "")
       ),
     },
+    // 16.G.1. Loaded UNCONDITIONALLY rather than behind a flag: an empty or
+    // unreadable table already produces exactly the pre-matrix behaviour, so a
+    // flag would add a second way to be off with no second thing to protect.
+    // One small query, and it only matters when the rules matched more than
+    // one agent.
+    capabilities: await loadAgentCapabilities(supabase),
   });
   if (!routed.ok) {
     // A routing door that could name no agent at all. Unreachable today (no
