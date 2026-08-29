@@ -9910,6 +9910,63 @@ once. A wave is a claim about SEQUENCE and DEPENDENCY, not a new scope.</p>
 decision</strong>, so starting one of them cold stalls on its first item rather than
 its last — which is the reason for this order and not a claim that the risks in
 wave 3 matter less than the worker in wave 1.</p>
+<h4>Running three lanes per wave, and what &quot;in parallel&quot; can and cannot mean here</h4>
+<p>Rupash, 2026-08-28: <em>&quot;do ensure every wave has at least 3 tasks run in
+parallel.&quot;</em></p>
+<p><strong>Investigation parallelises cleanly. Implementation in this checkout does
+not</strong>, and the reason is written up two sections above: <code>.git/hooks</code> and
+<code>node_modules</code> and <code>.env.local</code> are all untracked, so a fresh <code>git worktree</code>
+can neither typecheck, build, nor run one eval. An agent working there produces
+code nobody has executed — which is the single thing this repo refuses, and the
+2026-08-27/28 incident is what it looks like when two writers share one tree.</p>
+<p>So each wave runs <strong>three concurrent read-only investigations</strong>, then the
+implementation is serialised through the tree where the toolchain actually
+works. The expensive half is the investigating; that is the half that is
+parallel.</p>
+<p><strong>Migration numbers are reserved up front, per lane</strong>, because the namespace is
+shared even across worktrees and a reservation only holds the NAME — the CLI
+enforces the SEQUENCE, so a number is unusable once a higher one is applied.
+Apply at a wave boundary, never mid-wave.</p>
+<div class="tscroll"><table>
+<thead>
+<tr>
+<th>Wave</th>
+<th>Lane 1</th>
+<th>Lane 2</th>
+<th>Lane 3</th>
+<th>Migrations reserved</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><strong>3 — risk</strong></td>
+<td>R25 backup restore</td>
+<td>R16 client data in git</td>
+<td>R24 PDPA export/erase</td>
+<td>0169 · 0170 · 0171</td>
+</tr>
+<tr>
+<td><strong>4 — permissions</strong></td>
+<td>R12 role model</td>
+<td>per-agent/per-user grants</td>
+<td>16.F.5 second department</td>
+<td>0172 · 0173 · 0174</td>
+</tr>
+</tbody></table></div>
+<p><strong>Those numbers sit INSIDE the existing <code>waves : 0130-0250</code> block and are
+deliberately not added to the MIGRATION-BLOCKS comment.</strong> Two reasons, both
+found by trying it: <code>check:parallel</code> refuses overlapping blocks, and a nested
+reservation is exactly that. And its parser requires the line to end at the
+range, so a trailing <code>(R25 / R16 / R24)</code> comment made the entry unparseable —
+it was silently ignored and the check still printed <strong>3 blocks</strong>, a
+reservation that looks configured and is not. The count in that line is what
+exposed it.</p>
+<p><strong>R25&#39;s stated blocker is out of date and the item says so no longer applies.</strong>
+It reads <em>&quot;restoring into a scratch Supabase project … needs a project rather
+than a decision&quot;</em>, and the free tier caps the ACCOUNT at two projects — v1 and
+v2 hold both, so that route was never available. <strong>The VPS makes it moot</strong>: a
+throwaway <code>postgres:16</code> container is a better restore target anyway, because it
+proves the dump can rebuild a database from nothing rather than into one that
+already has the schema.</p>
 <p><strong>What this ordering deliberately does NOT do:</strong> bring any Phase G item
 forward. Dify, MCP, pgvector and the nine gated Phase E items stay on their
 triggers. A wave plan is exactly the kind of document that quietly promotes
