@@ -113,8 +113,13 @@ const openItemRows = [...md.matchAll(/^\| (R\d+) \| (.+?) \|/gm)].map((m) => ({
     .replace(/\*(.+?)\*/g, "$1")
     .replace(/`([^`]+)`/g, "$1")
     .replace(/\[(.+?)\]\([^)]*\)/g, "$1")
-    .split(/(?<=[.;:])\s/)[0]
-    .slice(0, 150),
+    // Split on a SENTENCE end, not on any punctuation. The first version
+    // included `:` and `;`, which truncated "Pick a role model: keep nine, or
+    // cut to the four that exist" to "Pick a role model:" — cutting at exactly
+    // the point where the substance starts. A colon usually introduces the
+    // thing worth reading, so it must not end the extract.
+    .split(/(?<=[.?!])\s+(?=[A-Z*`])/)[0]
+    .slice(0, 190),
 }));
 const sections = toc.filter((t) => t.tag === "h2").length;
 
