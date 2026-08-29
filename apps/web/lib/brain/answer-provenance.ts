@@ -135,5 +135,9 @@ export function buildProvenanceLine(
     }
   }
 
-  return `Sources: ${parts.join(" · ")}`;
+  // NUMBERED, on Rupash’s ask 2026-08-29. With four systems on one line the
+  // separator alone stops being scannable — a reader cannot tell at a glance
+  // whether they are looking at three sources or five. Numbers also give him
+  // something to point at when one of them is wrong.
+  return `Sources: ${parts.map((t, i) => `${i + 1}. ${t}`).join(" · ")}`;
 }

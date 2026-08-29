@@ -207,5 +207,9 @@ export function renderCitations(citations: readonly Citation[], max = 6): string
   });
 
   const extra = unique.length - shown.length;
-  return `Based on: ${parts.join(" · ")}${extra > 0 ? ` · and ${extra} more record${extra === 1 ? "" : "s"}` : ""}`;
+  // Numbered for the same reason the provenance line is: six record ids on
+  // one line are unscannable without them, and a number is what somebody says
+  // out loud when they mean "that third one is wrong".
+  const numbered = parts.map((t, i) => `${i + 1}. ${t}`);
+  return `Based on: ${numbered.join(" · ")}${extra > 0 ? ` · and ${extra} more record${extra === 1 ? "" : "s"}` : ""}`;
 }

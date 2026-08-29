@@ -76,5 +76,18 @@ export function withDisclaimer(answer: string | null | undefined): string {
   const text = (answer ?? "").trim();
   if (!text) return text;
   if (text.includes(AI_DISCLAIMER)) return text;
-  return `${text}${SEPARATOR}${AI_DISCLAIMER}`;
+
+  // ONE HORIZONTAL RULE, NOT TWO (2026-08-29). The provenance and citation
+  // lines now open the footer with their own `---`, so adding a second here
+  // would draw a rule, print two source lines, then draw ANOTHER rule before
+  // this sentence — which reads as two separate footers and undoes the point
+  // of the separator, that everything below it is machinery rather than answer.
+  //
+  // Checked against the text rather than passed in as a flag: this function is
+  // called from several places including the fan-out path, and a flag is one
+  // more thing a caller can forget while the text is always right there.
+  const alreadySeparated = /\n---\n/.test(text);
+  return alreadySeparated
+    ? `${text}\n${AI_DISCLAIMER}`
+    : `${text}${SEPARATOR}${AI_DISCLAIMER}`;
 }

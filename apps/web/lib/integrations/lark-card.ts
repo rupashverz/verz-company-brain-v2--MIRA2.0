@@ -378,9 +378,45 @@ export function progressCard(
   return card([md(frame.text), note(frame.status ?? `${ack} still writing…`)]);
 }
 
-/** The finished answer. No label: there is nothing left to disambiguate. */
+/**
+ * The finished answer. No label: there is nothing left to disambiguate.
+ *
+ * ── THE FOOTER GOES IN A `note`, WHICH IS THE ONLY REAL "SMALL" WE HAVE ─────
+ *
+ * Rupash, 2026-08-29, about the sources and disclaimer block: *"can you make
+ * this in italic and small font with --- on top ... so that we know that this
+ * is not the part of the real output."*
+ *
+ * Markdown cannot do it. `disclaimer.ts`'s header already establishes why the
+ * text itself carries no styling markers: the web renderer supports `**bold**`
+ * and nothing else, and Lark's `msg_type: "post"` fallback renders no markdown
+ * at all, so `*italic*` would reach real colleagues as literal asterisks.
+ *
+ * A card `note` element is the actual mechanism — Lark renders it small and
+ * grey — and `progressCard` above already uses it for exactly this kind of
+ * secondary text. So the split happens HERE, at the surface that can render it,
+ * rather than by putting markers in the answer that three surfaces disagree
+ * about.
+ *
+ * SPLIT ON THE FIRST HORIZONTAL RULE, which is what the answer path emits to
+ * open the footer. If there is no rule the whole thing is the answer, which is
+ * the correct reading of a turn that produced no sources — a refusal, or a
+ * cached answer written before the footer existed.
+ */
 export function answerCard(answer: string): LarkCard {
-  return card([md(answer)]);
+  const at = answer.indexOf("\n---\n");
+  if (at === -1) return card([md(answer)]);
+
+  const body = answer.slice(0, at).trimEnd();
+  const footer = answer.slice(at + 5).trim();
+
+  // A footer with no body would render as a card that is entirely grey small
+  // print. Cannot happen through the live path — the footer is appended to an
+  // answer — but a malformed input should degrade to showing everything rather
+  // than to showing it all as a footnote.
+  if (!body || !footer) return card([md(answer)]);
+
+  return card([md(body), note(footer)]);
 }
 
 /**

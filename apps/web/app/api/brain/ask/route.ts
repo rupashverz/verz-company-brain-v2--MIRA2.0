@@ -1385,7 +1385,12 @@ export async function POST(req: NextRequest) {
         toolSources.set(r.tool_name, list);
       }
       const line = buildProvenanceLine(trace, toolSources, connRows ?? []);
-      if (line) answer = `${answer}\n\n${line}`;
+      // OPENS THE FOOTER WITH A RULE. Rupash, 2026-08-29: "--- on top before
+      // this starts so that we know that this is not the part of the real
+      // output but just a sources." Everything below the rule is machinery —
+      // where it came from and how old it is — and the rule is what tells a
+      // reader at a glance that the answer itself has ended.
+      if (line) answer = `${answer}\n\n---\n\n${line}`;
 
       // WHICH RECORDS, not just which systems. Rupash: "quote the source of
       // the information ... so that we can know if the answer is accurate or
@@ -1397,8 +1402,13 @@ export async function POST(req: NextRequest) {
       // invented, and a fabricated citation is worse than none because it is
       // more convincing.
       const cited = renderCitations(trace.flatMap((t) => t.citations ?? []));
-      if (cited) answer = `${answer}
-${cited}`;
+      // Joins the block the provenance line opened, or opens it itself when
+      // no provenance line was produced. Never a second rule.
+      if (cited) {
+        answer = /\n---\n/.test(answer)
+          ? `${answer}\n${cited}`
+          : `${answer}\n\n---\n\n${cited}`;
+      }
 
       // 16.E.11.12 — UNCERTAINTY, NAMED. Rupash asked for this in the live
       // group chat after seeing the measured rate: 5.2% of human questions.

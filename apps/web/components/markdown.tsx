@@ -132,6 +132,51 @@ export function Markdown({ text }: { text: string }) {
       continue;
     }
 
+    // ── HORIZONTAL RULE, AND EVERYTHING AFTER IT IS THE FOOTER ───────────────
+    //
+    // Rupash, 2026-08-29: *"can you make this in italic and small font with ---
+    // on top ... so that we know that this is not the part of the real output
+    // but just a sources."*
+    //
+    // Two things were wrong before this. The rule was rendered as three literal
+    // dashes, because nothing here handled it — and the disclaimer has been
+    // emitting one since it shipped. And the sources block was styled exactly
+    // like the answer, so the machinery looked like part of the reply.
+    //
+    // STYLED HERE RATHER THAN MARKED UP IN THE TEXT, deliberately. This
+    // renderer supports `**bold**` and nothing else, and Lark's `post` fallback
+    // renders no markdown at all, so italic markers in the answer would reach
+    // real colleagues as literal asterisks — the exact trap `disclaimer.ts`
+    // documents. Lark gets the same effect from a card `note` element. Each
+    // surface styles what it can; the text stays clean.
+    if (/^\s*---+\s*$/.test(line)) {
+      const footer = lines.slice(i + 1).filter((l) => l.trim());
+      out.push(
+        <hr
+          key={`hr-${i}`}
+          style={{ border: 0, borderTop: "1px solid var(--border, #e5e5e5)", margin: "12px 0 8px" }}
+        />
+      );
+      if (footer.length) {
+        out.push(
+          <div
+            key={`foot-${i}`}
+            style={{ fontSize: 11, fontStyle: "italic", opacity: 0.62, lineHeight: 1.5 }}
+          >
+            {footer.map((l, k) => (
+              <div key={`fl-${i}-${k}`} style={{ margin: "2px 0" }}>
+                {inline(l, `fl-${i}-${k}`)}
+              </div>
+            ))}
+          </div>
+        );
+      }
+      // Everything below the rule has been consumed. Breaking rather than
+      // continuing is what makes "the footer is one block" true — otherwise the
+      // loop would render each of those lines a second time as prose.
+      break;
+    }
+
     // ── BLANK ────────────────────────────────────────────────────────────────
     if (!line.trim()) {
       out.push(<div key={`b-${i}`} style={{ height: 8 }} />);
