@@ -155,8 +155,21 @@ const phaseGRows = [];
 {
   let inPhaseG = false;
   for (const line of md.split(/\r?\n/)) {
-    if (/^### Phase G\b/.test(line)) { inPhaseG = true; continue; }
+    // THE BREAK MUST BE TESTED FIRST. It was second, and the start test's
+    // `continue` meant a SECOND heading beginning "### Phase G" re-armed the
+    // collector before the break could ever fire. Adding
+    // "### Phase G triggers, MEASURED" on 2026-08-29 therefore folded that
+    // section's 15-row trigger table into Phase G's own count, and the header
+    // tile read **31 on trigger** where 15 exist — inventing sixteen deferred
+    // items out of a table that says the opposite, that fourteen triggers have
+    // NOT fired.
+    //
+    // Fixed by order rather than by matching the exact heading text: this file
+    // already refuses to hardcode that anchor (see `phaseGId`, derived from the
+    // toc so a rename moves it), and the same reasoning applies here. Once
+    // collecting, ANY heading ends the section — including another Phase G one.
     if (inPhaseG && /^#{2,3} /.test(line)) break;
+    if (/^### Phase G\b/.test(line)) { inPhaseG = true; continue; }
     if (inPhaseG && /^\|/.test(line) && !/^\|\s*Work\s*\|/.test(line) && !/^\|\s*-+\s*\|/.test(line)) {
       const cells = line.split("|").slice(1, -1).map((c) => cleanCell(c));
       if (cells.length >= 2) phaseGRows.push({ work: cells[0], trigger: cells[1] });

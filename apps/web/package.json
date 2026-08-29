@@ -174,7 +174,8 @@
     "verify:backup": "node scripts/verify-backup.mjs",
     "eval:suppression": "node evals/suppression.mjs",
     "subject:export": "node scripts/subject-export.mjs",
-    "eval:disclaimer": "node evals/disclaimer.mjs"
+    "eval:disclaimer": "node evals/disclaimer.mjs",
+    "triggers": "node scripts/phase-g-triggers.mjs"
   },
   "dependencies": {
     "@ai-sdk/openai-compatible": "^3.0.37",
