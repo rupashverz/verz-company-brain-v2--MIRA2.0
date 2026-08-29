@@ -458,14 +458,14 @@ tr.d3 .tl-tx, tr.d4 .tl-tx { color: var(--muted, #6B6663); }
       <div class="progress">
         <div class="progress-head">
           <span class="progress-pct">78%</span>
-          <span class="progress-say"><b>788</b> done of <b>1009</b> tracked tasks &middot; <b>214</b> to go (24 part done)</span>
+          <span class="progress-say"><b>791</b> done of <b>1013</b> tracked tasks &middot; <b>214</b> to go (24 part done)</span>
         </div>
         <div class="bar"><i style="width:78%"></i></div>
         <p class="progress-note">
-          <b>7</b> blocked (real work, waiting on something outside this repo)
+          <b>8</b> blocked (real work, waiting on something outside this repo)
           ARE divided by, for the same reason retired is not: blocking a task must not
           be able to raise this number either.
-          <b>13</b> gated (designed, waiting on a named trigger) and
+          <b>12</b> gated (designed, waiting on a named trigger) and
           <b>6</b> retired are counted but not divided by &mdash; cancelling work
           must not be able to raise this number, and work that is complete for every
           trigger that has fired must not read as unfinished.
@@ -480,7 +480,7 @@ tr.d3 .tl-tx, tr.d4 .tl-tx { color: var(--muted, #6B6663); }
         <div class="count"><b>22</b><span>sections</span></div>
         <div class="count"><b>131</b><span>headings</span></div>
         <a class="count count-link is-you" href="#roadblocks"><b>21</b><span>waiting on you</span></a>
-        <div class="count"><b>13</b><span>gated on a trigger</span></div>
+        <div class="count"><b>12</b><span>gated on a trigger</span></div>
         <a class="count count-link" href="#phase-g-on-trigger-only-never-ahead"><b>15</b><span>Phase G &middot; on trigger only</span></a>
       </div>
 
@@ -516,7 +516,7 @@ tr.d3 .tl-tx, tr.d4 .tl-tx { color: var(--muted, #6B6663); }
       <p class="doingnow idle"><b>Nothing in hand right now.</b> Next up: <code>1.4.6</code> im.chat.member.bot.deleted_v1 — not subscribed; the row goes stale</p>
 
       <details class="tasklist" open>
-        <summary>Every task, 1028 of them</summary>
+        <summary>Every task, 1031 of them</summary>
         <p class="tl-note">
           Generated from the same lines the bar counts, so the two cannot disagree.
           <b>Part done</b> means started and unfinished — it does <em>not</em> mean somebody is
@@ -4669,7 +4669,7 @@ tr.d3 .tl-tx, tr.d4 .tl-tx { color: var(--muted, #6B6663); }
                 </tbody>
               </table>
             </details><details class="tl-sec">
-              <summary>Phase E — learning (three items now, nine gated 2026-08-21) <span class="tl-count">62/69</span></summary>
+              <summary>Phase E — learning (three items now, nine gated 2026-08-21) <span class="tl-count">65/72</span></summary>
               <table class="tl">
                 <tbody>
                 <tr class="d3">
@@ -4822,8 +4822,20 @@ tr.d3 .tl-tx, tr.d4 .tl-tx { color: var(--muted, #6B6663); }
                   <td class="tl-tx">NULLABLE, and null means "never scored" — not "scored low".* The 1,822 existing rows are not backfilled, because a backfilled…</td>
                 </tr><tr class="d4">
                   <td class="tl-id"><code>16.E.11.7</code></td>
-                  <td class="tl-st"><span class="st-gated">Gated</span></td>
-                  <td class="tl-tx">gated — trigger: a week of real scores, so the threshold is read off a distribution rather than guessed* The score is stored but…</td>
+                  <td class="tl-st"><span class="st-done">Done</span></td>
+                  <td class="tl-tx">THE WAIT WAS UNNECESSARY, AND 0174 WAS WRONG TO SAY SO.* That migration left existing rows NULL because "backfilling one would be…</td>
+                </tr><tr class="d4">
+                  <td class="tl-id"><code>16.E.11.9</code></td>
+                  <td class="tl-st"><span class="st-done">Done</span></td>
+                  <td class="tl-tx">THE DISTRIBUTION SETTLED THE THRESHOLD INSTEAD OF A GUESS, and it is bimodal. 116 scoreable HUMAN turns: 108 at 1.00, 2 at 0.67,…</td>
+                </tr><tr class="d4">
+                  <td class="tl-id"><code>16.E.11.11</code></td>
+                  <td class="tl-st"><span class="st-done">Done</span></td>
+                  <td class="tl-tx">Surfaced in the CONSOLE, not in the Lark reply.** A new panel, human turns only, showing the REASON beside the score — "it found…</td>
+                </tr><tr class="d4">
+                  <td class="tl-id"><code>16.E.11.12</code></td>
+                  <td class="tl-st"><span class="st-blocked">Blocked</span></td>
+                  <td class="tl-tx">ROADBLOCK — should a low-confidence answer NAME someone in the Lark reply? escalation_routes already holds who handles what…</td>
                 </tr><tr class="d3">
                   <td class="tl-id"><code>16.E.12</code></td>
                   <td class="tl-st"><span class="st-gated">Gated</span></td>
@@ -5269,7 +5281,7 @@ tr.d3 .tl-tx, tr.d4 .tl-tx { color: var(--muted, #6B6663); }
         <table>
           <thead><tr><th>Section</th><th>Done</th><th>Open</th><th></th></tr></thead>
           <tbody>
-          <tr><td>1. Access & identity</td><td class="n">36</td><td class="n">4</td><td class="pcell"><span class="minibar"><i style="width:90%"></i></span> 90%</td></tr><tr><td>2. Admin Console</td><td class="n">61</td><td class="n">40</td><td class="pcell"><span class="minibar"><i style="width:60%"></i></span> 60%</td></tr><tr><td>2.9 Model benchmarking</td><td class="n">4</td><td class="n">1</td><td class="pcell"><span class="minibar"><i style="width:80%"></i></span> 80%</td></tr><tr><td>2.10 Admin console v2 — 🔨 *raised by Rupash 2026-08-17*</td><td class="n">20</td><td class="n">14</td><td class="pcell"><span class="minibar"><i style="width:59%"></i></span> 59%</td></tr><tr><td>2.11 Enterprise-grade sweep</td><td class="n">11</td><td class="n">10</td><td class="pcell"><span class="minibar"><i style="width:52%"></i></span> 52%</td></tr><tr><td>3. Infrastructure</td><td class="n">8</td><td class="n">16</td><td class="pcell"><span class="minibar"><i style="width:33%"></i></span> 33%</td></tr><tr><td>4. Data quality</td><td class="n">6</td><td class="n">3</td><td class="pcell"><span class="minibar"><i style="width:67%"></i></span> 67%</td></tr><tr><td>5. Knowledge — *Plan Phase 3, "ongoing"*</td><td class="n">12</td><td class="n">4</td><td class="pcell"><span class="minibar"><i style="width:75%"></i></span> 75%</td></tr><tr><td>6. MIRA's capability ladder — *Plan Phases 2, 6, 7, 8, 9, 10*</td><td class="n">26</td><td class="n">60</td><td class="pcell"><span class="minibar"><i style="width:30%"></i></span> 30%</td></tr><tr><td>7. Freshdesk AI assistant</td><td class="n">1</td><td class="n">6</td><td class="pcell"><span class="minibar"><i style="width:14%"></i></span> 14%</td></tr><tr><td>8. Commercial / Xero</td><td class="n">0</td><td class="n">6</td><td class="pcell"><span class="minibar"><i style="width:0%"></i></span> 0%</td></tr><tr><td>9. The other Brains</td><td class="n">4</td><td class="n">17</td><td class="pcell"><span class="minibar"><i style="width:19%"></i></span> 19%</td></tr><tr><td>10. Cost staging — *Plan §9*</td><td class="n">1</td><td class="n">6</td><td class="pcell"><span class="minibar"><i style="width:14%"></i></span> 14%</td></tr><tr><td>11. Adoption — *plan §10's third role*</td><td class="n">1</td><td class="n">4</td><td class="pcell"><span class="minibar"><i style="width:20%"></i></span> 20%</td></tr><tr><td>12. The role only Verz can fill — *Plan §10*</td><td class="n">0</td><td class="n">5</td><td class="pcell"><span class="minibar"><i style="width:0%"></i></span> 0%</td></tr><tr><td>13. Money redaction leaked through the byType buckets</td><td class="n">6</td><td class="n">2</td><td class="pcell"><span class="minibar"><i style="width:75%"></i></span> 75%</td></tr><tr><td>15. Platform architecture — Agent / Channel / Reasoner / Model separation</td><td class="n">71</td><td class="n">2</td><td class="pcell"><span class="minibar"><i style="width:97%"></i></span> 97%</td></tr><tr><td>16. The Company Brain platform — speed, learning, and the seams</td><td class="n">520</td><td class="n">14</td><td class="pcell"><span class="minibar"><i style="width:97%"></i></span> 97%</td></tr>
+          <tr><td>1. Access & identity</td><td class="n">36</td><td class="n">4</td><td class="pcell"><span class="minibar"><i style="width:90%"></i></span> 90%</td></tr><tr><td>2. Admin Console</td><td class="n">61</td><td class="n">40</td><td class="pcell"><span class="minibar"><i style="width:60%"></i></span> 60%</td></tr><tr><td>2.9 Model benchmarking</td><td class="n">4</td><td class="n">1</td><td class="pcell"><span class="minibar"><i style="width:80%"></i></span> 80%</td></tr><tr><td>2.10 Admin console v2 — 🔨 *raised by Rupash 2026-08-17*</td><td class="n">20</td><td class="n">14</td><td class="pcell"><span class="minibar"><i style="width:59%"></i></span> 59%</td></tr><tr><td>2.11 Enterprise-grade sweep</td><td class="n">11</td><td class="n">10</td><td class="pcell"><span class="minibar"><i style="width:52%"></i></span> 52%</td></tr><tr><td>3. Infrastructure</td><td class="n">8</td><td class="n">16</td><td class="pcell"><span class="minibar"><i style="width:33%"></i></span> 33%</td></tr><tr><td>4. Data quality</td><td class="n">6</td><td class="n">3</td><td class="pcell"><span class="minibar"><i style="width:67%"></i></span> 67%</td></tr><tr><td>5. Knowledge — *Plan Phase 3, "ongoing"*</td><td class="n">12</td><td class="n">4</td><td class="pcell"><span class="minibar"><i style="width:75%"></i></span> 75%</td></tr><tr><td>6. MIRA's capability ladder — *Plan Phases 2, 6, 7, 8, 9, 10*</td><td class="n">26</td><td class="n">60</td><td class="pcell"><span class="minibar"><i style="width:30%"></i></span> 30%</td></tr><tr><td>7. Freshdesk AI assistant</td><td class="n">1</td><td class="n">6</td><td class="pcell"><span class="minibar"><i style="width:14%"></i></span> 14%</td></tr><tr><td>8. Commercial / Xero</td><td class="n">0</td><td class="n">6</td><td class="pcell"><span class="minibar"><i style="width:0%"></i></span> 0%</td></tr><tr><td>9. The other Brains</td><td class="n">4</td><td class="n">17</td><td class="pcell"><span class="minibar"><i style="width:19%"></i></span> 19%</td></tr><tr><td>10. Cost staging — *Plan §9*</td><td class="n">1</td><td class="n">6</td><td class="pcell"><span class="minibar"><i style="width:14%"></i></span> 14%</td></tr><tr><td>11. Adoption — *plan §10's third role*</td><td class="n">1</td><td class="n">4</td><td class="pcell"><span class="minibar"><i style="width:20%"></i></span> 20%</td></tr><tr><td>12. The role only Verz can fill — *Plan §10*</td><td class="n">0</td><td class="n">5</td><td class="pcell"><span class="minibar"><i style="width:0%"></i></span> 0%</td></tr><tr><td>13. Money redaction leaked through the byType buckets</td><td class="n">6</td><td class="n">2</td><td class="pcell"><span class="minibar"><i style="width:75%"></i></span> 75%</td></tr><tr><td>15. Platform architecture — Agent / Channel / Reasoner / Model separation</td><td class="n">71</td><td class="n">2</td><td class="pcell"><span class="minibar"><i style="width:97%"></i></span> 97%</td></tr><tr><td>16. The Company Brain platform — speed, learning, and the seams</td><td class="n">523</td><td class="n">14</td><td class="pcell"><span class="minibar"><i style="width:97%"></i></span> 97%</td></tr>
           </tbody>
         </table>
       </details>
@@ -11060,7 +11072,12 @@ distinct clusters</strong>, or <strong>1,000 questions</strong> accumulate.</p>
 <li><del>16.E.11.4</del> ✅ <strong>An erroring tool CAPS the score rather than reducing it.</strong> Five successful calls and one failure stays at or below 0.5, so volume cannot outvote a failure — a fixed penalty would let it. Part of the picture is missing and the answer cannot know which part</li>
 <li><del>16.E.11.5</del> ✅ <strong>NULLABLE, and null means &quot;never scored&quot; — not &quot;scored low&quot;.</strong> The 1,822 existing rows are not backfilled, because a backfilled score is an invented one. Same distinction 0051 insisted on for feedback: <em>&quot;unrated is never folded into neutral, because treating silence as approval is how a feedback system lies&quot;</em>. <strong>Both live write paths therefore score their turn</strong> — the main turn and each fan-out leg — since a leg left null would be indistinguishable from a row predating the column</li>
 <li><del>16.E.11.6</del> ⚠️ <strong>The migration’s first self-check PROVED NOTHING and failed loudly, which is why it is worth recording.</strong> It probed the CHECK constraint by inserting <code>confidence = 1.5</code> and expecting a violation; <code>ai_conversations.source</code> is NOT NULL, so the insert died on a different constraint first. Rewritten as a catalog assertion rather than fixed by supplying <code>source</code> — <strong>a migration should not write a probe row into the live logging table that feeds the spend cap and the dashboards</strong> to prove something it can read from <code>pg_constraint</code>. The rewrite then failed too, matching on the literal <code>&lt;= 1</code> where Postgres stores the normalised <code>&lt;= (1)::numeric</code></li>
-<li>16.E.11.7 ⏸ <em>gated — trigger: a week of real scores, so the threshold is read off a distribution rather than guessed</em> <strong>The score is stored but nothing ACTS on it yet.</strong> <code>escalation_routes</code> still connects to nothing: a low-confidence answer is recorded as low-confidence and delivered unchanged. Naming a person in the reply is a change to what staff see in Lark, and it should follow a week of real scores rather than precede them — the threshold is a guess until there is a distribution to look at. <code>LOW_CONFIDENCE</code> lives in one exported constant so that move is one edit</li>
+<li><del>16.E.11.7</del> ✅ <strong>THE WAIT WAS UNNECESSARY, AND 0174 WAS WRONG TO SAY SO.</strong> That migration left existing rows NULL because <em>&quot;backfilling one would be inventing it.&quot;</em> True of a SELF-REPORTED score; false of this one. <code>tool_calls</code> (0049) has recorded which tools ran, whether they succeeded and how many rows they returned since August — deriving from that is the IDENTICAL computation the live path performs, on evidence already captured. <code>npm run backfill:confidence</code> scored <strong>1,215 turns</strong>; 1,216 rows now carry one</li>
+<li><del>16.E.11.8</del> ⚠️ <strong>The guard that made the backfill honest: NO TRACE IS NOT NO TOOLS.</strong> <code>deriveConfidence([])</code> returns 0 with <code>no_tools_ran</code>, correct live. Retroactively it is not — <code>tool_calls</code> arrived in 0049, so <strong>607 conversations predating it have no trace because TRACING DID NOT EXIST</strong>. Scoring them 0 would have invented a fact and filled the bottom of the histogram with turns nobody observed. Only conversations holding at least one trace row were scored; the 607 stay NULL, which is exactly what they are</li>
+<li><del>16.E.11.9</del> ✅ <strong>THE DISTRIBUTION SETTLED THE THRESHOLD INSTEAD OF A GUESS, and it is bimodal.</strong> 116 scoreable HUMAN turns: <strong>108 at 1.00, 2 at 0.67, 6 at 0.00.</strong> Nothing between 0.01 and 0.66, so the threshold is insensitive across that whole range — 0.5 was right, and is now measured rather than assumed. <strong>5.2% of questions fall below it</strong>, roughly one in twenty, which is a reviewable volume rather than a stream</li>
+<li><del>16.E.11.10</del> ⚠️ <strong>AND IT CATCHES WHAT THE EXISTING DEAD-END SIGNAL CANNOT — 4 of the 6.</strong> <code>/admin/platform/quality</code> finds dead ends by watching <code>search_clients</code> for zero rows, which is a narrow proxy. Four real failures were invisible to it because their empty tool was <code>expiring_services</code> or <code>client_360</code>: <em>&quot;What is the domain expiry for kumon.com.sg?&quot;</em> (twice), <em>&quot;tell which hosting expiring today?&quot;</em>, <em>&quot;How many WordPress Maintenance expiring today?&quot;</em>. <strong>Kumon is a known client</strong>, so at least one of those is a genuine retrieval gap worth chasing on its own</li>
+<li><del>16.E.11.11</del> ✅ <strong>Surfaced in the CONSOLE, not in the Lark reply.</strong> A new panel, human turns only, showing the REASON beside the score — &quot;it found nothing&quot; and &quot;a tool broke&quot; need different fixes. Deliberately no user-facing change: naming a person in a live group chat is a decision about what staff see, and it stays Rupash’s (16.E.11.12)</li>
+<li>16.E.11.12 ⛔ <strong>ROADBLOCK — should a low-confidence answer NAME someone in the Lark reply?</strong> <code>escalation_routes</code> already holds who handles what (Maria/Poonam/Akashdeep for maintenance, Janice for domain/hosting/SSL, Jen for renewals, Elly for risk). At 5.2% this would add a line to roughly one answer in twenty. It is a judgement about what staff see in a real group chat, not a technical call — <strong>Rupash’s decision</strong>. One edit when he says: <code>LOW_CONFIDENCE</code> is a single exported constant and the routes are already loaded</li>
 </ul>
 </li>
 <li><p>16.E.12 ⏸ <em>gated</em> <strong>Agent versioning as the rollback unit.</strong> <code>assistant_prompt_versions</code> versions the prompt, but a learned change may touch tools, routing or thresholds too. Without whole-config versioning a bad promotion cannot be cleanly reverted</p>

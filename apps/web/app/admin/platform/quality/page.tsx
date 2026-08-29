@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { LOW_CONFIDENCE } from "@/lib/brain/answer-confidence";
 import { Panel } from "@/components/ui/panel";
 import { ThumbsUp, ThumbsDown } from "lucide-react";
 import { PageHeader, SectionHeader, EmptyState } from "@/components/ui/section";
@@ -42,7 +43,13 @@ export default async function QualityPage() {
   const supabase = supabaseService();
   const since = new Date(Date.now() - 30 * 86_400_000).toISOString();
 
-  const [{ data: rated }, { count: totalAnswers }, { data: emptySearches }, { data: toolRows }] =
+  const [
+    { data: rated },
+    { count: totalAnswers },
+    { data: emptySearches },
+    { data: toolRows },
+    { data: lowConfidence },
+  ] =
     await Promise.all([
       supabase
         .from("ai_conversations")
@@ -70,6 +77,24 @@ export default async function QualityPage() {
         .select("tool_name, ok, result_rows, duration_ms")
         .gte("created_at", since)
         .limit(1000),
+      // 16.E.11 — turns that answered on little or no evidence. BROADER than
+      // the dead-end query above, which only watches `search_clients`:
+      // measured on the real corpus, 4 of the 6 low-confidence human turns
+      // are invisible to it, because their empty tool was
+      // `expiring_services` or `client_360` instead.
+      //
+      // HUMAN ONLY. The api channel is eval traffic, and a quality screen
+      // that counts our own test runs is the failure this console shipped
+      // with once — "289 questions this week" where 252 were machine.
+      supabase
+        .from("ai_conversations")
+        .select("id, created_at, question, answer, confidence, confidence_reasons, channel")
+        .neq("channel", "api")
+        .not("confidence", "is", null)
+        .lt("confidence", LOW_CONFIDENCE)
+        .gte("created_at", since)
+        .order("created_at", { ascending: false })
+        .limit(40),
     ]);
 
   // Names for the people who rated, in one query rather than per row.
@@ -206,6 +231,48 @@ export default async function QualityPage() {
         />
       )}
 
+      </Panel>
+
+      {/* ---- Answered on little or no evidence (16.E.11) ---- */}
+      <Panel
+        className="mt-4"
+        count={lowConfidence?.length ?? 0}
+        title="Answers that rested on nothing"
+        description={`Every tool MIRA ran came back empty, or one of them errored, and she answered anyway. Scored from the trace of what actually executed, never from the model's own opinion of itself — so it measures whether the answer had EVIDENCE, not whether it was right. Broader than the dead-end list below, which only watches search_clients: most of these failed on a different tool. Below ${LOW_CONFIDENCE}, human questions only.`}
+      >
+      {lowConfidence && lowConfidence.length > 0 ? (
+        <TableWrap className="max-w-5xl">
+          <Table>
+            <TBody>
+              {lowConfidence.map((c) => (
+                <TR key={c.id}>
+                  <TD className="align-top whitespace-nowrap text-xs text-muted">
+                    {new Date(c.created_at as string).toLocaleDateString("en-SG", { day: "2-digit", month: "short" })}
+                  </TD>
+                  <TD className="align-top">
+                    <div className="font-medium">{c.question as string}</div>
+                    <div className="mt-1 text-xs text-muted line-clamp-2">{c.answer as string}</div>
+                  </TD>
+                  <TD className="align-top whitespace-nowrap">
+                    {/* The REASON, not just the number. A score with no stated
+                        cause is one nobody can act on — "it found nothing" and
+                        "a tool broke" need different fixes. */}
+                    <Badge tone={Number(c.confidence) === 0 ? "danger" : "warning"}>
+                      {((c.confidence_reasons as string[]) ?? []).join(", ") || String(c.confidence)}
+                    </Badge>
+                  </TD>
+                </TR>
+              ))}
+            </TBody>
+          </Table>
+        </TableWrap>
+      ) : (
+        <EmptyState
+          title="Nothing answered on empty evidence"
+          tone="success"
+          description="Every question in the last 30 days had at least one tool return something. That is the good state, not a missing feature."
+        />
+      )}
       </Panel>
 
       {/* ---- Dead ends ---- */}

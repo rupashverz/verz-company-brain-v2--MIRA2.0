@@ -183,7 +183,8 @@
     "eval:hybrid-scope": "node evals/hybrid-scope.mjs",
     "eval:answer-confidence": "node evals/answer-confidence.mjs",
     "learn:candidates": "node scripts/learn-candidates.mjs",
-    "eval:learning-clusters": "node evals/learning-clusters.mjs"
+    "eval:learning-clusters": "node evals/learning-clusters.mjs",
+    "backfill:confidence": "node scripts/backfill-confidence.mjs"
   },
   "dependencies": {
     "@ai-sdk/openai-compatible": "^3.0.37",
