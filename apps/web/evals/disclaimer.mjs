@@ -94,9 +94,23 @@ section("3. THE WIRING — a helper nothing calls is worth nothing");
     cacheWriteAt === -1 ? "no storeAnswer call found to compare against" : `disclaimer@${disclaimerAt} > cache@${cacheWriteAt}`
   );
 
-  // The static introduction is a stored string, not model output, and already
-  // carries Rupash's own longer caveat.
-  ok("the static introduction lane is exempted", /lane === "static_answer" \? answer : withDisclaimer\(answer\)/.test(route));
+  // WIDENED 2026-08-29. This asserted the literal
+  // `lane === "static_answer" ? answer : withDisclaimer(answer)`, which was
+  // exactly right until a SECOND model-free lane appeared. The fast path also
+  // composes its answer in code — it even says so in its own text — and was
+  // still being labelled AI-generated, contradicting itself in one message.
+  //
+  // Now asserts the PROPERTY (a named set gates the disclaimer) rather than
+  // one spelling of it, so adding a third deterministic lane does not require
+  // editing this line, while REMOVING the gate still fails.
+  ok(
+    "model-free lanes are exempted, as a named set",
+    route.includes("MODEL_FREE_LANES.has(lane) ? answer : withDisclaimer(answer)")
+  );
+  ok(
+    "...and the static introduction is still one of them",
+    route.includes('MODEL_FREE_LANES = new Set(["static_answer"')
+  );
 }
 
 console.log(`\n${pass} passed, ${fail} failed\n`);
