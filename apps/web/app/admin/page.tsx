@@ -266,12 +266,40 @@ export default async function AdminOverview() {
     });
   }
 
-  const staleDocs = (knowledge ?? []).filter(
-    (d) => (Date.now() - new Date(d.updated_at).getTime()) / 86_400_000 > 365
-  ).length;
-  if (staleDocs) {
+  // THIS CHECK COULD NEVER FIRE, AND IT READ AS COVERAGE (corrected 2026-08-29).
+  //
+  // It counted documents whose `updated_at` was over a year old. But
+  // `sync-lark-wiki.mjs` rewrites `updated_at` on EVERY document on EVERY run —
+  // and the `set_updated_at` trigger would anyway — so for a wiki-sourced SOP
+  // that column means "when we last pulled", never "when the document last
+  // changed". Every one of the 16 documents comes from the wiki. The count was
+  // therefore always zero, and "a stale SOP is a wrong answer waiting to be
+  // retrieved" was a warning that could not be issued.
+  //
+  // `source_synced_at` does not fix it either: that also says when we pulled.
+  // **Nothing in this system captures Lark's own edit time** — the sync stores
+  // the node token as identity and no `obj_edit_time` — so "this SOP is old" is
+  // not answerable from the data we hold, by any column.
+  //
+  // So the check is replaced rather than repaired, with the thing that IS true
+  // and is arguably more useful: the wiki sync has **no schedule at all** — no
+  // workflow, no cron, no npm script — so the corpus is exactly as current as
+  // the last time a person ran it by hand. That is the real risk, it is
+  // measurable, and until today it was invisible because the sync never even
+  // recorded its runs.
+  const wikiConn = (connections ?? []).find((c) => c.key === "lark_wiki");
+  const wikiPulledDaysAgo = wikiConn?.last_run_at
+    ? (Date.now() - new Date(wikiConn.last_run_at).getTime()) / 86_400_000
+    : null;
+  if (wikiPulledDaysAgo === null) {
     attention.push({
-      text: `${staleDocs} knowledge document${staleDocs === 1 ? "" : "s"} untouched for over a year — a stale SOP is a wrong answer waiting to be retrieved`,
+      text: `The SOP corpus has no recorded sync — sync-lark-wiki has no schedule and runs only by hand, so nothing can say how current MIRA's policy answers are`,
+      href: "/admin/knowledge",
+      severity: "medium",
+    });
+  } else if (wikiPulledDaysAgo > 30) {
+    attention.push({
+      text: `SOPs last pulled from Lark ${Math.round(wikiPulledDaysAgo)} days ago — this sync has no schedule, so the corpus is only as current as the last manual run`,
       href: "/admin/knowledge",
       severity: "medium",
     });

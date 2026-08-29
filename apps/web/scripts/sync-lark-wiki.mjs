@@ -51,6 +51,7 @@ import { execFileSync } from "node:child_process";
 import { readFileSync, writeFileSync } from "node:fs";
 import { createClient } from "@supabase/supabase-js";
 import { writeAuditLog } from "./audit-log.mjs";
+import { recordRun } from "./record-run.mjs";
 import { connectionScope, assertDepartmentScope } from "./dept-ownership.mjs";
 import {
   scanDocument,
@@ -485,6 +486,23 @@ async function main() {
     .from("knowledge_documents")
     .select("id", { count: "exact", head: true });
   console.log(`Written. knowledge_documents now holds ${count} document(s).`);
+
+  // RECORD THE RUN. Every other sync does this; the wiki sync never did,
+  // so `connections.lark_wiki.last_run_at` has been permanently NULL since
+  // the row was created in 0143 — and the console reads that column to show
+  // "last ran {when}" per data source. So the one corpus MIRA quotes as
+  // POLICY was also the one source whose age nothing could report.
+  //
+  // It matters more here than elsewhere, not less: this sync has NO SCHEDULE
+  // — no workflow, no cron, no npm script — so it runs when a person
+  // remembers to run it, and "when was that" had no answer anywhere.
+  //
+  // recordRun never throws (record-run.mjs), so this cannot turn a
+  // successful ingest into a failed one.
+  await recordRun("lark_wiki", {
+    status: "ok",
+    summary: `${seen.length} document(s), ${totalChars} chars`,
+  });
 
   await writeAuditLog(supabase, {
     actorType: "system",

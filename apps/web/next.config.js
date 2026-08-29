@@ -87,6 +87,34 @@ const nextConfig = {
             key: "Strict-Transport-Security",
             value: "max-age=63072000; includeSubDomains; preload",
           },
+          {
+            // NOTHING SET THIS UNTIL 2026-08-29 — no header, no robots.txt, no
+            // meta tag anywhere in the repo. Rupash's note 13: "The URLs should
+            // not be crawled propagate or visible in Google or anywhere."
+            //
+            // What was actually indexable is small but real: `/` redirects to
+            // `/login`, which returns 200, and Googlebot follows redirects. The
+            // root layout's metadata then describes the system in plain language
+            // — "MIRA-Web: the web agent for the Verz Company Brain" — beside an
+            // admin console at a guessable path. Not a data leak; reconnaissance.
+            //
+            // A HEADER, not a meta tag, because a meta tag needs an HTML head:
+            // /admin/roadmap and /admin/architecture build theirs by hand in
+            // lib/document-shell.ts, and /api/health returns JSON with no head at
+            // all. One header on "/:path*" covers pages, route handlers and JSON
+            // alike — and covers the next public route by EXISTING rather than by
+            // somebody remembering, which is the same argument the guard file
+            // makes about matchers being one rename from wrong.
+            //
+            // A robots.txt is NOT a substitute and would be worse alone: a
+            // `Disallow: /` stops a crawler FETCHING the page, so it never reads
+            // this header, and a URL can still be indexed from an inbound link it
+            // never crawled. If one is added for the LLM crawlers the note also
+            // names (GPTBot, ClaudeBot, PerplexityBot, CCBot honour user-agent
+            // rules), it must come AFTER this and must not disallow these paths.
+            key: "X-Robots-Tag",
+            value: "noindex, nofollow, noarchive, nosnippet, noimageindex",
+          },
         ],
       },
     ];

@@ -150,6 +150,18 @@ for (const header of [
   "X-Content-Type-Options",
   "Referrer-Policy",
   "Strict-Transport-Security",
+  // Rupash's note 13 — the URLs must not be crawled or indexed. Nothing set
+  // this until 2026-08-29: no header, no robots.txt, no meta tag. `/` redirects
+  // to `/login`, which returns 200, and a crawler follows redirects — so the
+  // indexable surface was a page whose metadata describes an internal AI system
+  // beside an admin console at a guessable path.
+  //
+  // Asserted HERE rather than as a page test because a header on "/:path*"
+  // covers pages, hand-built route-handler documents (/admin/roadmap,
+  // /admin/architecture) and JSON (/api/health) alike — and covers the next
+  // public route by existing rather than by somebody remembering.
+  "X-Robots-Tag",
+  "noindex",
 ]) {
   check(nextConfig.includes(header), `next.config.js declares ${header}`);
 }

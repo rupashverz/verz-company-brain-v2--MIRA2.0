@@ -920,12 +920,25 @@ export async function executeBrainTool(
             content: string;
             tags: string[] | null;
             score: number;
+            source: string | null;
+            source_url: string | null;
           }) => ({
             id: d.document_id,
             doc_type: d.doc_type,
             title: d.title,
             content: d.content,
             tags: d.tags,
+            // WHERE THIS SOP CAME FROM. `search_knowledge` has returned both
+            // columns since 0126 and this mapper dropped them, so the Lark Wiki
+            // node URL — the one citation in this whole system that a colleague
+            // can actually click — was fetched from the database on every SOP
+            // question and discarded one line before the model saw it.
+            //
+            // The Dify-facing endpoint (app/api/knowledge/retrieval/route.ts)
+            // has been passing source_url through the entire time, so MIRA was
+            // the only consumer that could not tell you where an SOP lived.
+            source: d.source,
+            source_url: d.source_url,
             // Lexical relevance, not similarity — low absolute values are
             // normal. Exposed so the reasoner can tell a strong match from a
             // single incidental word hit.

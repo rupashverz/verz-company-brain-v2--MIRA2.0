@@ -42,7 +42,7 @@ PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
 # The container needs lark-cli configured with MIRA's credentials
 # (`lark-cli config init --name mira ...`, fed from LARK_APP_ID/SECRET in
 # sync.env) and LARK_CLI_PROFILE=mira set.
-45 2 * * * root cd __COMPOSE_DIR__ && docker compose run --rm brain-sync node scripts/sync-lark.mjs >> /var/log/verz-brain-sync.log 2>&1
+# 45 2 * * * root cd __COMPOSE_DIR__ && docker compose run --rm brain-sync node scripts/sync-lark.mjs >> /var/log/verz-brain-sync.log 2>&1
 
 # --- Freshdesk: tickets -----------------------------------------------------
 # COMMENTED OUT because it already runs nightly in GitHub Actions

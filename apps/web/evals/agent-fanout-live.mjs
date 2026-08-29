@@ -283,6 +283,48 @@ if (!env || !baseUrl || !token) {
       // outcome that persisted nothing at all, so the 16.F.23 flake could not
       // be diagnosed after the fact. Conditional, not skipped — a green run
       // here means no leg failed, not that the check is absent.
+      // 16.F.25 — EVERY LEG STAYED INSIDE ITS OWN TOOL GRANT.
+      //
+      // Until 16.F.25 a leg ran with the gateway generalist's ten tools rather
+      // than its own, and the specialist boundary was held only by its system
+      // prompt. Measured at the time across 68 real legs: zero violations — so
+      // the gap was never exercised, and a check that only looked at behaviour
+      // would have called it fine.
+      //
+      // This asserts the CONSEQUENCE rather than the mechanism, because the
+      // mechanism is already asserted structurally by evals/permission-order.mjs
+      // (deriveForAgent×2). Both are worth having: one catches the wiring being
+      // removed, this catches a leg reaching past its grant for any other reason.
+      {
+        const { data: grants } = await sb.from("assistant_tools").select("assistant_key, tool_name, enabled");
+        const permitted = new Map();
+        for (const g of grants ?? []) {
+          if (g.enabled === false) continue;
+          if (!permitted.has(g.assistant_key)) permitted.set(g.assistant_key, new Set());
+          permitted.get(g.assistant_key).add(g.tool_name);
+        }
+        const { data: calls } = await sb
+          .from("tool_calls")
+          .select("tool_name, conversation_id")
+          .in("conversation_id", (rows ?? []).map((r) => r.id));
+        const byConv = new Map((rows ?? []).map((r) => [r.id, r.assistant_key]));
+        const outside = (calls ?? []).filter((c) => {
+          const agent = byConv.get(c.conversation_id);
+          const own = permitted.get(agent);
+          return agent && own && !own.has(c.tool_name);
+        });
+        // NOT VACUOUS ONLY IF SOMETHING WAS ACTUALLY CALLED. A leg that made no
+        // tool call cannot violate a grant, and reporting that as a pass is the
+        // CP8 shape — an empty row corroborating nothing.
+        ok(
+          `every fan-out leg called only tools its own agent is granted (${(calls ?? []).length} call(s) checked)`,
+          (calls ?? []).length > 0 && outside.length === 0,
+          outside.length
+            ? outside.map((c) => `${byConv.get(c.conversation_id)}→${c.tool_name}`).join(", ")
+            : `${(calls ?? []).length} call(s); 0 outside grant` + ((calls ?? []).length ? "" : " — NO CALLS MADE, so this proves nothing")
+        );
+      }
+
       if (erroredKeys.length > 0) {
         const errorRows = (rows ?? []).filter((r) => r.model_used === "leg:error");
         ok(
