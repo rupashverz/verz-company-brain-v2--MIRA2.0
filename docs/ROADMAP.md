@@ -3272,6 +3272,7 @@ Phase E items gated, two deferred to Phase G, one merged.
 | D — the seams | **4** | **7–9** | ~62 | Was 5. 16.D.2 gated. 16.D.5 still carries VPS provisioning, ~3d of the total |
 | E — learning | **10** | **16–20** | ~80 | **Grew three times.** 2026-08-21 on Rupash's apprenticeship requirement (was 3 items at ~5 days; 16.E.9 and 16.E.10 un-paused because they learn from *work*, not ratings; episodes and mistakes added). 2026-08-23 on the external review: **session memory (16.E.17) and persistent memory (16.E.18) are separate objects** and neither existed in any plan. 2026-08-27: **16.E.19 wires both into `/api/brain/ask`**, on Rupash's own priority call to finish Maintenance before a second department. Nine still gated |
 | F — departments | **25** | **28.5–36** | ~112 | 16.F.5, the second department, is ~4d and is the proof that everything before it worked. **Grew 2026-08-25 three times**: 16.F.14 (branding the two fields 16.F.10 shipped as the same runtime type, deferred out of that item for lack of a CI run to catch a wide mechanical miss — CI is back), 16.F.15 (agent-within-department routing — the layer 16.F.4 stops one above, and the reason 16.F.9 built eight agents with no way to reach seven of them), then 16.F.16 (deciding a question spans departments in the first place, the piece `fanOut()` was always waiting on and 16.F.13.1 deliberately refused to supply itself). **+1 on 2026-08-26**: 16.F.17, flipping a real door into routing mode — 16.F.15.2 wired the mechanism in and deliberately stopped short of the act itself. **+3 later the same day**: 16.F.18 (admin console never grew a way to see or set the department/model settings that already exist and are already live), 16.F.19 (agent-level fan-out — `fanOut()` itself is generic and already proven, so this is the decision function and dispatcher one altitude below 16.F.16, not a second combiner), 16.F.20 (the 8 Maintenance agents overlap more than their names suggest — `tickets` has no ticket tool at all — found while diagnosing why a routed answer lost its ticket section). **+2 the same day again**: 16.F.21 (wiring 16.F.19 into `/api/brain/ask`, mira-lark only — Rupash asked directly, the same day 16.F.19 shipped it unwired), 16.F.22 (the 16.F.17 ticket-omission finding, closed by 16.F.20+16.F.21 together rather than by a fix of its own — confirmed live, not assumed). **+2 on 2026-08-28**: 16.F.23 (`eval:agent-fanout-live` flaky because the eval asserted more than the design promises, and the route flattened `refused` vs `error` into one boolean), 16.F.24 (an errored leg is persisted nowhere, so the cause of 16.F.23 was already destroyed by the time it was investigated) |
+| G — on trigger only | **2** | — | — | **Fourteen of fifteen triggers measured 2026-08-29 and NOT fired** — the corpus is 0.12 MB against a 5 MB gate, there are 86 real human questions against a 1,000 gate, and zero agent-to-agent calls happen at all. Two top-level ids: 16.G.0, the measured trigger review itself, and the one item it surfaced, 16.G.1, the agent capability matrix, whose trigger arguably HAS fired at 8 agents with documented overlap — held anyway, because span detection and fan-out already arbitrate between them and no case exists where that routing picks wrong. No estimate: an item with an unfired trigger has no schedule, and giving it one is how "next" becomes "now" |
 | G | on trigger | — | — | Not scheduled. Now carries the eleven gated items too |
 
 **Phases 0 through F: 96 to 120 working days**, midpoint ~108.
@@ -4819,6 +4820,39 @@ alongside Phase A; most touch nothing Phase A touches.
 | A/B testing agent strategies | two strategies exist for one task and outcomes are being measured |
 | Goal-driven agents | outcome data exists to measure a goal against |
 | Structured agent-to-agent contracts | the task lane has more than two agents handing off |
+
+### Phase G triggers, MEASURED — 2026-08-29
+
+Rupash asked to start Phase G. **Phase G's own rule is "on trigger only, never
+ahead", so the honest reading of that instruction is not "build it" but "check
+whether the triggers have already fired"** — and if one has, the item is not
+ahead, it is overdue. Nobody had ever checked. So they were measured against
+live data rather than reasoned about.
+
+**Result: 14 of 15 have NOT fired. One arguably has.** Phase G is correctly
+parked, and that is now a measurement rather than an assumption.
+
+| Trigger | Stated threshold | Measured | Fired? |
+|---|---|---|---|
+| Nine gated Phase E items | 50+ clusters **or** 1,000 questions | **86 real questions**; 45 learning_signals | **No** — see below |
+| pgvector hybrid retrieval | corpus exceeds ~5 MB | **0.12 MB** across 16 documents, 40× under | No |
+| Docling document parsing | real documents arrive (proposals, contracts, transcripts) | 16 documents, all Lark Wiki SOPs already ingested **as text** — nothing to parse | No |
+| Dify for the task lane | a department has a genuinely multi-step workflow | one department; no multi-step workflow specified | No |
+| 16.B.6 simulation before action | the first ACT-tier operation is specified | the system is read-only by design; no ACT tier exists | No |
+| 16.D.2 MCP server | the Dify trigger fires, or a second consumer appears | neither | No |
+| Qdrant | pgvector stops performing | pgvector is not in use | No |
+| Event bus | more than one consumer needs the same event | one | No |
+| Structured agent-to-agent contracts | the task lane has more than two agents handing off | **zero** agent→agent calls happen at all — `assistant_links` holds 2 edges and nothing on a live path reads them | No |
+| A/B testing agent strategies | two strategies exist for one task | one | No |
+| Goal-driven agents | outcome data exists to measure a goal against | no outcome data | No |
+| Local / self-hosted models | a client contract forbids external processing | **unknown — that is R46**, still unanswered | Unknown |
+| Skill registry | the slow loop produces a repeated pattern worth naming | the slow loop has not run enough to produce one | No |
+| LangBot channel gateway | channel #3 is commissioned | three channels exist (`mira-api`, `mira-web`, `mira-lark`) — but `mira-api` is a **machine door**, not a human channel, so this is two human channels and a service entrance | **Ambiguous, called No** |
+| Agent capability matrix | three or more agents can plausibly handle the same task | **8 agents in one department, with overlap already documented in 16.F.20** ("the 8 Maintenance agents overlap more than their names suggest") | **Arguably YES** |
+
+- ~~16.G.0~~ ✅ **THE PHASE E GATE WOULD HAVE FIRED ON MY OWN TEST TRAFFIC, and that is the finding.** `ai_conversations` holds **1,809 rows**, which reads as the "1,000 questions accumulate" threshold comfortably met. It is not: **1,620 are the `api` channel** — eval runs and verification calls made while building. Real human questions are **86** (75 Lark, 9 web, 2 web_ui). **Nine gated items would have been started on the strength of machine traffic.** This is the 2026-08-16 lesson repeating in a new place — *"289 questions this week from 2 people"* where 252 were machine — and the reason that lesson was written down as *"a dashboard that overstates its own success is worse than no dashboard"*
+  - ~~16.G.0.1~~ ⚠️ **The measurement itself hit the 1000-row `.select()` cap on its first pass**, returning a channel breakdown that summed to exactly 1,000 — the tell. Redone with exact `count` queries per value. Two of this repo's oldest traps, both fired inside one trigger review: the flattering aggregate, and the silently truncated page
+- 16.G.1 ⬜ **The one candidate: the agent capability matrix.** 8 agents in one department with documented overlap is a real argument that the trigger has fired. Deliberately NOT started here, because the item's own purpose is to arbitrate between agents that could each handle a task — and 16.F.16's span detection plus 16.F.19's fan-out already do that today. **Building a matrix to solve a problem two shipped mechanisms already solve is exactly what "never ahead" is protecting against**; it needs a case where the existing routing picks wrong, and no such case has been observed
 
 ### Not built, and why
 
