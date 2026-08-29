@@ -39,6 +39,7 @@ import { resolveIdentity, allowedToolNames, touchEmployee } from "@/lib/brain/ac
 import { buildSecurityContext, deriveForAgent } from "@/lib/brain/security-context";
 import { withDisclaimer } from "@/lib/brain/disclaimer";
 import { buildProvenanceLine } from "@/lib/brain/answer-provenance";
+import { deriveConfidence } from "@/lib/brain/answer-confidence";
 import { checkToolCallPolicies } from "@/lib/brain/policy";
 import { hasValidServiceToken } from "@/lib/auth";
 import {
@@ -1406,6 +1407,10 @@ export async function POST(req: NextRequest) {
   }
 
   // Built once, attempted twice. See the retry below.
+  // 16.E.11. The SAME trace `buildProvenanceLine` reads: provenance says which
+  // systems were consulted, this says whether they gave anything back.
+  const answerConfidence = deriveConfidence(trace);
+
   const conversationRow = {
       id: conversationId,
       channel: body.channel ?? "api",
@@ -1448,6 +1453,13 @@ export async function POST(req: NextRequest) {
     // 15.1.7. What this turn WAS. Adoption counts `human` only; the spend cap
     // counts every row regardless, because an eval spends real money.
     source: turnSource,
+    // 16.E.11 / 0174. DERIVED FROM THE TRACE, never asked of the model — see
+    // `answer-confidence.ts`. Written WITH the row rather than patched in
+    // afterwards, so a turn cannot exist unscored: a follow-up UPDATE would
+    // fail independently and leave NULL, which this column defines as "never
+    // scored" and would then be indistinguishable from a row predating 0174.
+    confidence: answerConfidence.score,
+    confidence_reasons: answerConfidence.reasons,
   };
 
   // RETRY ONCE, THEN SAY SO (15.1.4).
@@ -1758,6 +1770,11 @@ export async function POST(req: NextRequest) {
         console.warn(`[brain/ask fan-out] not priced — ${costReason}`);
       }
 
+      // Computed once and reused for both columns -- calling deriveConfidence
+      // twice would be two chances for the score and its stated reasons to
+      // disagree about the same turn.
+      const legConfidence = deriveConfidence(result.trace);
+
       const fanoutAnswerGuard = guardAnswer(result.answer, injectionMode);
       const fanoutGuardVerdict =
         injectionMode === "off"
@@ -1796,6 +1813,18 @@ export async function POST(req: NextRequest) {
         // agent's own row shares, so a future rollup can group them back
         // into one user-facing exchange. See migration 0162.
         fanout_group_id: conversationId,
+        // 16.E.11. A FAN-OUT LEG IS SCORED TOO, from its OWN trace.
+        //
+        // Leaving this NULL would put live rows into the state 0174 reserves
+        // for "never scored" -- rows predating the column -- and the two would
+        // then be indistinguishable, which is the whole distinction that
+        // column comment exists to protect.
+        //
+        // A leg is also the turn most worth scoring: it answers one part of a
+        // question out of one agent's NARROWER tool set, so "ran and found
+        // nothing" is likelier here than on the main path.
+        confidence: legConfidence.score,
+        confidence_reasons: legConfidence.reasons,
       };
 
       // RETRY ONCE, THEN SAY SO — same discipline the single-agent path
