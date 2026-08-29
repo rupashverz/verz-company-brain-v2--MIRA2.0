@@ -199,11 +199,31 @@ if (!applied) {
     connections.map((c) => `${c.key}=${c.scope ?? "null"}`).join(" ")
   );
 
+  // WAS "exactly one connection is a department's, and it is the wiki", and it
+  // had been FAILING SINCE MIGRATION 0139 — which made `ticket_synthesis`
+  // department-scoped too, correctly. Nobody saw it because this is a live
+  // suite: it self-skips in CI and in `gate:push`, both of which run without
+  // credentials, so it is red only on a machine that can actually reach the
+  // database. Found 2026-08-29 while checking that Phase G's vector arm had not
+  // broken retrieval scoping; it had not, and this was already broken.
+  //
+  // The assertion was counting instead of checking a property. A second
+  // department-scoped connection is exactly what this system is supposed to
+  // grow, so "exactly one" was guaranteed to go stale — and when it did it
+  // failed for a reason that had nothing to do with what it protects. What
+  // actually matters is that a department-scoped connection NAMES a real
+  // department, since that key is what `department_row_visible()` reads.
   const deptScoped = connections.filter((c) => c.scope === "department");
   ok(
-    "exactly one connection is a department's, and it is the wiki",
-    deptScoped.length === 1 && deptScoped[0].key === "lark_wiki" && deptScoped[0].department_key === "maintenance",
-    deptScoped.map((c) => `${c.key}->${c.department_key}`).join(", ") || "(none)"
+    "every department-scoped connection names a real department",
+    deptScoped.length > 0 &&
+      deptScoped.every((c) => typeof c.department_key === "string" && c.department_key.length > 0),
+    deptScoped.map((c) => `${c.key}->${c.department_key ?? "(none)"}`).join(", ") || "(none)"
+  );
+  ok(
+    "...and the wiki is still one of them",
+    deptScoped.some((c) => c.key === "lark_wiki" && c.department_key === "maintenance"),
+    "the SOP corpus is the one whose scope the retrieval tests depend on"
   );
 
   // The five that feed clients/websites/contacts/tickets/site_checks/employees.

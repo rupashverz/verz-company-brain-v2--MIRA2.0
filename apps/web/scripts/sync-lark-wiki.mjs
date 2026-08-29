@@ -543,6 +543,39 @@ async function main() {
     // forever, that the run failed. Reported either way; only enforce fails.
     if (MODE === "enforce") process.exitCode = 1;
   }
+
+  // ── PHASE G: RE-EMBED WHAT THIS RUN CHANGED (5.7.12) ──────────────────────
+  //
+  // The sync is what CHANGES a document, so it is what must re-embed one.
+  // Left to a separate manual command, a wiki edit would leave
+  // `knowledge_chunks` describing text that no longer exists — vectors that
+  // still retrieve, still look authoritative, and quote a paragraph that was
+  // deleted. That is rule S7's problem (a source change our copy cannot see)
+  // pointed at the derived index instead of the rows.
+  //
+  // `embedCorpus` is hash-idempotent, so an unchanged corpus costs one small
+  // query and no model calls at all — which is what makes it safe to run
+  // unconditionally here rather than trying to pass along a changed-document
+  // list this function does not cleanly have.
+  //
+  // NON-FATAL BY DESIGN. The sync's job is to land the documents; embedding
+  // improves how they are found. A failed embed must not fail a run that
+  // correctly ingested the corpus, or an outage at an embeddings provider
+  // starts reporting the SOP sync as broken. Reported loudly, exit code
+  // untouched.
+  if (!DRY) {
+    try {
+      const { embedCorpus } = await import("./embed-lib.mjs");
+      const result = await embedCorpus({ sb: supabase, env });
+      console.log(
+        `\nembeddings: ${result.embedded} document(s) re-embedded, ${result.skipped} unchanged`
+      );
+    } catch (err) {
+      console.error(`\nEMBEDDING FAILED (the documents themselves synced fine): ${err.message ?? err}`);
+      console.error("  Run `npm run embed:knowledge` once the cause is fixed, or the vector");
+      console.error("  arm will keep answering from the previous version of any edited document.");
+    }
+  }
 }
 
 /**

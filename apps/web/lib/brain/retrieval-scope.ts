@@ -1,4 +1,5 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { embedQuery } from "./embed.ts";
 
 /**
  * 16.B.10 — the ONE place a caller turns "who is asking" into a retrieval call.
@@ -79,6 +80,12 @@ export interface ScopedRetrievalOptions {
    * is no asker, and yields only documents published company-wide.
    */
   employeeId: string | null;
+  /**
+   * Phase G. Omit and the wrapper embeds the query itself; pass an explicit
+   * null to force the pre-0173 lexical path, which is what the comparison
+   * harness does to measure one arm against the other.
+   */
+  queryEmbedding?: number[] | null;
 }
 
 export interface ScopedRetrievalResult {
@@ -98,6 +105,10 @@ export function retrievalRpcArgs(options: ScopedRetrievalOptions): Record<string
     search_query: options.query,
     match_count: options.matchCount ?? DEFAULT_MATCH_COUNT,
     p_employee_id: options.employeeId,
+    // Phase G. Sent even when null, for the same reason p_employee_id is:
+    // "this caller had no embedding" and "this caller never tried" are
+    // different facts, and only one of them is a bug.
+    p_query_embedding: options.queryEmbedding ? JSON.stringify(options.queryEmbedding) : null,
   };
 }
 
@@ -115,9 +126,21 @@ export async function searchKnowledgeScoped(
   const query = (options.query ?? "").trim();
   if (!query) return { hits: [], error: null };
 
+  // PHASE G — THE EMBEDDING IS TAKEN HERE, NOT AT THE CALL SITES.
+  //
+  // Every caller reaches the corpus through this one function, so embedding
+  // here is what stops MIRA’s knowledge_search, Dify’s retrieval endpoint and
+  // the console test box from ranking the same corpus differently — the
+  // failure CLAUDE.md names as this repo’s most repeated, and the same reason
+  // 0126 refused a second scoped function beside the first.
+  //
+  // `embedQuery` never throws and returns null on any failure, so the worst
+  // case is the lexical search this function already performed.
+  const queryEmbedding = options.queryEmbedding ?? (await embedQuery(query));
+
   const { data, error } = await supabase.rpc(
     KNOWLEDGE_RETRIEVAL_FUNCTION,
-    retrievalRpcArgs({ ...options, query })
+    retrievalRpcArgs({ ...options, query, queryEmbedding })
   );
 
   // Not optional. PostgREST returns an ERROR and a null `data` for a bad

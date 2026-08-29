@@ -457,10 +457,10 @@ tr.d3 .tl-tx, tr.d4 .tl-tx { color: var(--muted, #6B6663); }
       </p>
       <div class="progress">
         <div class="progress-head">
-          <span class="progress-pct">77%</span>
-          <span class="progress-say"><b>757</b> done of <b>978</b> tracked tasks &middot; <b>215</b> to go (24 part done)</span>
+          <span class="progress-pct">78%</span>
+          <span class="progress-say"><b>767</b> done of <b>987</b> tracked tasks &middot; <b>214</b> to go (24 part done)</span>
         </div>
-        <div class="bar"><i style="width:77%"></i></div>
+        <div class="bar"><i style="width:78%"></i></div>
         <p class="progress-note">
           <b>6</b> blocked (real work, waiting on something outside this repo)
           ARE divided by, for the same reason retired is not: blocking a task must not
@@ -516,7 +516,7 @@ tr.d3 .tl-tx, tr.d4 .tl-tx { color: var(--muted, #6B6663); }
       <p class="doingnow idle"><b>Nothing in hand right now.</b> Next up: <code>1.4.6</code> im.chat.member.bot.deleted_v1 — not subscribed; the row goes stale</p>
 
       <details class="tasklist" open>
-        <summary>Every task, 1000 of them</summary>
+        <summary>Every task, 1009 of them</summary>
         <p class="tl-note">
           Generated from the same lines the bar counts, so the two cannot disagree.
           <b>Part done</b> means started and unfinished — it does <em>not</em> mean somebody is
@@ -1716,7 +1716,7 @@ tr.d3 .tl-tx, tr.d4 .tl-tx { color: var(--muted, #6B6663); }
                 </tbody>
               </table>
             </details><details class="tl-sec">
-              <summary>5. Knowledge — Plan Phase 3, "ongoing" <span class="tl-count">2/7</span></summary>
+              <summary>5. Knowledge — Plan Phase 3, "ongoing" <span class="tl-count">12/16</span></summary>
               <table class="tl">
                 <tbody>
                 <tr class="d2">
@@ -1745,8 +1745,44 @@ tr.d3 .tl-tx, tr.d4 .tl-tx { color: var(--muted, #6B6663); }
                   <td class="tl-tx">Troubleshooting guides — the raw material for §6.6 investigation</td>
                 </tr><tr class="d2">
                   <td class="tl-id"><code>5.7</code></td>
-                  <td class="tl-st"><span class="st-open">Not started</span></td>
-                  <td class="tl-tx">Embeddings + pgvector. Search is lexical today; pin the model and store</td>
+                  <td class="tl-st"><span class="st-done">Done</span></td>
+                  <td class="tl-tx">BUILT 2026-08-29 ON RUPASH’S EXPLICIT INSTRUCTION, ahead of its trigger — and it earns its place on measurement, which I did not…</td>
+                </tr><tr class="d3">
+                  <td class="tl-id"><code>5.7.4</code></td>
+                  <td class="tl-st"><span class="st-done">Done</span></td>
+                  <td class="tl-tx">Chunking is not optional, and the corpus settled it. The largest document, "Maintenance Report", is 33,205 bytes — ~8,301 tokens…</td>
+                </tr><tr class="d3">
+                  <td class="tl-id"><code>5.7.6</code></td>
+                  <td class="tl-st"><span class="st-done">Done</span></td>
+                  <td class="tl-tx">ONE function, not a second beside it. The embedding is a fourth parameter on search_knowledge() defaulting to NULL, and with it…</td>
+                </tr><tr class="d3">
+                  <td class="tl-id"><code>5.7.7</code></td>
+                  <td class="tl-st"><span class="st-done">Done</span></td>
+                  <td class="tl-tx">Reciprocal Rank Fusion, because the two scores are incomparable. ts_rank_cd and cosine similarity are different units and there…</td>
+                </tr><tr class="d3">
+                  <td class="tl-id"><code>5.7.8</code></td>
+                  <td class="tl-st"><span class="st-done">Done</span></td>
+                  <td class="tl-tx">THE LEAK TEST, which nothing else made. A vector arm without department_row_visible() would pass every existing check while…</td>
+                </tr><tr class="d3">
+                  <td class="tl-id"><code>5.7.9</code></td>
+                  <td class="tl-st"><span class="st-done">Done</span></td>
+                  <td class="tl-tx">It measurably helps, which I expected not to find at 0.12 MB. npm run compare:retrieval, 8 paraphrased queries written from what…</td>
+                </tr><tr class="d3">
+                  <td class="tl-id"><code>5.7.10</code></td>
+                  <td class="tl-st"><span class="st-done">Done</span></td>
+                  <td class="tl-tx">Wired in the ONE wrapper every caller already goes through.** searchKnowledgeScoped() embeds the query itself, so MIRA’s tool,…</td>
+                </tr><tr class="d3">
+                  <td class="tl-id"><code>5.7.12</code></td>
+                  <td class="tl-st"><span class="st-done">Done</span></td>
+                  <td class="tl-tx">The wiki sync re-embeds what it changed**, so a document edited in Lark cannot leave vectors describing text that is gone —…</td>
+                </tr><tr class="d3">
+                  <td class="tl-id"><code>5.7.13</code></td>
+                  <td class="tl-st"><span class="st-done">Done</span></td>
+                  <td class="tl-tx">ONE implementation, two callers.** embed-lib.mjs holds the chunking and embedding; scripts/embed-knowledge.mjs is a thin CLI and…</td>
+                </tr><tr class="d3">
+                  <td class="tl-id"><code>5.7.14</code></td>
+                  <td class="tl-st"><span class="st-done">Done</span></td>
+                  <td class="tl-tx">NON-FATAL inside the sync, deliberately.** The sync’s job is to land the documents; embedding improves how they are found. A…</td>
                 </tr>
                 </tbody>
               </table>
@@ -5157,7 +5193,7 @@ tr.d3 .tl-tx, tr.d4 .tl-tx { color: var(--muted, #6B6663); }
         <table>
           <thead><tr><th>Section</th><th>Done</th><th>Open</th><th></th></tr></thead>
           <tbody>
-          <tr><td>1. Access & identity</td><td class="n">36</td><td class="n">4</td><td class="pcell"><span class="minibar"><i style="width:90%"></i></span> 90%</td></tr><tr><td>2. Admin Console</td><td class="n">61</td><td class="n">40</td><td class="pcell"><span class="minibar"><i style="width:60%"></i></span> 60%</td></tr><tr><td>2.9 Model benchmarking</td><td class="n">4</td><td class="n">1</td><td class="pcell"><span class="minibar"><i style="width:80%"></i></span> 80%</td></tr><tr><td>2.10 Admin console v2 — 🔨 *raised by Rupash 2026-08-17*</td><td class="n">20</td><td class="n">14</td><td class="pcell"><span class="minibar"><i style="width:59%"></i></span> 59%</td></tr><tr><td>2.11 Enterprise-grade sweep</td><td class="n">11</td><td class="n">10</td><td class="pcell"><span class="minibar"><i style="width:52%"></i></span> 52%</td></tr><tr><td>3. Infrastructure</td><td class="n">8</td><td class="n">16</td><td class="pcell"><span class="minibar"><i style="width:33%"></i></span> 33%</td></tr><tr><td>4. Data quality</td><td class="n">6</td><td class="n">3</td><td class="pcell"><span class="minibar"><i style="width:67%"></i></span> 67%</td></tr><tr><td>5. Knowledge — *Plan Phase 3, "ongoing"*</td><td class="n">2</td><td class="n">5</td><td class="pcell"><span class="minibar"><i style="width:29%"></i></span> 29%</td></tr><tr><td>6. MIRA's capability ladder — *Plan Phases 2, 6, 7, 8, 9, 10*</td><td class="n">26</td><td class="n">60</td><td class="pcell"><span class="minibar"><i style="width:30%"></i></span> 30%</td></tr><tr><td>7. Freshdesk AI assistant</td><td class="n">1</td><td class="n">6</td><td class="pcell"><span class="minibar"><i style="width:14%"></i></span> 14%</td></tr><tr><td>8. Commercial / Xero</td><td class="n">0</td><td class="n">6</td><td class="pcell"><span class="minibar"><i style="width:0%"></i></span> 0%</td></tr><tr><td>9. The other Brains</td><td class="n">4</td><td class="n">17</td><td class="pcell"><span class="minibar"><i style="width:19%"></i></span> 19%</td></tr><tr><td>10. Cost staging — *Plan §9*</td><td class="n">1</td><td class="n">6</td><td class="pcell"><span class="minibar"><i style="width:14%"></i></span> 14%</td></tr><tr><td>11. Adoption — *plan §10's third role*</td><td class="n">1</td><td class="n">4</td><td class="pcell"><span class="minibar"><i style="width:20%"></i></span> 20%</td></tr><tr><td>12. The role only Verz can fill — *Plan §10*</td><td class="n">0</td><td class="n">5</td><td class="pcell"><span class="minibar"><i style="width:0%"></i></span> 0%</td></tr><tr><td>13. Money redaction leaked through the byType buckets</td><td class="n">6</td><td class="n">2</td><td class="pcell"><span class="minibar"><i style="width:75%"></i></span> 75%</td></tr><tr><td>15. Platform architecture — Agent / Channel / Reasoner / Model separation</td><td class="n">71</td><td class="n">2</td><td class="pcell"><span class="minibar"><i style="width:97%"></i></span> 97%</td></tr><tr><td>16. The Company Brain platform — speed, learning, and the seams</td><td class="n">499</td><td class="n">14</td><td class="pcell"><span class="minibar"><i style="width:97%"></i></span> 97%</td></tr>
+          <tr><td>1. Access & identity</td><td class="n">36</td><td class="n">4</td><td class="pcell"><span class="minibar"><i style="width:90%"></i></span> 90%</td></tr><tr><td>2. Admin Console</td><td class="n">61</td><td class="n">40</td><td class="pcell"><span class="minibar"><i style="width:60%"></i></span> 60%</td></tr><tr><td>2.9 Model benchmarking</td><td class="n">4</td><td class="n">1</td><td class="pcell"><span class="minibar"><i style="width:80%"></i></span> 80%</td></tr><tr><td>2.10 Admin console v2 — 🔨 *raised by Rupash 2026-08-17*</td><td class="n">20</td><td class="n">14</td><td class="pcell"><span class="minibar"><i style="width:59%"></i></span> 59%</td></tr><tr><td>2.11 Enterprise-grade sweep</td><td class="n">11</td><td class="n">10</td><td class="pcell"><span class="minibar"><i style="width:52%"></i></span> 52%</td></tr><tr><td>3. Infrastructure</td><td class="n">8</td><td class="n">16</td><td class="pcell"><span class="minibar"><i style="width:33%"></i></span> 33%</td></tr><tr><td>4. Data quality</td><td class="n">6</td><td class="n">3</td><td class="pcell"><span class="minibar"><i style="width:67%"></i></span> 67%</td></tr><tr><td>5. Knowledge — *Plan Phase 3, "ongoing"*</td><td class="n">12</td><td class="n">4</td><td class="pcell"><span class="minibar"><i style="width:75%"></i></span> 75%</td></tr><tr><td>6. MIRA's capability ladder — *Plan Phases 2, 6, 7, 8, 9, 10*</td><td class="n">26</td><td class="n">60</td><td class="pcell"><span class="minibar"><i style="width:30%"></i></span> 30%</td></tr><tr><td>7. Freshdesk AI assistant</td><td class="n">1</td><td class="n">6</td><td class="pcell"><span class="minibar"><i style="width:14%"></i></span> 14%</td></tr><tr><td>8. Commercial / Xero</td><td class="n">0</td><td class="n">6</td><td class="pcell"><span class="minibar"><i style="width:0%"></i></span> 0%</td></tr><tr><td>9. The other Brains</td><td class="n">4</td><td class="n">17</td><td class="pcell"><span class="minibar"><i style="width:19%"></i></span> 19%</td></tr><tr><td>10. Cost staging — *Plan §9*</td><td class="n">1</td><td class="n">6</td><td class="pcell"><span class="minibar"><i style="width:14%"></i></span> 14%</td></tr><tr><td>11. Adoption — *plan §10's third role*</td><td class="n">1</td><td class="n">4</td><td class="pcell"><span class="minibar"><i style="width:20%"></i></span> 20%</td></tr><tr><td>12. The role only Verz can fill — *Plan §10*</td><td class="n">0</td><td class="n">5</td><td class="pcell"><span class="minibar"><i style="width:0%"></i></span> 0%</td></tr><tr><td>13. Money redaction leaked through the byType buckets</td><td class="n">6</td><td class="n">2</td><td class="pcell"><span class="minibar"><i style="width:75%"></i></span> 75%</td></tr><tr><td>15. Platform architecture — Agent / Channel / Reasoner / Model separation</td><td class="n">71</td><td class="n">2</td><td class="pcell"><span class="minibar"><i style="width:97%"></i></span> 97%</td></tr><tr><td>16. The Company Brain platform — speed, learning, and the seams</td><td class="n">499</td><td class="n">14</td><td class="pcell"><span class="minibar"><i style="width:97%"></i></span> 97%</td></tr>
           </tbody>
         </table>
       </details>
@@ -8081,11 +8117,23 @@ and the five other calls in
 the whole of what R8 still means</li>
 <li>5.5 ⬜ Client communication guidelines — needed before §6.7 drafting</li>
 <li>5.6 ⬜ Troubleshooting guides — the raw material for §6.6 investigation</li>
-<li>5.7 ⬜ Embeddings + pgvector. Search is lexical today; pin the model and store
-its name on the chunk, because changing it later means re-embedding everything.
-<strong>Trigger, added 2026-08-20:</strong> corpus above ~5 MB or lexical search visibly
-missing. It is 127 kB today. And the ADR&#39;s rule applies — the index is a
-derived cache with a one-command rebuild, never the only copy</li>
+<li><del>5.7</del> ✅ <strong>BUILT 2026-08-29 ON RUPASH’S EXPLICIT INSTRUCTION, ahead of its trigger — and it earns its place on measurement, which I did not expect.</strong> Migration 0173, <code>scripts/embed-knowledge.mjs</code>, <code>lib/brain/embed.ts</code>. <strong>The trigger has NOT fired</strong>: the corpus is 0.12 MB against a 5 MB condition, and lexical search was not visibly missing. Recorded as built-ahead rather than presented as due<ul>
+<li><del>5.7.1</del> ⚠️ <strong>THE TABLE ALREADY EXISTED, EMPTY, SINCE MIGRATION 0002 — and this is the third time it has been noticed.</strong> <code>knowledge_chunks</code> with a <code>vector(1536)</code> column and an IVFFlat index was created 2026-08-14. 0022 wrote down the plan (<em>&quot;when real ingestion lands, search chunks&quot;</em>); ingestion landed 2026-08-16; 16.0.9.7 measured it at 0 rows on 2026-08-28 while catching a false &quot;pgvector working&quot; tick. <strong>Everyone who looked at it correctly decided not to fill it</strong>, because the trigger had not fired. So the migration is an ALTER, not a CREATE</li>
+<li><del>5.7.2</del> ⚠️ <strong>0002’s IVFFlat index was not merely untuned, it was unusable</strong> — IVFFlat computes its centroids AT INDEX CREATION TIME, and this one was built on an empty table, so it had none. Replaced with HNSW, which carries no such parameter. The table also had <strong>no uniqueness on (document_id, chunk_index)</strong>, so a re-embed would have appended a second copy of every chunk and scored the same passage twice</li>
+<li><del>5.7.3</del> ⚠️ <strong>AND 0004 GAVE <code>authenticated</code> A BLANKET READ POLICY ON IT, which was harmless only while the table was empty.</strong> <code>knowledge_chunks_read_authenticated</code> was created in a loop over sixteen tables. The moment the backfill ran it would have become a SECOND, UNSCOPED path to the SOP text, bypassing <code>department_row_visible()</code> entirely. Dropped BEFORE the rows landed. Same shape as the money leak: a rule that is fine until the data it covers exists</li>
+<li><del>5.7.4</del> ✅ <strong>Chunking is not optional, and the corpus settled it.</strong> The largest document, &quot;Maintenance Report&quot;, is 33,205 bytes — ~8,301 tokens against <code>text-embedding-3-small</code>’s 8,191 cap, so embedding whole documents FAILS on the biggest document in the corpus. 16 documents chunk to <strong>113 passages</strong>; re-running embeds 0 and skips 16, proven by running it twice</li>
+<li><del>5.7.5</del> ⚠️ <strong>A NEW EXTERNAL DATA FLOW, and Rupash’s to reverse.</strong> Moonshot’s embeddings API is CLOSED — probed live, <code>403 &quot;The API you are accessing is not open&quot;</code> — so embeddings go through <strong>OpenRouter</strong> (<code>openai/text-embedding-3-small</code>), already an active provider. SOP text and question text now reach OpenRouter as well as Moonshot. Smaller exposure than the client records the reasoner already sends, but it is a decision and not an implementation detail</li>
+<li><del>5.7.6</del> ✅ <strong>ONE function, not a second beside it.</strong> The embedding is a fourth parameter on <code>search_knowledge()</code> defaulting to NULL, and <strong>with it null the function reproduces 0126 exactly</strong> — same rows, same ts_rank scores, same order, asserted by the migration itself. 0126 already refused a <code>search_knowledge_scoped()</code> for this reason; two functions is two rankings</li>
+<li><del>5.7.7</del> ✅ <strong>Reciprocal Rank Fusion, because the two scores are incomparable.</strong> <code>ts_rank_cd</code> and cosine similarity are different units and there is no honest conversion between them. RRF fuses the ORDERINGS. <strong>Cost, stated: <code>score</code> stops being a match strength and becomes a rank score</strong>, so Dify’s <code>score_threshold</code> must be 0 — already documented, now mandatory</li>
+<li><del>5.7.8</del> ✅ <strong>THE LEAK TEST, which nothing else made.</strong> A vector arm without <code>department_row_visible()</code> would pass every existing check while retrieving, by meaning, exactly the documents an asker may not read. <code>evals/hybrid-scope.mjs</code> writes an unpublished department-owned document with a real embedded chunk, proves it IS findable (so the refusals cannot pass vacuously — CP8), then asserts it is absent from BOTH arms, <strong>including when queried with its own text</strong>. 6/6, and the corpus is asserted back to 16 documents with 0 orphan chunks in a <code>finally</code></li>
+<li><del>5.7.9</del> ✅ <strong>It measurably helps, which I expected not to find at 0.12 MB.</strong> <code>npm run compare:retrieval</code>, 8 paraphrased queries written from what the corpus is ABOUT rather than its text: <strong>5 of 8 results changed</strong> — 2 reordered, 5 documents surfaced by the vector arm alone. The clearest: <em>&quot;how much do we charge for keeping a site online each year&quot;</em> returned the 33 KB &quot;Maintenance Report&quot; first and now returns <strong>&quot;Packages &amp; Pricelists&quot;</strong>. The long document was crowding out the right one, which is a known lexical bias and was invisible until something else ranked the same corpus</li>
+<li><del>5.7.10</del> ✅ <strong>Wired in the ONE wrapper every caller already goes through.</strong> <code>searchKnowledgeScoped()</code> embeds the query itself, so MIRA’s tool, Dify’s endpoint and the console test box cannot drift into three rankings. <code>embedQuery()</code> NEVER throws — no key, provider down, timeout, wrong width all return null and fall back to the lexical path, with a 4s abort so a better ranking can never add to a p90 that is already 38s</li>
+<li><del>5.7.11</del> ⚠️ <strong><code>evals/dept-scope.mjs</code> had been FAILING SINCE MIGRATION 0139 and nobody saw it.</strong> Its assertion read <em>&quot;exactly one connection is a department’s&quot;</em>; 0139 correctly made <code>ticket_synthesis</code> a second one. It is a LIVE suite, so it self-skips in CI and <code>gate:push</code> — red only on a machine with credentials. Found while checking Phase G had not broken scoping. <strong>It was counting instead of checking a property</strong>, and a second department-scoped connection is exactly what this system is meant to grow. Now asserts every such connection names a real department. 21/21</li>
+<li><del>5.7.12</del> ✅ <strong>The wiki sync re-embeds what it changed</strong>, so a document edited in Lark cannot leave vectors describing text that is gone — retrieval that still works, still reads as authoritative, and quotes a deleted paragraph. That is rule S7 pointed at the derived index instead of the rows</li>
+<li><del>5.7.13</del> ✅ <strong>ONE implementation, two callers.</strong> <code>embed-lib.mjs</code> holds the chunking and embedding; <code>scripts/embed-knowledge.mjs</code> is a thin CLI and <code>sync-lark-wiki.mjs</code> imports the same function. A second copy of the chunk rules inside the sync would drift, and the two would then disagree about what a chunk IS — the <code>readFixtureDates()</code> lesson, which this repo has already recreated once an hour after fixing it</li>
+<li><del>5.7.14</del> ✅ <strong>NON-FATAL inside the sync, deliberately.</strong> The sync’s job is to land the documents; embedding improves how they are found. A failed embed must not fail a run that ingested the corpus correctly, or an embeddings outage starts reporting the SOP sync as broken — the same reasoning already written into that script’s PII exit-code branch. Loud on stderr, exit code untouched. Hash-idempotence is what makes running it unconditionally free: an unchanged corpus costs one query and no model calls</li>
+</ul>
+</li>
 </ul>
 <hr>
 <h2 id="6-mira-39-s-capability-ladder-plan-phases-2-6-7-8-9-10">6. MIRA&#39;s capability ladder — <em>Plan Phases 2, 6, 7, 8, 9, 10</em></h2>
