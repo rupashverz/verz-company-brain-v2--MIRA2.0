@@ -37,6 +37,7 @@ import type { LlmUsage } from "@/lib/brain/llm/types";
 import { resolveIdentity, allowedToolNames, touchEmployee } from "@/lib/brain/access";
 import { buildSecurityContext, deriveForAgent } from "@/lib/brain/security-context";
 import { withDisclaimer } from "@/lib/brain/disclaimer";
+import { buildProvenanceLine } from "@/lib/brain/answer-provenance";
 import { checkToolCallPolicies } from "@/lib/brain/policy";
 import { hasValidServiceToken } from "@/lib/auth";
 import {
@@ -1332,6 +1333,45 @@ export async function POST(req: NextRequest) {
   // NEVER refuses. The answer was produced and paid for, and the person in
   // front of it has already seen the tool result anyway. What this stops is it
   // being stored and served to the other 111 people on the same fingerprint.
+  // ── 16.E.20.6 + .7 — WHERE THIS CAME FROM, AND HOW OLD IT IS ──────────────
+  //
+  // Note 14. Appended HERE — before the cache write and before the conversation
+  // insert — and the placement is the opposite of the disclaimer's, for a
+  // reason worth stating.
+  //
+  // The disclaimer is a constant, true of any answer, so it is appended after
+  // the cache write and applies to hits as well. This line is a FACT ABOUT THIS
+  // ANSWER: which systems it drew on and when those were last synced. Cached
+  // with the answer it stays true, because it describes the data that answer
+  // actually used. Recomputed at hit time it would describe a sync the cached
+  // answer never saw — an answer built at 01:00 stamped with the 03:00 run.
+  //
+  // Two extra round trips on a turn whose median is ~7.8s, and only when tools
+  // actually ran. Skipped entirely for a cached or static answer, which have no
+  // trace.
+  if (trace && trace.length > 0) {
+    try {
+      const [{ data: srcRows }, { data: connRows }] = await Promise.all([
+        supabase.from("tool_sources").select("tool_name, connection_key"),
+        supabase.from("connections").select("key, name, last_run_at, last_run_status"),
+      ]);
+      const toolSources = new Map<string, string[]>();
+      for (const r of srcRows ?? []) {
+        const list = toolSources.get(r.tool_name) ?? [];
+        list.push(r.connection_key);
+        toolSources.set(r.tool_name, list);
+      }
+      const line = buildProvenanceLine(trace, toolSources, connRows ?? []);
+      if (line) answer = `${answer}\n\n${line}`;
+    } catch (e) {
+      // Best-effort, and NOT retried. A missing provenance line is a smaller
+      // harm than a failed answer, and this is the one place in the turn where
+      // that trade is clearly right — unlike the conversation insert, where a
+      // lost row is a lost cost against the spend cap.
+      console.warn(`[brain/ask] could not build the provenance line — ${e instanceof Error ? e.message : String(e)}`);
+    }
+  }
+
   const answerGuard = guardAnswer(answer, injectionMode);
   if (!answerGuard.cacheSafe) {
     console.warn(`[brain/ask] injection guard flagged the ANSWER — ${answerGuard.detail}`);
