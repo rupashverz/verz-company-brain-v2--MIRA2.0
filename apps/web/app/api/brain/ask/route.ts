@@ -25,7 +25,7 @@ import {
   getPromptVersion,
   BUILT_IN_ASSISTANT_KEY,
 } from "@/lib/brain/assistant-config";
-import { getEscalationRoutes, escalationPromptBlock } from "@/lib/brain/escalation";
+import { getEscalationRoutes, escalationPromptBlock, type EscalationRoute } from "@/lib/brain/escalation";
 import { computeCost } from "@/lib/brain/cost";
 import { checkLimits } from "@/lib/brain/limits";
 import { routeQuestion } from "@/lib/brain/router";
@@ -39,7 +39,8 @@ import { resolveIdentity, allowedToolNames, touchEmployee } from "@/lib/brain/ac
 import { buildSecurityContext, deriveForAgent } from "@/lib/brain/security-context";
 import { withDisclaimer } from "@/lib/brain/disclaimer";
 import { buildProvenanceLine } from "@/lib/brain/answer-provenance";
-import { deriveConfidence } from "@/lib/brain/answer-confidence";
+import { deriveConfidence, LOW_CONFIDENCE } from "@/lib/brain/answer-confidence";
+import { buildUncertaintyLine } from "@/lib/brain/uncertainty-line";
 import { checkToolCallPolicies } from "@/lib/brain/policy";
 import { hasValidServiceToken } from "@/lib/auth";
 import {
@@ -884,6 +885,10 @@ export async function POST(req: NextRequest) {
   let promptVersionUsed: string | null = null;
   // Empty for the Dify branch and the static introduction, correctly: neither
   // calls a tool, so there is no path to record.
+  // 16.E.11.12. Loaded once where the prompt is built, reused when the answer
+  // is assembled. Stays empty when the prompt path did not run (a cache hit,
+  // the identity fast path), which correctly yields no uncertainty line.
+  let escalationRoutes: EscalationRoute[] = [];
   let trace: ToolTrace[] = [];
 
   // 16.A.5. Resolved inside the reasoner branch, because the key includes the
@@ -1013,8 +1018,11 @@ export async function POST(req: NextRequest) {
       // stored in the prompt itself so an edit in the console cannot delete it,
       // and so a person changing roles is a database change rather than a
       // deploy. It sits at the end of the stable prefix, so it caches.
-      const routes = await getEscalationRoutes(supabase, agentKey);
-      systemPrompt += escalationPromptBlock(routes);
+      // Assigned to the OUTER `escalationRoutes` rather than a local, so the
+      // answer path can name the same person the prompt was told about. Two
+      // loads would be two chances to disagree about who handles what.
+      escalationRoutes = await getEscalationRoutes(supabase, agentKey);
+      systemPrompt += escalationPromptBlock(escalationRoutes);
 
       // FORMATTING, from THIS channel's config (15.2.3).
       //
@@ -1357,6 +1365,12 @@ export async function POST(req: NextRequest) {
   // Two extra round trips on a turn whose median is ~7.8s, and only when tools
   // actually ran. Skipped entirely for a cached or static answer, which have no
   // trace.
+  // 16.E.11. Derived HERE rather than beside the conversation row, because the
+  // uncertainty line below needs it too. One derivation, two consumers: the
+  // text a person reads and the number the row stores can never disagree about
+  // the same turn.
+  const answerConfidence = deriveConfidence(trace);
+
   if (trace && trace.length > 0) {
     try {
       const [{ data: srcRows }, { data: connRows }] = await Promise.all([
@@ -1371,6 +1385,23 @@ export async function POST(req: NextRequest) {
       }
       const line = buildProvenanceLine(trace, toolSources, connRows ?? []);
       if (line) answer = `${answer}\n\n${line}`;
+
+      // 16.E.11.12 — UNCERTAINTY, NAMED. Rupash asked for this in the live
+      // group chat after seeing the measured rate: 5.2% of human questions.
+      //
+      // BEFORE the cache write, like provenance and unlike the disclaimer: it
+      // is a fact about THIS answer’s evidence, so a cache hit re-serving it
+      // is re-serving something still true. Recomputed at hit time it would
+      // describe a lookup that answer never made.
+      //
+      // NOT on the `api` channel. A machine caller has no person to ask, and
+      // appending to eval output would change the text every suite matches on.
+      if (body.channel !== "api" && answerConfidence.score < LOW_CONFIDENCE) {
+        const uncertainty = buildUncertaintyLine(agentKey, answerConfidence.reasons, escalationRoutes, body.question);
+        if (uncertainty) answer = `${answer}
+
+${uncertainty}`;
+      }
     } catch (e) {
       // Best-effort, and NOT retried. A missing provenance line is a smaller
       // harm than a failed answer, and this is the one place in the turn where
@@ -1406,10 +1437,6 @@ export async function POST(req: NextRequest) {
     console.warn(`[brain/ask] not priced — ${costReason}`);
   }
 
-  // Built once, attempted twice. See the retry below.
-  // 16.E.11. The SAME trace `buildProvenanceLine` reads: provenance says which
-  // systems were consulted, this says whether they gave anything back.
-  const answerConfidence = deriveConfidence(trace);
 
   const conversationRow = {
       id: conversationId,
