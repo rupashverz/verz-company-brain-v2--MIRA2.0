@@ -353,10 +353,58 @@ function daysWords(days: number): string {
   return `in ${days} day${days === 1 ? "" : "s"}`;
 }
 
-export function buildExpiryAnswer(lineType: FastPathLineType, site: FastPathSite): string | null {
+/**
+ * THE ONE LINE THIS ANSWER RESTS ON, or null when the question cannot be
+ * answered from exactly one.
+ *
+ * Extracted 2026-08-29 so the answer and its CITATION select the same record
+ * rather than each deciding for itself. Rupash reported the bug that made this
+ * necessary: asking "when is SNM hosting expiring?" cited five Laravel
+ * maintenance records and Freshdesk, none of which the answer used. The fast
+ * path reads one hosting line out of a whole client_360 payload, and citing
+ * the payload credited the answer to everything that came back with it.
+ *
+ * Two readers, one definition. A citation helper that re-derived "which line"
+ * with its own copy of this expression would drift from the answer it claims
+ * to source, which is this repo's most repeated failure.
+ */
+export function selectExpiryLine(
+  lineType: FastPathLineType,
+  site: FastPathSite
+): Record<string, unknown> | null {
   const arr = site[lineType === "domain" ? "domains" : lineType === "hosting" ? "hosting" : "ssl"];
-  if (!Array.isArray(arr) || arr.length !== 1) return null; // 0 or 2+ live lines of this type — which one?
-  const line = arr[0];
+  // 0 or 2+ live lines of this type — which one? The fast path declines rather
+  // than picking, which is why this returns null instead of arr[0].
+  if (!Array.isArray(arr) || arr.length !== 1) return null;
+  return arr[0] as Record<string, unknown>;
+}
+
+/**
+ * What the fast path actually read, for the citation line.
+ *
+ * A service line lives in the Lark renewals Base, so this names Lark and
+ * nothing else — which is the whole point of the fix. The answer used one row;
+ * the footer now says one row.
+ */
+export function fastPathCitations(
+  plan: { rule: string; lineType?: FastPathLineType | null },
+  toolResult: unknown
+): Array<{ system: "lark"; label: string; ref?: string }> {
+  if (plan.rule !== "expiry" || !plan.lineType) return [];
+  const site = resolveSiteFromToolResult(toolResult);
+  if (!site) return [];
+  const line = selectExpiryLine(plan.lineType, site);
+  if (!line) return [];
+  const ref = typeof line.lark_record_id === "string" ? line.lark_record_id : undefined;
+  const label = String(site.domain ?? line.domain_linked ?? line.description ?? "service line");
+  // No record id means nothing to point a person at, and a citation nobody can
+  // follow is worse than none — the rule citations.ts is built on.
+  return ref ? [{ system: "lark", label, ref }] : [];
+}
+
+export function buildExpiryAnswer(lineType: FastPathLineType, site: FastPathSite): string | null {
+  const line = selectExpiryLine(lineType, site);
+  if (!line) return null;
   const expiresAt = line.expires_at;
   if (typeof expiresAt !== "string" || !expiresAt) return null;
 

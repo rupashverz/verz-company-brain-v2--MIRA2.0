@@ -98,7 +98,7 @@ for the record, struck through.
 | ~~R22~~ | ~~Set `LARK_ALERT_OPEN_ID`~~ — **CLOSED IN CODE 2026-08-18, no longer yours.** The id was already on your employee record, put there by the Lark sync, and the console had been showing it on the People screen all along; asking for it as an env var was a task this code invented rather than one the problem required. The export alert now falls back to the sole super admin's Lark id, and stays silent with a log line when there are two, because picking the first row would send security alerts to whoever sorts first. Original note: **Set `LARK_ALERT_OPEN_ID`** to your Lark open_id if you want the export alert to actually arrive. Without it, bulk exports are still rate limited (six an hour) and still audited — they are just not announced. Your open_id is already on your employee record | Vercel env | §2.12.1 — detection rather than a block |
 | R23 | **Are the session limits right?** Four hours idle, seven days absolute. Both are guesses at what suits one person working through the day, and both are env-overridable (`BRAIN_IDLE_TIMEOUT_MINUTES`, `BRAIN_SESSION_MAX_MINUTES`). Tell me if being signed out at four hours is annoying rather than reassuring | a judgement | §2.12.1 |
 | R24 | **PDPA: there is no way to export or erase one person's data.** This database holds thousands of named contacts at client companies — names, emails, phone numbers — and nothing in the console can answer "send me everything you hold on me" or "delete it". That is a legal exposure rather than a feature gap, and whether it matters is a business call rather than mine | a decision | §2.12.7 |
-| R25 | **The nightly backup has never been restored.** It runs, it reports success, and nobody has ever proven the file can rebuild the database. An untested backup is a hope. Restoring into a scratch Supabase project would settle it in an afternoon, and needs a project rather than a decision | a scratch project | §2.12.7 |
+| ~~R25~~ | ~~**The nightly backup has never been restored.**~~ **CLOSED 2026-08-29 by 16.C.6** — restored end to end into a scratch Postgres on the VPS that Rupash already owned, so the "needs a scratch project rather than a decision" blocker dissolved: it needed a machine, and one existed. 164 migrations replayed from empty, 67,591 rows, 115 FKs with zero orphans. **This row sat open after the work was done**, which is the stale-claim failure this file names about itself | ~~a scratch project~~ none | §2.12.7 |
 | ~~R26~~ | ~~Message templates: no email can be sent~~ — **DECIDED 2026-08-18: stay on Lark.** Rupash: *"stay on lark or the channel that we have"*. Recommended on these grounds and they are worth keeping, because the question will come back: every recipient is already in Lark, delivery is instant and attributable, and there is no sender domain, no SPF/DKIM, no deliverability risk, no cost and no new credential. Email is only needed for somebody OUTSIDE the tenant or for a formal record, and neither is true of the two messages this system sends. When a client-facing message does arrive it goes out through Freshdesk from Verz's existing support address, not from a sender we stand up — so building this now would build a channel we would then not use. Original note: No provider, no verified sender domain, no API key, which is why every alert goes to Lark. Templates and preview can be built without any of that; SENDING needs an account and a cost. Say whether that is worth doing, or whether Lark stays the only channel | a decision with a cost | §2.12.5 — you have already ruled that Laravel's templates stay untouched |
 | R16 | **The nightly backup now puts real client data in git** — names, emails, phone numbers, contract values, on a private branch of a private repo. You asked for GitHub backups and that is what it is; anyone with read access to the repo can now read every client record. Alternative is a separate private repo with its own access list | a decision | nothing blocked either way |
 | ~~R17~~ | ~~Four client merges queued~~ — **APPLIED 2026-08-17 on Rupash's go-ahead.** 4 merged, clients 3,547 → 3,543, domains spanning more than one client **14 → 10**, 15/15 integrity checks passing. The 9 held groups keep their named checkpoint and stay held. Original note: **Four client merges are queued and need one command.** Two rows both named "Almarc Engineering Pte Ltd", plus three companies filed under a contact person ("Jayden" on tchub.sg, "Loh Zhi Xin" on aveson.com.sg, "Carina" on seedslearning.com.sg). All four are identical-name or person-into-company, the bar you set. Nine more are held with a reason each — including PSC Corporation vs Hanwell, which I think is a parent company rather than a duplicate, and Terumo Philippines vs Terumo Indonesia, which is the sister-company shape you already ruled on | run `npm run merge:clients -- --apply` from apps/web | §4.7 — the duplicates are visible to MIRA today, so a client can be found twice |
@@ -2176,17 +2176,8 @@ settings).
 
 Recorded so they are not re-argued. Nothing here is built yet.
 
-- 3.0.1 ⬜ **CHECK A STATIC-IP PROXY BEFORE BUYING ANYTHING.** Five jobs already
-  run on GitHub Actions with no server. The ONLY thing that genuinely needs a
-  machine is a stable outbound IP for Laravel's MySQL whitelist. A ~$20/month
-  static-IP proxy, or a dedicated egress IP on Vercel if one is available on Pro
-  (**unverified — ask them, do not assume**), would close R5 with no VPS at all.
-  Do this before spending on hardware.
-- 3.0.2 ⬜ **If a box is bought: DigitalOcean over Bluehost.** $200 credit over
-  60 days, Singapore region, dedicated IP by default rather than a question for
-  support. Rupash was looking at a Bluehost 4 vCPU / 8 GB with "Extra IPs: 0" —
-  the spec is right, but **confirm a dedicated static IPv4 is included**, because
-  without one the box cannot do the only job it is for.
+- ~~3.0.1~~ ✅ **ANSWERED, and the answer was "buy nothing"** *(2026-08-29)*. The advice was to check a static-IP proxy before spending on hardware, because the only thing genuinely needing a machine was a stable outbound IP for Laravel’s MySQL whitelist. **No proxy and no hardware were bought**: Rupash already owned a VPS running another project, so the stable IP came free and the cost of the decision was a constraint (do not disturb the other tenant) rather than money
+- ~~3.0.2~~ ❌ **MOOT — no box was bought.** Neither DigitalOcean nor Bluehost; the work went onto Rupash’s existing VPS. Retired rather than deleted because the reasoning is still the right test for any future purchase: **confirm a dedicated static IPv4 is included**, since without one the box cannot do the only job it would be for
 - 3.0.3 ⬜ **SUPERSEDED BY §16.D.2 — same intent, better mechanism.** The reasoning below is right and stands; the implementation is now an **MCP server** over the nine tools rather than a bespoke endpoint, so any orchestrator consumes them under the same redaction. Original note: build `POST /api/brain/tool` FIRST — it commits to nothing.
   Per-person permissions and money redaction live in our tool layer; Dify would
   call our retrieval endpoint with ONE shared token and cannot know who is
@@ -2225,19 +2216,24 @@ Recorded so they are not re-argued. Nothing here is built yet.
 ---
 
 
-### 3.1 DigitalOcean droplet — ⬜
-- 3.1.1 ⬜ Create it
-- 3.1.2 ⬜ Whitelist its IP on Laravel's MySQL. **The real reason this matters**:
-  GitHub runners are refused outright, so a stable IP is the only way Laravel
-  ever syncs unattended
-- 3.1.3 ⬜ Run `infra/vps/bootstrap.sh` (written; installs, does not start)
-- 3.1.4 ⬜ Caddy + TLS
-- 3.1.5 ⬜ Backups of the box itself
+### 3.1 The box — ~~⬜~~ ✅ **DONE, and NOT a DigitalOcean droplet** *(corrected 2026-08-29)*
+
+> **This section was stale in the way CLAUDE.md warns is worse than no claim.**
+> Every line below said "not yet" while the box has been running since
+> 2026-08-28 and the Laravel sync has been landing nightly. A future session
+> reading this would have concluded nothing runs unattended and reasoned from
+> there. Corrected against the live host, not from memory.
+
+- ~~3.1.1~~ ✅ **Superseded — no droplet was bought.** Rupash pointed the work at his EXISTING VPS (`194.233.66.89`, 6 vCPU / 12 GB), which already runs Coolify for a different project of his. That made the constraint "do not disturb the other tenant" rather than "provision a server", and every choice in `infra/vps/` follows from it
+- ~~3.1.2~~ ✅ **DONE — Rupash whitelisted `194.233.66.89` on Laravel's MySQL**, which was the whole reason a stable IP mattered: GitHub runners are refused outright, so this is the only route by which Laravel ever syncs unattended
+- ~~3.1.3~~ ❌ **`bootstrap.sh` was DELETED rather than run.** It called `ufw --force reset`, which would have wiped every firewall rule on a host whose OTHER tenant depends on them. A script written for a dedicated box is actively dangerous on a shared one
+- ~~3.1.4~~ ❌ **Caddy was removed, deliberately.** It binds 80 and 443, which `coolify-proxy` already owns — starting it would have taken the other project offline. This is the concrete case behind the standing rule that nothing here publishes a port
+- 3.1.5 ⬜ **Backups of the box itself.** Still genuinely open and the only real gap in this section. The DATABASE is backed up nightly and its restore is proven end to end; the HOST is not — losing it means rebuilding `/opt/verz-brain` and `/opt/verz-dify` from the repo, which is recoverable but unrehearsed
 
 ### 3.2 Scheduled syncs — 🔨
 - 3.2.1 ✅ Freshdesk nightly (GitHub Actions)
 - 3.2.2 ✅ Lark user directory nightly (GitHub Actions)
-- 3.2.3 ⛔ Laravel 02:15 SGT — cron written, commented out, needs the IP
+- ~~3.2.3~~ ✅ **LIVE, and this line was stale** *(corrected 2026-08-29)*. It said "commented out, needs the IP". Verified on the host: `/etc/cron.d/verz-brain-sync` runs `sync-laravel.mjs` at **02:15 daily**, and the most recent run — 2026-08-29 02:15 — ended **19/19 integrity checks passed**. The IP arrived, the cron was uncommented, and nothing updated this row
 - ~~3.2.4~~ ✅ **DONE 2026-08-20 — and it was never actually blocked on the IP.** `sync-lark.mjs` shells out to `lark-cli --as bot`, which needs credentials rather than a whitelisted address. It now runs nightly inside `scheduled-sync.yml`, verified end to end in CI with 19/19 integrity checks. Only the **Laravel** sync genuinely needs the droplet
 - 3.2.5 ⬜ Alert when a sync fails, rather than waiting for someone to look
 
@@ -2251,9 +2247,8 @@ Recorded so they are not re-argued. Nothing here is built yet.
 - 3.3.1 ✅ `/api/knowledge/retrieval` live and verified in production
 - 3.3.2 ✅ Ranking is real (0022–0024) — a flat 1.0 would make `score_threshold`
   silently inert
-- 3.3.3 ⬜ Stand it up — **deferred to §16 Phase G**, on the trigger above
-- 3.3.4 ⛔ Point its knowledge at our endpoint, **`score_threshold` = 0** (its
-  default of 0.5 discards half the correct hits)
+- ~~3.3.3~~ ✅ **STOOD UP 2026-08-29 on Rupash’s explicit instruction, ahead of the trigger.** Dify 1.4.0 pinned, ten services, on the shared VPS, capped at ~3.7 GB and bound to `127.0.0.1:8090` only. The trigger — a department with a genuinely multi-step workflow — has still NOT fired, so it runs and nothing calls it. Full detail at 16.G.3 and `infra/vps/dify/README.md`
+- 3.3.4 ⬜ **Point its knowledge at our endpoint, `score_threshold` = 0** — no longer BLOCKED now that Dify runs, so it moves from ⛔ to open. Its default of 0.5 discards half the correct hits, and 0173 made that worse rather than better: under rank fusion `score` is a rank position, not a match strength. Needs the Dify admin account claimed first (16.G.3.7)
 - 3.3.5 ⛔ Diff the agent template before trusting it
 - ~~3.3.6~~ ✅ **DECIDED 2026-08-20: neither.** Dify does not replace the reasoner and does not sit beside it — it sits *above* it, orchestrating multi-agent tasks, while the reasoner is a library in our own process. See ADR §5
 
@@ -2273,7 +2268,7 @@ Recorded so they are not re-argued. Nothing here is built yet.
 - 3.5.1 ⬜ Vercel Pro — **the cap is 120s, not 10s** (measured 2026-08-20 from a real `Vercel Runtime Timeout Error`). It still bites: §16.D.5's async worker exists because multi-agent tasks will exceed it
 - 3.5.2 ⬜ Supabase Pro, the day real staff depend on it
 - 3.5.3 ⬜ Uptime monitoring on the Brain itself
-- 3.5.4 ⬜ Restore drill — an untested backup is a hope. Still open, and still never executed; also ADR §12.3
+- ~~3.5.4~~ ✅ **EXECUTED — this line said "still never executed" and was wrong** *(corrected 2026-08-29)*. 16.C.6 restored the nightly backup end to end into a scratch Postgres on the VPS: **164 migrations replayed from empty, 67,591 rows landed, 115 foreign keys with zero orphans, and every generated column recomputed identically.** `npm run verify:backup` is in the gate, so it stays proven rather than having been proven once. Also closes ADR §12.3
 
 ---
 

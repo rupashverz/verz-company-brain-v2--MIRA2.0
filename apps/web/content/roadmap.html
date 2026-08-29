@@ -376,7 +376,7 @@ tr.d3 .tl-tx, tr.d4 .tl-tx { color: var(--muted, #6B6663); }
       <a class="t3" href="#2-12-18-where-the-console-stands-the-2026-08-18-ledger">2.12.18 Where the console stands — the 2026-08-18 ledger</a>
       <a class="t2 s-open" href="#3-infrastructure-scope-narrowed-2026-08-20">3. Infrastructure — scope narrowed 2026-08-20</a>
       <a class="t3" href="#3-0-infrastructure-decisions-discussed-2026-08-17-evening">3.0 Infrastructure decisions — discussed 2026-08-17 evening</a>
-      <a class="t3 s-open" href="#3-1-digitalocean-droplet">3.1 DigitalOcean droplet —</a>
+      <a class="t3 s-done" href="#3-1-the-box-done-and-not-a-digitalocean-droplet-corrected-20">3.1 The box — DONE, and NOT a DigitalOcean droplet (corrected 2026-08-29)</a>
       <a class="t3 s-going" href="#3-2-scheduled-syncs">3.2 Scheduled syncs —</a>
       <a class="t3 s-open" href="#3-3-dify-decided-2026-08-20-see-16-and-docs-architecture-dec">3.3 Dify — decided 2026-08-20, see §16 and docs/ARCHITECTURE_DECISION.md</a>
       <a class="t3" href="#3-4-n8n-retired-2026-08-20">3.4 n8n — ❌ RETIRED 2026-08-20</a>
@@ -457,16 +457,16 @@ tr.d3 .tl-tx, tr.d4 .tl-tx { color: var(--muted, #6B6663); }
       </p>
       <div class="progress">
         <div class="progress-head">
-          <span class="progress-pct">78%</span>
-          <span class="progress-say"><b>800</b> done of <b>1021</b> tracked tasks &middot; <b>214</b> to go (24 part done)</span>
+          <span class="progress-pct">79%</span>
+          <span class="progress-say"><b>806</b> done of <b>1018</b> tracked tasks &middot; <b>207</b> to go (24 part done)</span>
         </div>
-        <div class="bar"><i style="width:78%"></i></div>
+        <div class="bar"><i style="width:79%"></i></div>
         <p class="progress-note">
-          <b>7</b> blocked (real work, waiting on something outside this repo)
+          <b>5</b> blocked (real work, waiting on something outside this repo)
           ARE divided by, for the same reason retired is not: blocking a task must not
           be able to raise this number either.
           <b>13</b> gated (designed, waiting on a named trigger) and
-          <b>6</b> retired are counted but not divided by &mdash; cancelling work
+          <b>9</b> retired are counted but not divided by &mdash; cancelling work
           must not be able to raise this number, and work that is complete for every
           trigger that has fired must not read as unfinished.
           <br>
@@ -479,7 +479,7 @@ tr.d3 .tl-tx, tr.d4 .tl-tx { color: var(--muted, #6B6663); }
       <div class="counts">
         <div class="count"><b>22</b><span>sections</span></div>
         <div class="count"><b>131</b><span>headings</span></div>
-        <a class="count count-link is-you" href="#roadblocks"><b>21</b><span>waiting on you</span></a>
+        <a class="count count-link is-you" href="#roadblocks"><b>20</b><span>waiting on you</span></a>
         <div class="count"><b>13</b><span>gated on a trigger</span></div>
         <a class="count count-link" href="#phase-g-on-trigger-only-never-ahead"><b>15</b><span>Phase G &middot; on trigger only</span></a>
       </div>
@@ -502,7 +502,6 @@ tr.d3 .tl-tx, tr.d4 .tl-tx { color: var(--muted, #6B6663); }
         <li><b>R21</b> &mdash; Two-factor: the switch now EXISTS (0066), and the recommendation is not to use it yet.</li>
         <li><b>R23</b> &mdash; Are the session limits right?</li>
         <li><b>R24</b> &mdash; PDPA: there is no way to export or erase one person's data.</li>
-        <li><b>R25</b> &mdash; The nightly backup has never been restored.</li>
         <li><b>R16</b> &mdash; The nightly backup now puts real client data in git — names, emails, phone numbers, contract values, on a private branch of a private repo.</li>
         <li><b>R42</b> &mdash; Half a day confirming the golden corpus. 141 distinct real questions already sit in ai_conversations; promoting them into a regression corpus needs a human to say what the right answer is.</li>
         <li><b>R45</b> &mdash; Which department is second — Sales, Web or Digital Marketing. §9 holds what each would need to know; the choice decides which one gets built as proof that a third is configuration</li>
@@ -1507,17 +1506,17 @@ tr.d3 .tl-tx, tr.d4 .tl-tx { color: var(--muted, #6B6663); }
                 </tbody>
               </table>
             </details><details class="tl-sec">
-              <summary>3.0 Infrastructure decisions — discussed 2026-08-17 evening <span class="tl-count">0/7</span></summary>
+              <summary>3.0 Infrastructure decisions — discussed 2026-08-17 evening <span class="tl-count">1/7</span></summary>
               <table class="tl">
                 <tbody>
                 <tr class="d3">
                   <td class="tl-id"><code>3.0.1</code></td>
-                  <td class="tl-st"><span class="st-open">Not started</span></td>
-                  <td class="tl-tx">CHECK A STATIC-IP PROXY BEFORE BUYING ANYTHING.** Five jobs already</td>
+                  <td class="tl-st"><span class="st-done">Done</span></td>
+                  <td class="tl-tx">ANSWERED, and the answer was "buy nothing"* (2026-08-29)*. The advice was to check a static-IP proxy before spending on hardware,…</td>
                 </tr><tr class="d3">
                   <td class="tl-id"><code>3.0.2</code></td>
-                  <td class="tl-st"><span class="st-open">Not started</span></td>
-                  <td class="tl-tx">If a box is bought: DigitalOcean over Bluehost.** $200 credit over</td>
+                  <td class="tl-st"><span class="st-retired">Retired</span></td>
+                  <td class="tl-tx">MOOT — no box was bought. Neither DigitalOcean nor Bluehost; the work went onto Rupash’s existing VPS. Retired rather than…</td>
                 </tr><tr class="d3">
                   <td class="tl-id"><code>3.0.3</code></td>
                   <td class="tl-st"><span class="st-open">Not started</span></td>
@@ -1542,34 +1541,34 @@ tr.d3 .tl-tx, tr.d4 .tl-tx { color: var(--muted, #6B6663); }
                 </tbody>
               </table>
             </details><details class="tl-sec">
-              <summary>3.1 DigitalOcean droplet <span class="tl-count">0/5</span></summary>
+              <summary>3.1 The box — ~~⬜~~ ✅ DONE, and NOT a DigitalOcean droplet (corrected 2026-08-29) <span class="tl-count">2/5</span></summary>
               <table class="tl">
                 <tbody>
                 <tr class="d3">
                   <td class="tl-id"><code>3.1.1</code></td>
-                  <td class="tl-st"><span class="st-open">Not started</span></td>
-                  <td class="tl-tx">Create it</td>
+                  <td class="tl-st"><span class="st-done">Done</span></td>
+                  <td class="tl-tx">Superseded — no droplet was bought.** Rupash pointed the work at his EXISTING VPS (194.233.66.89, 6 vCPU / 12 GB), which already…</td>
                 </tr><tr class="d3">
                   <td class="tl-id"><code>3.1.2</code></td>
-                  <td class="tl-st"><span class="st-open">Not started</span></td>
-                  <td class="tl-tx">Whitelist its IP on Laravel's MySQL. The real reason this matters:</td>
+                  <td class="tl-st"><span class="st-done">Done</span></td>
+                  <td class="tl-tx">DONE — Rupash whitelisted 194.233.66.89 on Laravel's MySQL**, which was the whole reason a stable IP mattered: GitHub runners are…</td>
                 </tr><tr class="d3">
                   <td class="tl-id"><code>3.1.3</code></td>
-                  <td class="tl-st"><span class="st-open">Not started</span></td>
-                  <td class="tl-tx">Run infra/vps/bootstrap.sh (written; installs, does not start)</td>
+                  <td class="tl-st"><span class="st-retired">Retired</span></td>
+                  <td class="tl-tx">bootstrap.sh was DELETED rather than run.** It called ufw --force reset, which would have wiped every firewall rule on a host…</td>
                 </tr><tr class="d3">
                   <td class="tl-id"><code>3.1.4</code></td>
-                  <td class="tl-st"><span class="st-open">Not started</span></td>
-                  <td class="tl-tx">Caddy + TLS</td>
+                  <td class="tl-st"><span class="st-retired">Retired</span></td>
+                  <td class="tl-tx">Caddy was removed, deliberately.** It binds 80 and 443, which coolify-proxy already owns — starting it would have taken the other…</td>
                 </tr><tr class="d3">
                   <td class="tl-id"><code>3.1.5</code></td>
                   <td class="tl-st"><span class="st-open">Not started</span></td>
-                  <td class="tl-tx">Backups of the box itself</td>
+                  <td class="tl-tx">Backups of the box itself.** Still genuinely open and the only real gap in this section. The DATABASE is backed up nightly and…</td>
                 </tr>
                 </tbody>
               </table>
             </details><details class="tl-sec">
-              <summary>3.2 Scheduled syncs <span class="tl-count">3/5</span></summary>
+              <summary>3.2 Scheduled syncs <span class="tl-count">4/5</span></summary>
               <table class="tl">
                 <tbody>
                 <tr class="d3">
@@ -1582,8 +1581,8 @@ tr.d3 .tl-tx, tr.d4 .tl-tx { color: var(--muted, #6B6663); }
                   <td class="tl-tx">Lark user directory nightly (GitHub Actions)</td>
                 </tr><tr class="d3">
                   <td class="tl-id"><code>3.2.3</code></td>
-                  <td class="tl-st"><span class="st-blocked">Blocked</span></td>
-                  <td class="tl-tx">Laravel 02:15 SGT — cron written, commented out, needs the IP</td>
+                  <td class="tl-st"><span class="st-done">Done</span></td>
+                  <td class="tl-tx">LIVE, and this line was stale* (corrected 2026-08-29)*. It said "commented out, needs the IP". Verified on the host:…</td>
                 </tr><tr class="d3">
                   <td class="tl-id"><code>3.2.4</code></td>
                   <td class="tl-st"><span class="st-done">Done</span></td>
@@ -1596,7 +1595,7 @@ tr.d3 .tl-tx, tr.d4 .tl-tx { color: var(--muted, #6B6663); }
                 </tbody>
               </table>
             </details><details class="tl-sec">
-              <summary>3.3 Dify <span class="tl-count">3/6</span></summary>
+              <summary>3.3 Dify <span class="tl-count">4/6</span></summary>
               <table class="tl">
                 <tbody>
                 <tr class="d3">
@@ -1609,12 +1608,12 @@ tr.d3 .tl-tx, tr.d4 .tl-tx { color: var(--muted, #6B6663); }
                   <td class="tl-tx">Ranking is real (0022–0024) — a flat 1.0 would make score_threshold</td>
                 </tr><tr class="d3">
                   <td class="tl-id"><code>3.3.3</code></td>
-                  <td class="tl-st"><span class="st-open">Not started</span></td>
-                  <td class="tl-tx">Stand it up — deferred to §16 Phase G, on the trigger above</td>
+                  <td class="tl-st"><span class="st-done">Done</span></td>
+                  <td class="tl-tx">STOOD UP 2026-08-29 on Rupash’s explicit instruction, ahead of the trigger.** Dify 1.4.0 pinned, ten services, on the shared VPS,…</td>
                 </tr><tr class="d3">
                   <td class="tl-id"><code>3.3.4</code></td>
-                  <td class="tl-st"><span class="st-blocked">Blocked</span></td>
-                  <td class="tl-tx">Point its knowledge at our endpoint, score_threshold = 0 (its</td>
+                  <td class="tl-st"><span class="st-open">Not started</span></td>
+                  <td class="tl-tx">Point its knowledge at our endpoint, score_threshold = 0** — no longer BLOCKED now that Dify runs, so it moves from ⛔ to open.…</td>
                 </tr><tr class="d3">
                   <td class="tl-id"><code>3.3.5</code></td>
                   <td class="tl-st"><span class="st-blocked">Blocked</span></td>
@@ -1650,7 +1649,7 @@ tr.d3 .tl-tx, tr.d4 .tl-tx { color: var(--muted, #6B6663); }
                 </tbody>
               </table>
             </details><details class="tl-sec">
-              <summary>3.5 Production hardening <span class="tl-count">0/4</span></summary>
+              <summary>3.5 Production hardening <span class="tl-count">1/4</span></summary>
               <table class="tl">
                 <tbody>
                 <tr class="d3">
@@ -1667,8 +1666,8 @@ tr.d3 .tl-tx, tr.d4 .tl-tx { color: var(--muted, #6B6663); }
                   <td class="tl-tx">Uptime monitoring on the Brain itself</td>
                 </tr><tr class="d3">
                   <td class="tl-id"><code>3.5.4</code></td>
-                  <td class="tl-st"><span class="st-open">Not started</span></td>
-                  <td class="tl-tx">Restore drill — an untested backup is a hope. Still open, and still never executed; also ADR §12.3</td>
+                  <td class="tl-st"><span class="st-done">Done</span></td>
+                  <td class="tl-tx">EXECUTED — this line said "still never executed" and was wrong* (corrected 2026-08-29)*. 16.C.6 restored the nightly backup end…</td>
                 </tr>
                 </tbody>
               </table>
@@ -5317,7 +5316,7 @@ tr.d3 .tl-tx, tr.d4 .tl-tx { color: var(--muted, #6B6663); }
         <table>
           <thead><tr><th>Section</th><th>Done</th><th>Open</th><th></th></tr></thead>
           <tbody>
-          <tr><td>1. Access & identity</td><td class="n">36</td><td class="n">4</td><td class="pcell"><span class="minibar"><i style="width:90%"></i></span> 90%</td></tr><tr><td>2. Admin Console</td><td class="n">61</td><td class="n">40</td><td class="pcell"><span class="minibar"><i style="width:60%"></i></span> 60%</td></tr><tr><td>2.9 Model benchmarking</td><td class="n">4</td><td class="n">1</td><td class="pcell"><span class="minibar"><i style="width:80%"></i></span> 80%</td></tr><tr><td>2.10 Admin console v2 — 🔨 *raised by Rupash 2026-08-17*</td><td class="n">20</td><td class="n">14</td><td class="pcell"><span class="minibar"><i style="width:59%"></i></span> 59%</td></tr><tr><td>2.11 Enterprise-grade sweep</td><td class="n">11</td><td class="n">10</td><td class="pcell"><span class="minibar"><i style="width:52%"></i></span> 52%</td></tr><tr><td>3. Infrastructure</td><td class="n">8</td><td class="n">16</td><td class="pcell"><span class="minibar"><i style="width:33%"></i></span> 33%</td></tr><tr><td>4. Data quality</td><td class="n">6</td><td class="n">3</td><td class="pcell"><span class="minibar"><i style="width:67%"></i></span> 67%</td></tr><tr><td>5. Knowledge — *Plan Phase 3, "ongoing"*</td><td class="n">12</td><td class="n">4</td><td class="pcell"><span class="minibar"><i style="width:75%"></i></span> 75%</td></tr><tr><td>6. MIRA's capability ladder — *Plan Phases 2, 6, 7, 8, 9, 10*</td><td class="n">26</td><td class="n">60</td><td class="pcell"><span class="minibar"><i style="width:30%"></i></span> 30%</td></tr><tr><td>7. Freshdesk AI assistant</td><td class="n">1</td><td class="n">6</td><td class="pcell"><span class="minibar"><i style="width:14%"></i></span> 14%</td></tr><tr><td>8. Commercial / Xero</td><td class="n">0</td><td class="n">6</td><td class="pcell"><span class="minibar"><i style="width:0%"></i></span> 0%</td></tr><tr><td>9. The other Brains</td><td class="n">4</td><td class="n">17</td><td class="pcell"><span class="minibar"><i style="width:19%"></i></span> 19%</td></tr><tr><td>10. Cost staging — *Plan §9*</td><td class="n">1</td><td class="n">6</td><td class="pcell"><span class="minibar"><i style="width:14%"></i></span> 14%</td></tr><tr><td>11. Adoption — *plan §10's third role*</td><td class="n">1</td><td class="n">4</td><td class="pcell"><span class="minibar"><i style="width:20%"></i></span> 20%</td></tr><tr><td>12. The role only Verz can fill — *Plan §10*</td><td class="n">0</td><td class="n">5</td><td class="pcell"><span class="minibar"><i style="width:0%"></i></span> 0%</td></tr><tr><td>13. Money redaction leaked through the byType buckets</td><td class="n">6</td><td class="n">2</td><td class="pcell"><span class="minibar"><i style="width:75%"></i></span> 75%</td></tr><tr><td>15. Platform architecture — Agent / Channel / Reasoner / Model separation</td><td class="n">71</td><td class="n">2</td><td class="pcell"><span class="minibar"><i style="width:97%"></i></span> 97%</td></tr><tr><td>16. The Company Brain platform — speed, learning, and the seams</td><td class="n">532</td><td class="n">14</td><td class="pcell"><span class="minibar"><i style="width:97%"></i></span> 97%</td></tr>
+          <tr><td>1. Access & identity</td><td class="n">36</td><td class="n">4</td><td class="pcell"><span class="minibar"><i style="width:90%"></i></span> 90%</td></tr><tr><td>2. Admin Console</td><td class="n">61</td><td class="n">40</td><td class="pcell"><span class="minibar"><i style="width:60%"></i></span> 60%</td></tr><tr><td>2.9 Model benchmarking</td><td class="n">4</td><td class="n">1</td><td class="pcell"><span class="minibar"><i style="width:80%"></i></span> 80%</td></tr><tr><td>2.10 Admin console v2 — 🔨 *raised by Rupash 2026-08-17*</td><td class="n">20</td><td class="n">14</td><td class="pcell"><span class="minibar"><i style="width:59%"></i></span> 59%</td></tr><tr><td>2.11 Enterprise-grade sweep</td><td class="n">11</td><td class="n">10</td><td class="pcell"><span class="minibar"><i style="width:52%"></i></span> 52%</td></tr><tr><td>3. Infrastructure</td><td class="n">14</td><td class="n">9</td><td class="pcell"><span class="minibar"><i style="width:61%"></i></span> 61%</td></tr><tr><td>4. Data quality</td><td class="n">6</td><td class="n">3</td><td class="pcell"><span class="minibar"><i style="width:67%"></i></span> 67%</td></tr><tr><td>5. Knowledge — *Plan Phase 3, "ongoing"*</td><td class="n">12</td><td class="n">4</td><td class="pcell"><span class="minibar"><i style="width:75%"></i></span> 75%</td></tr><tr><td>6. MIRA's capability ladder — *Plan Phases 2, 6, 7, 8, 9, 10*</td><td class="n">26</td><td class="n">60</td><td class="pcell"><span class="minibar"><i style="width:30%"></i></span> 30%</td></tr><tr><td>7. Freshdesk AI assistant</td><td class="n">1</td><td class="n">6</td><td class="pcell"><span class="minibar"><i style="width:14%"></i></span> 14%</td></tr><tr><td>8. Commercial / Xero</td><td class="n">0</td><td class="n">6</td><td class="pcell"><span class="minibar"><i style="width:0%"></i></span> 0%</td></tr><tr><td>9. The other Brains</td><td class="n">4</td><td class="n">17</td><td class="pcell"><span class="minibar"><i style="width:19%"></i></span> 19%</td></tr><tr><td>10. Cost staging — *Plan §9*</td><td class="n">1</td><td class="n">6</td><td class="pcell"><span class="minibar"><i style="width:14%"></i></span> 14%</td></tr><tr><td>11. Adoption — *plan §10's third role*</td><td class="n">1</td><td class="n">4</td><td class="pcell"><span class="minibar"><i style="width:20%"></i></span> 20%</td></tr><tr><td>12. The role only Verz can fill — *Plan §10*</td><td class="n">0</td><td class="n">5</td><td class="pcell"><span class="minibar"><i style="width:0%"></i></span> 0%</td></tr><tr><td>13. Money redaction leaked through the byType buckets</td><td class="n">6</td><td class="n">2</td><td class="pcell"><span class="minibar"><i style="width:75%"></i></span> 75%</td></tr><tr><td>15. Platform architecture — Agent / Channel / Reasoner / Model separation</td><td class="n">71</td><td class="n">2</td><td class="pcell"><span class="minibar"><i style="width:97%"></i></span> 97%</td></tr><tr><td>16. The Company Brain platform — speed, learning, and the seams</td><td class="n">532</td><td class="n">14</td><td class="pcell"><span class="minibar"><i style="width:97%"></i></span> 97%</td></tr>
           </tbody>
         </table>
       </details>
@@ -5595,9 +5594,9 @@ for the record, struck through.</p>
 <td>§2.12.7</td>
 </tr>
 <tr>
-<td>R25</td>
-<td><strong>The nightly backup has never been restored.</strong> It runs, it reports success, and nobody has ever proven the file can rebuild the database. An untested backup is a hope. Restoring into a scratch Supabase project would settle it in an afternoon, and needs a project rather than a decision</td>
-<td>a scratch project</td>
+<td><del>R25</del></td>
+<td><del><strong>The nightly backup has never been restored.</strong></del> <strong>CLOSED 2026-08-29 by 16.C.6</strong> — restored end to end into a scratch Postgres on the VPS that Rupash already owned, so the &quot;needs a scratch project rather than a decision&quot; blocker dissolved: it needed a machine, and one existed. 164 migrations replayed from empty, 67,591 rows, 115 FKs with zero orphans. <strong>This row sat open after the work was done</strong>, which is the stale-claim failure this file names about itself</td>
+<td><del>a scratch project</del> none</td>
 <td>§2.12.7</td>
 </tr>
 <tr>
@@ -8081,17 +8080,8 @@ and a runner gets a fresh one every run, and the <strong>async worker</strong> f
 <h3 id="3-0-infrastructure-decisions-discussed-2026-08-17-evening">3.0 Infrastructure decisions — discussed 2026-08-17 evening</h3>
 <p>Recorded so they are not re-argued. Nothing here is built yet.</p>
 <ul>
-<li>3.0.1 ⬜ <strong>CHECK A STATIC-IP PROXY BEFORE BUYING ANYTHING.</strong> Five jobs already
-run on GitHub Actions with no server. The ONLY thing that genuinely needs a
-machine is a stable outbound IP for Laravel&#39;s MySQL whitelist. A ~$20/month
-static-IP proxy, or a dedicated egress IP on Vercel if one is available on Pro
-(<strong>unverified — ask them, do not assume</strong>), would close R5 with no VPS at all.
-Do this before spending on hardware.</li>
-<li>3.0.2 ⬜ <strong>If a box is bought: DigitalOcean over Bluehost.</strong> $200 credit over
-60 days, Singapore region, dedicated IP by default rather than a question for
-support. Rupash was looking at a Bluehost 4 vCPU / 8 GB with &quot;Extra IPs: 0&quot; —
-the spec is right, but <strong>confirm a dedicated static IPv4 is included</strong>, because
-without one the box cannot do the only job it is for.</li>
+<li><del>3.0.1</del> ✅ <strong>ANSWERED, and the answer was &quot;buy nothing&quot;</strong> <em>(2026-08-29)</em>. The advice was to check a static-IP proxy before spending on hardware, because the only thing genuinely needing a machine was a stable outbound IP for Laravel’s MySQL whitelist. <strong>No proxy and no hardware were bought</strong>: Rupash already owned a VPS running another project, so the stable IP came free and the cost of the decision was a constraint (do not disturb the other tenant) rather than money</li>
+<li><del>3.0.2</del> ❌ <strong>MOOT — no box was bought.</strong> Neither DigitalOcean nor Bluehost; the work went onto Rupash’s existing VPS. Retired rather than deleted because the reasoning is still the right test for any future purchase: <strong>confirm a dedicated static IPv4 is included</strong>, since without one the box cannot do the only job it would be for</li>
 <li>3.0.3 ⬜ <strong>SUPERSEDED BY §16.D.2 — same intent, better mechanism.</strong> The reasoning below is right and stands; the implementation is now an <strong>MCP server</strong> over the nine tools rather than a bespoke endpoint, so any orchestrator consumes them under the same redaction. Original note: build <code>POST /api/brain/tool</code> FIRST — it commits to nothing.
 Per-person permissions and money redaction live in our tool layer; Dify would
 call our retrieval endpoint with ONE shared token and cannot know who is
@@ -8128,21 +8118,26 @@ on-prem box must accept inbound webhooks from the public internet; on-prem
 changes who HOLDS the data, not how exposed it is.</li>
 </ul>
 <hr>
-<h3 id="3-1-digitalocean-droplet">3.1 DigitalOcean droplet — ⬜</h3>
+<h3 id="3-1-the-box-done-and-not-a-digitalocean-droplet-corrected-20">3.1 The box — <del>⬜</del> ✅ <strong>DONE, and NOT a DigitalOcean droplet</strong> <em>(corrected 2026-08-29)</em></h3>
+<blockquote>
+<p><strong>This section was stale in the way CLAUDE.md warns is worse than no claim.</strong>
+Every line below said &quot;not yet&quot; while the box has been running since
+2026-08-28 and the Laravel sync has been landing nightly. A future session
+reading this would have concluded nothing runs unattended and reasoned from
+there. Corrected against the live host, not from memory.</p>
+</blockquote>
 <ul>
-<li>3.1.1 ⬜ Create it</li>
-<li>3.1.2 ⬜ Whitelist its IP on Laravel&#39;s MySQL. <strong>The real reason this matters</strong>:
-GitHub runners are refused outright, so a stable IP is the only way Laravel
-ever syncs unattended</li>
-<li>3.1.3 ⬜ Run <code>infra/vps/bootstrap.sh</code> (written; installs, does not start)</li>
-<li>3.1.4 ⬜ Caddy + TLS</li>
-<li>3.1.5 ⬜ Backups of the box itself</li>
+<li><del>3.1.1</del> ✅ <strong>Superseded — no droplet was bought.</strong> Rupash pointed the work at his EXISTING VPS (<code>194.233.66.89</code>, 6 vCPU / 12 GB), which already runs Coolify for a different project of his. That made the constraint &quot;do not disturb the other tenant&quot; rather than &quot;provision a server&quot;, and every choice in <code>infra/vps/</code> follows from it</li>
+<li><del>3.1.2</del> ✅ <strong>DONE — Rupash whitelisted <code>194.233.66.89</code> on Laravel&#39;s MySQL</strong>, which was the whole reason a stable IP mattered: GitHub runners are refused outright, so this is the only route by which Laravel ever syncs unattended</li>
+<li><del>3.1.3</del> ❌ <strong><code>bootstrap.sh</code> was DELETED rather than run.</strong> It called <code>ufw --force reset</code>, which would have wiped every firewall rule on a host whose OTHER tenant depends on them. A script written for a dedicated box is actively dangerous on a shared one</li>
+<li><del>3.1.4</del> ❌ <strong>Caddy was removed, deliberately.</strong> It binds 80 and 443, which <code>coolify-proxy</code> already owns — starting it would have taken the other project offline. This is the concrete case behind the standing rule that nothing here publishes a port</li>
+<li>3.1.5 ⬜ <strong>Backups of the box itself.</strong> Still genuinely open and the only real gap in this section. The DATABASE is backed up nightly and its restore is proven end to end; the HOST is not — losing it means rebuilding <code>/opt/verz-brain</code> and <code>/opt/verz-dify</code> from the repo, which is recoverable but unrehearsed</li>
 </ul>
 <h3 id="3-2-scheduled-syncs">3.2 Scheduled syncs — 🔨</h3>
 <ul>
 <li>3.2.1 ✅ Freshdesk nightly (GitHub Actions)</li>
 <li>3.2.2 ✅ Lark user directory nightly (GitHub Actions)</li>
-<li>3.2.3 ⛔ Laravel 02:15 SGT — cron written, commented out, needs the IP</li>
+<li><del>3.2.3</del> ✅ <strong>LIVE, and this line was stale</strong> <em>(corrected 2026-08-29)</em>. It said &quot;commented out, needs the IP&quot;. Verified on the host: <code>/etc/cron.d/verz-brain-sync</code> runs <code>sync-laravel.mjs</code> at <strong>02:15 daily</strong>, and the most recent run — 2026-08-29 02:15 — ended <strong>19/19 integrity checks passed</strong>. The IP arrived, the cron was uncommented, and nothing updated this row</li>
 <li><del>3.2.4</del> ✅ <strong>DONE 2026-08-20 — and it was never actually blocked on the IP.</strong> <code>sync-lark.mjs</code> shells out to <code>lark-cli --as bot</code>, which needs credentials rather than a whitelisted address. It now runs nightly inside <code>scheduled-sync.yml</code>, verified end to end in CI with 19/19 integrity checks. Only the <strong>Laravel</strong> sync genuinely needs the droplet</li>
 <li>3.2.5 ⬜ Alert when a sync fails, rather than waiting for someone to look</li>
 </ul>
@@ -8158,9 +8153,8 @@ has a genuinely multi-step workflow, not before.</p>
 <li>3.3.1 ✅ <code>/api/knowledge/retrieval</code> live and verified in production</li>
 <li>3.3.2 ✅ Ranking is real (0022–0024) — a flat 1.0 would make <code>score_threshold</code>
 silently inert</li>
-<li>3.3.3 ⬜ Stand it up — <strong>deferred to §16 Phase G</strong>, on the trigger above</li>
-<li>3.3.4 ⛔ Point its knowledge at our endpoint, <strong><code>score_threshold</code> = 0</strong> (its
-default of 0.5 discards half the correct hits)</li>
+<li><del>3.3.3</del> ✅ <strong>STOOD UP 2026-08-29 on Rupash’s explicit instruction, ahead of the trigger.</strong> Dify 1.4.0 pinned, ten services, on the shared VPS, capped at ~3.7 GB and bound to <code>127.0.0.1:8090</code> only. The trigger — a department with a genuinely multi-step workflow — has still NOT fired, so it runs and nothing calls it. Full detail at 16.G.3 and <code>infra/vps/dify/README.md</code></li>
+<li>3.3.4 ⬜ <strong>Point its knowledge at our endpoint, <code>score_threshold</code> = 0</strong> — no longer BLOCKED now that Dify runs, so it moves from ⛔ to open. Its default of 0.5 discards half the correct hits, and 0173 made that worse rather than better: under rank fusion <code>score</code> is a rank position, not a match strength. Needs the Dify admin account claimed first (16.G.3.7)</li>
 <li>3.3.5 ⛔ Diff the agent template before trusting it</li>
 <li><del>3.3.6</del> ✅ <strong>DECIDED 2026-08-20: neither.</strong> Dify does not replace the reasoner and does not sit beside it — it sits <em>above</em> it, orchestrating multi-agent tasks, while the reasoner is a library in our own process. See ADR §5</li>
 </ul>
@@ -8183,7 +8177,7 @@ for cron that already works. The three rewritten workflows stay in
 <li>3.5.1 ⬜ Vercel Pro — <strong>the cap is 120s, not 10s</strong> (measured 2026-08-20 from a real <code>Vercel Runtime Timeout Error</code>). It still bites: §16.D.5&#39;s async worker exists because multi-agent tasks will exceed it</li>
 <li>3.5.2 ⬜ Supabase Pro, the day real staff depend on it</li>
 <li>3.5.3 ⬜ Uptime monitoring on the Brain itself</li>
-<li>3.5.4 ⬜ Restore drill — an untested backup is a hope. Still open, and still never executed; also ADR §12.3</li>
+<li><del>3.5.4</del> ✅ <strong>EXECUTED — this line said &quot;still never executed&quot; and was wrong</strong> <em>(corrected 2026-08-29)</em>. 16.C.6 restored the nightly backup end to end into a scratch Postgres on the VPS: <strong>164 migrations replayed from empty, 67,591 rows landed, 115 foreign keys with zero orphans, and every generated column recomputed identically.</strong> <code>npm run verify:backup</code> is in the gate, so it stays proven rather than having been proven once. Also closes ADR §12.3</li>
 </ul>
 <hr>
 <h2 id="4-data-quality-done-bar-two-items-needing-information-nobody">4. Data quality — ✅ done, bar two items needing information nobody holds</h2>

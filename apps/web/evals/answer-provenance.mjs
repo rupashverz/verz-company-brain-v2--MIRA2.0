@@ -72,7 +72,12 @@ section("2. When it speaks, it names the systems and their age");
   const line = buildProvenanceLine([{ toolName: "expiring_maintenance", ok: true, resultRows: 3 }], SOURCES, CONNS);
   ok("names the source system", line?.includes("Laravel maintenance portal"), line ?? "(null)");
   ok("carries how long ago it synced", /synced 2 hours ago/.test(line ?? ""), line ?? "");
-  ok("is one line, appendable under an answer", !line?.includes("\n"), JSON.stringify(line));
+  // ONE SOURCE PER LINE, changed 2026-08-29. This asserted the opposite and is
+  // inverted rather than deleted, because the reason it once wanted a single
+  // line — that the footer sits under an answer and must stay compact — is
+  // still true; what changed is that middots wrapped mid-item in Lark and
+  // split a number from its source.
+  ok("one source per line, under a label", line?.startsWith("Sources:") && line.split("\n").length === 2, JSON.stringify(line));
 }
 
 section("3. A failed or missing sync is said OUT LOUD");

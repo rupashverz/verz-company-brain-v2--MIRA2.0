@@ -1,7 +1,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { executeBrainTool } from "@/lib/brain/tools";
 import { summariseToolResult, type ToolTrace } from "@/lib/brain/trace";
-import { extractCitations } from "@/lib/brain/citations";
+import { fastPathCitations } from "@/lib/brain/fast-path-rules";
 import { planFastPathRule, interpretFastPathResult } from "@/lib/brain/fast-path-rules";
 import type { SecurityContext } from "@/lib/brain/security-context";
 
@@ -78,7 +78,12 @@ export async function tryFastPath(
   // The fast path answers without a model round, so its citations matter as
   // much as the reasoner’s — an answer nobody deliberated over still has to
   // say what it rested on.
-  const citations = extractCitations(plan.toolName, result);
+  // NOT extractCitations(): that reads every record the TOOL returned, and
+  // this path runs find_client, which returns the client’s whole 360. Citing
+  // it credited a one-line hosting answer to five Laravel maintenance records
+  // and Freshdesk — the bug Rupash reported 2026-08-29. fastPathCitations
+  // names the single row the answer was actually built from.
+  const citations = fastPathCitations(plan, result);
   return {
     answer,
     trace: {

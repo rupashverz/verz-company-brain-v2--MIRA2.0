@@ -210,6 +210,9 @@ export function renderCitations(citations: readonly Citation[], max = 6): string
   // Numbered for the same reason the provenance line is: six record ids on
   // one line are unscannable without them, and a number is what somebody says
   // out loud when they mean "that third one is wrong".
-  const numbered = parts.map((t, i) => `${i + 1}. ${t}`);
-  return `Based on: ${numbered.join(" · ")}${extra > 0 ? ` · and ${extra} more record${extra === 1 ? "" : "s"}` : ""}`;
+  const numbered = parts.map((t, k) => `${k + 1}. ${t}`);
+  const tail = extra > 0 ? [`${numbered.length + 1}. and ${extra} more record${extra === 1 ? "" : "s"}`] : [];
+  // ONE PER LINE, same reason as the provenance line: six record ids joined
+  // by middots wrapped mid-item in Lark, splitting a number from its record.
+  return [`Based on:`, ...numbered, ...tail].join("\n");
 }

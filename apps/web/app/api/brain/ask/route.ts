@@ -1384,7 +1384,14 @@ export async function POST(req: NextRequest) {
         list.push(r.connection_key);
         toolSources.set(r.tool_name, list);
       }
-      const line = buildProvenanceLine(trace, toolSources, connRows ?? []);
+      // What this answer actually rested on, computed BEFORE the provenance
+      // line so that line can be narrowed to the systems these records live
+      // in rather than every system the tool could have read.
+      const citedRecords = trace.flatMap((t) => t.citations ?? []);
+
+      // `citedRecords` is passed so the SYSTEMS named match the RECORDS named.
+      // Without it this reported every system find_client could have touched.
+      const line = buildProvenanceLine(trace, toolSources, connRows ?? [], citedRecords);
       // OPENS THE FOOTER WITH A RULE. Rupash, 2026-08-29: "--- on top before
       // this starts so that we know that this is not the part of the real
       // output but just a sources." Everything below the rule is machinery —
@@ -1401,7 +1408,7 @@ export async function POST(req: NextRequest) {
       // model will happily produce a plausible record number for an answer it
       // invented, and a fabricated citation is worse than none because it is
       // more convincing.
-      const cited = renderCitations(trace.flatMap((t) => t.citations ?? []));
+      const cited = renderCitations(citedRecords);
       // Joins the block the provenance line opened, or opens it itself when
       // no provenance line was produced. Never a second rule.
       if (cited) {

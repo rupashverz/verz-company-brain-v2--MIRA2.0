@@ -94,19 +94,66 @@ function whenPhrase(iso: string | null): string {
  * answered from its own prompt has no source to cite, and printing an empty
  * provenance line would imply a check that did not happen.
  */
+/**
+ * Citation system -> `connections.key`. The two vocabularies exist for
+ * different reasons — one is what a reader recognises, the other is what the
+ * sync table calls itself — so the mapping is explicit rather than assumed to
+ * be the same word.
+ */
+const CONNECTION_FOR_CITED_SYSTEM: Record<string, string> = {
+  laravel: "laravel",
+  lark: "lark",
+  freshdesk: "freshdesk",
+  sop: "lark_wiki",
+  website: "live_checks",
+};
+
 export function buildProvenanceLine(
   trace: readonly ProvenanceTrace[] | null | undefined,
   toolSources: ToolSourceMap,
-  connections: readonly ConnectionFreshness[]
+  connections: readonly ConnectionFreshness[],
+  /**
+   * The records actually cited for this answer. When present these DECIDE the
+   * systems named; `toolSources` is only the fallback.
+   */
+  cited?: readonly { system: string }[]
 ): string | null {
   if (!trace || trace.length === 0) return null;
 
   const keys = new Set<string>();
-  for (const t of trace) {
-    // Ran, succeeded, and came back with something. See the header.
-    if (!t.ok) continue;
-    if ((t.resultRows ?? 0) <= 0) continue;
-    for (const key of toolSources.get(t.toolName) ?? []) keys.add(key);
+
+  // ── NARROWED BY WHAT WAS ACTUALLY CITED (2026-08-29) ──────────────────────
+  //
+  // Rupash asked "when is SNM hosting expiring?", was answered from ONE Lark
+  // service line, and this line named Freshdesk, Laravel, Lark AND live checks.
+  // He was right that it is wrong.
+  //
+  // The cause is `tool_sources` being ALL-not-ANY by design (0117): it binds a
+  // tool to every connection its result CAN contain, because it gates
+  // PERMISSION — a tool is offered only if the agent holds every source it
+  // might touch. Reused for citation it names everything the tool could have
+  // read rather than what this answer used. The module header already called
+  // that an upper bound; the fast path made the gap wide enough to be a lie.
+  //
+  // So when the answer cites specific records, those records decide which
+  // systems are named. One Lark row cited -> "Lark renewals Base" and nothing
+  // else.
+  for (const c of cited ?? []) {
+    const key = CONNECTION_FOR_CITED_SYSTEM[c.system];
+    if (key) keys.add(key);
+  }
+
+  // FALLBACK ONLY. A turn can legitimately have sources and no citable
+  // records — knowledge_search returning a document with no title, or a tool
+  // whose rows carry no external id — and going silent there would lose a true
+  // statement rather than avoid a false one.
+  if (keys.size === 0) {
+    for (const t of trace) {
+      // Ran, succeeded, and came back with something. See the header.
+      if (!t.ok) continue;
+      if ((t.resultRows ?? 0) <= 0) continue;
+      for (const key of toolSources.get(t.toolName) ?? []) keys.add(key);
+    }
   }
   if (keys.size === 0) return null;
 
@@ -139,5 +186,9 @@ export function buildProvenanceLine(
   // separator alone stops being scannable — a reader cannot tell at a glance
   // whether they are looking at three sources or five. Numbers also give him
   // something to point at when one of them is wrong.
-  return `Sources: ${parts.map((t, i) => `${i + 1}. ${t}`).join(" · ")}`;
+  // ONE PER LINE, numbered. Rupash, 2026-08-29: "numbering should be in next
+  // line and not the same line." Four systems separated by middots wrapped
+  // mid-item in Lark, so "3." ended one visual line and its source began the
+  // next — which is worse than no numbering at all.
+  return [`Sources:`, ...parts.map((t, k) => `${k + 1}. ${t}`)].join("\n");
 }

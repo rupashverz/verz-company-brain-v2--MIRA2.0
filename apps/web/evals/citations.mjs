@@ -47,7 +47,12 @@ section("1. It names records a person can go and check");
   ok("cites the Lark Base record by its record id", line?.includes("recuTxHnLm"), line ?? "");
   ok("cites the Freshdesk ticket by its number", line?.includes("Freshdesk #12345"));
   ok("...and carries a human label beside each id", line?.includes("SNM Website") && line?.includes("snm.org.sg"));
-  ok("is one line", !line?.includes("\n"), JSON.stringify(line));
+  // ONE RECORD PER LINE, changed 2026-08-29 on Rupash’s report: joined by
+  // middots, six citations wrapped mid-item in Lark and split a number from
+  // the record it belonged to. This assertion required ONE line before, and is
+  // inverted rather than deleted so the change of intent stays visible.
+  ok("one record per line, under a label", line?.startsWith("Based on:") && line.split("\n").length === 4, JSON.stringify(line));
+  ok("...each numbered", /^1\. /m.test(line) && /^2\. /m.test(line));
 }
 
 section("2. THE REFUSALS — what it must never claim");
@@ -93,7 +98,11 @@ section("4. It stays short enough to sit under an answer");
     line_type: "Hosting",
   }));
   const line = renderCitations(extractCitations("client_360", { service_lines: many }));
-  ok("caps the list rather than printing forty records", (line.match(/·/g) ?? []).length <= 6, `${(line.match(/·/g) ?? []).length} separators`);
+  // COUNTS LINES, not middots. When the separator changed to a newline this
+  // assertion kept passing on zero middots — vacuously true, and it would have
+  // gone on passing if the cap had been removed entirely.
+  const bodyLines = line.split("\n").filter((l) => /^\d+[.] /.test(l));
+  ok("caps the list rather than printing forty records", bodyLines.length <= 7, `${bodyLines.length} numbered line(s)`);
   // SAYS SO. A silently truncated list reads as "these are the sources",
   // which is a smaller claim than the truth and just as misleading.
   ok("...and says how many were left out", /and 3[0-9] more records/.test(line), line);
