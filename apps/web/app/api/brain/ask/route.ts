@@ -36,6 +36,7 @@ import type { ReasonerEvent } from "@/lib/brain/reasoner-interface";
 import type { LlmUsage } from "@/lib/brain/llm/types";
 import { resolveIdentity, allowedToolNames, touchEmployee } from "@/lib/brain/access";
 import { buildSecurityContext, deriveForAgent } from "@/lib/brain/security-context";
+import { withDisclaimer } from "@/lib/brain/disclaimer";
 import { checkToolCallPolicies } from "@/lib/brain/policy";
 import { hasValidServiceToken } from "@/lib/auth";
 import {
@@ -1501,7 +1502,24 @@ export async function POST(req: NextRequest) {
   return {
     kind: "ok",
     body: {
-    answer,
+    // Rupash's note 12. Appended HERE and nowhere earlier, deliberately:
+    //
+    //   * the conversation insert and the cache write have both already
+    //     happened (see the comment above), so `ai_conversations.answer` and
+    //     `answer_cache` keep the RAW model answer. The log stays clean and the
+    //     cache is not poisoned with a notice that would then be double-added
+    //     on the next hit.
+    //   * a cache HIT returns through this same expression, so a cached answer
+    //     carries the notice too. Appending before the cache write would have
+    //     given it to the first asker only.
+    //   * it is one expression feeding both delivery modes, so a streamed turn
+    //     and a blocking turn cannot disagree about whether it appeared.
+    //
+    // NOT applied to the static introduction lane: that answer is a stored
+    // string, not model output, and it already carries Rupash's own longer
+    // caveat. Stamping "AI-generated" on hardcoded text would be false — the
+    // same reason refusals, which are all hardcoded, never reach this line.
+    answer: lane === "static_answer" ? answer : withDisclaimer(answer),
     // Reported from the row that was actually written, not from the id we
     // minted: if the insert failed there is no conversation to point a
     // follow-up at, and saying otherwise would be a lie the client acts on.
@@ -1839,7 +1857,12 @@ export async function POST(req: NextRequest) {
     return {
       kind: "ok",
       body: {
-        answer,
+        // The fan-out path assembles its own payload and is easy to miss — the
+        // single-agent return is 350 lines away and does the same thing. A
+        // spanning question is still model output and needs the notice as much
+        // as any other. `withDisclaimer` is idempotent, so a future refactor
+        // that routes one path through the other cannot produce two.
+        answer: withDisclaimer(answer),
         // No single conversationId — see fanoutGroupId, which correlates
         // the N real rows this turn wrote (one per participating agent,
         // see migration 0162's own header for why that shape was chosen
