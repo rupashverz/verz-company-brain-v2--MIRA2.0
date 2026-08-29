@@ -1603,6 +1603,42 @@ export async function POST(req: NextRequest) {
       const rowId = crypto.randomUUID();
       const dispatchStartedAt = Date.now();
 
+      // ── 16.F.25 — A LEG RUNS WITH ITS OWN AGENT'S TOOLS, NOT THE GATEWAY'S ──
+      //
+      // `fanOut` hands every leg the SAME SecurityContext it was called with —
+      // deliberately, and correctly: one identity, never re-derived, never
+      // unioned (fanout.ts property (a)). But that object's `allowedTools` was
+      // resolved for the GATEWAY agent, which on a routing door is the
+      // department generalist `mira` with all ten tools. So an `ssl` leg was
+      // being offered `client_360`, `client_tickets`, `expiring_maintenance`
+      // and `portfolio_summary` — none of which `assistant_permitted_tools`
+      // grants it.
+      //
+      // The single-agent path has narrowed correctly since 16.F.15.2
+      // (`deriveForAgent`, above). The fan-out path had no equivalent, so
+      // "a specialist's narrow tool set is part of what the specialist IS"
+      // held on one path and not the other.
+      //
+      // MEASURED BEFORE FIXING, because the difference matters: across 68 real
+      // fan-out legs making 114 tool calls, ZERO went outside their own grant.
+      // So this was never exercised — the boundary was being held by each
+      // specialist's SYSTEM PROMPT. That is exactly what this repo says does
+      // not count ("a prompt instruction is not an enforcement"), and it is one
+      // unlucky question away from mattering.
+      //
+      // `deriveForAgent` only ever INTERSECTS (security-context.ts), so this
+      // cannot widen a leg's rights, and the asker's capabilities — which is
+      // what field redaction reads — are copied verbatim and untouched.
+      let legSecurity = agentSecurity;
+      if (!identity.isServiceCaller) {
+        const legTools = await allowedToolNames(supabase, assistantKey, identity);
+        legSecurity = deriveForAgent(agentSecurity, {
+          agentKey: assistantKey,
+          departmentKey: channel.agentDepartmentKey,
+          allowedTools: legTools,
+        });
+      }
+
       const [systemPrompt, [{ data: routingCfg }, policyRow]] = await Promise.all([
         assembleFanoutPrompt(assistantKey),
         Promise.all([
@@ -1645,7 +1681,7 @@ export async function POST(req: NextRequest) {
         question,
         clientIdHint: body.clientId,
         systemPrompt,
-        security: agentSecurity,
+        security: legSecurity,
         tier,
         conversationId: rowId,
         turnStartedAt: dispatchStartedAt,

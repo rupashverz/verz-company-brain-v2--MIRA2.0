@@ -516,12 +516,25 @@ section("6. 16.B.18.3's NAMED HOLE — frozen as documented, intentional, CURREN
   }
   check(
     "16.F.10.1: a security context is CONSTRUCTED in the gateway and the named prompt-tester exemption, and nowhere the model can reach",
-    buildSites.join(",") === "app/api/brain/ask/route.ts×2,app/api/admin/assistants/route.ts×1",
+    buildSites.join(",") === "app/api/brain/ask/route.ts×3,app/api/admin/assistants/route.ts×1",
     buildSites.length ? buildSites.join(", ") : "no construction sites found at all — the gateway is not building one"
   );
+  // 16.F.25 RAISED THE DERIVE COUNT FROM 1 TO 2, AND THE MINT COUNT IS WHAT
+  // MATTERS. The second derive narrows each FAN-OUT LEG to its own agent's
+  // tools; before it, a leg ran with the gateway generalist's ten-tool set and
+  // the specialist boundary was held only by its system prompt. Measured at the
+  // time: 68 real legs, 114 tool calls, zero outside their grant — never
+  // exercised, and one unlucky question from mattering.
+  //
+  // Bumping a number to make a test pass is usually how an assertion dies, so
+  // note what did NOT move: `build === 1`. A second MINT would be a second
+  // gateway and is still refused. A derive cannot widen — `deriveForAgent`'s
+  // parameter type has no way to express it, which evals/security-context.mjs
+  // asserts against that file's own source — so counting derives bounds where
+  // narrowing happens, not whether rights can grow.
   check(
-    "16.F.15.2: the route still MINTS rights exactly once (buildSecurityContext×1) and only NARROWS them once (deriveForAgent×1)",
-    routeCounts.build === 1 && routeCounts.derive === 1,
+    "16.F.15.2/16.F.25: the route MINTS rights exactly once and NARROWS them at exactly the two known sites (routed single-agent hop, and each fan-out leg)",
+    routeCounts.build === 1 && routeCounts.derive === 2,
     `buildSecurityContext×${routeCounts.build}, deriveForAgent×${routeCounts.derive} — a second mint would be a second gateway; a derive can only intersect`
   );
   {

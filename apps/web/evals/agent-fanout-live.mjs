@@ -133,7 +133,24 @@ ok(
 );
 ok(
   "the fan-out dispatcher resolves each agent's OWN tier policy — readModelPolicy/applyModelPolicy called inside dispatchOneFanoutAgent, not once for the whole request",
-  /async function dispatchOneFanoutAgent[\s\S]{0,2000}readModelPolicy\(policyRow\)/.test(routeClean)
+  // POSITION, NOT A CHARACTER WINDOW. This was
+  //   /async function dispatchOneFanoutAgent[sS]{0,2000}readModelPolicy/
+  // and 16.F.25 broke it by adding per-leg tool narrowing at the top of that
+  // function: the policy call was still inside the dispatcher and still
+  // per-agent, and the assertion failed anyway.
+  //
+  // A distance is a PROXY for the thing it cares about, and the honest fix is
+  // not to widen the proxy -- bumping 2000 to 3000 buys exactly one more edit
+  // before the same false alarm. What it means is "between the start of the
+  // dispatcher and the end of it", so it bounds on the next statement after
+  // that function instead. It fails loudly if either landmark moves, rather
+  // than passing on a window that merely happens to be wide enough.
+  (() => {
+    const start = routeClean.indexOf("async function dispatchOneFanoutAgent");
+    const end = routeClean.indexOf("const reach = makeAgentReachCheck", start);
+    if (start === -1 || end === -1) return false;
+    return routeClean.slice(start, end).includes("readModelPolicy(policyRow)");
+  })()
 );
 ok(
   "each participating agent's row carries fanout_group_id — the migration 0162 column, not a hand-invented one",
