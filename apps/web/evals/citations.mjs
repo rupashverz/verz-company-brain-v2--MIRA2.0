@@ -13,7 +13,7 @@
  * discipline CLAUDE.md demands after `summariseToolResult` shipped guessing
  * `r.tickets` and `summary.client_name`, neither of which exists.
  */
-import { extractCitations, renderCitations } from "../lib/brain/citations.ts";
+import { extractCitations, renderCitations, citationsUsedIn } from "../lib/brain/citations.ts";
 
 let pass = 0;
 let fail = 0;
@@ -121,6 +121,54 @@ section("5. Deduplicated — one record cited once");
   });
   const line = renderCitations(dupes);
   ok("a record cited twice appears once", (line.match(/#4087/g) ?? []).length === 1, line);
+}
+
+section("6. IT CITES WHAT THE ANSWER SAYS, not what the tool returned");
+{
+  // The real case Rupash reported twice. A correct one-line hosting answer
+  // cited FOURTEEN Laravel maintenance records, because client_360 returns a
+  // client’s entire history and every row of it was credited.
+  const answer =
+    "The hosting for Care Corner (carecorner.org.sg) expires on 17 Oct 2026. " +
+    "Plan: Biz Value (Vodien). Renewal status: Lark shows \"Migrating out\".";
+
+  const payload = {
+    client: { name: "Care Corner" },
+    maintenance_plans: [
+      { laravel_maintenance_id: 1640, project_name: "Care Corner", plan_type: "WP Maintenance (Basic)", end_date: "2025-04-30" },
+      { laravel_maintenance_id: 4621, project_name: "Care Corner", plan_type: "SEO", end_date: "2024-01-01" },
+    ],
+    service_lines: [
+      { lark_record_id: "recfF1fXLb", line_type: "hosting", plan_name: "Vodien", domain_linked: "www.carecorner.org.sg", expires_at: "2026-10-17", renew_note: "Migrating out" },
+      { lark_record_id: "recOTHER01", line_type: "domain", plan_name: "Domain", domain_linked: "www.carecorner.org.sg", expires_at: "2027-02-02", renew_note: "No Reply" },
+    ],
+    recent_tickets: [{ freshdesk_ticket_id: 99881, subject: "Please update the banner image" }],
+  };
+
+  const all = extractCitations("client_360", payload);
+  const used = citationsUsedIn(answer, all);
+  ok("the tool returned several records", all.length >= 5, `${all.length} returned`);
+  ok("only the record the answer USED is cited", used.length === 1, `${used.length} cited`);
+  ok("...and it is the hosting line", used[0]?.ref === "recfF1fXLb", used[0]?.ref ?? "(none)");
+
+  // THE SIBLING ROW IS THE SHARPEST CASE. Same client, same domain, also a
+  // Lark service line — excluded because ITS date and note appear nowhere in
+  // the answer. Matching on the domain alone would have kept it.
+  ok("a sibling line on the same domain is NOT cited", !used.some((c) => c.ref === "recOTHER01"));
+  ok("Laravel plans that contributed nothing are not cited", !used.some((c) => c.system === "laravel"));
+  ok("an unrelated ticket is not cited", !used.some((c) => c.system === "freshdesk"));
+
+  // A date written as the answer writes it, not as the record stores it.
+  const byDate = citationsUsedIn("It expires on 17 Oct 2026.", all);
+  ok("a date quoted in words matches a record stored as ISO", byDate.some((c) => c.ref === "recfF1fXLb"), `${byDate.length} matched`);
+
+  // THE CLIENT NAME MUST NEVER CONFIRM ANYTHING. Every record carries it, so
+  // matching on it would confirm all of them and prove nothing.
+  const byClientName = citationsUsedIn("Care Corner is a client of ours.", all);
+  ok("the client name alone cites NOTHING", byClientName.length === 0, `${byClientName.length} cited`);
+
+  ok("an answer quoting no record values cites nothing", citationsUsedIn("I could not find that.", all).length === 0);
+  ok("an empty answer cites nothing", citationsUsedIn("", all).length === 0);
 }
 
 console.log(`\n${pass} passed, ${fail} failed\n`);

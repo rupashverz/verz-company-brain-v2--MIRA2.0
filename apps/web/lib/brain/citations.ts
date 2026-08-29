@@ -59,9 +59,41 @@ export interface Citation {
   label: string;
   /** The identifier they would search by. Omitted when there is no stable one. */
   ref?: string;
+  /**
+   * DISTINCTIVE values from this record — the ones that would only appear in an
+   * answer if the answer actually used it. Consumed by `citationsUsedIn`.
+   *
+   * Deliberately excludes the CLIENT NAME. Every record of a client carries it,
+   * so matching on it would confirm every candidate and confirm nothing.
+   */
+  match?: string[];
 }
 
 const clean = (v: unknown): string => String(v ?? "").trim();
+
+/**
+ * A date as an answer might write it, both ways.
+ *
+ * Records hold `2026-10-17`; MIRA writes "17 Oct 2026". Matching only the
+ * stored form would miss every date the answer actually quotes, which is the
+ * commonest thing an expiry answer contains.
+ */
+function dateForms(v: unknown): string[] {
+  const iso = clean(v);
+  if (!/^\d{4}-\d{2}-\d{2}/.test(iso)) return [];
+  const d = new Date(iso.slice(0, 10) + "T00:00:00Z");
+  if (Number.isNaN(d.getTime())) return [iso.slice(0, 10)];
+  const months = ["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
+  const day = d.getUTCDate();
+  const mon = months[d.getUTCMonth()];
+  const yr = d.getUTCFullYear();
+  return [iso.slice(0, 10), `${day} ${mon} ${yr}`, `${mon} ${day}, ${yr}`];
+}
+
+/** Values distinctive enough to prove a record was used. Never the client name. */
+function distinctive(...vals: unknown[]): string[] {
+  return vals.flatMap((v) => (Array.isArray(v) ? v : [clean(v)])).filter((v) => typeof v === "string" && v.length >= 4);
+}
 
 /** Bounded so one citation cannot dominate the line. */
 const short = (v: unknown, max = 48): string => {
@@ -104,6 +136,9 @@ export function extractCitations(toolName: string, result: unknown): Citation[] 
           system: "laravel",
           label: short(p.project_name || p.plan_type || "maintenance record"),
           ref: `#${id}`,
+          // NOT project_name: on these rows it is usually the client's own
+          // name, which every plan shares, so it would confirm all of them.
+          match: distinctive(id, p.plan_type, dateForms(p.end_date), dateForms(p.start_date)),
         });
       }
       for (const l of arr("service_lines")) {
@@ -113,12 +148,25 @@ export function extractCitations(toolName: string, result: unknown): Citation[] 
           system: "lark",
           label: short(l.domain_linked || l.description || l.line_type || "service line"),
           ref: id,
+          match: distinctive(
+            id,
+            l.domain_linked,
+            l.plan_name,
+            l.provider,
+            l.renew_note,
+            dateForms(l.expires_at)
+          ),
         });
       }
       for (const t of arr("recent_tickets")) {
         const id = clean(t.freshdesk_ticket_id);
         if (!id) continue;
-        out.push({ system: "freshdesk", label: short(t.subject || "ticket"), ref: `#${id}` });
+        out.push({
+          system: "freshdesk",
+          label: short(t.subject || "ticket"),
+          ref: `#${id}`,
+          match: distinctive(id, t.subject),
+        });
       }
       break;
     }
@@ -130,7 +178,10 @@ export function extractCitations(toolName: string, result: unknown): Citation[] 
         // The TITLE is the ref here, because that is what a person types into
         // the Lark Wiki search. A uuid would be technically precise and
         // practically useless.
-        out.push({ system: "sop", label: short(title, 60) });
+        // A retrieved SOP is different in kind: the model was GIVEN it as
+        // context for this turn, so its use is not in question the way a row
+        // inside a 40-record payload is. Its title is the match value.
+        out.push({ system: "sop", label: short(title, 60), match: distinctive(title) });
       }
       break;
     }
@@ -145,9 +196,19 @@ export function extractCitations(toolName: string, result: unknown): Citation[] 
         const larkId = clean(s.lark_record_id);
         const laravelId = clean(s.laravel_maintenance_id);
         if (larkId) {
-          out.push({ system: "lark", label: short(s.domain_linked || s.description || "service"), ref: larkId });
+          out.push({
+            system: "lark",
+            label: short(s.domain_linked || s.description || "service"),
+            ref: larkId,
+            match: distinctive(larkId, s.domain_linked, s.plan_name, dateForms(s.expires_at)),
+          });
         } else if (laravelId) {
-          out.push({ system: "laravel", label: short(s.project_name || "maintenance"), ref: `#${laravelId}` });
+          out.push({
+            system: "laravel",
+            label: short(s.project_name || "maintenance"),
+            ref: `#${laravelId}`,
+            match: distinctive(laravelId, dateForms(s.end_date)),
+          });
         }
       }
       break;
@@ -166,6 +227,49 @@ export function extractCitations(toolName: string, result: unknown): Citation[] 
   }
 
   return out;
+}
+
+/**
+ * Keep only the records the ANSWER actually used.
+ *
+ * ── WHY THIS EXISTS: CITING THE PAYLOAD IS CITING THE WRONG THING ───────────
+ *
+ * Reported twice by Rupash. Asking "when is the hosting of carecorner
+ * expiring?" produced a correct one-line answer about a single Lark hosting
+ * row — and cited **fourteen Laravel maintenance records** plus Freshdesk,
+ * because `client_360` returns a client's ENTIRE history and the citation
+ * layer credited the answer to all of it.
+ *
+ * The fast path could be fixed exactly (it selects one row, so it cites that
+ * row). The reasoner cannot: the model receives the whole payload and chooses
+ * from it, and nothing records which parts it used.
+ *
+ * ── SO THE TEST IS THE ANSWER TEXT ITSELF ───────────────────────────────────
+ *
+ * A record is cited only when a distinctive value FROM it appears in the
+ * answer. For the CareCorner turn that is `Vodien`, `Migrating out` and the
+ * expiry date — all three in the reply, all three from one row — while the
+ * Laravel plans contributed nothing the answer says.
+ *
+ * It is evidence rather than proof: an answer could mention a date that two
+ * records share. But it is a far tighter claim than "everything the tool
+ * returned", and it errs toward citing FEWER records, which is the right
+ * direction. A citation that is wrong gets checked and destroys trust in the
+ * rest; a citation that is missing costs a convenience.
+ *
+ * When nothing matches, this returns [] and the answer carries no "Based on"
+ * line at all. The Sources line still names the systems, which remains true.
+ */
+export function citationsUsedIn(answer: string, citations: readonly Citation[]): Citation[] {
+  const text = String(answer ?? "").toLowerCase();
+  if (!text) return [];
+  return citations.filter((c) => {
+    const values = c.match ?? [];
+    // A citation with no distinctive values cannot prove itself, so it is
+    // dropped rather than kept on the benefit of the doubt.
+    if (values.length === 0) return false;
+    return values.some((v) => v.length >= 4 && text.includes(v.toLowerCase()));
+  });
 }
 
 /** Human names for the systems, matching the provenance line's wording. */

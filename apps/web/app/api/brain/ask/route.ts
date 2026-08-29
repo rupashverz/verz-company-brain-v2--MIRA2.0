@@ -39,7 +39,7 @@ import { resolveIdentity, allowedToolNames, touchEmployee } from "@/lib/brain/ac
 import { buildSecurityContext, deriveForAgent } from "@/lib/brain/security-context";
 import { withDisclaimer } from "@/lib/brain/disclaimer";
 import { buildProvenanceLine } from "@/lib/brain/answer-provenance";
-import { renderCitations } from "@/lib/brain/citations";
+import { renderCitations, citationsUsedIn } from "@/lib/brain/citations";
 import { deriveConfidence, LOW_CONFIDENCE } from "@/lib/brain/answer-confidence";
 import { buildUncertaintyLine } from "@/lib/brain/uncertainty-line";
 import { checkToolCallPolicies } from "@/lib/brain/policy";
@@ -1409,7 +1409,12 @@ export async function POST(req: NextRequest) {
       // What this answer actually rested on, computed BEFORE the provenance
       // line so that line can be narrowed to the systems these records live
       // in rather than every system the tool could have read.
-      const citedRecords = trace.flatMap((t) => t.citations ?? []);
+      // FILTERED TO WHAT THE ANSWER ACTUALLY SAYS. The reasoner receives a
+      // whole client_360 and picks from it, so citing everything it returned
+      // credited a one-line hosting answer to fourteen Laravel records —
+      // reported by Rupash twice. citationsUsedIn keeps only records whose own
+      // distinctive values appear in the reply.
+      const citedRecords = citationsUsedIn(answer, trace.flatMap((t) => t.citations ?? []));
 
       // `citedRecords` is passed so the SYSTEMS named match the RECORDS named.
       // Without it this reported every system find_client could have touched.
