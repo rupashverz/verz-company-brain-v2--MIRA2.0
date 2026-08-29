@@ -69,6 +69,28 @@ import { FAST_PATH_MODEL_SENTINEL, type Lane } from "@/lib/brain/lane";
 // Supabase reads the reasoner's tools make (and the Moonshot call itself)
 // are subject to Next's default fetch caching and can serve stale results.
 export const dynamic = "force-dynamic";
+
+/**
+ * Lanes where NO MODEL COMPOSED THE ANSWER, and which therefore must not carry
+ * the AI-generated notice.
+ *
+ * `fast_path` was missing from this test and it produced a visible
+ * contradiction, reported by Rupash 2026-08-29: the fast path ends its own
+ * answer with *"no AI model was involved in composing this reply"*, and the
+ * line immediately below it read *"AI-generated from Verz’s own records"*. One
+ * message asserting both.
+ *
+ * `disclaimer.ts` already states the rule — a refusal or an error "has no
+ * model-generated claim to qualify", and stamping the notice on a hardcoded
+ * string would be false. A fast-path answer is composed by code out of
+ * `service_lines`, so it is the same case; only `static_answer` had been
+ * recognised as such.
+ *
+ * A SET rather than a chain of `||`, because this is the second member and
+ * there will be a third — the next deterministic lane would otherwise be added
+ * by remembering to, which is how the first one got missed.
+ */
+const MODEL_FREE_LANES = new Set(["static_answer", "fast_path"]);
 // A question with several tool rounds takes 20-40s, and the platform default
 // is far shorter than that. It has not bitten yet only because the questions
 // asked so far finished quickly; a client-360 lookup that pulls maintenance,
@@ -1636,7 +1658,7 @@ ${uncertainty}`;
     // string, not model output, and it already carries Rupash's own longer
     // caveat. Stamping "AI-generated" on hardcoded text would be false — the
     // same reason refusals, which are all hardcoded, never reach this line.
-    answer: lane === "static_answer" ? answer : withDisclaimer(answer),
+    answer: MODEL_FREE_LANES.has(lane) ? answer : withDisclaimer(answer),
     // Reported from the row that was actually written, not from the id we
     // minted: if the insert failed there is no conversation to point a
     // follow-up at, and saying otherwise would be a lie the client acts on.
