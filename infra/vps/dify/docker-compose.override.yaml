@@ -1,0 +1,80 @@
+# Phase G — the two things that make Dify safe to run on THIS host.
+#
+# Dify's own `docker/docker-compose.yaml` is left completely untouched, so the
+# pinned release (1.4.0) can be diffed against upstream and upgraded without
+# unpicking local edits. Everything host-specific lives here.
+#
+# ── 1. IT MUST NOT REACH THE INTERNET ───────────────────────────────────────
+#
+# This host has NO FIREWALL. Docker writes its own iptables rules, so a
+# published port is reachable from the internet whether or not ufw is
+# configured — publishing is the exposure, not a step before it. Dify's nginx
+# ships `"${EXPOSE_NGINX_PORT:-80}:80"` with no host address, which binds
+# 0.0.0.0, and `EXPOSE_NGINX_PORT` only changes the NUMBER.
+#
+# **`!override` is load-bearing here and a plain override would be a silent
+# hole.** Compose MERGES `ports` — an override listing 127.0.0.1:8090 would be
+# APPENDED to the 0.0.0.0:8090 already there, publishing both, and `docker ps`
+# would show the localhost binding first and read as correct. `!override`
+# replaces the list instead of extending it. Verified after `up` by checking
+# that no 0.0.0.0 binding for 8090 or 8443 exists.
+#
+# So Dify is reachable only through an SSH tunnel:
+#
+#     ssh -L 8090:127.0.0.1:8090 verz-vps
+#     # then http://localhost:8090
+#
+# Giving it a public hostname is a separate decision and belongs with the
+# already-open host-exposure roadblock, not to this file.
+#
+# ── 2. IT MUST NOT STARVE THE OTHER PROJECT ─────────────────────────────────
+#
+# Rupash's standing instruction about this box: *"ensure you don't touch the
+# other project which is already running on Coolify."* Not touching its files
+# is the easy half. The half that actually threatens it is MEMORY.
+#
+# Measured 2026-08-29 before installing anything: 11 GB total, 6.9 GB
+# available, 2 GB swap unused — and **every one of the other project's
+# containers runs with no memory limit at all**, so each can grow into the
+# whole box. An unlimited Dify beside them means whichever process happens to
+# ask for memory at the wrong moment gets OOM-killed, and that could be
+# Coolify's Postgres rather than anything of ours.
+#
+# The caps below total ~3.7 GB against 6.9 GB available. That is the point: it
+# is a CEILING, so no matter what Dify does, roughly 3.2 GB plus swap remains
+# for the project that was here first. Dify degrades under its own limit
+# instead of taking the host down with it — a container hitting mem_limit is
+# killed alone and restarts.
+#
+# The numbers are per-service rather than one global cap because a global cap
+# does not exist in compose, and because they encode which service is expected
+# to be heavy: api and worker do the work, nginx and ssrf_proxy relay bytes.
+
+services:
+  # THE ONLY SERVICE THAT PUBLISHES ANYTHING. See note 1.
+  nginx:
+    ports: !override
+      - "127.0.0.1:8090:80"
+    mem_limit: 64m
+
+  api:
+    mem_limit: 768m
+  worker:
+    mem_limit: 768m
+  web:
+    mem_limit: 384m
+  db:
+    mem_limit: 512m
+  redis:
+    mem_limit: 128m
+  weaviate:
+    mem_limit: 384m
+  plugin_daemon:
+    mem_limit: 384m
+  # Executes user-authored code. Its limit is a containment boundary as much as
+  # a budget: a runaway snippet in a Dify workflow hits 256m and dies, rather
+  # than becoming this host's memory problem.
+  sandbox:
+    mem_limit: 256m
+  ssrf_proxy:
+    mem_limit: 64m
