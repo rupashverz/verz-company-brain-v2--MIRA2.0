@@ -30,6 +30,15 @@
  * contract values. `backups/` is git-ignored and must stay that way. Same
  * rule as the Laravel mysqldump.
  *
+ * BUT THE OUTPUT IS PUBLISHED ANYWAY, AND THAT IS NOT WHAT THIS SAYS
+ * (corrected 2026-08-28). `.github/workflows/daily-backup.yml` copies this
+ * script's output into a separate worktree on the orphan `backups` branch,
+ * under `nightly/` — a different path, so the `/backups/` ignore rule never
+ * applies and provides no protection while reading as though it does. That
+ * branch is on a PUBLIC repository. The paragraph above is true about this
+ * directory and misleading about the data's fate; see that workflow's header
+ * for the measured exposure and for Rupash's decision about it.
+ *
  *   node scripts/backup-database.mjs
  *   node scripts/backup-database.mjs --out /some/other/path
  */

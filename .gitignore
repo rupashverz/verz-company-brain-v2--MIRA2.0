@@ -56,3 +56,21 @@ apps/web/.session-cookie.txt
 # "Two sessions, one working tree". Never committed from either side.
 /.worktrees/
 .tmp-clone/
+
+# Three more script outputs that hold client data and were NOT ignored until
+# 2026-08-28. None existed on disk when this was written, so nothing had been
+# committed — they were latent: a dry run followed by `git add -A` sweeps them
+# in, and CLAUDE.md records a session doing exactly that on this checkout on
+# 2026-08-27/28.
+#
+# lark-wiki-preview.json is the worst of the three: sync-lark-wiki.mjs writes
+# the FULL body of every ingested SOP into it, including the document carrying
+# the deliberately-shared credential that pii_scan_exceptions (0165) exists to
+# keep unredacted.
+#
+# Enumerated rather than globbed *-report.json on purpose: a glob would also
+# silence a future report nobody has reviewed, and this list is the record of
+# which outputs were actually looked at.
+/apps/web/orphan-service-line-report.json
+/apps/web/service-line-owner-report.json
+/apps/web/lark-wiki-preview.json

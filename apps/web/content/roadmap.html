@@ -456,10 +456,10 @@ tr.d3 .tl-tx, tr.d4 .tl-tx { color: var(--muted, #6B6663); }
       </p>
       <div class="progress">
         <div class="progress-head">
-          <span class="progress-pct">77%</span>
-          <span class="progress-say"><b>713</b> done of <b>931</b> tracked tasks &middot; <b>212</b> to go (22 part done)</span>
+          <span class="progress-pct">76%</span>
+          <span class="progress-say"><b>715</b> done of <b>936</b> tracked tasks &middot; <b>215</b> to go (23 part done)</span>
         </div>
-        <div class="bar"><i style="width:77%"></i></div>
+        <div class="bar"><i style="width:76%"></i></div>
         <p class="progress-note">
           <b>6</b> blocked (real work, waiting on something outside this repo)
           ARE divided by, for the same reason retired is not: blocking a task must not
@@ -486,7 +486,7 @@ tr.d3 .tl-tx, tr.d4 .tl-tx { color: var(--muted, #6B6663); }
       <p class="doingnow idle"><b>Nothing in hand right now.</b> Next up: <code>1.4.6</code> im.chat.member.bot.deleted_v1 — not subscribed; the row goes stale</p>
 
       <details class="tasklist" open>
-        <summary>Every task, 953 of them</summary>
+        <summary>Every task, 958 of them</summary>
         <p class="tl-note">
           Generated from the same lines the bar counts, so the two cannot disagree.
           <b>Part done</b> means started and unfinished — it does <em>not</em> mean somebody is
@@ -4317,7 +4317,7 @@ tr.d3 .tl-tx, tr.d4 .tl-tx { color: var(--muted, #6B6663); }
                 </tbody>
               </table>
             </details><details class="tl-sec">
-              <summary>Phase C — the safety net <span class="tl-count">20/20</span></summary>
+              <summary>Phase C — the safety net <span class="tl-count">22/25</span></summary>
               <table class="tl">
                 <tbody>
                 <tr class="d3">
@@ -4400,6 +4400,26 @@ tr.d3 .tl-tx, tr.d4 .tl-tx { color: var(--muted, #6B6663); }
                   <td class="tl-id"><code>16.C.5.4</code></td>
                   <td class="tl-st"><span class="st-done">Done</span></td>
                   <td class="tl-tx">Measured, both directions: 47s and exit 0, 30 suites skipped, 0 failures, against minutes before. And proven it can still fail:…</td>
+                </tr><tr class="d3">
+                  <td class="tl-id"><code>16.C.6</code></td>
+                  <td class="tl-st"><span class="st-part">Part done</span></td>
+                  <td class="tl-tx">R25 — the nightly backup had never been restored, and the first half of proving it is now automated. npm run verify:backup…</td>
+                </tr><tr class="d4">
+                  <td class="tl-id"><code>16.C.6.1</code></td>
+                  <td class="tl-st"><span class="st-done">Done</span></td>
+                  <td class="tl-tx">THE FINDING: it is a data-only dump and nothing says so.* backup-database.mjs opens by calling itself "a real, restorable…</td>
+                </tr><tr class="d4">
+                  <td class="tl-id"><code>16.C.6.2</code></td>
+                  <td class="tl-st"><span class="st-done">Done</span></td>
+                  <td class="tl-tx">The schema-vs-backup check compares against the migrations that existed AT THE SNAPSHOT, not today's. First run flagged jobs as…</td>
+                </tr><tr class="d4">
+                  <td class="tl-id"><code>16.C.6.8</code></td>
+                  <td class="tl-st"><span class="st-open">Not started</span></td>
+                  <td class="tl-tx">The actual restore, into a throwaway pgvector/pgvector:pg16 container on the VPS. Stock postgres:16 cannot work — 0002 runs…</td>
+                </tr><tr class="d4">
+                  <td class="tl-id"><code>16.C.6.9</code></td>
+                  <td class="tl-st"><span class="st-open">Not started</span></td>
+                  <td class="tl-tx">Verify a restore in three layers, because only the third convinces. Counts (weak); a per-table checksum over sorted rows — this…</td>
                 </tr>
                 </tbody>
               </table>
@@ -4932,7 +4952,7 @@ tr.d3 .tl-tx, tr.d4 .tl-tx { color: var(--muted, #6B6663); }
         <table>
           <thead><tr><th>Section</th><th>Done</th><th>Open</th><th></th></tr></thead>
           <tbody>
-          <tr><td>1. Access & identity</td><td class="n">36</td><td class="n">4</td><td class="pcell"><span class="minibar"><i style="width:90%"></i></span> 90%</td></tr><tr><td>2. Admin Console</td><td class="n">61</td><td class="n">40</td><td class="pcell"><span class="minibar"><i style="width:60%"></i></span> 60%</td></tr><tr><td>2.9 Model benchmarking</td><td class="n">4</td><td class="n">1</td><td class="pcell"><span class="minibar"><i style="width:80%"></i></span> 80%</td></tr><tr><td>2.10 Admin console v2 — 🔨 *raised by Rupash 2026-08-17*</td><td class="n">20</td><td class="n">14</td><td class="pcell"><span class="minibar"><i style="width:59%"></i></span> 59%</td></tr><tr><td>2.11 Enterprise-grade sweep</td><td class="n">11</td><td class="n">10</td><td class="pcell"><span class="minibar"><i style="width:52%"></i></span> 52%</td></tr><tr><td>3. Infrastructure</td><td class="n">8</td><td class="n">16</td><td class="pcell"><span class="minibar"><i style="width:33%"></i></span> 33%</td></tr><tr><td>4. Data quality</td><td class="n">6</td><td class="n">3</td><td class="pcell"><span class="minibar"><i style="width:67%"></i></span> 67%</td></tr><tr><td>5. Knowledge — *Plan Phase 3, "ongoing"*</td><td class="n">2</td><td class="n">5</td><td class="pcell"><span class="minibar"><i style="width:29%"></i></span> 29%</td></tr><tr><td>6. MIRA's capability ladder — *Plan Phases 2, 6, 7, 8, 9, 10*</td><td class="n">26</td><td class="n">60</td><td class="pcell"><span class="minibar"><i style="width:30%"></i></span> 30%</td></tr><tr><td>7. Freshdesk AI assistant</td><td class="n">1</td><td class="n">6</td><td class="pcell"><span class="minibar"><i style="width:14%"></i></span> 14%</td></tr><tr><td>8. Commercial / Xero</td><td class="n">0</td><td class="n">6</td><td class="pcell"><span class="minibar"><i style="width:0%"></i></span> 0%</td></tr><tr><td>9. The other Brains</td><td class="n">4</td><td class="n">17</td><td class="pcell"><span class="minibar"><i style="width:19%"></i></span> 19%</td></tr><tr><td>10. Cost staging — *Plan §9*</td><td class="n">1</td><td class="n">6</td><td class="pcell"><span class="minibar"><i style="width:14%"></i></span> 14%</td></tr><tr><td>11. Adoption — *plan §10's third role*</td><td class="n">1</td><td class="n">4</td><td class="pcell"><span class="minibar"><i style="width:20%"></i></span> 20%</td></tr><tr><td>12. The role only Verz can fill — *Plan §10*</td><td class="n">0</td><td class="n">5</td><td class="pcell"><span class="minibar"><i style="width:0%"></i></span> 0%</td></tr><tr><td>13. Money redaction leaked through the byType buckets</td><td class="n">6</td><td class="n">2</td><td class="pcell"><span class="minibar"><i style="width:75%"></i></span> 75%</td></tr><tr><td>15. Platform architecture — Agent / Channel / Reasoner / Model separation</td><td class="n">71</td><td class="n">2</td><td class="pcell"><span class="minibar"><i style="width:97%"></i></span> 97%</td></tr><tr><td>16. The Company Brain platform — speed, learning, and the seams</td><td class="n">455</td><td class="n">11</td><td class="pcell"><span class="minibar"><i style="width:98%"></i></span> 98%</td></tr>
+          <tr><td>1. Access & identity</td><td class="n">36</td><td class="n">4</td><td class="pcell"><span class="minibar"><i style="width:90%"></i></span> 90%</td></tr><tr><td>2. Admin Console</td><td class="n">61</td><td class="n">40</td><td class="pcell"><span class="minibar"><i style="width:60%"></i></span> 60%</td></tr><tr><td>2.9 Model benchmarking</td><td class="n">4</td><td class="n">1</td><td class="pcell"><span class="minibar"><i style="width:80%"></i></span> 80%</td></tr><tr><td>2.10 Admin console v2 — 🔨 *raised by Rupash 2026-08-17*</td><td class="n">20</td><td class="n">14</td><td class="pcell"><span class="minibar"><i style="width:59%"></i></span> 59%</td></tr><tr><td>2.11 Enterprise-grade sweep</td><td class="n">11</td><td class="n">10</td><td class="pcell"><span class="minibar"><i style="width:52%"></i></span> 52%</td></tr><tr><td>3. Infrastructure</td><td class="n">8</td><td class="n">16</td><td class="pcell"><span class="minibar"><i style="width:33%"></i></span> 33%</td></tr><tr><td>4. Data quality</td><td class="n">6</td><td class="n">3</td><td class="pcell"><span class="minibar"><i style="width:67%"></i></span> 67%</td></tr><tr><td>5. Knowledge — *Plan Phase 3, "ongoing"*</td><td class="n">2</td><td class="n">5</td><td class="pcell"><span class="minibar"><i style="width:29%"></i></span> 29%</td></tr><tr><td>6. MIRA's capability ladder — *Plan Phases 2, 6, 7, 8, 9, 10*</td><td class="n">26</td><td class="n">60</td><td class="pcell"><span class="minibar"><i style="width:30%"></i></span> 30%</td></tr><tr><td>7. Freshdesk AI assistant</td><td class="n">1</td><td class="n">6</td><td class="pcell"><span class="minibar"><i style="width:14%"></i></span> 14%</td></tr><tr><td>8. Commercial / Xero</td><td class="n">0</td><td class="n">6</td><td class="pcell"><span class="minibar"><i style="width:0%"></i></span> 0%</td></tr><tr><td>9. The other Brains</td><td class="n">4</td><td class="n">17</td><td class="pcell"><span class="minibar"><i style="width:19%"></i></span> 19%</td></tr><tr><td>10. Cost staging — *Plan §9*</td><td class="n">1</td><td class="n">6</td><td class="pcell"><span class="minibar"><i style="width:14%"></i></span> 14%</td></tr><tr><td>11. Adoption — *plan §10's third role*</td><td class="n">1</td><td class="n">4</td><td class="pcell"><span class="minibar"><i style="width:20%"></i></span> 20%</td></tr><tr><td>12. The role only Verz can fill — *Plan §10*</td><td class="n">0</td><td class="n">5</td><td class="pcell"><span class="minibar"><i style="width:0%"></i></span> 0%</td></tr><tr><td>13. Money redaction leaked through the byType buckets</td><td class="n">6</td><td class="n">2</td><td class="pcell"><span class="minibar"><i style="width:75%"></i></span> 75%</td></tr><tr><td>15. Platform architecture — Agent / Channel / Reasoner / Model separation</td><td class="n">71</td><td class="n">2</td><td class="pcell"><span class="minibar"><i style="width:97%"></i></span> 97%</td></tr><tr><td>16. The Company Brain platform — speed, learning, and the seams</td><td class="n">457</td><td class="n">14</td><td class="pcell"><span class="minibar"><i style="width:97%"></i></span> 97%</td></tr>
           </tbody>
         </table>
       </details>
@@ -9081,10 +9101,10 @@ Phase E items gated, two deferred to Phase G, one merged.</p>
 </tr>
 <tr>
 <td>C — safety net</td>
-<td><strong>5</strong></td>
+<td><strong>6</strong></td>
 <td>4–6</td>
 <td>~54</td>
-<td>Shadow runner ~2d; the other two ride on 16.A.1&#39;s corpus. <strong>+1 on 2026-08-27</strong>: 16.C.4, a live wrong-answer (shared-hosting coverage) investigated and fixed. <strong>+1 on 2026-08-28</strong>: 16.C.5, the pre-push gate had grown from 7 to 48 entries and was running live suites CI skips, so a flaky eval could block a push and push you toward <code>--no-verify</code>, which also disables the v1 refusal</td>
+<td>Shadow runner ~2d; the other two ride on 16.A.1&#39;s corpus. <strong>+1 on 2026-08-27</strong>: 16.C.4, a live wrong-answer (shared-hosting coverage) investigated and fixed. <strong>+1 on 2026-08-28</strong>: 16.C.5, the pre-push gate had grown from 7 to 48 entries and was running live suites CI skips, so a flaky eval could block a push and push you toward <code>--no-verify</code>, which also disables the v1 refusal. <strong>+1 on 2026-08-28</strong>: 16.C.6, R25 — the nightly backup had never been restored, and it turns out to be a data-only dump: no functions, views, RLS policies, indexes or extensions, so restoring it yields a database that is OPEN rather than merely broken</td>
 </tr>
 <tr>
 <td>D — the seams</td>
@@ -10464,6 +10484,19 @@ now has to land before Phase F, not merely before production.</strong></p>
 <li><del>16.C.5.4</del> ✅ <strong>Measured, both directions: 47s and exit 0, 30 suites skipped, 0 failures, against minutes before.</strong> And proven it can still fail: appending one line to <code>docs/ROADMAP.md</code> without regenerating makes <code>gate:push</code> exit 1 naming the stale page, restored clean after. <strong>A check that cannot fail is worse than no check</strong>, so the teeth were tested through the hook&#39;s real command rather than through its parts</li>
 <li><del>16.C.5.5</del> ⚠️ <strong>Two real bugs in the runner itself, both the &quot;looks fine, silently broken&quot; shape.</strong> <code>spawnSync(&quot;npm.cmd&quot;, [...])</code> fails instantly on Node 24 — it refuses to spawn a <code>.cmd</code> without a shell (the CVE-2024-27980 mitigation) — and because <code>r.error</code> was never checked it surfaced as <strong>exit 1 with no output, indistinguishable from the gate failing</strong>, blocking a push while saying nothing. Now one fixed command STRING with <code>shell: true</code> (which also clears DEP0190, since it is the args ARRAY with a shell that is deprecated), plus an explicit <code>r.error</code> branch that says <em>&quot;this is not a gate failure … do not reach for --no-verify&quot;</em></li>
 <li><del>16.C.5.6</del> ⚠️ <strong>The principle already existed, in writing, twice — and drifted anyway.</strong> 16.C.1.8 and 16.C.2.5 both reason explicitly about keeping a live suite OUT of <code>gate</code>, on cost grounds, and both are right. They were notes. The gate grew past them one commit at a time, and nobody re-read them. <strong>A rule written down is not a rule enforced</strong> — the same sentence this repo already carries about rule S5 being broken twice inside the section documenting it</li>
+</ul>
+</li>
+<li><p>16.C.6 🔨 <strong>R25 — the nightly backup had never been restored, and the first half of proving it is now automated.</strong> <code>npm run verify:backup</code> (<code>scripts/verify-backup.mjs</code>), in <code>gate</code>, checking the PUBLISHED artifact via <code>--ref origin/backups</code> rather than a local run that may never have been committed. <strong>11 checks, currently green against the 2026-08-28 snapshot: 78 tables, 67,591 rows, 0 malformed lines, every count matching the manifest&#39;s own</strong></p>
+<ul>
+<li><del>16.C.6.1</del> ✅ <strong>THE FINDING: it is a data-only dump and nothing says so.</strong> <code>backup-database.mjs</code> opens by calling itself <em>&quot;a real, restorable snapshot of the Brain&#39;s data&quot;</em> — the word <strong>data</strong> doing enormous unmarked work. Absent from it, counted by distinct name: <strong>55 functions · 18 views · 43 RLS policies · 140 indexes · 13 triggers · 4 extensions · 128 FK clauses.</strong> Restoring gives 78 heaps of rows. <strong>RLS in particular: rows without policies is a database that is OPEN, not one that is merely broken.</strong> &quot;We have a backup&quot; and &quot;we can rebuild&quot; are different claims and only the first was true</li>
+<li><del>16.C.6.2</del> ✅ <strong>The schema-vs-backup check compares against the migrations that existed AT THE SNAPSHOT, not today&#39;s.</strong> First run flagged <code>jobs</code> as missing; <code>jobs</code> is 0167 and the snapshot stopped at 0164. A table that did not exist yet is not a missing table, and <strong>a check that cries wolf on every new table teaches people to ignore it</strong> — which is worse than not having it</li>
+<li><del>16.C.6.3</del> ⚠️ <strong>The <code>v_</code> filter is a naming convention standing in for a type check.</strong> <code>backup-database.mjs:120</code> drops any table whose name starts <code>v_</code> to exclude views. Today that is exactly right — 18 views, all <code>v_*</code>. But a real table named <code>v_something</code> would be <strong>silently omitted with no file, no manifest entry and a green Lark message</strong>. Now asserted explicitly, because the failure is invisible from inside the backup</li>
+<li><del>16.C.6.4</del> ⚠️ <strong>Three defects in <code>docs/VERSIONS.md</code>&#39;s restore procedure, each of which fails mid-restore, all now written into the document.</strong> Its step 2 checks out <code>v2.0.0-db</code>/<code>v3.0.0-db</code>, <strong>tags that do not exist on v2&#39;s remote</strong> (<code>git ls-remote --tags origin</code> is empty; they are v1&#39;s, visible only because upstream is fetched) — on a clean clone the documented restore dies at step 2. Its step 3 says <code>truncate &lt;table&gt; cascade</code>, which <strong>migration 0060 revokes from <code>service_role</code> and blocks with a trigger</strong> for <code>audit_logs</code>, and 0065 the same for <code>connection_runs</code>. And its dependency order puts <code>clients</code> before <code>employees</code>, which <code>clients.account_manager_id</code> forbids</li>
+<li><del>16.C.6.5</del> ⚠️ <strong>Two hazards a row-count check can never see.</strong> <strong>10 generated columns across 9 tables are present in the ndjson</strong> because PostgREST&#39;s <code>select=*</code> returns them, and are un-insertable — strip them from <code>information_schema.columns</code>, never a hardcoded list, or the eleventh breaks the restore silently. And an <strong>upsert rewrites <code>updated_at</code> on every row</strong> via <code>trg_set_updated_at</code>, so the data returns with every modification timestamp reset to the restore time. Counts pass; recency is destroyed</li>
+<li><del>16.C.6.6</del> ⚠️ <strong><code>git_tag</code> is null on every nightly manifest</strong>, while <code>VERSIONS.md</code> asserts it is <em>&quot;read directly from the code repo at backup time — not typed in by hand, so the two cannot silently drift apart.&quot;</em> <code>actions/checkout@v4</code> fetches depth 1 with no tags, so <code>git describe</code> throws into a bare catch. <code>git_commit</code> still pins the snapshot, so the guarantee is <strong>weakened, not lost</strong> — the tool warns rather than fails, which is the honest shape</li>
+<li><del>16.C.6.7</del> ⚠️ <strong>Two bugs in the verifier itself, both found by running it and both the misleading kind.</strong> <code>REPO</code> resolved one directory short, landing on <code>apps/</code> — which surfaced as <em>&quot;no manifest.json exists&quot;</em>, reading like a broken BACKUP rather than a broken reader. And the first version counted <code>create ... </code> STATEMENTS, reporting 37 views where 18 exist and 68 functions where 55 do; <strong>overstating the gap to make the point is the same dishonesty as understating it</strong>, and that number is quoted to argue for real work</li>
+<li>16.C.6.8 ⬜ <strong>The actual restore, into a throwaway <code>pgvector/pgvector:pg16</code> container on the VPS.</strong> Stock <code>postgres:16</code> cannot work — 0002 runs <code>create extension vector</code>, so the chain aborts at file 2 of 164. Three roles (<code>anon</code>, <code>authenticated</code>, <code>service_role</code>) must exist first: 379 grant/policy references across 71 of 164 migrations abort the transaction without them. <strong>Genuinely good news, verified: no sequences, no enum types, no <code>auth.</code>/<code>storage.</code> references anywhere</strong>, so a bare Postgres is a legitimate target rather than a fantasy. Publishes no port, per the shared-host rule</li>
+<li>16.C.6.9 ⬜ <strong>Verify a restore in three layers, because only the third convinces.</strong> Counts (weak); a per-table checksum over sorted rows — <strong>this is what catches the non-unique <code>ORDER BY</code> skip/duplicate hazard</strong> on the six key-ordered tables the moment any exceeds 1,000 rows; and behaviour: let Postgres recompute the 10 generated columns and compare them to what the backup held. That last one is a free self-checking oracle</li>
 </ul>
 </li>
 </ul>

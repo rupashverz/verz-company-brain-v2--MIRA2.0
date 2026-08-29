@@ -16,12 +16,40 @@ name: Daily backup
 #
 # WHAT THIS MEANS FOR SECURITY, stated plainly because it is a real change.
 # These files hold real client names, emails, phone numbers and contract values.
-# The repository is private, so the exposure is exactly the repository's own —
-# but `backups/` was git-ignored until now precisely to keep this data out of
-# git, and this reverses that deliberately rather than by accident. Anyone given
-# read access to the repo can now read every client record. If that is not
-# wanted, the alternative is a separate private repo with its own access list,
-# which costs one repository and one token.
+#
+# *** THIS REPOSITORY IS PUBLIC. CORRECTED 2026-08-28. ***
+#
+# This block used to say "The repository is private, so the exposure is exactly
+# the repository's own", and every risk judgement here rested on that sentence.
+# It is false and was false when written. Verified unauthenticated, with the
+# token unset:
+#
+#   api.github.com/repos/rupashverz/verz-company-brain-v2  -> visibility=public
+#   api.github.com/repos/rupashverz/verz-company-brain     -> visibility=public
+#   raw.githubusercontent.com/.../backups/nightly/contacts.ndjson
+#     -> HTTP 200, Content-Length 1,599,244
+#
+# So 5,132 contact records (names, emails, phone numbers), 3,292 contract
+# values and all 126 staff records are downloadable by anyone, with no account.
+# Live since 2026-08-16 on v1 and 2026-08-20 on v2.
+#
+# Rupash was shown this on 2026-08-28 and decided to leave visibility as it is
+# and change it himself later. Recorded here as HIS DECISION, taken with the
+# facts, rather than left as something nobody noticed — and recorded at all
+# because the next person to read this file would otherwise inherit the false
+# premise above and reason from it.
+#
+# Two things that follow, and are NOT fixed by flipping visibility later:
+#   - History accumulates. Every prior day is a parent commit, so deleting
+#     `nightly/` removes nothing already published.
+#   - v1 additionally carries `v2.0.0-db` and `v3.0.0-db` tags that are NOT
+#     ancestors of this branch, holding further full snapshots pinned
+#     permanently. Deleting the branch leaves those reachable.
+#
+# `backups/` was git-ignored precisely to keep this data out of git, and this
+# workflow reverses that deliberately rather than by accident. The alternative
+# remains a separate private repo with its own access list, which costs one
+# repository and one token.
 #
 # NOT GZIPPED, and that is the load-bearing decision. Git is a delta store: an
 # uncompressed ndjson file whose rows are in stable order costs a few hundred

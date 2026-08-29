@@ -169,14 +169,54 @@ git worktree add /tmp/restore-v2 v2.0.0-db
 ls /tmp/restore-v2/v2.0.0/     # one .ndjson file per table, plus manifest.json
 ```
 
+> **THREE DEFECTS IN THE PROCEDURE BELOW, FOUND 2026-08-28 (R25). Read this
+> before following it, because each one fails in the middle of a restore.**
+>
+> 1. **The tags in step 2 do not exist on v2's remote.** `git ls-remote --tags
+>    origin` returns empty while `--heads` correctly lists `backups` and
+>    `main` — `v2.0.0-db` and `v3.0.0-db` are **v1's** tags, resolvable in a
+>    long-lived working copy only because the v1 upstream happens to be
+>    fetched. `git ls-tree origin/backups` on v2 shows **only `nightly/`**;
+>    the `v2.0.0/` and `v3.0.0/` folders this document tells you to `ls` are
+>    not there. On a clean clone step 2 fails with "unknown revision".
+> 2. **`truncate` cannot restore `audit_logs`.** Migration 0060 revokes
+>    `update, delete, truncate` on it from `service_role` and adds a
+>    `before update or delete` trigger that raises unconditionally. The
+>    upsert half is blocked twice over, since a conflicting upsert becomes an
+>    UPDATE. `connection_runs` (0065) is the same. Both are append-only *by
+>    design* — "fix a wrong entry with a new entry" — so a restore has to
+>    decide explicitly what it means to restore them.
+> 3. **The dependency order is wrong.** `clients.account_manager_id`
+>    references `employees(id)` (0001), so **employees precedes clients**, not
+>    "everything else". And `clients.parent_account_id` self-references
+>    `clients(id)`: measured on the real file, 27 of 3,486 rows carry a parent
+>    and **17 of those point at a row appearing later in the same file**,
+>    because the dump orders by `id.asc` on random UUIDs. No FK in this schema
+>    is `DEFERRABLE`, so a single-pass line-by-line load throws.
+>
+> Two further things the procedure does not mention and a restorer needs:
+> **10 generated columns across 9 tables are present in the ndjson** (PostgREST
+> `select=*` returns them) and cannot be inserted — strip them by querying
+> `information_schema.columns` for `is_generated <> 'NEVER'`, never by a
+> hardcoded list. And an **upsert rewrites `updated_at` on every row it
+> touches** via `trg_set_updated_at`, so the data comes back with every
+> modification timestamp reset to the restore time — invisible to a row-count
+> check.
+>
+> `npm run verify:backup` now checks the cheap half of all this automatically:
+> that the published file is internally consistent and its table list is
+> explainable. It is explicitly **not** a restore test and says so when it runs.
+
 **3. Restore table by table**, respecting foreign keys — parents before
-children (roughly: `clients` → `websites`/`contacts` → `maintenance_plans`/
-`service_lines`/`tickets` → everything else). There is no restore script in
-this repo yet; write one before running this for real, using the existing
-`backup-database.mjs` as the template for Supabase auth and pagination style.
-The shape is: for each table, `truncate <table> cascade;` then read its
+children. The correct rough order is `employees` → `clients` →
+`websites`/`contacts` → `maintenance_plans`/`service_lines`/`tickets` →
+everything else, with `clients` loaded in two passes for its self-reference.
+There is no restore script in this repo yet; write one before running this for
+real, using the existing `backup-database.mjs` as the template for Supabase
+auth and pagination style. The shape is: for each table, `truncate <table>
+cascade;` — **except the append-only tables named above** — then read its
 `.ndjson` file line by line and `upsert` each row through the service-role
-client, in the same dependency order as above.
+client, in the dependency order above.
 
 **4. Verify before declaring it done** — run `npm run verify` (from
 `apps/web`) and spot-check row counts against `manifest.json`'s `tables[].written`
