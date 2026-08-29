@@ -457,7 +457,7 @@ tr.d3 .tl-tx, tr.d4 .tl-tx { color: var(--muted, #6B6663); }
       <div class="progress">
         <div class="progress-head">
           <span class="progress-pct">77%</span>
-          <span class="progress-say"><b>719</b> done of <b>937</b> tracked tasks &middot; <b>212</b> to go (22 part done)</span>
+          <span class="progress-say"><b>724</b> done of <b>946</b> tracked tasks &middot; <b>216</b> to go (23 part done)</span>
         </div>
         <div class="bar"><i style="width:77%"></i></div>
         <p class="progress-note">
@@ -486,7 +486,7 @@ tr.d3 .tl-tx, tr.d4 .tl-tx { color: var(--muted, #6B6663); }
       <p class="doingnow idle"><b>Nothing in hand right now.</b> Next up: <code>1.4.6</code> im.chat.member.bot.deleted_v1 — not subscribed; the row goes stale</p>
 
       <details class="tasklist" open>
-        <summary>Every task, 959 of them</summary>
+        <summary>Every task, 968 of them</summary>
         <p class="tl-note">
           Generated from the same lines the bar counts, so the two cannot disagree.
           <b>Part done</b> means started and unfinished — it does <em>not</em> mean somebody is
@@ -3898,7 +3898,7 @@ tr.d3 .tl-tx, tr.d4 .tl-tx { color: var(--muted, #6B6663); }
                 </tbody>
               </table>
             </details><details class="tl-sec">
-              <summary>Phase B — security (now the largest phase, deliberately) <span class="tl-count">102/103</span></summary>
+              <summary>Phase B — security (now the largest phase, deliberately) <span class="tl-count">107/112</span></summary>
               <table class="tl">
                 <tbody>
                 <tr class="d3">
@@ -4313,6 +4313,42 @@ tr.d3 .tl-tx, tr.d4 .tl-tx { color: var(--muted, #6B6663); }
                   <td class="tl-id"><code>16.B.18.8</code></td>
                   <td class="tl-st"><span class="st-done">Done</span></td>
                   <td class="tl-tx">Verified independently**: node evals/permission-order.mjs 30/30 live · 25/25 credential-free (2 sections skip gracefully with an…</td>
+                </tr><tr class="d3">
+                  <td class="tl-id"><code>16.B.21</code></td>
+                  <td class="tl-st"><span class="st-part">Part done</span></td>
+                  <td class="tl-tx">R24 — PDPA erasure that the nightly syncs cannot undo. Migrations 0169 + 0170, wired into both contact-writing syncs and proven…</td>
+                </tr><tr class="d4">
+                  <td class="tl-id"><code>16.B.21.1</code></td>
+                  <td class="tl-st"><span class="st-done">Done</span></td>
+                  <td class="tl-tx">ERASE CANNOT BE A DELETE, and that is the whole finding. Deleting a contacts row is FK-safe — nothing has referenced contacts(id)…</td>
+                </tr><tr class="d4">
+                  <td class="tl-id"><code>16.B.21.2</code></td>
+                  <td class="tl-st"><span class="st-done">Done</span></td>
+                  <td class="tl-tx">Three keys, because the syncs disagree about who a person is. Email, or full name AND phone — never a name alone. 294 client…</td>
+                </tr><tr class="d4">
+                  <td class="tl-id"><code>16.B.21.4</code></td>
+                  <td class="tl-st"><span class="st-done">Done</span></td>
+                  <td class="tl-tx">The 8-digit floor is what makes the looser rule safe**, and the direction of the remaining risk was chosen deliberately. Without…</td>
+                </tr><tr class="d4">
+                  <td class="tl-id"><code>16.B.21.5</code></td>
+                  <td class="tl-st"><span class="st-done">Done</span></td>
+                  <td class="tl-tx">evals/suppression.mjs, 20 passed 0 failed, in gate.** Section 5 is the load-bearing one: it runs a deliberately BROKEN name-only…</td>
+                </tr><tr class="d4">
+                  <td class="tl-id"><code>16.B.21.6</code></td>
+                  <td class="tl-st"><span class="st-done">Done</span></td>
+                  <td class="tl-tx">Proven on a real sync run, not just in the suite.** sync-laravel.mjs against production prints contacts suppressed (R24): 0 (no…</td>
+                </tr><tr class="d4">
+                  <td class="tl-id"><code>16.B.21.7</code></td>
+                  <td class="tl-st"><span class="st-open">Not started</span></td>
+                  <td class="tl-tx">The EXPORT half — the PDPA access right, which is the unconditional one.** /api/admin/export already has the hard parts: an…</td>
+                </tr><tr class="d4">
+                  <td class="tl-id"><code>16.B.21.8</code></td>
+                  <td class="tl-st"><span class="st-open">Not started</span></td>
+                  <td class="tl-tx">A console screen, which needs contacts added to admin_writable_fields first — it is in NEITHER allowlist today, so there is…</td>
+                </tr><tr class="d4">
+                  <td class="tl-id"><code>16.B.21.9</code></td>
+                  <td class="tl-st"><span class="st-open">Not started</span></td>
+                  <td class="tl-tx">Say plainly, where a person can read it, what this does NOT reach. Source systems (Laravel, Lark and Freshdesk still hold them —…</td>
                 </tr>
                 </tbody>
               </table>
@@ -4956,7 +4992,7 @@ tr.d3 .tl-tx, tr.d4 .tl-tx { color: var(--muted, #6B6663); }
         <table>
           <thead><tr><th>Section</th><th>Done</th><th>Open</th><th></th></tr></thead>
           <tbody>
-          <tr><td>1. Access & identity</td><td class="n">36</td><td class="n">4</td><td class="pcell"><span class="minibar"><i style="width:90%"></i></span> 90%</td></tr><tr><td>2. Admin Console</td><td class="n">61</td><td class="n">40</td><td class="pcell"><span class="minibar"><i style="width:60%"></i></span> 60%</td></tr><tr><td>2.9 Model benchmarking</td><td class="n">4</td><td class="n">1</td><td class="pcell"><span class="minibar"><i style="width:80%"></i></span> 80%</td></tr><tr><td>2.10 Admin console v2 — 🔨 *raised by Rupash 2026-08-17*</td><td class="n">20</td><td class="n">14</td><td class="pcell"><span class="minibar"><i style="width:59%"></i></span> 59%</td></tr><tr><td>2.11 Enterprise-grade sweep</td><td class="n">11</td><td class="n">10</td><td class="pcell"><span class="minibar"><i style="width:52%"></i></span> 52%</td></tr><tr><td>3. Infrastructure</td><td class="n">8</td><td class="n">16</td><td class="pcell"><span class="minibar"><i style="width:33%"></i></span> 33%</td></tr><tr><td>4. Data quality</td><td class="n">6</td><td class="n">3</td><td class="pcell"><span class="minibar"><i style="width:67%"></i></span> 67%</td></tr><tr><td>5. Knowledge — *Plan Phase 3, "ongoing"*</td><td class="n">2</td><td class="n">5</td><td class="pcell"><span class="minibar"><i style="width:29%"></i></span> 29%</td></tr><tr><td>6. MIRA's capability ladder — *Plan Phases 2, 6, 7, 8, 9, 10*</td><td class="n">26</td><td class="n">60</td><td class="pcell"><span class="minibar"><i style="width:30%"></i></span> 30%</td></tr><tr><td>7. Freshdesk AI assistant</td><td class="n">1</td><td class="n">6</td><td class="pcell"><span class="minibar"><i style="width:14%"></i></span> 14%</td></tr><tr><td>8. Commercial / Xero</td><td class="n">0</td><td class="n">6</td><td class="pcell"><span class="minibar"><i style="width:0%"></i></span> 0%</td></tr><tr><td>9. The other Brains</td><td class="n">4</td><td class="n">17</td><td class="pcell"><span class="minibar"><i style="width:19%"></i></span> 19%</td></tr><tr><td>10. Cost staging — *Plan §9*</td><td class="n">1</td><td class="n">6</td><td class="pcell"><span class="minibar"><i style="width:14%"></i></span> 14%</td></tr><tr><td>11. Adoption — *plan §10's third role*</td><td class="n">1</td><td class="n">4</td><td class="pcell"><span class="minibar"><i style="width:20%"></i></span> 20%</td></tr><tr><td>12. The role only Verz can fill — *Plan §10*</td><td class="n">0</td><td class="n">5</td><td class="pcell"><span class="minibar"><i style="width:0%"></i></span> 0%</td></tr><tr><td>13. Money redaction leaked through the byType buckets</td><td class="n">6</td><td class="n">2</td><td class="pcell"><span class="minibar"><i style="width:75%"></i></span> 75%</td></tr><tr><td>15. Platform architecture — Agent / Channel / Reasoner / Model separation</td><td class="n">71</td><td class="n">2</td><td class="pcell"><span class="minibar"><i style="width:97%"></i></span> 97%</td></tr><tr><td>16. The Company Brain platform — speed, learning, and the seams</td><td class="n">461</td><td class="n">11</td><td class="pcell"><span class="minibar"><i style="width:98%"></i></span> 98%</td></tr>
+          <tr><td>1. Access & identity</td><td class="n">36</td><td class="n">4</td><td class="pcell"><span class="minibar"><i style="width:90%"></i></span> 90%</td></tr><tr><td>2. Admin Console</td><td class="n">61</td><td class="n">40</td><td class="pcell"><span class="minibar"><i style="width:60%"></i></span> 60%</td></tr><tr><td>2.9 Model benchmarking</td><td class="n">4</td><td class="n">1</td><td class="pcell"><span class="minibar"><i style="width:80%"></i></span> 80%</td></tr><tr><td>2.10 Admin console v2 — 🔨 *raised by Rupash 2026-08-17*</td><td class="n">20</td><td class="n">14</td><td class="pcell"><span class="minibar"><i style="width:59%"></i></span> 59%</td></tr><tr><td>2.11 Enterprise-grade sweep</td><td class="n">11</td><td class="n">10</td><td class="pcell"><span class="minibar"><i style="width:52%"></i></span> 52%</td></tr><tr><td>3. Infrastructure</td><td class="n">8</td><td class="n">16</td><td class="pcell"><span class="minibar"><i style="width:33%"></i></span> 33%</td></tr><tr><td>4. Data quality</td><td class="n">6</td><td class="n">3</td><td class="pcell"><span class="minibar"><i style="width:67%"></i></span> 67%</td></tr><tr><td>5. Knowledge — *Plan Phase 3, "ongoing"*</td><td class="n">2</td><td class="n">5</td><td class="pcell"><span class="minibar"><i style="width:29%"></i></span> 29%</td></tr><tr><td>6. MIRA's capability ladder — *Plan Phases 2, 6, 7, 8, 9, 10*</td><td class="n">26</td><td class="n">60</td><td class="pcell"><span class="minibar"><i style="width:30%"></i></span> 30%</td></tr><tr><td>7. Freshdesk AI assistant</td><td class="n">1</td><td class="n">6</td><td class="pcell"><span class="minibar"><i style="width:14%"></i></span> 14%</td></tr><tr><td>8. Commercial / Xero</td><td class="n">0</td><td class="n">6</td><td class="pcell"><span class="minibar"><i style="width:0%"></i></span> 0%</td></tr><tr><td>9. The other Brains</td><td class="n">4</td><td class="n">17</td><td class="pcell"><span class="minibar"><i style="width:19%"></i></span> 19%</td></tr><tr><td>10. Cost staging — *Plan §9*</td><td class="n">1</td><td class="n">6</td><td class="pcell"><span class="minibar"><i style="width:14%"></i></span> 14%</td></tr><tr><td>11. Adoption — *plan §10's third role*</td><td class="n">1</td><td class="n">4</td><td class="pcell"><span class="minibar"><i style="width:20%"></i></span> 20%</td></tr><tr><td>12. The role only Verz can fill — *Plan §10*</td><td class="n">0</td><td class="n">5</td><td class="pcell"><span class="minibar"><i style="width:0%"></i></span> 0%</td></tr><tr><td>13. Money redaction leaked through the byType buckets</td><td class="n">6</td><td class="n">2</td><td class="pcell"><span class="minibar"><i style="width:75%"></i></span> 75%</td></tr><tr><td>15. Platform architecture — Agent / Channel / Reasoner / Model separation</td><td class="n">71</td><td class="n">2</td><td class="pcell"><span class="minibar"><i style="width:97%"></i></span> 97%</td></tr><tr><td>16. The Company Brain platform — speed, learning, and the seams</td><td class="n">466</td><td class="n">15</td><td class="pcell"><span class="minibar"><i style="width:97%"></i></span> 97%</td></tr>
           </tbody>
         </table>
       </details>
@@ -9098,7 +9134,7 @@ Phase E items gated, two deferred to Phase G, one merged.</p>
 </tr>
 <tr>
 <td>B — security</td>
-<td><strong>18</strong></td>
+<td><strong>19</strong></td>
 <td><strong>22–29</strong></td>
 <td>~49</td>
 <td><strong>Grew 2026-08-23</strong> on the external review: ABAC (16.B.14), agent-to-agent as a capability call (16.B.15), the permission latency budget (16.B.16) and one recorded DECISION AGAINST separate per-department schemas (16.B.17). 16.B.6 gated, 16.B.7 merged into 16.B.5</td>
@@ -10438,6 +10474,19 @@ now has to land before Phase F, not merely before production.</strong></p>
 <li><del>16.B.18.6</del> ✅ <strong>Proved twice — an always-on regression check and a <code>--prove-failure</code> seed, both independently verified.</strong> Always-on: swaps <code>checkLimits</code>/<code>allowedToolNames</code>&#39;s recorded positions (the one convention-only link) and confirms the check flags it while the real sequence still passes. <code>--prove-failure</code>: seeds a wrong DECLARED order against the real sequence, mirroring <code>guard-injection.mjs</code>&#39;s <code>--seed</code> contract — verified genuine by temporarily neutering the seed to equal the correct order, confirming the suite then reports <code>DID NOT BREAK ANYTHING</code> and exits 1, then restoring and re-confirming 31/31 passed, diffed byte-exact against git</li>
 <li><del>16.B.18.7</del> ✅ <strong>The 16.B.19 tool-result guard (wave 8) was added to the table as new steps, not left as a gap the eval couldn&#39;t see</strong>: 6a (belt-and-braces scope re-check) → 6b (<code>executeBrainTool</code>) → 6c NEW (<code>guardToolResult</code>) → 6d (<code>trace.push</code> recording the GUARDED payload, not the raw result — 16.B.19.5&#39;s own invariant, verified live) → 6e (the guarded payload re-entering the model&#39;s context)</li>
 <li><del>16.B.18.8</del> ✅ <strong>Verified independently</strong>: <code>node evals/permission-order.mjs</code> 30/30 live · 25/25 credential-free (2 sections skip gracefully with an explicit &quot;SKIPPED — no credentials&quot; message, not a crash — the exact bug class found and fixed twice in wave 8&#39;s own integration, avoided here from the start) · <code>--prove-failure</code> 31/31 live · <code>npm run typecheck</code> clean, re-confirmed after the migrations for 16.B.13/16.B.14 landed in the same shared working tree — this suite reads <code>tools.ts</code> only as text with a tolerant count check, specifically so a legitimate concurrent edit from a sibling lane could not break it, and it didn&#39;t</li>
+</ul>
+</li>
+<li><p>16.B.21 🔨 <strong>R24 — PDPA erasure that the nightly syncs cannot undo. Migrations 0169 + 0170, wired into both contact-writing syncs and proven on a live run</strong></p>
+<ul>
+<li><del>16.B.21.1</del> ✅ <strong>ERASE CANNOT BE A DELETE, and that is the whole finding.</strong> Deleting a <code>contacts</code> row is FK-safe — nothing has referenced <code>contacts(id)</code> since 0086 — and completely useless: <code>sync-laravel.mjs</code> keys on <code>${client_id}:${lower(email)}</code> and reinserts it verbatim the same night; <code>sync-lark.mjs</code> keys DIFFERENTLY on <code>${client_id}:${lower(email || full_name || phone)}</code> and separately rewrites <code>poc_name</code>/<code>poc_emails</code>/<code>address</code> onto <code>service_lines</code> every run; and <code>sync-freshdesk.mjs</code> includes <code>requester_email</code> in its changed-row diff, so <strong>blanking it locally is precisely what marks the row changed and gets the real address written back</strong>. Rule S6, three times over. <code>data_subject_suppressions</code> is a list the syncs consult BEFORE writing, in the shape <code>employees.active_locked</code> (0055) and <code>pii_scan_exceptions.active</code> (0165) already use</li>
+<li><del>16.B.21.2</del> ✅ <strong>Three keys, because the syncs disagree about who a person is.</strong> Email, or full name AND phone — never a name alone. <strong>294 client names in this data cover more than one email address</strong>, and rows named &quot;Michelle&quot; carry ten addresses across nine companies, so name-only matching would suppress strangers: a data-protection failure pointing the other way. The name+phone key exists for the Lark path, where a POC can have no email at all</li>
+<li><del>16.B.21.3</del> ⚠️ <strong>A REAL DEFECT THE EVAL CAUGHT ON ITS FIRST RUN, and the parity check did not see it.</strong> 0169 compared full digit strings, so <code>+65 9123 4567</code> and <code>91234567</code> — the same mobile — did not match. <strong>Lark stores country codes and Laravel does not, so the one scenario that key exists for was the one it failed.</strong> 0170 matches on significant digits, one a suffix of the other, minimum 8. <strong>Both the SQL and its JS twin agreed on the wrong answer throughout: parity proves two implementations match each other, never that either is right</strong></li>
+<li><del>16.B.21.4</del> ✅ <strong>The 8-digit floor is what makes the looser rule safe</strong>, and the direction of the remaining risk was chosen deliberately. Without a floor a 4-digit extension would match every number ending in those digits. A false NEGATIVE silently re-creates someone who asked to be erased; a false POSITIVE withholds a stranger&#39;s record — visible, complained about, reversible by deactivating the row. Given one must be risked, the reversible one is the right way round</li>
+<li><del>16.B.21.5</del> ✅ <strong><code>evals/suppression.mjs</code>, 20 passed 0 failed, in <code>gate</code>.</strong> Section 5 is the load-bearing one: it runs a deliberately BROKEN name-only matcher and asserts it disagrees with SQL, so the parity sections cannot pass vacuously. 0170 also self-tests all four directions inside the migration, because 0169 passed its own self-test while being wrong</li>
+<li><del>16.B.21.6</del> ✅ <strong>Proven on a real sync run, not just in the suite.</strong> <code>sync-laravel.mjs</code> against production prints <code>contacts suppressed (R24): 0  (no active suppressions on file)</code> with its 19 integrity checks still passing. The count is reported EVERY run including zero, and written to <code>audit_logs.metadata.contactsSuppressed</code> — a suppression that only appears in the output when it fires is indistinguishable from one that silently stopped working</li>
+<li>16.B.21.7 ⬜ <strong>The EXPORT half — the PDPA access right, which is the unconditional one.</strong> <code>/api/admin/export</code> already has the hard parts: an allowlist, <code>requireRecentMfa(15)</code>, an hourly rate limit counted from <code>audit_logs</code> itself, and a refusal to serve if the audit write failed. What it lacks is a per-person view across the keyed tables</li>
+<li>16.B.21.8 ⬜ <strong>A console screen, which needs <code>contacts</code> added to <code>admin_writable_fields</code> first — it is in NEITHER allowlist today</strong>, so there is currently no audited write path that can touch a contact row at all. <strong>That blocks the PDPA CORRECTION right as much as erasure</strong>, and it is the smallest missing piece</li>
+<li>16.B.21.9 ⬜ <strong>Say plainly, where a person can read it, what this does NOT reach.</strong> Source systems (Laravel, Lark and Freshdesk still hold them — only Rupash can act there), <code>audit_logs</code> (append-only by design, 0060), free text where a person is named but not keyed, and every published nightly backup. <strong>A PDPA response that says &quot;erased&quot; while the record is still in the CRM is a false statement</strong></li>
 </ul>
 </li>
 </ul>

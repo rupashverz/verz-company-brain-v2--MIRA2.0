@@ -29,6 +29,7 @@ import { createClient } from "@supabase/supabase-js";
 import { writeAuditLog } from "./audit-log.mjs";
 import { verifySync } from "./sync-verify.mjs";
 import { planDeletionReconcile } from "./reconcile-deletions.mjs";
+import { loadSuppressions, isSuppressed } from "./suppression.mjs";
 import { isVerzOwnDomain } from "./verz-domains.mjs";
 import { recordRun, statusFromVerdict } from "./record-run.mjs";
 import { canonicalDomain } from "./canonical-domain.mjs";
@@ -502,6 +503,15 @@ async function main() {
   // Deduplicated on EMAIL (phone as the fallback when there is no email),
   // never on name — see the per-row comment above for why: one first name
   // routinely covers a dozen different people at a dozen companies.
+  // R24 — fetched ONCE per run, not per candidate: both syncs consider
+  // thousands of people and this table holds a handful of rows. The JS
+  // matcher is a twin of SQL is_subject_suppressed() (0169) and
+  // evals/suppression.mjs proves the two agree — the same arrangement
+  // canonical_domain has, and for a worse failure: drift here silently
+  // re-creates someone who asked to be erased.
+  const suppressions = await loadSuppressions(supabase);
+  let suppressedContacts = 0;
+
   const contactsToInsert = [];
   for (const entry of clientEmailByClientKey.values()) {
     const clientId = resolveClientId(entry.clientId);
@@ -510,6 +520,10 @@ async function main() {
     if (!identity) continue;
     const key = `${clientId}:${identity}`;
     if (existingContactKeys.has(key)) continue;
+    // R24 — this person asked not to be held (0169). Checked BEFORE the
+    // insert: Laravel keys on email with phone as the fallback, and a deleted
+    // row has no key, so without this it is reinserted verbatim every night.
+    if (isSuppressed(suppressions, entry)) { suppressedContacts++; continue; }
     existingContactKeys.add(key); // guard against a repeat within this run too
     /**
      * A VERZ EMPLOYEE IS NOT THE CLIENT'S PRIMARY CONTACT.
@@ -640,6 +654,7 @@ async function main() {
   console.log(`  clients created: ${newClients.size}`);
   console.log(`  websites created: ${newWebsites.size}`);
   console.log(`  contacts created: ${contactsToInsert.length}`);
+  console.log(`  contacts suppressed (R24): ${suppressedContacts}${suppressions.length ? "" : "  (no active suppressions on file)"}`);
   console.log(`  maintenance_plans upserted: ${upserted}`);
   console.log(`  rows flagged for review: ${needsReview.length} (see sync-review.json)`);
 
@@ -652,6 +667,7 @@ async function main() {
       clientsCreated: newClients.size,
       websitesCreated: newWebsites.size,
       contactsCreated: contactsToInsert.length,
+      contactsSuppressed: suppressedContacts,
       maintenanceTypesSynced: typeRows.length,
       maintenancePlansUpserted: upserted,
       flaggedForReview: needsReview.length,

@@ -53,6 +53,7 @@ import { createClient } from "@supabase/supabase-js";
 import { writeAuditLog } from "./audit-log.mjs";
 import { verifySync } from "./sync-verify.mjs";
 import { recordRun, statusFromVerdict } from "./record-run.mjs";
+import { loadSuppressions, isSuppressed } from "./suppression.mjs";
 import { canonicalDomain, hasKnownSuffix } from "./canonical-domain.mjs";
 import { isVerzOwnDomain } from "./verz-domains.mjs";
 import { fetchAllOrdered } from "./paginate.mjs";
@@ -1152,6 +1153,15 @@ async function main() {
   const existingContactKeys = new Set(
     existingContacts.map((c) => `${c.client_id}:${(c.email || c.full_name || c.phone || "").toLowerCase()}`)
   );
+  // R24 — fetched ONCE per run, not per candidate: both syncs consider
+  // thousands of people and this table holds a handful of rows. The JS
+  // matcher is a twin of SQL is_subject_suppressed() (0169) and
+  // evals/suppression.mjs proves the two agree — the same arrangement
+  // canonical_domain has, and for a worse failure: drift here silently
+  // re-creates someone who asked to be erased.
+  const suppressions = await loadSuppressions(supabase);
+  let suppressedContacts = 0;
+
   const contactsToInsert = [];
   for (const [tempOrRealClientId, bucket] of clientContacts) {
     const clientId = resolveClientId(tempOrRealClientId);
@@ -1164,6 +1174,12 @@ async function main() {
       if (!identity) continue;
       const key = `${clientId}:${identity}`;
       if (existingContactKeys.has(key)) continue;
+      // R24 — this person asked not to be held (0169). Checked BEFORE the
+      // insert, not cleaned up after, because deleting the row is undone by
+      // this very loop on the next run (rule S6). Lark is the path where a
+      // POC can have a name and phone and no email at all, which is why the
+      // suppression list carries that key shape too.
+      if (isSuppressed(suppressions, contact)) { suppressedContacts++; continue; }
       // Guard against the same new contact being queued twice in one run —
       // `existingContactKeys` only knows what was in the database when this
       // step started.
@@ -1223,6 +1239,7 @@ async function main() {
   console.log(`  clients created: ${newClients.size}`);
   console.log(`  websites created: ${newWebsites.size}`);
   console.log(`  contacts created: ${contactsToInsert.length}`);
+  console.log(`  contacts suppressed (R24): ${suppressedContacts}${suppressions.length ? "" : "  (no active suppressions on file)"}`);
   console.log(`  service_lines upserted: ${upserted}`);
   console.log(`  service_lines marked deleted at source: ${tombstoned}`);
   console.log(`  service_lines un-marked (back at source): ${revivedIds.length}`);
@@ -1238,6 +1255,7 @@ async function main() {
       clientsCreated: newClients.size,
       websitesCreated: newWebsites.size,
       contactsCreated: contactsToInsert.length,
+      contactsSuppressed: suppressedContacts,
       serviceLinesUpserted: upserted,
       // Recorded alongside the upsert count on purpose. The cliff that
       // exposed this bug was only visible because serviceLinesUpserted was
