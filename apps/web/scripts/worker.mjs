@@ -51,6 +51,7 @@ import { loadEnvLocal, v2Client } from "./corpus-measure.mjs";
 
 const WORKER_ID = process.env.WORKER_ID || `worker-${process.pid}`;
 const IDLE_MS = Number(process.env.WORKER_IDLE_MS || 5000);
+const IDLE_MAX_MS = Number(process.env.WORKER_IDLE_MAX_MS || 30_000);
 const REAP_EVERY_MS = Number(process.env.WORKER_REAP_MS || 60_000);
 const ONCE = process.argv.includes("--once");
 
@@ -88,6 +89,15 @@ const sb = v2Client(env); // exits 2 if this is not v2's project ref
 
 let stopping = false;
 let running = false;
+
+/** Current idle interval, doubling toward IDLE_MAX_MS and reset by any work. */
+let idleMs = IDLE_MS;
+let lastLoggedIdle = 0;
+
+/** Sub-second values round to "0s", which reads as a broken worker rather than
+ *  a fast one. Only the tests use them, but a log line that looks wrong gets
+ *  investigated, and that costs somebody an afternoon. */
+const humanMs = (ms) => (ms >= 1000 ? `${Math.round(ms / 1000)}s` : `${ms}ms`);
 
 const log = (...a) => console.log(new Date().toISOString(), `[${WORKER_ID}]`, ...a);
 
@@ -227,9 +237,32 @@ async function main() {
         log("--once: nothing to do");
         return;
       }
+      // BACK OFF WHILE IDLE. At a flat 5s this is ~17,000 database round trips
+      // a day to discover, almost every time, that a queue carrying a handful
+      // of jobs is empty. Doubling to a 30s ceiling cuts that by roughly 5x and
+      // costs at most 30s of latency on a job nobody is watching — this is the
+      // task lane, where the design already says minutes are acceptable.
+      //
+      // Reset to the floor the instant work appears, so a burst is handled at
+      // full speed rather than at whatever interval the last quiet hour left
+      // behind. That asymmetry is the whole point: slow to give up, instant to
+      // resume.
+      idleMs = Math.min(idleMs * 2, IDLE_MAX_MS);
+      if (idleMs !== lastLoggedIdle) {
+        // Logged, because a worker that silently slows down is
+        // indistinguishable from one that has stopped claiming.
+        log(`idle — polling every ${humanMs(idleMs)}`);
+        lastLoggedIdle = idleMs;
+      }
       // Jitter, so N workers do not converge on the same poll instant.
-      await sleep(IDLE_MS + Math.floor(Math.random() * 1000));
+      await sleep(idleMs + Math.floor(Math.random() * 1000));
       continue;
+    }
+
+    if (idleMs !== IDLE_MS) {
+      idleMs = IDLE_MS;
+      lastLoggedIdle = 0;
+      log(`work found — back to ${humanMs(IDLE_MS)} polling`);
     }
 
     running = true;
