@@ -172,7 +172,8 @@
     "gate:push": "node scripts/gate-push.mjs",
     "eval:job-queue": "node evals/job-queue.mjs",
     "verify:backup": "node scripts/verify-backup.mjs",
-    "eval:suppression": "node evals/suppression.mjs"
+    "eval:suppression": "node evals/suppression.mjs",
+    "subject:export": "node scripts/subject-export.mjs"
   },
   "dependencies": {
     "@ai-sdk/openai-compatible": "^3.0.37",

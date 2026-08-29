@@ -74,3 +74,11 @@ apps/web/.session-cookie.txt
 /apps/web/orphan-service-line-report.json
 /apps/web/service-line-owner-report.json
 /apps/web/lark-wiki-preview.json
+
+# R24 subject access exports — one identified person's contact details, name,
+# email and phone, plus their tickets. Ignored BEFORE the script existed, and
+# scripts/subject-export.mjs refuses to run if this rule is missing rather
+# than trusting it: R16 is the case where three PII-bearing report files sat
+# unignored for weeks in a repository that turned out to be public.
+/apps/web/subject-export.json
+/apps/web/subject-export-*.json
