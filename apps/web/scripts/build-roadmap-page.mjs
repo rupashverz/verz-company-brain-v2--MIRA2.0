@@ -92,6 +92,30 @@ const tocHtml = toc
 /* Counted from the table rather than from the prose summary beside it, which
    said "five open" for three days after R35-R41 were added. */
 const openItems = [...md.matchAll(/^\| (R\d+) \|/gm)].map((m) => m[1]);
+
+/* ROADBLOCKS, RENDERED AND NOT JUST COUNTED (2026-08-28).
+
+   Rupash: "if any task require me then add that in roadblock which I will look
+   into it ... later i will check roadmap and see which are dependent on me."
+
+   This page has shown a COUNT of these since it was built, which tells him a
+   number and not which ones. Derived from the SAME regex pass as that count,
+   deliberately, so a hand-maintained second list cannot drift away from it —
+   the failure this file already carries scars for. An id is struck through in
+   the requirements table when it closes, which is exactly what removes it from
+   both the count and this list. */
+const openItemRows = [...md.matchAll(/^\| (R\d+) \| (.+?) \|/gm)].map((m) => ({
+  id: m[1],
+  /* Lead sentence only. These cells run to full paragraphs and this is a
+     scan-list, not the item itself. */
+  label: m[2]
+    .replace(/\*\*(.+?)\*\*/g, "$1")
+    .replace(/\*(.+?)\*/g, "$1")
+    .replace(/`([^`]+)`/g, "$1")
+    .replace(/\[(.+?)\]\([^)]*\)/g, "$1")
+    .split(/(?<=[.;:])\s/)[0]
+    .slice(0, 150),
+}));
 const sections = toc.filter((t) => t.tag === "h2").length;
 
 /* PHASE G IS STRUCTURALLY INVISIBLE TO EVERY OTHER COUNTER ON THIS PAGE, and
@@ -291,9 +315,18 @@ ${tocHtml}
       <div class="counts">
         <div class="count"><b>${sections}</b><span>sections</span></div>
         <div class="count"><b>${toc.length}</b><span>headings</span></div>
-        <div class="count is-you"><b>${openItems.length}</b><span>waiting on you</span></div>
+        <a class="count count-link is-you" href="#roadblocks"><b>${openItems.length}</b><span>waiting on you</span></a>
         <div class="count"><b>${gated}</b><span>gated on a trigger</span></div>
         ${phaseGId ? `<a class="count count-link" href="#${phaseGId}"><b>${phaseGRows.length}</b><span>Phase G &middot; on trigger only</span></a>` : ""}
+      </div>
+
+      <div class="roadblocks" id="roadblocks">
+        <h2>Waiting on you</h2>
+        <p>Everything below is blocked on a decision or an access only you can give.
+        Work continues around them; each one names what it is holding up.</p>
+        <ol>
+        ${openItemRows.map((r) => `<li><b>${r.id}</b> &mdash; ${r.label}</li>`).join("\n        ")}
+        </ol>
       </div>
 
       ${(() => {

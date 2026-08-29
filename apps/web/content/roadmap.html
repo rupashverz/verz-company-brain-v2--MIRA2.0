@@ -478,9 +478,38 @@ tr.d3 .tl-tx, tr.d4 .tl-tx { color: var(--muted, #6B6663); }
       <div class="counts">
         <div class="count"><b>22</b><span>sections</span></div>
         <div class="count"><b>130</b><span>headings</span></div>
-        <div class="count is-you"><b>18</b><span>waiting on you</span></div>
+        <a class="count count-link is-you" href="#roadblocks"><b>21</b><span>waiting on you</span></a>
         <div class="count"><b>16</b><span>gated on a trigger</span></div>
         <a class="count count-link" href="#phase-g-on-trigger-only-never-ahead"><b>15</b><span>Phase G &middot; on trigger only</span></a>
+      </div>
+
+      <div class="roadblocks" id="roadblocks">
+        <h2>Waiting on you</h2>
+        <p>Everything below is blocked on a decision or an access only you can give.
+        Work continues around them; each one names what it is holding up.</p>
+        <ol>
+        <li><b>R8</b> &mdash; Define escalation rules, what the AI may do, what is authoritative, and what a good answer looks like</li>
+        <li><b>R12</b> &mdash; What roles should exist, and what should each see? Your own note — "think about what are permissions etc".</li>
+        <li><b>R30</b> &mdash; ANSWERED 2026-08-18, and the answer is a defect — see §2.12.11.</li>
+        <li><b>R36</b> &mdash; Set the two form-submission settings, if you want submissions tested.</li>
+        <li><b>R37</b> &mdash; Convert People's filters to URL-driven state, the same pattern the other six list screens already use (readListState/listHref, done 2026-08-16).</li>
+        <li><b>R38</b> &mdash; Install the monitoring plugin on each client site you want form-testing on.</li>
+        <li><b>R39</b> &mdash; Stand up the VPS, then switch the forms that need a real browser.</li>
+        <li><b>R40</b> &mdash; Prove the test email ARRIVED, not just that the site sent it.</li>
+        <li><b>R41</b> &mdash; Forms that only exist after a click (JavaScript-built popups).</li>
+        <li><b>R35</b> &mdash; ~~Give me the site list~~ — SUPERSEDED BY 16.0.6, 2026-08-21.</li>
+        <li><b>R21</b> &mdash; Two-factor:</li>
+        <li><b>R23</b> &mdash; Are the session limits right? Four hours idle, seven days absolute.</li>
+        <li><b>R24</b> &mdash; PDPA:</li>
+        <li><b>R25</b> &mdash; The nightly backup has never been restored.</li>
+        <li><b>R16</b> &mdash; The nightly backup now puts real client data in git — names, emails, phone numbers, contract values, on a private branch of a private repo.</li>
+        <li><b>R42</b> &mdash; Half a day confirming the golden corpus.</li>
+        <li><b>R45</b> &mdash; Which department is second — Sales, Web or Digital Marketing.</li>
+        <li><b>R46</b> &mdash; Does any client contract forbid external processing? If yes, local models stop being a Phase G trigger and become a Phase D requirement, which changes</li>
+        <li><b>R47</b> &mdash; Make the two repositories private, and decide what to do about what is already published.</li>
+        <li><b>R48</b> &mdash; Rotate the Lark Base token.</li>
+        <li><b>R49</b> &mdash; What does "erase" mean at the source systems? 16.B.21 suppresses our copy and the syncs can no longer re-create it.</li>
+        </ol>
       </div>
 
       <p class="doingnow idle"><b>Nothing in hand right now.</b> Next up: <code>1.4.6</code> im.chat.member.bot.deleted_v1 — not subscribed; the row goes stale</p>
@@ -5334,6 +5363,24 @@ for the record, struck through.</p>
 <td><strong>Does any client contract forbid external processing?</strong> If yes, local models stop being a Phase G trigger and become a Phase D requirement, which changes the VPS spec from 2 GB to a GPU host. Asked now because it is the one answer that would reshape the plan</td>
 <td>a decision</td>
 <td>ADR §12, Phase G</td>
+</tr>
+<tr>
+<td>R47</td>
+<td><strong>Make the two repositories private, and decide what to do about what is already published.</strong> Measured unauthenticated on 2026-08-28: both <code>verz-company-brain</code> and <code>verz-company-brain-v2</code> answer <code>visibility=public</code>, and <code>raw.githubusercontent.com/.../backups/nightly/contacts.ndjson</code> returns HTTP 200 with 1,599,244 bytes — 5,132 contacts with names, emails and phone numbers, plus 3,292 contract values and all 126 staff records, downloadable with no account. Live since 2026-08-16 on v1. <strong>You saw this and chose to handle visibility yourself later</strong>, so this row exists to keep it visible rather than to re-argue it. Two things flipping visibility does NOT fix: history accumulates, so deleting <code>nightly/</code> removes nothing already published; and v1&#39;s <code>v2.0.0-db</code>/<code>v3.0.0-db</code> tags are not ancestors of that branch and hold further full snapshots pinned permanently</td>
+<td>you, on GitHub</td>
+<td>R16, and any honest answer to a PDPA access request</td>
+</tr>
+<tr>
+<td>R48</td>
+<td><strong>Rotate the Lark Base token.</strong> <code>connections.ndjson</code> in the published backup carries the <code>lark</code> row&#39;s <code>config</code>, holding <code>base_token</code> — a document capability, not just a name. It has been publicly readable for the same period as everything else in R47. The model provider keys are safe by contrast: <code>model_providers</code> stores only <code>api_key_env</code>, the variable NAME, which was the right design</td>
+<td>you, in Lark</td>
+<td>nothing, but it is the one live credential in there</td>
+</tr>
+<tr>
+<td>R49</td>
+<td><strong>What does &quot;erase&quot; mean at the source systems?</strong> 16.B.21 suppresses our copy and the syncs can no longer re-create it. Laravel, Lark and Freshdesk still hold the person, and only you can act there. A PDPA response saying &quot;erased&quot; while the record is still in the CRM is a false statement, so the console needs to say which of the two it did — and that wording is a business decision rather than a technical one</td>
+<td>a decision</td>
+<td>16.B.21.9, and the wording of any response to a real request</td>
 </tr>
 </tbody></table></div>
 <p><strong>Nineteen open</strong> — R5, R8, R12, R16, R21, R23, R24, R25, R30, R35, R36, R37,
