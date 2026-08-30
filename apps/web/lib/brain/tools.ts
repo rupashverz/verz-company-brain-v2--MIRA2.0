@@ -119,7 +119,7 @@ export const brainTools: LlmToolDef[] = [
   {
     name: "search_clients",
     description:
-      "Search for Verz clients. Every result carries `lifecycle` (maintained / infrastructure / lapsed / no_dated_records), which is the ONLY correct answer to whether they are still an active client — derived on read, never a stored status. Matches broadly and on purpose, the way staff actually search: company name (full or short — 'ABC' finds 'ABC Pte Ltd'), a contact person's name (Laravel sometimes stores the contact instead of the company as the client name), website/domain in any format (with or without https://, www., or a trailing slash — all normalized before matching), project name, a contact's email address, or a colleague's email — searching one person's email also surfaces everyone else at the same @company-domain. Returns id, name, lifecycle and which signal(s) matched for each result. Use this first when the question names a client but you don't have their id yet, then pass the id to client_360 to pull all their domain/hosting/maintenance/ticket records together.",
+      "Search for Verz clients. Every result carries `lifecycle` (maintained / infrastructure / lapsed / no_dated_records), which is the ONLY correct answer to whether they are still an active client — derived on read, never a stored status. Matches broadly and on purpose, the way staff actually search: company name (full or short — 'ABC' finds 'ABC Pte Ltd'), a contact person's name (Laravel sometimes stores the contact instead of the company as the client name), website/domain in any format (with or without https://, www., or a trailing slash — all normalized before matching), project name, a contact's email address, or a colleague's email — searching one person's email also surfaces everyone else at the same @company-domain. Returns id, name, lifecycle and which signal(s) matched for each result — A LIST, never the records themselves. USE THIS ONLY when you want candidates without loading anyone: 'how many clients have Group in the name', 'list everyone at this email domain', or to disambiguate when several clients match. IF THE QUESTION NAMES ONE CLIENT AND WANTS THEIR RECORDS, CALL find_client INSTEAD — it does this search and returns the full record in ONE call.",
     parameters: {
       type: "object",
       properties: {
@@ -262,7 +262,20 @@ export const brainTools: LlmToolDef[] = [
         },
         line_type: {
           type: "string",
-          description: "Optional filter: 'domain', 'hosting', 'ssl', 'cdn' or 'maintenance'. Omit for all.",
+          // 'maintenance' REMOVED 2026-08-29. It was offered here and it is a
+          // wrong-answer generator: `v_service_expiry` holds exactly ONE
+          // maintenance row out of 1,000, so "what maintenance is expiring"
+          // answered through this tool returns 1 record while
+          // `expiring_maintenance` covers the real 4,500+ contracts.
+          //
+          // The two descriptions also contradicted each other —
+          // expiring_maintenance says "Different from expiring_services, which
+          // covers domains/hosting/SSL" while this one accepted 'maintenance'.
+          // One function per tool: this one is service lines, that one is
+          // contracts.
+          description:
+            "Optional filter: 'domain', 'hosting', 'ssl' or 'cdn'. Omit for all. " +
+            "For MAINTENANCE CONTRACTS use expiring_maintenance instead — they are not in this view.",
         },
         status: {
           type: "string",
