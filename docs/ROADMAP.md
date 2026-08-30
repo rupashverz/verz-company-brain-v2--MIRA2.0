@@ -2288,8 +2288,11 @@ undo than to decide.
   seperate for now"*
 - 4.5 ⬜ `type_of_hosting` labels — unresolvable from the database; needs the
   dropdown's `value=` attributes
-- 4.6 ⬜ Lark's dual-purpose Address field — addresses on some rows, renewal
-  notes on others
+- ~~4.6~~ ⚠️ **MEASURED 2026-08-29, and the interesting half was a MONEY LEAK rather than a tidiness problem.** The field is dual-purpose as recorded: **1,476 service lines carry an address**, and **31 of those hold a price** instead — *"1 Account - $96.00 per year"*, *"Based Price / acc - $100.33"*, *"$348.00 / Upgrading to Linode 40"*
+  - ~~4.6.1~~ ⚠️ **`address` is free text and not a MONEY_FIELD, so field-level redaction could not see it.** Proven against production BEFORE fixing: a staff member without `client.money` received `contract_value` and `price` correctly stripped and **$348.00, $96.00 and $972.00 still in the body**. Removing a KEY protects a contract value that is a named column; it does nothing about a price written inside a string
+  - ~~4.6.2~~ ✅ **Adding `address` to MONEY_FIELDS would have been the WRONG fix** — it strips **1,351 real postal addresses** to hide 31 prices. The channel is the problem, not the column, so `stripDeep` now walks string VALUES through 16.E.6’s proven money-text patterns instead of growing a second key list. Verified live: without the capability, no dollar amounts and the placeholder present; with it, `$348.00 · $96.00 · $972.00` intact
+  - ~~4.6.3~~ ✅ **The patterns MOVED to `lib/brain/money-text.ts`, not copied.** `synthesis-redact.ts` needs them to scrub a document before writing it and `redact.ts` could not import them — synthesis-redact already imports redact, so it would have been circular. It re-exports them, so its callers are untouched and there is still ONE definition of what counts as money. `eval:money` 16/16 through the extraction and after the new branch
+  - 4.6.4 ⏸ *gated — trigger: the Address column is repurposed at source, or a second field starts carrying notes* **The field is still dual-purpose, and reclassifying the rows would not stick.** `sync-lark.mjs` writes `address` from Lark’s Address column every run, so moving 31 values into `renew_note` is rule S6 exactly — a one-off fix the sync undoes. The durable fix is at the source, in how that Lark column is used, which is Rupash’s to decide. **The leak it caused is closed regardless**, which is the half that mattered
 - 4.7 🔨 18 domains on more than one website row, 14 of them spanning more
   than one client. **Detector fixed 2026-08-16** — the merge script had been
   finding these only INDIRECTLY, via a service line straddling the boundary,

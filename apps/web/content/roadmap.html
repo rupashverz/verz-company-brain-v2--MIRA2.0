@@ -458,14 +458,14 @@ tr.d3 .tl-tx, tr.d4 .tl-tx { color: var(--muted, #6B6663); }
       <div class="progress">
         <div class="progress-head">
           <span class="progress-pct">80%</span>
-          <span class="progress-say"><b>819</b> done of <b>1025</b> tracked tasks &middot; <b>199</b> to go (24 part done)</span>
+          <span class="progress-say"><b>821</b> done of <b>1026</b> tracked tasks &middot; <b>198</b> to go (24 part done)</span>
         </div>
         <div class="bar"><i style="width:80%"></i></div>
         <p class="progress-note">
           <b>7</b> blocked (real work, waiting on something outside this repo)
           ARE divided by, for the same reason retired is not: blocking a task must not
           be able to raise this number either.
-          <b>14</b> gated (designed, waiting on a named trigger) and
+          <b>15</b> gated (designed, waiting on a named trigger) and
           <b>9</b> retired are counted but not divided by &mdash; cancelling work
           must not be able to raise this number, and work that is complete for every
           trigger that has fired must not read as unfinished.
@@ -480,7 +480,7 @@ tr.d3 .tl-tx, tr.d4 .tl-tx { color: var(--muted, #6B6663); }
         <div class="count"><b>22</b><span>sections</span></div>
         <div class="count"><b>131</b><span>headings</span></div>
         <a class="count count-link is-you" href="#roadblocks"><b>20</b><span>waiting on you</span></a>
-        <div class="count"><b>14</b><span>gated on a trigger</span></div>
+        <div class="count"><b>15</b><span>gated on a trigger</span></div>
         <a class="count count-link" href="#phase-g-on-trigger-only-never-ahead"><b>15</b><span>Phase G &middot; on trigger only</span></a>
       </div>
 
@@ -515,7 +515,7 @@ tr.d3 .tl-tx, tr.d4 .tl-tx { color: var(--muted, #6B6663); }
       <p class="doingnow idle"><b>Nothing in hand right now.</b> Next up: <code>1.4.6</code> im.chat.member.bot.deleted_v1 — not subscribed; the row goes stale</p>
 
       <details class="tasklist" open>
-        <summary>Every task, 1048 of them</summary>
+        <summary>Every task, 1050 of them</summary>
         <p class="tl-note">
           Generated from the same lines the bar counts, so the two cannot disagree.
           <b>Part done</b> means started and unfinished — it does <em>not</em> mean somebody is
@@ -1672,7 +1672,7 @@ tr.d3 .tl-tx, tr.d4 .tl-tx { color: var(--muted, #6B6663); }
                 </tbody>
               </table>
             </details><details class="tl-sec">
-              <summary>4. Data quality <span class="tl-count">6/9</span></summary>
+              <summary>4. Data quality <span class="tl-count">8/11</span></summary>
               <table class="tl">
                 <tbody>
                 <tr class="d2">
@@ -1695,10 +1695,18 @@ tr.d3 .tl-tx, tr.d4 .tl-tx { color: var(--muted, #6B6663); }
                   <td class="tl-id"><code>4.5</code></td>
                   <td class="tl-st"><span class="st-open">Not started</span></td>
                   <td class="tl-tx">type_of_hosting labels — unresolvable from the database; needs the</td>
-                </tr><tr class="d2">
-                  <td class="tl-id"><code>4.6</code></td>
-                  <td class="tl-st"><span class="st-open">Not started</span></td>
-                  <td class="tl-tx">Lark's dual-purpose Address field — addresses on some rows, renewal</td>
+                </tr><tr class="d3">
+                  <td class="tl-id"><code>4.6.2</code></td>
+                  <td class="tl-st"><span class="st-done">Done</span></td>
+                  <td class="tl-tx">Adding address to MONEY_FIELDS would have been the WRONG fix — it strips 1,351 real postal addresses** to hide 31 prices. The…</td>
+                </tr><tr class="d3">
+                  <td class="tl-id"><code>4.6.3</code></td>
+                  <td class="tl-st"><span class="st-done">Done</span></td>
+                  <td class="tl-tx">The patterns MOVED to lib/brain/money-text.ts, not copied.** synthesis-redact.ts needs them to scrub a document before writing it…</td>
+                </tr><tr class="d3">
+                  <td class="tl-id"><code>4.6.4</code></td>
+                  <td class="tl-st"><span class="st-gated">Gated</span></td>
+                  <td class="tl-tx">gated — trigger: the Address column is repurposed at source, or a second field starts carrying notes* The field is still…</td>
                 </tr><tr class="d2">
                   <td class="tl-id"><code>4.7</code></td>
                   <td class="tl-st"><span class="st-part">Part done</span></td>
@@ -5348,7 +5356,7 @@ tr.d3 .tl-tx, tr.d4 .tl-tx { color: var(--muted, #6B6663); }
         <table>
           <thead><tr><th>Section</th><th>Done</th><th>Open</th><th></th></tr></thead>
           <tbody>
-          <tr><td>1. Access & identity</td><td class="n">36</td><td class="n">4</td><td class="pcell"><span class="minibar"><i style="width:90%"></i></span> 90%</td></tr><tr><td>2. Admin Console</td><td class="n">61</td><td class="n">40</td><td class="pcell"><span class="minibar"><i style="width:60%"></i></span> 60%</td></tr><tr><td>2.9 Model benchmarking</td><td class="n">4</td><td class="n">1</td><td class="pcell"><span class="minibar"><i style="width:80%"></i></span> 80%</td></tr><tr><td>2.10 Admin console v2 — 🔨 *raised by Rupash 2026-08-17*</td><td class="n">20</td><td class="n">14</td><td class="pcell"><span class="minibar"><i style="width:59%"></i></span> 59%</td></tr><tr><td>2.11 Enterprise-grade sweep</td><td class="n">11</td><td class="n">10</td><td class="pcell"><span class="minibar"><i style="width:52%"></i></span> 52%</td></tr><tr><td>3. Infrastructure</td><td class="n">14</td><td class="n">9</td><td class="pcell"><span class="minibar"><i style="width:61%"></i></span> 61%</td></tr><tr><td>4. Data quality</td><td class="n">6</td><td class="n">3</td><td class="pcell"><span class="minibar"><i style="width:67%"></i></span> 67%</td></tr><tr><td>5. Knowledge — *Plan Phase 3, "ongoing"*</td><td class="n">12</td><td class="n">4</td><td class="pcell"><span class="minibar"><i style="width:75%"></i></span> 75%</td></tr><tr><td>6. MIRA's capability ladder — *Plan Phases 2, 6, 7, 8, 9, 10*</td><td class="n">26</td><td class="n">60</td><td class="pcell"><span class="minibar"><i style="width:30%"></i></span> 30%</td></tr><tr><td>7. Freshdesk AI assistant</td><td class="n">1</td><td class="n">6</td><td class="pcell"><span class="minibar"><i style="width:14%"></i></span> 14%</td></tr><tr><td>8. Commercial / Xero</td><td class="n">0</td><td class="n">6</td><td class="pcell"><span class="minibar"><i style="width:0%"></i></span> 0%</td></tr><tr><td>9. The other Brains</td><td class="n">4</td><td class="n">17</td><td class="pcell"><span class="minibar"><i style="width:19%"></i></span> 19%</td></tr><tr><td>10. Cost staging — *Plan §9*</td><td class="n">1</td><td class="n">6</td><td class="pcell"><span class="minibar"><i style="width:14%"></i></span> 14%</td></tr><tr><td>11. Adoption — *plan §10's third role*</td><td class="n">1</td><td class="n">4</td><td class="pcell"><span class="minibar"><i style="width:20%"></i></span> 20%</td></tr><tr><td>12. The role only Verz can fill — *Plan §10*</td><td class="n">0</td><td class="n">5</td><td class="pcell"><span class="minibar"><i style="width:0%"></i></span> 0%</td></tr><tr><td>13. Money redaction leaked through the byType buckets</td><td class="n">13</td><td class="n">0</td><td class="pcell"><span class="minibar"><i style="width:100%"></i></span> 100%</td></tr><tr><td>15. Platform architecture — Agent / Channel / Reasoner / Model separation</td><td class="n">73</td><td class="n">0</td><td class="pcell"><span class="minibar"><i style="width:100%"></i></span> 100%</td></tr><tr><td>16. The Company Brain platform — speed, learning, and the seams</td><td class="n">536</td><td class="n">10</td><td class="pcell"><span class="minibar"><i style="width:98%"></i></span> 98%</td></tr>
+          <tr><td>1. Access & identity</td><td class="n">36</td><td class="n">4</td><td class="pcell"><span class="minibar"><i style="width:90%"></i></span> 90%</td></tr><tr><td>2. Admin Console</td><td class="n">61</td><td class="n">40</td><td class="pcell"><span class="minibar"><i style="width:60%"></i></span> 60%</td></tr><tr><td>2.9 Model benchmarking</td><td class="n">4</td><td class="n">1</td><td class="pcell"><span class="minibar"><i style="width:80%"></i></span> 80%</td></tr><tr><td>2.10 Admin console v2 — 🔨 *raised by Rupash 2026-08-17*</td><td class="n">20</td><td class="n">14</td><td class="pcell"><span class="minibar"><i style="width:59%"></i></span> 59%</td></tr><tr><td>2.11 Enterprise-grade sweep</td><td class="n">11</td><td class="n">10</td><td class="pcell"><span class="minibar"><i style="width:52%"></i></span> 52%</td></tr><tr><td>3. Infrastructure</td><td class="n">14</td><td class="n">9</td><td class="pcell"><span class="minibar"><i style="width:61%"></i></span> 61%</td></tr><tr><td>4. Data quality</td><td class="n">8</td><td class="n">2</td><td class="pcell"><span class="minibar"><i style="width:80%"></i></span> 80%</td></tr><tr><td>5. Knowledge — *Plan Phase 3, "ongoing"*</td><td class="n">12</td><td class="n">4</td><td class="pcell"><span class="minibar"><i style="width:75%"></i></span> 75%</td></tr><tr><td>6. MIRA's capability ladder — *Plan Phases 2, 6, 7, 8, 9, 10*</td><td class="n">26</td><td class="n">60</td><td class="pcell"><span class="minibar"><i style="width:30%"></i></span> 30%</td></tr><tr><td>7. Freshdesk AI assistant</td><td class="n">1</td><td class="n">6</td><td class="pcell"><span class="minibar"><i style="width:14%"></i></span> 14%</td></tr><tr><td>8. Commercial / Xero</td><td class="n">0</td><td class="n">6</td><td class="pcell"><span class="minibar"><i style="width:0%"></i></span> 0%</td></tr><tr><td>9. The other Brains</td><td class="n">4</td><td class="n">17</td><td class="pcell"><span class="minibar"><i style="width:19%"></i></span> 19%</td></tr><tr><td>10. Cost staging — *Plan §9*</td><td class="n">1</td><td class="n">6</td><td class="pcell"><span class="minibar"><i style="width:14%"></i></span> 14%</td></tr><tr><td>11. Adoption — *plan §10's third role*</td><td class="n">1</td><td class="n">4</td><td class="pcell"><span class="minibar"><i style="width:20%"></i></span> 20%</td></tr><tr><td>12. The role only Verz can fill — *Plan §10*</td><td class="n">0</td><td class="n">5</td><td class="pcell"><span class="minibar"><i style="width:0%"></i></span> 0%</td></tr><tr><td>13. Money redaction leaked through the byType buckets</td><td class="n">13</td><td class="n">0</td><td class="pcell"><span class="minibar"><i style="width:100%"></i></span> 100%</td></tr><tr><td>15. Platform architecture — Agent / Channel / Reasoner / Model separation</td><td class="n">73</td><td class="n">0</td><td class="pcell"><span class="minibar"><i style="width:100%"></i></span> 100%</td></tr><tr><td>16. The Company Brain platform — speed, learning, and the seams</td><td class="n">536</td><td class="n">10</td><td class="pcell"><span class="minibar"><i style="width:98%"></i></span> 98%</td></tr>
           </tbody>
         </table>
       </details>
@@ -8226,8 +8234,13 @@ undo than to decide.</p>
 seperate for now&quot;</em></li>
 <li>4.5 ⬜ <code>type_of_hosting</code> labels — unresolvable from the database; needs the
 dropdown&#39;s <code>value=</code> attributes</li>
-<li>4.6 ⬜ Lark&#39;s dual-purpose Address field — addresses on some rows, renewal
-notes on others</li>
+<li><del>4.6</del> ⚠️ <strong>MEASURED 2026-08-29, and the interesting half was a MONEY LEAK rather than a tidiness problem.</strong> The field is dual-purpose as recorded: <strong>1,476 service lines carry an address</strong>, and <strong>31 of those hold a price</strong> instead — <em>&quot;1 Account - $96.00 per year&quot;</em>, <em>&quot;Based Price / acc - $100.33&quot;</em>, <em>&quot;$348.00 / Upgrading to Linode 40&quot;</em><ul>
+<li><del>4.6.1</del> ⚠️ <strong><code>address</code> is free text and not a MONEY_FIELD, so field-level redaction could not see it.</strong> Proven against production BEFORE fixing: a staff member without <code>client.money</code> received <code>contract_value</code> and <code>price</code> correctly stripped and <strong>$348.00, $96.00 and $972.00 still in the body</strong>. Removing a KEY protects a contract value that is a named column; it does nothing about a price written inside a string</li>
+<li><del>4.6.2</del> ✅ <strong>Adding <code>address</code> to MONEY_FIELDS would have been the WRONG fix</strong> — it strips <strong>1,351 real postal addresses</strong> to hide 31 prices. The channel is the problem, not the column, so <code>stripDeep</code> now walks string VALUES through 16.E.6’s proven money-text patterns instead of growing a second key list. Verified live: without the capability, no dollar amounts and the placeholder present; with it, <code>$348.00 · $96.00 · $972.00</code> intact</li>
+<li><del>4.6.3</del> ✅ <strong>The patterns MOVED to <code>lib/brain/money-text.ts</code>, not copied.</strong> <code>synthesis-redact.ts</code> needs them to scrub a document before writing it and <code>redact.ts</code> could not import them — synthesis-redact already imports redact, so it would have been circular. It re-exports them, so its callers are untouched and there is still ONE definition of what counts as money. <code>eval:money</code> 16/16 through the extraction and after the new branch</li>
+<li>4.6.4 ⏸ <em>gated — trigger: the Address column is repurposed at source, or a second field starts carrying notes</em> <strong>The field is still dual-purpose, and reclassifying the rows would not stick.</strong> <code>sync-lark.mjs</code> writes <code>address</code> from Lark’s Address column every run, so moving 31 values into <code>renew_note</code> is rule S6 exactly — a one-off fix the sync undoes. The durable fix is at the source, in how that Lark column is used, which is Rupash’s to decide. <strong>The leak it caused is closed regardless</strong>, which is the half that mattered</li>
+</ul>
+</li>
 <li>4.7 🔨 18 domains on more than one website row, 14 of them spanning more
 than one client. <strong>Detector fixed 2026-08-16</strong> — the merge script had been
 finding these only INDIRECTLY, via a service line straddling the boundary,
