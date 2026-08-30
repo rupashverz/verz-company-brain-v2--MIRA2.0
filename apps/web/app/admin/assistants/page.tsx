@@ -61,24 +61,39 @@ export default async function AssistantsPage() {
   const count = <T extends { assistant_key: string | null }>(rows: T[] | null, key: string, pred?: (r: T) => boolean) =>
     (rows ?? []).filter((r) => r.assistant_key === key && (!pred || pred(r))).length;
 
-  // Grouped by department (16.F.18) -- one visible group, 'maintenance',
-  // with all 8 rows under it today. Correct, not a bug, until 16.F.5.
+  // RETIRED AGENTS ARE NOT PART OF THE ROSTER (16.F.27, 2026-08-30).
   //
+  // 0179 retired the seven specialists, and this page went on listing all
+  // eight under "Maintenance" with a grey `retired` badge. Technically honest
+  // and practically wrong: Rupash read the page and asked why there are still
+  // many assistants — which is the exact confusion the retirement was carried
+  // out to remove. **A status badge is not a hierarchy.** Eight rows in the
+  // department's own panel says "this department has eight agents" louder than
+  // a badge says otherwise.
+  //
+  // They are SEPARATED, not hidden. `ai_conversations.assistant_key` carries
+  // no FK precisely so a retired agent's history survives (0092), and 123 real
+  // answers still point at these keys — /admin/platform links to
+  // `/admin/assistants/[key]` for them, so dropping the rows would break
+  // navigation into that history. Own panel, at the bottom, saying what it is.
+  const departmentList = departments ?? [];
+  const knownDeptKeys = new Set(departmentList.map((d) => d.key));
+  const live = (assistants ?? []).filter((a) => a.status === "active");
+  const retired = (assistants ?? []).filter((a) => a.status !== "active");
+
   // department_key is a NOT NULL FK, so an orphan should be structurally
   // impossible -- kept anyway rather than silently dropped by a plain
   // `.filter(a.department_key === d.key)` per department, the same "an
   // absent row must be visible, never equivalent to zero" rule this repo
   // applies everywhere else (CP8, unrated-never-neutral, an erroring tool
   // looking like an empty one).
-  const departmentList = departments ?? [];
-  const knownDeptKeys = new Set(departmentList.map((d) => d.key));
-  const orphaned = (assistants ?? []).filter((a) => !knownDeptKeys.has(a.department_key));
+  const orphaned = live.filter((a) => !knownDeptKeys.has(a.department_key));
   const groups = [
     ...departmentList.map((d) => ({
       key: d.key,
       name: d.name,
       status: d.status,
-      rows: (assistants ?? []).filter((a) => a.department_key === d.key),
+      rows: live.filter((a) => a.department_key === d.key),
     })),
     ...(orphaned.length
       ? [{ key: "__orphaned__", name: "No department on file", status: null, rows: orphaned }]
@@ -164,6 +179,27 @@ export default async function AssistantsPage() {
           </TableWrap>
         </Panel>
       ))}
+
+      {retired.length > 0 && (
+        <Panel
+          title="Retired"
+          description="Kept because their answers are. Retiring an agent never removes the questions it answered — ai_conversations.assistant_key carries no foreign key for exactly this reason — so these rows stay reachable from the history that points at them. They answer nothing new: no door routes to them, and every tool they held is held by MIRA."
+          count={retired.length}
+        >
+          <TableWrap flush>
+            <Table>
+              <THead>
+                <tr>
+                  {["Assistant", "Channels", "Tools", "Groups", "Reachable by", ""].map((h, i) => (
+                    <TH key={i}>{h}</TH>
+                  ))}
+                </tr>
+              </THead>
+              <TBody>{retired.map(assistantRow)}</TBody>
+            </Table>
+          </TableWrap>
+        </Panel>
+      )}
 
       <NewAssistant
         roles={roles ?? []}

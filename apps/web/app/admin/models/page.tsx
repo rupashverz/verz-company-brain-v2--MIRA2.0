@@ -40,7 +40,13 @@ export default async function ModelsPage() {
         .not("model_used", "is", null)
         .order("created_at", { ascending: false })
         .limit(1000),
-      supabase.from("assistants").select("key, name, spend_cap_usd, rate_limit_per_hour, spend_cap_action"),
+      // ACTIVE ONLY (16.F.27). A spend cap or rate limit on a retired agent
+      // governs nothing -- no door routes to it -- so listing one invites
+      // someone to tune a number that cannot take effect.
+      supabase
+        .from("assistants")
+        .select("key, name, spend_cap_usd, rate_limit_per_hour, spend_cap_action")
+        .eq("status", "active"),
     ]);
 
   // Measured speed, cost and CORRECTNESS per model (0059). Read here rather
