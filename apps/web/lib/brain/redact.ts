@@ -1,3 +1,4 @@
+import { redactMoneyText } from "./money-text.ts";
 /**
  * Field-level redaction for the Money capability.
  *
@@ -352,6 +353,27 @@ function isPlainObject(v: unknown): v is Record<string, unknown> {
  * walked.
  */
 function stripDeep<T>(value: T, seen: Map<object, unknown> = new Map()): T {
+  // ── MONEY INSIDE FREE TEXT (4.6, 2026-08-29) ────────────────────────────
+  //
+  // Removing a KEY protects a contract value that is a named column. It does
+  // nothing about a price written INSIDE a string, and Lark's dual-purpose
+  // Address field holds exactly that: measured, **31 of 1,476 addresses carry
+  // a price** rather than an address —
+  //
+  //     "1 Account - $96.00 per year"
+  //     "Based Price / acc - $100.33"
+  //
+  // Proven against production before this branch existed: a staff member
+  // without `client.money` received `contract_value` and `price` correctly
+  // stripped and **$348.00, $96.00 and $972.00 still in the body**.
+  //
+  // Adding `address` to MONEY_FIELDS would have been the wrong fix — it strips
+  // 1,351 real postal addresses to hide 31 prices. **The channel is the
+  // problem, not the column**, which is why this is a walk over VALUES and
+  // reuses 16.E.6's proven patterns rather than growing a second key list.
+  if (typeof value === "string") {
+    return redactMoneyText(value).text as unknown as T;
+  }
   if (Array.isArray(value)) {
     const hit = seen.get(value);
     if (hit) return hit as T;
