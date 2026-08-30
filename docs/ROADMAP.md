@@ -390,10 +390,12 @@ copied page.
   - 2.4.5.4 ⬜ Link/unlink a source
   - 2.4.5.5 ⬜ Row counts per source
 - 2.4.6 **Activity** — ⬜
-  - 2.4.6.1 ⬜ Questions with asker, latency, tools used
+  - ~~2.4.6.1~~ ✅ **DONE 2026-08-29.** Asker and latency were already on `/admin/activity/questions`; **tools used** now joins them as a per-row count, loaded for the VISIBLE PAGE only — reading every trace to render fifty rows would read the whole of `tool_calls`, the largest table here after tickets
   - 2.4.6.2 ⬜ Refusals, per assistant
-  - 2.4.6.3 ⬜ Failures with the error
-  - 2.4.6.4 ⬜ Cost per question against `spend_cap_usd`
+  - ~~2.4.6.3~~ ✅ **DONE 2026-08-29 — and what was missing was the FINDING, not the error text.** Every tool error has been on the question detail page since 16.A.2; there was no way to locate a failed turn without opening fifty one at a time. The tools column now marks them (`2 of 6 failed`) rather than counting them in, because *"6 tools"* and *"6 tools, two of which errored"* are different turns and only one needs looking at
+  - ~~2.4.6.4~~ ⚠️ **DONE 2026-08-29 — and putting it on screen showed there is NO CAP.** Cost is now a per-question column (four decimals: a question costs ~$0.005, so two would round most of them to $0.00 and make the column useless), plus a running **spend today against the cap**, on the Singapore day boundary the cap itself uses — a UTC day would show a different number from the one doing the refusing, for eight hours daily
+    - ~~2.4.6.4.1~~ ⚠️ **`spend_cap_usd` is NULL on all EIGHT assistants, so `limits.ts` skips the check entirely and nothing caps anything today.** Measured, not read off the schema. That is roadmap 10.2.4 (*"spend_cap_usd exists and is unused"*) seen from the other side, and it means 13.6’s hardening of that query protects a future state rather than a current one — worth having, and worth saying plainly rather than implying the cap works
+    - ~~2.4.6.4.2~~ ✅ **The banner RENDERS when there is no cap, rather than hiding.** Its first version showed only when one existed, which made the ABSENCE invisible — the exact failure this console already records about `client.money` gating nothing and `channels.config` keys nobody read. It now reads *"no cap set — nothing limits spend today"* with an `unset` badge
   - 2.4.6.5 ⬜ Answer quality: thumbs up/down, feeding §6.13
 - 2.4.7 **Lifecycle** — ⬜
   - 2.4.7.1 ✅ Create an assistant from the UI — **proven with no code change**:
