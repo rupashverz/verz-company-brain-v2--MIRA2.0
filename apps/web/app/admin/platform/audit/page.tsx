@@ -5,6 +5,7 @@ import { AuditFilters } from "./audit-filters";
 import { requireAdmin } from "@/lib/admin/guard";
 import { PageHeader } from "@/components/ui/section";
 import { TableWrap, Table, THead, TBody, TR, TH, TD } from "@/components/ui/table";
+import { ListSearch } from "@/lib/admin/list-controls";
 import { when } from "@/lib/ui";
 
 export const dynamic = "force-dynamic";
@@ -32,7 +33,17 @@ export const dynamic = "force-dynamic";
 export default async function AuditPage({
   searchParams,
 }: {
-  searchParams: { table?: string; actor?: string; action?: string; page?: string };
+  searchParams: {
+    table?: string;
+    actor?: string;
+    action?: string;
+    page?: string;
+    /** 2.11.2.2 — free text over `entity_id`. See the query below for what it does and does not reach. */
+    q?: string;
+    /** 2.11.2.4 — a date range, read as Singapore days. */
+    from?: string;
+    to?: string;
+  };
 }) {
   // Guarded here as well as in the layout: a shared layout is not
   // re-rendered on client-side navigation, so a check that lives only
@@ -55,7 +66,49 @@ export default async function AuditPage({
   if (searchParams.action) query = query.eq("action", searchParams.action);
   if (searchParams.actor) query = query.ilike("actor_id", `%${searchParams.actor}%`);
 
-  const { data: rows, count } = await query;
+  // ── 2.11.2.2 — SEARCH, over `entity_id` and nothing else, deliberately ────
+  //
+  // The three questions this page's own header names are already served by the
+  // table/actor/action filters. The one it could not answer is the shape an
+  // investigation actually starts from: **"what happened to THIS record"** —
+  // you have a client id, a role key or an assistant key, and you want its
+  // history. That is `entity_id`, so that is what this searches.
+  //
+  // IT DOES NOT SEARCH `before`/`after`. Those are jsonb, and PostgREST cannot
+  // cast a column inside a filter, so `before::text ilike …` is not expressible
+  // here. Searching them would need a generated text column or an RPC, and
+  // neither earns its place until somebody actually needs to grep the contents
+  // of a change rather than find the record it happened to. **Said plainly in
+  // the placeholder** rather than left for a user to discover by getting no
+  // hits — a search box that silently covers less than it appears to is worse
+  // than none, which is the same reason `summariseToolResult`'s fallback names
+  // itself instead of printing a plausible count.
+  const q = (searchParams.q ?? "").trim();
+  if (q) query = query.ilike("entity_id", `%${q}%`);
+
+  // ── 2.11.2.4 — a date range, in SINGAPORE days ────────────────────────────
+  //
+  // `created_at` is timestamptz and Supabase's session is UTC, so a bare date
+  // compared against it means a UTC day — and for eight hours every evening
+  // that is yesterday to the person reading the screen. Migration 0025 already
+  // fixed exactly this for the expiry views by pinning them to
+  // Asia/Singapore; the same reasoning applies to a filter a person types a
+  // date into. `to` is made inclusive of its whole day rather than resolving to
+  // midnight, because "to the 30th" that excludes the 30th is a bug report
+  // waiting to happen.
+  const from = (searchParams.from ?? "").trim();
+  const to = (searchParams.to ?? "").trim();
+  const DATE = /^\d{4}-\d{2}-\d{2}$/;
+  if (DATE.test(from)) query = query.gte("created_at", `${from}T00:00:00+08:00`);
+  if (DATE.test(to)) query = query.lte("created_at", `${to}T23:59:59.999+08:00`);
+
+  // `error` DESTRUCTURED, and not because this query is suspect. PostgREST
+  // answers a bad column name with an ERROR and a null `data`, which reads as
+  // "no rows" to anyone who does not look — the trap CLAUDE.md records costing
+  // four separate bugs in one day. An audit page that silently renders empty is
+  // the worst place in the console for it: nothing happened and nobody can tell
+  // it apart from nothing being recorded.
+  const { data: rows, count, error } = await query;
 
   // Distinct tables for the filter, from a wide-but-bounded sample. A DISTINCT
   // over the whole log would grow with it for a dropdown that never has more
@@ -97,6 +150,31 @@ export default async function AuditPage({
         }
       />
 
+      {/* THE SHARED `ListSearch`, not a second search box.
+          `lib/admin/list-controls.tsx` says its sorting and paging are done in
+          memory because every list is "hundreds of rows at most" — and names
+          the moment to revisit that: "if a list ever passes a few thousand
+          rows". **This one is 6,220.** So the page keeps its own server-side
+          paging and reuses only the FORM, which is all ListSearch is: a GET
+          with an input named `q` plus hidden inputs. It emits no `page` or
+          `per`, so it cannot collide with this page's own 0-based `page`.
+          `extra` carries the active filters, without which searching would
+          silently clear them — the exact failure that prop was added for. */}
+      <ListSearch
+        basePath="/admin/platform/audit"
+        state={{ q, sort: null, dir: "asc", page: 1, perPage: PAGE_SIZE }}
+        placeholder="Search by record id or key…"
+        total={total}
+        shown={rows?.length ?? 0}
+        extra={{
+          table: searchParams.table ?? "",
+          actor: searchParams.actor ?? "",
+          action: searchParams.action ?? "",
+          from,
+          to,
+        }}
+      />
+
       <Panel
         title="Entries"
         count={total.toLocaleString()}
@@ -115,7 +193,21 @@ export default async function AuditPage({
             </tr>
           </THead>
           <TBody>
-            {!rows?.length && (
+            {/* AN ERROR AND AN EMPTY RESULT ARE DIFFERENT FACTS, and on this
+                page the difference matters more than anywhere else in the
+                console: "nothing happened" and "we could not read what
+                happened" look identical in a table and mean opposite things.
+                Same rule as `result_rows` on tool traces, and as unrated
+                feedback never being folded into neutral. */}
+            {error && (
+              <tr>
+                <TD colSpan={4} className="py-8 text-center text-sm text-destructive">
+                  The audit log could not be read: {error.message}. This is <strong>not</strong> the
+                  same as nothing having been recorded — do not read this screen as an empty log.
+                </TD>
+              </tr>
+            )}
+            {!error && !rows?.length && (
               <tr>
                 <TD colSpan={4} className="py-8 text-center text-muted-foreground">
                   Nothing matches those filters.

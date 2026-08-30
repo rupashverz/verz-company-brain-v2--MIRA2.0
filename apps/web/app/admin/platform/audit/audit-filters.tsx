@@ -25,7 +25,7 @@ export function AuditFilters({
   tables: string[];
   actors: string[];
   nameById: Record<string, string>;
-  current: { table?: string; actor?: string; action?: string };
+  current: { table?: string; actor?: string; action?: string; from?: string; to?: string };
 }) {
   const router = useRouter();
   const params = useSearchParams();
@@ -40,7 +40,7 @@ export function AuditFilters({
     router.push(`/admin/platform/audit?${next.toString()}`);
   }
 
-  const active = current.table || current.actor || current.action;
+  const active = current.table || current.actor || current.action || current.from || current.to;
 
   return (
     <Toolbar>
@@ -82,6 +82,35 @@ export function AuditFilters({
           </option>
         ))}
       </Select>
+
+      {/* 2.11.2.4 — a date range. Two native date inputs rather than a picker
+          component: the browser's own is keyboard-accessible, localised and
+          already understood, and "audit by date range" does not need more than
+          a from and a to.
+
+          THE DAYS ARE SINGAPORE DAYS. `page.tsx` turns these into
+          `T00:00:00+08:00` and `T23:59:59.999+08:00` rather than comparing a
+          bare date against a timestamptz in a UTC session — which for the eight
+          hours after Singapore midnight would quietly mean yesterday. Migration
+          0025 fixed exactly that for the expiry views; a filter someone types a
+          date into deserves the same treatment. */}
+      <input
+        type="date"
+        value={current.from ?? ""}
+        max={current.to || undefined}
+        onChange={(e) => setParam("from", e.target.value)}
+        aria-label="From date"
+        className="h-8 rounded-md border border-input bg-card px-2 text-[13px]"
+      />
+      <span className="text-xs text-muted-foreground">to</span>
+      <input
+        type="date"
+        value={current.to ?? ""}
+        min={current.from || undefined}
+        onChange={(e) => setParam("to", e.target.value)}
+        aria-label="To date"
+        className="h-8 rounded-md border border-input bg-card px-2 text-[13px]"
+      />
 
       {active && (
         <Button variant="link" size="sm" onClick={() => router.push("/admin/platform/audit")}>
