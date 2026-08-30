@@ -458,7 +458,7 @@ tr.d3 .tl-tx, tr.d4 .tl-tx { color: var(--muted, #6B6663); }
       <div class="progress">
         <div class="progress-head">
           <span class="progress-pct">82%</span>
-          <span class="progress-say"><b>869</b> done of <b>1064</b> tracked tasks &middot; <b>188</b> to go (23 part done)</span>
+          <span class="progress-say"><b>874</b> done of <b>1067</b> tracked tasks &middot; <b>186</b> to go (23 part done)</span>
         </div>
         <div class="bar"><i style="width:82%"></i></div>
         <p class="progress-note">
@@ -515,7 +515,7 @@ tr.d3 .tl-tx, tr.d4 .tl-tx { color: var(--muted, #6B6663); }
       <p class="doingnow idle"><b>Nothing in hand right now.</b> Next up: <code>1.4.6</code> im.chat.member.bot.deleted_v1 — not subscribed; the row goes stale</p>
 
       <details class="tasklist" open>
-        <summary>Every task, 1088 of them</summary>
+        <summary>Every task, 1091 of them</summary>
         <p class="tl-note">
           Generated from the same lines the bar counts, so the two cannot disagree.
           <b>Part done</b> means started and unfinished — it does <em>not</em> mean somebody is
@@ -1417,7 +1417,7 @@ tr.d3 .tl-tx, tr.d4 .tl-tx { color: var(--muted, #6B6663); }
                 </tbody>
               </table>
             </details><details class="tl-sec">
-              <summary>2.11.2 Per-page, what to add <span class="tl-count">10/14</span></summary>
+              <summary>2.11.2 Per-page, what to add <span class="tl-count">15/17</span></summary>
               <table class="tl">
                 <tbody>
                 <tr class="d4">
@@ -1462,20 +1462,32 @@ tr.d3 .tl-tx, tr.d4 .tl-tx { color: var(--muted, #6B6663); }
                   <td class="tl-tx">Verified by running the page's four queries against live data, since /admin/ is behind magic-link auth and I do not sign in on…</td>
                 </tr><tr class="d4">
                   <td class="tl-id"><code>2.11.2.5</code></td>
-                  <td class="tl-st"><span class="st-open">Not started</span></td>
-                  <td class="tl-tx">Column visibility and a density toggle** on the wide tables</td>
+                  <td class="tl-st"><span class="st-done">Done</span></td>
+                  <td class="tl-tx">DONE where it was needed, and the other two lists do not need it — counted, as with search and filters. People has BOTH a column…</td>
                 </tr><tr class="d4">
                   <td class="tl-id"><code>2.11.2.6</code></td>
-                  <td class="tl-st"><span class="st-open">Not started</span></td>
-                  <td class="tl-tx">Row actions in one place** — a consistent trailing actions cell</td>
+                  <td class="tl-st"><span class="st-done">Done</span></td>
+                  <td class="tl-tx">DONE 2026-08-30 — and the diagnosis in this item was slightly off, which reading the file settled.* It describes "a Block button…</td>
                 </tr><tr class="d4">
-                  <td class="tl-id"><code>2.11.2.7</code></td>
-                  <td class="tl-st"><span class="st-open">Not started</span></td>
-                  <td class="tl-tx">Bulk actions beyond People.** Knowledge (retag, delete),</td>
+                  <td class="tl-id"><code>2.11.2.7.1</code></td>
+                  <td class="tl-st"><span class="st-done">Done</span></td>
+                  <td class="tl-tx">Site health, acknowledge many: ALREADY BUILT.** admin_site_checks_batch_acknowledge (migration 0078) does one UPDATE across up to…</td>
                 </tr><tr class="d4">
-                  <td class="tl-id"><code>2.11.2.8</code></td>
+                  <td class="tl-id"><code>2.11.2.7.2</code></td>
+                  <td class="tl-st"><span class="st-done">Done</span></td>
+                  <td class="tl-tx">Knowledge retag/delete: NOT WORTH IT at this size.** 16 documents. Bulk actions exist to save a person from repeating themselves…</td>
+                </tr><tr class="d4">
+                  <td class="tl-id"><code>2.11.2.7.3</code></td>
                   <td class="tl-st"><span class="st-open">Not started</span></td>
-                  <td class="tl-tx">Per-list export** of the current filtered view, using the audited</td>
+                  <td class="tl-tx">Questions, mark reviewed — the one that is genuinely missing, and it is bigger than a checkbox. triaged_at, triaged_by and…</td>
+                </tr><tr class="d4">
+                  <td class="tl-id"><code>2.11.2.8.1</code></td>
+                  <td class="tl-st"><span class="st-done">Done</span></td>
+                  <td class="tl-tx">components/admin/export-view.tsx already does exactly what this item describes**, on Clients and People, through the audited…</td>
+                </tr><tr class="d4">
+                  <td class="tl-id"><code>2.11.2.8.2</code></td>
+                  <td class="tl-st"><span class="st-open">Not started</span></td>
+                  <td class="tl-tx">RUPASH'S CALL before it goes on more lists, because export is the sharpest edge in this console.* CLAUDE.md: bulk export "is also…</td>
                 </tr>
                 </tbody>
               </table>
@@ -5508,7 +5520,7 @@ tr.d3 .tl-tx, tr.d4 .tl-tx { color: var(--muted, #6B6663); }
         <table>
           <thead><tr><th>Section</th><th>Done</th><th>Open</th><th></th></tr></thead>
           <tbody>
-          <tr><td>1. Access & identity</td><td class="n">36</td><td class="n">4</td><td class="pcell"><span class="minibar"><i style="width:90%"></i></span> 90%</td></tr><tr><td>2. Admin Console</td><td class="n">69</td><td class="n">36</td><td class="pcell"><span class="minibar"><i style="width:66%"></i></span> 66%</td></tr><tr><td>2.9 Model benchmarking</td><td class="n">4</td><td class="n">1</td><td class="pcell"><span class="minibar"><i style="width:80%"></i></span> 80%</td></tr><tr><td>2.10 Admin console v2 — 🔨 *raised by Rupash 2026-08-17*</td><td class="n">23</td><td class="n">12</td><td class="pcell"><span class="minibar"><i style="width:66%"></i></span> 66%</td></tr><tr><td>2.11 Enterprise-grade sweep</td><td class="n">20</td><td class="n">7</td><td class="pcell"><span class="minibar"><i style="width:74%"></i></span> 74%</td></tr><tr><td>3. Infrastructure</td><td class="n">18</td><td class="n">8</td><td class="pcell"><span class="minibar"><i style="width:69%"></i></span> 69%</td></tr><tr><td>4. Data quality</td><td class="n">8</td><td class="n">2</td><td class="pcell"><span class="minibar"><i style="width:80%"></i></span> 80%</td></tr><tr><td>5. Knowledge — *Plan Phase 3, "ongoing"*</td><td class="n">12</td><td class="n">4</td><td class="pcell"><span class="minibar"><i style="width:75%"></i></span> 75%</td></tr><tr><td>6. MIRA's capability ladder — *Plan Phases 2, 6, 7, 8, 9, 10*</td><td class="n">32</td><td class="n">60</td><td class="pcell"><span class="minibar"><i style="width:35%"></i></span> 35%</td></tr><tr><td>7. Freshdesk AI assistant</td><td class="n">1</td><td class="n">6</td><td class="pcell"><span class="minibar"><i style="width:14%"></i></span> 14%</td></tr><tr><td>8. Commercial / Xero</td><td class="n">0</td><td class="n">6</td><td class="pcell"><span class="minibar"><i style="width:0%"></i></span> 0%</td></tr><tr><td>9. The other Brains</td><td class="n">4</td><td class="n">17</td><td class="pcell"><span class="minibar"><i style="width:19%"></i></span> 19%</td></tr><tr><td>10. Cost staging — *Plan §9*</td><td class="n">1</td><td class="n">6</td><td class="pcell"><span class="minibar"><i style="width:14%"></i></span> 14%</td></tr><tr><td>11. Adoption — *plan §10's third role*</td><td class="n">1</td><td class="n">4</td><td class="pcell"><span class="minibar"><i style="width:20%"></i></span> 20%</td></tr><tr><td>12. The role only Verz can fill — *Plan §10*</td><td class="n">0</td><td class="n">5</td><td class="pcell"><span class="minibar"><i style="width:0%"></i></span> 0%</td></tr><tr><td>13. Money redaction leaked through the byType buckets</td><td class="n">13</td><td class="n">0</td><td class="pcell"><span class="minibar"><i style="width:100%"></i></span> 100%</td></tr><tr><td>15. Platform architecture — Agent / Channel / Reasoner / Model separation</td><td class="n">73</td><td class="n">0</td><td class="pcell"><span class="minibar"><i style="width:100%"></i></span> 100%</td></tr><tr><td>16. The Company Brain platform — speed, learning, and the seams</td><td class="n">554</td><td class="n">10</td><td class="pcell"><span class="minibar"><i style="width:98%"></i></span> 98%</td></tr>
+          <tr><td>1. Access & identity</td><td class="n">36</td><td class="n">4</td><td class="pcell"><span class="minibar"><i style="width:90%"></i></span> 90%</td></tr><tr><td>2. Admin Console</td><td class="n">69</td><td class="n">36</td><td class="pcell"><span class="minibar"><i style="width:66%"></i></span> 66%</td></tr><tr><td>2.9 Model benchmarking</td><td class="n">4</td><td class="n">1</td><td class="pcell"><span class="minibar"><i style="width:80%"></i></span> 80%</td></tr><tr><td>2.10 Admin console v2 — 🔨 *raised by Rupash 2026-08-17*</td><td class="n">23</td><td class="n">12</td><td class="pcell"><span class="minibar"><i style="width:66%"></i></span> 66%</td></tr><tr><td>2.11 Enterprise-grade sweep</td><td class="n">25</td><td class="n">7</td><td class="pcell"><span class="minibar"><i style="width:78%"></i></span> 78%</td></tr><tr><td>3. Infrastructure</td><td class="n">18</td><td class="n">8</td><td class="pcell"><span class="minibar"><i style="width:69%"></i></span> 69%</td></tr><tr><td>4. Data quality</td><td class="n">8</td><td class="n">2</td><td class="pcell"><span class="minibar"><i style="width:80%"></i></span> 80%</td></tr><tr><td>5. Knowledge — *Plan Phase 3, "ongoing"*</td><td class="n">12</td><td class="n">4</td><td class="pcell"><span class="minibar"><i style="width:75%"></i></span> 75%</td></tr><tr><td>6. MIRA's capability ladder — *Plan Phases 2, 6, 7, 8, 9, 10*</td><td class="n">32</td><td class="n">60</td><td class="pcell"><span class="minibar"><i style="width:35%"></i></span> 35%</td></tr><tr><td>7. Freshdesk AI assistant</td><td class="n">1</td><td class="n">6</td><td class="pcell"><span class="minibar"><i style="width:14%"></i></span> 14%</td></tr><tr><td>8. Commercial / Xero</td><td class="n">0</td><td class="n">6</td><td class="pcell"><span class="minibar"><i style="width:0%"></i></span> 0%</td></tr><tr><td>9. The other Brains</td><td class="n">4</td><td class="n">17</td><td class="pcell"><span class="minibar"><i style="width:19%"></i></span> 19%</td></tr><tr><td>10. Cost staging — *Plan §9*</td><td class="n">1</td><td class="n">6</td><td class="pcell"><span class="minibar"><i style="width:14%"></i></span> 14%</td></tr><tr><td>11. Adoption — *plan §10's third role*</td><td class="n">1</td><td class="n">4</td><td class="pcell"><span class="minibar"><i style="width:20%"></i></span> 20%</td></tr><tr><td>12. The role only Verz can fill — *Plan §10*</td><td class="n">0</td><td class="n">5</td><td class="pcell"><span class="minibar"><i style="width:0%"></i></span> 0%</td></tr><tr><td>13. Money redaction leaked through the byType buckets</td><td class="n">13</td><td class="n">0</td><td class="pcell"><span class="minibar"><i style="width:100%"></i></span> 100%</td></tr><tr><td>15. Platform architecture — Agent / Channel / Reasoner / Model separation</td><td class="n">73</td><td class="n">0</td><td class="pcell"><span class="minibar"><i style="width:100%"></i></span> 100%</td></tr><tr><td>16. The Company Brain platform — speed, learning, and the seams</td><td class="n">554</td><td class="n">10</td><td class="pcell"><span class="minibar"><i style="width:98%"></i></span> 98%</td></tr>
           </tbody>
         </table>
       </details>
@@ -6893,15 +6905,19 @@ product rather than two.</li>
 <li><del>2.11.2.4.2</del> ✅ <strong>Verified by running the page&#39;s four queries against live data, since <code>/admin/*</code> is behind magic-link auth and I do not sign in on Rupash&#39;s behalf.</strong> Unfiltered 6,220 · a real <code>entity_id</code> fragment returns <strong>1</strong> (CP8 — a filter that matches nothing proves nothing) · a nonsense term returns <strong>0</strong>, which is what proves the parameter is applied rather than ignored · and the two date boundaries differ as above</li>
 </ul>
 </li>
-<li>2.11.2.5 ⬜ <strong>Column visibility and a density toggle</strong> on the wide tables
-(People, Models, Audit)</li>
-<li>2.11.2.6 ⬜ <strong>Row actions in one place</strong> — a consistent trailing actions cell
-or overflow menu, rather than a Block button here and a bare &quot;forget&quot; link
-there</li>
-<li>2.11.2.7 ⬜ <strong>Bulk actions beyond People.</strong> Knowledge (retag, delete),
-Site health (acknowledge many), Questions (mark reviewed)</li>
-<li>2.11.2.8 ⬜ <strong>Per-list export</strong> of the current filtered view, using the audited
-export endpoint rather than a second path out of the database</li>
+<li><del>2.11.2.5</del> ✅ <strong>DONE where it was needed, and the other two lists do not need it — counted, as with search and filters.</strong> People has BOTH a column picker and a compact density toggle already (2.12.19). Of the other two named: <strong>Models is 6 rows</strong> and <strong>Audit has FOUR columns</strong> (When · Who · What · Before → after). A column picker over four columns is the same ceremony as paginating a two-row table.</li>
+<li><del>2.11.2.6</del> ✅ <strong>DONE 2026-08-30 — and the diagnosis in this item was slightly off, which reading the file settled.</strong> It describes <em>&quot;a Block button here and a bare &#39;forget&#39; link there&quot;</em> as though the two were on different screens in different styles. <strong>Both are in the same table</strong> (<code>assistants/[key]/groups-table.tsx</code>) and both were already <code>Button</code> components. What made them read as inconsistent was living in <strong>separate cells</strong>, which also cost the table a column of permanent whitespace on every row. Merged into one trailing actions cell; same order, same variants, same colour-coding, so nothing they DO changed. Headers and body cells both 5, checked rather than assumed.</li>
+<li>🔨 2.11.2.7 <strong>Bulk actions beyond People</strong> — two of the three named are settled, one is real remaining work<ul>
+<li><del>2.11.2.7.1</del> ✅ <strong>Site health, acknowledge many: ALREADY BUILT.</strong> <code>admin_site_checks_batch_acknowledge</code> (migration 0078) does one UPDATE across up to 500 domains plus N audit inserts in a single transaction — and 0078&#39;s own header explains why it is bespoke rather than reusing <code>admin_audited_write</code>: a crash after the UPDATE but before the audits was the largest blast radius in the console.</li>
+<li><del>2.11.2.7.2</del> ✅ <strong>Knowledge retag/delete: NOT WORTH IT at this size.</strong> 16 documents. Bulk actions exist to save a person from repeating themselves twenty times; over sixteen rows the picker costs more than it saves, and every one of them is individually reachable.</li>
+<li>2.11.2.7.3 ⬜ <strong>Questions, mark reviewed — the one that is genuinely missing, and it is bigger than a checkbox.</strong> <code>triaged_at</code>, <code>triaged_by</code> and <code>triage_note</code> exist on <code>ai_conversations</code> and are <strong>null on all 1,893 rows</strong> — a column with no reader, which is the exact anti-pattern §13 forbids, already in the table. Doing it properly means an audited <code>SECURITY DEFINER</code> function like every other mutating action (0076), not a direct write. Worth doing after the Lark rating buttons produce their first signal, so the two halves of the quality loop are designed against real data rather than against each other.</li>
+</ul>
+</li>
+<li>🔨 2.11.2.8 <strong>Per-list export of the current filtered view</strong> — the component exists and is used on two lists; extending it is a decision, not a build<ul>
+<li><del>2.11.2.8.1</del> ✅ <strong><code>components/admin/export-view.tsx</code> already does exactly what this item describes</strong>, on Clients and People, through the audited export endpoint with its own table allowlist — not a second path out of the database, which was the requirement.</li>
+<li>2.11.2.8.2 ⬜ <strong>RUPASH&#39;S CALL before it goes on more lists, because export is the sharpest edge in this console.</strong> CLAUDE.md: bulk export <em>&quot;is also the clearest exfiltration signal this system has&quot;</em>, and 2.10.1.7 rate-limited and alerted it for that reason. The two lists that would benefit are Audit (6,220 rows) and Questions (1,893) — both plausible for analysis, and both widening what one admin cookie can walk out with. <strong>Not added unilaterally.</strong></li>
+</ul>
+</li>
 </ul>
 <h3 id="2-11-3-detail-pages-four-of-five-2026-08-18">2.11.3 Detail pages — 🔨 <em>four of five, 2026-08-18</em></h3>
 <p>The console can list almost everything and open almost nothing.</p>

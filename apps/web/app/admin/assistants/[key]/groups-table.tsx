@@ -86,7 +86,7 @@ export function GroupsTable({
         <Table>
           <THead>
             <tr>
-              {["Group", "Status", "Added by", "Messages", "", ""].map((h, i) => (
+              {["Group", "Status", "Added by", "Messages", ""].map((h, i) => (
                 <TH key={i}>{h}</TH>
               ))}
             </tr>
@@ -124,33 +124,41 @@ export function GroupsTable({
                     </div>
                   )}
                 </TD>
+                {/* 2.11.2.6 — ONE TRAILING ACTIONS CELL, not a column each.
+                    The two actions were already both `Button`s; what made them
+                    read as "a Block button here and a bare Forget link there"
+                    was living in separate cells, which also cost the table a
+                    column of permanent whitespace on every row. Same order and
+                    the same variants — the destructive-ish one is still
+                    outline/ghost and still colour-coded — so nothing about what
+                    they DO changes, only where they sit. */}
                 <TD>
-                  <Button
-                    size="sm"
-                    variant={c.status === "approved" ? "outline" : "default"}
-                    disabled={busy === c.chat_id}
-                    onClick={() => send(c.status === "approved" ? "block_chat" : "approve_chat", c.chat_id)}
-                    title={
-                      c.status === "approved"
-                        ? `Stop ${assistantName} answering here. It stays in the chat but refuses every question.`
-                        : `Allow ${assistantName} here. If it already left, add it back after approving.`
-                    }
-                    className={c.status === "approved" ? "text-danger" : undefined}
-                  >
-                    {busy === c.chat_id ? "…" : c.status === "approved" ? "Block" : "Approve"}
-                  </Button>
-                </TD>
-                <TD>
-                  <Button
-                    size="sm"
-                    variant="ghost"
-                    disabled={busy === c.chat_id}
-                    onClick={() => send("forget_chat", c.chat_id)}
-                    title="Remove the row entirely. The group is refused again, as an unknown group always is."
-                    className="text-muted-foreground"
-                  >
-                    Forget
-                  </Button>
+                  <div className="flex items-center justify-end gap-1.5">
+                    <Button
+                      size="sm"
+                      variant={c.status === "approved" ? "outline" : "default"}
+                      disabled={busy === c.chat_id}
+                      onClick={() => send(c.status === "approved" ? "block_chat" : "approve_chat", c.chat_id)}
+                      title={
+                        c.status === "approved"
+                          ? `Stop ${assistantName} answering here. It stays in the chat but refuses every question.`
+                          : `Allow ${assistantName} here. If it already left, add it back after approving.`
+                      }
+                      className={c.status === "approved" ? "text-danger" : undefined}
+                    >
+                      {busy === c.chat_id ? "…" : c.status === "approved" ? "Block" : "Approve"}
+                    </Button>
+                    <Button
+                      size="sm"
+                      variant="ghost"
+                      disabled={busy === c.chat_id}
+                      onClick={() => send("forget_chat", c.chat_id)}
+                      title="Remove the row entirely. The group is refused again, as an unknown group always is."
+                      className="text-muted-foreground"
+                    >
+                      Forget
+                    </Button>
+                  </div>
                 </TD>
               </TR>
             ))}
