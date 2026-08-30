@@ -356,10 +356,24 @@ section("4. STRUCTURAL (compiler-enforced) vs CONVENTION-ONLY (position alone) �
 // ═══════════════════════════════════════════════════════════════════════════
 section("5. THE REASONER'S TOOL LOOP — where 16.B.19's guard actually sits (new since 16.B.18 was written)");
 {
-  const DECLARED_LOOP_ORDER = ["scopeRecheck", "executeBrainTool", "guardToolResult", "tracePush", "guardedContentEntersContext"];
+  // ── UPDATED 2026-08-29: THE TOOLS NOW START BEFORE THE LOOP ──────────────
+  //
+  // A round's tool calls are dispatched together in a pre-pass, so several
+  // specialised tools cost one round of latency rather than one each.
+  // `executeBrainTool` therefore no longer sits inside the loop, and the old
+  // chain `scopeRecheck < executeBrainTool < …` cannot describe the code.
+  //
+  // **THE INVARIANT IS UNCHANGED AND IS NOW ENFORCED TWICE**, which is the
+  // point: a tool this asker may not use must never be STARTED. The pre-pass
+  // carries its own `allowedTools` gate before dispatching — asserted
+  // separately below, because that gate is now the one that actually decides
+  // whether a query runs — and the loop keeps its own before using a result.
+  //
+  // The eval follows the code; the code is not bent back to the eval.
+  const DECLARED_LOOP_ORDER = ["scopeRecheck", "resultAwaited", "guardToolResult", "tracePush", "guardedContentEntersContext"];
   const loopCalls = {
     scopeRecheck: findCall(reasonerRaw, reasonerClean, /allowedTools\s*&&\s*!allowedTools\.has\(call\.name\)/, "scopeRecheck"),
-    executeBrainTool: findCall(reasonerRaw, reasonerClean, /await\s+executeBrainTool\(\s*supabase/, "executeBrainTool"),
+    resultAwaited: findCall(reasonerRaw, reasonerClean, /const result = await inFlight\.get\(/, "resultAwaited"),
     guardToolResult: findCall(reasonerRaw, reasonerClean, /guardToolResult\(\s*call\.name/, "guardToolResult"),
     tracePush: findCall(reasonerRaw, reasonerClean, /trace\.push\(\{/, "tracePush"),
     // 16.E.18: the ternary now sits inside a wrapping `(...)` so a
@@ -375,6 +389,34 @@ section("5. THE REASONER'S TOOL LOOP — where 16.B.19's guard actually sits (ne
     const c = loopCalls[key];
     check(`${key} found in reasoner.ts's tool loop`, Boolean(c), c ? `line ${c.line}` : "NOT FOUND");
   }
+
+  // ── THE PRE-PASS MUST NEVER START AN OUT-OF-SCOPE TOOL ────────────────────
+  //
+  // The chain above proves the LOOP checks scope before USING a result. Since
+  // the pre-pass exists, the loop's check is no longer the first thing that
+  // decides whether a query RUNS.
+  //
+  // Pre-firing a tool and discarding its result would execute a query on the
+  // asker's behalf that their own refusal was supposed to prevent. That is not
+  // a latency detail, it is the boundary — so it is asserted where it now
+  // actually bites, rather than being assumed to have moved with the code.
+  {
+    const dispatch = reasonerClean.indexOf("inFlight.set(");
+    const gate = reasonerClean.lastIndexOf("!allowedTools.has(call.name)) continue;", dispatch);
+    check(
+      "the parallel pre-pass is scope-gated BEFORE it dispatches",
+      dispatch !== -1 && gate !== -1 && gate < dispatch,
+      dispatch === -1
+        ? "no pre-pass dispatch found"
+        : gate === -1
+          ? "NO allowedTools gate before inFlight.set( — a refused tool would still run"
+          : `gate@${gate} < dispatch@${dispatch}`
+    );
+    // One call site, so there is no second unguarded path into the tools.
+    const sites = (reasonerClean.match(/executeBrainTool\(/g) ?? []).length;
+    check("executeBrainTool has exactly ONE call site in the reasoner", sites === 1, `${sites} site(s)`);
+  }
+
   if (Object.values(loopCalls).every(Boolean)) {
     console.log(
       `  CURRENT LINE NUMBERS (16.B.18.1's table has no row for this at all — it predates 16.B.19):\n` +
@@ -383,7 +425,7 @@ section("5. THE REASONER'S TOOL LOOP — where 16.B.19's guard actually sits (ne
     const seq = Object.values(loopCalls);
     const result = assertOrder(seq, DECLARED_LOOP_ORDER);
     check(
-      "scope re-check < executeBrainTool < guardToolResult < trace records the GUARDED payload < the guarded payload is what re-enters context",
+      "scope re-check < the result is awaited < guardToolResult < trace records the GUARDED payload < the guarded payload is what re-enters context",
       result.ok,
       result.ok
         ? "16.B.19's guard sits exactly between retrieval and re-entry, as its own header claims"

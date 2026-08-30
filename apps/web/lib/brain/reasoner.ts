@@ -484,6 +484,59 @@ export async function answerQuestion(
         // prose at all) stays silent.
         if (response.content) onEvent?.({ type: "reset" });
         messages.push({ role: "assistant", content: response.content, toolCalls: response.toolCalls });
+
+        // ── EVERY TOOL IN THIS ROUND STARTS AT ONCE (2026-08-29) ────────────
+        //
+        // Rupash's architecture: small single-responsibility tools, and the
+        // agent calls the several it needs and combines them. That only works
+        // if the several RUN together — this loop awaited each call in turn,
+        // so six batched calls cost six times one call's latency.
+        //
+        // MEASURED BEFORE CHANGING ANYTHING, both halves:
+        //   * the model DOES batch when the tools require it —
+        //     `npm run probe:parallel-tools` asks kimi-k2.6 and kimi-k3 a
+        //     question needing six specialised tools and both emit all SIX in
+        //     the first turn;
+        //   * today it batches on only 6.0% of rounds (95 of 1,591), which is
+        //     not a model limitation but an artefact of `client_360` already
+        //     returning everything, so there is rarely a second call to make.
+        //
+        // WHY THIS SHAPE RATHER THAN RESTRUCTURING THE LOOP. The body below is
+        // ~180 lines of injection guard, summariser, citation extraction,
+        // trace assembly and the 16.E.18 memory hook, and it runs on the
+        // answering path for 126 people. Rewriting it into Promise.all would
+        // put ordering, trace `seq` and event sequencing all at risk at once.
+        //
+        // Instead the WORK starts here and the loop below is untouched: its
+        // `await` now resolves a promise already in flight rather than
+        // beginning one. Same results, same order, same trace, no restructure.
+        //
+        // GATED BY THE SAME allowedTools CHECK the loop applies, so a tool
+        // this asker may not use is never STARTED — pre-firing it and
+        // discarding the result would execute a query on their behalf that
+        // their own refusal was supposed to prevent.
+        const inFlight = new Map<string, Promise<unknown>>();
+        const telemetryByCall = new Map<string, { prefetchServed?: boolean }>();
+        for (const call of response.toolCalls) {
+          if (allowedTools && !allowedTools.has(call.name)) continue;
+          const telemetry: { prefetchServed?: boolean } = {};
+          telemetryByCall.set(call.id, telemetry);
+          inFlight.set(
+            call.id,
+            executeBrainTool(supabase, call.name, call.arguments, capabilities, undefined, {
+              conversationId: opts.conversationId ?? null,
+              telemetry,
+            }).catch((err) => {
+              // Settled, never thrown here. The loop below is what decides how
+              // a failed tool is reported to the model and the trace; throwing
+              // out of this pre-pass would abandon the other calls in the same
+              // round, which is the opposite of what running them together is
+              // for.
+              return { error: err instanceof Error ? err.message : String(err) };
+            })
+          );
+        }
+
         for (const call of response.toolCalls) {
           // Belt and braces. The model was only shown the permitted tools, so
           // this should never fire — but "should never" is not a security
@@ -514,15 +567,11 @@ export async function answerQuestion(
           // body having to change what it returns to the MODEL (the JSON
           // payload is untouched either way — this is a side channel purely
           // for the trace, checked after the await, never before it).
-          const prefetchTelemetry: { prefetchServed?: boolean } = {};
-          const result = await executeBrainTool(
-            supabase,
-            call.name,
-            call.arguments,
-            capabilities,
-            undefined,
-            { conversationId: opts.conversationId ?? null, telemetry: prefetchTelemetry }
-          );
+          // Started above, with every other call in this round. Awaiting a
+          // promise already in flight, so `durationMs` measures this call's
+          // own wait rather than the sum of the ones before it.
+          const prefetchTelemetry = telemetryByCall.get(call.id) ?? {};
+          const result = await inFlight.get(call.id);
           // 16.B.19. `result` is real retrieved data — a ticket subject, a Lark
           // renew_note — about to enter the model's context on a role:"tool"
           // message. guardQuestion saw the QUESTION; guardAnswer will only see

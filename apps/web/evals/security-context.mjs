@@ -430,7 +430,13 @@ section("4. 16.F.10.1 — THE MODEL CANNOT WIDEN IT (structural, over real sourc
     modelDerivedWrites.length ? `found ${modelDerivedWrites.length} mutation(s)` : "0 mutations",
   );
 
-  const execCall = insideLoop.match(/executeBrainTool\(([\s\S]{0,300}?)\)\s*;/);
+  // The terminator was `);` until 2026-08-29, when the call moved into a
+  // pre-pass that dispatches a round's tools together and chains `.catch(...)`
+  // so one failing tool cannot abandon its siblings. Same call, same argument
+  // positions, different punctuation after the closing paren — so the match
+  // ends on `;` OR `.`, and what is actually checked below is unchanged: model
+  // output reaches the ARGS position and never the capability position.
+  const execCall = insideLoop.match(/executeBrainTool\(([\s\S]{0,300}?)\)\s*[;.]/);
   ok("could locate the executeBrainTool call", Boolean(execCall));
   if (execCall) {
     const args = execCall[1].split(",").map((a) => a.trim());

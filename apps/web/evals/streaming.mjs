@@ -773,7 +773,16 @@ ok(
 ok(
   "the reasoner hands executeBrainTool the request's capability set, and does so BEFORE the result reaches the model",
   (() => {
-    const call = reasonerClean.indexOf("await executeBrainTool(");
+    // NOT `await executeBrainTool(` since 2026-08-29. A round's tools are
+    // dispatched together in a pre-pass and the promise is stored, so the call
+    // is no longer written with `await` in front of it — the loop awaits the
+    // stored promise instead.
+    //
+    // The ORDER this asserts is untouched: the capability set still reaches
+    // executeBrainTool, and the result still reaches the model only afterwards,
+    // because the tool-result `messages.push` happens in the loop below the
+    // dispatch. Redaction runs inside executeBrainTool either way.
+    const call = reasonerClean.indexOf("executeBrainTool(supabase");
     const push = reasonerClean.indexOf("messages.push({", call);
     return call > 0 && push > call && /executeBrainTool\(\s*supabase,\s*call\.name,\s*call\.arguments,\s*capabilities/.test(reasonerClean);
   })(),

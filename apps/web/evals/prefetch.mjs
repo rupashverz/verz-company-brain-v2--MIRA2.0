@@ -594,12 +594,32 @@ function phaseStatic() {
   // template literal's own text along with genuine comments, and the literal
   // text `[prefetch]` is exactly what is being proved present here.
   {
-    const hasTelemetryPassed = /telemetry:\s*prefetchTelemetry/.test(reasonerClean);
+    // UPDATED 2026-08-29. This asserted the literal `telemetry:
+    // prefetchTelemetry` inside the executeBrainTool call. The call moved into
+    // a pre-pass that dispatches a whole round's tools together, so the object
+    // is now built there and looked up in the loop by call id.
+    //
+    // **THE PROPERTY IS UNCHANGED AND IS WHAT IS NOW ASSERTED**: a slot PER
+    // CALL, never one shared across the round. `find_client` recurses into
+    // `search_clients`, so a shared object would report a nested prefetch hit
+    // against whichever sibling call happened to read it — which is exactly
+    // the confusion the per-call slot exists to prevent, and it matters more
+    // now that a round can hold six calls instead of one.
+    const buildsSlotPerCall =
+      /const telemetry: \{ prefetchServed\?: boolean \} = \{\};/.test(reasonerClean) &&
+      /telemetryByCall\.set\(call\.id, telemetry\)/.test(reasonerClean);
+    const passesSlot = /telemetry,?\s*\}\)/.test(reasonerClean) || /telemetry:\s*\w+/.test(reasonerClean);
+    const readsSlotByCall = /telemetryByCall\.get\(call\.id\)/.test(reasonerClean);
     const hasSummaryTag = /prefetchTelemetry\.prefetchServed\s*\?\s*`\$\{summary\}\s*\[prefetch\]`/.test(reasonerRaw);
     check(
-      "reasoner.ts threads a per-call telemetry slot into executeBrainTool(...)",
-      hasTelemetryPassed,
-      "telemetry: prefetchTelemetry not found in the executeBrainTool call"
+      "reasoner.ts builds a telemetry slot PER CALL and threads it into executeBrainTool(...)",
+      buildsSlotPerCall && passesSlot,
+      buildsSlotPerCall ? "" : "no per-call telemetry object found in the dispatch pre-pass"
+    );
+    check(
+      "…and the loop reads back THAT call's slot, not a shared one",
+      readsSlotByCall,
+      "telemetryByCall.get(call.id) not found — a shared slot would misattribute a prefetch hit"
     );
     check(
       "…and tags resultSummary with a bracketed [prefetch] marker when it was actually served from one — same shape as [money redacted]",
