@@ -571,9 +571,19 @@ if (!ROWS_PRESENT) {
   // pass, reporting that the failover handles production load while proving the
   // opposite. The size is stated on screen so the number can be disbelieved.
   const toolBytes = JSON.stringify(PRODUCTION_TOOLS).length;
+  // A FLOOR, NOT AN EXACT COUNT (corrected 2026-08-29). This required exactly
+  // 9 tools and started failing when a tenth was added — a suite going red
+  // because the system GREW, which is the "fails for the wrong reason" shape
+  // CLAUDE.md calls worse than failing for the right one.
+  //
+  // The assertion only ever needed to prove the payload is production-SIZED,
+  // so that §5b cannot pass by sending something smaller than §5 and reporting
+  // that the failover handles real load. A floor does that and survives the
+  // next tool; an equality tests the tool count, which is not what this
+  // section is about.
   check(
-    "the production tool surface was actually recovered — 9 tools and a real system prompt, or this section is vacuous",
-    PRODUCTION_TOOLS.length === 9 && toolBytes > 5000 && SYSTEM_PROMPT_APPROX.length > 3000,
+    "the production tool surface was actually recovered — a real tool set and prompt, or this section is vacuous",
+    PRODUCTION_TOOLS.length >= 9 && toolBytes > 5000 && SYSTEM_PROMPT_APPROX.length > 3000,
     `${PRODUCTION_TOOLS.length} tools, ${toolBytes} bytes of schema, ${SYSTEM_PROMPT_APPROX.length} bytes of prompt`
   );
 
