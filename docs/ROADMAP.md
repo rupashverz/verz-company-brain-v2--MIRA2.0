@@ -647,17 +647,7 @@ first item was reproduced rather than suspected.
   client-side navigation. **The distance between any of the ~50 staff addresses
   and the client database is one function call in one file, and a seventh admin
   page added later is unprotected by omission rather than by decision**
-- 2.10.1.4 🔨 **`audit_logs` is not append-only.** No policy, revoke, rule or
-  trigger touches it in any of the 58 migrations, and every admin route runs as
-  the service role. An audit trail the application can rewrite is not one.
-  **Migration 0060 written, NOT YET APPLIED.** It revokes UPDATE/DELETE/TRUNCATE
-  from `anon`/`authenticated`/`service_role` and adds a trigger that refuses
-  both and names the reason. Confirmed safe first: the only two callers in the
-  repo INSERT (`lib/audit.ts`, `scripts/audit-log.mjs`), nothing updates or
-  deletes. Left unapplied because this repo applies migrations by hand and
-  checks `local == remote`, so applying from an unmerged branch would put the
-  live database ahead of `main`. **Run `supabase db push` when this branch
-  merges**
+- ~~2.10.1.4~~ ✅ **DONE — 0060 WAS APPLIED LONG AGO; this entry's "NOT YET APPLIED" was stale and would have had somebody write it a second time.** Verified against the live database 2026-08-30 rather than by reading the migration: an `UPDATE` and a `DELETE` on `audit_logs`, both deliberately matching **no rows** so nothing could be altered even if the guard were absent, are each refused with **`permission denied for table audit_logs`** — under the SERVICE ROLE, which is what every admin route runs as. 6,220 rows, and INSERT still works, so the table is append-only rather than merely read-only. *(The instruction it carried — "run `supabase db push` when this branch merges" — was correct and was followed; nobody came back to strike the line.)*
 - 2.10.1.5 🔨 **An admin action succeeds when its audit row fails.**
   `lib/audit.ts` logs to `console.error` and returns. The condition under which
   the log is most likely to break is the one under which it matters most.
@@ -687,9 +677,9 @@ first item was reproduced rather than suspected.
   `-- --live <url>` adds unauthenticated calls against the deployment.
   **Honest about what it does not cover**: with no second account it proves the
   outer gate, not that a signed-in non-admin is refused
-- 2.10.1.10 ⬜ **Atomic audit.** One `SECURITY DEFINER` function per mutating
-  action so the change and its record commit together, replacing the
-  report-after-the-fact in 2.10.1.5
+- ~~2.10.1.10~~ ✅ **DONE — `0076_atomic_audit.sql` plus 0078/0079 built exactly this, and the ⬜ was stale.** Measured rather than assumed: of the **11 RPCs the mutating admin routes call**, one is `search_knowledge` (a READ, correctly unaudited) and **all ten mutations write their audit row inside the same `SECURITY DEFINER` transaction** via `admin_record_audit`. The report-after-the-fact this item existed to replace is gone: an admin action and its record commit together or not at all.
+  - ~~2.10.1.10.1~~ ⚠️ **AND THE FIRST PASS OF THAT MEASUREMENT PRODUCED A FALSE NEGATIVE — the fourth of the same shape in one day.** An `awk` range anchored on `create or replace function public.<name>(` reported `admin_site_checks_batch_acknowledge` as having no audit call. It has one: **0078 declares it without the `public.` prefix**, so the range never opened. Settled by evidence instead of by pattern — `audit_logs` holds **18 real `site_checks` rows**, the most recent 2026-08-19, which only that function writes. **A checker anchored on a spelling reports the spelling, not the property**, and this repo now has that lesson from an eval, a detector, two ratios and a grep.
+  - ~~2.10.1.10.2~~ ✅ **What made the verification trustworthy was asking the DATA which paths had ever produced an audit row**, not asking the SQL whether it contained the word. `audit_logs` grouped by `entity_table / action` shows real rows for employees, roles, role_capabilities, assistants, settings, site_checks, site_watchlist, knowledge_documents and clients — the mutating surface, exercised. A migration that mentions `admin_record_audit` proves intent; a row proves it ran.
 - Verified as already correct, so nobody re-opens them: the export allowlist,
   `safeCompare` on webhook secrets, storing env var NAMES and never values on
   the Models screen, and the three-layer super-admin lock
