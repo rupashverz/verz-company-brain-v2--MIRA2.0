@@ -42,6 +42,12 @@
 {"table_name":"employees","column_name":"active_note"}
 {"table_name":"employees","column_name":"role_key"}
 {"table_name":"employees","column_name":"updated_at"}
+{"table_name":"escalation_routes","column_name":"active"}
+{"table_name":"escalation_routes","column_name":"assistant_key"}
+{"table_name":"escalation_routes","column_name":"employee_id"}
+{"table_name":"escalation_routes","column_name":"note"}
+{"table_name":"escalation_routes","column_name":"priority"}
+{"table_name":"escalation_routes","column_name":"topic"}
 {"table_name":"knowledge_documents","column_name":"content"}
 {"table_name":"knowledge_documents","column_name":"deleted_at"}
 {"table_name":"knowledge_documents","column_name":"deleted_by"}

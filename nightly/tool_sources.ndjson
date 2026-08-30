@@ -11,6 +11,16 @@
 {"tool_name":"find_client","connection_key":"laravel"}
 {"tool_name":"find_client","connection_key":"lark"}
 {"tool_name":"find_client","connection_key":"live_checks"}
+{"tool_name":"get_cdn","connection_key":"lark"}
+{"tool_name":"get_contacts","connection_key":"laravel"}
+{"tool_name":"get_contacts","connection_key":"lark"}
+{"tool_name":"get_domains","connection_key":"lark"}
+{"tool_name":"get_hosting","connection_key":"lark"}
+{"tool_name":"get_maintenance","connection_key":"laravel"}
+{"tool_name":"get_service_credits","connection_key":"laravel"}
+{"tool_name":"get_ssl","connection_key":"lark"}
+{"tool_name":"get_websites","connection_key":"laravel"}
+{"tool_name":"get_websites","connection_key":"lark"}
 {"tool_name":"knowledge_search","connection_key":"lark_wiki"}
 {"tool_name":"live_site_check","connection_key":"live_checks"}
 {"tool_name":"portfolio_summary","connection_key":"laravel"}
