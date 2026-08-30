@@ -140,6 +140,33 @@ export default async function QualityPage() {
     t.ms.push(r.duration_ms ?? 0);
   }
 
+  // ── A TOOL THAT NEVER FIRED HAS NO ROWS, SO IT CANNOT APPEAR (2.4.2.4) ───
+  //
+  // The table above is built from `tool_calls`, which means a tool nobody
+  // called is invisible in exactly the way that matters: **it looks like it is
+  // not there rather than like it is not working.** Absence corroborating
+  // nothing is the CP8 shape this repo keeps re-finding.
+  //
+  // Measured 2026-08-29 over all 1,691 traces ever recorded: `client_tickets`
+  // is enabled on an agent and has been called **zero times**. It is not free
+  // — the tool array leads Moonshot's cached prefix (16.A.8), so every unused
+  // tool is prompt tokens on every question, and one more option for the model
+  // to pick wrongly.
+  //
+  // So the enabled set is joined in, and anything with no calls is listed at
+  // zero rather than omitted.
+  const { data: enabledTools } = await supabase
+    .from("assistant_tools")
+    .select("tool_name")
+    .eq("enabled", true);
+  const neverCalled = [
+    ...new Set(
+      (enabledTools ?? [])
+        .map((t) => t.tool_name as string)
+        .filter((name) => !byTool.has(name))
+    ),
+  ].sort();
+
   return (
     <>
       <PageHeader
@@ -374,6 +401,23 @@ export default async function QualityPage() {
                 </TD>
               </tr>
             )}
+            {/* ENABLED AND NEVER CALLED. Listed at zero rather than omitted:
+                a tool with no rows is absent from a table built from rows, and
+                "not there" reads as "not a tool" instead of "a tool nobody
+                uses". Every one of these is prompt tokens on every question —
+                the tool array leads the cached prefix (16.A.8) — and one more
+                option for the model to pick wrongly. */}
+            {neverCalled.map((name) => (
+              <TR key={`never-${name}`}>
+                <TD className="font-mono text-[11px]">{name}</TD>
+                <TD className="tabular">
+                  <Badge tone="warning">never called</Badge>
+                </TD>
+                <TD className="text-muted-foreground tabular">—</TD>
+                <TD className="text-muted-foreground tabular">—</TD>
+                <TD className="text-muted-foreground tabular">—</TD>
+              </TR>
+            ))}
           </TBody>
         </Table>
       </TableWrap>

@@ -369,7 +369,10 @@ copied page.
   - 2.4.2.1 ✅ Listed with permission and enabled state
   - 2.4.2.2 ✅ Toggle on/off, audited
   - 2.4.2.3 ⬜ Re-map a tool to a different permission
-  - 2.4.2.4 ⬜ Per-tool usage: which are actually used, which never fire
+  - ~~2.4.2.4~~ ✅ **DONE 2026-08-29 — the "which are used" half already existed; the "which never fire" half COULD NOT.** `/admin/platform/quality` has shown calls, errors, empties and median duration per tool for some time. But that table is built from `tool_calls`, so **a tool nobody has called has no rows and cannot appear** — it reads as "not a tool" rather than "a tool nobody uses". Absence corroborating nothing, again
+  - ~~2.4.2.4.1~~ ⚠️ **`client_tickets` is enabled and has been called ZERO times** across all **1,691** traces ever recorded. It is not free: the tool array leads Moonshot’s cached prefix (16.A.8, 1,855 tokens of it), so an unused tool is prompt tokens on every question and one more option for the model to pick wrongly. The enabled set is now joined in and anything uncalled is listed at zero rather than omitted
+  - ~~2.4.2.4.2~~ ⚠️ **`website_360` comes back EMPTY on 67 of 160 calls — 42%.** By far the worst dead-end rate of any tool; the next is `find_client` at 20 of 604 (3%). That is either a search too narrow or a corpus with holes, and it is exactly the distinction the panel’s own description draws between an error and an empty result
+  - ~~2.4.2.4.3~~ ⚠️ **`find_client` is the latency hot spot and nothing had named it.** Median **2,741ms**, and it is also the MOST-called tool at 604 invocations — against `client_360` at 907ms and `search_clients` at 786ms. CLAUDE.md’s latency section measured those two and never this one. **Zero errors across all 1,691 calls**, so the tools are reliable; they are just not all fast
 - 2.4.3 **Channels (the sister arrangement)** — 🔨
   - 2.4.3.1 ✅ MIRA + MIRA-Web as one assistant reached two ways
   - 2.4.3.2 ⬜ Enable/disable a channel
