@@ -19,8 +19,16 @@ Dify supports pointing a knowledge base at an **external retrieval endpoint**
 instead. That endpoint is built, deployed and tested:
 
 ```
-POST https://verz-company-brain.vercel.app/api/knowledge/retrieval
+POST https://verz-company-brain-v2.vercel.app/api/knowledge/retrieval
 ```
+
+> **THE URL ABOVE IS v2'S, CORRECTED 2026-08-30.** This document was written
+> for v1 and named `verz-company-brain.vercel.app` in three places, including
+> the two fields you paste into Dify. **Dify runs on the shared VPS for v2**,
+> so following the old text would have pointed the orchestrator at the OTHER
+> live Brain — a working connection to the wrong system, which is the failure
+> mode CLAUDE.md opens with. Verified live: the v2 endpoint answers
+> `{"error_code":1002}` to a bad key, so it is deployed and its auth is on.
 
 ### Wiring it up
 
@@ -29,7 +37,7 @@ POST https://verz-company-brain.vercel.app/api/knowledge/retrieval
 | Field | Value |
 |---|---|
 | Name | `Verz Company Brain` |
-| API Endpoint | `https://verz-company-brain.vercel.app/api/knowledge` |
+| API Endpoint | `https://verz-company-brain-v2.vercel.app/api/knowledge` |
 | API Key | the value of `DIFY_KNOWLEDGE_API_KEY` from Vercel |
 
 The endpoint is the path **without** `/retrieval`. Dify appends that itself.
@@ -123,7 +131,7 @@ value = `BRAIN_SERVICE_TOKEN`:
 | `client_360` | `GET {base}/api/brain/client/{id}` |
 | `ask_brain` | `POST {base}/api/brain/ask` |
 
-`base` is `https://verz-company-brain.vercel.app`.
+`base` is `https://verz-company-brain-v2.vercel.app`.
 
 `ask_brain` is deliberately available to Dify: it is the whole existing
 tool-use loop (`search_clients`, `client_360`, `knowledge_search`,
