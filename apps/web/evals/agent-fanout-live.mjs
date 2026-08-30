@@ -63,6 +63,18 @@ function ok(name, cond, detail = "") {
     console.log(`  FAIL  ${name}${detail ? `  — ${detail}` : ""}`);
   }
 }
+/**
+ * 16.F.27 — a check that CANNOT run, named with its reason rather than
+ * dropped. Everything about a fan-out's shape below became unreachable when
+ * the agent layer was retired, and the failure mode this guards against is
+ * the quiet one: a suite that silently stops testing something still prints
+ * green. Counted separately from passes so it can never inflate them.
+ */
+const notExercised = [];
+function unexercised(name, why) {
+  notExercised.push(`${name} — ${why}`);
+  console.log(`  ....  NOT EXERCISED  ${name} — ${why}`);
+}
 function section(title) {
   console.log(`\n${title}`);
   console.log("─".repeat(78));
@@ -183,8 +195,21 @@ if (!env || !baseUrl || !token) {
       body: JSON.stringify({ channel: "lark", source: "eval", employeeEmail: "rupash@verzdesign.com", ...payload }),
     });
 
-  // ── 2. A genuine multi-agent question fans out ──────────────────────────
-  section("2. A genuine multi-agent question through mira-lark fans out");
+  // ── 2. A genuine multi-SUBJECT question is answered by ONE agent ────────
+  //
+  // REWRITTEN 2026-08-30 (16.F.27). This section used to assert that this
+  // exact question FANS OUT across three specialists. Rupash retired the
+  // agent layer — *"Drop the agent layer entirely — one MIRA, specialisation
+  // lives purely in tools"* — so `mira-lark` is bound again and fan-out has
+  // no live door.
+  //
+  // The question is deliberately UNCHANGED, because it is now the strongest
+  // end-to-end proof the collapse works: the same three-subject question that
+  // used to become three model runs must now be answered completely in ONE,
+  // by an agent holding `get_domains`, `get_hosting` and `get_ssl` together.
+  // Measured like-for-like on this exact question: 23 fan-outs averaged
+  // $0.1349 against 5 single-agent runs at $0.0626 -- 2.15x, and faster.
+  section("2. A genuine multi-subject question through mira-lark is answered by ONE agent");
   let fanoutGroupId = null;
   let agentKeys = [];
   let erroredKeys = [];
@@ -198,8 +223,31 @@ if (!env || !baseUrl || !token) {
     const res = await post({ question: "check SNM's domain, hosting and SSL, in general terms" });
     ok("the request succeeds", res.status === 200, `status=${res.status}`);
     const json = await res.json();
-    ok("the response carries fanoutGroupId, not conversationId — this turn genuinely fanned out", typeof json.fanoutGroupId === "string" && !("conversationId" in json), JSON.stringify(Object.keys(json)));
-    ok("2 or more agents are named", Array.isArray(json.agentKeys) && json.agentKeys.length >= 2, JSON.stringify(json.agentKeys));
+    ok(
+      "the response carries conversationId, NOT fanoutGroupId — one turn, not three",
+      typeof json.conversationId === "string" && !("fanoutGroupId" in json),
+      JSON.stringify(Object.keys(json))
+    );
+    ok(
+      "no agent list is returned at all — there is nothing to combine",
+      json.agentKeys === undefined,
+      JSON.stringify(json.agentKeys)
+    );
+    // THE POINT OF THE WHOLE CHANGE, asserted on the answer itself rather
+    // than on plumbing: one agent holding all three tools must still cover
+    // all three subjects. If MIRA answers about hosting and drops SSL, the
+    // collapse traded money for completeness and this is where that shows.
+    // The answer is included in the detail so a flake is diagnosable rather
+    // than merely red — the 16.F.23 lesson.
+    {
+      const text = String(json.answer ?? "").toLowerCase();
+      const covered = ["domain", "hosting", "ssl"].filter((w) => text.includes(w));
+      ok(
+        "ONE agent still covers all three subjects — domain, hosting and SSL in a single answer",
+        covered.length === 3,
+        `covered: ${covered.join(", ") || "none"} — answer: ${String(json.answer ?? "").slice(0, 220)}`
+      );
+    }
     // SPLIT, 2026-08-28 (16.F.23). This was one assertion on `hasGaps`, and it
     // was two claims wearing one coat. "A super_admin reaches every
     // specialist" is a PERMISSION claim and is deterministic. `hasGaps` is
@@ -216,15 +264,23 @@ if (!env || !baseUrl || !token) {
     // so before this change shipped both checks below would read undefined,
     // fall through `?? []`, and pass on an empty array — green while testing
     // nothing, against a deployment that does not have the fields at all.
-    ok("the response reports WHICH keys gapped, not just that some did", Array.isArray(json.refusedKeys) && Array.isArray(json.erroredKeys), JSON.stringify({refusedKeys: json.refusedKeys, erroredKeys: json.erroredKeys}));
-    ok("no leg was REFUSED — a super_admin reaches every specialist", (json.refusedKeys ?? []).length === 0, JSON.stringify(json.refusedKeys));
-    ok("no leg ERRORED — reachable, but it broke (flaky: capture the reason below)", (json.erroredKeys ?? []).length === 0, JSON.stringify(json.erroredKeys));
-    if ((json.erroredKeys ?? []).length > 0) {
-      console.log("\n  ---- a leg errored; the full combined answer, so the next flake is diagnosable ----");
-      console.log(json.answer);
-      console.log("  ---- end ----\n");
-    }
-    ok("the combined answer names each participating agent under its own heading", json.agentKeys?.every((k) => new RegExp(`### ${k.charAt(0).toUpperCase() + k.slice(1)}`, "i").test(json.answer)), json.answer?.slice(0, 200));
+    // THE PER-LEG ASSERTIONS HAVE NO LEGS TO ASSERT ABOUT.
+    //
+    // `refusedKeys` / `erroredKeys` / the per-agent `### Heading` sections are
+    // all properties of a COMBINED answer, and a single-agent turn produces
+    // none of them. They are named here rather than deleted because the
+    // mechanism is intact and one `UPDATE channels SET assistant_key = NULL`
+    // brings all of it back — at which point these must come back too.
+    //
+    // NOT converted to `ok(... === undefined)`. Asserting the absence of a
+    // field would pass just as happily against a deployment that never had
+    // it, which is the exact trap the 2026-08-28 note above this block
+    // describes: `?? []` made both checks green while testing nothing.
+    unexercised(
+      "the per-leg gap report (refusedKeys / erroredKeys) and the per-agent `### Heading` sections",
+      "16.F.27 bound mira-lark to mira, so no turn fans out and there are no legs to refuse, break or head. " +
+        "The combiner and its gap reporting are unchanged in lib/brain/fanout.ts and still covered by evals/fanout.mjs"
+    );
     fanoutGroupId = json.fanoutGroupId;
     agentKeys = json.agentKeys ?? [];
     erroredKeys = json.erroredKeys ?? [];
@@ -236,6 +292,18 @@ if (!env || !baseUrl || !token) {
   // it has no row to find; asserting against every REQUESTED key turned a
   // provider hiccup into three failures that read like a persistence bug.
   const ranKeys = agentKeys.filter((k) => !erroredKeys.includes(k));
+
+  if (!fanoutGroupId) {
+    // Visible, not silent. Every persistence assertion below sits inside this
+    // guard, so before 16.F.27 named it here the whole block simply stopped
+    // running and the suite still printed green — "a green run means no leg
+    // failed, not that the check is absent", which this file already says
+    // about its own errored-leg check.
+    unexercised(
+      "the per-leg persistence assertions (one row per leg, attribution, pricing, per-leg tool grants)",
+      "no fanout_group_id was returned because no turn fans out; the rows they read cannot exist"
+    );
+  }
 
   if (fanoutGroupId) {
     const { data: rows, error } = await sb
@@ -380,4 +448,9 @@ if (!env || !baseUrl || !token) {
 }
 
 console.log(`\n${pass} passed, ${fail} failed\n`);
+if (notExercised.length) {
+  console.log("NOT EXERCISED (the mechanism is intact; no live door reaches it since 16.F.27):");
+  for (const line of notExercised) console.log(`  · ${line}`);
+  console.log("");
+}
 process.exitCode = fail === 0 ? 0 : 1;

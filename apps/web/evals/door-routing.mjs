@@ -664,18 +664,36 @@ if (!sb) {
     door.ok ? `${door.door.agentName} / ${door.door.agentDepartmentKey}` : ""
   );
 
+  // ── THE ROSTER IS ONE AGENT NOW (0179), AND THAT CHANGES WHAT THIS
+  //    SECTION CAN PROVE — stated rather than quietly re-baselined.
+  //
+  // Everything below used to assert that a constructed routing door reaches a
+  // SPECIALIST: `ssl` by rule, `hosting` by classifier, and a refusal naming
+  // the agent that was refused. Rupash retired the specialists on 2026-08-30
+  // (*"Drop the agent layer entirely — one MIRA, specialisation lives purely
+  // in tools"*), so none of those outcomes exists to be reached any more.
+  //
+  // The assertions are REWRITTEN to the new contract, not deleted. The
+  // cascade code is untouched and still correct; what changed is the roster
+  // it runs against, and the property worth guarding is now the mirror image
+  // of the old one: **a routing door cannot produce a retired agent.** That
+  // is a stronger guarantee than the old one and it is the one that would
+  // break first if an agent were quietly reactivated.
   const roster = await loadDepartmentRoster(sb, "maintenance", "mira");
   ok(
-    "the REAL roster loads: eight active agents, exactly one of them the declared default",
-    roster.length === 8 && roster.filter((a) => a.isDefault).length === 1 && roster.every((a) => a.departmentKey === "maintenance"),
-    roster.map((a) => (a.isDefault ? `${a.key}*` : a.key)).join(" ")
+    "the REAL roster loads ONE active agent, and it is the declared default (0179)",
+    roster.length === 1 &&
+      roster[0].key === "mira" &&
+      roster[0].isDefault === true &&
+      roster[0].departmentKey === "maintenance",
+    roster.map((a) => (a.isDefault ? `${a.key}*` : a.key)).join(" ") || "(empty roster)"
   );
 
   const descriptions = await loadAgentDescriptions(sb, "maintenance");
   ok(
-    "…and every agent carries real remit prose for the classifier prompt — no invented sentences needed",
-    Object.keys(descriptions).length >= 7,
-    `${Object.keys(descriptions).length} descriptions, e.g. ssl="${(descriptions.ssl ?? "").slice(0, 48)}…"`
+    "…and that agent carries real remit prose, so a classifier prompt never needs an invented sentence",
+    Object.keys(descriptions).length === 1 && (descriptions.mira ?? "").length > 20,
+    `${Object.keys(descriptions).length} description(s): mira="${(descriptions.mira ?? "").slice(0, 48)}…"`
   );
 
   // ── A REAL EMPLOYEE, THROUGH THE REAL RPC ────────────────────────────────
@@ -732,10 +750,15 @@ if (!sb) {
         ...base,
         question: "when does the ssl certificate for carecorner.org.sg expire?",
       });
+      // `matchAgentRules` filters every rule against the LIVE roster before it
+      // can fire (agent-router.ts), so with `ssl` retired its markers are inert
+      // rather than wrong — the closed-vocabulary discipline paying off exactly
+      // where it was meant to. The question resolves to mira, who holds
+      // `get_ssl` and answers it in one turn.
       ok(
-        "ROUTED: an SSL question through a routing door reaches the RULES step and resolves to the `ssl` specialist",
-        out.ok && out.routed === true && out.agentKey === "ssl" && out.decision?.method === "rule",
-        JSON.stringify(out.ok ? { agentKey: out.agentKey, method: out.decision?.method } : out)
+        "ROUTED: an SSL question can no longer reach a specialist — it resolves to `mira`, who holds `get_ssl`",
+        out.ok && out.routed === true && out.agentKey === "mira" && out.decision?.verdict === "undecided",
+        JSON.stringify(out.ok ? { agentKey: out.agentKey, method: out.decision?.method, verdict: out.decision?.verdict } : out)
       );
     }
 
@@ -755,14 +778,20 @@ if (!sb) {
           },
         },
       });
+      // The stub deliberately still answers "hosting" — a RETIRED agent. This
+      // is now the more valuable case: `decideAgent` closes its vocabulary at
+      // the point the answer is USED, not only where the candidate list is
+      // built, so a classifier naming a retired agent is DISCARDED rather than
+      // settled. Had that check been only at list-construction time, this would
+      // route live traffic to an agent nobody can reach.
       ok(
-        "ROUTED: a question no rule matches reaches the CLASSIFIER step and settles on what it names",
-        out.ok && out.routed === true && out.agentKey === "hosting" && out.decision?.method === "classifier",
-        JSON.stringify(out.ok ? { agentKey: out.agentKey, method: out.decision?.method } : out)
+        "ROUTED: a classifier naming a RETIRED agent is discarded, not honoured — the vocabulary is the live roster",
+        out.ok && out.routed === true && out.agentKey === "mira" && out.decision?.verdict === "undecided",
+        JSON.stringify(out.ok ? { agentKey: out.agentKey, method: out.decision?.method, verdict: out.decision?.verdict } : out)
       );
       ok(
-        "…and the classifier was offered the WHOLE live roster, never pre-filtered to what this asker can reach",
-        seenCandidates !== null && seenCandidates.length === 8,
+        "…and the classifier was offered the WHOLE live roster, never pre-filtered — which is now one agent",
+        seenCandidates !== null && seenCandidates.length === 1 && seenCandidates[0] === "mira",
         `candidates=${JSON.stringify(seenCandidates)}`
       );
     }
@@ -810,15 +839,28 @@ if (!sb) {
         question: "when does the ssl certificate for carecorner.org.sg expire?",
         reaches: realFalse,
       });
-      ok(
-        "an unreachable specialist REFUSES — and the refusal names the agent that was refused, not a substitute",
-        !out.ok && out.decision.verdict === "refused" && out.decision.agentKey === "ssl",
-        JSON.stringify(out.ok ? out : { verdict: out.decision.verdict, agentKey: out.decision.agentKey, reason: out.decision.refusalReason })
+      // THE REFUSAL BRANCH HAS NO SUBJECT ANY MORE, and saying so is more
+      // honest than re-pointing the assertion at `mira` and calling it a pass.
+      // `agent_not_permitted` requires a step to first PROPOSE a specialist;
+      // with the roster at one, no rule fires and the classifier's vocabulary
+      // holds only `mira`, so nothing is ever proposed to be refused. The
+      // cascade branch that produces it is unchanged and still covered by the
+      // constructed-roster cases in `evals/agent-router.mjs`.
+      unexercised(
+        "a live `agent_not_permitted` refusal naming the refused specialist",
+        "0179 retired all seven specialists, so no step can propose one to be refused; the branch is proven " +
+          "against constructed rosters in evals/agent-router.mjs, and the real `false` above shows this file " +
+          "can still see a negative"
       );
+      // The stronger half SURVIVES, and now covers all seven rather than six.
+      // This is the assertion that would fail first if a retired agent were
+      // quietly reactivated, or if a fallback ever substituted one.
       ok(
-        "…and NO other specialist appears anywhere in the outcome — refused, never rerouted",
-        !out.ok && !/\b(records|tickets|renewals|hosting|domains|troubleshooting)\b/.test(JSON.stringify(out)),
-        "answering out of the wrong specialist's tool set because the right one is unreachable is its own correctness bug"
+        "NO retired agent appears anywhere in the outcome — a routing door cannot produce one",
+        !/\b(ssl|records|tickets|renewals|hosting|domains|troubleshooting)\b/.test(
+          JSON.stringify(out.ok ? { agentKey: out.agentKey, decision: out.decision } : out)
+        ),
+        "answering out of a retired agent's prompt and tool set is the failure this whole collapse removes"
       );
     }
   }

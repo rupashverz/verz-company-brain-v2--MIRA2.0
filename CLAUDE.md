@@ -494,6 +494,42 @@ the expansion lives in the Lark app's Description field.
 > **The channel is the door; the agents stand behind it.** Read `assistants`
 > rows as agents and the Lark app as a channel, not as the same object. Full
 > stack in `docs/ARCHITECTURE_DECISION.md` §4.0.
+>
+> **AND THE SEVEN SPECIALISTS ARE RETIRED, 2026-08-30 (16.F.27). The door/agent
+> distinction above STANDS; what changed is that there is one agent behind the
+> door again.** Rupash, shown that the eight agents held 73-85% identical tool
+> sets and that the `domains` agent held `get_hosting` while the `hosting` agent
+> did not: *"Drop the agent layer entirely — one MIRA, specialisation lives
+> purely in tools ... which means the channel is MIRA (Door through lark) and
+> MIRA will then look the specilists."*
+>
+> **The system had been specialising on TWO axes at once** — `hosting` was an
+> agent AND `get_hosting` a tool — so neither taxonomy could say what it owned
+> and the agents accumulated the same tools. Specialisation now lives in the 18
+> TOOLS, where `tool_sources` enforces it (ALL-not-ANY, 0117); `assistants`
+> holds one active row.
+>
+> **What settled it was the ledger, not taste — 2.15x, like-for-like**: the same
+> SNM three-subject question ran 23 times as a fan-out at $0.1349 average and 5
+> times as one agent at $0.0626, cheaper AND faster. *(An earlier figure of
+> 10.9x compared the corpus-wide fan-out and single-agent averages, which are
+> different question MIXES — a real number that was not a comparison.)*
+> One agent holding all 18 tools answers such a question in one turn. Verified
+> live afterwards: *"check SNM's domain, hosting and SSL"* now returns one
+> answer covering all three.
+>
+> **Nothing was deleted and one row reverses it.** Migrations 0178/0179 bind
+> `mira-lark` to `mira` and set the seven to `status = retired`. `route.ts`
+> gates fan-out on `!channel.boundAgentKey` and `door-agent.ts` gates the
+> routing cascade on the same field, so `UPDATE channels SET assistant_key =
+> NULL` turns both back on with no deploy — **which is exactly how they were
+> turned ON, quietly, on 2026-08-26.** `npm run eval:one-agent` asserts the
+> collapsed state on every gate run so it cannot drift back unnoticed.
+>
+> **`ai_conversations.assistant_key` carries no FK deliberately (0092), so the
+> 123 answers attributed to retired agents survive.** A DELETE would have
+> cascaded through eleven tables and taken every grant and prompt version with
+> it; `role_assistants` is left intact as the rollback record.
 
 **Before diagnosing anything Lark-related, run `npm run lark:doctor`.** Five
 layers fail independently and all five look identical from the chat — silence.

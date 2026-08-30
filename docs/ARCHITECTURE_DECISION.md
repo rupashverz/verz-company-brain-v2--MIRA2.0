@@ -377,6 +377,42 @@ must NOT span, and a live sweep of real traffic for ones that plausibly
 should. Same honest limit as 16.F.16's own department-level version: a
 proven, ready primitive, not yet a change to `/api/brain/ask`.
 
+**SUPERSEDED AGAIN, 2026-08-30 (16.F.27) — THE AGENT LAYER IS RETIRED.**
+Everything above describes a layer that no longer has a live door. Rupash,
+shown that the eight agents held 73-85% identical tool sets: *"Drop the agent
+layer entirely — one MIRA, specialisation lives purely in tools ... which means
+the channel is MIRA (Door through lark) and MIRA will then look the
+specilists."* Migrations 0178 and 0179 bind `mira-lark` back to `mira` and
+retire the seven specialists.
+
+The diagnosis: the system specialised on TWO axes at once — `hosting` was an
+agent AND `get_hosting` a tool, `domains` an agent AND `get_domains` a tool.
+Two taxonomies over the same concepts, neither able to say what it owned, so
+the agents accumulated the same tools until they were near-identical. The
+`domains` agent held 14 tools including `get_hosting` and `get_ssl`; the
+`hosting` agent held 4, and not `get_hosting`.
+
+**What settled it was cost, not taste — 2.15x, measured like-for-like.** The
+question *"check SNM domain, hosting and SSL, in general terms"* has run 28
+times on this door: **23 fan-outs averaging $0.1349 (47-100s) against 5
+single-agent runs averaging $0.0626 (38-52s)** — cheaper and faster.
+
+**An earlier draft of this note said 10.9x, and that was a MIX EFFECT.** It
+came from the corpus-wide split — fan-out 26 questions at $0.1252 each,
+single-agent 53 at $0.0115. Both figures are true and they are not a
+comparison: fan-out only ever fired on complex multi-subject questions, so the
+ratio measured the question mix rather than the mechanism. Holding the
+question constant is what makes the number mean something.
+
+**None of the mechanism above is deleted, and that is deliberate.**
+`agent-router.ts`, the cheap classifier, `assistant_capabilities` (16.G.1),
+`agent-span-detect.ts` and `fanOut()` are untouched and still correct; they
+simply have no live door. `route.ts` gates fan-out on `!channel.boundAgentKey`
+and `door-agent.ts` gates the cascade on the same field, so ONE `UPDATE
+channels SET assistant_key = NULL` restores every behaviour described above.
+That is why this is a binding rather than a deletion. `evals/one-agent.mjs`
+asserts the collapsed state on every gate run.
+
 ---
 
 ## 5. The reasoner

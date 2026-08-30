@@ -1103,10 +1103,37 @@ async function sectionLive() {
           `first delta at ${run.firstDeltaAt}ms, final at ${run.finalAt}ms — ${
             run.finalAt !== null && run.firstDeltaAt !== null ? run.finalAt - run.firstDeltaAt : "?"
           }ms of the wait spent watching words arrive rather than waiting`);
+        // ── CORRECTED 2026-08-30. This asserted `assembled === answer` and
+        //    had been failing since the provenance/citation footer shipped,
+        //    unseen because this live section self-skips under GATE_OFFLINE
+        //    (the pre-push hook) and in CI (no credentials). It was found by
+        //    running the FULL gate with credentials, which had not happened
+        //    since that feature landed.
+        //
+        //    Equality was never the right property. TWO suffixes are appended
+        //    after the model stops writing, both deliberately and both
+        //    documented: the provenance/citation footer (route.ts, before the
+        //    conversation insert, because it is a fact about THIS answer) and
+        //    `withDisclaimer` (at delivery, after the cache write, so a cache
+        //    HIT carries it too). Neither can stream — the footer is composed
+        //    from the finished text by `citationsUsedIn`, so it does not exist
+        //    until the last token has arrived.
+        //
+        //    The real property, and a stricter one than equality was: the
+        //    preview must be a faithful PREFIX, and the part the viewer did
+        //    not watch arrive must be ONLY those two known suffixes. Arbitrary
+        //    drift between preview and final still fails.
+        const { AI_DISCLAIMER } = await import("../lib/brain/disclaimer.ts");
         const assembled = run.live.map((d) => d.data.text).join("");
-        ok("the surviving deltas reconstruct the authoritative answer (the preview was not lying)",
-          assembled === answer,
+        ok("the surviving deltas are a faithful PREFIX of the authoritative answer (the preview was not lying)",
+          assembled.length > 0 && answer.startsWith(assembled),
           `assembled ${assembled.length} chars vs final ${answer.length}`);
+        {
+          const tail = answer.slice(assembled.length);
+          ok("…and everything the stream did NOT carry is the footer and the disclaimer, nothing else",
+            tail === "" || (tail.startsWith("\n\n---\n\n") && (tail.includes("Sources:") || tail.includes(AI_DISCLAIMER))),
+            tail === "" ? "no suffix at all" : `${tail.length} chars: ${JSON.stringify(tail.slice(0, 72))}`);
+        }
         ok("the trace was still written for a streamed turn — streaming changes delivery, not recording",
           Boolean(final?.data?.conversationId),
           final ? `conversationId=${final.data.conversationId}` : "no final");
@@ -1117,9 +1144,28 @@ async function sectionLive() {
             .eq("id", final.data.conversationId)
             .maybeSingle();
           if (rowErr) ok("could read the conversation row back", false, rowErr.message);
-          ok("…and the row's `answer` is exactly what the stream declared final",
-            Boolean(row) && row.answer === answer,
-            row ? `lane=${row.lane} model=${row.model_used}` : "no row");
+          // CORRECTED 2026-08-30, same cause as the prefix check above and
+          // the same direction. The row is written BEFORE `withDisclaimer`
+          // runs, and route.ts says why in full: the disclaimer is appended at
+          // the delivery boundary so that a CACHE HIT carries it too —
+          // appending it before the cache write "would have given it to the
+          // first asker only". So the stored answer legitimately lacks that
+          // one constant, and equality could only have held by breaking that.
+          //
+          // Still asserted, not waived: the row must be a PREFIX of what was
+          // delivered, and the difference must be exactly the disclaimer. A
+          // row that stored something else — a truncation, a different lane's
+          // text — fails here as loudly as it did before.
+          {
+            const stored = String(row?.answer ?? "");
+            const extra = row && answer.startsWith(stored) ? answer.slice(stored.length) : null;
+            ok("…and the row's `answer` is what the stream delivered, minus only the delivery-time disclaimer",
+              extra !== null && (extra === "" || extra.includes(AI_DISCLAIMER)),
+              row
+                ? `stored ${stored.length} vs delivered ${answer.length} · lane=${row.lane} model=${row.model_used}` +
+                  (extra === null ? " — STORED IS NOT A PREFIX OF DELIVERED" : ` — extra: ${JSON.stringify((extra ?? "").slice(0, 60))}`)
+                : "no row");
+          }
           ok("…and usage was accounted for the streamed turn (stream_options.include_usage is doing its job)",
             Boolean(row) && (row.input_tokens ?? 0) > 0 && (row.output_tokens ?? 0) > 0,
             row ? `in=${row.input_tokens} out=${row.output_tokens} cost=${row.cost_usd}` : "no row");
