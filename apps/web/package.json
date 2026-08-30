@@ -195,7 +195,9 @@
     "probe:parallel-tools": "node scripts/probe-parallel-tools.mjs",
     "compare:tools": "node scripts/compare-tools.mjs",
     "compare:paths": "node scripts/compare-paths.mjs",
-    "compare:descriptions": "node scripts/compare-descriptions.mjs"
+    "compare:descriptions": "node scripts/compare-descriptions.mjs",
+    "probe:reasoning-effort": "node scripts/probe-reasoning-effort.mjs",
+    "probe:thinking-quality": "node scripts/probe-thinking-quality.mjs"
   },
   "dependencies": {
     "@ai-sdk/openai-compatible": "^3.0.37",

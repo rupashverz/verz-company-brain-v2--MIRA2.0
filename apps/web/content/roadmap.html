@@ -457,12 +457,12 @@ tr.d3 .tl-tx, tr.d4 .tl-tx { color: var(--muted, #6B6663); }
       </p>
       <div class="progress">
         <div class="progress-head">
-          <span class="progress-pct">82%</span>
-          <span class="progress-say"><b>881</b> done of <b>1070</b> tracked tasks &middot; <b>182</b> to go (23 part done)</span>
+          <span class="progress-pct">83%</span>
+          <span class="progress-say"><b>885</b> done of <b>1072</b> tracked tasks &middot; <b>179</b> to go (23 part done)</span>
         </div>
-        <div class="bar"><i style="width:82%"></i></div>
+        <div class="bar"><i style="width:83%"></i></div>
         <p class="progress-note">
-          <b>7</b> blocked (real work, waiting on something outside this repo)
+          <b>8</b> blocked (real work, waiting on something outside this repo)
           ARE divided by, for the same reason retired is not: blocking a task must not
           be able to raise this number either.
           <b>15</b> gated (designed, waiting on a named trigger) and
@@ -515,7 +515,7 @@ tr.d3 .tl-tx, tr.d4 .tl-tx { color: var(--muted, #6B6663); }
       <p class="doingnow idle"><b>Nothing in hand right now.</b> Next up: <code>1.4.6</code> im.chat.member.bot.deleted_v1 — not subscribed; the row goes stale</p>
 
       <details class="tasklist" open>
-        <summary>Every task, 1094 of them</summary>
+        <summary>Every task, 1096 of them</summary>
         <p class="tl-note">
           Generated from the same lines the bar counts, so the two cannot disagree.
           <b>Part done</b> means started and unfinished — it does <em>not</em> mean somebody is
@@ -2323,7 +2323,7 @@ tr.d3 .tl-tx, tr.d4 .tl-tx { color: var(--muted, #6B6663); }
                 </tbody>
               </table>
             </details><details class="tl-sec">
-              <summary>6.16 Answer latency <span class="tl-count">2/10</span></summary>
+              <summary>6.16 Answer latency <span class="tl-count">6/12</span></summary>
               <table class="tl">
                 <tbody>
                 <tr class="d3">
@@ -2344,16 +2344,24 @@ tr.d3 .tl-tx, tr.d4 .tl-tx { color: var(--muted, #6B6663); }
                   <td class="tl-tx">Benchmark a faster model on the cheap tier** — recorded on</td>
                 </tr><tr class="d3">
                   <td class="tl-id"><code>6.16.5</code></td>
-                  <td class="tl-st"><span class="st-open">Not started</span></td>
-                  <td class="tl-tx">A deterministic fast path for the common question shapes** —</td>
+                  <td class="tl-st"><span class="st-done">Done</span></td>
+                  <td class="tl-tx">ALREADY BUILT — stale ⬜.** lib/brain/fast-path.ts and lib/brain/fast-path-rules.ts (16.A.6), three rules, eval:fast-path in the…</td>
                 </tr><tr class="d3">
                   <td class="tl-id"><code>6.16.6</code></td>
-                  <td class="tl-st"><span class="st-open">Not started</span></td>
-                  <td class="tl-tx">Pre-emptive first lookup** — if the question contains something</td>
-                </tr><tr class="d3">
-                  <td class="tl-id"><code>6.16.7</code></td>
-                  <td class="tl-st"><span class="st-open">Not started</span></td>
-                  <td class="tl-tx">Cap the reasoning effort on simple questions** — Kimi spends most</td>
+                  <td class="tl-st"><span class="st-done">Done</span></td>
+                  <td class="tl-tx">ALREADY BUILT — stale ⬜.** lib/brain/prefetch.ts and prefetch-candidates.ts (16.A.7), with eval:prefetch in the gate. It fires…</td>
+                </tr><tr class="d4">
+                  <td class="tl-id"><code>6.16.7.2</code></td>
+                  <td class="tl-st"><span class="st-done">Done</span></td>
+                  <td class="tl-tx">THEN JUDGED ON CORRECTNESS, because speed alone must never decide this.* CLAUDE.md's benchmarking rule is "pass rate beside…</td>
+                </tr><tr class="d4">
+                  <td class="tl-id"><code>6.16.7.4</code></td>
+                  <td class="tl-st"><span class="st-blocked">Blocked</span></td>
+                  <td class="tl-tx">ROADBLOCK — the flip is Rupash's, and it needs one thing measured first. This changes how every answer is produced, so it is not…</td>
+                </tr><tr class="d4">
+                  <td class="tl-id"><code>6.16.7.5</code></td>
+                  <td class="tl-st"><span class="st-done">Done</span></td>
+                  <td class="tl-tx">Both probes are kept and named**, because this question took two months to get answered and should not need asking a third time:…</td>
                 </tr><tr class="d3">
                   <td class="tl-id"><code>6.16.8</code></td>
                   <td class="tl-st"><span class="st-open">Not started</span></td>
@@ -5532,7 +5540,7 @@ tr.d3 .tl-tx, tr.d4 .tl-tx { color: var(--muted, #6B6663); }
         <table>
           <thead><tr><th>Section</th><th>Done</th><th>Open</th><th></th></tr></thead>
           <tbody>
-          <tr><td>1. Access & identity</td><td class="n">36</td><td class="n">4</td><td class="pcell"><span class="minibar"><i style="width:90%"></i></span> 90%</td></tr><tr><td>2. Admin Console</td><td class="n">71</td><td class="n">34</td><td class="pcell"><span class="minibar"><i style="width:68%"></i></span> 68%</td></tr><tr><td>2.9 Model benchmarking</td><td class="n">4</td><td class="n">1</td><td class="pcell"><span class="minibar"><i style="width:80%"></i></span> 80%</td></tr><tr><td>2.10 Admin console v2 — 🔨 *raised by Rupash 2026-08-17*</td><td class="n">28</td><td class="n">11</td><td class="pcell"><span class="minibar"><i style="width:72%"></i></span> 72%</td></tr><tr><td>2.11 Enterprise-grade sweep</td><td class="n">25</td><td class="n">7</td><td class="pcell"><span class="minibar"><i style="width:78%"></i></span> 78%</td></tr><tr><td>3. Infrastructure</td><td class="n">18</td><td class="n">8</td><td class="pcell"><span class="minibar"><i style="width:69%"></i></span> 69%</td></tr><tr><td>4. Data quality</td><td class="n">8</td><td class="n">2</td><td class="pcell"><span class="minibar"><i style="width:80%"></i></span> 80%</td></tr><tr><td>5. Knowledge — *Plan Phase 3, "ongoing"*</td><td class="n">12</td><td class="n">4</td><td class="pcell"><span class="minibar"><i style="width:75%"></i></span> 75%</td></tr><tr><td>6. MIRA's capability ladder — *Plan Phases 2, 6, 7, 8, 9, 10*</td><td class="n">32</td><td class="n">60</td><td class="pcell"><span class="minibar"><i style="width:35%"></i></span> 35%</td></tr><tr><td>7. Freshdesk AI assistant</td><td class="n">1</td><td class="n">6</td><td class="pcell"><span class="minibar"><i style="width:14%"></i></span> 14%</td></tr><tr><td>8. Commercial / Xero</td><td class="n">0</td><td class="n">6</td><td class="pcell"><span class="minibar"><i style="width:0%"></i></span> 0%</td></tr><tr><td>9. The other Brains</td><td class="n">4</td><td class="n">17</td><td class="pcell"><span class="minibar"><i style="width:19%"></i></span> 19%</td></tr><tr><td>10. Cost staging — *Plan §9*</td><td class="n">1</td><td class="n">6</td><td class="pcell"><span class="minibar"><i style="width:14%"></i></span> 14%</td></tr><tr><td>11. Adoption — *plan §10's third role*</td><td class="n">1</td><td class="n">4</td><td class="pcell"><span class="minibar"><i style="width:20%"></i></span> 20%</td></tr><tr><td>12. The role only Verz can fill — *Plan §10*</td><td class="n">0</td><td class="n">5</td><td class="pcell"><span class="minibar"><i style="width:0%"></i></span> 0%</td></tr><tr><td>13. Money redaction leaked through the byType buckets</td><td class="n">13</td><td class="n">0</td><td class="pcell"><span class="minibar"><i style="width:100%"></i></span> 100%</td></tr><tr><td>15. Platform architecture — Agent / Channel / Reasoner / Model separation</td><td class="n">73</td><td class="n">0</td><td class="pcell"><span class="minibar"><i style="width:100%"></i></span> 100%</td></tr><tr><td>16. The Company Brain platform — speed, learning, and the seams</td><td class="n">554</td><td class="n">10</td><td class="pcell"><span class="minibar"><i style="width:98%"></i></span> 98%</td></tr>
+          <tr><td>1. Access & identity</td><td class="n">36</td><td class="n">4</td><td class="pcell"><span class="minibar"><i style="width:90%"></i></span> 90%</td></tr><tr><td>2. Admin Console</td><td class="n">71</td><td class="n">34</td><td class="pcell"><span class="minibar"><i style="width:68%"></i></span> 68%</td></tr><tr><td>2.9 Model benchmarking</td><td class="n">4</td><td class="n">1</td><td class="pcell"><span class="minibar"><i style="width:80%"></i></span> 80%</td></tr><tr><td>2.10 Admin console v2 — 🔨 *raised by Rupash 2026-08-17*</td><td class="n">28</td><td class="n">11</td><td class="pcell"><span class="minibar"><i style="width:72%"></i></span> 72%</td></tr><tr><td>2.11 Enterprise-grade sweep</td><td class="n">25</td><td class="n">7</td><td class="pcell"><span class="minibar"><i style="width:78%"></i></span> 78%</td></tr><tr><td>3. Infrastructure</td><td class="n">18</td><td class="n">8</td><td class="pcell"><span class="minibar"><i style="width:69%"></i></span> 69%</td></tr><tr><td>4. Data quality</td><td class="n">8</td><td class="n">2</td><td class="pcell"><span class="minibar"><i style="width:80%"></i></span> 80%</td></tr><tr><td>5. Knowledge — *Plan Phase 3, "ongoing"*</td><td class="n">12</td><td class="n">4</td><td class="pcell"><span class="minibar"><i style="width:75%"></i></span> 75%</td></tr><tr><td>6. MIRA's capability ladder — *Plan Phases 2, 6, 7, 8, 9, 10*</td><td class="n">36</td><td class="n">58</td><td class="pcell"><span class="minibar"><i style="width:38%"></i></span> 38%</td></tr><tr><td>7. Freshdesk AI assistant</td><td class="n">1</td><td class="n">6</td><td class="pcell"><span class="minibar"><i style="width:14%"></i></span> 14%</td></tr><tr><td>8. Commercial / Xero</td><td class="n">0</td><td class="n">6</td><td class="pcell"><span class="minibar"><i style="width:0%"></i></span> 0%</td></tr><tr><td>9. The other Brains</td><td class="n">4</td><td class="n">17</td><td class="pcell"><span class="minibar"><i style="width:19%"></i></span> 19%</td></tr><tr><td>10. Cost staging — *Plan §9*</td><td class="n">1</td><td class="n">6</td><td class="pcell"><span class="minibar"><i style="width:14%"></i></span> 14%</td></tr><tr><td>11. Adoption — *plan §10's third role*</td><td class="n">1</td><td class="n">4</td><td class="pcell"><span class="minibar"><i style="width:20%"></i></span> 20%</td></tr><tr><td>12. The role only Verz can fill — *Plan §10*</td><td class="n">0</td><td class="n">5</td><td class="pcell"><span class="minibar"><i style="width:0%"></i></span> 0%</td></tr><tr><td>13. Money redaction leaked through the byType buckets</td><td class="n">13</td><td class="n">0</td><td class="pcell"><span class="minibar"><i style="width:100%"></i></span> 100%</td></tr><tr><td>15. Platform architecture — Agent / Channel / Reasoner / Model separation</td><td class="n">73</td><td class="n">0</td><td class="pcell"><span class="minibar"><i style="width:100%"></i></span> 100%</td></tr><tr><td>16. The Company Brain platform — speed, learning, and the seams</td><td class="n">554</td><td class="n">10</td><td class="pcell"><span class="minibar"><i style="width:98%"></i></span> 98%</td></tr>
           </tbody>
         </table>
       </details>
@@ -8900,7 +8908,7 @@ genuinely faster (28.2s vs 31.9s), so tier already buys speed as well as
 money. A non-reasoning model should therefore be tested on latency, not
 assumed to be a wash. Gate it on <code>npm run eval:v1</code> at 9/9.</p>
 </li>
-<li><p>6.16.5 ⬜ <strong>A deterministic fast path for the common question shapes</strong> —
+<li><p><del>6.16.5</del> ✅ <strong>ALREADY BUILT — stale ⬜.</strong> <code>lib/brain/fast-path.ts</code> and <code>lib/brain/fast-path-rules.ts</code> (16.A.6), three rules, <code>eval:fast-path</code> in the gate, each resolving through the same <code>executeBrainTool</code> a live model call would use. Its real share is still 0% because nobody has asked a question shaped like one of its rules since it shipped — which is a different fact from the rules not working, and is already recorded as such.
 <em>the biggest structural win available.</em> &quot;When does abc.com expire?&quot; does not
 need a model to plan anything; it needs a domain lookup and a date. Detect the
 shape with rules, run the query, and either format the answer directly or hand
@@ -8910,17 +8918,24 @@ failure mode is &quot;slow but correct&quot;. Same instinct as the rest of this 
 rules where rules suffice (<code>canonical_domain()</code> as a generated column, CP7-CP9
 as code), models where judgement is genuinely needed.</p>
 </li>
-<li><p>6.16.6 ⬜ <strong>Pre-emptive first lookup</strong> — if the question contains something
+<li><p><del>6.16.6</del> ✅ <strong>ALREADY BUILT — stale ⬜.</strong> <code>lib/brain/prefetch.ts</code> and <code>prefetch-candidates.ts</code> (16.A.7), with <code>eval:prefetch</code> in the gate. It fires <code>search_clients</code> at request start so the model&#39;s first tool call is already answered; the reasoner&#39;s <code>prefetchServed</code> telemetry records when it landed.
 shaped like a domain or a client name, run <code>search_clients</code> BEFORE the first
 model call and pass the result in alongside the question. Removes an entire
 round trip (~7s). Worst case is harmless: the model ignores data it did not
 need. Composes with 6.16.2 rather than duplicating it.</p>
 </li>
-<li><p>6.16.7 ⬜ <strong>Cap the reasoning effort on simple questions</strong> — Kimi spends most
+<li><p>🔨 6.16.7 <strong>Cap the reasoning effort on simple questions — NO LONGER UNVERIFIED. The knob exists, it works, and it is worth ~47% of the wait.</strong> Measured 2026-08-30 with <code>npm run probe:reasoning-effort</code> and <code>npm run probe:thinking-quality</code>. <strong>Not shipped</strong>: it changes every answer, so the flip is Rupash&#39;s.</p>
+<ul>
+<li><del>6.16.7.1</del> ⚠️ <strong>THREE OF THE FOUR SPELLINGS ARE ACCEPTED AND INERT, which is the dangerous outcome — they read as working controls.</strong> Against <code>kimi-k2.6</code> on one trivial question: <code>reasoning_effort: low</code> → 27 reasoning tokens (baseline 26), <code>reasoning_effort: minimal</code> → 30, <code>thinking_budget: 0</code> → 25. All returned HTTP 200. <strong>Only</strong> <code>thinking: {type: &quot;disabled&quot;}</code> does anything: <strong>26 → 1 reasoning tokens, 1,163ms → 436ms.</strong> An API that ignores an unknown field and answers 200 is how a setting comes to be believed in without being real, so acceptance was measured for EFFECT rather than taken as success.</li>
+<li><del>6.16.7.2</del> ✅ <strong>THEN JUDGED ON CORRECTNESS, because speed alone must never decide this.</strong> CLAUDE.md&#39;s benchmarking rule is <em>&quot;pass rate beside latency so a fast wrong model can never win the order&quot;</em>, and the risk here is specific: Kimi&#39;s hidden deliberation is where it decides WHICH TOOLS TO CALL, so disabling it could plausibly make it skip a lookup and answer from nothing — faster, and wrong. Run against the <strong>real nine v1 questions</strong>, judged by <code>lib/brain/eval-suite.ts</code>&#39;s own checkers rather than by a substring chosen here: <strong>thinking ON 20,532ms / 3,784 reasoning tokens / 7 of 9 · thinking OFF 10,941ms / 22 tokens / 7 of 9.</strong> Same correctness, same tool choices, 47% less wall clock.</li>
+<li><del>6.16.7.3</del> ⚠️ <strong>THE 7 OF 9 IS THE PROBE&#39;S CEILING, NOT THE SYSTEM&#39;S — said plainly so nobody quotes it as a regression.</strong> <code>eval:v1</code> against production is 9/9. Both failures here are the harness&#39;s own and identical on both arms: it does not dispatch <code>client_tickets</code>, and its de-spaced search cannot match a bare <code>abc.com</code>. Both arms carry the same handicap, so the COMPARISON holds; the absolute number does not transfer.</li>
+<li>6.16.7.4 ⛔ <strong>ROADBLOCK — the flip is Rupash&#39;s, and it needs one thing measured first.</strong> This changes how every answer is produced, so it is not something to switch on unattended. Two open questions: <strong>which tiers</strong> (the simple tier alone is what this item asks for; all tiers is a bigger claim), and <strong><code>eval:v1</code> at 9/9 against production with it on</strong>, which needs a deploy because that suite tests the deployed app. The implementation is small — the adapter builds its request through <code>createOpenAICompatible</code>, so the field goes in via a <code>fetch</code> wrapper — and per CLAUDE.md&#39;s config rule it should ship <strong>defaulting to what the code does today</strong>, so turning it on is a settings change rather than a deploy.</li>
+<li><del>6.16.7.5</del> ✅ <strong>Both probes are kept and named</strong>, because this question took two months to get answered and should not need asking a third time: <code>npm run probe:reasoning-effort</code> (does a knob exist, and does it do anything) and <code>npm run probe:thinking-quality</code> (does it stay correct). Neither is in <code>gate</code> — they call the real model and cost money, the same reason <code>compare:tools</code> and <code>compare:paths</code> are not.
 of each turn deliberating in a hidden channel (the reason the classifier&#39;s
 token cap had to be 512, not 8). If Moonshot exposes a reasoning-effort or
 thinking-budget parameter this could be the single largest lever. <strong>UNVERIFIED
-— check their API docs before planning on it.</strong></p>
+— check their API docs before planning on it.</strong></li>
+</ul>
 </li>
 <li><p>6.16.8 ⬜ <strong>Split fast and strong across turns</strong> — tool SELECTION is
 mechanical, answer COMPOSITION is where quality lives. A fast model could drive

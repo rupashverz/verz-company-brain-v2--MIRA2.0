@@ -2737,7 +2737,7 @@ human questions median 7.8s with a p90 of 38s, so it is the tail being felt.
   money. A non-reasoning model should therefore be tested on latency, not
   assumed to be a wash. Gate it on `npm run eval:v1` at 9/9.
 
-- 6.16.5 ⬜ **A deterministic fast path for the common question shapes** —
+- ~~6.16.5~~ ✅ **ALREADY BUILT — stale ⬜.** `lib/brain/fast-path.ts` and `lib/brain/fast-path-rules.ts` (16.A.6), three rules, `eval:fast-path` in the gate, each resolving through the same `executeBrainTool` a live model call would use. Its real share is still 0% because nobody has asked a question shaped like one of its rules since it shipped — which is a different fact from the rules not working, and is already recorded as such.
   *the biggest structural win available.* "When does abc.com expire?" does not
   need a model to plan anything; it needs a domain lookup and a date. Detect the
   shape with rules, run the query, and either format the answer directly or hand
@@ -2746,12 +2746,17 @@ human questions median 7.8s with a p90 of 38s, so it is the tail being felt.
   failure mode is "slow but correct". Same instinct as the rest of this codebase:
   rules where rules suffice (`canonical_domain()` as a generated column, CP7-CP9
   as code), models where judgement is genuinely needed.
-- 6.16.6 ⬜ **Pre-emptive first lookup** — if the question contains something
+- ~~6.16.6~~ ✅ **ALREADY BUILT — stale ⬜.** `lib/brain/prefetch.ts` and `prefetch-candidates.ts` (16.A.7), with `eval:prefetch` in the gate. It fires `search_clients` at request start so the model's first tool call is already answered; the reasoner's `prefetchServed` telemetry records when it landed.
   shaped like a domain or a client name, run `search_clients` BEFORE the first
   model call and pass the result in alongside the question. Removes an entire
   round trip (~7s). Worst case is harmless: the model ignores data it did not
   need. Composes with 6.16.2 rather than duplicating it.
-- 6.16.7 ⬜ **Cap the reasoning effort on simple questions** — Kimi spends most
+- 🔨 6.16.7 **Cap the reasoning effort on simple questions — NO LONGER UNVERIFIED. The knob exists, it works, and it is worth ~47% of the wait.** Measured 2026-08-30 with `npm run probe:reasoning-effort` and `npm run probe:thinking-quality`. **Not shipped**: it changes every answer, so the flip is Rupash's.
+  - ~~6.16.7.1~~ ⚠️ **THREE OF THE FOUR SPELLINGS ARE ACCEPTED AND INERT, which is the dangerous outcome — they read as working controls.** Against `kimi-k2.6` on one trivial question: `reasoning_effort: low` → 27 reasoning tokens (baseline 26), `reasoning_effort: minimal` → 30, `thinking_budget: 0` → 25. All returned HTTP 200. **Only** `thinking: {type: "disabled"}` does anything: **26 → 1 reasoning tokens, 1,163ms → 436ms.** An API that ignores an unknown field and answers 200 is how a setting comes to be believed in without being real, so acceptance was measured for EFFECT rather than taken as success.
+  - ~~6.16.7.2~~ ✅ **THEN JUDGED ON CORRECTNESS, because speed alone must never decide this.** CLAUDE.md's benchmarking rule is *"pass rate beside latency so a fast wrong model can never win the order"*, and the risk here is specific: Kimi's hidden deliberation is where it decides WHICH TOOLS TO CALL, so disabling it could plausibly make it skip a lookup and answer from nothing — faster, and wrong. Run against the **real nine v1 questions**, judged by `lib/brain/eval-suite.ts`'s own checkers rather than by a substring chosen here: **thinking ON 20,532ms / 3,784 reasoning tokens / 7 of 9 · thinking OFF 10,941ms / 22 tokens / 7 of 9.** Same correctness, same tool choices, 47% less wall clock.
+  - ~~6.16.7.3~~ ⚠️ **THE 7 OF 9 IS THE PROBE'S CEILING, NOT THE SYSTEM'S — said plainly so nobody quotes it as a regression.** `eval:v1` against production is 9/9. Both failures here are the harness's own and identical on both arms: it does not dispatch `client_tickets`, and its de-spaced search cannot match a bare `abc.com`. Both arms carry the same handicap, so the COMPARISON holds; the absolute number does not transfer.
+  - 6.16.7.4 ⛔ **ROADBLOCK — the flip is Rupash's, and it needs one thing measured first.** This changes how every answer is produced, so it is not something to switch on unattended. Two open questions: **which tiers** (the simple tier alone is what this item asks for; all tiers is a bigger claim), and **`eval:v1` at 9/9 against production with it on**, which needs a deploy because that suite tests the deployed app. The implementation is small — the adapter builds its request through `createOpenAICompatible`, so the field goes in via a `fetch` wrapper — and per CLAUDE.md's config rule it should ship **defaulting to what the code does today**, so turning it on is a settings change rather than a deploy.
+  - ~~6.16.7.5~~ ✅ **Both probes are kept and named**, because this question took two months to get answered and should not need asking a third time: `npm run probe:reasoning-effort` (does a knob exist, and does it do anything) and `npm run probe:thinking-quality` (does it stay correct). Neither is in `gate` — they call the real model and cost money, the same reason `compare:tools` and `compare:paths` are not.
   of each turn deliberating in a hidden channel (the reason the classifier's
   token cap had to be 512, not 8). If Moonshot exposes a reasoning-effort or
   thinking-budget parameter this could be the single largest lever. **UNVERIFIED
