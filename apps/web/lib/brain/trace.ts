@@ -159,6 +159,30 @@ function summariseCore(
   }
 
   switch (toolName) {
+    // ── THE SPECIALISTS (2026-08-29) ──────────────────────────────────────
+    //
+    // One case for all eight: they share a return shape on purpose
+    // (`{ clientId, rows, found }`), so the summariser does not need eight
+    // near-identical branches that could drift. The tool NAME already says
+    // which specialist ran — repeating it in the summary would be noise.
+    //
+    // `found` rather than `rows.length`: the field is stated on every result
+    // including the empty one, because "no hosting on file" and "we did not
+    // fetch the hosting" are different facts and a bare empty array cannot
+    // tell them apart.
+    case "get_maintenance":
+    case "get_service_credits":
+    case "get_domains":
+    case "get_hosting":
+    case "get_ssl":
+    case "get_cdn":
+    case "get_contacts":
+    case "get_websites": {
+      const n = typeof r.found === "number" ? r.found : Array.isArray(r.rows) ? r.rows.length : 0;
+      const withheld = typeof r.access_note === "string" ? " [money redacted]" : "";
+      return { summary: `${n} row(s)${withheld}`, rows: n, ok: true };
+    }
+
     case "search_clients": {
       const n = Array.isArray(r.matches) ? r.matches.length : 0;
       const names = (r.matches as Array<{ name?: string }> | undefined)

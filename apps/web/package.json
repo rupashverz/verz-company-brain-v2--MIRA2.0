@@ -190,7 +190,8 @@
     "eval:answer-footer": "node evals/answer-footer.mjs",
     "eval:money-boundary": "node evals/money-boundary.mjs",
     "eval:spend-cap": "node evals/spend-cap.mjs",
-    "probe:parallel-tools": "node scripts/probe-parallel-tools.mjs"
+    "probe:parallel-tools": "node scripts/probe-parallel-tools.mjs",
+    "compare:tools": "node scripts/compare-tools.mjs"
   },
   "dependencies": {
     "@ai-sdk/openai-compatible": "^3.0.37",

@@ -171,6 +171,53 @@ export function extractCitations(toolName: string, result: unknown): Citation[] 
       break;
     }
 
+    // The specialists. Each returns rows from ONE source, so the citation is
+    // whichever identifier that source uses — a Lark record id for a service
+    // line, a Laravel id for a maintenance row. Written from the columns
+    // `tools-focused.ts` actually selects, not from what they might hold.
+    case "get_domains":
+    case "get_hosting":
+    case "get_ssl":
+    case "get_cdn": {
+      for (const row of arr("rows")) {
+        // v_service_expiry exposes the service_lines PK as `id`; the Lark
+        // record id is not selected there, so the row's own id is what a
+        // person can actually look up.
+        const id = clean(row.id);
+        if (!id) continue;
+        out.push({
+          system: "lark",
+          label: short(row.domain || row.description || row.line_type || "service line"),
+          ref: id,
+          match: distinctive(id, row.domain, row.provider, row.renew_note, dateForms(row.expires_at)),
+        });
+      }
+      break;
+    }
+
+    case "get_maintenance":
+    case "get_service_credits": {
+      for (const row of arr("rows")) {
+        const id = clean(row.id);
+        if (!id) continue;
+        out.push({
+          system: "laravel",
+          label: short(row.project_name || row.plan_type || "maintenance record"),
+          ref: `#${id}`,
+          match: distinctive(id, row.plan_type, dateForms(row.end_date), dateForms(row.start_date)),
+        });
+      }
+      break;
+    }
+
+    // get_contacts and get_websites are deliberately NOT cited. A contact or a
+    // site is not a RECORD an answer rests on the way a contract or a hosting
+    // line is — citing "we hold this person's email" adds noise to a footer
+    // whose job is to name the records a claim came from.
+    case "get_contacts":
+    case "get_websites":
+      break;
+
     case "knowledge_search": {
       for (const d of arr("documents")) {
         const title = clean(d.title);

@@ -4,6 +4,18 @@ import { getClient360 } from "@/lib/brain/client360";
 import { getWebsite360, findWebsitesByDomain } from "@/lib/brain/website360";
 import { checkSite, compareWithRecord } from "@/lib/brain/live-check";
 import { redactMoney, coveredTotal } from "@/lib/brain/redact";
+// ONE TOOL, ONE THING (2026-08-29). The specialists the agent orchestrates
+// instead of one client_360 that fetches everything. See tools-focused.ts.
+import {
+  getMaintenance,
+  getServiceCredits,
+  getDomains,
+  getHosting,
+  getSsl,
+  getCdn,
+  getContacts,
+  getWebsites,
+} from "@/lib/brain/tools-focused";
 import { cite, denominatedCount } from "@/lib/brain/provenance";
 import { loadTruth, qualifier, type TruthDeclaration } from "@/lib/brain/truth-hierarchy";
 import { isVerzOwnDomain } from "@/lib/verz-domains";
@@ -323,6 +335,134 @@ export const brainTools: LlmToolDef[] = [
         },
       },
       required: ["dimension"],
+    },
+  },
+  /* ── THE SPECIALISTS (2026-08-29) ────────────────────────────────────────
+   *
+   * Rupash: "I need exactly one tool doing one thing." Each of these answers
+   * ONE question about ONE client and returns only the columns that answer it.
+   *
+   * "Give me a complete overview of ABC" is now an ORCHESTRATION, not a tool:
+   * the agent calls the several it needs, they run together (reasoner.ts
+   * dispatches a round's calls in parallel), and it combines the results. The
+   * model was measured emitting all six at once before these were written —
+   * `npm run probe:parallel-tools`.
+   *
+   * `client_360` still exists alongside them, deliberately, until
+   * `npm run compare:tools` shows which path is faster on real questions.
+   * Deleting the working path before measuring the replacement is how a
+   * "cleaner" architecture ships slower and nobody notices.
+   */
+  {
+    name: "get_maintenance",
+    description: "MAINTENANCE CONTRACTS for one client and nothing else: plan type, start and end dates, days until each ends, and the platform. NOT service credits (use get_service_credits), NOT hosting (use get_hosting). Use when the question is about contracts, cover, or renewal dates.",
+    parameters: {
+      type: "object",
+      properties: {
+        clientId: {
+          type: "string",
+          description: "The client's Supabase id (uuid), from search_clients.",
+        },
+      },
+      required: ["clientId"],
+    },
+  },
+  {
+    name: "get_service_credits",
+    description: "SERVICE CREDITS (man-hours) for one client and nothing else: contracted, used and remaining, with credit_type 'paid' (bought as a Service Credits record) or 'free' (included in a package) — always say which, since a balance of bought hours and a balance of bundled hours mean different things. NOT contract dates (use get_maintenance).",
+    parameters: {
+      type: "object",
+      properties: {
+        clientId: {
+          type: "string",
+          description: "The client's Supabase id (uuid), from search_clients.",
+        },
+      },
+      required: ["clientId"],
+    },
+  },
+  {
+    name: "get_domains",
+    description: "DOMAIN REGISTRATIONS for one client and nothing else: the domain, registrar/provider, expiry date and days until it expires, status and any renewal note. NOT hosting and NOT SSL — they are separate tools.",
+    parameters: {
+      type: "object",
+      properties: {
+        clientId: {
+          type: "string",
+          description: "The client's Supabase id (uuid), from search_clients.",
+        },
+      },
+      required: ["clientId"],
+    },
+  },
+  {
+    name: "get_hosting",
+    description: "HOSTING LINES for one client and nothing else: plan, provider, expiry date and days until expiry, status and renewal note. NOT the domain and NOT the certificate — separate tools.",
+    parameters: {
+      type: "object",
+      properties: {
+        clientId: {
+          type: "string",
+          description: "The client's Supabase id (uuid), from search_clients.",
+        },
+      },
+      required: ["clientId"],
+    },
+  },
+  {
+    name: "get_ssl",
+    description: "SSL CERTIFICATES for one client and nothing else: which certificates are on file, their expiry dates and days remaining. Recorded dates, not a live check — use live_site_check to verify against the real certificate.",
+    parameters: {
+      type: "object",
+      properties: {
+        clientId: {
+          type: "string",
+          description: "The client's Supabase id (uuid), from search_clients.",
+        },
+      },
+      required: ["clientId"],
+    },
+  },
+  {
+    name: "get_cdn",
+    description: "CDN / Cloudflare LINES for one client and nothing else, with expiry and status.",
+    parameters: {
+      type: "object",
+      properties: {
+        clientId: {
+          type: "string",
+          description: "The client's Supabase id (uuid), from search_clients.",
+        },
+      },
+      required: ["clientId"],
+    },
+  },
+  {
+    name: "get_contacts",
+    description: "CONTACTS for one client and nothing else: name, email, phone, role, which is primary, and whether the person is Verz staff rather than the client's own.",
+    parameters: {
+      type: "object",
+      properties: {
+        clientId: {
+          type: "string",
+          description: "The client's Supabase id (uuid), from search_clients.",
+        },
+      },
+      required: ["clientId"],
+    },
+  },
+  {
+    name: "get_websites",
+    description: "WEBSITES for one client and nothing else: each domain, its technology, and its derived site_status — the correct answer to whether a given site is still covered.",
+    parameters: {
+      type: "object",
+      properties: {
+        clientId: {
+          type: "string",
+          description: "The client's Supabase id (uuid), from search_clients.",
+        },
+      },
+      required: ["clientId"],
     },
   },
   {
@@ -1319,6 +1459,57 @@ export async function executeBrainTool(
             ? "Counts are per maintenance record, not per client — a client with several years of history is counted once per period. 'Unknown' means the source row had no value set."
             : undefined,
       };
+    }
+
+    /* The specialists. Each is one query and one purpose — see
+     * tools-focused.ts. Money is redacted inside each function rather than
+     * here, so a new specialist cannot ship without it. */
+    case "get_maintenance": {
+      const clientId = String(args.clientId ?? "");
+      if (!clientId) return { error: "clientId is required" };
+      return await getMaintenance(supabase, clientId, !capabilities || capabilities.has("client.money"));
+    }
+
+    case "get_service_credits": {
+      const clientId = String(args.clientId ?? "");
+      if (!clientId) return { error: "clientId is required" };
+      return await getServiceCredits(supabase, clientId);
+    }
+
+    case "get_domains": {
+      const clientId = String(args.clientId ?? "");
+      if (!clientId) return { error: "clientId is required" };
+      return await getDomains(supabase, clientId, !capabilities || capabilities.has("client.money"));
+    }
+
+    case "get_hosting": {
+      const clientId = String(args.clientId ?? "");
+      if (!clientId) return { error: "clientId is required" };
+      return await getHosting(supabase, clientId, !capabilities || capabilities.has("client.money"));
+    }
+
+    case "get_ssl": {
+      const clientId = String(args.clientId ?? "");
+      if (!clientId) return { error: "clientId is required" };
+      return await getSsl(supabase, clientId, !capabilities || capabilities.has("client.money"));
+    }
+
+    case "get_cdn": {
+      const clientId = String(args.clientId ?? "");
+      if (!clientId) return { error: "clientId is required" };
+      return await getCdn(supabase, clientId, !capabilities || capabilities.has("client.money"));
+    }
+
+    case "get_contacts": {
+      const clientId = String(args.clientId ?? "");
+      if (!clientId) return { error: "clientId is required" };
+      return await getContacts(supabase, clientId);
+    }
+
+    case "get_websites": {
+      const clientId = String(args.clientId ?? "");
+      if (!clientId) return { error: "clientId is required" };
+      return await getWebsites(supabase, clientId);
     }
 
     case "live_site_check": {
