@@ -3,7 +3,7 @@ import { Panel } from "@/components/ui/panel";
 import { SavedViews } from "@/components/admin/saved-views";
 import { supabaseService } from "@/lib/supabase";
 import { requireAdmin } from "@/lib/admin/guard";
-import { readListState, ListSearch, Pager } from "@/lib/admin/list-controls";
+import { readListState, ListSearch, ListFilters, Pager } from "@/lib/admin/list-controls";
 import { PageHeader } from "@/components/ui/section";
 import { TableWrap, Table, THead, TBody, TR, TH, TD } from "@/components/ui/table";
 import { Badge } from "@/components/ui/badge";
@@ -36,6 +36,8 @@ export default async function QuestionsPage({
 
   const supabase = supabaseService();
   const state = readListState(searchParams, { perPage: 50 });
+  /** Next gives a repeated query param as an array; take the first. Same shape `readListState` uses internally. */
+  const one = (v: string | string[] | undefined) => (Array.isArray(v) ? v[0] : v) ?? "";
 
   let query = supabase
     .from("ai_conversations")
@@ -56,7 +58,33 @@ export default async function QuestionsPage({
     );
   }
 
-  const { data: conversations, count } = await query.range(
+  // ── 2.11.2.4 — FILTER BY CHANNEL AND BY RATING ───────────────────────────
+  //
+  // The free-text search above already reaches `channel`, so a channel FILTER
+  // is not about finding a word — it is about the one operation this page
+  // exists for and could not do: **separating people from machines.** CLAUDE.md
+  // records the dashboard reporting 289 questions when real human usage was 37,
+  // and names the rule (*"the `api` channel is not adoption"*). One click now
+  // does that, instead of reading the channel column and doing it by eye.
+  //
+  // Rating had no filter at all, and it is the quality-review workflow: *"show
+  // me the answers somebody marked wrong"*. Three states, not two —
+  // `rating` is `smallint check (rating in (-1,1))` and NULL means nobody
+  // said. **Unrated is offered as its own choice rather than folded in with
+  // the approved**, the same rule the feedback reports already follow: treating
+  // silence as approval is how a feedback system lies.
+  const channel = one(searchParams.channel);
+  const rating = one(searchParams.rating);
+  if (channel) query = query.eq("channel", channel);
+  if (rating === "up") query = query.eq("rating", 1);
+  else if (rating === "down") query = query.eq("rating", -1);
+  else if (rating === "unrated") query = query.is("rating", null);
+
+  // `error` destructured — PostgREST answers a bad column with an error and a
+  // null `data`, which renders here as "nobody has asked anything". On the page
+  // that IS the adoption measure, that is the most misleading empty state in
+  // the console.
+  const { data: conversations, count, error } = await query.range(
     (state.page - 1) * state.perPage,
     state.page * state.perPage - 1
   );
@@ -68,6 +96,53 @@ export default async function QuestionsPage({
     ? await supabase.from("employees").select("id, full_name").in("id", askerIds)
     : { data: [] };
   const askerName = Object.fromEntries((askers ?? []).map((a) => [a.id, a.full_name]));
+
+  // ── THE FILTER OPTIONS, WITH COUNTS ──────────────────────────────────────
+  //
+  // Counts are the point, not decoration: "api 1,249 · mira-lark 219" is the
+  // machine-versus-people split stated on the screen, which is the fact this
+  // page kept getting read wrong without. Two narrow columns over a bounded
+  // window rather than a GROUP BY, because PostgREST has no aggregate and the
+  // window is what keeps this from re-reading the table as it grows.
+  //
+  // **The cap is named on screen when it bites** rather than silently
+  // truncating — a count that quietly stops being the whole picture is the
+  // dashboard-overstating-itself failure in a smaller costume.
+  const OPTION_WINDOW = 5000;
+  const { data: facetRows } = await supabase
+    .from("ai_conversations")
+    .select("channel, rating")
+    .order("created_at", { ascending: false })
+    .limit(OPTION_WINDOW);
+  const facets = facetRows ?? [];
+  const channelCounts = new Map<string, number>();
+  let up = 0;
+  let down = 0;
+  let unrated = 0;
+  for (const r of facets) {
+    const c = String(r.channel ?? "—");
+    channelCounts.set(c, (channelCounts.get(c) ?? 0) + 1);
+    if (r.rating === 1) up++;
+    else if (r.rating === -1) down++;
+    else unrated++;
+  }
+  const channelOptions = [...channelCounts.entries()]
+    .sort((a, b) => b[1] - a[1])
+    .map(([value, count]) => ({ value, label: value, count }));
+  const filterGroups = [
+    { key: "channel", label: "Channel", options: channelOptions },
+    {
+      key: "rating",
+      label: "Rating",
+      options: [
+        { value: "up", label: "👍 helpful", count: up },
+        { value: "down", label: "👎 wrong", count: down },
+        // Never folded in with the approved: silence is not approval.
+        { value: "unrated", label: "not rated", count: unrated },
+      ],
+    },
+  ];
+  const activeFilters = { channel, rating };
 
   // ── WHICH TOOLS RAN, AND WHETHER ANY FAILED (2.4.6.1 / 2.4.6.3) ──────────
   //
@@ -194,13 +269,31 @@ export default async function QuestionsPage({
         count={total}
         actions={<SavedViews screen="questions" />}
         toolbar={
-        <ListSearch
-          basePath="/admin/activity/questions"
-          state={state}
-          placeholder="Search question, channel or model…"
-          total={total}
-          shown={conversations?.length ?? 0}
-        />
+        <div className="flex w-full flex-col gap-2">
+          <ListSearch
+            basePath="/admin/activity/questions"
+            state={state}
+            placeholder="Search question, channel or model…"
+            total={total}
+            shown={conversations?.length ?? 0}
+            /* Without this, searching silently clears the active filter and
+               returns the full list — which reads as the filter breaking
+               rather than as a lost parameter. */
+            extra={activeFilters}
+          />
+          <ListFilters
+            basePath="/admin/activity/questions"
+            state={state}
+            extra={activeFilters}
+            groups={filterGroups}
+          />
+          {facets.length >= OPTION_WINDOW && (
+            <p className="text-xs text-muted-foreground">
+              Counts are over the most recent {OPTION_WINDOW.toLocaleString()} questions, not all{" "}
+              {total.toLocaleString()} — the filters themselves still search everything.
+            </p>
+          )}
+        </div>
         }
       >
         <TableWrap flush>
@@ -213,7 +306,19 @@ export default async function QuestionsPage({
             </tr>
           </THead>
           <TBody>
-            {!conversations?.length && (
+            {/* A read failure and an empty result mean opposite things here:
+                this list IS the adoption measure, so "nobody asked anything"
+                is a conclusion somebody might act on. Never let a PostgREST
+                error render as that. */}
+            {error && (
+              <tr>
+                <TD colSpan={8} className="py-8 text-center text-sm text-destructive">
+                  The questions could not be read: {error.message}. This is <strong>not</strong> the
+                  same as nobody having asked anything — do not read this as usage.
+                </TD>
+              </tr>
+            )}
+            {!error && !conversations?.length && (
               <tr>
                 <TD colSpan={8} className="py-8 text-center text-muted-foreground">
                   Nothing matches that.
