@@ -13,6 +13,7 @@ import { getAssistantConfig, promptVersionVerdict } from "@/lib/brain/assistant-
 import { shortDigest } from "@/lib/brain/prompt-digest";
 import { agentsBehind, asChannelKey, type AgentBehindDoor } from "@/lib/brain/channels";
 import { GroupsTable } from "./groups-table";
+import { EscalationTable } from "./escalation-table";
 import { ConfigEditor } from "./config-editor";
 import { AgentSettings } from "./agent-settings";
 import { requireAdmin } from "@/lib/admin/guard";
@@ -92,6 +93,37 @@ export default async function AssistantPage({ params }: { params: { key: string 
       supabase.from("assistant_tools").select("tool_name, permission_key, enabled").eq("assistant_key", key),
       supabase.from("role_assistants").select("role_key").eq("assistant_key", key),
     ]);
+
+  // 2.10.4.5 — who this agent names when it cannot answer. Both queries are
+  // needed together: the routes, and the directory the picker offers, because
+  // 0054's FK means a route may only ever name somebody who really exists.
+  const [{ data: escalationRoutes }, { data: activePeople }] = await Promise.all([
+    supabase
+      .from("escalation_routes")
+      .select("id, topic, employee_id, priority, note, active")
+      .eq("assistant_key", key)
+      .order("topic")
+      .order("priority"),
+    // SUSPENDED PEOPLE ARE EXCLUDED, and this was found by testing rather than
+    // reasoned out. The first version filtered on `active` alone and offered
+    // **Prem Dotsquares** — one of 5 suspended accounts, all of them the
+    // outside agencies CLAUDE.md's sync rule deliberately parks there
+    // (`@dotsquares.com`, `@expericia.com`).
+    //
+    // `active` and `suspended` are different facts, and this is the screen
+    // where conflating them does visible damage: **inactive means NOT HERE,
+    // suspended means here but not allowed.** A suspended account is a real,
+    // present person — so they pass an `active` filter — who may not use the
+    // Brain at all. Naming one as an escalation target has MIRA telling a Verz
+    // colleague to go and ask somebody at another company.
+    supabase
+      .from("employees")
+      .select("id, full_name")
+      .eq("active", true)
+      .neq("role_key", "suspended")
+      .not("full_name", "is", null)
+      .order("full_name"),
+  ]);
 
   // Resolve who added each group, in one query rather than per row.
   const addedByIds = [...new Set((chats ?? []).map((c) => c.added_by_open_id).filter(Boolean))];
@@ -558,6 +590,25 @@ export default async function AssistantPage({ params }: { params: { key: string 
         assistantKey={key}
         assistantName={assistant.name}
         chats={(chats ?? []).map((c) => ({ ...c, added_by_name: nameByOpenId[c.added_by_open_id ?? ""] ?? null }))}
+      />
+
+      {/* ---- Escalation routes (2.10.4.5) ---- */}
+      <SectionHeader
+        title="Who to escalate to"
+        description={
+          <>
+            The names {assistant.name} gives when she cannot answer — the only data in this console
+            that gets said out loud to a colleague. Migration 0054 made this a table rather than a
+            prompt constant precisely so a person changing roles would not need a deploy; until now
+            it needed one anyway, because nothing could edit it.
+          </>
+        }
+      />
+      <EscalationTable
+        assistantKey={key}
+        assistantName={assistant.name}
+        routes={escalationRoutes ?? []}
+        people={(activePeople ?? []) as Array<{ id: string; full_name: string }>}
       />
 
       {/* ---- Data sources ---- */}

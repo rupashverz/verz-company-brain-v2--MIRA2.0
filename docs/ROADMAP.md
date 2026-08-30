@@ -330,7 +330,7 @@ Information architecture is his: anything that differs per assistant lives under
   the API enforces with, and in ONE query rather than 126 (migration 0037)
 - 2.2.8 ✅ Bulk role assignment — scoped to what is on screen, one audit row per
   person, per-person grants and denies deliberately left alone
-- 2.2.9 ⬜ Per-person activity: what they asked, what they were refused
+- ~~2.2.9~~ ✅ **Per-person activity — ALREADY BUILT, this was stale.** `/admin/people/[id]` shows what a person asked AND what they were refused, reading `ai_conversations` and `access_refusals` — including the subtlety that refusals are matched on `lark_open_id`, because the whole point of a refusal is that identity resolution declined to produce an employee id.
 
 ### 2.3 Roles — ✅
 - 2.3.1 ✅ Editable role × capability matrix
@@ -422,7 +422,7 @@ Everything here was already being *written* and read by nothing.
   - 2.5.1.1 ✅ Source, schedule, last run, status, summary
   - 2.5.1.2 ⬜ Credential status / test-connection
   - 2.5.1.3 ⬜ Re-run from the UI (needs §3.1)
-- 2.5.2 **Backups** — ⬜ list, trigger, download; `npm run backup` is CLI-only
+- 🔨 2.5.2 **Backups** — list and trigger are BUILT at `/admin/platform/backups`; **download is the only part left**, and it is not a button. Backups live on an orphan `backups` git branch, so "download" means fetching a blob from GitHub with a token the browser must never hold — it wants a server route that streams it, and it puts real client data one click from a laptop. Worth doing deliberately rather than as the last box in a list.
 - 2.5.3 **Audit log** — 🔨 `/admin/platform/audit` *2.5.3.3 still open*
   - 2.5.3.1 ✅ Last 20 writes on Platform, the full log on its own page
   - 2.5.3.2 ✅ Filter by table, person and action, paginated, **server-side via
@@ -434,7 +434,7 @@ Everything here was already being *written* and read by nothing.
 - 2.5.4 **Refusals** — ✅ with the reason. Someone turned away reports it as the
   bot being broken; a refusal and an outage are the same symptom from a chat
 - 2.5.5 **Questions** — ✅ channel, model, latency; also the §11 adoption measure
-- 2.5.6 **Settings** — ⬜ `BRAIN_ACCESS_MODE` and similar, env vars today
+- ~~2.5.6~~ ✅ **Settings — ALREADY BUILT, this was stale.** `/admin/platform/settings` reads the `settings` table and edits it through a real form; the values stopped being env-var-only when that table arrived. Verified by reading the page rather than by trusting the ⬜.
 - 2.5.7 **Approval queue** — ⬜ the human gate for §6.10; nothing needs it yet
 - 2.5.8 **Answer quality** — ✅ `/admin/platform/quality`. Ratings, the questions
   MIRA could not ground in a real client, and per-tool error and empty rates.
@@ -736,7 +736,12 @@ onto the same screen.
 - 2.10.4.4 ✅ **Settings screen** (2.5.6): access mode, rate limits, daily caps,
   routing toggles. Today each is an env var, so changing one is a deploy and
   none of it is audited
-- 2.10.4.5 ⬜ Escalation routes editor (0054 is a table with no UI)
+- ~~2.10.4.5~~ ✅ **DONE 2026-08-30 — the escalation routes editor, and it was the one genuine gap in this lane.** 0054 put Rupash's real routing in a table *specifically* so a person changing roles would not need a deploy: *"people change roles, and a hardcoded name means a deploy to fix a misdirected escalation."* **Nothing could write that table for two months, so it needed one anyway** — a table only an engineer can edit is a hardcoded name with extra steps. Migration 0180 plus `/api/admin/escalation-routes` plus an editor on the agent's own page.
+  - ~~2.10.4.5.1~~ ✅ **NO NEW WRITE PATH — 0180 is two INSERTs and nothing else.** `admin_audited_write` (0076) already performs every mutating admin action so the change and its audit row commit together, and refuses any column absent from `admin_writable_fields` / `admin_writable_keys`. Adding an editable table therefore costs a data change, not a new `SECURITY DEFINER` function nobody reviews. **That is the design paying off**, and it is why this took a migration of two statements.
+  - ~~2.10.4.5.2~~ ✅ **`id` and `created_at` are deliberately NOT settable**, asserted in the migration rather than left to convention: an admin who could set a row's identity or backdate its appearance could rewrite what the audit trail points at. `id` is on the KEY list only, which is how a route is addressed for update or delete.
+  - ~~2.10.4.5.3~~ ✅ **A topic may not be left with nobody on it.** Standing down or deleting the last ACTIVE route for a topic is refused with the reason. The failure it prevents is silent and delayed — MIRA carries on answering, and the first person to hit that topic gets no name at the moment they needed one. Counts the OTHER active routes, so it answers *"after this edit"* rather than *"right now"*, and **fails closed**: if the count cannot be read the edit is refused, because an unreadable check is not a passed one.
+  - ~~2.10.4.5.4~~ ⚠️ **TESTING IT FOUND A REAL DEFECT: the picker offered SUSPENDED people.** The first version filtered on `active` alone and offered *Prem Dotsquares* — one of **5 suspended accounts, all of them the outside agencies** the sync rule deliberately parks there (`@dotsquares.com`, `@expericia.com`). **Inactive means NOT HERE; suspended means here but not allowed** — a distinction CLAUDE.md already draws, and this is the screen where conflating them does visible damage: MIRA would tell a Verz colleague to go and ask somebody at another company who cannot even use the Brain. Now `neq(role_key, 'suspended')`.
+  - ~~2.10.4.5.5~~ ✅ **Proved end to end against the live database, not by reading it.** Insert, update a permitted column, delete, clean up — plus the two that matter most: a column NOT on the allowlist (`created_at`) and a WHERE key NOT on the key list (`topic`) were both **refused by the database**, which is what shows the allowlists are live rather than decorative. 7 real routes untouched, 0 test rows left. `eval:admin-auth` went 88 → **90** on its own, because it reads the route directory rather than a list somebody maintains.
 - 2.10.4.6 ⬜ Approval tiers per role (2.3.7, `max_approval_tier` unused)
 - 2.10.4.7 ✅ **Triage a thumbs-down: mark handled, with a note** (0064). The
   note is required rather than optional — "handled" alone cannot be told apart
@@ -945,7 +950,7 @@ CLIENT, which is the record this whole system is about.
 - 🔨 2.11.2.7 **Bulk actions beyond People** — two of the three named are settled, one is real remaining work
   - ~~2.11.2.7.1~~ ✅ **Site health, acknowledge many: ALREADY BUILT.** `admin_site_checks_batch_acknowledge` (migration 0078) does one UPDATE across up to 500 domains plus N audit inserts in a single transaction — and 0078's own header explains why it is bespoke rather than reusing `admin_audited_write`: a crash after the UPDATE but before the audits was the largest blast radius in the console.
   - ~~2.11.2.7.2~~ ✅ **Knowledge retag/delete: NOT WORTH IT at this size.** 16 documents. Bulk actions exist to save a person from repeating themselves twenty times; over sixteen rows the picker costs more than it saves, and every one of them is individually reachable.
-  - 2.11.2.7.3 ⬜ **Questions, mark reviewed — the one that is genuinely missing, and it is bigger than a checkbox.** `triaged_at`, `triaged_by` and `triage_note` exist on `ai_conversations` and are **null on all 1,893 rows** — a column with no reader, which is the exact anti-pattern §13 forbids, already in the table. Doing it properly means an audited `SECURITY DEFINER` function like every other mutating action (0076), not a direct write. Worth doing after the Lark rating buttons produce their first signal, so the two halves of the quality loop are designed against real data rather than against each other.
+  - 2.11.2.7.3 ⬜ **Questions, mark reviewed — still open, but MY REASON FOR IT WAS WRONG AND IS CORRECTED HERE.** I wrote that `triaged_at`/`triaged_by`/`triage_note` were *"a column with no reader"*. **They have one**: 2.10.4.7 and migration 0064 built triage — `app/admin/platform/quality/triage.tsx` and `/api/admin/feedback`. They are null on all 1,893 rows because **there is nothing to triage: zero answers have ever been rated** (6.15.6.1). So the gap is not a missing reader, it is that triage today hangs off a thumbs-down and nothing else. Whether questions need marking reviewed independently of a rating is worth deciding AFTER the Lark buttons produce a first signal — building it now would be designing against an empty table.
 - 🔨 2.11.2.8 **Per-list export of the current filtered view** — the component exists and is used on two lists; extending it is a decision, not a build
   - ~~2.11.2.8.1~~ ✅ **`components/admin/export-view.tsx` already does exactly what this item describes**, on Clients and People, through the audited export endpoint with its own table allowlist — not a second path out of the database, which was the requirement.
   - 2.11.2.8.2 ⬜ **RUPASH'S CALL before it goes on more lists, because export is the sharpest edge in this console.** CLAUDE.md: bulk export *"is also the clearest exfiltration signal this system has"*, and 2.10.1.7 rate-limited and alerted it for that reason. The two lists that would benefit are Audit (6,220 rows) and Questions (1,893) — both plausible for analysis, and both widening what one admin cookie can walk out with. **Not added unilaterally.**
