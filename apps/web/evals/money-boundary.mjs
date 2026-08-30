@@ -11,9 +11,9 @@
  * **A route had forgotten.** `GET /api/brain/client/:id` called
  * `getClient360(supabaseService(), …)` — service role, RLS bypassed — and
  * returned it verbatim, with no redaction and no capability check. Measured
- * against production on 2026-08-29: `contract_value`, `price` and
- * `renewal_rate` all present. Anyone with a magic-link session could read
- * commercial values, which is every staff member regardless of role.
+ * against production on 2026-08-29: `contract_value` and `price` present and
+ * unredacted. Anyone with a magic-link session could read commercial values,
+ * which is every staff member regardless of role.
  *
  * ── IT ASKS AS A REAL PERSON WHO LACKS THE CAPABILITY ───────────────────────
  *
@@ -52,8 +52,27 @@ const ok = (name, cond, detail = "") => {
 };
 const section = (t) => { console.log(`\n${t}`); console.log("─".repeat(78)); };
 
-/** The keys `redact.ts` strips. Listed here so this suite fails if that list shrinks. */
-const MONEY_KEYS = ["contract_value", "price", "renewal_rate"];
+/**
+ * The keys `redact.ts` strips. Listed here so this suite fails if that list
+ * shrinks — deliberately a second copy, because a test importing MONEY_FIELDS
+ * would pass by agreeing with whatever the code currently says.
+ *
+ * ── `renewal_rate` IS DELIBERATELY NOT HERE, AND CHECKING WHY MATTERS ───────
+ *
+ * The first version of this suite listed it and reported a leak. It was wrong,
+ * and the data settled it: on rows where it is set, `renewal_rate` holds
+ * **15, 15, 100, 12.52** — a PERCENTAGE — while `renewal_rate_amount` holds
+ * **7063, 30090, 1000, 8426**, the money. SATO confirms the relationship
+ * exactly: 200,599 x 15% = 30,090.
+ *
+ * So MONEY_FIELDS is right to cover the amount and not the rate, and the
+ * percentage alone reconstructs nothing while `contract_value`,
+ * `maintenance_value` and `renewal_rate_amount` are all redacted.
+ *
+ * Recorded rather than quietly corrected, because "the redaction is leaking"
+ * was two minutes from being a fix to code that was already correct.
+ */
+const MONEY_KEYS = ["contract_value", "maintenance_value", "renewal_rate_amount", "price"];
 
 const hasMoneyKey = (text) => MONEY_KEYS.filter((k) => text.includes(`"${k}"`));
 

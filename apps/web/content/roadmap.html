@@ -457,10 +457,10 @@ tr.d3 .tl-tx, tr.d4 .tl-tx { color: var(--muted, #6B6663); }
       </p>
       <div class="progress">
         <div class="progress-head">
-          <span class="progress-pct">79%</span>
-          <span class="progress-say"><b>810</b> done of <b>1020</b> tracked tasks &middot; <b>203</b> to go (24 part done)</span>
+          <span class="progress-pct">80%</span>
+          <span class="progress-say"><b>813</b> done of <b>1022</b> tracked tasks &middot; <b>202</b> to go (24 part done)</span>
         </div>
-        <div class="bar"><i style="width:79%"></i></div>
+        <div class="bar"><i style="width:80%"></i></div>
         <p class="progress-note">
           <b>7</b> blocked (real work, waiting on something outside this repo)
           ARE divided by, for the same reason retired is not: blocking a task must not
@@ -515,7 +515,7 @@ tr.d3 .tl-tx, tr.d4 .tl-tx { color: var(--muted, #6B6663); }
       <p class="doingnow idle"><b>Nothing in hand right now.</b> Next up: <code>1.4.6</code> im.chat.member.bot.deleted_v1 — not subscribed; the row goes stale</p>
 
       <details class="tasklist" open>
-        <summary>Every task, 1042 of them</summary>
+        <summary>Every task, 1044 of them</summary>
         <p class="tl-note">
           Generated from the same lines the bar counts, so the two cannot disagree.
           <b>Part done</b> means started and unfinished — it does <em>not</em> mean somebody is
@@ -2525,7 +2525,7 @@ tr.d3 .tl-tx, tr.d4 .tl-tx { color: var(--muted, #6B6663); }
                 </tbody>
               </table>
             </details><details class="tl-sec">
-              <summary>13. Money redaction leaked through the byType buckets <span class="tl-count">6/8</span></summary>
+              <summary>13. Money redaction leaked through the byType buckets <span class="tl-count">9/10</span></summary>
               <table class="tl">
                 <tbody>
                 <tr class="d2">
@@ -2554,8 +2554,16 @@ tr.d3 .tl-tx, tr.d4 .tl-tx { color: var(--muted, #6B6663); }
                   <td class="tl-tx">Sweep for the same shape elsewhere.** The defect is not really about</td>
                 </tr><tr class="d2">
                   <td class="tl-id"><code>13.7</code></td>
-                  <td class="tl-st"><span class="st-open">Not started</span></td>
-                  <td class="tl-tx">Nothing asserts redaction at the API boundary.** The eval calls</td>
+                  <td class="tl-st"><span class="st-done">Done</span></td>
+                  <td class="tl-tx">DONE 2026-08-29 — AND IT FOUND A LIVE LEAK, which is the whole argument for boundary tests.* This item predicted the shape…</td>
+                </tr><tr class="d3">
+                  <td class="tl-id"><code>13.7.2</code></td>
+                  <td class="tl-st"><span class="st-done">Done</span></td>
+                  <td class="tl-tx">Fixed by reusing resolveIdentity() and redactMoney(), not by adding a second check. A parallel definition of who may see a price…</td>
+                </tr><tr class="d3">
+                  <td class="tl-id"><code>13.7.3</code></td>
+                  <td class="tl-st"><span class="st-done">Done</span></td>
+                  <td class="tl-tx">evals/money-boundary.mjs tests the ROUTE, asking as a REAL ACTIVE STAFF MEMBER. This item said the suite had "no way to…</td>
                 </tr><tr class="d2">
                   <td class="tl-id"><code>13.8</code></td>
                   <td class="tl-st"><span class="st-done">Done</span></td>
@@ -5324,7 +5332,7 @@ tr.d3 .tl-tx, tr.d4 .tl-tx { color: var(--muted, #6B6663); }
         <table>
           <thead><tr><th>Section</th><th>Done</th><th>Open</th><th></th></tr></thead>
           <tbody>
-          <tr><td>1. Access & identity</td><td class="n">36</td><td class="n">4</td><td class="pcell"><span class="minibar"><i style="width:90%"></i></span> 90%</td></tr><tr><td>2. Admin Console</td><td class="n">61</td><td class="n">40</td><td class="pcell"><span class="minibar"><i style="width:60%"></i></span> 60%</td></tr><tr><td>2.9 Model benchmarking</td><td class="n">4</td><td class="n">1</td><td class="pcell"><span class="minibar"><i style="width:80%"></i></span> 80%</td></tr><tr><td>2.10 Admin console v2 — 🔨 *raised by Rupash 2026-08-17*</td><td class="n">20</td><td class="n">14</td><td class="pcell"><span class="minibar"><i style="width:59%"></i></span> 59%</td></tr><tr><td>2.11 Enterprise-grade sweep</td><td class="n">11</td><td class="n">10</td><td class="pcell"><span class="minibar"><i style="width:52%"></i></span> 52%</td></tr><tr><td>3. Infrastructure</td><td class="n">14</td><td class="n">9</td><td class="pcell"><span class="minibar"><i style="width:61%"></i></span> 61%</td></tr><tr><td>4. Data quality</td><td class="n">6</td><td class="n">3</td><td class="pcell"><span class="minibar"><i style="width:67%"></i></span> 67%</td></tr><tr><td>5. Knowledge — *Plan Phase 3, "ongoing"*</td><td class="n">12</td><td class="n">4</td><td class="pcell"><span class="minibar"><i style="width:75%"></i></span> 75%</td></tr><tr><td>6. MIRA's capability ladder — *Plan Phases 2, 6, 7, 8, 9, 10*</td><td class="n">26</td><td class="n">60</td><td class="pcell"><span class="minibar"><i style="width:30%"></i></span> 30%</td></tr><tr><td>7. Freshdesk AI assistant</td><td class="n">1</td><td class="n">6</td><td class="pcell"><span class="minibar"><i style="width:14%"></i></span> 14%</td></tr><tr><td>8. Commercial / Xero</td><td class="n">0</td><td class="n">6</td><td class="pcell"><span class="minibar"><i style="width:0%"></i></span> 0%</td></tr><tr><td>9. The other Brains</td><td class="n">4</td><td class="n">17</td><td class="pcell"><span class="minibar"><i style="width:19%"></i></span> 19%</td></tr><tr><td>10. Cost staging — *Plan §9*</td><td class="n">1</td><td class="n">6</td><td class="pcell"><span class="minibar"><i style="width:14%"></i></span> 14%</td></tr><tr><td>11. Adoption — *plan §10's third role*</td><td class="n">1</td><td class="n">4</td><td class="pcell"><span class="minibar"><i style="width:20%"></i></span> 20%</td></tr><tr><td>12. The role only Verz can fill — *Plan §10*</td><td class="n">0</td><td class="n">5</td><td class="pcell"><span class="minibar"><i style="width:0%"></i></span> 0%</td></tr><tr><td>13. Money redaction leaked through the byType buckets</td><td class="n">6</td><td class="n">2</td><td class="pcell"><span class="minibar"><i style="width:75%"></i></span> 75%</td></tr><tr><td>15. Platform architecture — Agent / Channel / Reasoner / Model separation</td><td class="n">71</td><td class="n">2</td><td class="pcell"><span class="minibar"><i style="width:97%"></i></span> 97%</td></tr><tr><td>16. The Company Brain platform — speed, learning, and the seams</td><td class="n">536</td><td class="n">10</td><td class="pcell"><span class="minibar"><i style="width:98%"></i></span> 98%</td></tr>
+          <tr><td>1. Access & identity</td><td class="n">36</td><td class="n">4</td><td class="pcell"><span class="minibar"><i style="width:90%"></i></span> 90%</td></tr><tr><td>2. Admin Console</td><td class="n">61</td><td class="n">40</td><td class="pcell"><span class="minibar"><i style="width:60%"></i></span> 60%</td></tr><tr><td>2.9 Model benchmarking</td><td class="n">4</td><td class="n">1</td><td class="pcell"><span class="minibar"><i style="width:80%"></i></span> 80%</td></tr><tr><td>2.10 Admin console v2 — 🔨 *raised by Rupash 2026-08-17*</td><td class="n">20</td><td class="n">14</td><td class="pcell"><span class="minibar"><i style="width:59%"></i></span> 59%</td></tr><tr><td>2.11 Enterprise-grade sweep</td><td class="n">11</td><td class="n">10</td><td class="pcell"><span class="minibar"><i style="width:52%"></i></span> 52%</td></tr><tr><td>3. Infrastructure</td><td class="n">14</td><td class="n">9</td><td class="pcell"><span class="minibar"><i style="width:61%"></i></span> 61%</td></tr><tr><td>4. Data quality</td><td class="n">6</td><td class="n">3</td><td class="pcell"><span class="minibar"><i style="width:67%"></i></span> 67%</td></tr><tr><td>5. Knowledge — *Plan Phase 3, "ongoing"*</td><td class="n">12</td><td class="n">4</td><td class="pcell"><span class="minibar"><i style="width:75%"></i></span> 75%</td></tr><tr><td>6. MIRA's capability ladder — *Plan Phases 2, 6, 7, 8, 9, 10*</td><td class="n">26</td><td class="n">60</td><td class="pcell"><span class="minibar"><i style="width:30%"></i></span> 30%</td></tr><tr><td>7. Freshdesk AI assistant</td><td class="n">1</td><td class="n">6</td><td class="pcell"><span class="minibar"><i style="width:14%"></i></span> 14%</td></tr><tr><td>8. Commercial / Xero</td><td class="n">0</td><td class="n">6</td><td class="pcell"><span class="minibar"><i style="width:0%"></i></span> 0%</td></tr><tr><td>9. The other Brains</td><td class="n">4</td><td class="n">17</td><td class="pcell"><span class="minibar"><i style="width:19%"></i></span> 19%</td></tr><tr><td>10. Cost staging — *Plan §9*</td><td class="n">1</td><td class="n">6</td><td class="pcell"><span class="minibar"><i style="width:14%"></i></span> 14%</td></tr><tr><td>11. Adoption — *plan §10's third role*</td><td class="n">1</td><td class="n">4</td><td class="pcell"><span class="minibar"><i style="width:20%"></i></span> 20%</td></tr><tr><td>12. The role only Verz can fill — *Plan §10*</td><td class="n">0</td><td class="n">5</td><td class="pcell"><span class="minibar"><i style="width:0%"></i></span> 0%</td></tr><tr><td>13. Money redaction leaked through the byType buckets</td><td class="n">9</td><td class="n">1</td><td class="pcell"><span class="minibar"><i style="width:90%"></i></span> 90%</td></tr><tr><td>15. Platform architecture — Agent / Channel / Reasoner / Model separation</td><td class="n">71</td><td class="n">2</td><td class="pcell"><span class="minibar"><i style="width:97%"></i></span> 97%</td></tr><tr><td>16. The Company Brain platform — speed, learning, and the seams</td><td class="n">536</td><td class="n">10</td><td class="pcell"><span class="minibar"><i style="width:98%"></i></span> 98%</td></tr>
           </tbody>
         </table>
       </details>
@@ -8865,10 +8873,13 @@ money: it is one array filtered into another, with something later rewriting
 only the first. <code>byType()</code> is the instance that was found. Worth a grep over
 every response builder that both filters and post-processes — <code>client360.ts</code>,
 the digest, and the export routes</li>
-<li>13.7 ⬜ <strong>Nothing asserts redaction at the API boundary.</strong> The eval calls
-<code>redactMoney</code> directly, which is where the bug was, but a route that forgets to
-call it at all would still pass. An end-to-end case needs a whitelisted asker
-without <code>client.money</code>, which the eval suite has no way to impersonate today</li>
+<li><del>13.7</del> ✅ <strong>DONE 2026-08-29 — AND IT FOUND A LIVE LEAK, which is the whole argument for boundary tests.</strong> This item predicted the shape exactly: <em>&quot;a route that forgets to call it at all would still pass.&quot;</em> <strong><code>GET /api/brain/client/:id</code> had forgotten.</strong> It called <code>getClient360(supabaseService(), …)</code> — service role, RLS bypassed — and returned the result verbatim: no redaction, no capability check, no identity resolution. Measured against production before fixing: <code>contract_value</code> and <code>price</code> present and unredacted<ul>
+<li><del>13.7.1</del> ⚠️ <strong>The reachable population was every signed-in staff member.</strong> <code>middleware.ts</code> gates the route, so anyone with a magic-link session could read commercial values regardless of role — precisely the people <code>client.money</code> exists to keep them from. <strong>That is <code>client.money</code> gating nothing again</strong>, the defect CLAUDE.md records as &quot;decorative for two days&quot;, in a ROUTE rather than a table, which is why 0046’s field-level fix never covered it</li>
+<li><del>13.7.2</del> ✅ <strong>Fixed by reusing <code>resolveIdentity()</code> and <code>redactMoney()</code>, not by adding a second check.</strong> A parallel definition of who may see a price is two definitions of one permission, and they eventually disagree. Fails closed — no capability means no money — and a service token naming a person resolves AS that person, per the rule that nearly made the whitelist meaningless. An unresolvable identity now gets <strong>403</strong>, verified live</li>
+<li><del>13.7.3</del> ✅ <strong><code>evals/money-boundary.mjs</code> tests the ROUTE, asking as a REAL ACTIVE STAFF MEMBER.</strong> This item said the suite had &quot;no way to impersonate&quot; such an asker; the route accepts the same identity hint the Lark webhook passes, and <strong>117 of 126 employees lack <code>client.money</code></strong>. It asserts FIRST that the fixture genuinely contains money (CP8 — a client with no priced line redacts vacuously) and walks the whole payload rather than the keys the code checks. <strong>Run against the deployed route before the fix: 4 real failures.</strong> After: 11/11</li>
+<li><del>13.7.4</del> ⚠️ <strong>AND ONE REPORTED &quot;LEAK&quot; WAS MY TEST BEING WRONG, recorded because it was two minutes from becoming a fix to correct code.</strong> The suite listed <code>renewal_rate</code> as a money key and flagged it surviving redaction. The data settled it: <code>renewal_rate</code> holds <strong>15, 15, 100, 12.52</strong> — a PERCENTAGE — while <code>renewal_rate_amount</code> holds <strong>7063, 30090, 1000, 8426</strong>, the money, and SATO confirms the relation exactly (200,599 × 15% = 30,090). <code>MONEY_FIELDS</code> is right to cover the amount and not the rate</li>
+</ul>
+</li>
 </ul>
 <p><strong>The design was tested by accident the same day, and held.</strong> While this fix was
 being written, the concurrent session added <code>no_website_reason</code> /
