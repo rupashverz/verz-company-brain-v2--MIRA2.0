@@ -1088,6 +1088,31 @@ queried as `%needle%` and a btree cannot serve a leading wildcard.
   `Care-Corner`. Testing only the spelling that already worked is exactly how
   the one-way de-spacing survived.
 
+## A RATIO NEEDS BOTH SIDES DRAWN FROM THE SAME POPULATION (2026-08-30)
+
+Three times now, two real numbers have been divided into a figure that meant
+nothing, and each time the ratio was the thing that got quoted and acted on.
+
+| The ratio | What was really being measured |
+|---|---|
+| `used + bal = man_hours` reconciles on 2,063 of 3,220 — "36% drift" | **1,154 of the 1,157 hold no hours data at all.** Real drift is 3 rows |
+| fan-out costs **10.9x** a single-agent answer | Fan-out only ever fired on complex multi-subject questions. Same question, like-for-like: **2.15x** |
+| `find_client` 615 calls, specialists "never" | The 615 span three weeks; the specialists shipped 2026-08-29. Since then: **5 of 77, 6%** |
+
+Every one of those numerators and denominators was correct. What was wrong was
+dividing them, because the two sides could not have been produced by the same
+population — different question shapes, different date ranges, different rows.
+
+**Before quoting a ratio, ask what would have to be true for both sides to come
+from the same population, and check it.** The fix is always the same: hold the
+varying thing constant. For the fan-out figure that meant measuring 28 runs of
+ONE question instead of 79 different ones; for the tool counts it meant
+counting from the day the tools existed.
+
+**It is a more dangerous error than a wrong number, because both inputs survive
+scrutiny.** Anyone checking the arithmetic finds it correct. `docs/ROADMAP.md`
+16.F.28.3 has the third instance in full.
+
 ## LATENCY — 96% OF THE WAIT IS THE MODEL, AND I WAS WRONG ABOUT WHY (2026-08-17)
 
 Rupash: *"it takes 10-20 seconds for MIRA to answer simple questions and this is
