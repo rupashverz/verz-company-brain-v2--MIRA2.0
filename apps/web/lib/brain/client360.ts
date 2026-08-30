@@ -236,10 +236,16 @@ export async function getClient360(supabase: SupabaseClient, id: string, scope?:
    * version leaked prices through the `byType` buckets while claiming to have
    * removed them. Anything nested here is covered because it exists.
    */
-  const { data: siteStatuses } = await supabase
+  // ERROR CHECKED (13.6.5). Null here empties `statusByWebsite`, and every
+  // site then renders with no status at all — indistinguishable from a client
+  // whose sites genuinely have none.
+  const { data: siteStatuses, error: siteStatusError } = await supabase
     .from("v_website_status")
     .select("website_id, site_status, latest_plan_end, latest_line_expiry")
     .eq("client_id", client.id);
+  if (siteStatusError) {
+    throw new Error(`client_360: could not read v_website_status — ${siteStatusError.message}`);
+  }
   const statusByWebsite = new Map((siteStatuses ?? []).map((s) => [s.website_id, s]));
 
   // Every ticket for this client, not the 5 most recent: a per-site count from
@@ -341,11 +347,22 @@ export async function getClient360(supabase: SupabaseClient, id: string, scope?:
    * console shows — so the two surfaces cannot disagree about whether a client
    * is active, which is the failure this repo keeps re-learning.
    */
-  const { data: rollup } = await supabase
+  // ERROR CHECKED (13.6.5). A swallowed error here returns null, and null
+  // reads as "this client has no dated records" — a FACT about the client
+  // rather than a failure to look. `lifecycle` is what the console and MIRA
+  // both use to say whether a company is still a client, so a failed read
+  // would quietly reclassify one.
+  const { data: rollup, error: rollupError } = await supabase
     .from("v_client_rollup")
     .select("lifecycle, next_expiry, days_until_expiry, maintenance_plans, service_lines, websites")
     .eq("client_id", client.id)
     .maybeSingle();
+  if (rollupError) {
+    // Thrown rather than defaulted: getClient360 has one caller shape and its
+    // route already turns a throw into a 500. Reporting a lifecycle derived
+    // from nothing would be worse than reporting nothing.
+    throw new Error(`client_360: could not read v_client_rollup — ${rollupError.message}`);
+  }
 
   const groupParentId = client.parent_account_id ?? client.id;
   const { data: groupRows } = await supabase

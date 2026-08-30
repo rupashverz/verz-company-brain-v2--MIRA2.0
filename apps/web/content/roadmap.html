@@ -458,14 +458,14 @@ tr.d3 .tl-tx, tr.d4 .tl-tx { color: var(--muted, #6B6663); }
       <div class="progress">
         <div class="progress-head">
           <span class="progress-pct">80%</span>
-          <span class="progress-say"><b>813</b> done of <b>1022</b> tracked tasks &middot; <b>202</b> to go (24 part done)</span>
+          <span class="progress-say"><b>817</b> done of <b>1025</b> tracked tasks &middot; <b>201</b> to go (24 part done)</span>
         </div>
         <div class="bar"><i style="width:80%"></i></div>
         <p class="progress-note">
           <b>7</b> blocked (real work, waiting on something outside this repo)
           ARE divided by, for the same reason retired is not: blocking a task must not
           be able to raise this number either.
-          <b>13</b> gated (designed, waiting on a named trigger) and
+          <b>14</b> gated (designed, waiting on a named trigger) and
           <b>9</b> retired are counted but not divided by &mdash; cancelling work
           must not be able to raise this number, and work that is complete for every
           trigger that has fired must not read as unfinished.
@@ -480,7 +480,7 @@ tr.d3 .tl-tx, tr.d4 .tl-tx { color: var(--muted, #6B6663); }
         <div class="count"><b>22</b><span>sections</span></div>
         <div class="count"><b>131</b><span>headings</span></div>
         <a class="count count-link is-you" href="#roadblocks"><b>20</b><span>waiting on you</span></a>
-        <div class="count"><b>13</b><span>gated on a trigger</span></div>
+        <div class="count"><b>14</b><span>gated on a trigger</span></div>
         <a class="count count-link" href="#phase-g-on-trigger-only-never-ahead"><b>15</b><span>Phase G &middot; on trigger only</span></a>
       </div>
 
@@ -515,7 +515,7 @@ tr.d3 .tl-tx, tr.d4 .tl-tx { color: var(--muted, #6B6663); }
       <p class="doingnow idle"><b>Nothing in hand right now.</b> Next up: <code>1.4.6</code> im.chat.member.bot.deleted_v1 — not subscribed; the row goes stale</p>
 
       <details class="tasklist" open>
-        <summary>Every task, 1044 of them</summary>
+        <summary>Every task, 1048 of them</summary>
         <p class="tl-note">
           Generated from the same lines the bar counts, so the two cannot disagree.
           <b>Part done</b> means started and unfinished — it does <em>not</em> mean somebody is
@@ -2525,7 +2525,7 @@ tr.d3 .tl-tx, tr.d4 .tl-tx { color: var(--muted, #6B6663); }
                 </tbody>
               </table>
             </details><details class="tl-sec">
-              <summary>13. Money redaction leaked through the byType buckets <span class="tl-count">9/10</span></summary>
+              <summary>13. Money redaction leaked through the byType buckets <span class="tl-count">13/14</span></summary>
               <table class="tl">
                 <tbody>
                 <tr class="d2">
@@ -2550,8 +2550,24 @@ tr.d3 .tl-tx, tr.d4 .tl-tx { color: var(--muted, #6B6663); }
                   <td class="tl-tx">Service-credit hours still survive redaction — Rupash 2026-08-15</td>
                 </tr><tr class="d2">
                   <td class="tl-id"><code>13.6</code></td>
-                  <td class="tl-st"><span class="st-open">Not started</span></td>
-                  <td class="tl-tx">Sweep for the same shape elsewhere.** The defect is not really about</td>
+                  <td class="tl-st"><span class="st-done">Done</span></td>
+                  <td class="tl-tx">SWEPT 2026-08-29 — the original shape is structurally closed, and the sweep found a WORSE defect of the same family.** The money…</td>
+                </tr><tr class="d3">
+                  <td class="tl-id"><code>13.6.1</code></td>
+                  <td class="tl-st"><span class="st-done">Done</span></td>
+                  <td class="tl-tx">The general shape is "a silent failure producing a confident wrong number", and the sweep looked for THAT. In-place row mutation…</td>
+                </tr><tr class="d3">
+                  <td class="tl-id"><code>13.6.4</code></td>
+                  <td class="tl-st"><span class="st-done">Done</span></td>
+                  <td class="tl-tx">Both fixed, and it now FAILS CLOSED. The spend read paginates with .range() and refuses on error (spend_unknown) rather than…</td>
+                </tr><tr class="d3">
+                  <td class="tl-id"><code>13.6.5</code></td>
+                  <td class="tl-st"><span class="st-done">Done</span></td>
+                  <td class="tl-tx">The three where null becomes a FACT are now checked; the rest are deliberately left.* client360.ts’s v_client_rollup and…</td>
+                </tr><tr class="d3">
+                  <td class="tl-id"><code>13.6.6</code></td>
+                  <td class="tl-st"><span class="st-gated">Gated</span></td>
+                  <td class="tl-tx">gated — trigger: one of them is implicated in a real wrong answer* The remaining ~49 unchecked destructures are optional lookups…</td>
                 </tr><tr class="d2">
                   <td class="tl-id"><code>13.7</code></td>
                   <td class="tl-st"><span class="st-done">Done</span></td>
@@ -5332,7 +5348,7 @@ tr.d3 .tl-tx, tr.d4 .tl-tx { color: var(--muted, #6B6663); }
         <table>
           <thead><tr><th>Section</th><th>Done</th><th>Open</th><th></th></tr></thead>
           <tbody>
-          <tr><td>1. Access & identity</td><td class="n">36</td><td class="n">4</td><td class="pcell"><span class="minibar"><i style="width:90%"></i></span> 90%</td></tr><tr><td>2. Admin Console</td><td class="n">61</td><td class="n">40</td><td class="pcell"><span class="minibar"><i style="width:60%"></i></span> 60%</td></tr><tr><td>2.9 Model benchmarking</td><td class="n">4</td><td class="n">1</td><td class="pcell"><span class="minibar"><i style="width:80%"></i></span> 80%</td></tr><tr><td>2.10 Admin console v2 — 🔨 *raised by Rupash 2026-08-17*</td><td class="n">20</td><td class="n">14</td><td class="pcell"><span class="minibar"><i style="width:59%"></i></span> 59%</td></tr><tr><td>2.11 Enterprise-grade sweep</td><td class="n">11</td><td class="n">10</td><td class="pcell"><span class="minibar"><i style="width:52%"></i></span> 52%</td></tr><tr><td>3. Infrastructure</td><td class="n">14</td><td class="n">9</td><td class="pcell"><span class="minibar"><i style="width:61%"></i></span> 61%</td></tr><tr><td>4. Data quality</td><td class="n">6</td><td class="n">3</td><td class="pcell"><span class="minibar"><i style="width:67%"></i></span> 67%</td></tr><tr><td>5. Knowledge — *Plan Phase 3, "ongoing"*</td><td class="n">12</td><td class="n">4</td><td class="pcell"><span class="minibar"><i style="width:75%"></i></span> 75%</td></tr><tr><td>6. MIRA's capability ladder — *Plan Phases 2, 6, 7, 8, 9, 10*</td><td class="n">26</td><td class="n">60</td><td class="pcell"><span class="minibar"><i style="width:30%"></i></span> 30%</td></tr><tr><td>7. Freshdesk AI assistant</td><td class="n">1</td><td class="n">6</td><td class="pcell"><span class="minibar"><i style="width:14%"></i></span> 14%</td></tr><tr><td>8. Commercial / Xero</td><td class="n">0</td><td class="n">6</td><td class="pcell"><span class="minibar"><i style="width:0%"></i></span> 0%</td></tr><tr><td>9. The other Brains</td><td class="n">4</td><td class="n">17</td><td class="pcell"><span class="minibar"><i style="width:19%"></i></span> 19%</td></tr><tr><td>10. Cost staging — *Plan §9*</td><td class="n">1</td><td class="n">6</td><td class="pcell"><span class="minibar"><i style="width:14%"></i></span> 14%</td></tr><tr><td>11. Adoption — *plan §10's third role*</td><td class="n">1</td><td class="n">4</td><td class="pcell"><span class="minibar"><i style="width:20%"></i></span> 20%</td></tr><tr><td>12. The role only Verz can fill — *Plan §10*</td><td class="n">0</td><td class="n">5</td><td class="pcell"><span class="minibar"><i style="width:0%"></i></span> 0%</td></tr><tr><td>13. Money redaction leaked through the byType buckets</td><td class="n">9</td><td class="n">1</td><td class="pcell"><span class="minibar"><i style="width:90%"></i></span> 90%</td></tr><tr><td>15. Platform architecture — Agent / Channel / Reasoner / Model separation</td><td class="n">71</td><td class="n">2</td><td class="pcell"><span class="minibar"><i style="width:97%"></i></span> 97%</td></tr><tr><td>16. The Company Brain platform — speed, learning, and the seams</td><td class="n">536</td><td class="n">10</td><td class="pcell"><span class="minibar"><i style="width:98%"></i></span> 98%</td></tr>
+          <tr><td>1. Access & identity</td><td class="n">36</td><td class="n">4</td><td class="pcell"><span class="minibar"><i style="width:90%"></i></span> 90%</td></tr><tr><td>2. Admin Console</td><td class="n">61</td><td class="n">40</td><td class="pcell"><span class="minibar"><i style="width:60%"></i></span> 60%</td></tr><tr><td>2.9 Model benchmarking</td><td class="n">4</td><td class="n">1</td><td class="pcell"><span class="minibar"><i style="width:80%"></i></span> 80%</td></tr><tr><td>2.10 Admin console v2 — 🔨 *raised by Rupash 2026-08-17*</td><td class="n">20</td><td class="n">14</td><td class="pcell"><span class="minibar"><i style="width:59%"></i></span> 59%</td></tr><tr><td>2.11 Enterprise-grade sweep</td><td class="n">11</td><td class="n">10</td><td class="pcell"><span class="minibar"><i style="width:52%"></i></span> 52%</td></tr><tr><td>3. Infrastructure</td><td class="n">14</td><td class="n">9</td><td class="pcell"><span class="minibar"><i style="width:61%"></i></span> 61%</td></tr><tr><td>4. Data quality</td><td class="n">6</td><td class="n">3</td><td class="pcell"><span class="minibar"><i style="width:67%"></i></span> 67%</td></tr><tr><td>5. Knowledge — *Plan Phase 3, "ongoing"*</td><td class="n">12</td><td class="n">4</td><td class="pcell"><span class="minibar"><i style="width:75%"></i></span> 75%</td></tr><tr><td>6. MIRA's capability ladder — *Plan Phases 2, 6, 7, 8, 9, 10*</td><td class="n">26</td><td class="n">60</td><td class="pcell"><span class="minibar"><i style="width:30%"></i></span> 30%</td></tr><tr><td>7. Freshdesk AI assistant</td><td class="n">1</td><td class="n">6</td><td class="pcell"><span class="minibar"><i style="width:14%"></i></span> 14%</td></tr><tr><td>8. Commercial / Xero</td><td class="n">0</td><td class="n">6</td><td class="pcell"><span class="minibar"><i style="width:0%"></i></span> 0%</td></tr><tr><td>9. The other Brains</td><td class="n">4</td><td class="n">17</td><td class="pcell"><span class="minibar"><i style="width:19%"></i></span> 19%</td></tr><tr><td>10. Cost staging — *Plan §9*</td><td class="n">1</td><td class="n">6</td><td class="pcell"><span class="minibar"><i style="width:14%"></i></span> 14%</td></tr><tr><td>11. Adoption — *plan §10's third role*</td><td class="n">1</td><td class="n">4</td><td class="pcell"><span class="minibar"><i style="width:20%"></i></span> 20%</td></tr><tr><td>12. The role only Verz can fill — *Plan §10*</td><td class="n">0</td><td class="n">5</td><td class="pcell"><span class="minibar"><i style="width:0%"></i></span> 0%</td></tr><tr><td>13. Money redaction leaked through the byType buckets</td><td class="n">13</td><td class="n">0</td><td class="pcell"><span class="minibar"><i style="width:100%"></i></span> 100%</td></tr><tr><td>15. Platform architecture — Agent / Channel / Reasoner / Model separation</td><td class="n">71</td><td class="n">2</td><td class="pcell"><span class="minibar"><i style="width:97%"></i></span> 97%</td></tr><tr><td>16. The Company Brain platform — speed, learning, and the seams</td><td class="n">536</td><td class="n">10</td><td class="pcell"><span class="minibar"><i style="width:98%"></i></span> 98%</td></tr>
           </tbody>
         </table>
       </details>
@@ -8868,11 +8884,15 @@ vacuously, and that rows are kept while fields are removed</li>
 </ul>
 <p><strong>Open, small, and deliberately not done here:</strong></p>
 <ul>
-<li>13.6 ⬜ <strong>Sweep for the same shape elsewhere.</strong> The defect is not really about
-money: it is one array filtered into another, with something later rewriting
-only the first. <code>byType()</code> is the instance that was found. Worth a grep over
-every response builder that both filters and post-processes — <code>client360.ts</code>,
-the digest, and the export routes</li>
+<li><del>13.6</del> ✅ <strong>SWEPT 2026-08-29 — the original shape is structurally closed, and the sweep found a WORSE defect of the same family.</strong> The money case cannot recur: <code>redactMoney</code> uses <code>stripDeep</code>, a walk with a memo, so every filtered bucket in <code>client360.ts</code> (<code>domains</code>/<code>hosting</code>/<code>ssl</code>/<code>cdn</code>/<code>other_lines</code>, plus the per-site arrays) is covered because it exists rather than because someone listed it<ul>
+<li><del>13.6.1</del> ✅ <strong>The general shape is &quot;a silent failure producing a confident wrong number&quot;, and the sweep looked for THAT.</strong> In-place row mutation across shared arrays turned up one site (<code>tools.ts</code> replacing <code>status</code> with <code>lifecycle</code> on <code>search_clients</code> matches) and it is safe — one array, deliberate, complete. <strong>52 unchecked PostgREST destructures</strong> turned up instead, the family CLAUDE.md records as costing four bugs in one day</li>
+<li><del>13.6.2</del> ⚠️ <strong>THE SPEND CAP WAS ONE OF THEM, AND IT FAILED OPEN TWICE.</strong> <code>const { data: today } = await supabase…</code> with no <code>error</code> check: a failed read returns null, the sum computes to <strong>0</strong>, <code>spent &gt;= cap</code> is false, and <strong>the cap silently stops capping while every response still looks successful</strong> — landing on the one control whose whole job is to stop money leaving</li>
+<li><del>13.6.3</del> ⚠️ <strong>And it was a plain <code>.select()</code>, so PostgREST truncated it at 1,000 rows</strong> with no error and no warning. Correct today — the busiest day is <strong>210 priced turns</strong> — and wrong <strong>precisely in the runaway the cap exists for</strong>, where the sum would come from the first thousand only and the cap would never fire. <em>(The measurement establishing this hit the same trap: the per-day counting query itself returned exactly 1000 rows.)</em></li>
+<li><del>13.6.4</del> ✅ <strong>Both fixed, and it now FAILS CLOSED.</strong> The spend read paginates with <code>.range()</code> and refuses on error (<code>spend_unknown</code>) rather than spending blind; the assistant’s own limits read refuses on error (<code>limits_unknown</code>). <strong>An error and an absent row are kept distinct</strong> — a missing assistant row means no limits are configured and is still waved through, while a failed read means the limits are UNKNOWN, and collapsing those is how a cap stops applying without anyone being told. <code>eval:spend-cap</code>, 13/13, in the gate</li>
+<li><del>13.6.5</del> ✅ <strong>The three where null becomes a FACT are now checked; the rest are deliberately left.</strong> <code>client360.ts</code>’s <code>v_client_rollup</code> and <code>v_website_status</code> reads, and <code>tools.ts</code>’s lifecycle rollup, all threw away their errors — and in each the null path produces a CLAIM rather than an absence: <em>&quot;this client has no dated records&quot;</em>, <em>&quot;these sites have no status&quot;</em>, <em>&quot;every client in this search result is undated&quot;</em>. <strong><code>lifecycle</code> is what the console and MIRA both use to say whether a company is still a client</strong>, so a failed read quietly reclassified one. Verified live after: <code>client_360</code> answers, <code>lifecycle: lapsed</code>, site status present</li>
+<li>13.6.6 ⏸ <em>gated — trigger: one of them is implicated in a real wrong answer</em> <strong>The remaining ~49 unchecked destructures are optional lookups where null degrades to a safe default.</strong> Left rather than swept, because changing 50 call sites at once is how a real one gets missed in the diff — and a mechanical sweep would also add error handling to reads where the absence genuinely IS the answer</li>
+</ul>
+</li>
 <li><del>13.7</del> ✅ <strong>DONE 2026-08-29 — AND IT FOUND A LIVE LEAK, which is the whole argument for boundary tests.</strong> This item predicted the shape exactly: <em>&quot;a route that forgets to call it at all would still pass.&quot;</em> <strong><code>GET /api/brain/client/:id</code> had forgotten.</strong> It called <code>getClient360(supabaseService(), …)</code> — service role, RLS bypassed — and returned the result verbatim: no redaction, no capability check, no identity resolution. Measured against production before fixing: <code>contract_value</code> and <code>price</code> present and unredacted<ul>
 <li><del>13.7.1</del> ⚠️ <strong>The reachable population was every signed-in staff member.</strong> <code>middleware.ts</code> gates the route, so anyone with a magic-link session could read commercial values regardless of role — precisely the people <code>client.money</code> exists to keep them from. <strong>That is <code>client.money</code> gating nothing again</strong>, the defect CLAUDE.md records as &quot;decorative for two days&quot;, in a ROUTE rather than a table, which is why 0046’s field-level fix never covered it</li>
 <li><del>13.7.2</del> ✅ <strong>Fixed by reusing <code>resolveIdentity()</code> and <code>redactMoney()</code>, not by adding a second check.</strong> A parallel definition of who may see a price is two definitions of one permission, and they eventually disagree. Fails closed — no capability means no money — and a service token naming a person resolves AS that person, per the rule that nearly made the whitelist meaningless. An unresolvable identity now gets <strong>403</strong>, verified live</li>

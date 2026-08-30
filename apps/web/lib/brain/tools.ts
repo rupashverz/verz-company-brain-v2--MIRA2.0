@@ -726,10 +726,19 @@ export async function executeBrainTool(
        * more definite.
        */
       if (matches.length) {
-        const { data: rollups } = await supabase
+        // ERROR CHECKED (13.6.5). A swallowed error leaves the map empty and
+        // every match falls to `"no_dated_records"` below — so a failed read
+        // would report every client in a search result as having no history,
+        // which is a claim rather than an absence. The status column has
+        // already been deleted by then, so there is nothing to fall back to.
+        const { data: rollups, error: rollupsError } = await supabase
           .from("v_client_rollup")
           .select("client_id, lifecycle")
           .in("client_id", matches.map((m) => m.id));
+        if (rollupsError) {
+          console.error("[search_clients] could not read v_client_rollup", rollupsError.message);
+          return { error: `could not resolve client lifecycle: ${rollupsError.message}` };
+        }
         const lifecycleById = new Map((rollups ?? []).map((r) => [r.client_id, r.lifecycle]));
         for (const m of matches) {
           const row = m as Record<string, unknown>;
