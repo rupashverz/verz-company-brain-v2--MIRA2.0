@@ -458,11 +458,11 @@ tr.d3 .tl-tx, tr.d4 .tl-tx { color: var(--muted, #6B6663); }
       <div class="progress">
         <div class="progress-head">
           <span class="progress-pct">81%</span>
-          <span class="progress-say"><b>844</b> done of <b>1045</b> tracked tasks &middot; <b>194</b> to go (24 part done)</span>
+          <span class="progress-say"><b>851</b> done of <b>1050</b> tracked tasks &middot; <b>193</b> to go (24 part done)</span>
         </div>
         <div class="bar"><i style="width:81%"></i></div>
         <p class="progress-note">
-          <b>7</b> blocked (real work, waiting on something outside this repo)
+          <b>6</b> blocked (real work, waiting on something outside this repo)
           ARE divided by, for the same reason retired is not: blocking a task must not
           be able to raise this number either.
           <b>15</b> gated (designed, waiting on a named trigger) and
@@ -515,7 +515,7 @@ tr.d3 .tl-tx, tr.d4 .tl-tx { color: var(--muted, #6B6663); }
       <p class="doingnow idle"><b>Nothing in hand right now.</b> Next up: <code>1.4.6</code> im.chat.member.bot.deleted_v1 — not subscribed; the row goes stale</p>
 
       <details class="tasklist" open>
-        <summary>Every task, 1069 of them</summary>
+        <summary>Every task, 1074 of them</summary>
         <p class="tl-note">
           Generated from the same lines the bar counts, so the two cannot disagree.
           <b>Part done</b> means started and unfinished — it does <em>not</em> mean somebody is
@@ -1522,7 +1522,7 @@ tr.d3 .tl-tx, tr.d4 .tl-tx { color: var(--muted, #6B6663); }
                 </tbody>
               </table>
             </details><details class="tl-sec">
-              <summary>3.0 Infrastructure decisions — discussed 2026-08-17 evening <span class="tl-count">1/7</span></summary>
+              <summary>3.0 Infrastructure decisions — discussed 2026-08-17 evening <span class="tl-count">5/10</span></summary>
               <table class="tl">
                 <tbody>
                 <tr class="d3">
@@ -1539,8 +1539,20 @@ tr.d3 .tl-tx, tr.d4 .tl-tx { color: var(--muted, #6B6663); }
                   <td class="tl-tx">SUPERSEDED BY §16.D.2 — same intent, better mechanism. The reasoning below is right and stands; the implementation is now an MCP…</td>
                 </tr><tr class="d3">
                   <td class="tl-id"><code>3.0.4</code></td>
-                  <td class="tl-st"><span class="st-open">Not started</span></td>
-                  <td class="tl-tx">Advice given: put Dify behind the SECOND agent, not MIRA.** A switch</td>
+                  <td class="tl-st"><span class="st-done">Done</span></td>
+                  <td class="tl-tx">RESOLVED 2026-08-30 — the question dissolved rather than being answered, because 16.F.27 removed the thing it was about.* This…</td>
+                </tr><tr class="d4">
+                  <td class="tl-id"><code>3.0.4.1</code></td>
+                  <td class="tl-st"><span class="st-done">Done</span></td>
+                  <td class="tl-tx">The isolation it wanted is already in the design, and does not need a second agent to get it. docs/ARCHITECTURE_DECISION.md §3…</td>
+                </tr><tr class="d4">
+                  <td class="tl-id"><code>3.0.4.2</code></td>
+                  <td class="tl-st"><span class="st-done">Done</span></td>
+                  <td class="tl-tx">The cutover gate it specified is kept and still applies to anything that changes how an answer is produced: npm run eval:v1 at…</td>
+                </tr><tr class="d4">
+                  <td class="tl-id"><code>3.0.4.3</code></td>
+                  <td class="tl-st"><span class="st-done">Done</span></td>
+                  <td class="tl-tx">What is genuinely left is the Task lane itself, not a choice about agents — and it is tracked as 16.D.5, not left dangling here.…</td>
                 </tr><tr class="d3">
                   <td class="tl-id"><code>3.0.5</code></td>
                   <td class="tl-st"><span class="st-retired">Retired</span></td>
@@ -5298,7 +5310,7 @@ tr.d3 .tl-tx, tr.d4 .tl-tx { color: var(--muted, #6B6663); }
                 </tbody>
               </table>
             </details><details class="tl-sec">
-              <summary>Phase G triggers, MEASURED — 2026-08-29 <span class="tl-count">16/17</span></summary>
+              <summary>Phase G triggers, MEASURED — 2026-08-29 <span class="tl-count">19/19</span></summary>
               <table class="tl">
                 <tbody>
                 <tr class="d3">
@@ -5355,8 +5367,16 @@ tr.d3 .tl-tx, tr.d4 .tl-tx { color: var(--muted, #6B6663); }
                   <td class="tl-tx">It deliberately leaves the defaults for Qdrant, PGVector, Relyt, OceanBase and Chroma, because VECTOR_STORE=weaviate and none of…</td>
                 </tr><tr class="d4">
                   <td class="tl-id"><code>16.G.3.7</code></td>
-                  <td class="tl-st"><span class="st-blocked">Blocked</span></td>
-                  <td class="tl-tx">ROADBLOCK — the admin account is UNCLAIMED. Dify’s first visitor creates the administrator. Nobody has, so anyone who can open…</td>
+                  <td class="tl-st"><span class="st-done">Done</span></td>
+                  <td class="tl-tx">CLAIMED — verified 2026-08-30, not taken on trust.* Rupash: "I already claimed it, please do check again."* GET…</td>
+                </tr><tr class="d4">
+                  <td class="tl-id"><code>16.G.3.7.1</code></td>
+                  <td class="tl-st"><span class="st-done">Done</span></td>
+                  <td class="tl-tx">Re-checked the whole install at the same time, since "is it claimed" and "is it still healthy" are different questions. All ten…</td>
+                </tr><tr class="d4">
+                  <td class="tl-id"><code>16.G.3.7.3</code></td>
+                  <td class="tl-st"><span class="st-done">Done</span></td>
+                  <td class="tl-tx">infra/vps/dify/check-neighbours.sh replaces the by-eye check*, stripping the deployment suffix so it compares SERVICE identity,…</td>
                 </tr><tr class="d4">
                   <td class="tl-id"><code>16.G.3.8</code></td>
                   <td class="tl-st"><span class="st-done">Done</span></td>
@@ -5432,7 +5452,7 @@ tr.d3 .tl-tx, tr.d4 .tl-tx { color: var(--muted, #6B6663); }
         <table>
           <thead><tr><th>Section</th><th>Done</th><th>Open</th><th></th></tr></thead>
           <tbody>
-          <tr><td>1. Access & identity</td><td class="n">36</td><td class="n">4</td><td class="pcell"><span class="minibar"><i style="width:90%"></i></span> 90%</td></tr><tr><td>2. Admin Console</td><td class="n">69</td><td class="n">36</td><td class="pcell"><span class="minibar"><i style="width:66%"></i></span> 66%</td></tr><tr><td>2.9 Model benchmarking</td><td class="n">4</td><td class="n">1</td><td class="pcell"><span class="minibar"><i style="width:80%"></i></span> 80%</td></tr><tr><td>2.10 Admin console v2 — 🔨 *raised by Rupash 2026-08-17*</td><td class="n">20</td><td class="n">14</td><td class="pcell"><span class="minibar"><i style="width:59%"></i></span> 59%</td></tr><tr><td>2.11 Enterprise-grade sweep</td><td class="n">11</td><td class="n">10</td><td class="pcell"><span class="minibar"><i style="width:52%"></i></span> 52%</td></tr><tr><td>3. Infrastructure</td><td class="n">14</td><td class="n">9</td><td class="pcell"><span class="minibar"><i style="width:61%"></i></span> 61%</td></tr><tr><td>4. Data quality</td><td class="n">8</td><td class="n">2</td><td class="pcell"><span class="minibar"><i style="width:80%"></i></span> 80%</td></tr><tr><td>5. Knowledge — *Plan Phase 3, "ongoing"*</td><td class="n">12</td><td class="n">4</td><td class="pcell"><span class="minibar"><i style="width:75%"></i></span> 75%</td></tr><tr><td>6. MIRA's capability ladder — *Plan Phases 2, 6, 7, 8, 9, 10*</td><td class="n">26</td><td class="n">60</td><td class="pcell"><span class="minibar"><i style="width:30%"></i></span> 30%</td></tr><tr><td>7. Freshdesk AI assistant</td><td class="n">1</td><td class="n">6</td><td class="pcell"><span class="minibar"><i style="width:14%"></i></span> 14%</td></tr><tr><td>8. Commercial / Xero</td><td class="n">0</td><td class="n">6</td><td class="pcell"><span class="minibar"><i style="width:0%"></i></span> 0%</td></tr><tr><td>9. The other Brains</td><td class="n">4</td><td class="n">17</td><td class="pcell"><span class="minibar"><i style="width:19%"></i></span> 19%</td></tr><tr><td>10. Cost staging — *Plan §9*</td><td class="n">1</td><td class="n">6</td><td class="pcell"><span class="minibar"><i style="width:14%"></i></span> 14%</td></tr><tr><td>11. Adoption — *plan §10's third role*</td><td class="n">1</td><td class="n">4</td><td class="pcell"><span class="minibar"><i style="width:20%"></i></span> 20%</td></tr><tr><td>12. The role only Verz can fill — *Plan §10*</td><td class="n">0</td><td class="n">5</td><td class="pcell"><span class="minibar"><i style="width:0%"></i></span> 0%</td></tr><tr><td>13. Money redaction leaked through the byType buckets</td><td class="n">13</td><td class="n">0</td><td class="pcell"><span class="minibar"><i style="width:100%"></i></span> 100%</td></tr><tr><td>15. Platform architecture — Agent / Channel / Reasoner / Model separation</td><td class="n">73</td><td class="n">0</td><td class="pcell"><span class="minibar"><i style="width:100%"></i></span> 100%</td></tr><tr><td>16. The Company Brain platform — speed, learning, and the seams</td><td class="n">551</td><td class="n">10</td><td class="pcell"><span class="minibar"><i style="width:98%"></i></span> 98%</td></tr>
+          <tr><td>1. Access & identity</td><td class="n">36</td><td class="n">4</td><td class="pcell"><span class="minibar"><i style="width:90%"></i></span> 90%</td></tr><tr><td>2. Admin Console</td><td class="n">69</td><td class="n">36</td><td class="pcell"><span class="minibar"><i style="width:66%"></i></span> 66%</td></tr><tr><td>2.9 Model benchmarking</td><td class="n">4</td><td class="n">1</td><td class="pcell"><span class="minibar"><i style="width:80%"></i></span> 80%</td></tr><tr><td>2.10 Admin console v2 — 🔨 *raised by Rupash 2026-08-17*</td><td class="n">20</td><td class="n">14</td><td class="pcell"><span class="minibar"><i style="width:59%"></i></span> 59%</td></tr><tr><td>2.11 Enterprise-grade sweep</td><td class="n">11</td><td class="n">10</td><td class="pcell"><span class="minibar"><i style="width:52%"></i></span> 52%</td></tr><tr><td>3. Infrastructure</td><td class="n">18</td><td class="n">8</td><td class="pcell"><span class="minibar"><i style="width:69%"></i></span> 69%</td></tr><tr><td>4. Data quality</td><td class="n">8</td><td class="n">2</td><td class="pcell"><span class="minibar"><i style="width:80%"></i></span> 80%</td></tr><tr><td>5. Knowledge — *Plan Phase 3, "ongoing"*</td><td class="n">12</td><td class="n">4</td><td class="pcell"><span class="minibar"><i style="width:75%"></i></span> 75%</td></tr><tr><td>6. MIRA's capability ladder — *Plan Phases 2, 6, 7, 8, 9, 10*</td><td class="n">26</td><td class="n">60</td><td class="pcell"><span class="minibar"><i style="width:30%"></i></span> 30%</td></tr><tr><td>7. Freshdesk AI assistant</td><td class="n">1</td><td class="n">6</td><td class="pcell"><span class="minibar"><i style="width:14%"></i></span> 14%</td></tr><tr><td>8. Commercial / Xero</td><td class="n">0</td><td class="n">6</td><td class="pcell"><span class="minibar"><i style="width:0%"></i></span> 0%</td></tr><tr><td>9. The other Brains</td><td class="n">4</td><td class="n">17</td><td class="pcell"><span class="minibar"><i style="width:19%"></i></span> 19%</td></tr><tr><td>10. Cost staging — *Plan §9*</td><td class="n">1</td><td class="n">6</td><td class="pcell"><span class="minibar"><i style="width:14%"></i></span> 14%</td></tr><tr><td>11. Adoption — *plan §10's third role*</td><td class="n">1</td><td class="n">4</td><td class="pcell"><span class="minibar"><i style="width:20%"></i></span> 20%</td></tr><tr><td>12. The role only Verz can fill — *Plan §10*</td><td class="n">0</td><td class="n">5</td><td class="pcell"><span class="minibar"><i style="width:0%"></i></span> 0%</td></tr><tr><td>13. Money redaction leaked through the byType buckets</td><td class="n">13</td><td class="n">0</td><td class="pcell"><span class="minibar"><i style="width:100%"></i></span> 100%</td></tr><tr><td>15. Platform architecture — Agent / Channel / Reasoner / Model separation</td><td class="n">73</td><td class="n">0</td><td class="pcell"><span class="minibar"><i style="width:100%"></i></span> 100%</td></tr><tr><td>16. The Company Brain platform — speed, learning, and the seams</td><td class="n">554</td><td class="n">10</td><td class="pcell"><span class="minibar"><i style="width:98%"></i></span> 98%</td></tr>
           </tbody>
         </table>
       </details>
@@ -8220,13 +8240,12 @@ asking. The fix is the pattern already used by the Lark webhook: the caller
 names the PERSON, we look up their capabilities server-side. Never trust
 capabilities sent in the payload. This endpoint is needed whether Dify happens
 or not, and it is what makes Dify safe rather than a permissions hole.</li>
-<li>3.0.4 ⬜ <strong>Advice given: put Dify behind the SECOND agent, not MIRA.</strong> A switch
-you can use both ways means maintaining two copies of every agent forever,
-which is the opposite of easy to manage. <code>BRAIN_REASONER</code> should be rollback
-insurance during a migration, not a habit — one engine at a time, one
-definition per agent. Rupash may still choose MIRA; if so, gate the cutover on
-<code>npm run eval:v1</code> at 9/9 <strong>plus a redaction test</strong> (ask as Staff, confirm no
-contract values return).</li>
+<li><del>3.0.4</del> ✅ <strong>RESOLVED 2026-08-30 — the question dissolved rather than being answered, because 16.F.27 removed the thing it was about.</strong> This read <em>&quot;put Dify behind the SECOND agent, not MIRA&quot;</em>, and its whole point was isolation: don&#39;t let an unproven orchestrator sit behind the only agent real staff use. <strong>There is no second agent any more.</strong> Every specialist was retired the same day, so the advice is not merely open, it is unimplementable as written — a stale item that would have sent the next reader looking for an agent to put Dify behind.<ul>
+<li><del>3.0.4.1</del> ✅ <strong>The isolation it wanted is already in the design, and does not need a second agent to get it.</strong> <code>docs/ARCHITECTURE_DECISION.md</code> §3 names three lanes — <strong>Fast</strong> (no model, 14.1% of human traffic), <strong>Answer</strong> (the reasoner loop, ~95%), <strong>Task</strong> (queued, async, minutes are fine, ~5%) — and §7 assigns Dify to <em>&quot;task orchestration, task lane only&quot;</em>. <strong>Dify does not sit behind MIRA at all; it sits beside her, on work that is not a question.</strong> That is stronger isolation than a spare agent would have given, because the two never share a request path.</li>
+<li><del>3.0.4.2</del> ✅ <strong>The cutover gate it specified is kept and still applies to anything that changes how an answer is produced</strong>: <code>npm run eval:v1</code> at 9/9 <strong>plus a redaction test</strong> (ask as Staff, confirm no contract values return). Both were run today for 16.F.27 — 9/9 live, and <code>eval:money-boundary</code> covers the redaction half — so the discipline survives the item that introduced it.</li>
+<li><del>3.0.4.3</del> ✅ <strong>What is genuinely left is the Task lane itself, not a choice about agents — and it is tracked as 16.D.5, not left dangling here.</strong> Dify orchestrates nothing until there is queued work to orchestrate, and the queue is <strong>16.D.5</strong> (async worker plus an always-on worker), still 🔨. Until that lands, Dify is a running workshop with no jobs on the bench — which 16.G.3.8 already records as the finished state rather than a gap.</li>
+</ul>
+</li>
 <li>3.0.5 ❌ <strong>Dify and n8n CANNOT run on Vercel, at any plan tier.</strong> They are
 always-on multi-container applications; Vercel runs functions that die after
 responding. No persistent disk, no background workers, no Docker. And Vercel
@@ -12071,7 +12090,11 @@ parked, and that is now a measurement rather than an assumption.</p>
 <li><del>16.G.3.4</del> ✅ <strong>Dify’s own compose file is untouched</strong>; everything host-specific is <code>infra/vps/dify/docker-compose.override.yaml</code>, copied to the host. So the pinned release can be diffed against upstream and upgraded without unpicking local edits</li>
 <li><del>16.G.3.5</del> ⚠️ <strong><code>.env.example</code> ships PUBLISHED default secrets</strong> (<code>difyai123456</code> and friends). <code>infra/vps/dify/harden-env.sh</code> rotates every credential belonging to a service that actually starts — Postgres, Redis <strong>and the <code>CELERY_BROKER_URL</code> that embeds the Redis password</strong>, which is the one that would otherwise leave the worker unable to reach a broker that looks healthy — plus Weaviate and the Flask <code>SECRET_KEY</code>. Idempotent, keeps a one-time <code>.env.orig</code></li>
 <li><del>16.G.3.6</del> ✅ <strong>It deliberately leaves the defaults for Qdrant, PGVector, Relyt, OceanBase and Chroma</strong>, because <code>VECTOR_STORE=weaviate</code> and none of those start. Rewriting credentials for services that do not exist produces a file that LOOKS fully hardened while nothing changed — and its own check asserts the live keys only, because a check that can never pass is one somebody switches off. <strong>If the vector store is ever switched, re-run it with that store’s keys added</strong></li>
-<li>16.G.3.7 ⛔ <strong>ROADBLOCK — the admin account is UNCLAIMED.</strong> Dify’s first visitor creates the administrator. Nobody has, so anyone who can open the tunnel can claim it. It is reachable only via <code>ssh -L 8090:127.0.0.1:8090 verz-vps</code>, so the exposure is bounded by SSH access to the box — but it should be claimed rather than left. <strong>Rupash’s to do; I do not create accounts or set passwords</strong></li>
+<li><del>16.G.3.7</del> ✅ <strong>CLAIMED — verified 2026-08-30, not taken on trust.</strong> Rupash: <em>&quot;I already claimed it, please do check again.&quot;</em> <code>GET /console/api/setup</code> through the tunnel answers <code>{&quot;step&quot;: &quot;finished&quot;, &quot;setup_at&quot;: &quot;2026-08-29T18:01:29&quot;}</code>, and <code>/console/api/init</code> agrees. So the window between install and first visitor was about four hours, and it is shut. The roadblock is closed on the box&#39;s own answer rather than on the report of it — the same discipline as checking <code>gh repo view</code> before trusting <code>gh</code> output</li>
+<li><del>16.G.3.7.1</del> ✅ <strong>Re-checked the whole install at the same time, since &quot;is it claimed&quot; and &quot;is it still healthy&quot; are different questions.</strong> All ten services up 21 hours on the pinned 1.4.0; <strong>one listener, <code>127.0.0.1:8090</code></strong>, and 8443 still absent, so <code>!override</code> on the ports is still holding; every one of the ten still carries its <code>mem_limit</code> (768MB api and worker, down to 64MB nginx and squid); swap 21MB of 2GB used, so nothing is being pushed to disk</li>
+<li><del>16.G.3.7.2</del> ⚠️ <strong>AND THE NEIGHBOUR CHECK FROM 16.G.3.1 COULD NOT BE RE-RUN — it reported <code>0 of 17 baseline containers running</code> on a box where all seventeen were fine.</strong> Two causes, and the second is the one worth keeping. <code>baseline-containers.txt</code> is <code>name|status</code>, so matching a whole line finds nothing. <strong>And Coolify appends a deployment id to every container name, so the name CHANGES on redeploy</strong>: baseline held <code>8jnztlrc7whxgjefbzul63y5-115330171616</code>, the same service now runs as <code>…-133623494533</code>. Comparing full names reports a healthy, freshly-deployed service as MISSING — <strong>and it fails in the alarming direction</strong>, which is how a false alarm gets acted on</li>
+<li><del>16.G.3.7.3</del> ✅ <strong><code>infra/vps/dify/check-neighbours.sh</code> replaces the by-eye check</strong>, stripping the deployment suffix so it compares SERVICE identity, which is what &quot;is it still running&quot; means. It also refuses to pass when the baseline file is absent — <em>absence is not a pass</em>, the CP8 rule applied to a health check — and reports containers that APPEARED as well as ones that vanished, because an unexplained new container on a shared box is worth a look. Run against the live box: <strong>17 of 17, none unhealthy, exit 0</strong></li>
+<li><del>16.G.3.7.4</del> ⚠️ <strong>This is the fourth instance in this repo of a detector whose signal was incidental to what it measured</strong>, after the merge detector that went blind when service lines were tidied, <code>npm run triggers</code>&#39; two false positives, and today&#39;s two ratio errors. The rule holds: <strong>if a check infers its answer from something that can change for unrelated reasons, it will fail silently or loudly at the worst moment.</strong> Compare the property, not a spelling of it</li>
 <li><del>16.G.3.8</del> ✅ <strong>Nothing is wired to it, and that is the finished state, not a gap.</strong> When it is used it consumes THIS repo’s endpoints — <code>POST /api/knowledge/retrieval</code> (built, and <code>score_threshold</code> must be 0) and <code>POST /api/brain/ask</code>. It never receives Supabase, Lark or Freshdesk credentials: CLAUDE.md’s one architectural rule is that two external tools are never wired directly to each other. 3.0.4 (which agent sits behind it) is still Rupash’s call and is unchanged by this install</li>
 <li><del>16.G.2.1</del> ✅ <strong>It REPORTS, it does not gate — and exits 0 even when a trigger fires.</strong> A script that failed CI on a crossed threshold would make the cheapest response &quot;raise the threshold&quot;, which is the opposite of the point. Eight of fifteen triggers are mechanically measurable; the other seven report <strong>UNKNOWN with the reason</strong> rather than a proxy, because <em>&quot;a number that looks decided is harder to revisit than one that says it cannot be&quot;</em></li>
 <li><del>16.G.2.2</del> ⚠️ <strong>IT PRODUCED TWO FALSE POSITIVES ON ITS FIRST RUN — the exact trap it was written to prevent, in two columns it did not think to guard.</strong> Docling reported FIRED on 1 non-wiki document; that document is <code>source = &quot;manual&quot;</code>, the hand-inserted <em>&quot;Cloudflare cache issues&quot;</em> seed fixture from day one. And structured agent-to-agent contracts reported FIRED on <strong>504 recorded calls</strong> — every one of them <code>caller_key = target_key = &quot;mira&quot;</code>, verdict <code>self_call</code>, with a <strong>NULL conversation_id</strong>, written by <code>evals/agent-links.mjs</code>. <strong>Zero were real.</strong> A separate investigation had independently reported zero agent-to-agent calls, and it was right</li>
