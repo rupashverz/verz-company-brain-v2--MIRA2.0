@@ -1,0 +1,109 @@
+# ROADMAP 3.5.3 — uptime monitoring on the Brain itself.
+#
+# `/api/health` has existed and been correct for weeks: unauthenticated (a
+# monitor cannot hold a session), and it checks the DATABASE rather than only
+# the process, because a Next.js server answers perfectly well with Supabase
+# unreachable and every screen and every answer here is a database read.
+#
+# **Nothing was watching it.** The endpoint is the target, not the monitor, and
+# an endpoint nobody calls reports health to no one.
+#
+# ── WHY A GITHUB CRON, AND WHAT IT IS HONESTLY NOT ─────────────────────────
+#
+# It needs no account, no third-party service and no decision from Rupash, and
+# it reuses the notifier the other five schedules already use. What it is NOT
+# is a real uptime monitor: **GitHub's cron is best-effort and routinely runs
+# late**, sometimes by many minutes, so this measures "was it down when we
+# happened to look" rather than "how much of the hour was it up". It also
+# cannot see an outage that takes GitHub Actions down with it.
+#
+# That is a floor, not a ceiling — and the floor is what was missing. If a real
+# availability figure is ever wanted, that is an external monitor and an
+# account, which is Rupash's to open (3.5.1/3.5.2 are the same shape).
+#
+# ── IT CHECKS THE BODY, NOT ONLY THE STATUS ───────────────────────────────
+#
+# The endpoint answers 503 when the database is unreachable, so an HTTP check
+# alone would be nearly enough. `database: "ok"` is asserted as well because
+# "nearly enough" is how a monitor comes to certify something it never looked
+# at — the same reason the health check itself queries a table rather than
+# pinging a port that would answer with a revoked key.
+
+name: Uptime
+
+on:
+  schedule:
+    # Every 15 minutes. Often enough to catch an outage inside a working
+    # morning, rare enough that a flapping deploy does not send 96 messages.
+    - cron: "*/15 * * * *"
+  workflow_dispatch:
+
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+
+      # THE PROBE IS THE WHOLE JOB, and it deliberately does not install
+      # anything: no npm ci, no dependencies, no build. A monitor that can be
+      # broken by a dependency change is a monitor that will one day report an
+      # outage that is its own.
+      - name: Ask the Brain whether it is well
+        id: probe
+        run: |
+          set +e
+          BODY=$(curl -sS -m 25 -w '\n%{http_code}' https://verz-company-brain-v2.vercel.app/api/health)
+          CURL_EXIT=$?
+          set -e
+
+          STATUS=$(printf '%s' "$BODY" | tail -n1)
+          PAYLOAD=$(printf '%s' "$BODY" | sed '$d')
+
+          echo "curl exit: $CURL_EXIT"
+          echo "http status: $STATUS"
+          echo "payload: $PAYLOAD"
+
+          # Three distinct failures, reported as themselves rather than
+          # collapsed into "down": unreachable, an error status, or a 200 whose
+          # body says the database is not ok.
+          if [ "$CURL_EXIT" != "0" ]; then
+            echo "reason=The Brain did not answer at all (curl exit $CURL_EXIT). It may be down, or DNS or TLS may be failing." >> "$GITHUB_OUTPUT"
+            exit 1
+          fi
+          if [ "$STATUS" != "200" ]; then
+            echo "reason=The Brain answered HTTP $STATUS. Its own health check considers it degraded." >> "$GITHUB_OUTPUT"
+            exit 1
+          fi
+          case "$PAYLOAD" in
+            *'"database":"ok"'*) : ;;
+            *)
+              echo "reason=The Brain is answering, but it cannot reach its database - so every screen and every answer will fail while this lasts." >> "$GITHUB_OUTPUT"
+              exit 1
+              ;;
+          esac
+          echo "The Brain is up and can reach its database."
+
+      # 3.2.5's step, on the monitor itself. Same notifier, same reason: an
+      # alert that cannot be delivered is worse than none, because it looks
+      # like silence meaning health.
+      - name: Say so in Lark
+        if: failure()
+        working-directory: apps/web
+        env:
+          LARK_APP_ID: ${{ secrets.LARK_APP_ID }}
+          LARK_APP_SECRET: ${{ secrets.LARK_APP_SECRET }}
+          LARK_NOTIFY_OPEN_ID: ${{ secrets.LARK_NOTIFY_OPEN_ID }}
+          REASON: ${{ steps.probe.outputs.reason }}
+        run: |
+          node -e "
+          import('./scripts/notify-lark.mjs').then(m => m.notifyLark(process.env, {
+            title: 'Company Brain is not answering',
+            ok: false,
+            lines: [process.env.REASON || 'The uptime probe failed before it could say why.'],
+            detail: 'Run: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}',
+          }));
+          "

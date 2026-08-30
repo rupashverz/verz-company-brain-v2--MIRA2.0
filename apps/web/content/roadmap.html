@@ -458,7 +458,7 @@ tr.d3 .tl-tx, tr.d4 .tl-tx { color: var(--muted, #6B6663); }
       <div class="progress">
         <div class="progress-head">
           <span class="progress-pct">83%</span>
-          <span class="progress-say"><b>890</b> done of <b>1076</b> tracked tasks &middot; <b>178</b> to go (23 part done)</span>
+          <span class="progress-say"><b>895</b> done of <b>1080</b> tracked tasks &middot; <b>177</b> to go (23 part done)</span>
         </div>
         <div class="bar"><i style="width:83%"></i></div>
         <p class="progress-note">
@@ -515,7 +515,7 @@ tr.d3 .tl-tx, tr.d4 .tl-tx { color: var(--muted, #6B6663); }
       <p class="doingnow idle"><b>Nothing in hand right now.</b> Next up: <code>1.4.6</code> im.chat.member.bot.deleted_v1 — not subscribed; the row goes stale</p>
 
       <details class="tasklist" open>
-        <summary>Every task, 1100 of them</summary>
+        <summary>Every task, 1104 of them</summary>
         <p class="tl-note">
           Generated from the same lines the bar counts, so the two cannot disagree.
           <b>Part done</b> means started and unfinished — it does <em>not</em> mean somebody is
@@ -1745,7 +1745,7 @@ tr.d3 .tl-tx, tr.d4 .tl-tx { color: var(--muted, #6B6663); }
                 </tbody>
               </table>
             </details><details class="tl-sec">
-              <summary>3.5 Production hardening <span class="tl-count">1/4</span></summary>
+              <summary>3.5 Production hardening <span class="tl-count">6/8</span></summary>
               <table class="tl">
                 <tbody>
                 <tr class="d3">
@@ -1758,8 +1758,24 @@ tr.d3 .tl-tx, tr.d4 .tl-tx { color: var(--muted, #6B6663); }
                   <td class="tl-tx">Supabase Pro, the day real staff depend on it</td>
                 </tr><tr class="d3">
                   <td class="tl-id"><code>3.5.3</code></td>
-                  <td class="tl-st"><span class="st-open">Not started</span></td>
-                  <td class="tl-tx">Uptime monitoring on the Brain itself</td>
+                  <td class="tl-st"><span class="st-done">Done</span></td>
+                  <td class="tl-tx">DONE 2026-08-30 — something now watches the Brain. /api/health has existed and been correct for weeks: unauthenticated because a…</td>
+                </tr><tr class="d4">
+                  <td class="tl-id"><code>3.5.3.1</code></td>
+                  <td class="tl-st"><span class="st-done">Done</span></td>
+                  <td class="tl-tx">It checks the BODY, not only the status.* The endpoint answers 503 when the database is unreachable, so an HTTP check alone would…</td>
+                </tr><tr class="d4">
+                  <td class="tl-id"><code>3.5.3.2</code></td>
+                  <td class="tl-st"><span class="st-done">Done</span></td>
+                  <td class="tl-tx">Three failures reported as themselves, not collapsed into "down":* unreachable, an error status, and a 200 whose body says the…</td>
+                </tr><tr class="d4">
+                  <td class="tl-id"><code>3.5.3.3</code></td>
+                  <td class="tl-st"><span class="st-done">Done</span></td>
+                  <td class="tl-tx">PROVED IT CAN FAIL, not just that it passes.** Run against four targets: the real endpoint (PASS), a 404 on the same host (fails…</td>
+                </tr><tr class="d4">
+                  <td class="tl-id"><code>3.5.3.4</code></td>
+                  <td class="tl-st"><span class="st-done">Done</span></td>
+                  <td class="tl-tx">It installs nothing — no npm ci, no build, no dependencies.** A monitor that a dependency change can break is one that will…</td>
                 </tr><tr class="d3">
                   <td class="tl-id"><code>3.5.4</code></td>
                   <td class="tl-st"><span class="st-done">Done</span></td>
@@ -5556,7 +5572,7 @@ tr.d3 .tl-tx, tr.d4 .tl-tx { color: var(--muted, #6B6663); }
         <table>
           <thead><tr><th>Section</th><th>Done</th><th>Open</th><th></th></tr></thead>
           <tbody>
-          <tr><td>1. Access & identity</td><td class="n">36</td><td class="n">4</td><td class="pcell"><span class="minibar"><i style="width:90%"></i></span> 90%</td></tr><tr><td>2. Admin Console</td><td class="n">71</td><td class="n">34</td><td class="pcell"><span class="minibar"><i style="width:68%"></i></span> 68%</td></tr><tr><td>2.9 Model benchmarking</td><td class="n">4</td><td class="n">1</td><td class="pcell"><span class="minibar"><i style="width:80%"></i></span> 80%</td></tr><tr><td>2.10 Admin console v2 — 🔨 *raised by Rupash 2026-08-17*</td><td class="n">28</td><td class="n">11</td><td class="pcell"><span class="minibar"><i style="width:72%"></i></span> 72%</td></tr><tr><td>2.11 Enterprise-grade sweep</td><td class="n">25</td><td class="n">7</td><td class="pcell"><span class="minibar"><i style="width:78%"></i></span> 78%</td></tr><tr><td>3. Infrastructure</td><td class="n">23</td><td class="n">7</td><td class="pcell"><span class="minibar"><i style="width:77%"></i></span> 77%</td></tr><tr><td>4. Data quality</td><td class="n">8</td><td class="n">2</td><td class="pcell"><span class="minibar"><i style="width:80%"></i></span> 80%</td></tr><tr><td>5. Knowledge — *Plan Phase 3, "ongoing"*</td><td class="n">12</td><td class="n">4</td><td class="pcell"><span class="minibar"><i style="width:75%"></i></span> 75%</td></tr><tr><td>6. MIRA's capability ladder — *Plan Phases 2, 6, 7, 8, 9, 10*</td><td class="n">36</td><td class="n">58</td><td class="pcell"><span class="minibar"><i style="width:38%"></i></span> 38%</td></tr><tr><td>7. Freshdesk AI assistant</td><td class="n">1</td><td class="n">6</td><td class="pcell"><span class="minibar"><i style="width:14%"></i></span> 14%</td></tr><tr><td>8. Commercial / Xero</td><td class="n">0</td><td class="n">6</td><td class="pcell"><span class="minibar"><i style="width:0%"></i></span> 0%</td></tr><tr><td>9. The other Brains</td><td class="n">4</td><td class="n">17</td><td class="pcell"><span class="minibar"><i style="width:19%"></i></span> 19%</td></tr><tr><td>10. Cost staging — *Plan §9*</td><td class="n">1</td><td class="n">6</td><td class="pcell"><span class="minibar"><i style="width:14%"></i></span> 14%</td></tr><tr><td>11. Adoption — *plan §10's third role*</td><td class="n">1</td><td class="n">4</td><td class="pcell"><span class="minibar"><i style="width:20%"></i></span> 20%</td></tr><tr><td>12. The role only Verz can fill — *Plan §10*</td><td class="n">0</td><td class="n">5</td><td class="pcell"><span class="minibar"><i style="width:0%"></i></span> 0%</td></tr><tr><td>13. Money redaction leaked through the byType buckets</td><td class="n">13</td><td class="n">0</td><td class="pcell"><span class="minibar"><i style="width:100%"></i></span> 100%</td></tr><tr><td>15. Platform architecture — Agent / Channel / Reasoner / Model separation</td><td class="n">73</td><td class="n">0</td><td class="pcell"><span class="minibar"><i style="width:100%"></i></span> 100%</td></tr><tr><td>16. The Company Brain platform — speed, learning, and the seams</td><td class="n">554</td><td class="n">10</td><td class="pcell"><span class="minibar"><i style="width:98%"></i></span> 98%</td></tr>
+          <tr><td>1. Access & identity</td><td class="n">36</td><td class="n">4</td><td class="pcell"><span class="minibar"><i style="width:90%"></i></span> 90%</td></tr><tr><td>2. Admin Console</td><td class="n">71</td><td class="n">34</td><td class="pcell"><span class="minibar"><i style="width:68%"></i></span> 68%</td></tr><tr><td>2.9 Model benchmarking</td><td class="n">4</td><td class="n">1</td><td class="pcell"><span class="minibar"><i style="width:80%"></i></span> 80%</td></tr><tr><td>2.10 Admin console v2 — 🔨 *raised by Rupash 2026-08-17*</td><td class="n">28</td><td class="n">11</td><td class="pcell"><span class="minibar"><i style="width:72%"></i></span> 72%</td></tr><tr><td>2.11 Enterprise-grade sweep</td><td class="n">25</td><td class="n">7</td><td class="pcell"><span class="minibar"><i style="width:78%"></i></span> 78%</td></tr><tr><td>3. Infrastructure</td><td class="n">28</td><td class="n">6</td><td class="pcell"><span class="minibar"><i style="width:82%"></i></span> 82%</td></tr><tr><td>4. Data quality</td><td class="n">8</td><td class="n">2</td><td class="pcell"><span class="minibar"><i style="width:80%"></i></span> 80%</td></tr><tr><td>5. Knowledge — *Plan Phase 3, "ongoing"*</td><td class="n">12</td><td class="n">4</td><td class="pcell"><span class="minibar"><i style="width:75%"></i></span> 75%</td></tr><tr><td>6. MIRA's capability ladder — *Plan Phases 2, 6, 7, 8, 9, 10*</td><td class="n">36</td><td class="n">58</td><td class="pcell"><span class="minibar"><i style="width:38%"></i></span> 38%</td></tr><tr><td>7. Freshdesk AI assistant</td><td class="n">1</td><td class="n">6</td><td class="pcell"><span class="minibar"><i style="width:14%"></i></span> 14%</td></tr><tr><td>8. Commercial / Xero</td><td class="n">0</td><td class="n">6</td><td class="pcell"><span class="minibar"><i style="width:0%"></i></span> 0%</td></tr><tr><td>9. The other Brains</td><td class="n">4</td><td class="n">17</td><td class="pcell"><span class="minibar"><i style="width:19%"></i></span> 19%</td></tr><tr><td>10. Cost staging — *Plan §9*</td><td class="n">1</td><td class="n">6</td><td class="pcell"><span class="minibar"><i style="width:14%"></i></span> 14%</td></tr><tr><td>11. Adoption — *plan §10's third role*</td><td class="n">1</td><td class="n">4</td><td class="pcell"><span class="minibar"><i style="width:20%"></i></span> 20%</td></tr><tr><td>12. The role only Verz can fill — *Plan §10*</td><td class="n">0</td><td class="n">5</td><td class="pcell"><span class="minibar"><i style="width:0%"></i></span> 0%</td></tr><tr><td>13. Money redaction leaked through the byType buckets</td><td class="n">13</td><td class="n">0</td><td class="pcell"><span class="minibar"><i style="width:100%"></i></span> 100%</td></tr><tr><td>15. Platform architecture — Agent / Channel / Reasoner / Model separation</td><td class="n">73</td><td class="n">0</td><td class="pcell"><span class="minibar"><i style="width:100%"></i></span> 100%</td></tr><tr><td>16. The Company Brain platform — speed, learning, and the seams</td><td class="n">554</td><td class="n">10</td><td class="pcell"><span class="minibar"><i style="width:98%"></i></span> 98%</td></tr>
           </tbody>
         </table>
       </details>
@@ -8447,7 +8463,14 @@ for cron that already works. The three rewritten workflows stay in
 <ul>
 <li>3.5.1 ⬜ Vercel Pro — <strong>the cap is 120s, not 10s</strong> (measured 2026-08-20 from a real <code>Vercel Runtime Timeout Error</code>). It still bites: §16.D.5&#39;s async worker exists because multi-agent tasks will exceed it</li>
 <li>3.5.2 ⬜ Supabase Pro, the day real staff depend on it</li>
-<li>3.5.3 ⬜ Uptime monitoring on the Brain itself</li>
+<li><del>3.5.3</del> ✅ <strong>DONE 2026-08-30 — something now watches the Brain.</strong> <code>/api/health</code> has existed and been correct for weeks: unauthenticated because a monitor cannot hold a session, and it queries the DATABASE rather than only proving the process is alive — a Next.js server answers perfectly well with Supabase unreachable, and every screen and every answer here is a database read. <strong>Nothing was calling it.</strong> An endpoint nobody polls reports health to no one. <code>.github/workflows/uptime.yml</code>, every 15 minutes, alerting through the same <code>notify-lark.mjs</code> as 3.2.5.<ul>
+<li><del>3.5.3.1</del> ✅ <strong>It checks the BODY, not only the status.</strong> The endpoint answers 503 when the database is unreachable, so an HTTP check alone would be <em>nearly</em> enough — and &quot;nearly enough&quot; is how a monitor comes to certify something it never looked at. <code>database: &quot;ok&quot;</code> is asserted too, the same reason the health check itself queries a table instead of pinging a port that would answer with a revoked key.</li>
+<li><del>3.5.3.2</del> ✅ <strong>Three failures reported as themselves, not collapsed into &quot;down&quot;:</strong> unreachable, an error status, and a 200 whose body says the database is not ok. The third is the one worth separating — <em>&quot;the Brain is answering, but it cannot reach its database&quot;</em> is a different morning from <em>&quot;the Brain is gone&quot;</em>.</li>
+<li><del>3.5.3.3</del> ✅ <strong>PROVED IT CAN FAIL, not just that it passes.</strong> Run against four targets: the real endpoint (PASS), a 404 on the same host (fails on status), an unresolvable host (fails), and a 200 page with no health body (fails on body). A monitor only ever observed succeeding is indistinguishable from one that always succeeds — CP8, pointed at a probe.</li>
+<li><del>3.5.3.4</del> ✅ <strong>It installs nothing — no <code>npm ci</code>, no build, no dependencies.</strong> A monitor that a dependency change can break is one that will eventually report an outage that is its own.</li>
+<li>3.5.3.5 ⚠️ <strong>WHAT THIS HONESTLY IS NOT, so nobody quotes an availability figure off it.</strong> GitHub&#39;s cron is best-effort and routinely runs late, so this measures <em>&quot;was it down when we happened to look&quot;</em>, not <em>&quot;how much of the hour was it up&quot;</em> — and it cannot see an outage that takes GitHub Actions with it. <strong>A floor, not a ceiling</strong>, and the floor is what was missing. A real availability number needs an external monitor and an account, which is Rupash&#39;s to open — the same shape as 3.5.1 and 3.5.2.</li>
+</ul>
+</li>
 <li><del>3.5.4</del> ✅ <strong>EXECUTED — this line said &quot;still never executed&quot; and was wrong</strong> <em>(corrected 2026-08-29)</em>. 16.C.6 restored the nightly backup end to end into a scratch Postgres on the VPS: <strong>164 migrations replayed from empty, 67,591 rows landed, 115 foreign keys with zero orphans, and every generated column recomputed identically.</strong> <code>npm run verify:backup</code> is in the gate, so it stays proven rather than having been proven once. Also closes ADR §12.3</li>
 </ul>
 <hr>
