@@ -189,3 +189,28 @@ jobs:
         # are destroyed at the end of the job regardless, so there is nothing
         # further to clean up there.
         run: rm -f .env.local
+
+      # 3.2.5 — SAY SO WHEN THIS FAILS.
+      #
+      # Until this step existed, the only signal was somebody noticing. The
+      # failure mode is silent by construction: nothing about the Brain looks
+      # different when a sync stops, because it carries on answering from the
+      # last good data. `notifyLark` never throws and returns false when it
+      # could not deliver, so a broken alert cannot turn a failed sync into a
+      # failed workflow twice over.
+      - name: Say so in Lark
+        if: failure()
+        working-directory: apps/web
+        env:
+          LARK_APP_ID: ${{ secrets.LARK_APP_ID }}
+          LARK_APP_SECRET: ${{ secrets.LARK_APP_SECRET }}
+          LARK_NOTIFY_OPEN_ID: ${{ secrets.LARK_NOTIFY_OPEN_ID }}
+        run: |
+          node -e "
+          import('./scripts/notify-lark.mjs').then(m => m.notifyLark(process.env, {
+            title: 'Company Brain sync',
+            ok: false,
+            lines: ['A scheduled data sync did not complete.', 'The Brain is still answering, but from records that are no longer being refreshed - expiry dates, contracts and tickets may be stale.'],
+            detail: 'Run: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}',
+          }));
+          "

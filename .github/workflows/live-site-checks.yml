@@ -109,3 +109,28 @@ jobs:
             echo "The report file is not ignored — it holds client domains. Fix .gitignore."
             exit 1
           fi
+
+      # 3.2.5 — SAY SO WHEN THIS FAILS.
+      #
+      # Until this step existed, the only signal was somebody noticing. The
+      # failure mode is silent by construction: nothing about the Brain looks
+      # different when a sync stops, because it carries on answering from the
+      # last good data. `notifyLark` never throws and returns false when it
+      # could not deliver, so a broken alert cannot turn a failed sync into a
+      # failed workflow twice over.
+      - name: Say so in Lark
+        if: failure()
+        working-directory: apps/web
+        env:
+          LARK_APP_ID: ${{ secrets.LARK_APP_ID }}
+          LARK_APP_SECRET: ${{ secrets.LARK_APP_SECRET }}
+          LARK_NOTIFY_OPEN_ID: ${{ secrets.LARK_NOTIFY_OPEN_ID }}
+        run: |
+          node -e "
+          import('./scripts/notify-lark.mjs').then(m => m.notifyLark(process.env, {
+            title: 'Company Brain site checks',
+            ok: false,
+            lines: ['The nightly live-site checks did not complete.', 'Site health on the console is stale, so a site that went down tonight will not be flagged there.'],
+            detail: 'Run: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}',
+          }));
+          "

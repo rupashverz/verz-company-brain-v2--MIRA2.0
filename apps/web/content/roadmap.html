@@ -458,7 +458,7 @@ tr.d3 .tl-tx, tr.d4 .tl-tx { color: var(--muted, #6B6663); }
       <div class="progress">
         <div class="progress-head">
           <span class="progress-pct">83%</span>
-          <span class="progress-say"><b>885</b> done of <b>1072</b> tracked tasks &middot; <b>179</b> to go (23 part done)</span>
+          <span class="progress-say"><b>890</b> done of <b>1076</b> tracked tasks &middot; <b>178</b> to go (23 part done)</span>
         </div>
         <div class="bar"><i style="width:83%"></i></div>
         <p class="progress-note">
@@ -515,7 +515,7 @@ tr.d3 .tl-tx, tr.d4 .tl-tx { color: var(--muted, #6B6663); }
       <p class="doingnow idle"><b>Nothing in hand right now.</b> Next up: <code>1.4.6</code> im.chat.member.bot.deleted_v1 — not subscribed; the row goes stale</p>
 
       <details class="tasklist" open>
-        <summary>Every task, 1096 of them</summary>
+        <summary>Every task, 1100 of them</summary>
         <p class="tl-note">
           Generated from the same lines the bar counts, so the two cannot disagree.
           <b>Part done</b> means started and unfinished — it does <em>not</em> mean somebody is
@@ -1648,7 +1648,7 @@ tr.d3 .tl-tx, tr.d4 .tl-tx { color: var(--muted, #6B6663); }
                 </tbody>
               </table>
             </details><details class="tl-sec">
-              <summary>3.2 Scheduled syncs <span class="tl-count">4/5</span></summary>
+              <summary>3.2 Scheduled syncs <span class="tl-count">9/9</span></summary>
               <table class="tl">
                 <tbody>
                 <tr class="d3">
@@ -1669,8 +1669,24 @@ tr.d3 .tl-tx, tr.d4 .tl-tx { color: var(--muted, #6B6663); }
                   <td class="tl-tx">DONE 2026-08-20 — and it was never actually blocked on the IP. sync-lark.mjs shells out to lark-cli --as bot, which needs…</td>
                 </tr><tr class="d3">
                   <td class="tl-id"><code>3.2.5</code></td>
-                  <td class="tl-st"><span class="st-open">Not started</span></td>
-                  <td class="tl-tx">Alert when a sync fails, rather than waiting for someone to look</td>
+                  <td class="tl-st"><span class="st-done">Done</span></td>
+                  <td class="tl-tx">DONE 2026-08-30 — every scheduled job now says so when it fails. Only daily-backup.yml had an if: failure() step; the other four…</td>
+                </tr><tr class="d4">
+                  <td class="tl-id"><code>3.2.5.1</code></td>
+                  <td class="tl-st"><span class="st-done">Done</span></td>
+                  <td class="tl-tx">Four workflows gained the step: scheduled-sync, sync-users, live-site-checks, daily-digest** — reusing scripts/notify-lark.mjs…</td>
+                </tr><tr class="d4">
+                  <td class="tl-id"><code>3.2.5.2</code></td>
+                  <td class="tl-st"><span class="st-done">Done</span></td>
+                  <td class="tl-tx">The message says what is now WRONG, not which script exited non-zero.* "Access is now frozen where it stands: somebody who joined…</td>
+                </tr><tr class="d4">
+                  <td class="tl-id"><code>3.2.5.3</code></td>
+                  <td class="tl-st"><span class="st-done">Done</span></td>
+                  <td class="tl-tx">Checked that the alert can actually REACH somebody before shipping it.** LARK_NOTIFY_OPEN_ID is a real repo secret (set…</td>
+                </tr><tr class="d4">
+                  <td class="tl-id"><code>3.2.5.4</code></td>
+                  <td class="tl-st"><span class="st-done">Done</span></td>
+                  <td class="tl-tx">npm run check:workflows, added to gate. A malformed workflow does not fail loudly — GitHub simply stops running it**, and the…</td>
                 </tr>
                 </tbody>
               </table>
@@ -5540,7 +5556,7 @@ tr.d3 .tl-tx, tr.d4 .tl-tx { color: var(--muted, #6B6663); }
         <table>
           <thead><tr><th>Section</th><th>Done</th><th>Open</th><th></th></tr></thead>
           <tbody>
-          <tr><td>1. Access & identity</td><td class="n">36</td><td class="n">4</td><td class="pcell"><span class="minibar"><i style="width:90%"></i></span> 90%</td></tr><tr><td>2. Admin Console</td><td class="n">71</td><td class="n">34</td><td class="pcell"><span class="minibar"><i style="width:68%"></i></span> 68%</td></tr><tr><td>2.9 Model benchmarking</td><td class="n">4</td><td class="n">1</td><td class="pcell"><span class="minibar"><i style="width:80%"></i></span> 80%</td></tr><tr><td>2.10 Admin console v2 — 🔨 *raised by Rupash 2026-08-17*</td><td class="n">28</td><td class="n">11</td><td class="pcell"><span class="minibar"><i style="width:72%"></i></span> 72%</td></tr><tr><td>2.11 Enterprise-grade sweep</td><td class="n">25</td><td class="n">7</td><td class="pcell"><span class="minibar"><i style="width:78%"></i></span> 78%</td></tr><tr><td>3. Infrastructure</td><td class="n">18</td><td class="n">8</td><td class="pcell"><span class="minibar"><i style="width:69%"></i></span> 69%</td></tr><tr><td>4. Data quality</td><td class="n">8</td><td class="n">2</td><td class="pcell"><span class="minibar"><i style="width:80%"></i></span> 80%</td></tr><tr><td>5. Knowledge — *Plan Phase 3, "ongoing"*</td><td class="n">12</td><td class="n">4</td><td class="pcell"><span class="minibar"><i style="width:75%"></i></span> 75%</td></tr><tr><td>6. MIRA's capability ladder — *Plan Phases 2, 6, 7, 8, 9, 10*</td><td class="n">36</td><td class="n">58</td><td class="pcell"><span class="minibar"><i style="width:38%"></i></span> 38%</td></tr><tr><td>7. Freshdesk AI assistant</td><td class="n">1</td><td class="n">6</td><td class="pcell"><span class="minibar"><i style="width:14%"></i></span> 14%</td></tr><tr><td>8. Commercial / Xero</td><td class="n">0</td><td class="n">6</td><td class="pcell"><span class="minibar"><i style="width:0%"></i></span> 0%</td></tr><tr><td>9. The other Brains</td><td class="n">4</td><td class="n">17</td><td class="pcell"><span class="minibar"><i style="width:19%"></i></span> 19%</td></tr><tr><td>10. Cost staging — *Plan §9*</td><td class="n">1</td><td class="n">6</td><td class="pcell"><span class="minibar"><i style="width:14%"></i></span> 14%</td></tr><tr><td>11. Adoption — *plan §10's third role*</td><td class="n">1</td><td class="n">4</td><td class="pcell"><span class="minibar"><i style="width:20%"></i></span> 20%</td></tr><tr><td>12. The role only Verz can fill — *Plan §10*</td><td class="n">0</td><td class="n">5</td><td class="pcell"><span class="minibar"><i style="width:0%"></i></span> 0%</td></tr><tr><td>13. Money redaction leaked through the byType buckets</td><td class="n">13</td><td class="n">0</td><td class="pcell"><span class="minibar"><i style="width:100%"></i></span> 100%</td></tr><tr><td>15. Platform architecture — Agent / Channel / Reasoner / Model separation</td><td class="n">73</td><td class="n">0</td><td class="pcell"><span class="minibar"><i style="width:100%"></i></span> 100%</td></tr><tr><td>16. The Company Brain platform — speed, learning, and the seams</td><td class="n">554</td><td class="n">10</td><td class="pcell"><span class="minibar"><i style="width:98%"></i></span> 98%</td></tr>
+          <tr><td>1. Access & identity</td><td class="n">36</td><td class="n">4</td><td class="pcell"><span class="minibar"><i style="width:90%"></i></span> 90%</td></tr><tr><td>2. Admin Console</td><td class="n">71</td><td class="n">34</td><td class="pcell"><span class="minibar"><i style="width:68%"></i></span> 68%</td></tr><tr><td>2.9 Model benchmarking</td><td class="n">4</td><td class="n">1</td><td class="pcell"><span class="minibar"><i style="width:80%"></i></span> 80%</td></tr><tr><td>2.10 Admin console v2 — 🔨 *raised by Rupash 2026-08-17*</td><td class="n">28</td><td class="n">11</td><td class="pcell"><span class="minibar"><i style="width:72%"></i></span> 72%</td></tr><tr><td>2.11 Enterprise-grade sweep</td><td class="n">25</td><td class="n">7</td><td class="pcell"><span class="minibar"><i style="width:78%"></i></span> 78%</td></tr><tr><td>3. Infrastructure</td><td class="n">23</td><td class="n">7</td><td class="pcell"><span class="minibar"><i style="width:77%"></i></span> 77%</td></tr><tr><td>4. Data quality</td><td class="n">8</td><td class="n">2</td><td class="pcell"><span class="minibar"><i style="width:80%"></i></span> 80%</td></tr><tr><td>5. Knowledge — *Plan Phase 3, "ongoing"*</td><td class="n">12</td><td class="n">4</td><td class="pcell"><span class="minibar"><i style="width:75%"></i></span> 75%</td></tr><tr><td>6. MIRA's capability ladder — *Plan Phases 2, 6, 7, 8, 9, 10*</td><td class="n">36</td><td class="n">58</td><td class="pcell"><span class="minibar"><i style="width:38%"></i></span> 38%</td></tr><tr><td>7. Freshdesk AI assistant</td><td class="n">1</td><td class="n">6</td><td class="pcell"><span class="minibar"><i style="width:14%"></i></span> 14%</td></tr><tr><td>8. Commercial / Xero</td><td class="n">0</td><td class="n">6</td><td class="pcell"><span class="minibar"><i style="width:0%"></i></span> 0%</td></tr><tr><td>9. The other Brains</td><td class="n">4</td><td class="n">17</td><td class="pcell"><span class="minibar"><i style="width:19%"></i></span> 19%</td></tr><tr><td>10. Cost staging — *Plan §9*</td><td class="n">1</td><td class="n">6</td><td class="pcell"><span class="minibar"><i style="width:14%"></i></span> 14%</td></tr><tr><td>11. Adoption — *plan §10's third role*</td><td class="n">1</td><td class="n">4</td><td class="pcell"><span class="minibar"><i style="width:20%"></i></span> 20%</td></tr><tr><td>12. The role only Verz can fill — *Plan §10*</td><td class="n">0</td><td class="n">5</td><td class="pcell"><span class="minibar"><i style="width:0%"></i></span> 0%</td></tr><tr><td>13. Money redaction leaked through the byType buckets</td><td class="n">13</td><td class="n">0</td><td class="pcell"><span class="minibar"><i style="width:100%"></i></span> 100%</td></tr><tr><td>15. Platform architecture — Agent / Channel / Reasoner / Model separation</td><td class="n">73</td><td class="n">0</td><td class="pcell"><span class="minibar"><i style="width:100%"></i></span> 100%</td></tr><tr><td>16. The Company Brain platform — speed, learning, and the seams</td><td class="n">554</td><td class="n">10</td><td class="pcell"><span class="minibar"><i style="width:98%"></i></span> 98%</td></tr>
           </tbody>
         </table>
       </details>
@@ -8387,7 +8403,14 @@ there. Corrected against the live host, not from memory.</p>
 <li>3.2.2 ✅ Lark user directory nightly (GitHub Actions)</li>
 <li><del>3.2.3</del> ✅ <strong>LIVE, and this line was stale</strong> <em>(corrected 2026-08-29)</em>. It said &quot;commented out, needs the IP&quot;. Verified on the host: <code>/etc/cron.d/verz-brain-sync</code> runs <code>sync-laravel.mjs</code> at <strong>02:15 daily</strong>, and the most recent run — 2026-08-29 02:15 — ended <strong>19/19 integrity checks passed</strong>. The IP arrived, the cron was uncommented, and nothing updated this row</li>
 <li><del>3.2.4</del> ✅ <strong>DONE 2026-08-20 — and it was never actually blocked on the IP.</strong> <code>sync-lark.mjs</code> shells out to <code>lark-cli --as bot</code>, which needs credentials rather than a whitelisted address. It now runs nightly inside <code>scheduled-sync.yml</code>, verified end to end in CI with 19/19 integrity checks. Only the <strong>Laravel</strong> sync genuinely needs the droplet</li>
-<li>3.2.5 ⬜ Alert when a sync fails, rather than waiting for someone to look</li>
+<li><del>3.2.5</del> ✅ <strong>DONE 2026-08-30 — every scheduled job now says so when it fails.</strong> Only <code>daily-backup.yml</code> had an <code>if: failure()</code> step; the other four ran in silence. <strong>The two that matter most fail INVISIBLY rather than loudly</strong>: a failed data sync leaves the Brain answering confidently from records that stopped refreshing, and a failed directory sync leaves a leaver with access and a joiner without it. Nothing about the system looks different in either case, which is exactly what this item said not to rely on somebody noticing.<ul>
+<li><del>3.2.5.1</del> ✅ <strong>Four workflows gained the step: <code>scheduled-sync</code>, <code>sync-users</code>, <code>live-site-checks</code>, <code>daily-digest</code></strong> — reusing <code>scripts/notify-lark.mjs</code> rather than writing a second notifier. It never throws and returns false when it could not deliver, so a broken alert cannot turn one failed sync into two failures.</li>
+<li><del>3.2.5.2</del> ✅ <strong>The message says what is now WRONG, not which script exited non-zero.</strong> <em>&quot;Access is now frozen where it stands: somebody who joined will not be able to ask, and somebody who left keeps whatever they had.&quot;</em> The person reading it at 08:00 needs to know what to worry about, and a stack trace does not tell them.</li>
+<li><del>3.2.5.3</del> ✅ <strong>Checked that the alert can actually REACH somebody before shipping it.</strong> <code>LARK_NOTIFY_OPEN_ID</code> is a real repo secret (set 2026-08-20), so these deliver. Had it been absent, <code>notifyLark</code> would have warned and returned false — and four decorative alert steps would have looked exactly like four working ones, which is the <code>client.money</code>-gates-nothing shape in a workflow file.</li>
+<li><del>3.2.5.4</del> ✅ <strong><code>npm run check:workflows</code>, added to <code>gate</code>.</strong> A malformed workflow does not fail loudly — <strong>GitHub simply stops running it</strong>, and the only symptom is that a nightly thing quietly stops, which is the same silence this item exists to remove. It parses every file with a real YAML parser rather than eyeballing indentation, then asserts the property: anything on a schedule must have a failure alert, and that alert must carry the credentials to deliver. 17 passed.</li>
+<li><del>3.2.5.5</del> ⚠️ <strong>The checker itself nearly shipped blind.</strong> <code>on:</code> is YAML 1.1&#39;s boolean <code>true</code>, so <code>js-yaml</code> resolves it as the KEY <code>true</code> and reading <code>doc.on</code> finds nothing — <strong>every workflow would have looked unscheduled and the whole check would have passed vacuously.</strong> Reads <code>doc.on ?? doc[true]</code>. Same family as the six spelling-based false negatives this session and as CP8: a check that examines nothing reports success.</li>
+</ul>
+</li>
 </ul>
 <h3 id="3-3-dify-decided-2026-08-20-see-16-and-docs-architecture-dec">3.3 Dify — ⬜ <em>decided 2026-08-20, see §16 and <code>docs/ARCHITECTURE_DECISION.md</code></em></h3>
 <blockquote>
