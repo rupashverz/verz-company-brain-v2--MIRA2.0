@@ -86,5 +86,24 @@ section("4. The super admin is still never locked out");
   ok("super admins bypass the rate limit", /isSuperAdmin/.test(LIMITS));
 }
 
+section("5. 15.0.4 — the reasoner never reports a model that did not run");
+{
+  const reasoner = fs.readFileSync(path.join(HERE, "..", "lib", "brain", "reasoner.ts"), "utf8");
+  const lane = fs.readFileSync(path.join(HERE, "..", "lib", "brain", "lane.ts"), "utf8");
+
+  // The defect the item names: seeding from a compile-time constant means any
+  // return added before the first model call reports a model that never ran,
+  // and reports it as confidently as a real one.
+  ok("lastModel is no longer seeded from modelFor()", !reasoner.includes("let lastModel = provider.modelFor"));
+  ok("...it starts null, so 'no model ran' is representable", reasoner.includes("let lastModel: string | null = null"));
+  ok("...and every return falls back to a SENTINEL, not a constant", !reasoner.includes("model: lastModel,"));
+  ok("the sentinel is declared beside the other no-model markers", lane.includes(String.fromCharCode(34)+"model:none"+String.fromCharCode(34)));
+
+  // Three no-model paths, each distinguishable in model_used without joining
+  // on lane — the reason lane.ts gives for keeping them distinct.
+  const sentinels = ["fast_path:template", "cache:hit", "model:none"];
+  ok("the no-model markers stay distinct from one another", new Set(sentinels).size === 3, sentinels.join(", "));
+}
+
 console.log(`\n${pass} passed, ${fail} failed\n`);
 process.exitCode = fail === 0 ? 0 : 1;

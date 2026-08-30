@@ -74,3 +74,24 @@ export const STATIC_ANSWER_MODEL_SENTINEL = "static:introduction";
  * dashboard splitting by `model_used` should be able to tell them apart too.
  */
 export const FAST_PATH_MODEL_SENTINEL = "fast_path:template";
+
+/**
+ * The reasoner returned before ANY model answered — roadmap 15.0.4.
+ *
+ * `lastModel` used to be seeded from `provider.modelFor(tier)`, a compile-time
+ * constant per adapter. No path returns it today: the one early return is
+ * guarded by `round > 0`, so a real model id has always replaced it. 15.0.4
+ * checked that and still asked for the fix, because **the seed is a wrong
+ * answer waiting for a new early return** — and 16.A.5 was expected to add
+ * exactly one.
+ *
+ * It did not, in the end: the answer cache lives in the route and records
+ * `CACHE_HIT_MODEL`, so the constant never leaked. That is luck about where
+ * the cache was built, not a property of this loop.
+ *
+ * So the seed is now null and this is what a return without a model reports.
+ * "No model ran" becomes REPRESENTABLE rather than guessed — the same
+ * distinction `confidence` NULL, `reaches_assistant` NULL and `result_rows`
+ * all exist to preserve.
+ */
+export const NO_MODEL_SENTINEL = "model:none";

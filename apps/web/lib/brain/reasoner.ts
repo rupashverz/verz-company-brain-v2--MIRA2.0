@@ -12,6 +12,7 @@ import {
 // What the answer rested on, by RECORD — the sibling of the provenance line,
 // which names systems. See citations.ts.
 import { extractCitations } from "@/lib/brain/citations";
+import { NO_MODEL_SENTINEL } from "@/lib/brain/lane";
 import { ASSISTANT_NAME, ASSISTANT_EXPANSION } from "@/lib/assistant-name";
 // 16.B.19. The surface 16.B.1 named and could not reach — see guard-injection.ts's
 // header. `settingOrEnv` is read here independently rather than threaded through
@@ -356,7 +357,11 @@ export async function answerQuestion(
     },
   ];
 
-  let lastModel = provider.modelFor(tier);
+  // NULL until a model actually answers (15.0.4). Seeded from
+  // `provider.modelFor(tier)` before, which is a compile-time constant — so
+  // any return added before the first model call would report a model that
+  // never ran, and report it as confidently as a real one.
+  let lastModel: string | null = null;
   const totalUsage: LlmUsage = { inputTokens: 0, outputTokens: 0 };
   const trace: ToolTrace[] = [];
   // 16.A.2. ONE decision for the whole question. Taken here rather than per
@@ -398,7 +403,7 @@ export async function answerQuestion(
           answer:
             "This is taking longer than usual to answer — likely a slow moment for the AI model. " +
             "Please try again in a minute, or narrow the question to one client.",
-          model: lastModel,
+          model: lastModel ?? NO_MODEL_SENTINEL,
           providerKey: provider.name,
           usage: totalUsage,
           trace,
@@ -691,7 +696,7 @@ export async function answerQuestion(
   return {
     answer:
       "I wasn't able to settle on an answer after several tool calls — try rephrasing the question or narrowing it to one client.",
-    model: lastModel,
+    model: lastModel ?? NO_MODEL_SENTINEL,
     providerKey: provider.name,
     usage: totalUsage,
     trace,
