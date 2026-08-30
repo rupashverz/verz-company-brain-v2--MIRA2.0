@@ -137,11 +137,21 @@ export async function streamAnswerOntoCard(req: LarkStreamRequest): Promise<Lark
     req.minIntervalMs ?? CARD_STREAM_DEFAULTS.minIntervalMs
   );
 
-  /** The closing patch. Never throttled, never charged — see `final()`. */
-  async function settle(text: string): Promise<boolean> {
+  /**
+   * The closing patch. Never throttled, never charged — see `final()`.
+   *
+   * `conversationId` is what puts 👍/👎 on the card, and it is passed ONLY
+   * here: the progress card is patched a dozen times while the answer is being
+   * written, and buttons on a half-finished answer would invite a rating of
+   * something nobody has read yet. A refusal reaches this function with no id
+   * — correctly, since there is no conversation row to attach an opinion to —
+   * and `ratingActions` returns nothing for it rather than rendering a button
+   * that silently discards the press.
+   */
+  async function settle(text: string, conversationId?: string | null): Promise<boolean> {
     if (!cardAlive) return false;
     const frame = throttle.final(text);
-    const card = answerCard(frame.text);
+    const card = answerCard(frame.text, { conversationId });
     if (!cardFitsInPatch(card)) {
       console.warn(
         `[lark/stream] the finished answer exceeds Lark's 30KB card limit — posting it as text instead`
@@ -227,7 +237,12 @@ export async function streamAnswerOntoCard(req: LarkStreamRequest): Promise<Lark
               stats: throttle.stats(),
             };
           } else {
-            const delivered = await settle(answer);
+            // The id the rating buttons attach to. `/api/brain/ask` reports it
+            // from the row it actually wrote, so a turn whose conversation
+            // insert failed carries null here and correctly gets no buttons.
+            const conversationId =
+              typeof data.conversationId === "string" ? data.conversationId : null;
+            const delivered = await settle(answer, conversationId);
             terminal = {
               kind: "answered",
               answer,

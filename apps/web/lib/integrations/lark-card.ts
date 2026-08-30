@@ -403,9 +403,10 @@ export function progressCard(
  * the correct reading of a turn that produced no sources — a refusal, or a
  * cached answer written before the footer existed.
  */
-export function answerCard(answer: string): LarkCard {
+export function answerCard(answer: string, opts?: { conversationId?: string | null }): LarkCard {
+  const rate = ratingActions(opts?.conversationId);
   const at = answer.indexOf("\n---\n");
-  if (at === -1) return card([md(answer)]);
+  if (at === -1) return card([md(answer), ...rate]);
 
   const body = answer.slice(0, at).trimEnd();
   const footer = answer.slice(at + 5).trim();
@@ -414,9 +415,67 @@ export function answerCard(answer: string): LarkCard {
   // print. Cannot happen through the live path — the footer is appended to an
   // answer — but a malformed input should degrade to showing everything rather
   // than to showing it all as a footnote.
-  if (!body || !footer) return card([md(answer)]);
+  if (!body || !footer) return card([md(answer), ...rate]);
 
-  return card([md(body), note(footer)]);
+  return card([md(body), note(footer), ...rate]);
+}
+
+/**
+ * 👍 / 👎 ON THE ANSWER CARD — the fix for a measured problem, not a flourish.
+ *
+ * Rupash, 2026-08-30: *"Mira-lark -> can also use 👍/👎 buttons to rate"*.
+ *
+ * The problem it solves was found by building the rating filter for 2.11.2.4:
+ * **zero of 1,893 answers have ever been rated.** Not because the mechanism is
+ * broken — `app/chat.tsx` renders thumb buttons and the Lark webhook already
+ * runs `detectFeedback` — but because of where people are. Measured by door:
+ * `mira-api` 1,664 (machines), **`mira-lark` 206 (the humans)**, `mira-web` 23.
+ * The only surface with buttons carried 23 of 1,893 turns, and in Lark the sole
+ * way to rate was typing a bare "wrong" or "thanks" within thirty minutes,
+ * which nobody was told. **An undiscoverable gesture is not a feedback
+ * channel.**
+ *
+ * ── NO BUTTONS WITHOUT SOMETHING TO ATTACH THE RATING TO ────────────────────
+ *
+ * Returns an empty array when there is no `conversationId`. A button that
+ * cannot record anything is worse than no button: it takes a real opinion from
+ * a real person and drops it, and they have no way to tell. That happens for a
+ * refusal or an error, neither of which has a conversation row.
+ *
+ * ── THE `value` PAYLOAD COMES BACK VERBATIM ─────────────────────────────────
+ *
+ * Lark echoes it in the `card.action.trigger` event, so it carries everything
+ * the handler needs and nothing it does not: the conversation and the score.
+ * **No employee id and no open_id** — the person is whoever Lark says pressed
+ * it, taken from the event's own `operator`, never from a payload the client
+ * round-trips. A card `value` is client-supplied data on the way back.
+ */
+export function ratingActions(conversationId: string | null | undefined): unknown[] {
+  const id = String(conversationId ?? "").trim();
+  if (!id) return [];
+  const button = (content: string, rating: 1 | -1) => ({
+    tag: "button",
+    text: { tag: "plain_text", content },
+    type: "default",
+    value: { kind: "rate", conversation_id: id, rating },
+  });
+  return [{ tag: "action", actions: [button("👍 Helpful", 1), button("👎 Wrong", -1)] }];
+}
+
+/**
+ * The card as it looks AFTER somebody has rated it.
+ *
+ * The buttons are replaced rather than left in place, because a button that
+ * stays tappable after it has been pressed invites a second press that changes
+ * nothing and says nothing — and on a signal being built from zero, "did that
+ * register?" is exactly the doubt that stops people using it again. The note
+ * says which way it went, so the record is visible to everyone in the group
+ * rather than only to whoever pressed.
+ */
+export function ratedCard(answer: string, rating: 1 | -1, by: string): LarkCard {
+  const base = answerCard(answer);
+  const said = rating === 1 ? "👍 marked helpful" : "👎 marked wrong";
+  return card([...base.elements, note(`${said} by ${by}. Thank you — this is what the answers are tuned on.`)]);
 }
 
 /**

@@ -18,6 +18,7 @@ import {
 import {
   acknowledgementLine,
   answerCard,
+  ratedCard,
   progressCard,
 } from "@/lib/integrations/lark-card";
 import { streamAnswerOntoCard } from "@/lib/integrations/lark-answer-stream";
@@ -266,6 +267,45 @@ export async function POST(req: NextRequest) {
       | undefined;
     if (ev?.chat_id) waitUntil(handleBotAddedToChat(ev.chat_id, ev.operator_id?.open_id ?? null));
     return NextResponse.json({ ok: true });
+  }
+
+  // ---- Somebody pressed 👍 or 👎 on an answer card -------------------------
+  //
+  // Rupash, 2026-08-30: *"Mira-lark -> can also use 👍/👎 buttons to rate"*.
+  //
+  // The problem this closes was measured, not assumed: **zero of 1,893 answers
+  // had ever been rated.** Not for want of a mechanism — the web chat has thumb
+  // buttons and `detectFeedback` below already reads "wrong"/"thanks" — but
+  // because of where people are. By door: `mira-api` 1,664 (machines),
+  // **`mira-lark` 206 (the humans)**, `mira-web` 23. The only surface with
+  // buttons carried 23 of 1,893 turns, and in Lark the sole way to rate was
+  // typing a bare word within thirty minutes that nobody had been told about.
+  //
+  // ── THE PERSON IS THE OPERATOR, NEVER THE PAYLOAD ─────────────────────────
+  //
+  // `action.value` is echoed back verbatim from the card, which makes it
+  // CLIENT-SUPPLIED on the way in. It carries what to rate; it does not and
+  // must not carry who rated. That comes from `event.operator.open_id`, which
+  // Lark fills in. The same rule as the whole access layer: *a trusted caller
+  // naming a person is asking on behalf of that person*, and the id you act on
+  // is the one the platform vouched for.
+  if (eventType === "card.action.trigger") {
+    const ev = body.event as
+      | {
+          operator?: { open_id?: string };
+          action?: { value?: { kind?: string; conversation_id?: string; rating?: number } };
+        }
+      | undefined;
+    const value = ev?.action?.value;
+    const rating = value?.rating === 1 ? 1 : value?.rating === -1 ? -1 : null;
+    const conversationId = String(value?.conversation_id ?? "").trim();
+
+    // An unrecognised action is acked, not guessed at. A 200 stops Lark
+    // retrying something this endpoint is never going to handle.
+    if (value?.kind !== "rate" || !rating || !conversationId) {
+      return NextResponse.json({ ok: true, ignored: true });
+    }
+    return NextResponse.json(await handleCardRating(conversationId, rating, ev?.operator?.open_id ?? null));
   }
 
   const eventId = body.header?.event_id;
@@ -960,6 +1000,82 @@ export async function POST(req: NextRequest) {
  * and generates a support question; one that says why generates a request to
  * Rupash, which is the outcome the policy actually wants.
  */
+/**
+ * Record a 👍/👎 pressed on an answer card, and answer Lark in the shape it
+ * expects for a card action: a `toast` the presser sees, and a replacement
+ * `card` everyone in the chat sees.
+ *
+ * ── IT REPLIES IN THE SAME REQUEST, NOT VIA `waitUntil` ─────────────────────
+ *
+ * Every other handler here acks fast and works afterwards, because answering a
+ * question takes 20–40 seconds and Lark retries after three. **This is the one
+ * that must not do that.** A card action's response IS the toast and the card
+ * update; deferring the work means returning an empty 200, which Lark renders
+ * as a button that did nothing. The work is two indexed queries and an update —
+ * comfortably inside the window that made deferral necessary elsewhere.
+ *
+ * ── FAILING VISIBLY, BECAUSE THE POINT IS TO EARN TRUST IN THE BUTTON ───────
+ *
+ * `recordFeedback` returns whether it wrote. If it did not, the toast says so
+ * rather than thanking somebody for an opinion that was dropped — this channel
+ * is being built from a standing start of zero ratings, and one silent failure
+ * teaches a person the button is decorative.
+ */
+async function handleCardRating(
+  conversationId: string,
+  rating: 1 | -1,
+  operatorOpenId: string | null
+): Promise<Record<string, unknown>> {
+  const supabase = supabaseService();
+
+  // Who pressed it, resolved from the id LARK vouched for. A rating from
+  // somebody the directory does not know still records — the group is already
+  // access-controlled, and an unattributed opinion on an answer everyone in the
+  // room can see is worth more than a discarded one — it simply carries a null
+  // `rated_by`, which is honest rather than invented.
+  let employeeId: string | null = null;
+  let ratedBy = "someone";
+  if (operatorOpenId) {
+    const { data } = await supabase
+      .from("employees")
+      .select("id, full_name")
+      .eq("lark_open_id", operatorOpenId)
+      .maybeSingle();
+    employeeId = data?.id ?? null;
+    if (data?.full_name) ratedBy = data.full_name;
+  }
+
+  const { data: conversation, error } = await supabase
+    .from("ai_conversations")
+    .select("id, answer")
+    .eq("id", conversationId)
+    .maybeSingle();
+  if (error || !conversation) {
+    return {
+      toast: {
+        type: "error",
+        content: "That answer is no longer on file, so the rating was not recorded.",
+      },
+    };
+  }
+
+  const wrote = await recordFeedback(supabase, { conversationId, employeeId, rating });
+  if (!wrote) {
+    return { toast: { type: "error", content: "Sorry — that did not save. Nothing was recorded." } };
+  }
+
+  return {
+    toast: {
+      type: "success",
+      content: rating === 1 ? "Thanks — marked helpful." : "Thanks — marked wrong. That is the useful one.",
+    },
+    // `type: "raw"` replaces the card wholesale, which is what removes the
+    // buttons. Rebuilt from the STORED answer rather than from anything the
+    // client sent back, so a tampered `value` cannot rewrite what MIRA said.
+    card: { type: "raw", data: ratedCard(String(conversation.answer ?? ""), rating, ratedBy) },
+  };
+}
+
 async function handleBotAddedToChat(chatId: string, operatorOpenId: string | null): Promise<void> {
   const supabase = supabaseService();
 
