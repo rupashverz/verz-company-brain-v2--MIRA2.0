@@ -104,7 +104,27 @@ const MAX_ATTEMPTS = 3;
  *                top of it — "three attempts of thirty seconds" is ninety
  *                seconds of a budget nobody agreed to.
  */
-const PER_CALL_MS = 45_000;
+/**
+ * OVERRIDABLE FOR TESTS ONLY, and 16.F.37 is why it had to become so.
+ *
+ * The cool-down-on-hang branch below only fires when an attempt got its FULL
+ * allowance — the distinction that separates "this model is stalling" from
+ * "our own deadline ran out". Proving that at runtime against a hung socket
+ * would otherwise cost 45 seconds per attempt in every gate run, and the
+ * alternative — asserting the branch exists by reading the source — is
+ * precisely what let the Lark thread fix ship into a branch that never ran.
+ *
+ * So the eval sets this to a second and exercises the real code path. The
+ * precedent is `MOONSHOT_BASE_URL`, which `evals/openrouter.mjs` and
+ * `evals/provider-deadline.mjs` already repoint at a local fake for the same
+ * reason: a test that cannot reach the behaviour tests the test.
+ *
+ * Unset in every real environment, where it stays 45s.
+ */
+const PER_CALL_MS = (() => {
+  const override = Number(process.env.BRAIN_PER_CALL_MS);
+  return Number.isFinite(override) && override > 0 ? override : 45_000;
+})();
 
 export interface AiSdkAdapterConfig {
   /** `LlmProvider.name`, and the `provider_key` this adapter may pick models for. */
@@ -643,6 +663,53 @@ export function createAiSdkProvider(config: AiSdkAdapterConfig): LlmProvider {
               undefined,
               false
             );
+          }
+
+          // ── 16.F.37 — A HANG IS A BUSY SIGNAL, AND IT WAS BEING RETRIED
+          //    AGAINST THE SAME STALLED MODEL ─────────────────────────────
+          //
+          // MEASURED, not reasoned about. Every deadline refusal on record
+          // lands at **100.0-100.4 seconds** — `WALL_CLOCK_BUDGET_MS` hit to
+          // the tenth of a second, on 10 of 268 human questions (1 in 27) —
+          // and the traces show **tools accounting for 1-2% of that wall
+          // clock**, with only one to three tool calls made. So it was never
+          // many rounds compounding, and never the database. It was a
+          // handful of model calls, each running to its full allowance.
+          //
+          // The arithmetic closes exactly: `PER_CALL_MS` is 45s, and an abort
+          // with budget left used to fall through to the generic network
+          // retry below — same model, no cooldown. 45 + 45 + the 9s stub that
+          // is all `min(PER_CALL_MS, remaining)` leaves = **~100s, three
+          // attempts against one wall.**
+          //
+          // A 429 has always been handled correctly: cool the model, re-pick,
+          // move. **A hang carries the same information** — this model is not
+          // going to answer right now — and was the one overload symptom
+          // treated as a blip. That asymmetry is the bug: the vendor telling
+          // us it is busy and the vendor simply not replying are the same
+          // fact, and only one of them was believed.
+          //
+          // ONLY WHEN THE ATTEMPT GOT ITS FULL ALLOWANCE. If `budget` was
+          // trimmed by the caller's deadline (`min(PER_CALL_MS, remaining)`),
+          // the abort was OUR clock running out, not the model stalling —
+          // cooling a healthy model on that evidence would take a working
+          // model out of the tier for thirty seconds because we ran late.
+          // The distinction is the whole reason this is not a two-line patch.
+          if (aborted && budget >= PER_CALL_MS && attempt < MAX_ATTEMPTS) {
+            coolDown(model);
+            picked = await pickModel(tier, { providerKey: name, needsTools: wantsTools });
+            const next = picked?.modelId ?? tierModels[tier];
+            console.warn(
+              `[${name}] ${model} produced nothing in ${budget}ms (attempt ${attempt}) — ` +
+                (next === model
+                  ? "no alternative in this tier, retrying it"
+                  : `cooling it and switching to ${next}`)
+            );
+            model = next;
+            // A short pause only. The long wait already happened — it was the
+            // attempt that just timed out.
+            await sleep(Math.min(backoffMs(attempt), 1000));
+            continue;
           }
 
           // AN HTTP FAILURE ARRIVES AS A THROW NOW, WHERE IT USED TO ARRIVE AS A

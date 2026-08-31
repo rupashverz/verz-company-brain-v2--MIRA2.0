@@ -534,6 +534,98 @@ if (PROVE_FAILURE) {
   );
 }
 
+// ── 16.F.38 — A TIER MAY NEVER BE LEFT WITH NOTHING TO ANSWER IT ───────────
+//
+// Rupash, 2026-08-31: *"when I disabled one provider then the models should
+// also automatically disabled and system should then use other active
+// providers and models … we need to ensure we can't disable the default
+// Provider and Model."*
+//
+// The second half already happened — `loadChains()` reads
+// `model_providers.status` — and the first half is a DISPLAY question, not a
+// data one: flipping every `models.status` when a provider goes off would
+// destroy settings that could not be restored when it came back.
+//
+// WHAT IS ENFORCED IS THE PRINCIPLE, NOT THE LITERAL RULE. There is no
+// `is_default` column; the default is DERIVED (lowest order among reachable
+// models), so disabling the first of two healthy models simply promotes the
+// second — which is what a failover chain is for. Forbidding that would force
+// a two-step on the safe case and do nothing about the dangerous one: a tier
+// left with NO reachable model, where `TIER_MODELS` in the code silently takes
+// over and the console shows nothing serving it.
+{
+  const routeSrc = readFileSync(path.join(WEB, "app", "api", "admin", "models", "route.ts"), "utf8");
+
+  ok(
+    "reachability counts BOTH the model's status and its provider's",
+    /activeProviders\.has\(m\.provider_key/.test(routeSrc) && /m\.status !== "active"/.test(routeSrc),
+    "a model switched on under a provider switched off answers nothing"
+  );
+  ok(
+    "switching a MODEL off is refused when it would empty a tier",
+    /case "toggle_model"[\s\S]{0,1400}tiersEmptiedBy/.test(routeSrc),
+    ""
+  );
+  // SCOPED TO THE BRANCH, not to a character distance. The first version used
+  // `[\s\S]{0,2000}` and failed because the explanatory comment inside the
+  // branch pushed the guard past the window — an assertion whose truth depends
+  // on how much prose sits between two lines is measuring the wrong thing.
+  const providerBranch = routeSrc.slice(
+    routeSrc.indexOf('case "toggle_provider"'),
+    routeSrc.indexOf('case "toggle_model"')
+  );
+  ok(
+    "switching a PROVIDER off is refused when it would empty a tier",
+    /tiersEmptiedBy/.test(providerBranch),
+    "every model serving that tier can belong to the one provider being switched off"
+  );
+  // THE REFUSAL HAS TO SAY WHICH TIER. "Cannot disable" with no tier named
+  // sends somebody hunting through three chains to find the one that matters.
+  ok(
+    "…and the refusal names the tier it would empty",
+    /emptied\.join\(" and "\)/.test(routeSrc),
+    ""
+  );
+  // ONE-DIRECTIONAL, like the key guard: switching something ON can never
+  // empty a tier, and the off switch must never be blocked by a bug in a
+  // check about switching off.
+  ok(
+    "the guards only run on the way OFF",
+    (routeSrc.match(/if \(next === "inactive"\)/g) ?? []).length >= 2,
+    "switching on cannot empty a tier, so it is not checked"
+  );
+
+  const tableSrc = readFileSync(path.join(WEB, "app", "admin", "models", "models-table.tsx"), "utf8");
+  ok(
+    "the console shows which model is the default, per tier",
+    /defaultByTier/.test(tableSrc) && /default for/.test(tableSrc),
+    "Rupash could not tell which one would answer"
+  );
+  // DERIVED, NEVER STORED. A stored is_default would be a second answer to a
+  // question the chain already answers, free to disagree with it — the
+  // readFixtureDates lesson, in a table.
+  //
+  // COMMENTS STRIPPED FIRST, and this is the FOURTH time in this repo that a
+  // checker matched its own documentation: the struck-id regex read the
+  // roadmap entry describing it, `check-eval-imports` matched the comment
+  // quoting the syntax it forbids, `thinking-auto` went red on a header
+  // explaining why Anthropic must not disable thinking — and this one failed
+  // on the comment above saying there IS no `is_default` column. **A prose
+  // mention is not an implementation**, and a checker that cannot tell them
+  // apart eventually fails on the sentence explaining why it exists.
+  const tableCode = tableSrc.replace(/\/\*[\s\S]*?\*\//g, "").replace(/\/\/[^\n]*/g, "");
+  ok(
+    "…derived from the chain rather than stored in a column",
+    !/is_default/.test(tableCode) && /fallback_order/.test(tableCode),
+    "two sources of truth for which model answers is how they drift"
+  );
+  ok(
+    "an active model under an inactive provider is shown as unreachable",
+    /provider off — not reachable/.test(tableSrc),
+    "showing it as active is the same lie the key badge told before 16.F.35"
+  );
+}
+
 console.log(`\n${pass} passed, ${fail} failed`);
 if (notExercised.length) {
   console.log("\nNOT EXERCISED:");

@@ -169,6 +169,86 @@ console.log("\n4. the budget is measured from the REQUEST, not from the loop");
   );
 }
 
+/* ── 5. 16.F.37 — A HANG COOLS THE MODEL AND MOVES, RATHER THAN RETRYING IT
+ *
+ * MEASURED FIRST, then fixed. Every deadline refusal on record landed at
+ * **100.0-100.4 seconds** — `WALL_CLOCK_BUDGET_MS` to the tenth of a second,
+ * on 10 of 268 human questions — with **tools accounting for 1-2% of that
+ * wall clock** across only one to three calls. Never many rounds compounding,
+ * never the database: a handful of model calls each running to its full
+ * allowance.
+ *
+ * The arithmetic closed exactly. `PER_CALL_MS` was 45s and an abort with
+ * budget left fell through to the generic network retry — same model, no
+ * cooldown. 45 + 45 + the 9s stub `min(PER_CALL_MS, remaining)` leaves is
+ * ~100s: three attempts against one wall.
+ *
+ * A 429 had always been handled correctly (cool, re-pick, move). **A hang
+ * carries the same information** and was the one overload symptom treated as
+ * a blip.
+ *
+ * ── WHY THIS SECTION EXISTS AT RUNTIME AND NOT AS A REGEX ─────────────────
+ *
+ * Sections 1-3 above use a 3s budget, which is SHORTER than the per-call cap
+ * — so they exercise the "our own clock ran out" path, where cooling a model
+ * would be wrong. They cannot reach the new branch at all. Asserting it by
+ * reading the source is exactly what let the Lark thread fix ship into a
+ * branch that never ran, so `BRAIN_PER_CALL_MS` is lowered to a second here
+ * and the real path is driven against the same hung socket.
+ */
+console.log("\n5. a full-allowance hang is treated as busy, not as a blip");
+{
+  // Re-import with a tiny per-call cap so an attempt can actually EXHAUST its
+  // own allowance in a test. The module reads this once, so the import must
+  // be fresh — a cache-busting query string is the standard way.
+  process.env.BRAIN_PER_CALL_MS = "1000";
+  const { createAiSdkProvider } = await import(`../lib/brain/llm/ai-sdk.ts?fresh=${Date.now()}`);
+
+  const warnings = [];
+  const realWarn = console.warn;
+  console.warn = (...a) => warnings.push(a.join(" "));
+
+  const { createOpenAICompatible } = await import("@ai-sdk/openai-compatible");
+  const client = createOpenAICompatible({ name: "moonshot", baseURL: base, apiKey: "test", includeUsage: true });
+  const p = createAiSdkProvider({
+    name: "moonshot",
+    tierModels: { cheap: "kimi-k2.6", medium: "kimi-k3", strong: "kimi-k3" },
+    languageModel: (id) => client(id),
+  });
+
+  const t = Date.now();
+  let e5 = null;
+  try {
+    // A budget generous enough that each attempt gets its FULL 1s allowance,
+    // so the abort is the model stalling and not our clock expiring.
+    await p.chat({ messages: [{ role: "user", content: "ping" }], tier: "cheap", deadlineAt: Date.now() + 8_000 });
+  } catch (e) {
+    e5 = e;
+  }
+  const took = Date.now() - t;
+  console.warn = realWarn;
+
+  const cooled = warnings.filter((w) => /produced nothing in/i.test(w));
+  ok(
+    "a hang that used its whole allowance is reported as the model producing nothing",
+    cooled.length > 0,
+    cooled[0]?.slice(0, 100) ?? `no such warning; saw ${warnings.length} warnings`
+  );
+  // THE POINT OF THE FIX. Three silent retries against one stalled model is
+  // what burned the budget; each attempt must now announce a cooldown.
+  ok(
+    "…on more than one attempt, so the loop is not silently re-dialling",
+    cooled.length >= 2 || /budget is spent/i.test(String(e5?.message ?? "")),
+    `${cooled.length} cooldown notices, ended with: ${String(e5?.message ?? "").slice(0, 60)}`
+  );
+  ok(
+    "it still ends inside the caller's budget rather than running on",
+    e5 !== null && took < 8_000 + 2_000,
+    `${took}ms against an 8,000ms budget`
+  );
+  delete process.env.BRAIN_PER_CALL_MS;
+}
+
 hung.close();
 
 if (fail.length) {

@@ -70,6 +70,40 @@ export function ModelsTable({
   const toast = useToast();
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+
+  // ── 16.F.38 — WHICH ONE IS THE DEFAULT, DERIVED THE WAY THE ROUTER
+  //    DERIVES IT ───────────────────────────────────────────────────────────
+  //
+  // `loadChains()` orders a tier by `fallback_order` and skips any model whose
+  // PROVIDER is inactive, so the model that actually answers is the first one
+  // left after both filters. Computed here the same way rather than stored,
+  // because a stored `is_default` would be a second answer to a question the
+  // chain already answers — and this repo's most expensive recurring lesson is
+  // two implementations of one decision drifting apart.
+  //
+  // A model with NO order is deliberately never the default: the table's own
+  // description says an unordered model "is never auto-selected", which is
+  // what registering one to benchmark should look like.
+  const providerActive = new Set(providers.filter((p) => p.status === "active").map((p) => p.key));
+  const defaultByTier = new Map<string, string>();
+  for (const t of TIERS) {
+    const first = models
+      .filter(
+        (m) =>
+          m.tier === t &&
+          m.status === "active" &&
+          providerActive.has(m.provider_key) &&
+          m.fallback_order != null
+      )
+      .sort((a, b) => (a.fallback_order ?? 0) - (b.fallback_order ?? 0))[0];
+    if (first) defaultByTier.set(t, first.key);
+  }
+
+  /** Which tiers this provider currently leads, via the model it owns. */
+  const leadsTiers = (providerKey: string) =>
+    [...defaultByTier.entries()]
+      .filter(([, modelKey]) => models.find((m) => m.key === modelKey)?.provider_key === providerKey)
+      .map(([tier]) => tier);
   const [adding, setAdding] = useState(false);
   const [draft, setDraft] = useState({
     providerKey: providers[0]?.key ?? "",
@@ -148,7 +182,19 @@ export function ModelsTable({
             {providers.map((p) => (
               <TR key={p.key}>
                 <TD>
-                  <div className="font-medium">{p.name}</div>
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    <span className="font-medium">{p.name}</span>
+                    {/*
+                      16.F.38. A provider is "the default" for a TIER, never in
+                      general — the whole point of the chain is that cheap and
+                      strong can sit with different vendors. So the badge names
+                      the tiers it currently leads, and says nothing when it
+                      leads none.
+                    */}
+                    {leadsTiers(p.key).length > 0 && (
+                      <Badge>default for {leadsTiers(p.key).join(", ")}</Badge>
+                    )}
+                  </div>
                   {p.notes && (
                     <p className="mt-0.5 max-w-[340px] text-[11px] leading-relaxed text-muted-foreground">
                       {p.notes}
@@ -219,12 +265,38 @@ export function ModelsTable({
               const u = usage[m.model_id];
               const q = quota[m.model_id];
               const priced = m.input_cost_per_mtok != null && m.output_cost_per_mtok != null;
+              const reachable = m.status === "active" && providerActive.has(m.provider_key);
+              const isDefault = m.tier ? defaultByTier.get(m.tier) === m.key : false;
               return (
                 <TR key={m.key}>
                   <TD>
                     <div className="flex flex-wrap items-center gap-1.5">
                       <span className="font-medium">{m.name ?? m.key}</span>
+                      {/*
+                        16.F.38. Rupash: *"I don't see DEFAULT TAG of the
+                        Provider and MODEL in the backend so don't know which
+                        is default."* There is no `is_default` column and there
+                        should not be — the default is DERIVED (lowest order
+                        among reachable models in the tier), so a stored flag
+                        would be a second answer to a question the chain
+                        already answers, free to disagree with it. Shown, not
+                        stored.
+                      */}
+                      {isDefault && <Badge>default for {m.tier}</Badge>}
                       {m.status !== "active" && <Badge dot={false}>inactive</Badge>}
+                      {/*
+                        A model can be switched ON and still answer nothing,
+                        because `loadChains()` skips any model whose PROVIDER
+                        is inactive. That is real routing behaviour, not a
+                        display detail — and showing "active" beside a model
+                        the router will never call is the same lie the key
+                        badge told before 16.F.35.
+                      */}
+                      {m.status === "active" && !providerActive.has(m.provider_key) && (
+                        <Badge dot={false} tone="warning">
+                          provider off — not reachable
+                        </Badge>
+                      )}
                     </div>
                     <div className="font-mono text-[11px] text-muted-foreground">{m.model_id}</div>
                     {m.notes && (

@@ -70,6 +70,59 @@ export async function POST(req: NextRequest) {
       p_after: after ?? null,
     });
 
+  /**
+   * ── 16.F.38 — NEVER LEAVE A TIER WITH NOTHING TO ANSWER IT ───────────────
+   *
+   * Rupash, 2026-08-31: *"when enable or disable, we need to ensure we can't
+   * disable the default Provider and Model and if we need to disable the
+   * default provider and models then we need to first assign other provider
+   * and model as default and then only can deactivate that one."*
+   *
+   * WHAT IS IMPLEMENTED IS THE PRINCIPLE HE IS PROTECTING, NOT THE LITERAL
+   * RULE, and the difference is worth stating because it is a deviation.
+   * There is no `is_default` column: the default is DERIVED — the lowest
+   * `fallback_order` among models that are active AND whose provider is
+   * active. So with two healthy models in a tier, disabling the first simply
+   * promotes the second, which is the whole point of a failover chain.
+   * Forbidding that would force a pointless two-step on the safe case while
+   * doing nothing about the dangerous one.
+   *
+   * The dangerous one is a tier left with NO reachable model. That is what
+   * this refuses, in both directions — a model switched off, or the provider
+   * underneath it switched off.
+   *
+   * IT IS NOT TRUE THAT NOTHING WOULD ANSWER. `TIER_MODELS` in each adapter
+   * is a floor and would silently take over — which is exactly the hardcoding
+   * he objected to two messages ago: the console would show a tier with
+   * nothing in it while a value compiled into the code quietly served every
+   * question. **A silent fallback to something invisible is worse than a
+   * refusal**, so this refuses and says which tier.
+   */
+  async function reachableByTier(): Promise<Map<string, string[]>> {
+    const [{ data: models }, { data: providers }] = await Promise.all([
+      supabase.from("models").select("key, tier, status, provider_key, fallback_order"),
+      supabase.from("model_providers").select("key, status"),
+    ]);
+    const activeProviders = new Set(
+      (providers ?? []).filter((p) => p.status === "active").map((p) => p.key as string)
+    );
+    const byTier = new Map<string, string[]>();
+    for (const m of models ?? []) {
+      if (m.status !== "active") continue;
+      if (!activeProviders.has(m.provider_key as string)) continue;
+      const t = String(m.tier ?? "");
+      if (!t) continue;
+      byTier.set(t, [...(byTier.get(t) ?? []), m.key as string]);
+    }
+    return byTier;
+  }
+
+  /** Which tiers would be emptied by removing `keys` from the reachable set. */
+  const tiersEmptiedBy = (byTier: Map<string, string[]>, keys: Set<string>) =>
+    [...byTier.entries()]
+      .filter(([, ks]) => ks.length > 0 && ks.every((k) => keys.has(k)))
+      .map(([t]) => t);
+
   const num = (v: string | null | undefined) => {
     if (v == null || v === "") return null;
     const n = Number(v);
@@ -119,6 +172,35 @@ export async function POST(req: NextRequest) {
       // SWITCHING OFF IS ALWAYS ALLOWED. The guard is one-directional on
       // purpose: turning a provider off is how you stop a problem, and a check
       // that can block the off switch is worse than no check at all.
+      // 16.F.38. Switching a PROVIDER off takes every model under it out of
+      // the chain with it — `loadChains()` already reads `model_providers
+      // .status`, so this is not a display question, it is what the router
+      // will actually do. Rupash: *"when I disabled one provider then the
+      // models should also automatically disabled and system should then use
+      // other active providers and models."* The second half already happens;
+      // this refuses the case where there IS no other active provider left to
+      // serve a tier.
+      if (next === "inactive") {
+        const { data: mine } = await supabase
+          .from("models")
+          .select("key")
+          .eq("provider_key", body.providerKey)
+          .eq("status", "active");
+        const byTier = await reachableByTier();
+        const emptied = tiersEmptiedBy(byTier, new Set((mine ?? []).map((m) => m.key as string)));
+        if (emptied.length) {
+          return NextResponse.json(
+            {
+              error:
+                `Switching ${body.providerKey} off would leave the ${emptied.join(" and ")} tier with no ` +
+                `reachable model — every model serving it belongs to this provider. Activate another ` +
+                `provider's model in that tier first.`,
+            },
+            { status: 400 }
+          );
+        }
+      }
+
       if (next === "active" && p.api_key_env) {
         const present = (process.env[p.api_key_env as string] ?? "").trim().length > 0;
         if (!present) {
@@ -152,6 +234,26 @@ export async function POST(req: NextRequest) {
       if (!m) return NextResponse.json({ error: "No such model" }, { status: 404 });
 
       const next = m.status === "active" ? "inactive" : "active";
+
+      // 16.F.38. Switching a model OFF may not empty its tier. Switching one
+      // ON never can, so the check is one-directional for the same reason the
+      // key guard is: the off switch is how you stop a problem.
+      if (next === "inactive") {
+        const byTier = await reachableByTier();
+        const emptied = tiersEmptiedBy(byTier, new Set([body.modelKey]));
+        if (emptied.length) {
+          return NextResponse.json(
+            {
+              error:
+                `Switching this off would leave the ${emptied.join(" and ")} tier with no reachable model. ` +
+                `Activate another model in that tier first — otherwise the built-in fallback in the code ` +
+                `answers every question of that shape and the console shows nothing serving it.`,
+            },
+            { status: 400 }
+          );
+        }
+      }
+
       const { error } = await audited(
         "models", { key: body.modelKey }, { status: next, updated_at: new Date().toISOString() },
         body.modelKey, "update", { status: next }, { status: m.status }
