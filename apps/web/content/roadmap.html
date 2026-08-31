@@ -458,11 +458,11 @@ tr.d3 .tl-tx, tr.d4 .tl-tx { color: var(--muted, #6B6663); }
       <div class="progress">
         <div class="progress-head">
           <span class="progress-pct">83%</span>
-          <span class="progress-say"><b>895</b> done of <b>1080</b> tracked tasks &middot; <b>177</b> to go (23 part done)</span>
+          <span class="progress-say"><b>898</b> done of <b>1083</b> tracked tasks &middot; <b>176</b> to go (23 part done)</span>
         </div>
         <div class="bar"><i style="width:83%"></i></div>
         <p class="progress-note">
-          <b>8</b> blocked (real work, waiting on something outside this repo)
+          <b>9</b> blocked (real work, waiting on something outside this repo)
           ARE divided by, for the same reason retired is not: blocking a task must not
           be able to raise this number either.
           <b>15</b> gated (designed, waiting on a named trigger) and
@@ -515,7 +515,7 @@ tr.d3 .tl-tx, tr.d4 .tl-tx { color: var(--muted, #6B6663); }
       <p class="doingnow idle"><b>Nothing in hand right now.</b> Next up: <code>1.4.6</code> im.chat.member.bot.deleted_v1 — not subscribed; the row goes stale</p>
 
       <details class="tasklist" open>
-        <summary>Every task, 1104 of them</summary>
+        <summary>Every task, 1107 of them</summary>
         <p class="tl-note">
           Generated from the same lines the bar counts, so the two cannot disagree.
           <b>Part done</b> means started and unfinished — it does <em>not</em> mean somebody is
@@ -1621,7 +1621,7 @@ tr.d3 .tl-tx, tr.d4 .tl-tx { color: var(--muted, #6B6663); }
                 </tbody>
               </table>
             </details><details class="tl-sec">
-              <summary>3.1 The box — ~~⬜~~ ✅ DONE, and NOT a DigitalOcean droplet (corrected 2026-08-29) <span class="tl-count">2/5</span></summary>
+              <summary>3.1 The box — ~~⬜~~ ✅ DONE, and NOT a DigitalOcean droplet (corrected 2026-08-29) <span class="tl-count">5/8</span></summary>
               <table class="tl">
                 <tbody>
                 <tr class="d3">
@@ -1640,10 +1640,22 @@ tr.d3 .tl-tx, tr.d4 .tl-tx { color: var(--muted, #6B6663); }
                   <td class="tl-id"><code>3.1.4</code></td>
                   <td class="tl-st"><span class="st-retired">Retired</span></td>
                   <td class="tl-tx">Caddy was removed, deliberately.** It binds 80 and 443, which coolify-proxy already owns — starting it would have taken the other…</td>
-                </tr><tr class="d3">
-                  <td class="tl-id"><code>3.1.5</code></td>
-                  <td class="tl-st"><span class="st-open">Not started</span></td>
-                  <td class="tl-tx">Backups of the box itself.** Still genuinely open and the only real gap in this section. The DATABASE is backed up nightly and…</td>
+                </tr><tr class="d4">
+                  <td class="tl-id"><code>3.1.5.1</code></td>
+                  <td class="tl-st"><span class="st-done">Done</span></td>
+                  <td class="tl-tx">What is actually on the box, read-only survey. /opt/verz-dify 154 MB (of which volumes/db is 74 MB), /opt/verz-brain 3.7 MB (a…</td>
+                </tr><tr class="d4">
+                  <td class="tl-id"><code>3.1.5.3</code></td>
+                  <td class="tl-st"><span class="st-done">Done</span></td>
+                  <td class="tl-tx">Which is survivable TODAY and stops being so the moment Dify is used, and that is the whole finding.* Dify currently holds an…</td>
+                </tr><tr class="d4">
+                  <td class="tl-id"><code>3.1.5.4</code></td>
+                  <td class="tl-st"><span class="st-blocked">Blocked</span></td>
+                  <td class="tl-tx">ROADBLOCK, and deliberately not decided here: WHERE a secret goes. Backing this up means putting 36 KB of live database and Redis…</td>
+                </tr><tr class="d4">
+                  <td class="tl-id"><code>3.1.5.5</code></td>
+                  <td class="tl-st"><span class="st-done">Done</span></td>
+                  <td class="tl-tx">The neighbour's data is explicitly OUT OF SCOPE.** Coolify and the 17 containers of Rupash's other project also live on that box;…</td>
                 </tr>
                 </tbody>
               </table>
@@ -5572,7 +5584,7 @@ tr.d3 .tl-tx, tr.d4 .tl-tx { color: var(--muted, #6B6663); }
         <table>
           <thead><tr><th>Section</th><th>Done</th><th>Open</th><th></th></tr></thead>
           <tbody>
-          <tr><td>1. Access & identity</td><td class="n">36</td><td class="n">4</td><td class="pcell"><span class="minibar"><i style="width:90%"></i></span> 90%</td></tr><tr><td>2. Admin Console</td><td class="n">71</td><td class="n">34</td><td class="pcell"><span class="minibar"><i style="width:68%"></i></span> 68%</td></tr><tr><td>2.9 Model benchmarking</td><td class="n">4</td><td class="n">1</td><td class="pcell"><span class="minibar"><i style="width:80%"></i></span> 80%</td></tr><tr><td>2.10 Admin console v2 — 🔨 *raised by Rupash 2026-08-17*</td><td class="n">28</td><td class="n">11</td><td class="pcell"><span class="minibar"><i style="width:72%"></i></span> 72%</td></tr><tr><td>2.11 Enterprise-grade sweep</td><td class="n">25</td><td class="n">7</td><td class="pcell"><span class="minibar"><i style="width:78%"></i></span> 78%</td></tr><tr><td>3. Infrastructure</td><td class="n">28</td><td class="n">6</td><td class="pcell"><span class="minibar"><i style="width:82%"></i></span> 82%</td></tr><tr><td>4. Data quality</td><td class="n">8</td><td class="n">2</td><td class="pcell"><span class="minibar"><i style="width:80%"></i></span> 80%</td></tr><tr><td>5. Knowledge — *Plan Phase 3, "ongoing"*</td><td class="n">12</td><td class="n">4</td><td class="pcell"><span class="minibar"><i style="width:75%"></i></span> 75%</td></tr><tr><td>6. MIRA's capability ladder — *Plan Phases 2, 6, 7, 8, 9, 10*</td><td class="n">36</td><td class="n">58</td><td class="pcell"><span class="minibar"><i style="width:38%"></i></span> 38%</td></tr><tr><td>7. Freshdesk AI assistant</td><td class="n">1</td><td class="n">6</td><td class="pcell"><span class="minibar"><i style="width:14%"></i></span> 14%</td></tr><tr><td>8. Commercial / Xero</td><td class="n">0</td><td class="n">6</td><td class="pcell"><span class="minibar"><i style="width:0%"></i></span> 0%</td></tr><tr><td>9. The other Brains</td><td class="n">4</td><td class="n">17</td><td class="pcell"><span class="minibar"><i style="width:19%"></i></span> 19%</td></tr><tr><td>10. Cost staging — *Plan §9*</td><td class="n">1</td><td class="n">6</td><td class="pcell"><span class="minibar"><i style="width:14%"></i></span> 14%</td></tr><tr><td>11. Adoption — *plan §10's third role*</td><td class="n">1</td><td class="n">4</td><td class="pcell"><span class="minibar"><i style="width:20%"></i></span> 20%</td></tr><tr><td>12. The role only Verz can fill — *Plan §10*</td><td class="n">0</td><td class="n">5</td><td class="pcell"><span class="minibar"><i style="width:0%"></i></span> 0%</td></tr><tr><td>13. Money redaction leaked through the byType buckets</td><td class="n">13</td><td class="n">0</td><td class="pcell"><span class="minibar"><i style="width:100%"></i></span> 100%</td></tr><tr><td>15. Platform architecture — Agent / Channel / Reasoner / Model separation</td><td class="n">73</td><td class="n">0</td><td class="pcell"><span class="minibar"><i style="width:100%"></i></span> 100%</td></tr><tr><td>16. The Company Brain platform — speed, learning, and the seams</td><td class="n">554</td><td class="n">10</td><td class="pcell"><span class="minibar"><i style="width:98%"></i></span> 98%</td></tr>
+          <tr><td>1. Access & identity</td><td class="n">36</td><td class="n">4</td><td class="pcell"><span class="minibar"><i style="width:90%"></i></span> 90%</td></tr><tr><td>2. Admin Console</td><td class="n">71</td><td class="n">34</td><td class="pcell"><span class="minibar"><i style="width:68%"></i></span> 68%</td></tr><tr><td>2.9 Model benchmarking</td><td class="n">4</td><td class="n">1</td><td class="pcell"><span class="minibar"><i style="width:80%"></i></span> 80%</td></tr><tr><td>2.10 Admin console v2 — 🔨 *raised by Rupash 2026-08-17*</td><td class="n">28</td><td class="n">11</td><td class="pcell"><span class="minibar"><i style="width:72%"></i></span> 72%</td></tr><tr><td>2.11 Enterprise-grade sweep</td><td class="n">25</td><td class="n">7</td><td class="pcell"><span class="minibar"><i style="width:78%"></i></span> 78%</td></tr><tr><td>3. Infrastructure</td><td class="n">31</td><td class="n">6</td><td class="pcell"><span class="minibar"><i style="width:84%"></i></span> 84%</td></tr><tr><td>4. Data quality</td><td class="n">8</td><td class="n">2</td><td class="pcell"><span class="minibar"><i style="width:80%"></i></span> 80%</td></tr><tr><td>5. Knowledge — *Plan Phase 3, "ongoing"*</td><td class="n">12</td><td class="n">4</td><td class="pcell"><span class="minibar"><i style="width:75%"></i></span> 75%</td></tr><tr><td>6. MIRA's capability ladder — *Plan Phases 2, 6, 7, 8, 9, 10*</td><td class="n">36</td><td class="n">58</td><td class="pcell"><span class="minibar"><i style="width:38%"></i></span> 38%</td></tr><tr><td>7. Freshdesk AI assistant</td><td class="n">1</td><td class="n">6</td><td class="pcell"><span class="minibar"><i style="width:14%"></i></span> 14%</td></tr><tr><td>8. Commercial / Xero</td><td class="n">0</td><td class="n">6</td><td class="pcell"><span class="minibar"><i style="width:0%"></i></span> 0%</td></tr><tr><td>9. The other Brains</td><td class="n">4</td><td class="n">17</td><td class="pcell"><span class="minibar"><i style="width:19%"></i></span> 19%</td></tr><tr><td>10. Cost staging — *Plan §9*</td><td class="n">1</td><td class="n">6</td><td class="pcell"><span class="minibar"><i style="width:14%"></i></span> 14%</td></tr><tr><td>11. Adoption — *plan §10's third role*</td><td class="n">1</td><td class="n">4</td><td class="pcell"><span class="minibar"><i style="width:20%"></i></span> 20%</td></tr><tr><td>12. The role only Verz can fill — *Plan §10*</td><td class="n">0</td><td class="n">5</td><td class="pcell"><span class="minibar"><i style="width:0%"></i></span> 0%</td></tr><tr><td>13. Money redaction leaked through the byType buckets</td><td class="n">13</td><td class="n">0</td><td class="pcell"><span class="minibar"><i style="width:100%"></i></span> 100%</td></tr><tr><td>15. Platform architecture — Agent / Channel / Reasoner / Model separation</td><td class="n">73</td><td class="n">0</td><td class="pcell"><span class="minibar"><i style="width:100%"></i></span> 100%</td></tr><tr><td>16. The Company Brain platform — speed, learning, and the seams</td><td class="n">554</td><td class="n">10</td><td class="pcell"><span class="minibar"><i style="width:98%"></i></span> 98%</td></tr>
           </tbody>
         </table>
       </details>
@@ -8411,7 +8423,14 @@ there. Corrected against the live host, not from memory.</p>
 <li><del>3.1.2</del> ✅ <strong>DONE — Rupash whitelisted <code>194.233.66.89</code> on Laravel&#39;s MySQL</strong>, which was the whole reason a stable IP mattered: GitHub runners are refused outright, so this is the only route by which Laravel ever syncs unattended</li>
 <li><del>3.1.3</del> ❌ <strong><code>bootstrap.sh</code> was DELETED rather than run.</strong> It called <code>ufw --force reset</code>, which would have wiped every firewall rule on a host whose OTHER tenant depends on them. A script written for a dedicated box is actively dangerous on a shared one</li>
 <li><del>3.1.4</del> ❌ <strong>Caddy was removed, deliberately.</strong> It binds 80 and 443, which <code>coolify-proxy</code> already owns — starting it would have taken the other project offline. This is the concrete case behind the standing rule that nothing here publishes a port</li>
-<li>3.1.5 ⬜ <strong>Backups of the box itself.</strong> Still genuinely open and the only real gap in this section. The DATABASE is backed up nightly and its restore is proven end to end; the HOST is not — losing it means rebuilding <code>/opt/verz-brain</code> and <code>/opt/verz-dify</code> from the repo, which is recoverable but unrehearsed</li>
+<li>🔨 3.1.5 <strong>Backups of the box itself — SURVEYED 2026-08-31, and the answer is much smaller than the item.</strong> It reads as &quot;stand up host backups&quot;; measured, <strong>exactly one file on that host is irreplaceable</strong>, and the right action today is to know that rather than to build a backup system for 154 MB of things that can be rebuilt from git.<ul>
+<li><del>3.1.5.1</del> ✅ <strong>What is actually on the box, read-only survey.</strong> <code>/opt/verz-dify</code> 154 MB (of which <code>volumes/db</code> is 74 MB), <code>/opt/verz-brain</code> 3.7 MB (a checkout of <code>apps/</code> and <code>infra/</code>, mode <code>drwx------</code>), and <code>/etc/cron.d/verz-brain-sync</code>. <strong>Everything except one file is reproducible</strong>: Dify is a pinned 1.4.0 release, the compose override and <code>harden-env.sh</code> are in this repo, and the cron entry is in <code>infra/vps/</code>.</li>
+<li><del>3.1.5.2</del> ⚠️ <strong>THE ONE IRREPLACEABLE THING IS <code>/opt/verz-dify/dify/docker/.env</code> (36 KB), AND IT EXISTS IN EXACTLY ONE PLACE.</strong> <code>harden-env.sh</code> generated those credentials randomly at install; they are not in git, not in Vercel, and not written down. <strong>Lose that file and the 74 MB Postgres volume beside it becomes unreadable</strong> — the data would still be there and nothing could open it.</li>
+<li><del>3.1.5.3</del> ✅ <strong>Which is survivable TODAY and stops being so the moment Dify is used, and that is the whole finding.</strong> Dify currently holds an admin account and nothing else — 16.G.3.8 records that nothing is wired to it. So today&#39;s recovery is <em>re-run <code>harden-env.sh</code>, re-initialise, re-claim the admin account</em>: minutes, no loss. <strong>The cost of that file rises the day somebody builds a workflow in it</strong>, which is also the day the Task lane starts being used (16.D.5).</li>
+<li>3.1.5.4 ⛔ <strong>ROADBLOCK, and deliberately not decided here: WHERE a secret goes.</strong> Backing this up means putting 36 KB of live database and Redis passwords somewhere. <strong>Not git</strong> — CLAUDE.md already flags the nightly database backup putting real client data in git as a decision Rupash made knowingly, and rotated credentials are a different class again. That leaves an encrypted blob (whose key is then the thing that must not be lost) or his own password manager. <strong>It is a small decision that should be made on purpose rather than by whichever mechanism was nearest.</strong></li>
+<li><del>3.1.5.5</del> ✅ <strong>The neighbour&#39;s data is explicitly OUT OF SCOPE.</strong> Coolify and the 17 containers of Rupash&#39;s other project also live on that box; backing them up was never this item and would mean reading another project&#39;s state. <code>infra/vps/dify/check-neighbours.sh</code> watches that they are still running; what happens to their data is that project&#39;s question.</li>
+</ul>
+</li>
 </ul>
 <h3 id="3-2-scheduled-syncs">3.2 Scheduled syncs — 🔨</h3>
 <ul>
