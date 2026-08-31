@@ -70,19 +70,65 @@ section("§1  The webhook sends previousConversationId, and stores what it gets"
 
 const hook = read("app/api/integrations/lark/webhook/route.ts");
 
+// ── THE WEBHOOK HAS TWO ANSWERING PATHS, AND ONLY ONE OF THEM RUNS ─────────
+//
+// 16.F.29.10. The first version of this fix was wired into the BLOCKING path
+// and the streamed branch `return`s before ever reaching it — so in
+// production the fix did nothing at all, and this eval PASSED, because the
+// code it asserts on was present in the file. Present in the file is not the
+// same as reached at runtime.
+//
+// `channels.ts` reads `stream_to_card` as `!== false`, i.e. **ON unless
+// explicitly disabled**, so the streamed branch is the live one. Every
+// assertion below therefore names WHICH path it is about.
+const streamAt = hook.indexOf("The streamed branch, when a card is standing by");
+const lookupAt = hook.indexOf("THE THREAD'S OWN PREVIOUS TURN");
+
 ok(
-  "the ask body carries previousConversationId",
-  /body: JSON\.stringify\(\{[\s\S]{0,500}previousConversationId/.test(hook),
-  "the whole defect was this one key being absent from one JSON.stringify"
+  "the thread lookup runs BEFORE the path split, so both paths get it",
+  lookupAt > 0 && streamAt > 0 && lookupAt < streamAt,
+  "the streamed branch returns early; anything below it is unreachable when streaming is on"
 );
-// THE OTHER HALF, AND THE ONE THAT WOULD SILENTLY NEUTER THE FIX. Without
-// writing conversation_id back, the lookup can never match anything and the
-// change becomes a query that always returns null — which passes any test
-// that only checks the code does not crash.
 ok(
-  "…and the answered update writes conversation_id back",
-  /status: "answered"[\s\S]{0,500}conversation_id: payload\.conversationId/.test(hook),
-  "without this the lookup matches nothing, forever, quietly"
+  "the STREAMED branch (the live one) is handed previousConversationId",
+  /assistantName: ASSISTANT_NAME,[\s\S]{0,600}previousConversationId,/.test(hook),
+  "stream_to_card defaults to ON, so this is the path real questions take"
+);
+ok(
+  "…and the BLOCKING fallback sends it too",
+  /body: JSON\.stringify\(\{[\s\S]{0,500}previousConversationId/.test(hook),
+  "a channel can turn streaming off with no deploy, and the fallback must not lose the thread"
+);
+
+// THE OTHER HALF, AND THE ONE THAT SILENTLY NEUTERS THE FIX. Without writing
+// conversation_id back, the lookup can never match anything and the change
+// becomes a query that always returns null — which passes any test that only
+// checks the code does not crash. Asserted on BOTH paths for the same reason
+// as above: getting it right in one is exactly the bug that happened.
+ok(
+  "the STREAMED branch records conversation_id on the event",
+  /conversation_id: outcome\.conversationId/.test(hook),
+  "without this the lookup matches nothing, forever, on the path that runs"
+);
+ok(
+  "…and the BLOCKING branch records it too",
+  /conversation_id: payload\.conversationId/.test(hook),
+  ""
+);
+// The stream module has to carry the id back out rather than dropping it —
+// it was already reading it for the rating buttons and discarding it, which
+// is what made the whole thing possible.
+const streamSrc = read("lib/integrations/lark-answer-stream.ts");
+ok(
+  "the stream module returns the conversation id to its caller",
+  /kind: "answered",[\s\S]{0,400}conversationId,/.test(streamSrc) &&
+    /conversationId: string \| null;/.test(streamSrc),
+  "it was read for the buttons and then thrown away"
+);
+ok(
+  "…and forwards previousConversationId to /api/brain/ask",
+  /previousConversationId: req\.previousConversationId/.test(streamSrc),
+  ""
 );
 ok(
   "the thread root is resolved ONCE for the whole handler",

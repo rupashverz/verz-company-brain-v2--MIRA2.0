@@ -77,9 +77,34 @@ import type { LlmProvider } from "./types.ts";
  * the switch.
  */
 const TIER_MODELS = {
-  /** Classification and extraction. The only Claude model here with a 200K rather than 1M window, which none of these prompts approach. */
-  cheap: "claude-haiku-4-5",
-  /** The v1 question loop. */
+  /**
+   * ── SONNET, NOT HAIKU, AND IT WAS HAIKU UNTIL IT WAS MEASURED ───────────
+   *
+   * Rupash, 2026-08-31: *"use sonnet for basic/simple question for default for
+   * Claude and use cache."* His instruction, and the measurements taken the
+   * same day say the same thing for two independent reasons:
+   *
+   *   ① `claude-haiku-4-5` REFUSES `output_config.effort` — a hard 400, not a
+   *      no-op. The cheap tier is the ONLY tier 6.16.7 applies that lever to,
+   *      so with haiku here the speed setting could never fire on a simple
+   *      Claude question, and an earlier version of that wiring would have
+   *      failed every one of them.
+   *
+   *   ② `claude-haiku-4-5` did NOT cache a prefix the size of this system's
+   *      real one (~3,400 tokens); sonnet and opus both did.
+   *
+   * So the cheap tier was the one tier that could use NEITHER lever. Sonnet
+   * costs more per token and answers a simple question for less once effort
+   * and caching apply — **the tier names describe the JOB, not the price.**
+   */
+  cheap: "claude-sonnet-5",
+  /**
+   * The v1 question loop. Deliberately the SAME model as cheap: 0087's unique
+   * index on (provider_key, model_id) means one model cannot hold two rows in
+   * `models`, so the cheap tier is the registered one and this is where medium
+   * resolves from. The two agreeing here is what stops the floor and the
+   * registry from quietly disagreeing (16.F.33 is the proper fix).
+   */
   medium: "claude-sonnet-5",
   /** Multi-step investigation. */
   strong: "claude-opus-5",

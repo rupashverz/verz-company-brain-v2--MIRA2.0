@@ -97,6 +97,35 @@ ok(
   "read from free text, so it must not be restated as commercial fact"
 );
 
+// ── §1b — THE CONSOLE MUST SHOW IT TOO ─────────────────────────────────────
+//
+// Rupash, after the first version shipped: *"I can't see the website and
+// client with this info … in my backend."* The data was already reaching that
+// page — `/admin/clients/[id]` is built on `getClient360`, the same function
+// MIRA answers from — and the key was simply never rendered.
+//
+// **That is the worse half of the bug, not a cosmetic follow-up.** The console
+// is where somebody goes to CHECK what MIRA said; a screen that omits what the
+// assistant just told them is the two-sources-of-truth failure this repo keeps
+// paying for, showing up between the answer and the record rather than
+// between two queries.
+const adminPage = fs.readFileSync(path.resolve(here, "..", "app/admin/clients/[id]/page.tsx"), "utf8");
+ok(
+  "the admin client page reads the coverage key",
+  /covered_by_bundled_plan/.test(adminPage),
+  "the data arrived here from day one and nothing displayed it"
+);
+ok(
+  "…and renders a panel for it",
+  /bundleCoverage\.length > 0/.test(adminPage) && /<Panel/.test(adminPage),
+  ""
+);
+ok(
+  "…linking through to the record the plan is filed under",
+  /admin\/clients\/\$\{String\(b\.filed_under_client_id\)\}/.test(adminPage),
+  "'filed under another record' is useless without a way to reach that record"
+);
+
 // ── §2 — LIVE: the real incident now surfaces ──────────────────────────────
 section("§2  LIVE — the record Rupash was told was lapsed now carries the bundle");
 

@@ -42,7 +42,21 @@ import {
  */
 
 export type LarkStreamOutcome =
-  | { kind: "answered"; answer: string; deliveredOnCard: boolean; stats: CardStreamStats }
+  | {
+      kind: "answered";
+      answer: string;
+      deliveredOnCard: boolean;
+      stats: CardStreamStats;
+      /**
+       * 16.F.29. Returned so the CALLER can record it on `lark_events`, which
+       * is what lets the NEXT message in this thread find this turn.
+       *
+       * It was already being read here for the rating buttons and then
+       * dropped, which is how the thread fix came to be wired into the
+       * blocking path only — the branch that does not run.
+       */
+      conversationId: string | null;
+    }
   | {
       kind: "refused";
       reason: string;
@@ -62,6 +76,15 @@ export interface LarkStreamRequest {
   /** The card MIRA already sent. Patching it is the whole point. */
   cardMessageId: string;
   assistantName: string;
+  /**
+   * 16.F.29. The conversation this Lark THREAD is continuing, when it is
+   * continuing one. Passed straight through to `/api/brain/ask`, which has
+   * accepted it since 16.E.17.
+   *
+   * It arrives here rather than being looked up here because the webhook is
+   * what knows about threads; this module knows about cards.
+   */
+  previousConversationId?: string | null;
   /** Overridable so a fixture run can pin the schedule. Defaults are the real ones. */
   minIntervalMs?: number;
   minChars?: number;
@@ -173,6 +196,9 @@ export async function streamAnswerOntoCard(req: LarkStreamRequest): Promise<Lark
         channel: "lark",
         employeeExternalId: req.senderId,
         stream: true,
+        // 16.F.29. Omitted when absent rather than sent as null, matching what
+        // every other caller of this endpoint sends.
+        ...(req.previousConversationId ? { previousConversationId: req.previousConversationId } : {}),
       }),
     });
 
@@ -248,6 +274,10 @@ export async function streamAnswerOntoCard(req: LarkStreamRequest): Promise<Lark
               answer,
               deliveredOnCard: delivered,
               stats: throttle.stats(),
+              // 16.F.29. Carried out to the caller instead of being dropped
+              // here. This value already existed for the rating buttons; not
+              // returning it is what left the thread fix in the dead branch.
+              conversationId,
             };
           }
         } else if (frame.event === "error") {

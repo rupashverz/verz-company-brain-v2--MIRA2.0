@@ -51,6 +51,9 @@ export default async function ClientDetailPage({ params }: { params: { id: strin
   const client = c.client as Record<string, any>;
   const summary = (c.summary ?? {}) as Record<string, any>;
   const plans = (c.maintenance_plans ?? []) as Record<string, any>[];
+  // 16.F.32. Present only when a live plan under ANOTHER client record names
+  // one of this clients domains, so the ordinary client renders no panel.
+  const bundleCoverage = (c.covered_by_bundled_plan ?? []) as Record<string, any>[];
   const lines = (c.service_lines ?? []) as Record<string, any>[];
   const contacts = (c.contacts ?? []) as Record<string, any>[];
   const websites = (c.websites ?? []) as Record<string, any>[];
@@ -193,6 +196,70 @@ export default async function ClientDetailPage({ params }: { params: { id: strin
           </Table>
         </TableWrap>
       </Panel>
+
+      {/* ---- Covered by someone else's bundle (16.F.32) ---- */}
+      {/*
+        Rupash, 2026-08-31: *"I can't see the website and client with this info
+        (Terumo 13 websites (2026 MT) — 1 Sep 2026 – 31 Aug 2027) as well in my
+        backend"* — MIRA could say it and this screen could not, which is the
+        worse half: the console is where somebody goes to CHECK what MIRA said.
+
+        The data already arrives here. This page is built on `getClient360`,
+        the same function MIRA answers from, so the key was present and simply
+        unrendered — the console and the assistant disagreeing about what is on
+        file, which is the thing that whole shared-function arrangement exists
+        to prevent.
+
+        Rendered ABOVE the renewals table on purpose: it is the context that
+        changes how the expired rows below it should be read.
+      */}
+      {bundleCoverage.length > 0 && (
+        <Panel
+          className="mt-4"
+          title="Covered by a plan filed under another client"
+          count={bundleCoverage.length}
+          description="A group often renews every site as one bundle, recorded against whichever client record the contract was raised on. This client's own plans can therefore look expired while the sites are still covered. Read from the plan's remarks text, so treat it as a pointer to check rather than as a contract on this record."
+        >
+          <TableWrap flush>
+            <Table>
+              <THead>
+                <tr>
+                  {["Plan", "Type", "Covers", "Term", "Filed under"].map((h) => (
+                    <TH key={h}>{h}</TH>
+                  ))}
+                </tr>
+              </THead>
+              <TBody>
+                {bundleCoverage.map((b, i) => (
+                  <TR key={i}>
+                    <TD className="text-xs font-medium">{String(b.plan ?? "—")}</TD>
+                    <TD className="text-xs text-muted-foreground">{String(b.plan_type ?? "—")}</TD>
+                    <TD className="text-xs">
+                      {Array.isArray(b.covers_domains) && b.covers_domains.length
+                        ? b.covers_domains.join(", ")
+                        : "—"}
+                    </TD>
+                    <TD className="whitespace-nowrap text-xs tabular">
+                      {whenDate(b.start_date as string)} → {whenDate(b.end_date as string)}
+                    </TD>
+                    <TD className="text-xs">
+                      {/* Linked, because "filed under another record" is useless
+                          without a way to get to that record. */}
+                      {b.filed_under_client_id ? (
+                        <a className="underline" href={`/admin/clients/${String(b.filed_under_client_id)}`}>
+                          {String(b.filed_under_client ?? b.filed_under_client_id)}
+                        </a>
+                      ) : (
+                        String(b.filed_under_client ?? "—")
+                      )}
+                    </TD>
+                  </TR>
+                ))}
+              </TBody>
+            </Table>
+          </TableWrap>
+        </Panel>
+      )}
 
       {/* ---- Renewals ---- */}
       <Panel
