@@ -626,6 +626,74 @@ if (PROVE_FAILURE) {
   );
 }
 
+// ── 16.F.44 — PROVIDER FIRST, THEN MODEL, AND THE SCREEN SAYS SO ───────────
+//
+// Rupash's redesign: *"only one provider will work at the time and not two …
+// the system should exhaust the available suitable models within the
+// current/default provider before moving to the next provider"*, and *"we
+// should know which provider is currently default and what models are default
+// models for this provider."*
+//
+// The half that is easy to get wrong is not the UI — it is that the SCREEN
+// and the ROUTER must sort by the same keys. They very nearly did not: this
+// page ordered a tier by `fallback_order` alone, which was correct until 0185
+// made position unique per (provider, tier) so two providers could both hold
+// first place. From that moment ordering by position alone names the wrong
+// default, on the one screen whose whole job is to say which model answers.
+{
+  const registry = readFileSync(path.join(WEB, "lib", "brain", "llm", "registry.ts"), "utf8");
+  const table = readFileSync(path.join(WEB, "app", "admin", "models", "models-table.tsx"), "utf8");
+  const modelsRoute = readFileSync(path.join(WEB, "app", "api", "admin", "models", "route.ts"), "utf8");
+
+  ok(
+    "the router sorts provider-priority first, position second",
+    /providerRank\.get\(a\.providerKey\)[\s\S]{0,160}fallbackOrder/.test(registry),
+    "position is per-provider since 0185, so sorting by it alone interleaves vendors"
+  );
+  ok(
+    "…and the console sorts by the SAME two keys",
+    /providerRank\.get\(a\.provider_key\)[\s\S]{0,200}fallback_order/.test(table),
+    "a screen that sorts differently from the router states the wrong default"
+  );
+  // DERIVED, NOT STORED — which is what makes "disable the default and the
+  // next one takes over" true with no second edit anywhere.
+  ok(
+    "the default provider is derived from priority and status",
+    /activeByPriority/.test(table) && /const defaultProvider = activeByPriority\[0\]/.test(table),
+    ""
+  );
+  ok(
+    "…and every provider carries a visible role: default, fallback #n, or disabled",
+    /fallback #\$\{idx\}/.test(table) && /"disabled"/.test(table) && /"default"/.test(table),
+    "Rupash could not tell which provider was in charge"
+  );
+  ok(
+    "models are grouped under their provider rather than listed flat",
+    /startsProvider/.test(table) && /groupedModels/.test(table),
+    "every model must belong to a provider and the UI must show it"
+  );
+  // A TIER WITH NOTHING REACHABLE MUST SAY SO. An empty cell reads as "none
+  // configured"; the truth is that a value compiled into the code is answering
+  // every question of that shape.
+  ok(
+    "a tier with no reachable model is called out, not left blank",
+    /nothing reachable/.test(table),
+    "an empty cell hides the built-in fallback taking over"
+  );
+  ok(
+    "provider priority is editable from the console",
+    /set_provider_priority/.test(modelsRoute) && /set_provider_priority/.test(table),
+    "otherwise the failover order is a deploy, not a decision"
+  );
+  // 0185 makes priority unique, so a reorder has to resequence rather than
+  // collide — the difference between a control and a puzzle.
+  ok(
+    "…and reordering resequences the others instead of failing on the unique index",
+    /1000 \+ i/.test(modelsRoute),
+    "moving a provider to #1 necessarily displaces whoever held it"
+  );
+}
+
 console.log(`\n${pass} passed, ${fail} failed`);
 if (notExercised.length) {
   console.log("\nNOT EXERCISED:");

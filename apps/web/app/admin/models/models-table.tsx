@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { Fragment, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useToast } from "@/components/ui/toast";
 import { AlertTriangle, Plus } from "lucide-react";
@@ -18,6 +18,8 @@ interface Provider {
   api_key_env: string | null;
   status: string;
   notes: string | null;
+  /** 16.F.44, migration 0185. Failover order; 1 is tried first. */
+  priority: number | null;
 }
 
 interface Model {
@@ -42,6 +44,22 @@ interface Model {
 type Usage = Record<string, { calls: number; cost: number; unpriced: number; inTok: number; outTok: number }>;
 
 const TIERS = ["cheap", "medium", "strong"] as const;
+
+/**
+ * 16.F.44. What a tier is CALLED on screen.
+ *
+ * The stored values stay cheap/medium/strong — they are what the router, the
+ * classifier and every eval already speak, and renaming a column to improve a
+ * label is how two vocabularies start disagreeing. What changes is only what
+ * an administrator reads, because Rupash asked for a page "suitable for
+ * non-technical administrators" and a tier named `cheap` describes the PRICE
+ * while the thing being chosen is the DIFFICULTY of the question.
+ */
+const TIER_LABEL: Record<string, string> = {
+  cheap: "Simple",
+  medium: "Medium",
+  strong: "Complex",
+};
 
 export function ModelsTable({
   providers,
@@ -85,9 +103,22 @@ export function ModelsTable({
   // description says an unordered model "is never auto-selected", which is
   // what registering one to benchmark should look like.
   const providerActive = new Set(providers.filter((p) => p.status === "active").map((p) => p.key));
-  const defaultByTier = new Map<string, string>();
-  for (const t of TIERS) {
-    const first = models
+
+  // ── 16.F.44 — SORTED THE WAY THE ROUTER SORTS, WHICH CHANGED UNDER IT ────
+  //
+  // This block used to order a tier by `fallback_order` ALONE. That was right
+  // while position was unique across the whole tier; 0185 made it unique per
+  // (provider, tier) so that a provider could be exhausted before the next one
+  // is tried — and the moment it did, ordering by position alone started
+  // naming the wrong default. Two providers both hold position 1 now.
+  //
+  // So it mirrors `loadChains()` exactly: **provider priority first, position
+  // second.** Two implementations of "which model answers" is the drift this
+  // repo pays for most often, and here they would disagree on the one fact
+  // the screen exists to state.
+  const providerRank = new Map(providers.map((p) => [p.key, p.priority ?? 99]));
+  const chainFor = (t: string) =>
+    models
       .filter(
         (m) =>
           m.tier === t &&
@@ -95,9 +126,49 @@ export function ModelsTable({
           providerActive.has(m.provider_key) &&
           m.fallback_order != null
       )
-      .sort((a, b) => (a.fallback_order ?? 0) - (b.fallback_order ?? 0))[0];
+      .sort(
+        (a, b) =>
+          (providerRank.get(a.provider_key) ?? 99) - (providerRank.get(b.provider_key) ?? 99) ||
+          (a.fallback_order ?? 0) - (b.fallback_order ?? 0)
+      );
+
+  const defaultByTier = new Map<string, string>();
+  for (const t of TIERS) {
+    const first = chainFor(t)[0];
     if (first) defaultByTier.set(t, first.key);
   }
+
+  // ── THE DEFAULT PROVIDER, AND WHY IT IS NOT STORED ──────────────────────
+  //
+  // Rupash: *"if that default provider is disabled (manually) then system
+  // should say which is the default provider and model now."* It does, with no
+  // second edit anywhere, precisely BECAUSE nothing stores it: the default is
+  // the highest-priority ACTIVE provider, so disabling one re-elects the next
+  // on the very next render. A stored `is_default` would need updating in
+  // lockstep and would be free to disagree.
+  const activeByPriority = providers
+    .filter((p) => p.status === "active")
+    .sort((a, b) => (a.priority ?? 99) - (b.priority ?? 99));
+  const defaultProvider = activeByPriority[0] ?? null;
+
+  /** DEFAULT, FALLBACK #n, or DISABLED — the role a provider plays right now. */
+  const roleOf = (p: Provider) => {
+    if (p.status !== "active") return { label: "disabled", tone: "neutral" as const };
+    const idx = activeByPriority.findIndex((a) => a.key === p.key);
+    return idx === 0
+      ? { label: "default", tone: "brand" as const }
+      : { label: `fallback #${idx}`, tone: "neutral" as const };
+  };
+
+  // 16.F.44. Provider priority, then tier, then position inside the provider —
+  // the same three keys the router sorts by, so the table reads as the chain.
+  const TIER_RANK: Record<string, number> = { cheap: 0, medium: 1, strong: 2 };
+  const groupedModels = [...models].sort(
+    (a, b) =>
+      (providerRank.get(a.provider_key) ?? 99) - (providerRank.get(b.provider_key) ?? 99) ||
+      (TIER_RANK[a.tier ?? ""] ?? 9) - (TIER_RANK[b.tier ?? ""] ?? 9) ||
+      (a.fallback_order ?? 99) - (b.fallback_order ?? 99)
+  );
 
   /** Which tiers this provider currently leads, via the model it owns. */
   const leadsTiers = (providerKey: string) =>
@@ -163,8 +234,85 @@ export function ModelsTable({
         )}
       </StatRow>
 
+      {/*
+        ── 16.F.44 — WHAT IS ACTUALLY RUNNING, IN ONE PLACE ──────────────────
+
+        Rupash: *"we should know which provider is currently default and what
+        models are default models for this provider (clean UI needs to be
+        there) … the administrator should immediately understand."*
+
+        Everything here is DERIVED from the same two columns the router reads —
+        provider priority and position within the provider — so this panel
+        cannot tell a different story from the one the next question will
+        follow. It is a view, not a second configuration.
+
+        The order shown IS the execution order: every model of the default
+        provider, in its own order, before any model of the next.
+      */}
+      <Panel
+        className="mt-4"
+        title="What answers a question right now"
+        description="Read top to bottom: this is the order the router actually tries. A question is classified simple, medium or complex, then walks that row until one model answers. Provider priority decides which vendor is tried first; position decides the order inside a vendor. Nothing here is stored as a setting — it is derived from the two columns below, so it can never disagree with them."
+      >
+        <div className="p-4">
+          {defaultProvider ? (
+            <>
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="text-[13px] text-muted-foreground">Default provider</span>
+                <span className="font-medium">{defaultProvider.name}</span>
+                <Badge tone="brand">priority #{defaultProvider.priority ?? "—"}</Badge>
+                {!keyPresent[defaultProvider.key] && <Badge tone="danger">key missing</Badge>}
+                {activeByPriority.length > 1 && (
+                  <span className="text-[12px] text-muted-foreground">
+                    then {activeByPriority.slice(1).map((p) => p.name).join(" → ")}
+                  </span>
+                )}
+              </div>
+
+              <div className="mt-3 grid gap-2">
+                {TIERS.map((t) => {
+                  const chain = chainFor(t);
+                  const label = TIER_LABEL[t];
+                  return (
+                    <div key={t} className="flex flex-wrap items-baseline gap-2 text-[13px]">
+                      <span className="w-16 shrink-0 font-medium">{label}</span>
+                      {chain.length === 0 ? (
+                        /*
+                          NOT AN EMPTY CELL. A tier with nothing reachable is
+                          served by the built-in map in the code — the console
+                          showing a blank while a compiled-in value answers
+                          every question of that shape is precisely the
+                          hardcoding this screen exists to remove.
+                        */
+                        <span className="text-danger">
+                          nothing reachable — answered by the built-in fallback in the code
+                        </span>
+                      ) : (
+                        chain.map((m, i) => (
+                          <span key={m.key} className="flex items-center gap-1">
+                            {i > 0 && <span className="text-muted-foreground/60">→</span>}
+                            <span className={cn(i === 0 ? "font-medium" : "text-muted-foreground")}>
+                              {m.provider_key}/{m.model_id}
+                            </span>
+                          </span>
+                        ))
+                      )}
+                    </div>
+                  );
+                })}
+              </div>
+            </>
+          ) : (
+            <p className="text-[13px] text-danger">
+              No provider is active. Every question is being served by the built-in map in the code.
+            </p>
+          )}
+        </div>
+      </Panel>
+
       {/* ---- Providers ---- */}
       <Panel
+        className="mt-4"
         title="Providers"
         count={providers.length}
         description="The database stores the NAME of the environment variable holding each key, never the key. This screen can tell you whether one is present; it cannot show you its value, and neither can anything that reads a database backup."
@@ -173,7 +321,7 @@ export function ModelsTable({
         <Table>
           <THead>
             <tr>
-              {["Provider", "Endpoint", "Key", "Status", ""].map((h, i) => (
+              {["Priority", "Provider", "Endpoint", "Key", "Status", ""].map((h, i) => (
                 <TH key={i}>{h}</TH>
               ))}
             </tr>
@@ -181,9 +329,41 @@ export function ModelsTable({
           <TBody>
             {providers.map((p) => (
               <TR key={p.key}>
+                {/*
+                  16.F.44. The one number that decides everything else on this
+                  screen. Editing it RESEQUENCES the others — 0185 makes
+                  priority unique, so "move this to #1" necessarily displaces
+                  whoever held it, and making somebody clear the slot first
+                  would be a puzzle rather than a control.
+                */}
+                <TD>
+                  <Input
+                    className="w-14"
+                    defaultValue={p.priority ?? ""}
+                    disabled={busy === p.key}
+                    aria-label={`Failover priority for ${p.name}`}
+                    onBlur={(e) => {
+                      const v = e.target.value.trim();
+                      if (v !== String(p.priority ?? "") && v !== "") {
+                        send(
+                          { action: "set_provider_priority", providerKey: p.key, value: v },
+                          p.key,
+                          `${p.name} moved to priority #${v}`
+                        );
+                      }
+                    }}
+                  />
+                </TD>
                 <TD>
                   <div className="flex flex-wrap items-center gap-1.5">
                     <span className="font-medium">{p.name}</span>
+                    {/*
+                      DEFAULT / FALLBACK #n / DISABLED — the role this provider
+                      plays RIGHT NOW, derived from priority and status rather
+                      than stored, so disabling the default re-elects the next
+                      one with no second edit anywhere.
+                    */}
+                    <Badge tone={roleOf(p).tone}>{roleOf(p).label}</Badge>
                     {/*
                       16.F.38. A provider is "the default" for a TIER, never in
                       general — the whole point of the chain is that cheap and
@@ -261,14 +441,45 @@ export function ModelsTable({
             </tr>
           </THead>
           <TBody>
-            {models.map((m) => {
+            {/*
+              ── 16.F.44 — PARENT AND CHILD, NOT A FLAT LIST ──────────────────
+
+              Rupash: *"Every model must belong to a provider. The UI should
+              clearly show this relationship. Do not display all models as one
+              unrelated flat list."*
+
+              Sorted the way the router walks them — provider priority, then
+              tier, then position inside the provider — and a header row is
+              emitted whenever the provider changes. So reading down the table
+              IS reading the failover order, rather than a list whose sequence
+              means nothing.
+            */}
+            {groupedModels.map((m, idx) => {
               const u = usage[m.model_id];
               const q = quota[m.model_id];
               const priced = m.input_cost_per_mtok != null && m.output_cost_per_mtok != null;
               const reachable = m.status === "active" && providerActive.has(m.provider_key);
               const isDefault = m.tier ? defaultByTier.get(m.tier) === m.key : false;
+              const prev = groupedModels[idx - 1];
+              const startsProvider = !prev || prev.provider_key !== m.provider_key;
+              const owner = providers.find((p) => p.key === m.provider_key);
               return (
-                <TR key={m.key}>
+                <Fragment key={m.key}>
+                {startsProvider && owner && (
+                  <tr className="border-t border-border bg-muted/40">
+                    <TD colSpan={12}>
+                      <div className="flex flex-wrap items-center gap-2 py-0.5">
+                        <span className="font-medium">{owner.name}</span>
+                        <Badge tone={roleOf(owner).tone}>{roleOf(owner).label}</Badge>
+                        <span className="text-[11px] text-muted-foreground">
+                          priority #{owner.priority ?? "—"}
+                        </span>
+                        {!keyPresent[owner.key] && <Badge tone="danger">key missing</Badge>}
+                      </div>
+                    </TD>
+                  </tr>
+                )}
+                <TR>
                   <TD>
                     <div className="flex flex-wrap items-center gap-1.5">
                       <span className="font-medium">{m.name ?? m.key}</span>
@@ -323,7 +534,7 @@ export function ModelsTable({
                       <option value="">— not routed —</option>
                       {TIERS.map((t) => (
                         <option key={t} value={t}>
-                          {t}
+                          {TIER_LABEL[t]}
                         </option>
                       ))}
                     </Select>
@@ -530,6 +741,7 @@ export function ModelsTable({
                     </Button>
                   </TD>
                 </TR>
+                </Fragment>
               );
             })}
           </TBody>

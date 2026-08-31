@@ -224,6 +224,67 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ ok: true });
     }
 
+    // ── 16.F.44 — PROVIDER PRIORITY IS EDITABLE, AND THAT IS WHAT MAKES
+    //    "WHICH PROVIDER IS DEFAULT" A DECISION RATHER THAN A DEPLOY ────────
+    //
+    // Rupash: *"we should have clear priority of the providers and their
+    // model … if that default provider is disabled (manually) then system
+    // should say which is the default provider and model now."*
+    //
+    // The default is DERIVED — the lowest priority among active providers —
+    // so this one number is the whole control. Nothing stores "is default",
+    // which is why disabling a provider re-elects the next one with no
+    // further edit anywhere.
+    case "set_provider_priority": {
+      if (!body.providerKey) return NextResponse.json({ error: "providerKey is required" }, { status: 400 });
+      const wanted = Number(body.value);
+      if (!Number.isInteger(wanted) || wanted < 1) {
+        return NextResponse.json({ error: "priority must be a whole number, 1 or more" }, { status: 400 });
+      }
+
+      const { data: all } = await supabase.from("model_providers").select("key, priority");
+      const me = (all ?? []).find((p) => p.key === body.providerKey);
+      if (!me) return NextResponse.json({ error: "No such provider" }, { status: 404 });
+      if (me.priority === wanted) return NextResponse.json({ ok: true, unchanged: true });
+
+      // 0185 makes priority UNIQUE, so a naive update trips the index whenever
+      // somebody picks a position that is taken — which is the normal case,
+      // since reordering means putting one provider where another already is.
+      // Resequencing is what a person means by "move it to #1", and doing it
+      // here rather than making them clear the slot first is the difference
+      // between a control and a puzzle.
+      const others = (all ?? [])
+        .filter((p) => p.key !== body.providerKey)
+        .sort((a, b) => (a.priority ?? 99) - (b.priority ?? 99));
+      const ordered = [...others];
+      ordered.splice(Math.min(wanted - 1, ordered.length), 0, me);
+
+      // Written to a temporary band first. Postgres checks a unique index per
+      // STATEMENT, so shuffling in place collides with the rows not yet moved;
+      // parking everything above the range makes the second pass collision-free.
+      for (let i = 0; i < ordered.length; i++) {
+        const { error } = await supabase
+          .from("model_providers")
+          .update({ priority: 1000 + i })
+          .eq("key", ordered[i].key);
+        if (error) return NextResponse.json({ error: error.message }, { status: 400 });
+      }
+      for (let i = 0; i < ordered.length; i++) {
+        const { error } = await audited(
+          "model_providers",
+          { key: ordered[i].key },
+          { priority: i + 1, updated_at: new Date().toISOString() },
+          ordered[i].key,
+          "update",
+          { priority: i + 1 },
+          { priority: ordered[i].priority }
+        );
+        if (error) return NextResponse.json({ error: error.message }, { status: 400 });
+      }
+      invalidateTierModels();
+      return NextResponse.json({ ok: true });
+    }
+
     case "toggle_model": {
       if (!body.modelKey) return NextResponse.json({ error: "modelKey is required" }, { status: 400 });
       const { data: m } = await supabase
