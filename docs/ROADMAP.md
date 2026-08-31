@@ -246,9 +246,11 @@ searching for a setting never found it.
   no longer means constant noise
 
 ### 1.6 Whitelist mode — ✅ **LIVE 2026-08-15**
-- 1.6.1 ⬜ Review `/admin/people` and correct roles off the Staff default — 113
-  people are on it. Orthogonal to the rest: whitelist governs IDENTITY, roles
-  govern CAPABILITY
+- 🔨 1.6.1 **Review `/admin/people` and correct roles off the Staff default — PROFILED 2026-08-31, and it is a far smaller job than "review 113 people".** Orthogonal to the rest: the whitelist governs IDENTITY, roles govern CAPABILITY. The decision is Rupash's; what was missing was the evidence to make it cheaply, which is now measured.
+  - ~~1.6.1.1~~ ⚠️ **103 OF THE 112 HAVE NEVER ASKED MIRA ANYTHING.** `employees.question_count` over the 126 active people: **9 staff have ever asked a question, 103 have not.** So this is not an audit of 112 working relationships — it is a decision about **nine people who actually use the system**, and a default that 103 others hold without exercising. Reviewing them one at a time was always going to stall; reviewing nine will not.
+  - ~~1.6.1.2~~ ✅ **The population splits three ways on email domain, which the sync rule already draws:** `verzdesign.com` **47**, Gmail-carrying-"verz" (the offshore team) **40**, `verzconsulting.com` **25**. Job titles are no help — `employees.role` is null on every one of them, so there is no signal there to sort by and the domains plus actual usage are what there is.
+  - ~~1.6.1.3~~ ⚠️ **What Staff actually reaches, so the exposure is a fact rather than a worry:** `client.records`, `department.maintenance`, `knowledge`, `renewals`, `tickets` — **and NOT `client.money`**. So 112 people can read client records, renewals and ticket history, and none of them can read a contract value. That is the decision actually on the table, and it is a narrower one than the item's wording suggests.
+  - 1.6.1.4 ⬜ **RUPASH'S CALL, and it is now two questions rather than 113.** (a) Should the 40 offshore Gmail accounts and the 25 `verzconsulting.com` accounts hold the same record access as the 47 `verzdesign.com` ones? (b) Of the nine people who genuinely use it, does anyone need `client.money` or `portfolio`? Everything else can stay where it is until somebody asks a question that gets refused — which is a signal `/admin/platform/refusals` already collects.
 - 1.6.2 ✅ `BRAIN_ACCESS_MODE=whitelist` set and deployed
 - 1.6.3 ✅ Verified across five cases — super admin answered, staff answered,
   suspended contractor refused as *suspended*, unknown person refused as *not
@@ -487,14 +489,11 @@ with what is done and what is left.
   cost, quality, and what is broken right now
 - 2.8.7 ⬜ **Rupash: what roles should exist, and what should each see?** His
   own note — *"think about what are permissions etc"*. The nine roles and seven
-  capabilities today were derived from the systems, not from how Verz is
-  actually organised. Worth a pass now that the escalation routing has named who
-  really does what
-
-### 2.6 Models & providers — ✅ *Plan §5* — live at `/admin/models`
-
-- 2.6.1 ✅ `model_providers` / `models` (0038)
-- 2.6.2 ✅ Providers listed with whether their key is **present** — the database
+- 🔨 2.8.7 **Rupash: what roles should exist, and what should each see? — MEASURED 2026-08-31, and the measurement makes the question much easier.**
+  - ~~2.8.7.1~~ ⚠️ **FOUR OF THE EIGHT ROLES ARE CAPABILITY-IDENTICAL.** `maintenance`, `sales`, `digital_marketing` and `project_manager` each hold exactly the same seven: `client.money`, `client.records`, `department.maintenance`, `knowledge`, `portfolio`, `renewals`, `tickets`. **Four names, one permission set** — the console offers a choice between four things that do the same thing, and any answer to "which role should this person have" is arbitrary among them.
+  - ~~2.8.7.2~~ ⚠️ **This is the SAME failure the agent layer had, one table over.** 16.F.27 retired seven agents whose tool sets were 73-85% identical because the system was specialising on two axes at once and neither could say what it owned. Roles are doing it again: the names describe a JOB (sales, project manager) while the rows describe an ACCESS LEVEL, and there are only three access levels actually in use — full (7 capabilities), staff (5, no money and no portfolio), and viewer/support (3-4).
+  - ~~2.8.7.3~~ ✅ **So the real question is not "what roles should exist" but "how many access levels are there".** Measured, the answer today is **three**: everything, everything-except-commercial, and read-only-ish. Whether Verz wants a fourth is a business question; whether four of the current eight should collapse into one is arithmetic.
+  - 2.8.7.4 ⬜ **RUPASH'S CALL. Not touched unilaterally** — role rows carry real people (112 on Staff alone), and collapsing a role means moving everyone on it. The measurement is here so the decision can be made in one sitting rather than by inspecting eight rows.
   stores the env var NAME, never its value, and no endpoint accepts one.
   `npm run backup` writes every table to a git-ignored folder that already
   holds real client data; credentials must not join it
