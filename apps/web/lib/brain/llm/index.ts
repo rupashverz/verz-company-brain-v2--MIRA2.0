@@ -1,5 +1,6 @@
 import { createMoonshotProvider } from "./moonshot.ts";
 import { createOpenRouterProvider } from "./openrouter.ts";
+import { createAnthropicProvider } from "./anthropic.ts";
 import { settingOrEnv } from "../../settings.ts";
 import { pickModel, type Tier } from "./registry.ts";
 import type { LlmProvider } from "./types.ts";
@@ -56,20 +57,32 @@ const ADAPTERS: Record<string, () => LlmProvider> = {
   // literally.
   openrouter: createOpenRouterProvider,
 
-  // ANTHROPIC IS STILL DELIBERATELY ABSENT rather than stubbed, and 16.D.1 did
-  // not change that. Writing it is straightforward, but a second untested path
-  // built before there is anything to benchmark it against is how a worse model
-  // ships looking like a better one. It lands with the golden corpus (16.A.1),
-  // where it can be compared with Moonshot on the same questions instead of
-  // assumed. `model_providers` still carries `anthropic` as INACTIVE, and
-  // `providerFor("anthropic")` still throwing is what evals/provider-routing.mjs
-  // asserts — that behaviour is load-bearing, not leftover.
+  // ANTHROPIC IS BUILT — 2026-08-31, on Rupash's instruction: *"add the Claude
+  // API and give an option in backend to make it a default. For now, KIMI is
+  // default but from the backend, we should be able to change the default."*
   //
-  // Worth noting that Claude models ARE reachable today through the entry
-  // above: OpenRouter lists seventeen tool-capable `anthropic/*` ids. That is a
-  // route to those weights, not an Anthropic adapter, and the distinction is
-  // real — a native adapter is where explicit `cache_control` would live, which
-  // is the thing the interface's own header calls out as vendor-specific.
+  // THE ARGUMENT THIS ENTRY REPLACES WAS A GOOD ONE AND IS ANSWERED, NOT
+  // OVERRULED. It said a second untested path built before there is anything to
+  // benchmark it against is how a worse model ships looking like a better one,
+  // and that it should land with something to compare it on. That thing now
+  // exists: `lib/brain/eval-suite.ts` is the shared definition of a correct
+  // answer, `npm run eval:v1` runs it against the deployment, and
+  // `scripts/probe-thinking-quality.mjs` already drives all nine questions
+  // through the real tool loop. So the comparison is available before anyone
+  // switches, which was the condition.
+  //
+  // **BEING IN THIS MAP IS NOT BEING IN USE.** The map answers "have we written
+  // the code"; `model_providers.status` answers "may this vendor serve
+  // traffic", and `loadChains()` reads that (16.0.4). Claude serves nothing
+  // until a row is switched on in /admin/models, which is exactly the backend
+  // option asked for.
+  //
+  // The distinction the old note drew still holds and is why this is a native
+  // adapter rather than leaning on the OpenRouter entry above: OpenRouter is a
+  // route to those weights, not an Anthropic adapter, and vendor-specific
+  // things — explicit `cache_control`, adaptive `thinking`, `output_config.
+  // effort` — only exist on the native path.
+  anthropic: createAnthropicProvider,
 };
 
 const cache = new Map<string, LlmProvider>();

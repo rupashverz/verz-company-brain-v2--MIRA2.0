@@ -198,9 +198,11 @@
     "compare:paths": "node scripts/compare-paths.mjs",
     "compare:descriptions": "node scripts/compare-descriptions.mjs",
     "probe:reasoning-effort": "node scripts/probe-reasoning-effort.mjs",
-    "probe:thinking-quality": "node scripts/probe-thinking-quality.mjs"
+    "probe:thinking-quality": "node scripts/probe-thinking-quality.mjs",
+    "probe:anthropic": "node scripts/probe-anthropic.mjs"
   },
   "dependencies": {
+    "@ai-sdk/anthropic": "^4.0.46",
     "@ai-sdk/openai-compatible": "^3.0.37",
     "@openrouter/ai-sdk-provider": "^3.0.0",
     "@radix-ui/react-dialog": "^1.1.23",

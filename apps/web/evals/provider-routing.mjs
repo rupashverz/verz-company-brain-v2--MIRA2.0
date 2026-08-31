@@ -102,16 +102,43 @@ console.log("1. providerFor");
     check("case is not significant", providerFor("MoonShot") === moonshot, "same instance");
   }
 
-  // An unbuilt provider must fail HERE, not as a malformed request to somebody
-  // else's endpoint. Anthropic is a real row in `model_providers` with no
-  // adapter written, so it is the honest case rather than a made-up one.
+  // ANTHROPIC IS BUILT NOW (2026-08-31), so it can no longer be this file's
+  // example of an unbuilt provider. **The property being asserted has not
+  // changed** — an unbuilt provider must fail HERE, not as a malformed request
+  // to somebody else's endpoint — only the key that demonstrates it.
+  //
+  // Rewritten rather than deleted, because deleting it would remove the guard
+  // that 16.0.4 exists to hold: the failure it prevents is `claude-…` being
+  // POSTed to api.moonshot.ai and the error reading like a Moonshot outage.
+  let anthropicProvider = null;
+  try {
+    anthropicProvider = providerFor("anthropic");
+  } catch (err) {
+    check("providerFor('anthropic') returns an adapter", false, err.message);
+  }
+  if (anthropicProvider) {
+    check(
+      "providerFor('anthropic') returns an adapter — built 2026-08-31",
+      anthropicProvider.name === "anthropic",
+      `name=${anthropicProvider.name}`
+    );
+    // Being BUILT is not being IN USE. That separation is asserted further
+    // down, where `model_providers` is actually read — deliberately not
+    // duplicated here with a second copy of the row data, which is how two
+    // readings of one table start disagreeing.
+  }
+
+  // The unbuilt case, on a vendor that genuinely has no adapter. `openai` is
+  // the honest choice: a real vendor somebody could plausibly add a models row
+  // for tomorrow, rather than a nonsense string that only proves the lookup
+  // fails on garbage.
   let threw = null;
   try {
-    providerFor("anthropic");
+    providerFor("openai");
   } catch (err) {
     threw = err;
   }
-  check("providerFor('anthropic') throws — no adapter written", threw !== null);
+  check("providerFor('openai') throws — no adapter written", threw !== null);
   check(
     "and the message says what to do about it",
     !!threw && /build the adapter|model_providers\.status/.test(threw.message),

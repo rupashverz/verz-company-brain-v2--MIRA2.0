@@ -458,11 +458,11 @@ tr.d3 .tl-tx, tr.d4 .tl-tx { color: var(--muted, #6B6663); }
       <div class="progress">
         <div class="progress-head">
           <span class="progress-pct">83%</span>
-          <span class="progress-say"><b>898</b> done of <b>1083</b> tracked tasks &middot; <b>176</b> to go (23 part done)</span>
+          <span class="progress-say"><b>902</b> done of <b>1088</b> tracked tasks &middot; <b>176</b> to go (23 part done)</span>
         </div>
         <div class="bar"><i style="width:83%"></i></div>
         <p class="progress-note">
-          <b>9</b> blocked (real work, waiting on something outside this repo)
+          <b>10</b> blocked (real work, waiting on something outside this repo)
           ARE divided by, for the same reason retired is not: blocking a task must not
           be able to raise this number either.
           <b>15</b> gated (designed, waiting on a named trigger) and
@@ -515,7 +515,7 @@ tr.d3 .tl-tx, tr.d4 .tl-tx { color: var(--muted, #6B6663); }
       <p class="doingnow idle"><b>Nothing in hand right now.</b> Next up: <code>1.4.6</code> im.chat.member.bot.deleted_v1 — not subscribed; the row goes stale</p>
 
       <details class="tasklist" open>
-        <summary>Every task, 1107 of them</summary>
+        <summary>Every task, 1112 of them</summary>
         <p class="tl-note">
           Generated from the same lines the bar counts, so the two cannot disagree.
           <b>Part done</b> means started and unfinished — it does <em>not</em> mean somebody is
@@ -1110,7 +1110,7 @@ tr.d3 .tl-tx, tr.d4 .tl-tx { color: var(--muted, #6B6663); }
                 </tbody>
               </table>
             </details><details class="tl-sec">
-              <summary>2.6 Models & providers <span class="tl-count">9/12</span></summary>
+              <summary>2.6 Models & providers <span class="tl-count">13/17</span></summary>
               <table class="tl">
                 <tbody>
                 <tr class="d3">
@@ -1153,10 +1153,30 @@ tr.d3 .tl-tx, tr.d4 .tl-tx { color: var(--muted, #6B6663); }
                   <td class="tl-id"><code>2.6.7</code></td>
                   <td class="tl-st"><span class="st-done">Done</span></td>
                   <td class="tl-tx">Register a model without routing to it — that is what benchmarking</td>
-                </tr><tr class="d3">
-                  <td class="tl-id"><code>2.6.8</code></td>
+                </tr><tr class="d4">
+                  <td class="tl-id"><code>2.6.8.1</code></td>
+                  <td class="tl-st"><span class="st-done">Done</span></td>
+                  <td class="tl-tx">It removes the THROW by making the thing real, not by softening the failure. 16.0.4's note said an unbuilt provider must fail…</td>
+                </tr><tr class="d4">
+                  <td class="tl-id"><code>2.6.8.3</code></td>
+                  <td class="tl-st"><span class="st-done">Done</span></td>
+                  <td class="tl-tx">Model ids read off the bundled reference, never recalled. claude-haiku-4-5 / claude-sonnet-5 / claude-opus-5 for…</td>
+                </tr><tr class="d4">
+                  <td class="tl-id"><code>2.6.8.4</code></td>
+                  <td class="tl-st"><span class="st-blocked">Blocked</span></td>
+                  <td class="tl-tx">ROADBLOCK — the key supplied is an IDENTITY-LINKED key and needs a workspace id.* Every tier and every model returned the same…</td>
+                </tr><tr class="d4">
+                  <td class="tl-id"><code>2.6.8.5</code></td>
+                  <td class="tl-st"><span class="st-done">Done</span></td>
+                  <td class="tl-tx">The adapter already supports it, so the fix is one env var and no code. ANTHROPIC_WORKSPACE_ID, sent as the…</td>
+                </tr><tr class="d4">
+                  <td class="tl-id"><code>2.6.8.6</code></td>
+                  <td class="tl-st"><span class="st-done">Done</span></td>
+                  <td class="tl-tx">npm run probe:anthropic is the proof, and it is the discipline the Moonshot adapter got* ("verified live: kimi-k3 returns correct…</td>
+                </tr><tr class="d4">
+                  <td class="tl-id"><code>2.6.8.7</code></td>
                   <td class="tl-st"><span class="st-open">Not started</span></td>
-                  <td class="tl-tx">Benchmark providers against the eval suite — the Anthropic adapter</td>
+                  <td class="tl-tx">The benchmark itself still has to run once a key works, and the comparison already exists rather than needing building:…</td>
                 </tr><tr class="d3">
                   <td class="tl-id"><code>2.6.9</code></td>
                   <td class="tl-st"><span class="st-open">Not started</span></td>
@@ -5584,7 +5604,7 @@ tr.d3 .tl-tx, tr.d4 .tl-tx { color: var(--muted, #6B6663); }
         <table>
           <thead><tr><th>Section</th><th>Done</th><th>Open</th><th></th></tr></thead>
           <tbody>
-          <tr><td>1. Access & identity</td><td class="n">36</td><td class="n">4</td><td class="pcell"><span class="minibar"><i style="width:90%"></i></span> 90%</td></tr><tr><td>2. Admin Console</td><td class="n">71</td><td class="n">34</td><td class="pcell"><span class="minibar"><i style="width:68%"></i></span> 68%</td></tr><tr><td>2.9 Model benchmarking</td><td class="n">4</td><td class="n">1</td><td class="pcell"><span class="minibar"><i style="width:80%"></i></span> 80%</td></tr><tr><td>2.10 Admin console v2 — 🔨 *raised by Rupash 2026-08-17*</td><td class="n">28</td><td class="n">11</td><td class="pcell"><span class="minibar"><i style="width:72%"></i></span> 72%</td></tr><tr><td>2.11 Enterprise-grade sweep</td><td class="n">25</td><td class="n">7</td><td class="pcell"><span class="minibar"><i style="width:78%"></i></span> 78%</td></tr><tr><td>3. Infrastructure</td><td class="n">31</td><td class="n">6</td><td class="pcell"><span class="minibar"><i style="width:84%"></i></span> 84%</td></tr><tr><td>4. Data quality</td><td class="n">8</td><td class="n">2</td><td class="pcell"><span class="minibar"><i style="width:80%"></i></span> 80%</td></tr><tr><td>5. Knowledge — *Plan Phase 3, "ongoing"*</td><td class="n">12</td><td class="n">4</td><td class="pcell"><span class="minibar"><i style="width:75%"></i></span> 75%</td></tr><tr><td>6. MIRA's capability ladder — *Plan Phases 2, 6, 7, 8, 9, 10*</td><td class="n">36</td><td class="n">58</td><td class="pcell"><span class="minibar"><i style="width:38%"></i></span> 38%</td></tr><tr><td>7. Freshdesk AI assistant</td><td class="n">1</td><td class="n">6</td><td class="pcell"><span class="minibar"><i style="width:14%"></i></span> 14%</td></tr><tr><td>8. Commercial / Xero</td><td class="n">0</td><td class="n">6</td><td class="pcell"><span class="minibar"><i style="width:0%"></i></span> 0%</td></tr><tr><td>9. The other Brains</td><td class="n">4</td><td class="n">17</td><td class="pcell"><span class="minibar"><i style="width:19%"></i></span> 19%</td></tr><tr><td>10. Cost staging — *Plan §9*</td><td class="n">1</td><td class="n">6</td><td class="pcell"><span class="minibar"><i style="width:14%"></i></span> 14%</td></tr><tr><td>11. Adoption — *plan §10's third role*</td><td class="n">1</td><td class="n">4</td><td class="pcell"><span class="minibar"><i style="width:20%"></i></span> 20%</td></tr><tr><td>12. The role only Verz can fill — *Plan §10*</td><td class="n">0</td><td class="n">5</td><td class="pcell"><span class="minibar"><i style="width:0%"></i></span> 0%</td></tr><tr><td>13. Money redaction leaked through the byType buckets</td><td class="n">13</td><td class="n">0</td><td class="pcell"><span class="minibar"><i style="width:100%"></i></span> 100%</td></tr><tr><td>15. Platform architecture — Agent / Channel / Reasoner / Model separation</td><td class="n">73</td><td class="n">0</td><td class="pcell"><span class="minibar"><i style="width:100%"></i></span> 100%</td></tr><tr><td>16. The Company Brain platform — speed, learning, and the seams</td><td class="n">554</td><td class="n">10</td><td class="pcell"><span class="minibar"><i style="width:98%"></i></span> 98%</td></tr>
+          <tr><td>1. Access & identity</td><td class="n">36</td><td class="n">4</td><td class="pcell"><span class="minibar"><i style="width:90%"></i></span> 90%</td></tr><tr><td>2. Admin Console</td><td class="n">75</td><td class="n">35</td><td class="pcell"><span class="minibar"><i style="width:68%"></i></span> 68%</td></tr><tr><td>2.9 Model benchmarking</td><td class="n">4</td><td class="n">1</td><td class="pcell"><span class="minibar"><i style="width:80%"></i></span> 80%</td></tr><tr><td>2.10 Admin console v2 — 🔨 *raised by Rupash 2026-08-17*</td><td class="n">28</td><td class="n">11</td><td class="pcell"><span class="minibar"><i style="width:72%"></i></span> 72%</td></tr><tr><td>2.11 Enterprise-grade sweep</td><td class="n">25</td><td class="n">7</td><td class="pcell"><span class="minibar"><i style="width:78%"></i></span> 78%</td></tr><tr><td>3. Infrastructure</td><td class="n">31</td><td class="n">6</td><td class="pcell"><span class="minibar"><i style="width:84%"></i></span> 84%</td></tr><tr><td>4. Data quality</td><td class="n">8</td><td class="n">2</td><td class="pcell"><span class="minibar"><i style="width:80%"></i></span> 80%</td></tr><tr><td>5. Knowledge — *Plan Phase 3, "ongoing"*</td><td class="n">12</td><td class="n">4</td><td class="pcell"><span class="minibar"><i style="width:75%"></i></span> 75%</td></tr><tr><td>6. MIRA's capability ladder — *Plan Phases 2, 6, 7, 8, 9, 10*</td><td class="n">36</td><td class="n">58</td><td class="pcell"><span class="minibar"><i style="width:38%"></i></span> 38%</td></tr><tr><td>7. Freshdesk AI assistant</td><td class="n">1</td><td class="n">6</td><td class="pcell"><span class="minibar"><i style="width:14%"></i></span> 14%</td></tr><tr><td>8. Commercial / Xero</td><td class="n">0</td><td class="n">6</td><td class="pcell"><span class="minibar"><i style="width:0%"></i></span> 0%</td></tr><tr><td>9. The other Brains</td><td class="n">4</td><td class="n">17</td><td class="pcell"><span class="minibar"><i style="width:19%"></i></span> 19%</td></tr><tr><td>10. Cost staging — *Plan §9*</td><td class="n">1</td><td class="n">6</td><td class="pcell"><span class="minibar"><i style="width:14%"></i></span> 14%</td></tr><tr><td>11. Adoption — *plan §10's third role*</td><td class="n">1</td><td class="n">4</td><td class="pcell"><span class="minibar"><i style="width:20%"></i></span> 20%</td></tr><tr><td>12. The role only Verz can fill — *Plan §10*</td><td class="n">0</td><td class="n">5</td><td class="pcell"><span class="minibar"><i style="width:0%"></i></span> 0%</td></tr><tr><td>13. Money redaction leaked through the byType buckets</td><td class="n">13</td><td class="n">0</td><td class="pcell"><span class="minibar"><i style="width:100%"></i></span> 100%</td></tr><tr><td>15. Platform architecture — Agent / Channel / Reasoner / Model separation</td><td class="n">73</td><td class="n">0</td><td class="pcell"><span class="minibar"><i style="width:100%"></i></span> 100%</td></tr><tr><td>16. The Company Brain platform — speed, learning, and the seams</td><td class="n">554</td><td class="n">10</td><td class="pcell"><span class="minibar"><i style="width:98%"></i></span> 98%</td></tr>
           </tbody>
         </table>
       </details>
@@ -6400,8 +6420,17 @@ the time, not recomputed later against a changed price list, and an unpriced
 model reads &quot;unpriced&quot; rather than contributing zero</li>
 <li>2.6.7 ✅ Register a model without routing to it — that is what benchmarking
 before trusting looks like</li>
-<li>2.6.8 ⬜ Benchmark providers against the eval suite — the Anthropic adapter
+<li>🔨 2.6.8 <strong>Benchmark providers against the eval suite — THE ANTHROPIC ADAPTER IS BUILT (2026-08-31), the benchmark waits on a working key.</strong> Rupash: <em>&quot;add the Claude API and give an option in backend to make it a default. For now, KIMI is default but from the backend, we should be able to change the default.&quot;</em> <code>lib/brain/llm/anthropic.ts</code> plus a registry entry; Kimi remains the default and Claude serves nothing until <code>model_providers.status</code> is switched on in <code>/admin/models</code>, which is exactly the backend option asked for.<ul>
+<li><del>2.6.8.1</del> ✅ <strong>It removes the THROW by making the thing real, not by softening the failure.</strong> 16.0.4&#39;s note said an unbuilt provider must fail where the REQUEST IS BUILT, or <code>claude-…</code> gets POSTed to api.moonshot.ai and the error reads like a Moonshot outage. That property is intact — <code>evals/provider-routing.mjs</code> now demonstrates it with <code>openai</code>, a vendor that genuinely has no adapter, instead of with <code>anthropic</code>. <strong>The assertion was rewritten, not deleted</strong>, because deleting it would have removed the guard 16.0.4 exists to hold.</li>
+<li><del>2.6.8.2</del> ⚠️ <strong>Built on <code>@ai-sdk/anthropic</code> rather than <code>@anthropic-ai/sdk</code>, and the reason is architectural.</strong> <code>createAiSdkProvider</code> already implements the whole <code>LlmProvider</code> contract — tool-call wire shapes, streamed deltas, usage including cached tokens, the request deadline that returns <code>deadline:exceeded</code> rather than throwing, retry and failover. The raw SDK would mean a SECOND implementation of all of it, and this repo&#39;s most expensive recurring lesson is that two implementations of one decision drift and then disagree. <strong>The rule that advice protects — never reach Claude through an OpenAI-compatible shim — is honoured</strong>: <code>@ai-sdk/anthropic</code> speaks the native Messages API, which is exactly what Moonshot&#39;s <code>@ai-sdk/openai-compatible</code> does not.</li>
+<li><del>2.6.8.3</del> ✅ <strong>Model ids read off the bundled reference, never recalled.</strong> <code>claude-haiku-4-5</code> / <code>claude-sonnet-5</code> / <code>claude-opus-5</code> for cheap/medium/strong. <strong>No date suffixes</strong> — current ids are complete as written, and the habit of appending one produces a 404 that reads like an outage on a provider somebody has just switched to. Also deliberately absent: <code>thinking</code> and <code>output_config.effort</code>. Both are real, both belong to 6.16.7, and wiring them here would fuse &quot;switch the provider&quot; and &quot;change how hard the model thinks&quot; into one indivisible change.</li>
+<li>2.6.8.4 ⛔ <strong>ROADBLOCK — the key supplied is an IDENTITY-LINKED key and needs a workspace id.</strong> Every tier and every model returned the same 400: <em>&quot;anthropic-workspace-id is required when authenticating with an identity-linked API key; send the id of the workspace this request acts in.&quot;</em> <strong>Separated from the adapter in about a minute</strong> by issuing the identical request through plain <code>curl</code>, which failed the same way — so this is a property of the key, not of the code. Two ways out, either is fine: give me the <strong>workspace id</strong> (it names a workspace and grants nothing, so it is not a secret), or issue a plain, non-identity-linked API key.</li>
+<li><del>2.6.8.5</del> ✅ <strong>The adapter already supports it, so the fix is one env var and no code.</strong> <code>ANTHROPIC_WORKSPACE_ID</code>, sent as the <code>anthropic-workspace-id</code> header and <strong>omitted entirely when unset</strong> — an empty header is not the same as no header, and a plain key must keep working untouched.</li>
+<li><del>2.6.8.6</del> ✅ <strong><code>npm run probe:anthropic</code> is the proof, and it is the discipline the Moonshot adapter got</strong> (<em>&quot;verified live: kimi-k3 returns correct tool calls&quot;</em>). It checks all three tier ids answer, that <strong>usage is non-zero</strong> — a provider reporting no usage makes <code>computeCost()</code> charge nothing and the spend cap silently stop being a cap — and above all that a <strong>correctly formed tool call</strong> comes back, parsed rather than string-matched, because current Claude models may escape tool-input JSON differently.</li>
+<li>2.6.8.7 ⬜ <strong>The benchmark itself still has to run once a key works</strong>, and the comparison already exists rather than needing building: <code>lib/brain/eval-suite.ts</code> is the shared definition of a correct answer and <code>scripts/probe-thinking-quality.mjs</code> already drives all nine v1 questions through the real tool loop. <strong>Pass rate beside latency and cost</strong>, per §2.9 — Claude is dearer than Kimi at every tier, so a switch has to be earned on answers rather than assumed.
 deliberately throws rather than being stubbed so it lands <em>with</em> a comparison</li>
+</ul>
+</li>
 <li>2.6.9 ⬜ <strong>PDPA decision on MiniMax.</strong> Plan §5 routes cheap-tier work to a
 Chinese provider; Singapore client PII crossing borders needs a conscious
 decision and a DPA, not a default. Haiku at $1/$5 sidesteps it entirely</li>
