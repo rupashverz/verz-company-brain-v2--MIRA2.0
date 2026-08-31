@@ -1,6 +1,8 @@
 import Link from "next/link";
 import { Panel } from "@/components/ui/panel";
 import { SavedViews } from "@/components/admin/saved-views";
+import { ExportView } from "@/components/admin/export-view";
+import { collectExportIds, EXPORT_CEILING } from "@/lib/admin/export-ids";
 import { supabaseService } from "@/lib/supabase";
 import { requireAdmin } from "@/lib/admin/guard";
 import { readListState, ListSearch, ListFilters, Pager } from "@/lib/admin/list-controls";
@@ -144,6 +146,34 @@ export default async function QuestionsPage({
   ];
   const activeFilters = { channel, rating };
 
+  // ── 2.11.2.8 — EXPORT THE CURRENT FILTERED VIEW ──────────────────────────
+  //
+  // The rows the filters match, not the page on screen. PAGED through
+  // `collectExportIds` rather than one wide `.range()`: measured before
+  // shipping, a single range returned exactly 1,000 ids against a real 1,896,
+  // because PostgREST enforces a server-side `max-rows` that a wider range
+  // does not lift — so the export would have been short while looking whole.
+  //
+  // The filters are rebuilt rather than shared with the query above: a second
+  // query that drifted would export a different set from the one being looked
+  // at, which is worse than offering no button.
+  const { ids: matchedIds, hitCeiling } = await collectExportIds(
+    supabase,
+    "ai_conversations",
+    (base) => {
+      let x = base;
+      if (state.q) {
+        const needle = state.q.replace(/[,()]/g, " ").trim();
+        x = x.or(`question.ilike.%${needle}%,channel.ilike.%${needle}%,model_used.ilike.%${needle}%`);
+      }
+      if (channel) x = x.eq("channel", channel);
+      if (rating === "up") x = x.eq("rating", 1);
+      else if (rating === "down") x = x.eq("rating", -1);
+      else if (rating === "unrated") x = x.is("rating", null);
+      return x;
+    }
+  );
+
   // ── WHICH TOOLS RAN, AND WHETHER ANY FAILED (2.4.6.1 / 2.4.6.3) ──────────
   //
   // For the VISIBLE PAGE only. Loading every trace to render fifty rows would
@@ -267,7 +297,25 @@ export default async function QuestionsPage({
       <Panel
         title="Questions"
         count={total}
-        actions={<SavedViews screen="questions" />}
+        actions={
+          <div className="flex items-center gap-3">
+            {/* Through the AUDITED endpoint — 2.11.2.8's actual requirement was
+                "using the audited export endpoint rather than a second path out
+                of the database". The rows carry real questions and answers, so
+                the throttle, the alert and the audit row all still apply. */}
+            <ExportView
+              table="ai_conversations"
+              ids={matchedIds}
+              label="Export this view"
+              disabledReason={
+                hitCeiling
+                  ? `${total.toLocaleString()} questions match, and export stops at ${EXPORT_CEILING.toLocaleString()}. Filter by channel or search first.`
+                  : undefined
+              }
+            />
+            <SavedViews screen="questions" />
+          </div>
+        }
         toolbar={
         <div className="flex w-full flex-col gap-2">
           <ListSearch

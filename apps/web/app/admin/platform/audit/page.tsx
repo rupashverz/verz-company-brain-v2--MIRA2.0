@@ -6,6 +6,8 @@ import { requireAdmin } from "@/lib/admin/guard";
 import { PageHeader } from "@/components/ui/section";
 import { TableWrap, Table, THead, TBody, TR, TH, TD } from "@/components/ui/table";
 import { ListSearch } from "@/lib/admin/list-controls";
+import { ExportView } from "@/components/admin/export-view";
+import { collectExportIds, EXPORT_CEILING } from "@/lib/admin/export-ids";
 import { when } from "@/lib/ui";
 
 export const dynamic = "force-dynamic";
@@ -131,6 +133,33 @@ export default async function AuditPage({
 
   const total = count ?? 0;
 
+  // ── 2.11.2.8 — EXPORT THE CURRENT FILTERED VIEW ──────────────────────────
+  //
+  // The rows the filters match, not the page being looked at — that is what
+  // "export the current view" has to mean, or the button quietly exports 60 of
+  // 6,220 and nobody can tell from the file.
+  //
+  // PAGED, NOT `.range(0, 4999)` — and this comment used to claim the
+  // opposite. Measured before shipping: a single `.range()` returned exactly
+  // 1,000 ids against a real 6,323, because PostgREST enforces its own
+  // server-side `max-rows` that a wider range does not lift. The export would
+  // have shipped a thousand rows **looking complete**. See
+  // `lib/admin/export-ids.ts` for the measurement and why it is one helper.
+  //
+  // The filters are rebuilt here rather than shared with the query above: a
+  // second query that drifted would export a different set from the one on
+  // screen, which is worse than offering no button at all.
+  const { ids: matchedIds, hitCeiling } = await collectExportIds(supabase, "audit_logs", (base) => {
+    let x = base;
+    if (searchParams.table) x = x.eq("entity_table", searchParams.table);
+    if (searchParams.action) x = x.eq("action", searchParams.action);
+    if (searchParams.actor) x = x.ilike("actor_id", `%${searchParams.actor}%`);
+    if (q) x = x.ilike("entity_id", `%${q}%`);
+    if (DATE.test(from)) x = x.gte("created_at", `${from}T00:00:00+08:00`);
+    if (DATE.test(to)) x = x.lte("created_at", `${to}T23:59:59.999+08:00`);
+    return x;
+  });
+
   return (
     <>
       <PageHeader
@@ -144,9 +173,26 @@ export default async function AuditPage({
           </>
         }
         actions={
-          <Link href="/admin/platform" className="text-xs text-brand hover:underline">
-            ← Platform
-          </Link>
+          <div className="flex items-center gap-3">
+            {/* Through the AUDITED endpoint, never a second path out of the
+                database — which was 2.11.2.8's actual requirement. Bulk export
+                is the clearest exfiltration signal this system has, so it stays
+                rate-limited, alerted and recorded, and an export of the audit
+                log is itself an audit row. */}
+            <ExportView
+              table="audit_logs"
+              ids={matchedIds}
+              label="Export this view"
+              disabledReason={
+                hitCeiling
+                  ? `${total.toLocaleString()} rows match, and export stops at ${EXPORT_CEILING.toLocaleString()}. Narrow it with a date range or a table filter first.`
+                  : undefined
+              }
+            />
+            <Link href="/admin/platform" className="text-xs text-brand hover:underline">
+              ← Platform
+            </Link>
+          </div>
         }
       />
 
