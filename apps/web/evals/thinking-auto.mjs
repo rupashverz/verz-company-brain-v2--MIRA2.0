@@ -94,6 +94,31 @@ ok(
   "thinking-off on Opus 5 leaks tool calls into visible text; effort is the documented lever"
 );
 
+// ── THE ASSERTION THAT WOULD HAVE CAUGHT A REAL OUTAGE ─────────────────────
+//
+// `claude-haiku-4-5` is the CHEAP tier, and the cheap tier is the ONLY tier
+// this fragment applies to. Measured live: haiku answers
+// `400 "This model does not support the effort parameter"`. So a static
+// fragment — which is what shipped for a few hours — would have failed EVERY
+// simple question through Claude. Not a missed optimisation: an outage on the
+// most common question shape there is.
+ok(
+  "the effort fragment is a FUNCTION of the model, not a static object",
+  /fastTierProviderOptions:\s*\(modelId\)\s*=>/.test(anthropicSrc),
+  "whether the lever is accepted depends on the model, so it cannot be decided once"
+);
+ok(
+  "…and claude-haiku-4-5 is EXCLUDED from the capable set",
+  /EFFORT_CAPABLE_MODELS\s*=\s*new Set\(\[([^\]]*)\]\)/.test(anthropicSrc) &&
+    !/EFFORT_CAPABLE_MODELS\s*=\s*new Set\(\[[^\]]*haiku/.test(anthropicSrc),
+  "measured: haiku returns 400 for this parameter, and haiku IS the cheap tier"
+);
+ok(
+  "…as an ALLOWLIST, so an unknown model gets nothing rather than a 400",
+  /ALLOWLIST/.test(anthropicSrc),
+  "a denylist fails open the moment a new model id appears — isExternalDomain's lesson"
+);
+
 // ── §2 — it is gated on the cheap tier and on the setting ──────────────────
 section("§2  Gated on the SIMPLE tier and on an explicit setting");
 
@@ -108,10 +133,27 @@ ok(
   /BRAIN_THINKING_AUTO/.test(adapterSrc) && /=== "on"/.test(adapterSrc),
   "an unrecognised value reads as off — the strict direction"
 );
+// THE INTENT is resolved once, before the loop — a failover mid-question must
+// not change whether this question is being answered with deliberation or
+// without it. Two attempts at one question under different rules is the thing
+// being prevented.
 ok(
-  "resolved ONCE, before the retry loop",
-  adapterSrc.indexOf("const fastTierOptions =") < adapterSrc.indexOf("for (let attempt"),
+  "the INTENT is resolved once, before the retry loop",
+  adapterSrc.indexOf("const wantsFastTier =") > 0 &&
+    adapterSrc.indexOf("const wantsFastTier =") < adapterSrc.indexOf("for (let attempt"),
   "a failover mid-question must not change whether the model is thinking"
+);
+// THE FRAGMENT, though, is resolved PER ATTEMPT and from the CURRENT model —
+// because failover changes the model, and on Anthropic the model decides
+// whether the parameter is even accepted. Deciding this once would send
+// `effort` to whatever model the failover landed on, including one that
+// answers 400. This split is what keeps the invariant above without letting
+// it turn a failover into a hard failure.
+ok(
+  "…but the FRAGMENT is rebuilt per attempt from the current model",
+  /const fastTierOptions = wantsFastTier \? config\.fastTierProviderOptions!\(model\)/.test(adapterSrc) &&
+    adapterSrc.indexOf("const fastTierOptions =") > adapterSrc.indexOf("for (let attempt"),
+  "the model decides whether the lever is accepted, and failover changes the model"
 );
 
 // ── §3 — THE DEFAULT IT SHIPPED WITH, WHICH IS THE DURABLE CLAIM ───────────
@@ -199,53 +241,62 @@ section("§5  LIVE — Claude's `effort` is honoured, not merely accepted");
 // whether Claude acts on it. Reading a type is not a measurement.
 if (!env.ANTHROPIC_API_KEY) {
   console.log("  SKIPPED — no ANTHROPIC_API_KEY.");
-} else if (!env.ANTHROPIC_WORKSPACE_ID) {
-  // NOT A PASS, AND DELIBERATELY NOT SILENT. The key currently on file is
-  // identity-linked, so every request 400s asking for a workspace id (see
-  // `lib/brain/llm/anthropic.ts` — found by probing, not by reading). Until a
-  // workspace-scoped key exists, this cannot be measured, and an absent
-  // measurement must not read like a green one. CP8: an empty result cannot
-  // corroborate.
-  console.log("  UNMEASURED — ANTHROPIC_WORKSPACE_ID is not set, so every request 400s.");
-  console.log("               The `effort: \"low\"` fragment is WIRED but has never been");
-  console.log("               shown to change what Claude does. Blocker 16.F.29.");
 } else {
-  const ask = async (extra) => {
+  const call = async (model, extra) => {
     const res = await fetch("https://api.anthropic.com/v1/messages", {
       method: "POST",
       headers: {
         "content-type": "application/json",
         "x-api-key": env.ANTHROPIC_API_KEY,
         "anthropic-version": "2023-06-01",
-        "anthropic-workspace-id": env.ANTHROPIC_WORKSPACE_ID,
+        ...(env.ANTHROPIC_WORKSPACE_ID ? { "anthropic-workspace-id": env.ANTHROPIC_WORKSPACE_ID } : {}),
       },
       body: JSON.stringify({
-        model: "claude-haiku-4-5",
-        max_tokens: 4000,
-        // A question that genuinely invites deliberation, so there is
-        // something for a lower effort to reduce.
-        messages: [{ role: "user", content: "A shop sells pens 3 for $4 and pencils 5 for $6. I spend exactly $34 and buy twice as many pencils as pens. How many pens? Number only." }],
+        model,
+        max_tokens: 3000,
+        // Enough structure to invite deliberation, so a lower effort has
+        // something to reduce. CP8: a one-token answer would show no
+        // difference and prove nothing either way.
+        messages: [
+          {
+            role: "user",
+            content:
+              "A shop sells pens 3 for $4 and pencils 5 for $6. I spend exactly $34 and " +
+              "buy twice as many pencils as pens. How many pens? Number only.",
+          },
+        ],
         ...extra,
       }),
     });
     const j = await res.json();
-    if (!res.ok) return null;
-    return (j.content ?? [])
-      .filter((b) => b.type === "thinking")
-      .reduce((n, b) => n + (b.thinking ?? "").length, 0);
+    return { ok: res.ok, out: j.usage?.output_tokens ?? null, err: j.error?.message ?? null };
   };
 
-  const baseline = await ask({});
-  const lowered = await ask({ output_config: { effort: "low" } });
+  // ── THE LOAD-BEARING ONE. Asserted as a REFUSAL, which is unusual and is
+  // the point: this is the model our cheap tier resolves to, and the whole
+  // near-miss was sending it a parameter it rejects. If this ever starts
+  // succeeding, haiku may join EFFORT_CAPABLE_MODELS — and until it does,
+  // this row is the evidence for why it is excluded.
+  const haiku = await call("claude-haiku-4-5", { output_config: { effort: "low" } });
   ok(
-    "the baseline actually deliberates — otherwise there is nothing to lower",
-    (baseline ?? 0) > 50,
-    `${baseline} thinking characters (CP8 again)`
+    "claude-haiku-4-5 REFUSES effort — which is why the cheap tier must not send it",
+    !haiku.ok && /does not support the effort parameter/i.test(haiku.err ?? ""),
+    haiku.ok ? "it now ACCEPTS it — revisit EFFORT_CAPABLE_MODELS" : (haiku.err ?? "").slice(0, 70)
+  );
+
+  // And the models that DO accept it must actually be changed by it —
+  // acceptance is not effect, which is the lesson the Moonshot half taught.
+  const base = await call("claude-opus-5", {});
+  const low = await call("claude-opus-5", { output_config: { effort: "low" } });
+  ok(
+    "claude-opus-5 accepts effort",
+    low.ok,
+    low.ok ? "" : (low.err ?? "").slice(0, 70)
   );
   ok(
-    "and `effort: low` genuinely reduces it",
-    (lowered ?? 0) < (baseline ?? 0),
-    `${baseline} -> ${lowered} thinking characters`
+    "…and `effort: low` genuinely shortens the work, not merely returns 200",
+    (low.out ?? Infinity) < (base.out ?? 0),
+    `${base.out} -> ${low.out} output tokens`
   );
 }
 

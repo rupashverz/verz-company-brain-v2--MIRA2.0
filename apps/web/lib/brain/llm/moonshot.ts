@@ -128,6 +128,13 @@ export function createMoonshotProvider(): LlmProvider {
     // Keyed by the provider name, which is how `@ai-sdk/openai-compatible`
     // routes extra body fields — the same string passed to
     // `createOpenAICompatible({name})` above, so the two cannot drift.
-    fastTierProviderOptions: { moonshot: { thinking: { type: "disabled" } } },
+    //
+    // A FUNCTION now (16.F.30.5), and Moonshot ignores its argument: every
+    // model in `TIER_MODELS` is a Kimi reasoning model and takes the same
+    // spelling. The signature changed for Anthropic's sake, where the cheap
+    // tier's model REFUSES the equivalent parameter — and it is written this
+    // way here rather than left as an object so there is one shape to reason
+    // about instead of two.
+    fastTierProviderOptions: () => ({ moonshot: { thinking: { type: "disabled" } } }),
   });
 }

@@ -85,6 +85,22 @@ const TIER_MODELS = {
   strong: "claude-opus-5",
 } as const;
 
+/**
+ * Which Claude models accept `output_config.effort`, measured rather than
+ * assumed (2026-08-31, live API, one request per model per setting).
+ *
+ * An ALLOWLIST, deliberately, and for the same reason `isExternalDomain()` in
+ * the Lark sync is one: a denylist of models known to refuse the parameter
+ * fails OPEN the moment a new model id appears — the new model would silently
+ * be sent a parameter it may reject, and the failure is a 400 on every simple
+ * question rather than something that degrades quietly. An unrecognised model
+ * gets nothing, which costs a small optimisation and cannot cause an outage.
+ *
+ * `claude-haiku-4-5` is ABSENT ON PURPOSE and must stay absent: it answers
+ * `400 "This model does not support the effort parameter"`.
+ */
+const EFFORT_CAPABLE_MODELS = new Set(["claude-sonnet-5", "claude-opus-5"]);
+
 export function createAnthropicProvider(): LlmProvider {
   const apiKey = process.env.ANTHROPIC_API_KEY;
 
@@ -157,21 +173,37 @@ export function createAnthropicProvider(): LlmProvider {
     // `simple`), so anything the router judged standard or hard still runs at
     // the default.
     //
-    // ── WIRED, NOT YET MEASURED, AND THAT DISTINCTION IS THE POINT ────────
+    // ── AND IT IS PER-MODEL, BECAUSE THE CHEAP TIER REFUSES IT ────────────
     //
-    // `effort` is a first-class provider option in `@ai-sdk/anthropic` —
-    // read off the installed package's own type definitions, not recalled —
-    // so the SDK will certainly SEND it. Whether Claude ACTS on it has not
-    // been shown here, because the key on file is identity-linked and every
-    // probe 400s for a workspace id (see the block above).
+    // MEASURED against the live API on 2026-08-31, once a workspace-scoped
+    // key existed. This is the reason the config field became a function:
     //
-    // That gap is stated rather than glossed because the Moonshot half is a
-    // standing warning about exactly this: `reasoning_effort: "low"`,
-    // `reasoning_effort: "minimal"` and `thinking_budget: 0` were ALL
-    // accepted there with a 200 and ALL inert. **Acceptance is not effect.**
-    // `evals/thinking-auto.mjs` §5 holds the probe and prints UNMEASURED
-    // rather than skipping, so this cannot quietly read as verified; it runs
-    // for real the moment a workspace-scoped key exists.
-    fastTierProviderOptions: { anthropic: { effort: "low" } },
+    //   claude-haiku-4-5   400 — "This model does not support the effort
+    //                      parameter". Also rejects adaptive thinking, and
+    //                      returns NO thinking blocks at all.
+    //   claude-sonnet-5    accepted — 4,000 output tokens -> 1,688
+    //   claude-opus-5      accepted — 962 -> 619
+    //
+    // **haiku is the cheap tier, and the cheap tier is the ONLY tier this
+    // fragment applies to.** A static `{ anthropic: { effort: "low" } }` —
+    // which is what shipped for a few hours — would therefore have sent
+    // `effort` to the one model that refuses it, and every SIMPLE question
+    // through Claude would have failed with a 400. Not a missed optimisation:
+    // an outage on the most common question shape there is.
+    //
+    // The near-miss is worth recording because the eval that should have
+    // caught it could not: it asserted the fragment EXISTED and printed
+    // UNMEASURED for whether it worked, and UNMEASURED is exactly where this
+    // was hiding. The Moonshot half warns that acceptance is not effect;
+    // this is the sharper version — **a lever that is not merely inert but
+    // fatal, on the one tier it is aimed at.**
+    //
+    // Returning null for haiku is also the CORRECT behaviour rather than a
+    // workaround: haiku does not deliberate, so there is nothing to reduce
+    // (CP8 — a knob that turns off something already off proves nothing).
+    // The fragment is kept, rather than dropped, so that a cheap tier
+    // REMAPPED in the console to sonnet or opus still gets the benefit.
+    fastTierProviderOptions: (modelId) =>
+      EFFORT_CAPABLE_MODELS.has(modelId) ? { anthropic: { effort: "low" } } : null,
   });
 }

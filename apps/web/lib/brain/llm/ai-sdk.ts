@@ -119,20 +119,41 @@ export interface AiSdkAdapterConfig {
   /** Extra request headers, e.g. OpenRouter's spend attribution. */
   headers?: Record<string, string>;
   /**
-   * 6.16.7 — what to send to turn this vendor's hidden deliberation OFF, as a
-   * `providerOptions` fragment. Applied ONLY on the `cheap` tier (the
-   * classifier's `simple`) and only when `BRAIN_THINKING_AUTO=on`.
+   * 6.16.7 — what to send to make this vendor answer a SIMPLE question without
+   * paying for deliberation, as a `providerOptions` fragment. Applied ONLY on
+   * the `cheap` tier (the classifier's `simple`) and only when
+   * `BRAIN_THINKING_AUTO=on`.
    *
-   * PER-VENDOR BECAUSE THE ANSWER IS PER-VENDOR, not to be tidy. On Moonshot
-   * this is a measured 47% latency win at identical correctness. On Anthropic
-   * it is the wrong lever entirely — the Claude reference documents that
-   * disabling thinking on Opus 5 makes the model occasionally write a tool
-   * call into its visible text instead of a `tool_use` block (succeeds, never
-   * runs, raises nothing) and recommends lowering `effort` instead. **An
-   * adapter that has no safe way to do this simply omits the field**, and the
-   * feature is then inert for it rather than quietly harmful.
+   * PER-VENDOR BECAUSE THE ANSWER IS PER-VENDOR, not to be tidy. Moonshot
+   * turns thinking off outright — a measured 47% latency win at identical
+   * correctness. Anthropic must NOT: disabling thinking on Opus 5 makes the
+   * model occasionally write a tool call into its visible text instead of a
+   * `tool_use` block, which succeeds, never runs, and raises nothing. It
+   * lowers `effort` instead.
+   *
+   * A FUNCTION OF THE RESOLVED MODEL, not a static object — because whether
+   * the lever is even ACCEPTED depends on the model, and getting that wrong
+   * is a 400 on every request rather than a missed optimisation.
+   *
+   * Measured against the live Anthropic API on 2026-08-31, and this is the
+   * whole reason the signature changed:
+   *
+   *   claude-haiku-4-5   400 "This model does not support the effort parameter"
+   *   claude-sonnet-5    accepted — 4,000 output tokens -> 1,688
+   *   claude-opus-5      accepted — 962 -> 619
+   *
+   * **haiku is the CHEAP tier**, which is the only tier this fragment applies
+   * to — so a static object would have sent `effort` to the one model that
+   * refuses it and broken every simple question. It also does not need the
+   * lever: haiku returns no thinking blocks at all and rejects adaptive
+   * thinking, so there is nothing there to turn off (CP8 — a knob that
+   * disables something already off).
+   *
+   * Return `null` for a model that must not receive the fragment. An adapter
+   * with no safe lever at all omits the field entirely, and the feature is
+   * then inert for it rather than quietly harmful.
    */
-  fastTierProviderOptions?: Record<string, unknown>;
+  fastTierProviderOptions?: (modelId: string) => Record<string, unknown> | null;
 }
 
 /* ── messages ─────────────────────────────────────────────────────────────── */
@@ -413,11 +434,15 @@ export function createAiSdkProvider(config: AiSdkAdapterConfig): LlmProvider {
       // unless set, so shipping this changes nothing until somebody turns it
       // on — CLAUDE.md's rule for wiring a key, and the reason 15.2.2 exists.
       // An unrecognised value reads as off, the strict direction.
+      // THE INTENT is resolved once, exactly as before. WHICH FRAGMENT that
+      // intent produces is resolved per attempt, because failover changes the
+      // MODEL and the model decides whether the lever is even accepted —
+      // sending `effort` to claude-haiku-4-5 is a 400, not a no-op. Splitting
+      // it this way keeps the original invariant (two attempts at one question
+      // are not answered under different rules) while removing the way that
+      // invariant could turn a failover into a hard failure.
       const thinkingAuto = (settingOrEnv("BRAIN_THINKING_AUTO") || "").trim().toLowerCase() === "on";
-      const fastTierOptions =
-        thinkingAuto && tier === "cheap" && config.fastTierProviderOptions
-          ? config.fastTierProviderOptions
-          : null;
+      const wantsFastTier = thinkingAuto && tier === "cheap" && !!config.fastTierProviderOptions;
 
       const prompt = toPrompt(options.messages);
       const tools = toToolSet(options.tools);
@@ -455,6 +480,9 @@ export function createAiSdkProvider(config: AiSdkAdapterConfig): LlmProvider {
               false
             );
           }
+
+          // Per attempt, from the CURRENT model — see wantsFastTier above.
+          const fastTierOptions = wantsFastTier ? config.fastTierProviderOptions!(model) : null;
 
           const call = {
             model: config.languageModel(model),
