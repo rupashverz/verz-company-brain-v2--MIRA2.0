@@ -10,6 +10,7 @@ import {
   type ModelMessage,
   type ToolSet,
 } from "ai";
+import { settingOrEnv } from "../../settings.ts";
 import {
   LlmError,
   type LlmChatOptions,
@@ -117,6 +118,21 @@ export interface AiSdkAdapterConfig {
   languageModel: (modelId: string) => LanguageModel;
   /** Extra request headers, e.g. OpenRouter's spend attribution. */
   headers?: Record<string, string>;
+  /**
+   * 6.16.7 — what to send to turn this vendor's hidden deliberation OFF, as a
+   * `providerOptions` fragment. Applied ONLY on the `cheap` tier (the
+   * classifier's `simple`) and only when `BRAIN_THINKING_AUTO=on`.
+   *
+   * PER-VENDOR BECAUSE THE ANSWER IS PER-VENDOR, not to be tidy. On Moonshot
+   * this is a measured 47% latency win at identical correctness. On Anthropic
+   * it is the wrong lever entirely — the Claude reference documents that
+   * disabling thinking on Opus 5 makes the model occasionally write a tool
+   * call into its visible text instead of a `tool_use` block (succeeds, never
+   * runs, raises nothing) and recommends lowering `effort` instead. **An
+   * adapter that has no safe way to do this simply omits the field**, and the
+   * feature is then inert for it rather than quietly harmful.
+   */
+  thinkingOffProviderOptions?: Record<string, unknown>;
 }
 
 /* ── messages ─────────────────────────────────────────────────────────────── */
@@ -388,6 +404,21 @@ export function createAiSdkProvider(config: AiSdkAdapterConfig): LlmProvider {
       let picked = await pickModel(tier, { providerKey: name, needsTools: wantsTools });
       let model = picked?.modelId ?? tierModels[tier];
 
+      // 6.16.7. Resolved ONCE per call, before the retry loop, so a failover
+      // to another model in the same tier cannot silently change whether the
+      // model is thinking — that would make two attempts at one question
+      // answer under different rules.
+      //
+      // DEFAULTS TO WHAT THE CODE DID YESTERDAY. `BRAIN_THINKING_AUTO` is off
+      // unless set, so shipping this changes nothing until somebody turns it
+      // on — CLAUDE.md's rule for wiring a key, and the reason 15.2.2 exists.
+      // An unrecognised value reads as off, the strict direction.
+      const thinkingAuto = (settingOrEnv("BRAIN_THINKING_AUTO") || "").trim().toLowerCase() === "on";
+      const thinkingOff =
+        thinkingAuto && tier === "cheap" && config.thinkingOffProviderOptions
+          ? config.thinkingOffProviderOptions
+          : null;
+
       const prompt = toPrompt(options.messages);
       const tools = toToolSet(options.tools);
 
@@ -449,6 +480,35 @@ export function createAiSdkProvider(config: AiSdkAdapterConfig): LlmProvider {
             // trace of a question that died mid-loop is the most diagnostic
             // thing this system produces (0049).
             abortSignal: AbortSignal.timeout(budget),
+            // ── 6.16.7 — THINKING OFF FOR SIMPLE QUESTIONS ONLY ───────────
+            //
+            // Rupash, 2026-08-31: *"It should be based on the question. if
+            // question require thinking then system should activate thinking
+            // automatically but if doesn't then bydefault it is OFF."*
+            //
+            // The classifier already answers "does this need thinking" —
+            // `router.ts` maps `simple -> cheap`, `standard -> medium`,
+            // `hard -> strong`. So the tier IS the signal, and no second
+            // classifier is needed: **thinking is disabled only on `cheap`.**
+            //
+            // MEASURED BEFORE BUILDING (probe:reasoning-effort,
+            // probe:thinking-quality). On Moonshot, `thinking:
+            // {type:"disabled"}` took reasoning tokens from 26 to 1 and wall
+            // clock from 1,163ms to 436ms on a trivial question, and across
+            // the nine v1 questions through the real tool loop: 20,532ms ->
+            // 10,941ms with IDENTICAL correctness and identical tool choice.
+            // Three other spellings — `reasoning_effort: low`, `minimal`, and
+            // `thinking_budget: 0` — were all ACCEPTED and all inert, which is
+            // the dangerous outcome: a knob that reads as working.
+            //
+            // PER-PROVIDER, AND ANTHROPIC DELIBERATELY DOES NOT GET IT. The
+            // Claude reference is explicit that disabling thinking on Opus 5
+            // has two failure modes — the model occasionally writes a tool
+            // call into its VISIBLE TEXT instead of a `tool_use` block, which
+            // in an agentic loop succeeds, never runs, and raises no error —
+            // and that lowering `effort` is the correct lever there instead.
+            // So the fragment comes from the adapter, not from here.
+            ...(thinkingOff ? { providerOptions: thinkingOff } : {}),
             ...(config.headers ? { headers: config.headers } : {}),
           };
 

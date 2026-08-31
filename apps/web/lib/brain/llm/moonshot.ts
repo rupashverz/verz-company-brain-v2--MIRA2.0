@@ -116,5 +116,18 @@ export function createMoonshotProvider(): LlmProvider {
     name: "moonshot",
     tierModels: TIER_MODELS,
     languageModel: (modelId) => moonshot(modelId),
+    // 6.16.7. `thinking: {type:"disabled"}` is the ONE spelling Moonshot
+    // actually honours — measured 2026-08-31 against the live API.
+    // `reasoning_effort: "low"`, `reasoning_effort: "minimal"` and
+    // `thinking_budget: 0` were every one of them ACCEPTED with a 200 and
+    // changed nothing (26 reasoning tokens became 27, 30 and 25 against a
+    // baseline of 26). **Three inert knobs that read as working** is exactly
+    // the `client.money`-gates-nothing shape, and the only reason the right
+    // one is known is that the probe measured effect rather than acceptance.
+    //
+    // Keyed by the provider name, which is how `@ai-sdk/openai-compatible`
+    // routes extra body fields — the same string passed to
+    // `createOpenAICompatible({name})` above, so the two cannot drift.
+    thinkingOffProviderOptions: { moonshot: { thinking: { type: "disabled" } } },
   });
 }
