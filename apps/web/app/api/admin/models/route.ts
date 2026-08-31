@@ -81,12 +81,58 @@ export async function POST(req: NextRequest) {
       if (!body.providerKey) return NextResponse.json({ error: "providerKey is required" }, { status: 400 });
       const { data: p } = await supabase
         .from("model_providers")
-        .select("status")
+        .select("status, api_key_env")
         .eq("key", body.providerKey)
         .maybeSingle();
       if (!p) return NextResponse.json({ error: "No such provider" }, { status: 404 });
 
       const next = p.status === "active" ? "inactive" : "active";
+
+      // ── 16.F.35 — A PROVIDER WITH NO KEY MAY NOT BE SWITCHED ON ──────────
+      //
+      // Rupash, 2026-08-31: *"It still says key missing in Backend even though
+      // it shows ACTIVE in the backend. how can this be active when the KEY is
+      // missing?"* — the screen was telling him both things at once and
+      // neither was wrong.
+      //
+      // It let him. The page ALREADY computes and displays whether each
+      // provider's key is present, and the toggle never consulted it. That is
+      // this repo's most familiar shape — `client.money` shown on every role
+      // while gating nothing, three `channels.config` keys with no reader — a
+      // control that looks like it means something beside one that does.
+      //
+      // WHAT IT ACTUALLY COSTS, so this is not merely tidiness. `providerFor()`
+      // THROWS when the key is absent, by deliberate design (16.0.4: an unbuilt
+      // provider must fail where the request is built rather than POST a
+      // `claude-…` id to api.moonshot.ai). An active keyless provider therefore
+      // sits in the failover chain as a live trap: normal traffic never reaches
+      // it, and the moment the provider above it cools — Moonshot returned
+      // `429 engine overloaded` twice during this same session — the failover
+      // lands on it and throws. **The one path that exists to rescue a failing
+      // question would itself fail**, and the error would name Anthropic rather
+      // than the missing key.
+      //
+      // Checked against the ENVIRONMENT THIS ROUTE RUNS IN, which is the same
+      // process that would make the call — so on Vercel it reads Vercel's own
+      // variables and cannot be fooled by a key that exists only on a laptop.
+      //
+      // SWITCHING OFF IS ALWAYS ALLOWED. The guard is one-directional on
+      // purpose: turning a provider off is how you stop a problem, and a check
+      // that can block the off switch is worse than no check at all.
+      if (next === "active" && p.api_key_env) {
+        const present = (process.env[p.api_key_env as string] ?? "").trim().length > 0;
+        if (!present) {
+          return NextResponse.json(
+            {
+              error:
+                `${body.providerKey} cannot be activated: ${p.api_key_env} is not set in this environment. ` +
+                `Add it to the Vercel project first — an active provider with no key sits in the failover ` +
+                `chain and throws the moment anything falls through to it.`,
+            },
+            { status: 400 }
+          );
+        }
+      }
       const { error } = await audited(
         "model_providers", { key: body.providerKey }, { status: next, updated_at: new Date().toISOString() },
         body.providerKey, "update", { status: next }, { status: p.status }

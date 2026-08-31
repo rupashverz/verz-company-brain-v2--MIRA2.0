@@ -494,6 +494,46 @@ if (PROVE_FAILURE) {
   );
 }
 
+// ── 16.F.35 — A KEYLESS PROVIDER CANNOT BE SWITCHED ON ─────────────────────
+//
+// Rupash, 2026-08-31: *"how can this be active when the KEY is missing?"* The
+// console displayed BOTH facts on one screen, and the toggle never consulted
+// the one it had already computed — `client.money` shown on every role while
+// gating nothing, in a different table.
+//
+// What it costs is not cosmetic. `providerFor()` THROWS on a missing key by
+// design (16.0.4: an unbuilt provider must fail where the request is built),
+// so an ACTIVE KEYLESS PROVIDER SITS IN THE FAILOVER CHAIN AS A LIVE TRAP.
+// Ordinary traffic never reaches it; the moment the provider above it cools —
+// Moonshot returned `429 engine overloaded` twice during the session that
+// found this — the one path that exists to rescue a failing question is the
+// path that throws.
+{
+  const toggleSrc = readFileSync(path.join(WEB, "app", "api", "admin", "models", "route.ts"), "utf8");
+  const toggle = toggleSrc.slice(
+    toggleSrc.indexOf('case "toggle_provider"'),
+    toggleSrc.indexOf('case "toggle_model"')
+  );
+
+  ok(
+    "activating a provider checks its api_key_env is actually set",
+    /next === "active"/.test(toggle) && /process\.env\[p\.api_key_env/.test(toggle),
+    "the page already computed this and the toggle ignored it"
+  );
+  // ONE-DIRECTIONAL ON PURPOSE. Turning a provider OFF is how you stop a
+  // problem, and a check that can block the off switch is worse than none.
+  ok(
+    "…and the guard never blocks switching one OFF",
+    /if \(next === "active" && p\.api_key_env\)/.test(toggle),
+    "the off switch must work especially while something is broken"
+  );
+  ok(
+    "the refusal names the variable and where to set it",
+    /is not set in this environment/.test(toggle) && /Vercel/.test(toggle),
+    "a refusal that does not say what to do is a dead end"
+  );
+}
+
 console.log(`\n${pass} passed, ${fail} failed`);
 if (notExercised.length) {
   console.log("\nNOT EXERCISED:");
