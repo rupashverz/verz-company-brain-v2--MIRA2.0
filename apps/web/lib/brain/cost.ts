@@ -83,14 +83,53 @@ export async function computeCost(
   // the call identically. `limit(2)` is deliberate: it is enough to detect
   // rows that DISAGREE, which is the only way this can be ambiguous, without
   // pulling a whole family back on every question.
-  let query = supabase
-    .from("models")
-    .select("provider_key, input_cost_per_mtok, output_cost_per_mtok, cached_input_cost_per_mtok")
-    .eq("model_id", modelId);
-  if (providerKey) query = query.eq("provider_key", providerKey);
-  const { data: rows, error } = await query.limit(2);
+  const lookup = async (id: string) => {
+    let q = supabase
+      .from("models")
+      .select("provider_key, input_cost_per_mtok, output_cost_per_mtok, cached_input_cost_per_mtok")
+      .eq("model_id", id);
+    if (providerKey) q = q.eq("provider_key", providerKey);
+    return q.limit(2);
+  };
 
+  let { data: rows, error } = await lookup(modelId);
   if (error) return { costUsd: null, reason: `price lookup failed: ${error.message}` };
+
+  // ── 16.F.48 — ANTHROPIC ANSWERS WITH A DATED SNAPSHOT OF THE ALIAS ───────
+  //
+  // FOUND ON LIVE TRAFFIC, minutes after Claude became the default provider.
+  // We request `claude-haiku-4-5`; Anthropic echoes back
+  // `claude-haiku-4-5-20251001`, the concrete snapshot the alias resolved to.
+  // `model_used` is taken from what the PROVIDER said — deliberately, since
+  // the vendor is the authority on which model actually answered — so the
+  // exact match against the registry found nothing and **every Claude answer
+  // was recorded with `cost_usd = null`.**
+  //
+  // That is the silent-undercount shape this repo has paid for twice already
+  // (0048's 34% overstatement, and `usage: undefined` making every streamed
+  // turn free). It reads as working: answers are correct, the ledger is full,
+  // and only the money column is quietly empty. With Anthropic as the default
+  // it would have blinded both spend reporting AND `assistants.spend_cap_usd`
+  // — a cap that cannot see spend does not cap anything.
+  //
+  // Registering the dated ids is not the fix: they change whenever the alias
+  // is repointed, so the registry would need editing on Anthropic's schedule.
+  // The alias is what we asked for and what we priced.
+  //
+  // NARROW ON PURPOSE. Only a TRAILING eight-digit date is stripped, and only
+  // when the exact id found nothing, and the retry is still scoped to the
+  // same provider. A model genuinely absent from the registry must still come
+  // back unpriced and say so — that report is what makes an unregistered
+  // model visible instead of being silently priced as something else.
+  if (!rows?.length) {
+    const undated = modelId.replace(/-\d{8}$/, "");
+    if (undated !== modelId) {
+      const retry = await lookup(undated);
+      if (retry.error) return { costUsd: null, reason: `price lookup failed: ${retry.error.message}` };
+      rows = retry.data;
+    }
+  }
+
   if (!rows?.length) return { costUsd: null, reason: `model "${modelId}" is not in the registry` };
 
   const model = rows[0];
