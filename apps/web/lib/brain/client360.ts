@@ -594,6 +594,82 @@ export async function getClient360(supabase: SupabaseClient, id: string, scope?:
    */
   const crossSourceConflict = findCrossSourceConflict(plans, allLines, todaySgt());
 
+  /**
+   * ── 16.F.32 — A BUNDLED PLAN COVERS SITES THAT BELONG TO OTHER CLIENT
+   *    RECORDS, AND NOTHING HERE COULD SEE IT ──────────────────────────────
+   *
+   * Rupash, 2026-08-31, after MIRA reported three Terumo sites as lapsed:
+   * *"this is wrong data as client renewed all sites and just confirmed last
+   * month and starting from 1 sep 2026."*
+   *
+   * He was right, and every row MIRA read was individually correct. Terumo is
+   * held as seven client records (deliberately — CP9, sister companies share
+   * a brand and not an identity, and Terumo is that rule's own example). The
+   * group renewed everything as ONE plan, `"Terumo 13 websites (2026 MT)"`,
+   * 2026-09-01 to 2027-08-31 — filed under the record `"Ichimura Masaki"`.
+   * `Terumo Australia` therefore holds nothing but its own expired 2024 plan,
+   * and "expired" is what any per-client view derives.
+   *
+   * **THE COVERAGE IS IN THE DATABASE AND THE SCHEMA CANNOT HOLD IT.**
+   * `maintenance_plans.website_id` is ONE website, so a plan covering
+   * thirteen records twelve of them nowhere — except in `remarks`, which
+   * carries them as a bulleted list of URLs. Measured across all 621 live
+   * plans: **15 bundle more than one site, hiding 32 websites** between them.
+   * Small, real, and it includes every site in the answer he corrected.
+   *
+   * READ-TIME, NOT A DERIVED TABLE. Parsing free text into a link table would
+   * put a guess into the schema and hand the next sync something to undo —
+   * rule S6, the fix that gets reverted every evening. Read here, the parse
+   * is a hint attached to an answer, and a wrong one misleads nobody about
+   * what is on file.
+   *
+   * IT DOES NOT DECIDE ANYTHING. It never rewrites `contract_status`, and
+   * that restraint is the point: this is a text match, and a text match must
+   * not silently turn "expired" into "active" on a commercial record. It adds
+   * a note saying where to look, which is exactly what was missing.
+   */
+  let bundleCoverage: Array<Record<string, unknown>> = [];
+  if (domains.length) {
+    // ONE query, scoped server-side. `remarks` is free text, so this is a scan
+    // — bounded to plans that have not ended, which is ~620 rows rather than
+    // the full 4,538.
+    const { data: bundlePlans, error: bundleErr } = await supabase
+      .from("maintenance_plans")
+      .select("id, client_id, project_name, plan_type, start_date, end_date, remarks")
+      .gte("end_date", todaySgt())
+      .neq("client_id", client.id)
+      .or(domains.map((d) => `remarks.ilike.*${d}*`).join(","))
+      .limit(20);
+
+    // Destructured and checked, because PostgREST answers a bad column with
+    // null data and no throw — which reads as "no other plan covers this"
+    // and would restore the exact silence this exists to break.
+    if (bundleErr) {
+      console.warn(`[client360] bundle-coverage lookup failed: ${bundleErr.message}`);
+    } else if (bundlePlans?.length) {
+      const owners = new Map<string, string>();
+      const ownerIds = [...new Set(bundlePlans.map((p) => p.client_id).filter(Boolean))];
+      if (ownerIds.length) {
+        const { data: ownerRows } = await supabase.from("clients").select("id, name").in("id", ownerIds);
+        for (const o of ownerRows ?? []) owners.set(o.id as string, o.name as string);
+      }
+      bundleCoverage = bundlePlans.map((p) => {
+        // Which of THIS client's domains the plan actually names — so the
+        // answer can say which site is covered, not merely that something is.
+        const hay = (p.remarks ?? "").toLowerCase();
+        return {
+          covers_domains: domains.filter((d) => hay.includes(String(d).toLowerCase())),
+          plan: p.project_name,
+          plan_type: p.plan_type,
+          start_date: p.start_date,
+          end_date: p.end_date,
+          filed_under_client: owners.get(p.client_id as string) ?? p.client_id,
+          filed_under_client_id: p.client_id,
+        };
+      });
+    }
+  }
+
   return {
     summary,
     /**
@@ -701,6 +777,25 @@ export async function getClient360(supabase: SupabaseClient, id: string, scope?:
         }
       : {}),
     maintenance_plans: plans,
+    /**
+     * 16.F.32. Absent unless a live plan under ANOTHER client record names one
+     * of this client's domains — so the ordinary client carries no empty key.
+     *
+     * The note is written to be read by the model at the moment it is about to
+     * say "lapsed", because that is the sentence that was wrong.
+     */
+    ...(bundleCoverage.length
+      ? {
+          covered_by_bundled_plan: bundleCoverage,
+          covered_by_bundled_plan_note:
+            "IMPORTANT — one or more of this client's websites are named inside a LIVE maintenance plan filed under a DIFFERENT client record " +
+            "(large groups often renew every site as one bundle, recorded against whichever record the contract was raised on). " +
+            "This client's own plans may therefore look expired while the sites themselves are still covered. " +
+            "Do NOT describe these sites as lapsed, expired or uncovered without saying that the bundled plan exists and naming it. " +
+            "This is read from the plan's remarks text, so treat it as a pointer to check, not as a confirmed contract for this client — " +
+            "and never restate it as a contract value or a commercial fact.",
+        }
+      : {}),
     recent_tickets: tickets ?? [],
   };
 }
