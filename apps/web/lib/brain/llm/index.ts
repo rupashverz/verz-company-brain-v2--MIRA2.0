@@ -2,7 +2,7 @@ import { createMoonshotProvider } from "./moonshot.ts";
 import { createOpenRouterProvider } from "./openrouter.ts";
 import { createAnthropicProvider } from "./anthropic.ts";
 import { settingOrEnv } from "../../settings.ts";
-import { pickModel, type Tier } from "./registry.ts";
+import { pickModel, coolDownProvider, type Tier } from "./registry.ts";
 import type { LlmProvider } from "./types.ts";
 
 export * from "./types.ts";
@@ -131,6 +131,16 @@ export function providerFor(providerKey: string): LlmProvider {
  * off. In that state the adapter's own `TIER_MODELS` floor is what will answer,
  * so something has to decide whose floor it is.
  */
+/**
+ * 16.F.47. How many providers to try building before giving up.
+ *
+ * Three, matching the vendor count, because a loop that keeps picking is
+ * worse than a clear failure: if every registered vendor refuses to
+ * construct, the problem is configuration and another attempt cannot find
+ * that out.
+ */
+const MAX_PROVIDER_ATTEMPTS = 3;
+
 export async function resolveProviderForTier(
   tier: Tier,
   /**
@@ -141,8 +151,47 @@ export async function resolveProviderForTier(
    */
   opts: { needsTools?: boolean } = {}
 ): Promise<LlmProvider> {
-  const picked = await pickModel(tier, { needsTools: opts.needsTools });
-  if (picked?.providerKey) return providerFor(picked.providerKey);
+  // ── 16.F.47 — A PROVIDER THAT CANNOT BE BUILT IS SKIPPED, NOT FATAL ──────
+  //
+  // FOUND BY TAKING PRODUCTION DOWN. Anthropic was promoted to priority #1
+  // while its production key had been removed and not yet replaced, and
+  // **every question started returning 502**:
+  //
+  //   Reasoner failed: ANTHROPIC_API_KEY is not set.
+  //
+  // The failover built in 16.F.40 and 16.F.43 could not help, and the reason
+  // is the one thing neither of them covers: `providerFor()` throws at
+  // CONSTRUCTION — deliberately, per 16.0.4, so a missing key fails where the
+  // request is built rather than POSTing `claude-…` to api.moonshot.ai. But
+  // that throw happens HERE, before the reasoner has a provider to call, so
+  // it was outside every try/catch that knows how to move on.
+  //
+  // **A missing key is the most complete form of "this provider is
+  // unavailable" there is**, and it was the one form that killed the question
+  // instead of moving past it. The construction throw stays exactly as it is;
+  // what changes is that this function treats it as a verdict about ONE
+  // provider rather than about the request.
+  //
+  // Cooling it is what makes the next `pickModel` skip its models, so the
+  // loop cannot re-pick the same broken vendor — and it expires on its own,
+  // so a key added to Vercel heals without anyone re-enabling anything.
+  //
+  // Bounded by the provider count: a loop that keeps picking is worse than a
+  // clear failure, and there is nothing to gain from a fourth attempt when
+  // three vendors have each refused to build.
+  for (let attempt = 0; attempt < MAX_PROVIDER_ATTEMPTS; attempt++) {
+    const picked = await pickModel(tier, { needsTools: opts.needsTools });
+    if (!picked?.providerKey) break;
+    try {
+      return providerFor(picked.providerKey);
+    } catch (err) {
+      coolDownProvider(picked.providerKey);
+      console.warn(
+        `[llm] ${picked.providerKey} cannot be constructed, skipping it for this tier: ` +
+          `${err instanceof Error ? err.message.slice(0, 160) : String(err)}`
+      );
+    }
+  }
 
   const fallback = (settingOrEnv("BRAIN_LLM_PROVIDER") || "moonshot").toLowerCase();
   console.warn(

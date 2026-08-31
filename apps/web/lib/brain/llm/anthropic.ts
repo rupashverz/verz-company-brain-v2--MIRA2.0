@@ -259,8 +259,42 @@ export function createAnthropicProvider(): LlmProvider {
     // (CP8 — a knob that turns off something already off proves nothing).
     // The fragment is kept, rather than dropped, so that a cheap tier
     // REMAPPED in the console to sonnet or opus still gets the benefit.
-    fastTierProviderOptions: (modelId) =>
-      EFFORT_CAPABLE_MODELS.has(modelId) ? { anthropic: { effort: "low" } } : null,
+    // ── 16.F.46 — EFFORT PER COMPLEXITY, AS RUPASH SPECIFIED IT ───────────
+    //
+    // *"Claude Haiku 4.5 - Simple use this with LOW EFFORT. Medium Use SONNET
+    // 5 with High Effort. Complex use Opus 5 with High Effort."*
+    //
+    // Two of those three are implemented exactly. **The third is not
+    // possible, and pretending otherwise would have broken every simple
+    // question**: `claude-haiku-4-5` REJECTS the effort parameter outright —
+    // re-measured against the live API with the current key on 2026-08-31,
+    // `400 "This model does not support the effort parameter"` for BOTH low
+    // and high. It is a property of the model, not of the key.
+    //
+    // So Haiku serves Simple, as he chose, and is simply sent no effort at
+    // all. That is not a workaround for his intent, it substantially IS his
+    // intent: "low effort" means answer cheaply and quickly without
+    // deliberating, and Haiku is the model that does that by construction —
+    // it returns no thinking blocks and rejects adaptive thinking.
+    //
+    // MEDIUM AND COMPLEX GET `high`, always, and NOT behind
+    // `BRAIN_THINKING_AUTO`. That setting means "skip deliberation on simple
+    // questions"; asking for MORE deliberation on hard ones is the opposite
+    // decision and must not be switched off by the same lever.
+    //
+    // The allowlist is what makes this safe. An unrecognised model gets
+    // nothing rather than a 400 — the same failure mode that nearly shipped
+    // in 16.F.30 when a static fragment would have sent `effort` to haiku on
+    // every simple question.
+    tierProviderOptions: (tier, modelId, ctx) => {
+      if (!EFFORT_CAPABLE_MODELS.has(modelId)) return null;
+      if (tier === "cheap") {
+        // Unchanged 6.16.7 behaviour: only when the operator has turned the
+        // fast path on, and only for a cheap-tier model that can take it.
+        return ctx.fastTierEnabled ? { anthropic: { effort: "low" } } : null;
+      }
+      return { anthropic: { effort: "high" } };
+    },
 
     // ── 16.F.34 — PROMPT CACHING, WHICH CLAUDE DOES NOT DO BY ITSELF ──────
     //

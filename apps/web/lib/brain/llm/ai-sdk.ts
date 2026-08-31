@@ -173,7 +173,11 @@ export interface AiSdkAdapterConfig {
    * with no safe lever at all omits the field entirely, and the feature is
    * then inert for it rather than quietly harmful.
    */
-  fastTierProviderOptions?: (modelId: string) => Record<string, unknown> | null;
+  tierProviderOptions?: (
+    tier: Tier,
+    modelId: string,
+    ctx: { fastTierEnabled: boolean }
+  ) => Record<string, unknown> | null;
 
   /**
    * 16.F.34 — what to send so this vendor CACHES the reusable prefix, as a
@@ -481,7 +485,12 @@ export function createAiSdkProvider(config: AiSdkAdapterConfig): LlmProvider {
       // are not answered under different rules) while removing the way that
       // invariant could turn a failover into a hard failure.
       const thinkingAuto = (settingOrEnv("BRAIN_THINKING_AUTO") || "").trim().toLowerCase() === "on";
-      const wantsFastTier = thinkingAuto && tier === "cheap" && !!config.fastTierProviderOptions;
+      // 16.F.46. The SETTING is read once per question; the FRAGMENT is built
+      // per attempt from the current tier and model. `BRAIN_THINKING_AUTO`
+      // still governs only the fast-tier behaviour — an adapter may return
+      // options for other tiers regardless, which is how "high effort on
+      // medium and complex" coexists with "skip deliberation on simple".
+      const fastTierEnabled = thinkingAuto;
 
       const prompt = toPrompt(options.messages);
       const tools = toToolSet(options.tools);
@@ -520,8 +529,9 @@ export function createAiSdkProvider(config: AiSdkAdapterConfig): LlmProvider {
             );
           }
 
-          // Per attempt, from the CURRENT model — see wantsFastTier above.
-          const fastTierOptions = wantsFastTier ? config.fastTierProviderOptions!(model) : null;
+          // Per attempt, from the CURRENT tier and model — see fastTierEnabled.
+          const fastTierOptions =
+            config.tierProviderOptions?.(tier, model, { fastTierEnabled }) ?? null;
 
           // ── 16.F.34 — PROMPT CACHING, WHERE THE VENDOR NEEDS TO BE TOLD ──
           //

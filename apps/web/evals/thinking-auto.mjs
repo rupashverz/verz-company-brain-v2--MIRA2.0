@@ -73,14 +73,14 @@ const moonshotSrc = read("lib/brain/llm/moonshot.ts");
 const anthropicSrc = read("lib/brain/llm/anthropic.ts");
 
 ok(
-  "moonshot turns thinking OFF",
-  /fastTierProviderOptions/.test(moonshotSrc) && /type:\s*"disabled"/.test(moonshotSrc),
+  "moonshot turns thinking OFF on the cheap tier",
+  /tierProviderOptions/.test(moonshotSrc) && /type:\s*"disabled"/.test(moonshotSrc),
   "measured: the one spelling of four that Moonshot actually honours"
 );
 ok(
-  "anthropic is covered TOO — Rupash asked for it, and Claude is coming",
-  /fastTierProviderOptions/.test(anthropicSrc),
-  "a simple question should not pay for deliberation on either vendor"
+  "anthropic is covered TOO, and per COMPLEXITY",
+  /tierProviderOptions/.test(anthropicSrc),
+  "Rupash: Simple haiku, Medium sonnet high effort, Complex opus high effort"
 );
 // THE IMPORTANT HALF: same goal, opposite mechanism, because on Claude the
 // mechanism Moonshot uses is actively unsafe. Disabling thinking on Opus 5
@@ -99,10 +99,10 @@ ok(
 // A prose mention is not a setting. What must be true is a property of the
 // FRAGMENT the adapter actually returns, so the assertion reads that one
 // expression instead of grepping the file it lives in.
-const fastTierLine = (anthropicSrc.match(/fastTierProviderOptions:[\s\S]{0,160}/) ?? [""])[0];
+const fastTierLine = (anthropicSrc.match(/tierProviderOptions:[\s\S]{0,700}/) ?? [""])[0];
 ok(
-  "…but anthropic's fragment is LOW EFFORT, never thinking-disabled",
-  /effort:\s*"low"/.test(fastTierLine) && !/disabled/.test(fastTierLine),
+  "…but anthropic's fragment is EFFORT, never thinking-disabled",
+  /effort:\s*"(low|high)"/.test(fastTierLine) && !/disabled/.test(fastTierLine),
   "thinking-off on Opus 5 leaks tool calls into visible text; effort is the documented lever"
 );
 
@@ -115,8 +115,8 @@ ok(
 // simple question through Claude. Not a missed optimisation: an outage on the
 // most common question shape there is.
 ok(
-  "the effort fragment is a FUNCTION of the model, not a static object",
-  /fastTierProviderOptions:\s*\(modelId\)\s*=>/.test(anthropicSrc),
+  "the effort fragment is a FUNCTION of tier and model, not a static object",
+  /tierProviderOptions:\s*\(tier, modelId, ctx\)\s*=>/.test(anthropicSrc),
   "whether the lever is accepted depends on the model, so it cannot be decided once"
 );
 ok(
@@ -136,9 +136,9 @@ section("§2  Gated on the SIMPLE tier and on an explicit setting");
 
 const adapterSrc = read("lib/brain/llm/ai-sdk.ts");
 ok(
-  "the gate names the cheap tier",
-  /tier === "cheap"/.test(adapterSrc),
-  "simple -> cheap is router.ts's own mapping, so the tier IS the classifier's verdict"
+  "the adapter hands the TIER to the vendor hook",
+  /config\.tierProviderOptions\?\.\(tier, model/.test(adapterSrc),
+  "the tier IS the classifier's verdict, so the vendor decides per complexity"
 );
 ok(
   "…and requires BRAIN_THINKING_AUTO to be 'on'",
@@ -150,9 +150,9 @@ ok(
 // without it. Two attempts at one question under different rules is the thing
 // being prevented.
 ok(
-  "the INTENT is resolved once, before the retry loop",
-  adapterSrc.indexOf("const wantsFastTier =") > 0 &&
-    adapterSrc.indexOf("const wantsFastTier =") < adapterSrc.indexOf("for (let attempt"),
+  "the SETTING is read once, before the retry loop",
+  adapterSrc.indexOf("const fastTierEnabled =") > 0 &&
+    adapterSrc.indexOf("const fastTierEnabled =") < adapterSrc.indexOf("for (let attempt"),
   "a failover mid-question must not change whether the model is thinking"
 );
 // THE FRAGMENT, though, is resolved PER ATTEMPT and from the CURRENT model —
@@ -163,7 +163,7 @@ ok(
 // it turn a failover into a hard failure.
 ok(
   "…but the FRAGMENT is rebuilt per attempt from the current model",
-  /const fastTierOptions = wantsFastTier \? config\.fastTierProviderOptions!\(model\)/.test(adapterSrc) &&
+  /const fastTierOptions =[\s\S]{0,120}config\.tierProviderOptions\?\.\(tier, model/.test(adapterSrc) &&
     adapterSrc.indexOf("const fastTierOptions =") > adapterSrc.indexOf("for (let attempt"),
   "the model decides whether the lever is accepted, and failover changes the model"
 );

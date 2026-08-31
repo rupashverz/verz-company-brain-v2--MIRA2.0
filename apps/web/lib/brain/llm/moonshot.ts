@@ -135,6 +135,19 @@ export function createMoonshotProvider(): LlmProvider {
     // tier's model REFUSES the equivalent parameter — and it is written this
     // way here rather than left as an object so there is one shape to reason
     // about instead of two.
-    fastTierProviderOptions: () => ({ moonshot: { thinking: { type: "disabled" } } }),
+    // 16.F.46. Now keyed on the TIER as well, because Anthropic needed
+    // per-complexity options and one shape for both vendors beats two.
+    // Moonshot's answer is unchanged: turn deliberation off on the cheap tier
+    // when the operator has asked for it, and do nothing anywhere else.
+    //
+    // No high-effort equivalent here on purpose. Kimi's three other knobs —
+    // `reasoning_effort: "low"`, `"minimal"` and `thinking_budget: 0` — were
+    // every one of them ACCEPTED with a 200 and CHANGED NOTHING when
+    // measured. Sending an unverified "think harder" parameter would be the
+    // fourth of those: a control that reads as working.
+    tierProviderOptions: (tier, _modelId, ctx) =>
+      tier === "cheap" && ctx.fastTierEnabled
+        ? { moonshot: { thinking: { type: "disabled" } } }
+        : null,
   });
 }
