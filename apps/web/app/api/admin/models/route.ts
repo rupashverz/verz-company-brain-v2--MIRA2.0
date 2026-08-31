@@ -38,6 +38,11 @@ export async function POST(req: NextRequest) {
     value?: string | null;
     inCost?: string;
     assistantKey?: string;
+    // The position within a complexity chain, sent only by add_model. Named
+    // `order` rather than `value` because add_model already carries two
+    // other scalars and a third called `value` would be unreadable at the
+    // call site.
+    order?: string | number | null;
     outCost?: string;
   };
 
@@ -520,8 +525,45 @@ export async function POST(req: NextRequest) {
       if (inCost === undefined || outCost === undefined) {
         return NextResponse.json({ error: "Prices must be numbers, zero or greater." }, { status: 400 });
       }
-      // Derive the key so there is one field to get wrong, not two.
-      const key = modelId.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
+      // ── 16.F.51 — A CHAIN IS BUILT HERE OR IT IS NOT CONFIGURABLE ─────
+      //
+      // Rupash: *"I should have a option in backend to setup these logics:
+      // shouldn't be the hard code."* The routing engine already reads the
+      // chain from `models`, so the logic was never hardcoded — but this
+      // endpoint could not WRITE the chains he asked for, and a rule you
+      // cannot enter is hardcoded from where the administrator sits.
+      //
+      // Each of his three chains needs one model at more than one
+      // complexity (Sonnet leads Medium and backs up Simple and Complex).
+      // 0185 widened the uniqueness constraint to (provider, model, tier)
+      // for exactly that. The key derivation below did not follow, so the
+      // second row was refused as a duplicate of the first.
+      const tier = (body.tier ?? "").trim() || null;
+      if (tier && !["cheap", "medium", "strong"].includes(tier)) {
+        return NextResponse.json({ error: `Unknown complexity "${tier}"` }, { status: 400 });
+      }
+      let order: number | null = null;
+      if (body.order != null && String(body.order).trim() !== "") {
+        const n = Number(body.order);
+        if (!Number.isFinite(n) || n < 1) {
+          return NextResponse.json({ error: "Position must be 1 or higher." }, { status: 400 });
+        }
+        order = Math.floor(n);
+      }
+      if (order !== null && !tier) {
+        return NextResponse.json(
+          { error: "A position needs a complexity to be a position within." },
+          { status: 400 }
+        );
+      }
+
+      // Derive the key so there is one field to get wrong, not two — and
+      // qualify it by tier, because the model id alone stopped identifying a
+      // ROW the moment one model could serve several complexities. Untiered
+      // rows keep the bare slug: they are "registered but not routed", of
+      // which there can only be one per model anyway.
+      const slug = modelId.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
+      const key = tier ? `${slug}-${tier}` : slug;
 
       // A dedicated function (0154, admin_models_create), not
       // admin_audited_write: the row's own identity — key, provider_key,
@@ -547,13 +589,40 @@ export async function POST(req: NextRequest) {
         p_supports_tools: false,
         p_actor_type: "employee",
         p_actor_id: actorId,
+        p_tier: tier,
+        p_fallback_order: order,
       });
       if (error) {
         if (error.code === "23505") {
-          return NextResponse.json({ error: `"${modelId}" is already registered.` }, { status: 409 });
+          // Three different collisions reach here and they need different
+          // sentences, because "already registered" was the message that made
+          // the tier-qualified key look like a duplicate model for as long as
+          // it did. Postgres names the constraint; use it.
+          const c = error.message ?? "";
+          if (/provider_tier_order/.test(c)) {
+            return NextResponse.json(
+              {
+                error:
+                  `Another active model already holds position ${order} in the ${tier} chain for ` +
+                  `this provider. Each position is one slot — give this one a different position.`,
+              },
+              { status: 409 }
+            );
+          }
+          return NextResponse.json(
+            {
+              error: tier
+                ? `"${modelId}" is already registered for ${tier} under this provider.`
+                : `"${modelId}" is already registered.`,
+            },
+            { status: 409 }
+          );
         }
         return NextResponse.json({ error: error.message }, { status: 400 });
       }
+      // The chain changed, so the cached tier→model map is stale. add_model
+      // never dropped it because it never wrote a routable row; it can now.
+      invalidateTierModels();
       return NextResponse.json({ ok: true });
     }
 

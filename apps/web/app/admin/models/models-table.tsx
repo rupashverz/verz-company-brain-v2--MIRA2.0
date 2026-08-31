@@ -176,13 +176,21 @@ export function ModelsTable({
       .filter(([, modelKey]) => models.find((m) => m.key === modelKey)?.provider_key === providerKey)
       .map(([tier]) => tier);
   const [adding, setAdding] = useState(false);
-  const [draft, setDraft] = useState({
+  // `tier` and `order` default to blank, which is 0154's "registered but not
+  // routed" — unchanged behaviour for anyone who ignores the two new fields.
+  // They exist so a CHAIN can be built here (16.F.51): a model that already
+  // serves one complexity can now be added as a fallback for another, which
+  // the key derivation used to refuse as a duplicate.
+  const EMPTY_DRAFT = {
     providerKey: providers[0]?.key ?? "",
     modelId: "",
     name: "",
     inCost: "",
     outCost: "",
-  });
+    tier: "",
+    order: "",
+  };
+  const [draft, setDraft] = useState(EMPTY_DRAFT);
 
   async function send(body: Record<string, unknown>, tag: string, done?: string) {
     setBusy(tag);
@@ -825,7 +833,7 @@ export function ModelsTable({
           onSubmit={(e) => {
             e.preventDefault();
             send({ action: "add_model", ...draft }, "add");
-            setDraft({ providerKey: providers[0]?.key ?? "", modelId: "", name: "", inCost: "", outCost: "" });
+            setDraft(EMPTY_DRAFT);
             setAdding(false);
           }}
           className="mt-3 flex flex-wrap items-center gap-2"
@@ -870,6 +878,35 @@ export function ModelsTable({
             aria-label="Output price per Mtok"
             className="w-24"
           />
+          <Select
+            value={draft.tier}
+            onChange={(e) =>
+              // Clearing the complexity clears the position with it. A
+              // position with nothing to be a position within is refused by
+              // both the route and the function, so letting the form hold
+              // that state only produces an error the user did not choose.
+              setDraft({ ...draft, tier: e.target.value, order: e.target.value ? draft.order : "" })
+            }
+            aria-label="Complexity"
+          >
+            <option value="">not routed</option>
+            <option value="cheap">{TIER_LABEL.cheap}</option>
+            <option value="medium">{TIER_LABEL.medium}</option>
+            <option value="strong">{TIER_LABEL.strong}</option>
+          </Select>
+          <Select
+            value={draft.order}
+            onChange={(e) => setDraft({ ...draft, order: e.target.value })}
+            aria-label="Position in the chain"
+            disabled={!draft.tier}
+          >
+            <option value="">position…</option>
+            {[1, 2, 3, 4, 5].map((n) => (
+              <option key={n} value={n}>
+                {n === 1 ? "1 — tried first" : `${n}`}
+              </option>
+            ))}
+          </Select>
           <Button size="sm" type="submit" disabled={busy === "add"}>
             Add
           </Button>
@@ -883,8 +920,10 @@ export function ModelsTable({
         </Button>
       )}
       <p className="mt-2 max-w-3xl text-xs text-muted-foreground">
-        Registering a model does not route traffic to it — leave the tier as <em>not routed</em> to
-        benchmark it first. That is what the tier column is for.
+        Leave the complexity as <em>not routed</em> to register a model without sending it any
+        traffic, so it can be benchmarked first. Setting a complexity and a position adds it to that
+        chain: position 1 is tried first, and the rest are the order it falls back through. One model
+        may sit in several chains — the same model can lead one complexity and back up another.
       </p>
 
       {/* ---- Limits ---- */}
