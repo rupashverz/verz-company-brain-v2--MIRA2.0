@@ -26,6 +26,8 @@ export async function POST(req: NextRequest) {
   const body = (await req.json()) as {
     destination?: string;
     correctionText?: string;
+    /** 16.F.39. Apply an existing queued proposal instead of capturing new text. */
+    applyCorrectionId?: string;
     conversationId?: string;
     originalQuestion?: string;
     originalAnswer?: string;
@@ -44,6 +46,68 @@ export async function POST(req: NextRequest) {
   const destination = (body.destination ?? "") as Destination;
   if (!DESTINATIONS.includes(destination)) {
     return NextResponse.json({ error: `destination must be one of ${DESTINATIONS.join(", ")}` }, { status: 400 });
+  }
+
+  // ── 16.F.39 — APPROVING A PROPOSAL CAPTURED FROM CHAT ────────────────────
+  //
+  // A correction typed in Lark after a downvote is captured at `queued` and
+  // deliberately NOT applied (`proposeCorrection`). This is the human half:
+  // somebody reads it, picks the destination, and only then does it become
+  // something MIRA answers from.
+  //
+  // IT DOES NOT REIMPLEMENT THE DESTINATIONS. The queued row already holds
+  // the correction text, the conversation, and who said it; applying it runs
+  // the SAME `captureCorrection` path the console's own form uses, so there
+  // is one implementation of "what a destination does" rather than two that
+  // can disagree — this repo's most expensive recurring lesson.
+  //
+  // The original queued row is marked `rejected` with a pointer to the row
+  // that superseded it, because deleting it would erase the evidence that a
+  // human made this decision, and leaving it `queued` would offer the same
+  // proposal for approval forever.
+  if (body.applyCorrectionId) {
+    const supabase = supabaseService();
+    const { data: proposal, error: readErr } = await supabase
+      .from("teaching_corrections")
+      .select("id, status, correction_text, conversation_id, original_question, original_answer")
+      .eq("id", body.applyCorrectionId)
+      .maybeSingle();
+    if (readErr) return NextResponse.json({ error: readErr.message }, { status: 400 });
+    if (!proposal) return NextResponse.json({ error: "No such correction" }, { status: 404 });
+    // Only a proposal may be applied. Re-applying something already written
+    // would write the fact twice, and this is the check that makes the button
+    // safe to press again.
+    if (proposal.status !== "queued") {
+      return NextResponse.json(
+        { error: `That correction is already ${proposal.status} — it cannot be applied again.` },
+        { status: 400 }
+      );
+    }
+
+    try {
+      const { correction, destinationResult } = await captureCorrection(supabase, process.env, {
+        destination,
+        correctionText: proposal.correction_text as string,
+        conversationId: (proposal.conversation_id as string) ?? null,
+        originalQuestion: (proposal.original_question as string) ?? null,
+        originalAnswer: (proposal.original_answer as string) ?? null,
+        correctedByEmployeeId: session.identity.employee?.id ?? null,
+        correctedByHint: session.identity.employee?.id ? null : (session.email ?? null),
+        channelKey: "mira-web",
+        memoryEntity: body.memoryEntity ?? null,
+      });
+      await supabase
+        .from("teaching_corrections")
+        .update({
+          status: "rejected",
+          processed_at: new Date().toISOString(),
+          result_detail: { superseded_by: correction.id, reason: "applied by an administrator" },
+        })
+        .eq("id", proposal.id);
+      return NextResponse.json({ ok: true, correction, destinationResult, appliedFrom: proposal.id });
+    } catch (e) {
+      return NextResponse.json({ error: e instanceof Error ? e.message : String(e) }, { status: 400 });
+    }
   }
   const correctionText = (body.correctionText ?? "").trim();
   if (!correctionText) {

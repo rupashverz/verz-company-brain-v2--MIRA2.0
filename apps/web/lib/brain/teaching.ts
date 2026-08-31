@@ -691,6 +691,100 @@ export interface CaptureResult {
  * background reprocessing pass for a destination that briefly errored is a
  * reasonable follow-up, not built here.
  */
+/**
+ * ── 16.F.39 — CAPTURE A CORRECTION WITHOUT ACTING ON IT ────────────────────
+ *
+ * Rupash, 2026-08-31: *"build learning loop so that it can self learn and
+ * improve."*
+ *
+ * `captureCorrection` above APPLIES immediately — `destination: "memory"`
+ * runs `writeMemory` and the fact is live. That is right for the console,
+ * where a person chose the destination and pressed the button. It is exactly
+ * wrong for text typed into a chat.
+ *
+ * **An automatic write from chat into the corpus MIRA answers from is how one
+ * annoyed message becomes a permanent false fact** — and `persistent_memory`
+ * is injected into future answers (proven live by `eval:memory-wiring-live`),
+ * so a wrong entry does not sit inertly in a table, it argues with the
+ * records in every later answer. The gate is the design, not caution added
+ * afterwards.
+ *
+ * NO NEW STATUS AND NO MIGRATION. 0141 already defines
+ * `status in ('queued','written','rejected')` defaulting to `'queued'`, with
+ * `check (status = 'queued' or processed_at is not null)` — so a row that has
+ * been captured and not yet acted on is ALREADY expressible, and inventing a
+ * `'proposed'` state beside it would be a second spelling of one idea.
+ *
+ * The destination is recorded as the PROPOSAL, not as a decision: nothing
+ * runs until somebody applies it.
+ */
+export async function proposeCorrection(
+  sb: Db,
+  input: CorrectionInput
+): Promise<{ id: string; status: string } | null> {
+  const correctionText = String(input.correctionText ?? "").trim();
+  if (!correctionText) return null;
+  if (!DESTINATIONS.includes(input.destination)) return null;
+
+  let originalQuestion = input.originalQuestion ?? null;
+  let originalAnswer = input.originalAnswer ?? null;
+  if (input.conversationId && (originalQuestion === null || originalAnswer === null)) {
+    const { data, error } = await sb
+      .from("ai_conversations")
+      .select("question, answer")
+      .eq("id", input.conversationId)
+      .maybeSingle();
+    // Destructured and checked — a bad column here would look like a
+    // conversation with no question, and the proposal would be captured with
+    // nothing for a reviewer to judge it against.
+    if (error) {
+      console.warn(`[teaching] propose: could not read conversation: ${error.message}`);
+      return null;
+    }
+    if (data) {
+      originalQuestion ??= data.question ?? null;
+      originalAnswer ??= data.answer ?? null;
+    }
+  }
+
+  const { data: inserted, error } = await sb
+    .from("teaching_corrections")
+    .insert({
+      conversation_id: input.conversationId ?? null,
+      original_question: originalQuestion,
+      original_answer: originalAnswer,
+      correction_text: correctionText,
+      destination: input.destination,
+      corrected_by_employee_id: input.correctedByEmployeeId ?? null,
+      corrected_by_hint: input.correctedByHint ?? null,
+      channel_key: input.channelKey ?? null,
+    })
+    .select("id, status")
+    .single();
+  if (error) {
+    // NEVER THROWS TO THE CALLER. This runs beside a real answer in the Lark
+    // path; a failure to capture a proposal must not cost somebody their
+    // reply. The same contract `resolveSessionMemory` keeps.
+    console.warn(`[teaching] propose: insert failed: ${error.message}`);
+    return null;
+  }
+
+  await writeAudit(sb, {
+    actorType: input.correctedByEmployeeId ? "employee" : "system",
+    actorId: input.correctedByEmployeeId ?? input.correctedByHint ?? "unknown",
+    entityTable: "teaching_corrections",
+    entityId: inserted.id,
+    action: "create",
+    before: null,
+    after: { destination: input.destination, proposed: true },
+    metadata: { roadmap: "16.F.39", applied: false },
+  }).catch(() => {
+    /* an audit failure must not lose the proposal itself */
+  });
+
+  return { id: inserted.id as string, status: inserted.status as string };
+}
+
 export async function captureCorrection(sb: Db, env: Env, input: CorrectionInput): Promise<CaptureResult> {
   const correctionText = String(input.correctionText ?? "").trim();
   if (!correctionText) throw new Error("correctionText is required");

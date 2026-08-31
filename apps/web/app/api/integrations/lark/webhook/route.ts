@@ -874,6 +874,83 @@ export async function POST(req: NextRequest) {
           }
         }
 
+        // ── 16.F.39 — THE CORRECTION THAT FOLLOWS A 👎 BECOMES A PROPOSAL ──
+        //
+        // Rupash, 2026-08-31: *"build learning loop so that it can self learn
+        // and improve."*
+        //
+        // Everything needed already existed and nothing connected it.
+        // `teaching_corrections` and five destination handlers shipped in
+        // 16.E.9 and the table held **zero rows** — built, tested, and never
+        // called from the one place corrections actually get typed. The same
+        // shape as session memory before 16.F.29: a working feature with no
+        // caller.
+        //
+        // ── IT IS ANSWERED FIRST AND CAPTURED SECOND, NEVER INSTEAD ────────
+        //
+        // The obvious design — treat the message after a downvote as feedback
+        // rather than a question — would have swallowed the exact message
+        // that prompted this: *"it is not showing the Terumo 13 websites"* is
+        // a correction AND a question, and the person wants the answer. So
+        // this changes nothing about answering. It runs beside it, and a
+        // failure here costs a proposal and never a reply.
+        //
+        // ── PROPOSED, NOT LEARNED ─────────────────────────────────────────
+        //
+        // `proposeCorrection` deliberately does NOT apply. `persistent_memory`
+        // is injected into future answers, so a wrong entry does not sit
+        // inertly in a table — it argues with the records in every later
+        // answer. A human picks the destination and applies it.
+        //
+        // THE TRIGGER IS A REAL DOWNVOTE ON THIS THREAD, which is what makes
+        // it specific rather than a guess about tone: the person pressed 👎 on
+        // an answer, and this is what they said next about it.
+        if (previousConversationId && senderId) {
+          waitUntil(
+            (async () => {
+              try {
+                const { data: prior, error: priorErr } = await supabase
+                  .from("ai_conversations")
+                  .select("id, rating, rated_at, question")
+                  .eq("id", previousConversationId)
+                  .maybeSingle();
+                if (priorErr || !prior || prior.rating !== -1 || !prior.rated_at) return;
+
+                // Bounded by the same window a rating is collected in, so a
+                // downvote from yesterday cannot claim an unrelated message.
+                if (prior.rated_at < feedbackWindowStart()) return;
+
+                const { data: emp } = await supabase
+                  .from("employees")
+                  .select("id")
+                  .eq("lark_open_id", senderId)
+                  .maybeSingle();
+
+                const { proposeCorrection } = await import("@/lib/brain/teaching");
+                const made = await proposeCorrection(supabase, {
+                  // The PROPOSED destination, not a decision — `memory` is
+                  // where a per-client fact belongs and is what a reviewer
+                  // will most often confirm, but nothing runs until they do.
+                  destination: "memory",
+                  correctionText: question,
+                  conversationId: previousConversationId,
+                  correctedByEmployeeId: emp?.id ?? null,
+                  correctedByHint: emp?.id ? null : senderId,
+                  channelKey: "mira-lark",
+                });
+                if (made) {
+                  console.info(
+                    "[lark/webhook] correction proposed after a downvote",
+                    JSON.stringify({ correction: made.id, on: previousConversationId, status: made.status })
+                  );
+                }
+              } catch (err) {
+                console.warn("[lark/webhook] could not propose a correction", String(err));
+              }
+            })()
+          );
+        }
+
         // ---- The streamed branch, when a card is standing by ---------------
         //
         // Everything below this block is the unchanged blocking path, and it
