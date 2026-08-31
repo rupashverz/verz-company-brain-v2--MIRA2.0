@@ -695,15 +695,41 @@ export function createAiSdkProvider(config: AiSdkAdapterConfig): LlmProvider {
           // cooling a healthy model on that evidence would take a working
           // model out of the tier for thirty seconds because we ran late.
           // The distinction is the whole reason this is not a two-line patch.
-          if (aborted && budget >= PER_CALL_MS && attempt < MAX_ATTEMPTS) {
+          if (aborted && budget >= PER_CALL_MS) {
             coolDown(model);
             picked = await pickModel(tier, { providerKey: name, needsTools: wantsTools });
             const next = picked?.modelId ?? tierModels[tier];
+
+            // ── NO ALTERNATIVE HERE MEANS STOP, NOT TRY AGAIN ─────────────
+            //
+            // This is the half that actually burned the budget. Re-dialling a
+            // model that just produced nothing for its whole allowance costs
+            // another full allowance to learn the same thing — and the ledger
+            // says it never paid off: **all 12 timeouts on record spent the
+            // entire 100s and none of them answered.**
+            //
+            // Throwing RETRYABLE hands the decision up to the reasoner, which
+            // is the only layer that can do the thing actually worth doing:
+            // try a DIFFERENT VENDOR. `coolDown` above is what makes that
+            // work — `pickModel` skips a cooling model, so the re-resolution
+            // lands somewhere else on its own.
+            //
+            // The budget left over is the point. Failing at ~45s leaves ~55s
+            // to answer somewhere else; failing at 100s leaves nothing, which
+            // is why the old behaviour could only ever produce an apology.
+            if (next === model || attempt >= MAX_ATTEMPTS) {
+              throw new LlmError(
+                name,
+                `${model} produced nothing in ${budget}ms and this provider has no other model ` +
+                  `in the ${tier} tier — giving up early so the caller can try another provider`,
+                undefined,
+                true
+              );
+            }
+
             console.warn(
               `[${name}] ${model} produced nothing in ${budget}ms (attempt ${attempt}) — ` +
-                (next === model
-                  ? "no alternative in this tier, retrying it"
-                  : `cooling it and switching to ${next}`)
+                `cooling it and switching to ${next}`
             );
             model = next;
             // A short pause only. The long wait already happened — it was the

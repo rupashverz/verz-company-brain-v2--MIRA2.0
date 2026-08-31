@@ -20,6 +20,7 @@
  * No database, no credentials, no network beyond localhost.
  */
 import { createServer } from "node:http";
+import { readFileSync } from "node:fs";
 
 const pass = [];
 const fail = [];
@@ -228,25 +229,101 @@ console.log("\n5. a full-allowance hang is treated as busy, not as a blip");
   const took = Date.now() - t;
   console.warn = realWarn;
 
-  const cooled = warnings.filter((w) => /produced nothing in/i.test(w));
+  // THE POINT OF THE FIX, AND IT IS ABOUT WHAT IS *NOT* SPENT.
+  //
+  // This environment has no Supabase, so the registry falls back to the
+  // built-in tier map — one model in `cheap`, i.e. no alternative inside this
+  // provider. That is the exact shape production is in whenever a tier holds a
+  // single vendor, and the whole reason the old code burned 100 seconds:
+  // it re-dialled the same stalled model twice more to learn what the first
+  // attempt already showed.
   ok(
-    "a hang that used its whole allowance is reported as the model producing nothing",
-    cooled.length > 0,
-    cooled[0]?.slice(0, 100) ?? `no such warning; saw ${warnings.length} warnings`
-  );
-  // THE POINT OF THE FIX. Three silent retries against one stalled model is
-  // what burned the budget; each attempt must now announce a cooldown.
-  ok(
-    "…on more than one attempt, so the loop is not silently re-dialling",
-    cooled.length >= 2 || /budget is spent/i.test(String(e5?.message ?? "")),
-    `${cooled.length} cooldown notices, ended with: ${String(e5?.message ?? "").slice(0, 60)}`
+    "a hang with no alternative gives up after ONE allowance, not three",
+    e5 !== null && took < 1_000 * 3,
+    `${took}ms — three attempts at this cap would be ~3,000ms plus backoff`
   );
   ok(
-    "it still ends inside the caller's budget rather than running on",
-    e5 !== null && took < 8_000 + 2_000,
-    `${took}ms against an 8,000ms budget`
+    "…and says so, naming the model and that the provider has nothing else",
+    /produced nothing in/i.test(String(e5?.message ?? "")) &&
+      /no other model/i.test(String(e5?.message ?? "")),
+    String(e5?.message ?? "").slice(0, 120)
   );
+  // MARKED RETRYABLE ON PURPOSE. This is the signal the reasoner reads to
+  // hand the question to a DIFFERENT VENDOR — the one thing actually worth
+  // doing, and impossible if this arrived as a decided failure.
+  ok(
+    "…and is retryable, so the reasoner can hand the question to another vendor",
+    e5?.retryable === true,
+    `retryable=${String(e5?.retryable)}`
+  );
+  ok(
+    "the budget is left largely UNSPENT, which is what makes a handover possible",
+    took < 8_000 / 2,
+    `${took}ms of an 8,000ms budget — the old behaviour spent all of it`
+  );
+  void warnings;
   delete process.env.BRAIN_PER_CALL_MS;
+}
+
+/* ── 6. 16.F.40 — A QUESTION IS NOT MARRIED TO ONE VENDOR ─────────────────
+ *
+ * Rupash: *"system should not stop working just because I disabled
+ * OpenRouter."* The measurement corrected the diagnosis rather than him:
+ * **all 12 timeouts on record happened while OpenRouter was ACTIVE**, so the
+ * fuller chain prevented none of them and "re-enable it" was never the fix.
+ *
+ * WHY IT NEVER HELPED. `resolveProviderForTier` ran ONCE per question and
+ * every retry inside `chat()` filters back to that same vendor, so when
+ * Moonshot stalled OpenRouter was never dialled — not because it was off,
+ * but because no code path could reach it mid-question.
+ *
+ * These are source assertions because `reasoner.ts` imports `@/lib/...` and
+ * raw Node cannot load it. **The behaviour they stand for was proved
+ * separately and for real** by `scripts/probe-vendor-handoff.mjs`: Moonshot
+ * emitted a tool call with the id `get_hosting_0`, that history was handed to
+ * Anthropic, and Anthropic ACCEPTED another vendor's tool-call ids and
+ * answered from the tool result. That probe is the evidence; this is the
+ * regression guard.
+ */
+console.log("\n6. a stalled vendor hands the question to another one");
+{
+  const src = readFileSync(new URL("../lib/brain/reasoner.ts", import.meta.url), "utf8");
+  const adapter = readFileSync(new URL("../lib/brain/llm/ai-sdk.ts", import.meta.url), "utf8");
+
+  ok(
+    "the provider is reassignable, not fixed for the whole question",
+    /let provider = await resolveProviderForTier/.test(src),
+    "it was `const`, which is what bound a question to one vendor for life"
+  );
+  ok(
+    "a failed round re-resolves and retries the SAME round",
+    /resolveProviderForTier\(tier[\s\S]{0,600}round--/.test(src),
+    "the failed round contributed nothing, so the history is what both vendors agree on"
+  );
+  // ONLY A RETRYABLE FAILURE. A refusal or a bad request is a decided
+  // outcome; asking a second vendor would spend more money for the same answer.
+  ok(
+    "…only when the failure was retryable",
+    /err instanceof LlmError && err\.retryable === true/.test(src),
+    "a decided outcome is not a blip"
+  );
+  ok(
+    "…and only with enough budget left for the new vendor to finish",
+    /MIN_MS_TO_TRY_ANOTHER_PROVIDER/.test(src),
+    "switching with 5s left replaces one honest apology with a slower one"
+  );
+  ok(
+    "a vendor is never tried twice for one question",
+    /triedProviders/.test(src),
+    "otherwise two providers hand a dying question back and forth"
+  );
+  // THE HALF THAT FREES THE BUDGET. Without this the adapter still spends
+  // 45+45+9 inside one vendor and there is nothing left to hand over.
+  ok(
+    "the adapter gives up early when its own tier has no alternative",
+    /has no other model[\s\S]{0,120}giving up early/.test(adapter),
+    "failing at ~45s leaves ~55s to answer elsewhere; failing at 100s leaves nothing"
+  );
 }
 
 hung.close();

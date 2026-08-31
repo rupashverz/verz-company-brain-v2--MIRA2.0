@@ -1,6 +1,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { resolveProviderForTier } from "@/lib/brain/llm";
 import { brainTools, executeBrainTool } from "@/lib/brain/tools";
+import { LlmError } from "@/lib/brain/llm/types";
 import type { LlmMessage, LlmUsage } from "@/lib/brain/llm/types";
 import type { AnswerQuestionOptions } from "@/lib/brain/reasoner-interface";
 import {
@@ -213,6 +214,19 @@ const MAX_TOOL_ROUNDS = 6;
  */
 const WALL_CLOCK_BUDGET_MS = 100_000;
 
+/**
+ * 16.F.40. How much budget must remain before handing a question to a second
+ * vendor is worth doing.
+ *
+ * Below this there is not enough left for another provider to think, call a
+ * tool and write — so switching would only replace one honest "still working"
+ * with a slower one, and spend a second vendor's tokens to get there. Set
+ * against the measured shape of a real turn: successful human questions run a
+ * median of 32.6s end to end, so twenty seconds is roughly the floor at which
+ * a fresh provider has any chance of finishing.
+ */
+const MIN_MS_TO_TRY_ANOTHER_PROVIDER = 20_000;
+
 export interface ReasonResult {
   answer: string;
   model: string;
@@ -311,7 +325,9 @@ export async function answerQuestion(
   // same reason the tier is fixed for the whole loop.
   // The reasoner ALWAYS sends tools — that is what it is. So the adapter is
   // resolved for a tools-capable model, not merely for the tier.
-  const provider = await resolveProviderForTier(tier, { needsTools: true });
+  let provider = await resolveProviderForTier(tier, { needsTools: true });
+  // 16.F.40. Which vendors this question has already failed against.
+  const triedProviders = new Set<string>();
   // THIS LINE, NOT THE SYSTEM PROMPT, DECIDES THE HEAD OF THE CACHE PREFIX
   // (16.A.8). The tool array serialises ahead of the system message, so the
   // filter here is what forks the cache: 8 tools for staff, 9 for admins and
@@ -415,22 +431,76 @@ export async function answerQuestion(
       // long one takes — so a hung call ran until Vercel killed the function,
       // and a kill mid-fetch never throws, so ReasonerError was never built and
       // the trace of the question that died was never written.
-      const response = await provider.chat({
-        messages,
-        tools,
-        tier,
-        deadlineAt: budgetEndsAt,
-        // 16.A.4. Handed to EVERY round, not to a round this loop has somehow
-        // decided is the last one — it cannot know that, and a version that
-        // guessed would be wrong in exactly the case that matters. A round is
-        // revealed as terminal only by its own finish reason, so what the
-        // model writes on a round that then calls a tool is retracted below
-        // rather than withheld here. In practice a tool round emits no prose
-        // at all, so what a person sees is the existing waiting state through
-        // the lookups and then the final answer arriving as it is written.
-        onDelta,
-        onDiscard,
-      });
+      // ── 16.F.40 — A QUESTION IS NO LONGER MARRIED TO ONE VENDOR ───────
+      //
+      // Rupash, 2026-08-31: *"after disabling the open router system should
+      // work normally as there are other providers and models as well so
+      // system should not stop working just because I disabled OpenRouter."*
+      //
+      // He was right, and the measurement corrected me rather than him: **all
+      // 12 timeouts on record happened while OpenRouter was ACTIVE.** Having
+      // the fuller chain prevented none of them, so "re-enable it" was never
+      // the fix.
+      //
+      // WHY IT NEVER HELPED. `resolveProviderForTier` runs ONCE per question,
+      // above this loop, and every retry inside `provider.chat` filters back
+      // to that same vendor (`pickModel(tier, { providerKey: name })`). So a
+      // question was bound to one provider for its whole life: when Moonshot
+      // stalled, OpenRouter was never dialled — not because it was off, but
+      // because no code path could reach it mid-question. The cross-provider
+      // entries in `fallback_order` were only ever reachable by asking again.
+      //
+      // ── THE STATED REASON FOR THE OLD DESIGN, AND WHY IT IS NARROWER THAN
+      //    IT LOOKS ────────────────────────────────────────────────────────
+      //
+      // The comment above `resolveProviderForTier` warns that "a mid-question
+      // vendor switch would carry one model's tool calls into another's
+      // context". That risk is real and it is not what this does: the switch
+      // happens ONLY when a round FAILED, so the failed round contributed
+      // nothing to `messages`. What carries over is the history both vendors
+      // already agree on — `LlmMessage` is vendor-neutral and each adapter
+      // serialises it itself — so the new provider sees exactly what the old
+      // one saw, minus the round that produced nothing.
+      //
+      // Only a RETRYABLE failure switches. A refusal, a bad request or a spent
+      // budget is a decided outcome, and asking a second vendor the same
+      // question would just spend more money to be told the same thing.
+      let response;
+      try {
+        response = await provider.chat({
+          messages,
+          tools,
+          tier,
+          deadlineAt: budgetEndsAt,
+          onDelta,
+          onDiscard,
+        });
+      } catch (err) {
+        const retryable = err instanceof LlmError && err.retryable === true;
+        const timeLeft = budgetEndsAt - Date.now();
+        // A different VENDOR, never the same one again — `triedProviders`
+        // is what stops two providers handing a dying question back and
+        // forth until the budget is gone.
+        triedProviders.add(provider.name);
+        const canSwitch = retryable && timeLeft > MIN_MS_TO_TRY_ANOTHER_PROVIDER;
+
+        if (!canSwitch) throw err;
+
+        const next = await resolveProviderForTier(tier, { needsTools: true });
+        if (triedProviders.has(next.name)) {
+          // Nothing else to try. Rethrow the original rather than inventing a
+          // new error, so the trace names what actually failed.
+          throw err;
+        }
+        console.warn(
+          `[reasoner] ${provider.name} failed retryably with ${timeLeft}ms left — ` +
+            `handing this question to ${next.name}: ${String((err as Error).message).slice(0, 120)}`
+        );
+        provider = next;
+        // The round is retried against the new vendor, from the same messages.
+        round--;
+        continue;
+      }
       lastModel = response.model;
       totalUsage.inputTokens += response.usage.inputTokens;
       totalUsage.outputTokens += response.usage.outputTokens;
