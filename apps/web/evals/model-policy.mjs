@@ -694,6 +694,74 @@ if (PROVE_FAILURE) {
   );
 }
 
+// ── 16.F.49 / 16.F.50 — DELETE, AND A MATRIX THAT CAN BE READ ─────────────
+//
+// Rupash: *"models & provider can't be deleted from backend and we need
+// function to delete … so that the UI is clean"*, *"what is the setting if
+// the simple model fails and then what next model it will pickup etc etc.. I
+// can't see that matrix in the backend"*, and *"shorten comments from the
+// Model Page as it increase the height of the row."*
+//
+// The matrix one is the most instructive. The information was already on the
+// page — as a run-on arrow chain — and he read the page and could not find
+// the answer. **That settles it: a sentence you have to parse is not a
+// matrix.** It is now one row per step.
+{
+  const routeSrc = readFileSync(path.join(WEB, "app", "api", "admin", "models", "route.ts"), "utf8");
+  const tableSrc = readFileSync(path.join(WEB, "app", "admin", "models", "models-table.tsx"), "utf8");
+
+  ok(
+    "a model can be deleted, and a provider can be deleted",
+    /case "delete_model"/.test(routeSrc) && /case "delete_provider"/.test(routeSrc),
+    ""
+  );
+  // THE SAME GUARD AS DISABLING, and it matters more here: a delete cannot be
+  // undone by a toggle.
+  ok(
+    "…and neither may empty a tier",
+    /case "delete_model"[\s\S]*?tiersEmptiedBy/.test(routeSrc) &&
+      /case "delete_provider"[\s\S]*?tiersEmptiedBy/.test(routeSrc),
+    "deleting is disabling and then some"
+  );
+  ok(
+    "…an INACTIVE model is deletable, which is the case that prompted this",
+    /m\.status === "active"[\s\S]{0,400}tiersEmptiedBy/.test(routeSrc),
+    "a row already out of every chain cannot empty one — that is the duplicate Sonnet"
+  );
+  // The audited helper hardcoded "update"; a delete that audits as a delete
+  // but performs an update would silently leave the row in place.
+  ok(
+    "the delete is performed as a delete, not audited as one and left in place",
+    /writeAction: "insert" \| "update" \| "delete"/.test(routeSrc) &&
+      /p_action: writeAction/.test(routeSrc),
+    "the helper used to hardcode update"
+  );
+  // A PROVIDER DELETE CASCADES. Saying so before it happens is the difference
+  // between a control and a trap.
+  ok(
+    "deleting a provider warns that its models go with it, with the count",
+    /also deletes its \$\{mine\} model/.test(tableSrc),
+    "models.provider_key cascades (0038)"
+  );
+
+  ok(
+    "the failover matrix is a table with a step per row",
+    /Failover matrix/.test(tableSrc) && /"Complexity", "Step", "Provider", "Model", "Role"/.test(tableSrc),
+    "he read the arrow-chain version and could not find the answer"
+  );
+  // NAMING WHY a step exists is what turns a list into an explanation.
+  ok(
+    "…and each step says whether it is another model or another provider",
+    /next model, same provider/.test(tableSrc) && /next provider/.test(tableSrc),
+    "his rule: exhaust the provider before moving on"
+  );
+  ok(
+    "long notes are clamped rather than allowed to set the row height",
+    /line-clamp-2/.test(tableSrc) && /title=\{m\.notes\}/.test(tableSrc),
+    "shortened at the source in 0188 too; the clamp stops the next one undoing it"
+  );
+}
+
 console.log(`\n${pass} passed, ${fail} failed`);
 if (notExercised.length) {
   console.log("\nNOT EXERCISED:");

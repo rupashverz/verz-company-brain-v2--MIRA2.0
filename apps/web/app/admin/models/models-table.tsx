@@ -235,79 +235,79 @@ export function ModelsTable({
       </StatRow>
 
       {/*
-        ── 16.F.44 — WHAT IS ACTUALLY RUNNING, IN ONE PLACE ──────────────────
+      {/*
+        ── 16.F.50 — THE FAILOVER MATRIX, AS A MATRIX ────────────────────────
 
-        Rupash: *"we should know which provider is currently default and what
-        models are default models for this provider (clean UI needs to be
-        there) … the administrator should immediately understand."*
+        Rupash: *"what is the setting if the simple model fails and then what
+        next model it will pickup etc etc.. I can't see that matrix in the
+        backend."*
 
-        Everything here is DERIVED from the same two columns the router reads —
-        provider priority and position within the provider — so this panel
-        cannot tell a different story from the one the next question will
-        follow. It is a view, not a second configuration.
+        The previous version of this panel said the same thing as a run-on
+        arrow chain, and he read the page and could not find the answer —
+        which settles it: a sentence you have to parse is not a matrix. One
+        row per STEP, numbered, so "if Simple fails, what is next" is read off
+        rather than worked out.
 
-        The order shown IS the execution order: every model of the default
-        provider, in its own order, before any model of the next.
+        Derived from the same two columns the router sorts by, so it cannot
+        describe an order the next question will not follow.
       */}
       <Panel
         className="mt-4"
-        title="What answers a question right now"
-        description="Read top to bottom: this is the order the router actually tries. A question is classified simple, medium or complex, then walks that row until one model answers. Provider priority decides which vendor is tried first; position decides the order inside a vendor. Nothing here is stored as a setting — it is derived from the two columns below, so it can never disagree with them."
+        title="Failover matrix — what answers, and what happens when it fails"
+        description="A question is classified Simple, Medium or Complex, then walks its rows in order until one model answers. Step 1 is the default. Provider priority decides which vendor is tried first; position decides the order inside a vendor. A model is only skipped if it fails, is busy, or is out of quota — the complexity never changes on the way down."
       >
-        <div className="p-4">
-          {defaultProvider ? (
-            <>
-              <div className="flex flex-wrap items-center gap-2">
-                <span className="text-[13px] text-muted-foreground">Default provider</span>
-                <span className="font-medium">{defaultProvider.name}</span>
-                <Badge tone="brand">priority #{defaultProvider.priority ?? "—"}</Badge>
-                {!keyPresent[defaultProvider.key] && <Badge tone="danger">key missing</Badge>}
-                {activeByPriority.length > 1 && (
-                  <span className="text-[12px] text-muted-foreground">
-                    then {activeByPriority.slice(1).map((p) => p.name).join(" → ")}
-                  </span>
-                )}
-              </div>
-
-              <div className="mt-3 grid gap-2">
-                {TIERS.map((t) => {
-                  const chain = chainFor(t);
-                  const label = TIER_LABEL[t];
-                  return (
-                    <div key={t} className="flex flex-wrap items-baseline gap-2 text-[13px]">
-                      <span className="w-16 shrink-0 font-medium">{label}</span>
-                      {chain.length === 0 ? (
-                        /*
-                          NOT AN EMPTY CELL. A tier with nothing reachable is
-                          served by the built-in map in the code — the console
-                          showing a blank while a compiled-in value answers
-                          every question of that shape is precisely the
-                          hardcoding this screen exists to remove.
-                        */
-                        <span className="text-danger">
-                          nothing reachable — answered by the built-in fallback in the code
-                        </span>
+        <TableWrap flush>
+          <Table>
+            <THead>
+              <tr>
+                {["Complexity", "Step", "Provider", "Model", "Role"].map((h, i) => (
+                  <TH key={i}>{h}</TH>
+                ))}
+              </tr>
+            </THead>
+            <TBody>
+              {TIERS.flatMap((t) => {
+                const chain = chainFor(t);
+                if (chain.length === 0) {
+                  return [
+                    <TR key={t}>
+                      <TD className="font-medium">{TIER_LABEL[t]}</TD>
+                      <TD colSpan={4} className="text-danger">
+                        {/*
+                          NOT AN EMPTY ROW. A tier with nothing reachable is
+                          answered by the built-in map in the code — a blank
+                          cell would read as "none configured" while a
+                          compiled-in value quietly serves every question of
+                          this shape.
+                        */}
+                        nothing reachable — answered by the built-in fallback in the code
+                      </TD>
+                    </TR>,
+                  ];
+                }
+                return chain.map((m, i) => (
+                  <TR key={m.key}>
+                    <TD className="font-medium">{i === 0 ? TIER_LABEL[t] : ""}</TD>
+                    <TD className="tabular text-muted-foreground">{i + 1}</TD>
+                    <TD>{providers.find((p) => p.key === m.provider_key)?.name ?? m.provider_key}</TD>
+                    <TD className="font-mono text-[11px]">{m.model_id}</TD>
+                    <TD>
+                      {i === 0 ? (
+                        <Badge tone="brand">default</Badge>
                       ) : (
-                        chain.map((m, i) => (
-                          <span key={m.key} className="flex items-center gap-1">
-                            {i > 0 && <span className="text-muted-foreground/60">→</span>}
-                            <span className={cn(i === 0 ? "font-medium" : "text-muted-foreground")}>
-                              {m.provider_key}/{m.model_id}
-                            </span>
-                          </span>
-                        ))
+                        <span className="text-[11px] text-muted-foreground">
+                          {chain[i - 1].provider_key === m.provider_key
+                            ? "next model, same provider"
+                            : "next provider"}
+                        </span>
                       )}
-                    </div>
-                  );
-                })}
-              </div>
-            </>
-          ) : (
-            <p className="text-[13px] text-danger">
-              No provider is active. Every question is being served by the built-in map in the code.
-            </p>
-          )}
-        </div>
+                    </TD>
+                  </TR>
+                ));
+              })}
+            </TBody>
+          </Table>
+        </TableWrap>
       </Panel>
 
       {/* ---- Providers ---- */}
@@ -376,7 +376,10 @@ export function ModelsTable({
                     )}
                   </div>
                   {p.notes && (
-                    <p className="mt-0.5 max-w-[340px] text-[11px] leading-relaxed text-muted-foreground">
+                    <p
+                      title={p.notes}
+                      className="mt-0.5 line-clamp-2 max-w-[340px] text-[11px] leading-relaxed text-muted-foreground"
+                    >
                       {p.notes}
                     </p>
                   )}
@@ -413,6 +416,34 @@ export function ModelsTable({
                     }
                   >
                     {busy === p.key ? "…" : p.status === "active" ? "Disable" : "Enable"}
+                  </Button>
+                  {/*
+                    16.F.49. DELETING A PROVIDER TAKES ITS MODELS WITH IT —
+                    models.provider_key cascades (0038). That is correct, since
+                    a model naming a provider that no longer exists could never
+                    be served, but it is emphatically not obvious from a button
+                    labelled "Delete". So the count is named in the prompt
+                    BEFORE it happens rather than discovered in an audit log
+                    afterwards.
+                  */}
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    className="ml-1.5 text-danger"
+                    disabled={busy === p.key}
+                    onClick={() => {
+                      const mine = models.filter((m) => m.provider_key === p.key).length;
+                      if (
+                        !window.confirm(
+                          `Delete ${p.name}? This also deletes its ${mine} model${mine === 1 ? "" : "s"}, ` +
+                            `and cannot be undone. Disabling it instead keeps everything and takes it out of rotation.`
+                        )
+                      )
+                        return;
+                      send({ action: "delete_provider", providerKey: p.key }, p.key, `${p.name} deleted`);
+                    }}
+                  >
+                    Delete
                   </Button>
                 </TD>
               </TR>
@@ -511,7 +542,18 @@ export function ModelsTable({
                     </div>
                     <div className="font-mono text-[11px] text-muted-foreground">{m.model_id}</div>
                     {m.notes && (
-                      <p className="mt-0.5 max-w-[320px] text-[11px] leading-relaxed text-muted-foreground/80">
+                      /*
+                        16.F.50. CLAMPED, and the notes were also shortened at
+                        the source in 0188. Rupash: *"shorten comments from the
+                        Model Page as it increase the height of the row."* Both,
+                        because trimming the data fixes today and the clamp
+                        stops the next long note undoing it — the full text is
+                        still there on hover for anyone who wants it.
+                      */
+                      <p
+                        title={m.notes}
+                        className="mt-0.5 line-clamp-2 max-w-[320px] text-[11px] leading-relaxed text-muted-foreground/80"
+                      >
                         {m.notes}
                       </p>
                     )}
@@ -738,6 +780,35 @@ export function ModelsTable({
                       }
                     >
                       {busy === m.key ? "…" : m.status === "active" ? "Disable" : "Enable"}
+                    </Button>
+                    {/*
+                      16.F.49. Rupash: *"models & provider can't be deleted
+                      from backend and we need function to delete."*
+
+                      CONFIRMED IN THE BROWSER, because this is the one action
+                      a toggle cannot undo. The route refuses a delete that
+                      would leave a tier with no reachable model, so the
+                      dangerous case is already closed server-side — this
+                      prompt is about the ordinary case of clicking the wrong
+                      row.
+                    */}
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      className="ml-1.5 text-danger"
+                      disabled={busy === m.key}
+                      onClick={() => {
+                        if (
+                          !window.confirm(
+                            `Delete ${m.name ?? m.key} (${m.model_id})? This cannot be undone — ` +
+                              `disabling it instead keeps the row and takes it out of rotation.`
+                          )
+                        )
+                          return;
+                        send({ action: "delete_model", modelKey: m.key }, m.key, `${m.name ?? m.key} deleted`);
+                      }}
+                    >
+                      Delete
                     </Button>
                   </TD>
                 </TR>

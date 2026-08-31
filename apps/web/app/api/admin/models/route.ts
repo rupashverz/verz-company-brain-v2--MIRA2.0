@@ -54,10 +54,17 @@ export async function POST(req: NextRequest) {
     entityId: string,
     auditAction: "create" | "update" | "delete",
     after?: unknown,
-    before?: unknown
+    before?: unknown,
+    /**
+     * 16.F.49. The WRITE the database performs, which is not always the same
+     * as what the audit calls it. Defaulted to "update" so every existing
+     * caller is untouched; a delete has to say so, because the RPC needs to
+     * know whether to look for a row to change or a row to remove.
+     */
+    writeAction: "insert" | "update" | "delete" = "update"
   ) =>
     supabase.rpc("admin_audited_write", {
-      p_action: "update",
+      p_action: writeAction,
       p_table: table,
       p_where: where,
       p_set: set,
@@ -283,6 +290,116 @@ export async function POST(req: NextRequest) {
       }
       invalidateTierModels();
       return NextResponse.json({ ok: true });
+    }
+
+    // ── 16.F.49 — DELETING A MODEL OR A PROVIDER ─────────────────────────
+    //
+    // Rupash: *"models & provider can't be deleted from backend and we need
+    // function to delete the models and providers so that the UI is clean."*
+    //
+    // SAFE TO DELETE OUTRIGHT, and that was checked rather than assumed.
+    // Nothing has a foreign key onto `models.key`, and
+    // `model_benchmarks.model_id` is deliberately TEXT rather than an FK
+    // (0059) precisely so a historical measurement survives its model being
+    // removed. `models.provider_key` cascades from `model_providers`, so
+    // deleting a provider takes its models with it — which is why the guard
+    // below has to consider all of them at once.
+    //
+    // THE SAME GUARD AS SWITCHING OFF, because deleting is switching off and
+    // then some: a tier left with no reachable model is silently served by
+    // `TIER_MODELS` in the code while the console shows nothing in it.
+    // Deletion cannot be undone by a toggle, so this is the one place where
+    // refusing matters most.
+    case "delete_model": {
+      if (!body.modelKey) return NextResponse.json({ error: "modelKey is required" }, { status: 400 });
+      const { data: m } = await supabase
+        .from("models")
+        .select("key, status, tier, provider_key, model_id")
+        .eq("key", body.modelKey)
+        .maybeSingle();
+      if (!m) return NextResponse.json({ error: "No such model" }, { status: 404 });
+
+      // Only an ACTIVE model can empty a tier by leaving; an inactive row is
+      // already absent from every chain, which is exactly the case Rupash
+      // wants cleared away.
+      if (m.status === "active") {
+        const byTier = await reachableByTier();
+        const emptied = tiersEmptiedBy(byTier, new Set([body.modelKey]));
+        if (emptied.length) {
+          return NextResponse.json(
+            {
+              error:
+                `Deleting this would leave the ${emptied.join(" and ")} tier with no reachable model. ` +
+                `Add or activate another model in that tier first — deleting cannot be undone by a toggle.`,
+            },
+            { status: 400 }
+          );
+        }
+      }
+
+      const { error } = await audited(
+        "models", { key: body.modelKey }, {},
+        body.modelKey, "delete",
+        null,
+        { provider_key: m.provider_key, model_id: m.model_id, tier: m.tier, status: m.status },
+        "delete"
+      );
+      if (error) return NextResponse.json({ error: error.message }, { status: 400 });
+      invalidateTierModels();
+      return NextResponse.json({ ok: true });
+    }
+
+    case "delete_provider": {
+      if (!body.providerKey) return NextResponse.json({ error: "providerKey is required" }, { status: 400 });
+      const { data: p } = await supabase
+        .from("model_providers")
+        .select("key, status")
+        .eq("key", body.providerKey)
+        .maybeSingle();
+      if (!p) return NextResponse.json({ error: "No such provider" }, { status: 404 });
+
+      const { data: mine } = await supabase
+        .from("models")
+        .select("key")
+        .eq("provider_key", body.providerKey)
+        .eq("status", "active");
+
+      if (p.status === "active") {
+        const byTier = await reachableByTier();
+        const emptied = tiersEmptiedBy(byTier, new Set((mine ?? []).map((x) => x.key as string)));
+        if (emptied.length) {
+          return NextResponse.json(
+            {
+              error:
+                `Deleting ${body.providerKey} would leave the ${emptied.join(" and ")} tier with no ` +
+                `reachable model — every model serving it belongs to this provider. Add another ` +
+                `provider's model there first.`,
+            },
+            { status: 400 }
+          );
+        }
+      }
+
+      // SAID OUT LOUD RATHER THAN DISCOVERED. The cascade is correct — a model
+      // row naming a provider that no longer exists could never be served —
+      // but "delete a provider" quietly removing several models is the kind of
+      // thing somebody should be told BEFORE it happens, not read in an audit
+      // log afterwards. The console asks with this count in hand.
+      const { data: all } = await supabase
+        .from("models")
+        .select("key")
+        .eq("provider_key", body.providerKey);
+
+      const { error } = await audited(
+        "model_providers", { key: body.providerKey }, {},
+        body.providerKey, "delete",
+        null,
+        { status: p.status, cascaded_models: (all ?? []).length },
+        "delete"
+      );
+      if (error) return NextResponse.json({ error: error.message }, { status: 400 });
+      invalidateTierModels();
+      return NextResponse.json({ ok: true, cascadedModels: (all ?? []).length });
     }
 
     case "toggle_model": {
