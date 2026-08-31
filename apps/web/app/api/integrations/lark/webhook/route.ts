@@ -314,6 +314,19 @@ export async function POST(req: NextRequest) {
   const chatId = message?.chat_id;
   const senderId = body.event?.sender?.sender_id?.open_id ?? null;
 
+  // 16.F.29. The thread this message belongs to, resolved ONCE here rather
+  // than where each consumer happens to need it. Two now do — the bare-
+  // feedback exception below, which had computed its own copy, and the
+  // session-context lookup before the reasoner call — and two copies of "what
+  // thread is this" would eventually disagree about it.
+  //
+  // `root_id` is the message that STARTED the thread; `parent_id` is the one
+  // being replied to directly. Root first, because a thread's third question
+  // must resolve to the same thread as its second, and only `root_id` is
+  // stable across the whole thread. Null on an ordinary un-threaded message,
+  // which is the common case and carries no context.
+  const threadRootId = message?.root_id ?? message?.parent_id ?? null;
+
   // Anything that isn't plain text is acked and dropped — a 200 stops Lark
   // retrying something we are never going to answer.
   if (!eventId || !message || message.message_type !== "text") {
@@ -413,7 +426,8 @@ export async function POST(req: NextRequest) {
       // Nothing new is stored and no migration is needed: lark_events already
       // holds message_id, chat_id and sender_id per question. The lookup is
       // bounded by created_at, which is the table's index.
-      const threadRoot = message.root_id ?? message.parent_id ?? null;
+      // 16.F.29: resolved once at the top of the handler now, not here.
+      const threadRoot = threadRootId;
       const feedbackShaped = detectFeedback(question);
       if (feedbackShaped && threadRoot && chatId && senderId) {
         // 15.0.1: the SAME window the rating lookup uses, imported rather than
@@ -667,6 +681,10 @@ export async function POST(req: NextRequest) {
     sender_id: senderId,
     question,
     status: "processing",
+    // 16.F.29. Recorded at CLAIM time, not after the answer, so a question
+    // that dies mid-loop still leaves its thread position behind — the row
+    // most worth having, for the same reason `tool_calls` carries no FK.
+    thread_root_id: threadRootId,
   });
 
   if (claimError) {
@@ -872,6 +890,48 @@ export async function POST(req: NextRequest) {
           return;
         }
 
+        // ── 16.F.29 — THE THREAD'S OWN PREVIOUS TURN ──────────────────────
+        //
+        // Rupash: *"when we asked the question from MIRA and MIRA replied and
+        // then when we again reply in the same thread than MIRA lost the
+        // context."*
+        //
+        // `/api/brain/ask` has accepted `previousConversationId` since
+        // 16.E.17 and this door has never sent it, so every Lark follow-up
+        // fell back to the IMPLICIT lookup — same person, same channel,
+        // within 15 minutes. A thread replied to an hour later got nothing,
+        // which from the chat is indistinguishable from having forgotten.
+        //
+        // THE NEWEST TURN IN THE THREAD, NOT THE OLDEST. A thread's third
+        // question must continue the second answer, so the row is found by
+        // `thread_root_id` (every reply) OR `message_id` (the opener, whose
+        // own thread_root is null) and ordered by recency. Getting this
+        // backwards would be worse than no fix: it would answer follow-ups
+        // against a subject two turns stale, confidently.
+        //
+        // FAILS OPEN TO TODAY'S BEHAVIOUR. No thread, no match, or a query
+        // error all leave this null and the question is answered exactly as
+        // it is now. `error` is destructured because PostgREST returns null
+        // data on a bad column and that reads as "no previous turn".
+        let previousConversationId: string | null = null;
+        if (threadRootId && chatId) {
+          const { data: priorTurn, error: priorErr } = await supabase
+            .from("lark_events")
+            .select("conversation_id")
+            .eq("chat_id", chatId)
+            .or(`thread_root_id.eq.${threadRootId},message_id.eq.${threadRootId}`)
+            .not("conversation_id", "is", null)
+            .neq("event_id", eventId)
+            .order("created_at", { ascending: false })
+            .limit(1)
+            .maybeSingle();
+          if (priorErr) {
+            console.warn("[lark/webhook] thread context lookup failed", priorErr.message);
+          } else if (priorTurn?.conversation_id) {
+            previousConversationId = priorTurn.conversation_id as string;
+          }
+        }
+
         const askRes = await fetch(`${origin}/api/brain/ask`, {
           method: "POST",
           headers: {
@@ -880,13 +940,26 @@ export async function POST(req: NextRequest) {
             // token. Without it this silently answered a redirect page.
             ...(serviceToken ? { "x-brain-service-token": serviceToken } : {}),
           },
-          body: JSON.stringify({ question, channel: "lark", employeeExternalId: senderId }),
+          body: JSON.stringify({
+            question,
+            channel: "lark",
+            employeeExternalId: senderId,
+            // Omitted when absent rather than sent as null — an explicit null
+            // and an absent key mean the same thing to the reader, and one of
+            // them is what every other caller already sends.
+            ...(previousConversationId ? { previousConversationId } : {}),
+          }),
         });
 
         const payload = (await askRes.json()) as {
           answer?: string;
           error?: string;
           reason?: string;
+          // 16.F.29. Already returned by /api/brain/ask, and returned from
+          // the row that was actually WRITTEN rather than the id it minted —
+          // so a turn whose insert failed reports null here and no follow-up
+          // is ever pointed at a conversation that does not exist.
+          conversationId?: string | null;
         };
 
         // 16.B.1.6 — A REFUSAL IS AN ANSWER, AND THIS DOOR USED TO THROW IT AWAY.
@@ -937,7 +1010,15 @@ export async function POST(req: NextRequest) {
 
         await supabase
           .from("lark_events")
-          .update({ status: "answered", answered_at: new Date().toISOString() })
+          .update({
+            status: "answered",
+            answered_at: new Date().toISOString(),
+            // 16.F.29. THE OTHER HALF OF THE THREAD FIX. Without this the
+            // lookup above can never match anything, and the whole change is
+            // a query that always returns nothing — which passes every test
+            // that only checks it does not crash.
+            conversation_id: payload.conversationId ?? null,
+          })
           .eq("event_id", eventId);
       } catch (err) {
         const detail = err instanceof Error ? err.message : String(err);

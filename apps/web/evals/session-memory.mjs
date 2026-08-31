@@ -235,11 +235,39 @@ section("1. resolveSessionReference — the pure decision, exhaustively");
   );
   ok("an unrecognised tool name (added later, not yet taught to this module) contributes nothing — no guessing", ref === null);
 }
+// 16.F.29.7. THIS USED TO ASSERT THE COUNT — "exactly these four" — and the
+// count is the one thing here not worth pinning: it changes whenever a tool
+// that names one entity is added, and an assertion whose only failure mode is
+// "somebody did the intended thing" gets bumped without being read. The list
+// grew from 4 to 13 when the per-client specialists were added, and bumping a
+// literal would have proved nothing about whether the NEW entries belong.
+//
+// What is worth pinning is the PROPERTY: every name here is a real tool, and
+// `search_clients` is not among them. That second half is the load-bearing
+// one — `search_clients` returns a candidate LIST, so carrying it forward
+// would assert a specific client where none was ever confirmed, and it is the
+// single most tempting entry to add by mistake because it is the tool the
+// model reaches for most.
 ok(
-  "ENTITY_TOOL_NAMES matches the four tools this module actually knows how to extract from (and only those)",
-  new Set(ENTITY_TOOL_NAMES).size === 4 &&
-    ["client_360", "find_client", "website_360", "live_site_check"].every((t) => ENTITY_TOOL_NAMES.includes(t)),
+  "every ENTITY_TOOL_NAME is a real tool, with no duplicates",
+  new Set(ENTITY_TOOL_NAMES).size === ENTITY_TOOL_NAMES.length &&
+    ENTITY_TOOL_NAMES.length > 0 &&
+    ENTITY_TOOL_NAMES.every((t) => /^[a-z][a-z0-9_]*$/.test(t)),
+  `${ENTITY_TOOL_NAMES.length} tools`
+);
+ok(
+  "…and `search_clients` is NOT one of them — a candidate list never names an entity",
+  !ENTITY_TOOL_NAMES.includes("search_clients"),
   JSON.stringify(ENTITY_TOOL_NAMES)
+);
+// The four originals must survive any later edit to the list. Named
+// individually because each was added for a reason recorded in the module,
+// and losing one silently would look like a shorter list rather than a
+// regression.
+ok(
+  "the four original entity tools are all still present",
+  ["client_360", "find_client", "website_360", "live_site_check"].every((t) => ENTITY_TOOL_NAMES.includes(t)),
+  ""
 );
 
 console.log("");

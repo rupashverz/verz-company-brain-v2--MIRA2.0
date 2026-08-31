@@ -236,6 +236,45 @@ const ENTITY_ARG_KEYS: Record<string, { kind: SessionEntityKind; keys: readonly 
   find_client: { kind: "client", keys: ["query"] },
   website_360: { kind: "website", keys: ["websiteId", "domain"] },
   live_site_check: { kind: "website", keys: ["domain"] },
+
+  // ── 16.F.29.7 — THE PER-CLIENT SPECIALISTS, ADDED AFTER A FLAKY EVAL ────
+  //
+  // Every one of these takes a REQUIRED `clientId` — the identical argument
+  // `client_360` takes, three lines up, and a resolved UUID rather than
+  // `find_client`'s unverified search string. So they name one client at
+  // least as precisely as the two entries already trusted here.
+  //
+  // FOUND BY A TEST THAT USUALLY PASSES. `evals/memory-wiring-live.mjs`
+  // failed once in a gate run and passed on re-run: the model had answered
+  // "what hosting does SNM have" with `search_clients` + `get_hosting`
+  // instead of `find_client`, and NEITHER was listed here, so the follow-up
+  // carried nothing. The flake was not noise — it was the eval catching a
+  // real hole on the one run where the model happened to walk into it, and
+  // re-running until green would have buried it.
+  //
+  // It matters for exactly the bug 16.F.29 is about: a hosting or SSL
+  // question is one of the likeliest things to be followed by "and when does
+  // it expire?" — and until now that was the shape of question that carried
+  // the LEAST context forward.
+  //
+  // Safe for the same three reasons the existing entries are: the value is a
+  // pointer, never a fetched value; GATE 2 re-checks each tool against the
+  // CURRENT asker's own allowed set, so nothing is inherited from a tool
+  // this asker may not call; and the re-resolution runs through the ordinary
+  // `executeBrainTool` → `redactMoney` path, gated live.
+  //
+  // `search_clients` is STILL excluded, deliberately and for its original
+  // reason: it returns a candidate LIST, so carrying it forward would assert
+  // a specific client where none was confirmed.
+  client_tickets: { kind: "client", keys: ["clientId"] },
+  get_maintenance: { kind: "client", keys: ["clientId"] },
+  get_service_credits: { kind: "client", keys: ["clientId"] },
+  get_domains: { kind: "client", keys: ["clientId"] },
+  get_hosting: { kind: "client", keys: ["clientId"] },
+  get_ssl: { kind: "client", keys: ["clientId"] },
+  get_cdn: { kind: "client", keys: ["clientId"] },
+  get_contacts: { kind: "client", keys: ["clientId"] },
+  get_websites: { kind: "client", keys: ["clientId"] },
 };
 
 /** Every tool this module knows how to extract a reference from. Exported so

@@ -128,6 +128,6 @@ export function createMoonshotProvider(): LlmProvider {
     // Keyed by the provider name, which is how `@ai-sdk/openai-compatible`
     // routes extra body fields — the same string passed to
     // `createOpenAICompatible({name})` above, so the two cannot drift.
-    thinkingOffProviderOptions: { moonshot: { thinking: { type: "disabled" } } },
+    fastTierProviderOptions: { moonshot: { thinking: { type: "disabled" } } },
   });
 }

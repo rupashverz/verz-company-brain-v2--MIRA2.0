@@ -132,7 +132,7 @@ export interface AiSdkAdapterConfig {
    * adapter that has no safe way to do this simply omits the field**, and the
    * feature is then inert for it rather than quietly harmful.
    */
-  thinkingOffProviderOptions?: Record<string, unknown>;
+  fastTierProviderOptions?: Record<string, unknown>;
 }
 
 /* ── messages ─────────────────────────────────────────────────────────────── */
@@ -414,9 +414,9 @@ export function createAiSdkProvider(config: AiSdkAdapterConfig): LlmProvider {
       // on — CLAUDE.md's rule for wiring a key, and the reason 15.2.2 exists.
       // An unrecognised value reads as off, the strict direction.
       const thinkingAuto = (settingOrEnv("BRAIN_THINKING_AUTO") || "").trim().toLowerCase() === "on";
-      const thinkingOff =
-        thinkingAuto && tier === "cheap" && config.thinkingOffProviderOptions
-          ? config.thinkingOffProviderOptions
+      const fastTierOptions =
+        thinkingAuto && tier === "cheap" && config.fastTierProviderOptions
+          ? config.fastTierProviderOptions
           : null;
 
       const prompt = toPrompt(options.messages);
@@ -508,7 +508,7 @@ export function createAiSdkProvider(config: AiSdkAdapterConfig): LlmProvider {
             // in an agentic loop succeeds, never runs, and raises no error —
             // and that lowering `effort` is the correct lever there instead.
             // So the fragment comes from the adapter, not from here.
-            ...(thinkingOff ? { providerOptions: thinkingOff } : {}),
+            ...(fastTierOptions ? { providerOptions: fastTierOptions } : {}),
             ...(config.headers ? { headers: config.headers } : {}),
           };
 

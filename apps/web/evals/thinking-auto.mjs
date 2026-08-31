@@ -9,20 +9,29 @@
  *
  * The classifier already answers "does this need thinking" — `router.ts` maps
  * `simple -> cheap`, `standard -> medium`, `hard -> strong` — so the TIER is
- * the signal and no second classifier exists. This asserts the four things
- * that make that safe, three of them offline.
+ * the signal and no second classifier exists. This asserts what makes that
+ * safe: the right lever per vendor, the gate, the shipped default, and — on
+ * each vendor separately — that the lever DOES something.
  *
- * ── WHY THE DEFAULT-OFF ASSERTION IS THE MOST IMPORTANT ONE ────────────────
+ * ── ONE GOAL, TWO MECHANISMS, BECAUSE THE VENDORS DIFFER ───────────────────
  *
- * `BRAIN_THINKING_AUTO` defaults to off, so shipping this changed nothing.
- * CLAUDE.md's rule for wiring a key is *default to what the code did
- * YESTERDAY* — 15.2.2 exists because three keys were seeded on
- * `channels.config` and not one was read, and the failure that hides is a
- * behaviour change wearing a refactor's clothes. If this assertion ever
- * fails, every simple question quietly stopped thinking without anyone
- * deciding it should.
+ * Moonshot gets `thinking: {type:"disabled"}`. Claude gets `effort: "low"`
+ * and must NOT get thinking disabled: on Opus 5 that makes the model
+ * occasionally write a tool call into its visible text instead of emitting a
+ * `tool_use` block — the turn succeeds, the tool never runs, nothing raises.
+ * In a system that answers from records via tools, an answer that quietly
+ * skipped its lookup is the worst failure available.
  *
- * The live half needs MOONSHOT_API_KEY and self-skips without it.
+ * ── WHAT IS MEASURED AND WHAT IS NOT ───────────────────────────────────────
+ *
+ * §4 (Moonshot) is measured live and is why the right knob is known at all —
+ * three others were accepted with a 200 and changed nothing. §5 (Claude) is
+ * the same probe and currently reports **UNMEASURED**, because the key on
+ * file is identity-linked and 400s without a workspace id. That is printed
+ * loudly rather than skipped quietly: an absent measurement that reads like a
+ * green one is the failure this repo keeps paying for.
+ *
+ * Both live halves self-skip without their key.
  */
 import { loadEnvLocal } from "../scripts/corpus-measure.mjs";
 
@@ -64,14 +73,25 @@ const moonshotSrc = read("lib/brain/llm/moonshot.ts");
 const anthropicSrc = read("lib/brain/llm/anthropic.ts");
 
 ok(
-  "moonshot declares thinkingOffProviderOptions",
-  /thinkingOffProviderOptions/.test(moonshotSrc) && /type:\s*"disabled"/.test(moonshotSrc),
-  "measured: the one spelling Moonshot honours"
+  "moonshot turns thinking OFF",
+  /fastTierProviderOptions/.test(moonshotSrc) && /type:\s*"disabled"/.test(moonshotSrc),
+  "measured: the one spelling of four that Moonshot actually honours"
 );
 ok(
-  "ANTHROPIC DOES NOT — disabling thinking on Opus 5 is the wrong lever",
-  !/thinkingOffProviderOptions/.test(anthropicSrc),
-  "the reference documents tool calls leaking into visible text; effort is the lever there"
+  "anthropic is covered TOO — Rupash asked for it, and Claude is coming",
+  /fastTierProviderOptions/.test(anthropicSrc),
+  "a simple question should not pay for deliberation on either vendor"
+);
+// THE IMPORTANT HALF: same goal, opposite mechanism, because on Claude the
+// mechanism Moonshot uses is actively unsafe. Disabling thinking on Opus 5
+// makes it occasionally write a tool call into visible text instead of
+// emitting a tool_use block — the turn succeeds, the tool never runs, nothing
+// raises. For a system that answers from records via tools that is the worst
+// available failure, because it looks like an answer.
+ok(
+  "…but anthropic uses LOW EFFORT, never thinking:disabled",
+  /effort:\s*"low"/.test(anthropicSrc) && !/type:\s*"disabled"/.test(anthropicSrc),
+  "thinking-off on Opus 5 leaks tool calls into visible text; effort is the documented lever"
 );
 
 // ── §2 — it is gated on the cheap tier and on the setting ──────────────────
@@ -90,18 +110,47 @@ ok(
 );
 ok(
   "resolved ONCE, before the retry loop",
-  adapterSrc.indexOf("const thinkingOff =") < adapterSrc.indexOf("for (let attempt"),
+  adapterSrc.indexOf("const fastTierOptions =") < adapterSrc.indexOf("for (let attempt"),
   "a failover mid-question must not change whether the model is thinking"
 );
 
-// ── §3 — THE DEFAULT. The assertion that matters most. ─────────────────────
-section("§3  Default is OFF, so shipping it changed nothing");
+// ── §3 — THE DEFAULT IT SHIPPED WITH, WHICH IS THE DURABLE CLAIM ───────────
+section("§3  It SHIPPED off, so adding the control changed nothing by itself");
 
-const setting = (env.BRAIN_THINKING_AUTO ?? "").trim().toLowerCase();
+// THIS ASSERTION MOVED, AND WHY IT MOVED IS THE POINT OF §15.2.2.
+//
+// It used to read `.env.local` and assert the key was not 'on' there. That
+// was correct for about an hour. `settingOrEnv()` reads the `settings` TABLE
+// FIRST and the environment only as a fallback, so the moment 0181 put the
+// key in the table, the env file stopped being where the answer lives — and
+// an assertion aimed at the wrong source PASSES while the system does the
+// opposite. Same shape as the merge detector reporting "0 candidates" after
+// its own signal had been tidied away.
+//
+// What is worth pinning is the MIGRATION's seeded value, because that is the
+// claim that must stay true forever: adding the control did not change how
+// anything answered. Turning it on afterwards is a decision somebody made and
+// can point at — exactly the arrangement CLAUDE.md asks for, and not
+// something a test should forbid.
+const migration = read("../../supabase/migrations/0181_thinking_auto_setting.sql");
 ok(
-  "BRAIN_THINKING_AUTO is not enabled in this environment",
-  setting !== "on",
-  setting ? `set to ${JSON.stringify(setting)}` : "unset — every question still thinks, exactly as before"
+  "0181 seeds the setting as 'off'",
+  /'BRAIN_THINKING_AUTO',\s*'off'/.test(migration),
+  "what the code did YESTERDAY, per CLAUDE.md — not what is safest"
+);
+ok(
+  "…and asserts its own seed, so the migration cannot drift from that",
+  /must ship as off/.test(migration),
+  "a rule written down is not a rule enforced"
+);
+
+// The LIVE value is REPORTED, never asserted — it is a console switch and
+// either position is legitimate. Reporting it means a run of this suite says
+// which way the system is currently answering, instead of implying one.
+const envSetting = (env.BRAIN_THINKING_AUTO ?? "").trim().toLowerCase();
+console.log(
+  `  INFO  environment says ${envSetting ? JSON.stringify(envSetting) : "unset"} — ` +
+    "the `settings` table overrides this and is the live answer"
 );
 
 // ── §4 — LIVE: the fragment actually changes what the model does ───────────
@@ -137,6 +186,66 @@ if (!env.MOONSHOT_API_KEY) {
     "and `thinking: disabled` genuinely reduces it",
     (disabled ?? 0) < (baseline ?? 0),
     `${baseline} -> ${disabled} reasoning tokens`
+  );
+}
+
+// ── §5 — LIVE: the CLAUDE lever, measured the same way ─────────────────────
+section("§5  LIVE — Claude's `effort` is honoured, not merely accepted");
+
+// THE WHOLE REASON THIS SECTION EXISTS. Moonshot ACCEPTED three different
+// thinking knobs with a 200 and ignored all three; only measuring the effect
+// found the one that works. `effort` is in `@ai-sdk/anthropic`'s type
+// definitions, which proves the SDK will send it and proves nothing about
+// whether Claude acts on it. Reading a type is not a measurement.
+if (!env.ANTHROPIC_API_KEY) {
+  console.log("  SKIPPED — no ANTHROPIC_API_KEY.");
+} else if (!env.ANTHROPIC_WORKSPACE_ID) {
+  // NOT A PASS, AND DELIBERATELY NOT SILENT. The key currently on file is
+  // identity-linked, so every request 400s asking for a workspace id (see
+  // `lib/brain/llm/anthropic.ts` — found by probing, not by reading). Until a
+  // workspace-scoped key exists, this cannot be measured, and an absent
+  // measurement must not read like a green one. CP8: an empty result cannot
+  // corroborate.
+  console.log("  UNMEASURED — ANTHROPIC_WORKSPACE_ID is not set, so every request 400s.");
+  console.log("               The `effort: \"low\"` fragment is WIRED but has never been");
+  console.log("               shown to change what Claude does. Blocker 16.F.29.");
+} else {
+  const ask = async (extra) => {
+    const res = await fetch("https://api.anthropic.com/v1/messages", {
+      method: "POST",
+      headers: {
+        "content-type": "application/json",
+        "x-api-key": env.ANTHROPIC_API_KEY,
+        "anthropic-version": "2023-06-01",
+        "anthropic-workspace-id": env.ANTHROPIC_WORKSPACE_ID,
+      },
+      body: JSON.stringify({
+        model: "claude-haiku-4-5",
+        max_tokens: 4000,
+        // A question that genuinely invites deliberation, so there is
+        // something for a lower effort to reduce.
+        messages: [{ role: "user", content: "A shop sells pens 3 for $4 and pencils 5 for $6. I spend exactly $34 and buy twice as many pencils as pens. How many pens? Number only." }],
+        ...extra,
+      }),
+    });
+    const j = await res.json();
+    if (!res.ok) return null;
+    return (j.content ?? [])
+      .filter((b) => b.type === "thinking")
+      .reduce((n, b) => n + (b.thinking ?? "").length, 0);
+  };
+
+  const baseline = await ask({});
+  const lowered = await ask({ output_config: { effort: "low" } });
+  ok(
+    "the baseline actually deliberates — otherwise there is nothing to lower",
+    (baseline ?? 0) > 50,
+    `${baseline} thinking characters (CP8 again)`
+  );
+  ok(
+    "and `effort: low` genuinely reduces it",
+    (lowered ?? 0) < (baseline ?? 0),
+    `${baseline} -> ${lowered} thinking characters`
   );
 }
 

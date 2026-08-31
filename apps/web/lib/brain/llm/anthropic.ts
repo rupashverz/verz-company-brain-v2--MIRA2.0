@@ -135,5 +135,43 @@ export function createAnthropicProvider(): LlmProvider {
     name: "anthropic",
     tierModels: TIER_MODELS,
     languageModel: (modelId) => anthropic(modelId),
+    // ── 6.16.7 FOR CLAUDE — LOW EFFORT, NOT THINKING OFF ──────────────────
+    //
+    // Rupash, 2026-08-31: *"Ensure I will use Claude API also in near future
+    // so it should take care of it also and not just KIMI."*
+    //
+    // Same goal as Moonshot's entry — a simple question should not pay for
+    // deliberation it does not need — reached by the opposite mechanism,
+    // because on Claude the mechanism Moonshot uses is actively unsafe.
+    //
+    // **Disabling thinking on Claude Opus 5 has a documented failure mode that
+    // is silent in an agentic loop**: the model occasionally writes a tool
+    // call into its VISIBLE TEXT instead of emitting a `tool_use` block. The
+    // turn succeeds, the tool never runs, nothing raises, and the text then
+    // pollutes later turns. For a system whose whole job is answering from
+    // records via tools, that is the worst available failure — it looks like
+    // an answer. Anthropic's own guidance is to leave thinking on and lower
+    // `effort` instead, which cuts cost and latency without that risk.
+    //
+    // `effort: "low"` applies ONLY on the cheap tier (the classifier's
+    // `simple`), so anything the router judged standard or hard still runs at
+    // the default.
+    //
+    // ── WIRED, NOT YET MEASURED, AND THAT DISTINCTION IS THE POINT ────────
+    //
+    // `effort` is a first-class provider option in `@ai-sdk/anthropic` —
+    // read off the installed package's own type definitions, not recalled —
+    // so the SDK will certainly SEND it. Whether Claude ACTS on it has not
+    // been shown here, because the key on file is identity-linked and every
+    // probe 400s for a workspace id (see the block above).
+    //
+    // That gap is stated rather than glossed because the Moonshot half is a
+    // standing warning about exactly this: `reasoning_effort: "low"`,
+    // `reasoning_effort: "minimal"` and `thinking_budget: 0` were ALL
+    // accepted there with a 200 and ALL inert. **Acceptance is not effect.**
+    // `evals/thinking-auto.mjs` §5 holds the probe and prints UNMEASURED
+    // rather than skipping, so this cannot quietly read as verified; it runs
+    // for real the moment a workspace-scoped key exists.
+    fastTierProviderOptions: { anthropic: { effort: "low" } },
   });
 }
