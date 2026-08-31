@@ -154,6 +154,25 @@ export interface AiSdkAdapterConfig {
    * then inert for it rather than quietly harmful.
    */
   fastTierProviderOptions?: (modelId: string) => Record<string, unknown> | null;
+
+  /**
+   * 16.F.34 — what to send so this vendor CACHES the reusable prefix, as a
+   * `providerOptions` fragment attached to the system block.
+   *
+   * OMITTED BY VENDORS THAT CACHE ON THEIR OWN. Moonshot does prefix caching
+   * automatically and needs nothing here; Anthropic caches only where a
+   * request carries an explicit `cache_control` breakpoint, so without this
+   * every Claude question re-pays for the same ~3,400-token prefix.
+   *
+   * A FUNCTION OF THE MODEL for the same reason `fastTierProviderOptions` is:
+   * measured 2026-08-31, `claude-haiku-4-5` would NOT cache a prefix that
+   * size while sonnet and opus both did, so whether the marker is worth
+   * sending is a property of the model and not of the vendor.
+   *
+   * Unlike the fast-tier fragment this applies on EVERY tier, because a
+   * reusable prefix is reusable regardless of how hard the question is.
+   */
+  promptCacheProviderOptions?: (modelId: string) => Record<string, unknown> | null;
 }
 
 /* ── messages ─────────────────────────────────────────────────────────────── */
@@ -484,11 +503,52 @@ export function createAiSdkProvider(config: AiSdkAdapterConfig): LlmProvider {
           // Per attempt, from the CURRENT model — see wantsFastTier above.
           const fastTierOptions = wantsFastTier ? config.fastTierProviderOptions!(model) : null;
 
+          // ── 16.F.34 — PROMPT CACHING, WHERE THE VENDOR NEEDS TO BE TOLD ──
+          //
+          // Rupash, 2026-08-31: *"use sonnet for basic/simple question for
+          // default for Claude and use cache."*
+          //
+          // Moonshot caches AUTOMATICALLY (measured: 3,328 of 3,446 tokens).
+          // Anthropic caches ONLY where the request carries an explicit
+          // `cache_control` breakpoint, so on Claude this system was paying
+          // full price for the same ~3,400-token prefix on every question —
+          // and the only visible sign would have been the bill.
+          //
+          // THE BREAKPOINT GOES ON THE SYSTEM BLOCK, and that position is the
+          // whole value: Anthropic's cacheable prefix is ordered
+          // **tools → system → messages**, so a marker on the system block
+          // covers the tool array as well. The tool array is the larger half
+          // (1,855 tokens against ~1,500 for the prompt, 16.A.8), so marking
+          // the tools instead would cache the smaller part and read as done.
+          const cacheOptions = config.promptCacheProviderOptions?.(model) ?? null;
+          // Only meaningful when there IS a lifted system prompt. Folding an
+          // absent one into a message would send an empty system block.
+          const cacheSystem = cacheOptions && prompt.instructions ? cacheOptions : null;
+
           const call = {
             model: config.languageModel(model),
-            ...(prompt.instructions ? { instructions: prompt.instructions } : {}),
-            messages: prompt.messages,
-            ...(prompt.allowSystemInMessages ? { allowSystemInMessages: true } : {}),
+            // `instructions` is a plain STRING and cannot carry provider
+            // options, so when a breakpoint is wanted the same text goes in as
+            // a leading system MESSAGE instead. The header above records this
+            // was probed against a recording server: a leading `instructions`
+            // string serialises byte for byte as a leading `role: "system"`
+            // entry, so this is a change of call shape and not of what the
+            // model receives.
+            ...(prompt.instructions && !cacheSystem ? { instructions: prompt.instructions } : {}),
+            messages: cacheSystem
+              ? [
+                  {
+                    role: "system" as const,
+                    content: prompt.instructions as string,
+                    providerOptions: cacheSystem,
+                  },
+                  ...prompt.messages,
+                ]
+              : prompt.messages,
+            // v7 defaults this FALSE and throws client-side on a system entry
+            // inside `messages`, so folding the prompt in requires switching it
+            // on. Position is preserved either way; nothing is reordered.
+            ...(prompt.allowSystemInMessages || cacheSystem ? { allowSystemInMessages: true } : {}),
             ...(tools ? { tools, stopWhen: isStepCount(1) } : {}),
             // THE FLOOR, not the ceiling (0093). A reasoning model spends its
             // first output tokens thinking in a separate channel, so a cap tight

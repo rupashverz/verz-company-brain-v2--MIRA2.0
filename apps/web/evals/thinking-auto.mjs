@@ -88,9 +88,21 @@ ok(
 // emitting a tool_use block — the turn succeeds, the tool never runs, nothing
 // raises. For a system that answers from records via tools that is the worst
 // available failure, because it looks like an answer.
+// SCOPED TO THE VALUE, NOT THE FILE — and it had to be, twice over.
+//
+// The first version tested `!/type: "disabled"/` against the WHOLE SOURCE, and
+// it went red the moment the file's own header explained why Anthropic must
+// not use that spelling. **The third self-match in this repo**, after the
+// struck-id regex that matched the roadmap entry describing it and
+// `check-eval-imports` matching the comment quoting the syntax it forbids.
+//
+// A prose mention is not a setting. What must be true is a property of the
+// FRAGMENT the adapter actually returns, so the assertion reads that one
+// expression instead of grepping the file it lives in.
+const fastTierLine = (anthropicSrc.match(/fastTierProviderOptions:[\s\S]{0,160}/) ?? [""])[0];
 ok(
-  "…but anthropic uses LOW EFFORT, never thinking:disabled",
-  /effort:\s*"low"/.test(anthropicSrc) && !/type:\s*"disabled"/.test(anthropicSrc),
+  "…but anthropic's fragment is LOW EFFORT, never thinking-disabled",
+  /effort:\s*"low"/.test(fastTierLine) && !/disabled/.test(fastTierLine),
   "thinking-off on Opus 5 leaks tool calls into visible text; effort is the documented lever"
 );
 
@@ -213,22 +225,41 @@ if (!env.MOONSHOT_API_KEY) {
       }),
     });
     const j = await res.json();
+    // AN ERROR AND A ZERO MUST NOT LOOK THE SAME. The first version returned
+    // `null` for both, so a 429 during a gate run — when a dozen live suites
+    // are hitting the same key — reported as "the model did no thinking" and
+    // failed the assertion with a measurement it never took. That is
+    // `result_rows` all over again: a tool that errored and a tool that
+    // returned nothing are different problems wearing one face.
+    if (!res.ok) return { err: `HTTP ${res.status} ${j.error?.message ?? ""}`.trim() };
     const u = j.usage ?? {};
-    return u.reasoning_tokens ?? u.completion_tokens_details?.reasoning_tokens ?? null;
+    const n = u.reasoning_tokens ?? u.completion_tokens_details?.reasoning_tokens ?? null;
+    return n === null ? { err: "usage carried no reasoning_tokens field" } : { n };
   };
 
   const baseline = await call({});
   const disabled = await call({ thinking: { type: "disabled" } });
-  ok(
-    "the baseline actually thinks — otherwise there is nothing to disable",
-    (baseline ?? 0) > 3,
-    `${baseline} reasoning tokens (CP8: a knob that turns off something already off proves nothing)`
-  );
-  ok(
-    "and `thinking: disabled` genuinely reduces it",
-    (disabled ?? 0) < (baseline ?? 0),
-    `${baseline} -> ${disabled} reasoning tokens`
-  );
+
+  if (baseline.err || disabled.err) {
+    // REPORTED, NOT FAILED, and not silently passed either. The claim this
+    // section makes is about Moonshot's behaviour; if the API would not answer,
+    // nothing was learned, and turning that into a red build trains people to
+    // re-run until green. CP8: an absent result cannot corroborate — and it
+    // cannot refute either.
+    console.log(`  UNMEASURED — ${baseline.err ?? disabled.err}`);
+    console.log("               The live half could not run; the offline assertions above still hold.");
+  } else {
+    ok(
+      "the baseline actually thinks — otherwise there is nothing to disable",
+      baseline.n > 3,
+      `${baseline.n} reasoning tokens (CP8: a knob that turns off something already off proves nothing)`
+    );
+    ok(
+      "and `thinking: disabled` genuinely reduces it",
+      disabled.n < baseline.n,
+      `${baseline.n} -> ${disabled.n} reasoning tokens`
+    );
+  }
 }
 
 // ── §5 — LIVE: the CLAUDE lever, measured the same way ─────────────────────

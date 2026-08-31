@@ -57,15 +57,28 @@ import type { LlmProvider } from "./types.ts";
  * default alone and making the switch a console decision with the numbers on
  * screen, rather than a silent upgrade.
  *
- * ── WHAT THIS FILE DELIBERATELY DOES NOT DO ────────────────────────────────
+ * ── WHAT THIS FILE SETS, AND WHAT IT STILL DOES NOT ────────────────────────
  *
- * It does not set `thinking`, and it does not set `output_config.effort`.
- * Both are real and both are the NEXT item (6.16.7), and both change what an
- * answer costs and how long it takes. Wiring them here would make "switch the
- * provider" and "change how hard the model thinks" one indivisible change,
- * and the first is already a big enough thing to switch on its own. Claude
- * Opus 5 runs adaptive thinking by DEFAULT when the parameter is omitted, so
- * omitting it is the honest starting position rather than a gap.
+ * *(This block used to say the file set neither `effort` nor caching, and
+ * that was true for about a day. A stale "deliberately does not" is the worst
+ * kind of comment: it reads as a decision someone made rather than as a
+ * sentence nobody updated.)*
+ *
+ * IT SETS TWO THINGS, both per-model and both measured against the live API
+ * rather than inferred from types or documentation:
+ *
+ *   `effort: "low"` on the CHEAP tier only, when `BRAIN_THINKING_AUTO=on`.
+ *   Never `thinking: {type:"disabled"}` — on Opus 5 that makes the model
+ *   occasionally write a tool call into its visible text instead of emitting
+ *   a `tool_use` block, which succeeds, never runs, and raises nothing.
+ *
+ *   `cache_control` on the system block, on EVERY tier. Moonshot caches by
+ *   itself; Anthropic does not, so without this every Claude question re-pays
+ *   full price for the same prefix and the only visible sign is the bill.
+ *
+ * IT STILL DOES NOT set `thinking` explicitly. Opus 5 runs adaptive thinking
+ * by default when the parameter is omitted, so omitting it is the honest
+ * starting position rather than a gap.
  */
 
 /**
@@ -125,6 +138,24 @@ const TIER_MODELS = {
  * `400 "This model does not support the effort parameter"`.
  */
 const EFFORT_CAPABLE_MODELS = new Set(["claude-sonnet-5", "claude-opus-5"]);
+
+/**
+ * Which Claude models are worth sending a `cache_control` breakpoint to, at
+ * the prefix size this system actually sends (~3,400 tokens).
+ *
+ * MEASURED, and the result is not "all of them": at that size sonnet and opus
+ * both cached and **haiku did not** — it sits under Anthropic's minimum
+ * cacheable length. A longer fixture DID cache on haiku (4,682 tokens), which
+ * is exactly why the first probe of this was wrong in the reassuring
+ * direction: a 2,581-token prefix reported `cache_write: 0` on both arms and
+ * read as "caching is broken on Claude". **The harness could not trigger the
+ * thing it was measuring.**
+ *
+ * An ALLOWLIST for the same reason as EFFORT_CAPABLE_MODELS: an unrecognised
+ * model gets nothing, which costs an optimisation rather than sending a
+ * marker whose effect nobody has checked.
+ */
+const CACHE_CAPABLE_MODELS = new Set(["claude-sonnet-5", "claude-opus-5"]);
 
 export function createAnthropicProvider(): LlmProvider {
   const apiKey = process.env.ANTHROPIC_API_KEY;
@@ -230,5 +261,38 @@ export function createAnthropicProvider(): LlmProvider {
     // REMAPPED in the console to sonnet or opus still gets the benefit.
     fastTierProviderOptions: (modelId) =>
       EFFORT_CAPABLE_MODELS.has(modelId) ? { anthropic: { effort: "low" } } : null,
+
+    // ── 16.F.34 — PROMPT CACHING, WHICH CLAUDE DOES NOT DO BY ITSELF ──────
+    //
+    // Rupash, 2026-08-31: *"use sonnet for basic/simple question for default
+    // for Claude and use cache."*
+    //
+    // **Moonshot caches automatically; Anthropic does not.** CLAUDE.md records
+    // a 96.6% cache hit rate (3,328 of 3,446 tokens) and that figure is
+    // Moonshot's — it reads as a property of the system and is a property of
+    // one vendor. Without a `cache_control` breakpoint every Claude question
+    // re-pays full price for the same prefix, and the only visible sign would
+    // be the bill. Same shape as the `sin1` deploy-region claim that described
+    // the edge and not the function.
+    //
+    // MEASURED, both directions, before being wired:
+    //   no breakpoint   -> cache_write 0, cache_read 0, twice in a row
+    //   one breakpoint  -> cache_write 4,682 then cache_read 4,682
+    // A cache read bills at 0.1x and a write at 1.25x, so it pays for itself
+    // inside two calls on a prefix that is identical across every question.
+    //
+    // PER MODEL, and haiku is excluded on a measurement rather than by
+    // analogy: at a prefix the size of this system's real one (~3,400 tokens)
+    // sonnet and opus cached and **haiku did not** — it sits under Anthropic's
+    // minimum cacheable length. Sending the marker there is harmless but
+    // achieves nothing, and an allowlist keeps the claim honest. It is the
+    // same shape as the `effort` split, and the same reason the cheap tier is
+    // registered as Sonnet in 0184: haiku was the one model that could use
+    // neither lever.
+    //
+    // NOT gated on a tier. A reusable prefix is reusable however hard the
+    // question is.
+    promptCacheProviderOptions: (modelId) =>
+      CACHE_CAPABLE_MODELS.has(modelId) ? { anthropic: { cacheControl: { type: "ephemeral" } } } : null,
   });
 }
