@@ -47,6 +47,12 @@ interface Entry {
   /** Present when the model carries a quota and we could measure it. */
   usedPct?: number;
   exhausted: boolean;
+  /**
+   * 16.F.42. This model position WITHIN its provider and tier (0185). Carried
+   * on the entry so the chain can be sorted provider-first without a second
+   * query, and so a reader can see why one model precedes another.
+   */
+  fallbackOrder: number | null;
 }
 
 interface Snapshot {
@@ -84,6 +90,52 @@ const coolingUntil = new Map<string, number>();
 export function coolDown(modelId: string, ms = 30_000): void {
   coolingUntil.set(modelId, Date.now() + ms);
   console.warn(`[llm/registry] ${modelId} cooling down for ${Math.round(ms / 1000)}s`);
+}
+
+/**
+ * ── 16.F.43 — A WHOLE PROVIDER CAN BE UNAVAILABLE, NOT JUST A MODEL ───────
+ *
+ * Rupash: *"If Anthropic has no remaining credits … the system should not
+ * keep trying multiple Anthropic models that all use the same unavailable
+ * account/credit pool. Instead, it should mark Anthropic as unavailable and
+ * move to Moonshot."*
+ *
+ * The distinction is not cosmetic and it was found the hard way: with the
+ * grid filled, a hard question failed over from a cooling Moonshot onto
+ * Anthropic and came back
+ *
+ *   400 — anthropic-workspace-id is required when authenticating with an
+ *         identity-linked API key
+ *
+ * That is a PROPERTY OF THE CREDENTIAL, identical for every Claude model, so
+ * walking opus → sonnet would have produced the same 400 twice for nothing.
+ * Worse, a 400 is not retryable, so the question died there rather than
+ * falling through to a provider that works.
+ *
+ * Cooled for LONGER than a model (five minutes against thirty seconds),
+ * because a busy model recovers on its own and a bad key does not. It is
+ * still a cooldown rather than a status write: a credential fixed in Vercel
+ * must heal without anybody remembering to re-enable a provider in the
+ * console, and a process-local cooldown expires by itself.
+ */
+const providerCoolingUntil = new Map<string, number>();
+
+export function coolDownProvider(providerKey: string, ms = 300_000): void {
+  providerCoolingUntil.set(providerKey, Date.now() + ms);
+  console.warn(
+    `[llm/registry] PROVIDER ${providerKey} marked unavailable for ${Math.round(ms / 1000)}s — ` +
+      `its other models share the same credential, so they are skipped too`
+  );
+}
+
+export function isProviderCooling(providerKey: string): boolean {
+  const until = providerCoolingUntil.get(providerKey);
+  if (!until) return false;
+  if (Date.now() >= until) {
+    providerCoolingUntil.delete(providerKey);
+    return false;
+  }
+  return true;
 }
 
 function isCooling(modelId: string): boolean {
@@ -125,12 +177,33 @@ async function loadChains(): Promise<Partial<Record<Tier, Entry[]>>> {
   // would empty every chain and silently drop the reasoner onto TIER_MODELS.
   const { data: providers, error: provErr } = await supabase
     .from("model_providers")
-    .select("key, status")
+    .select("key, status, priority")
     .eq("status", "active");
 
   if (provErr) throw provErr;
 
   const usable = new Set((providers ?? []).map((p) => p.key));
+
+  // ── 16.F.42 — PROVIDER FIRST, THEN MODEL WITHIN THAT PROVIDER ───────────
+  //
+  // Rupash: *"only one provider will work at the time and not two … the
+  // system should exhaust the available suitable models within the
+  // current/default provider before moving to the next provider."*
+  //
+  // The chain used to be ONE interleaved list ordered by `fallback_order`
+  // across the whole tier, so it read moonshot(1) → openrouter(2) →
+  // openrouter(3) → anthropic(4): vendors mixed by construction, and no way
+  // to say "finish this provider first". 0185 made position unique per
+  // (provider, tier) instead and gave providers their own priority; this is
+  // where that becomes the order things are actually tried in.
+  //
+  // The DEFAULT provider is simply the head of this list — derived from
+  // priority and status, never stored, so it cannot disagree with the order
+  // it is derived from. Disable the first and the next one becomes default on
+  // the next request, with no edit anywhere.
+  const providerRank = new Map<string, number>(
+    (providers ?? []).map((p) => [p.key as string, (p.priority as number) ?? 99])
+  );
 
   const { data: models, error } = await supabase
     .from("models")
@@ -185,7 +258,22 @@ async function loadChains(): Promise<Partial<Record<Tier, Entry[]>>> {
       minCompletionTokens: m.min_completion_tokens ?? null,
       usedPct,
       exhausted,
+      fallbackOrder: m.fallback_order ?? null,
     });
+  }
+
+  // 16.F.42. THE ORDER THINGS ARE ACTUALLY TRIED IN. The query orders by
+  // `fallback_order`, which is now a position WITHIN a provider — so sorting
+  // by it alone would interleave vendors again, exactly what 0185 stopped the
+  // schema from being able to express. Provider priority first, position
+  // second: every model of the highest-priority provider, in its own order,
+  // before any model of the next.
+  for (const tier of Object.keys(chains) as Tier[]) {
+    chains[tier]!.sort(
+      (a, b) =>
+        (providerRank.get(a.providerKey) ?? 99) - (providerRank.get(b.providerKey) ?? 99) ||
+        (a.fallbackOrder ?? 99) - (b.fallbackOrder ?? 99)
+    );
   }
 
   return chains;
@@ -253,7 +341,9 @@ export async function pickModel(tier: Tier, opts: PickOptions = {}): Promise<Ent
   // 1. Within the requested tier: first model that is neither out of quota nor
   //    currently busy. This is the ordinary path and the common case.
   const chain = chains[tier];
-  const available = chain?.find((e) => !e.exhausted && !isCooling(e.modelId));
+  const available = chain?.find(
+    (e) => !e.exhausted && !isCooling(e.modelId) && !isProviderCooling(e.providerKey)
+  );
   if (available) {
     if (chain && available !== chain[0]) {
       const first = chain[0];

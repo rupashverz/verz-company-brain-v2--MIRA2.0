@@ -1488,7 +1488,7 @@ ${uncertainty}`;
 
   // Priced at the rates in force now, and stamped onto the row. A cost
   // recomputed later against a changed price list is not what this call cost.
-  const { costUsd, reason: costReason } = await computeCost(supabase, modelUsed, usage);
+  const { costUsd, reason: costReason } = await computeCost(supabase, modelUsed, usage, providerKey);
   if (usage && costUsd === null) {
     // Worth a line in the log rather than silence: an unpriced model is how a
     // spend figure quietly becomes an undercount.
@@ -1850,7 +1850,7 @@ ${uncertainty}`;
         // onEvent deliberately omitted — see this function's own header.
       });
 
-      const { costUsd, reason: costReason } = await computeCost(supabase, result.model, result.usage);
+      const { costUsd, reason: costReason } = await computeCost(supabase, result.model, result.usage, result.providerKey ?? null);
       if (result.usage && costUsd === null) {
         console.warn(`[brain/ask fan-out] not priced — ${costReason}`);
       }

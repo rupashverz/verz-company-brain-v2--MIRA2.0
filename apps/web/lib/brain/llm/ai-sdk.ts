@@ -19,7 +19,7 @@ import {
   type LlmResponse,
   type LlmToolCall,
 } from "./types.ts";
-import { coolDown, pickModel, type Tier } from "./registry.ts";
+import { coolDown, coolDownProvider, pickModel, type Tier } from "./registry.ts";
 
 /**
  * ── 16.A.3 PHASE 2 — ONE ADAPTER BODY, ON THE VERCEL AI SDK ─────────────────
@@ -743,6 +743,53 @@ export function createAiSdkProvider(config: AiSdkAdapterConfig): LlmProvider {
           // a 5xx cools the model and re-picks, anything else is final.
           if (APICallError.isInstance(err) && typeof err.statusCode === "number") {
             const status = err.statusCode;
+
+            // ── 16.F.43 — A CREDENTIAL OR QUOTA FAULT IS THE PROVIDER'S, NOT
+            //    THE MODEL'S ────────────────────────────────────────────────
+            //
+            // Rupash: *"it should mark Anthropic as unavailable and move to
+            // Moonshot … do not waste time trying models that cannot possibly
+            // work."*
+            //
+            // FOUND LIVE, not anticipated. With the grid filled, a hard
+            // question failed over from a cooling Moonshot onto Anthropic and
+            // returned `400 anthropic-workspace-id is required when
+            // authenticating with an identity-linked API key`. That is a
+            // property of the CREDENTIAL — identical for opus, sonnet and
+            // haiku alike — so walking the provider's models would have
+            // produced the same 400 each time. And because a 400 is not
+            // retryable, the question DIED there instead of falling through to
+            // a provider that works.
+            //
+            // Matched on the message as well as the status because the shape
+            // that actually happened was a 400, not a 401: vendors put
+            // credential problems behind whatever code they like, and the
+            // sentence is the part that says which kind of failure it is.
+            // Deliberately narrow — an ordinary malformed-request 400 must
+            // stay a decided outcome, or one bad tool schema would take a
+            // whole provider out of rotation for five minutes.
+            const body = `${err.responseBody ?? ""} ${err.message ?? ""}`.toLowerCase();
+            const providerFault =
+              status === 401 ||
+              status === 403 ||
+              /workspace-id is required|invalid[_ ]api[_ ]key|authentication|unauthorized|credit balance|insufficient (credits|quota|funds)|quota exceeded|billing/.test(
+                body
+              );
+
+            if (providerFault) {
+              coolDownProvider(name);
+              // RETRYABLE so the reasoner hands the question to the NEXT
+              // PROVIDER. It is emphatically not retryable against this one —
+              // the cooldown above is what stops that, since every model here
+              // shares the credential that just failed.
+              throw new LlmError(
+                name,
+                `provider unavailable (HTTP ${status}): ${(err.responseBody ?? err.message).slice(0, 300)}`,
+                status,
+                true
+              );
+            }
+
             const retryable = status === 429 || status >= 500;
             if (!retryable || attempt >= MAX_ATTEMPTS) {
               throw new LlmError(
