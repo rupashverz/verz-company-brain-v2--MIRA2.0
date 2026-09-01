@@ -266,7 +266,7 @@
       <span><b>Status</b> proposed</span>
       <span><b>Date</b> 20 Aug 2026</span>
       <span><b>Source</b> docs/ARCHITECTURE_DECISION.md</span>
-      <span><b>Tasks</b> ROADMAP &sect;16 &mdash; 140 items</span>
+      <span><b>Tasks</b> ROADMAP &sect;16 &mdash; 141 items</span>
     </div>
   </header>
 
@@ -440,7 +440,7 @@
   <text x="931" y="300" font-size="11" fill="var(--orange)" text-anchor="middle" font-weight="600">OBSERVABILITY</text>
   <text x="931" y="330" font-size="10" fill="currentColor" text-anchor="middle" font-family="JetBrains Mono, monospace">tool_calls</text>
   <text x="931" y="346" font-size="9" fill="var(--muted)" text-anchor="middle">system of record</text>
-  <text x="931" y="372" font-size="10" fill="currentColor" text-anchor="middle" font-family="JetBrains Mono, monospace">Langfuse &middot; 16.D.3</text>
+  <text x="931" y="372" font-size="10" fill="currentColor" text-anchor="middle" font-family="JetBrains Mono, monospace">Langfuse</text>
   <text x="931" y="388" font-size="9" fill="var(--muted)" text-anchor="middle">a VIEWER only</text>
   <text x="931" y="404" font-size="9" fill="var(--muted)" text-anchor="middle" font-family="JetBrains Mono, monospace">16.D.3</text>
   <text x="931" y="640" font-size="9.5" fill="var(--muted)" text-anchor="middle">every layer,</text>
@@ -753,7 +753,7 @@ contactable clients    398 of 400    (99.5%)      NOT a problem
       <div class="flowmark">&nbsp;</div>
       <div class="layer">
         <span class="name">Cross-cutting</span>
-        <span class="body"><code>tool_calls</code> <em>(traces, owned)</em> &middot; <span class="soon">Langfuse<i>16.D.3</i></span> &middot; <code>corpus_questions</code> <em>(golden corpus, 155 asked / 23 graded)</em> &middot; audit log</span>
+        <span class="body"><code>tool_calls</code> <em>(traces, owned)</em> &middot; Langfuse <em>(viewer, live 2026-09-01)</em> &middot; <code>corpus_questions</code> <em>(golden corpus, 155 asked / 23 graded)</em> &middot; audit log</span>
       </div>
     </div>
 
@@ -787,7 +787,7 @@ contactable clients    398 of 400    (99.5%)      NOT a problem
           <tr><td><b>Verification</b></td><td><b>owned</b> &mdash; nightly deep check</td><td>uptime vendors</td><td><span class="cost c-hours">hours</span></td><td>DNS, NS, A, MX, TLS, forms. <b>2 sites, curated</b> &mdash; his 2026-08-18 decision, depth over breadth</td></tr>
           <tr><td><b>Tool protocol</b></td><td>in-process, 10 tools <span style="color:var(--muted)">&rarr; MCP &middot; Phase G</span></td><td>bespoke OpenAPI &middot; direct calls</td><td><span class="cost c-days">days</span></td><td>A standard surface over tools that already exist. Deferred: every consumer is deferred too</td></tr>
           <tr><td><b>Reasoner</b></td><td><b>Vercel AI SDK</b> &middot; 16.A.3, shipped</td><td>LangGraph.js &middot; Mastra &middot; own loop</td><td><span class="cost c-days">days</span></td><td>In-process LIBRARY behind our own interface &mdash; not a hosting dependency. Seam built (16.0.3). The SDK owns the wire; the tool loop stays ours, which is what keeps redaction and capability filtering in place</td></tr>
-          <tr><td><b>Observability</b></td><td><b>owned</b> &mdash; <code>tool_calls</code> <span style="color:var(--muted)">&rarr; + Langfuse &middot; 16.D.3</span></td><td>Phoenix &middot; Helicone &middot; LangSmith</td><td><span class="cost c-days">days</span></td><td><code>tool_calls</code> stays system of record; the vendor is a viewer</td></tr>
+          <tr><td><b>Observability</b></td><td><b>owned</b> &mdash; <code>tool_calls</code> + Langfuse <span style="color:var(--muted)">(viewer, live)</span></td><td>Phoenix &middot; Helicone &middot; LangSmith</td><td><span class="cost c-days">days</span></td><td><code>tool_calls</code> stays system of record; the vendor is a viewer</td></tr>
           <tr><td><b>Channel adapter</b></td><td>custom Lark + web console <span style="color:var(--muted)">&rarr; LangBot &middot; Phase G</span></td><td>Botpress &middot; custom</td><td><span class="cost c-days">days</span></td><td>Per-channel identity table (16.D.4, shipped 2026-08-25) now absorbs the <code>open_id</code> churn &mdash; proven against the real MIRA 2.0 app-migration incident, not a hypothetical one</td></tr>
           <tr><td><b>Router</b></td><td>rules + cheap classifier <span style="color:var(--muted)">&rarr; deterministic supervisor, mechanism shipped unwired &middot; 16.F.4</span></td><td>LangGraph supervisor</td><td><span class="cost c-days">days</span></td><td>Routing rules are data, not code. Never a full model call</td></tr>
           <tr><td><b>Eval harness</b></td><td><b>owned</b> &mdash; 8 suites + the golden corpus <span style="color:var(--muted)">&rarr; 155 questions, 23 graded, baseline 23/23</span></td><td>Promptfoo &middot; DeepEval &middot; Ragas</td><td><span class="cost c-days">days</span></td><td>The corpus is yours; only the runner changes</td></tr>
@@ -1157,7 +1157,7 @@ should be fast" answered latency when the point was ordering.
   </section>
 
   <footer class="col">
-    Full reasoning and rejected options live in <code>docs/ARCHITECTURE_DECISION.md</code>; the trackable task list is <code>docs/ROADMAP.md</code> &sect;16, eight phases and 140 items, with &sect;15 absorbed as Phase 0.
+    Full reasoning and rejected options live in <code>docs/ARCHITECTURE_DECISION.md</code>; the trackable task list is <code>docs/ROADMAP.md</code> &sect;16, eight phases and 141 items, with &sect;15 absorbed as Phase 0.
     Measurements taken 20 August 2026 against the live v2 database.
   </footer>
 

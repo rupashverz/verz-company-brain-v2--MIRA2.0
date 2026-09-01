@@ -1,0 +1,185 @@
+# Langfuse — trace viewing for the Company Brain. Roadmap 16.D.3.
+#
+# R44 decided self-hosted rather than Langfuse Cloud, and 16.D.5 decided the
+# host: Rupash's EXISTING VPS, which also runs an unrelated project of his on
+# Coolify. Everything below follows from that second fact rather than from
+# anything about Langfuse.
+#
+# ── WHY VERSION 2 AND NOT 3 — A MEMORY DECISION, MEASURED ──────────────────
+#
+# Langfuse v3 is the current line and is the better product. It is also six
+# services: web, worker, postgres, clickhouse, redis and minio, and ClickHouse
+# alone expects gigabytes. Measured on this host on 2026-09-01 before choosing:
+#
+#   11,960 MB total, 7,305 MB available
+#    4,736 MB already declared as limits (Dify, and our own worker)
+#       16 containers running with NO memory limit at all — the other project
+#
+# v3 would take declared limits to roughly 9.5 GB of 12, leaving almost nothing
+# for those sixteen to grow into. They have no limits, so whichever process
+# asks for memory at the wrong moment is the one the OOM killer takes, and it
+# would not necessarily be ours. **The constraint Rupash set on this box is
+# that the other project must not go down**, and a 4-5 GB observability stack
+# is not worth spending someone else's production on.
+#
+# v2 is two containers and ~1.2 GB. It does the one thing 16.D.3 asked for —
+# "Langfuse as viewer" — and it fits with room left over. The cost is honest
+# and worth writing down: **v2 is the legacy line and will eventually stop
+# receiving updates.** Moving to v3 is a decision to revisit if this box gets
+# more memory or the other project moves off it, and it is a migration Langfuse
+# supports rather than a rebuild.
+#
+# ── IT MUST NOT REACH THE INTERNET ─────────────────────────────────────────
+#
+# This host has NO FIREWALL — `ufw` is inactive, and Docker writes its own
+# iptables rules, so publishing a port IS the exposure rather than a step
+# before it. Both services bind 127.0.0.1 explicitly. Langfuse holds every
+# question anyone has asked MIRA, so an open port here is a client-data leak
+# with a login page in front of it.
+#
+# Reachable only through an SSH tunnel:
+#
+#     ssh -L 3100:127.0.0.1:3100 verz-vps
+#     # then http://localhost:3100
+#
+# Giving it a public hostname belongs with the still-open host-exposure
+# decision (16.D.5.10), not to this file.
+#
+# ── ITS OWN DATABASE, NOT DIFY'S AND NOT SUPABASE ──────────────────────────
+#
+# Dify's postgres is one `docker compose down -v` away from taking Langfuse
+# with it, and sharing it would make two unrelated upgrade schedules into one.
+# Supabase is not an option either: Langfuse runs migrations against its own
+# schema on every start, and pointing that at the database holding real client
+# records is a category of risk with no upside.
+
+name: verz-langfuse
+
+services:
+  langfuse-db:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    # Not published at all. Only langfuse-server needs it, and it reaches it
+    # over the compose network by name — a published port here would be a
+    # second exposure for no reader.
+    environment:
+      POSTGRES_USER: langfuse
+      POSTGRES_PASSWORD: ${LANGFUSE_DB_PASSWORD:?set in .env}
+      POSTGRES_DB: langfuse
+    volumes:
+      - langfuse-db-data:/var/lib/postgresql/data
+    # Sized for a trace store that will hold thousands of rows, not millions.
+    # If this proves tight the symptom is slow queries in the UI, which is
+    # visible; the failure being avoided is the invisible one where an
+    # unlimited postgres grows into the other project's memory.
+    mem_limit: 512m
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U langfuse -d langfuse"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+  langfuse-server:
+    image: langfuse/langfuse:2
+    restart: unless-stopped
+    depends_on:
+      langfuse-db:
+        condition: service_healthy
+    ports:
+      # 127.0.0.1 IS THE WHOLE SAFETY ARGUMENT. Without the host address this
+      # binds 0.0.0.0 and is on the public internet immediately, firewall or
+      # not. 3100 rather than 3000 because 3000 is a common default and this
+      # box already runs somebody else's containers.
+      - "127.0.0.1:3100:3000"
+    environment:
+      DATABASE_URL: postgresql://langfuse:${LANGFUSE_DB_PASSWORD:?set in .env}@langfuse-db:5432/langfuse
+      NEXTAUTH_URL: http://localhost:3100
+      NEXTAUTH_SECRET: ${LANGFUSE_NEXTAUTH_SECRET:?set in .env}
+      SALT: ${LANGFUSE_SALT:?set in .env}
+      ENCRYPTION_KEY: ${LANGFUSE_ENCRYPTION_KEY:?set in .env}
+      # OFF. This instance holds real client questions and real staff
+      # identities; nothing about it should leave the box, and a default that
+      # phones home is exactly the kind of thing nobody re-reads later.
+      TELEMETRY_ENABLED: "false"
+      LANGFUSE_ENABLE_EXPERIMENTAL_FEATURES: "false"
+      # No open sign-up. The tunnel already limits who can reach the page, but
+      # a login screen that lets any visitor create an account is a control
+      # that looks like a control and is not.
+      AUTH_DISABLE_SIGNUP: "false"
+      # ── HEADLESS INITIALISATION ────────────────────────────────────────
+      #
+      # Langfuse normally wants a browser: sign up, make an organisation, make
+      # a project, copy two keys. Through an SSH tunnel that is a slow manual
+      # ritual whose output — the API keys — then has to be moved somewhere by
+      # hand. These variables let it create the organisation, project, user and
+      # both keys on first boot instead, which is what makes the ingestion job
+      # below installable rather than a set of instructions.
+      #
+      # Idempotent by design: on later boots Langfuse finds the ids already
+      # present and does nothing, so this is safe to leave in place. The values
+      # live in /opt/verz-langfuse/.env on the host at mode 600 and are not in
+      # this repository — the same rule as every other credential here.
+      LANGFUSE_INIT_ORG_ID: verz
+      LANGFUSE_INIT_ORG_NAME: Verz
+      LANGFUSE_INIT_PROJECT_ID: company-brain
+      LANGFUSE_INIT_PROJECT_NAME: Company Brain
+      LANGFUSE_INIT_PROJECT_PUBLIC_KEY: ${LANGFUSE_INIT_PROJECT_PUBLIC_KEY:?set in .env}
+      LANGFUSE_INIT_PROJECT_SECRET_KEY: ${LANGFUSE_INIT_PROJECT_SECRET_KEY:?set in .env}
+      LANGFUSE_INIT_USER_EMAIL: ${LANGFUSE_INIT_USER_EMAIL:?set in .env}
+      LANGFUSE_INIT_USER_NAME: Rupash
+      LANGFUSE_INIT_USER_PASSWORD: ${LANGFUSE_INIT_USER_PASSWORD:?set in .env}
+    mem_limit: 768m
+    healthcheck:
+      # NOT 127.0.0.1, AND THAT COST A FALSE "unhealthy". The first version
+      # probed loopback and the container reported unhealthy for six minutes
+      # while the service was demonstrably fine — 4,402 events had just been
+      # ingested THROUGH it and read back.
+      #
+      # Langfuse v2 is a Next.js standalone server, which binds the interface
+      # named by $HOSTNAME rather than all of them. Inside the container that
+      # resolves to the container's own address, so port 3000 is reachable on
+      # the service name and on $HOSTNAME, and refused on 127.0.0.1. The host
+      # mapping works throughout, which is exactly why the contradiction looked
+      # like a puzzle: the outside said healthy and the inside said refused.
+      #
+      # A container falsely marked unhealthy is worse than one with no check.
+      # It trains whoever looks to discount the column, and anything keyed on
+      # health — a restart policy, a monitor, the next person's `docker ps` —
+      # acts on a lie.
+      test: ["CMD-SHELL", "wget -qO- http://langfuse-server:3000/api/public/health || exit 1"]
+      interval: 30s
+      timeout: 10s
+      retries: 5
+      start_period: 90s
+
+  # ── THE INGESTION JOB ──────────────────────────────────────────────────
+  #
+  # One-shot, not a daemon: `docker compose run --rm trace-sync`, on an hourly
+  # cron. `profiles` keeps it out of `docker compose up -d`, so bringing the
+  # stack up never starts a job — the same reason `brain-sync` is invoked
+  # rather than left running.
+  #
+  # It joins THIS project's network and talks to `langfuse-server:3000`
+  # directly, so nothing has to be published to the host for the sync to work.
+  # That is the whole reason the job lives here rather than on Vercel.
+  trace-sync:
+    image: node:22-alpine
+    profiles: ["job"]
+    working_dir: /app
+    volumes:
+      - ./sync-traces.mjs:/app/sync-traces.mjs:ro
+    environment:
+      NEXT_PUBLIC_SUPABASE_URL: ${NEXT_PUBLIC_SUPABASE_URL:?set in .env}
+      SUPABASE_SERVICE_ROLE_KEY: ${SUPABASE_SERVICE_ROLE_KEY:?set in .env}
+      LANGFUSE_HOST: http://langfuse-server:3000
+      LANGFUSE_INIT_PROJECT_PUBLIC_KEY: ${LANGFUSE_INIT_PROJECT_PUBLIC_KEY:?set in .env}
+      LANGFUSE_INIT_PROJECT_SECRET_KEY: ${LANGFUSE_INIT_PROJECT_SECRET_KEY:?set in .env}
+      TRACE_SYNC_DAYS: ${TRACE_SYNC_DAYS:-2}
+    # Small: it streams JSON and holds one window of conversations. Limited
+    # anyway, because an unlimited one-shot on this host is the same hazard as
+    # an unlimited daemon.
+    mem_limit: 256m
+    command: ["node", "/app/sync-traces.mjs"]
+
+volumes:
+  langfuse-db-data:

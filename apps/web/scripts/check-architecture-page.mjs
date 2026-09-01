@@ -146,7 +146,24 @@ const NOT_YET_RUNNING = [
   // no longer a live trigger that would bring LLM Guard in, so leaving the
   // pair here would force the page to keep marking a decision as open that
   // no longer is one.
-  ["Langfuse", "16.D.3"],
+  // "Langfuse" REMOVED 2026-09-01: 16.D.3 landed, and unlike LiteLLM and LLM
+  // Guard above it landed by BUILDING THE NAMED TOOL rather than by closing
+  // the gap around it. Langfuse v2 runs on the VPS at /opt/verz-langfuse,
+  // localhost-only, fed hourly by a pull job that reads Supabase and pushes in
+  // from inside the network — 1,492 conversations and 1,418 tool calls on
+  // first load.
+  //
+  // This checker found the transition in BOTH directions within a minute,
+  // which is the argument for it existing. First it reported "marked PENDING
+  // on the page, and their roadmap item is DONE" the moment 16.D.3 was struck
+  // through; then, once the page was corrected, it reported the tool as named
+  // with nothing to say it is not running — because the pair was still here.
+  // Neither state is wrong for long, and neither would have been noticed by
+  // reading.
+  //
+  // `tool_calls` remains the system of record. Langfuse is a viewer, which is
+  // why the page's Observability row still says "owned" with Langfuse beside
+  // it rather than instead of it.
   ["Docling", "Phase G"],
   ["pgvector", "Phase G"],
   ["LangBot", "Phase G"],
