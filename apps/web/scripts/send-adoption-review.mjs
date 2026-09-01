@@ -77,20 +77,22 @@ async function fetchAll(table, columns, apply) {
   }
 }
 
-const [conversations, staff, settings] = await Promise.all([
+const [conversations, staff, settings, caps] = await Promise.all([
   fetchAll(
     "ai_conversations",
     // `id` is load-bearing, not padding: the dead-end join below matches
     // conversations by id, and selecting without it made every lookup miss
     // silently and report "no dead ends" — the flattering direction again.
-    "id, created_at, source, requested_by_employee_id, rating, question",
+    "id, created_at, source, requested_by_employee_id, rating, question, cost_usd",
     (q) => q.gte("created_at", since14)
   ),
   fetchAll("employees", "id, active", (q) => q.eq("active", true)),
   fetchAll("settings", "key, value", (q) =>
     q.in("key", ["BRAIN_ADOPTION_TARGET_PEOPLE", "BRAIN_ADOPTION_TARGET_QUESTIONS"])
   ),
+  fetchAll("assistants", "key, spend_cap_usd, spend_cap_action", (q) => q.eq("key", "mira")),
 ]);
+const capRow = caps[0] ?? null;
 
 /**
  * A target that cannot be parsed is REPORTED, never silently defaulted.
@@ -198,6 +200,48 @@ if (staff.length > 0 && peopleNow.size <= Math.max(2, Math.floor(staff.length * 
   lines.push(
     `Reach is ${pct(peopleNow.size, staff.length)}% of staff. At this level the limit is who knows MIRA exists, not how good the answers are.`
   );
+}
+
+/**
+ * ── WHAT IT COST, BECAUSE NOTHING ELSE SAYS SO ─────────────────────────────
+ *
+ * Added 2026-09-01 after a day when **$46.28 was spent and nobody noticed** —
+ * 46% of the $100 daily cap, almost all of it machine traffic from tooling.
+ * The daily digest reports faults and the Overview shows cost on a page; both
+ * were working, and neither told anyone.
+ *
+ * Reported as a WEEKLY TOTAL with the worst single day beside it, not as an
+ * average. An average hides the day that nearly tripped the cap, which is the
+ * only day that mattered — the same reason latency is quoted at p90 here and
+ * not as a mean.
+ *
+ * Machine and eval traffic is counted IN this figure, unlike every other line
+ * in this message. That is deliberate and is the point: adoption is a question
+ * about people, but the bill is not. `limits.ts` counts every call against the
+ * same cap, so a report that excluded tooling would understate the number that
+ * can switch MIRA off.
+ */
+const allWeek = conversations.filter((c) => c.created_at >= since7);
+const weekSpend = allWeek.reduce((n, c) => n + Number(c.cost_usd ?? 0), 0);
+const spendByDay = {};
+for (const c of allWeek) {
+  const d = new Date(new Date(c.created_at).getTime() + 8 * 3600_000).toISOString().slice(0, 10);
+  spendByDay[d] = (spendByDay[d] ?? 0) + Number(c.cost_usd ?? 0);
+}
+const worst = Object.entries(spendByDay).sort((a, b) => b[1] - a[1])[0];
+lines.push(
+  `Spend: $${weekSpend.toFixed(2)} this week, all traffic` +
+    (worst ? ` — worst day $${worst[1].toFixed(2)} (${worst[0]})` : "")
+);
+if (capRow?.spend_cap_usd != null && worst) {
+  const cap = Number(capRow.spend_cap_usd);
+  const pct = Math.round((worst[1] / cap) * 100);
+  if (pct >= 50) {
+    lines.push(
+      `   That worst day was ${pct}% of the $${cap.toFixed(0)} daily cap` +
+        (capRow.spend_cap_action === "refuse" ? ", which refuses real questions when crossed." : ".")
+    );
+  }
 }
 
 lines.push("");

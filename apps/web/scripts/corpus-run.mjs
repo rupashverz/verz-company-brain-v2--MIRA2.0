@@ -50,9 +50,24 @@
  *
  * A changed fact is NOT automatically a bug. The underlying data moves: a
  * renewal is processed, a ticket is closed, hours are logged. So this reports
- * and never fails a build, and it is deliberately NOT in `npm run gate` — 90
- * live questions is roughly $1 and twelve minutes, which is not a thing to put
- * in front of every push.
+ * and never fails a build, and it is deliberately NOT in `npm run gate`.
+ *
+ * ── IT COSTS ~$4 A RUN, NOT THE $1 THIS HEADER USED TO CLAIM ───────────────
+ *
+ * Measured on 2026-09-01 rather than estimated: **$42.31 of machine traffic in
+ * one day**, against a daily spend cap of $100 whose action is `refuse`. Four
+ * baseline runs plus probes and gate suites got 46% of the way to switching
+ * MIRA off for real users.
+ *
+ * The cap does not exempt machine callers, and it should not — the budget is
+ * one budget. But it means a bulk tool like this one can spend the money real
+ * questions need, and the person running it finds out when colleagues start
+ * getting "MIRA has reached today's spending limit".
+ *
+ * So this checks the cap BEFORE it starts, and refuses rather than warns. A
+ * warning on a script somebody has already walked away from is not a control.
+ * `--force` exists for the case where the run genuinely matters more than the
+ * remaining budget, and it says what it is spending.
  *
  * It is a pre-release instrument: record a baseline, make the change, run it,
  * read the twenty questions that moved instead of the ninety that did not.
@@ -76,6 +91,7 @@ const RECORD = process.argv.includes("--baseline");
 const limitArg = process.argv.indexOf("--limit");
 const LIMIT = limitArg > -1 ? Number(process.argv[limitArg + 1]) : Infinity;
 const CONCURRENCY = 6;
+const FORCE = process.argv.includes("--force");
 
 for (const line of fs.readFileSync(path.resolve(here, "..", ".env.local"), "utf8").split("\n")) {
   const m = line.match(/^\s*([A-Z0-9_]+)\s*=\s*(.*)$/);
@@ -95,6 +111,102 @@ console.log(`target: ${BASE}`);
 
 const corpus = JSON.parse(fs.readFileSync(CORPUS, "utf8"));
 const questions = corpus.questions.slice(0, LIMIT);
+
+/**
+ * ── THE SPEND GUARD ────────────────────────────────────────────────────────
+ *
+ * `assistants.spend_cap_usd` is $100/day with `spend_cap_action = 'refuse'`,
+ * and `lib/brain/limits.ts` counts EVERY call against it — human, eval and
+ * machine alike. That is the right design: there is one budget. It also means
+ * this script competes with the people the system exists for, and on
+ * 2026-09-01 it took 46% of a day's cap before anyone noticed.
+ *
+ * Estimated from THIS system's own recent history rather than a constant: the
+ * mean cost of the last few hundred priced calls, times the number of
+ * questions about to be asked. A hardcoded figure would be wrong the first
+ * time the default provider changed — which happened twice today.
+ *
+ * Refuses rather than warns, because a warning printed to a terminal nobody
+ * is watching is not a control. `--force` overrides and prints what it is
+ * about to spend.
+ */
+async function guardSpend(count) {
+  const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
+  const key = process.env.SUPABASE_SERVICE_ROLE_KEY;
+  if (!url || !key) {
+    console.log("  (no Supabase credentials — spend guard skipped, and it says so rather than passing quietly)");
+    return;
+  }
+  const h = { apikey: key, authorization: `Bearer ${key}` };
+  const get = async (p) => {
+    const r = await fetch(`${url}/rest/v1/${p}`, { headers: h });
+    if (!r.ok) throw new Error(`HTTP ${r.status}`);
+    return r.json();
+  };
+
+  // Singapore midnight, matching limits.ts exactly. Using UTC here would read
+  // an eight-hour-old window and under-report the spend for most of the
+  // working day — the same class of bug migration 0025 fixed in the views.
+  const sgNow = new Date(Date.now() + 8 * 3600_000);
+  const startSg = new Date(
+    Date.UTC(sgNow.getUTCFullYear(), sgNow.getUTCMonth(), sgNow.getUTCDate()) - 8 * 3600_000
+  ).toISOString();
+
+  let spentToday = 0;
+  const rows = await get(
+    `ai_conversations?select=cost_usd&created_at=gte.${startSg}&cost_usd=not.is.null&limit=5000`
+  );
+  for (const r of rows) spentToday += Number(r.cost_usd ?? 0);
+
+  // TESTING THE BRANCH THAT MATTERS, WITHOUT SPENDING TO REACH IT.
+  //
+  // The refusal path only fires near the cap, so proving it works would
+  // otherwise mean burning through a day's budget first — and this repository
+  // already records the lesson that a gate which correctly refuses everything
+  // is indistinguishable from a gate that works until you test the case it is
+  // supposed to LET THROUGH, and vice versa.
+  //
+  // Read-only and inert unless explicitly set. It substitutes the one number
+  // that is hard to reach, never the cap and never the decision.
+  if (process.env.CORPUS_ASSUME_SPENT_USD) {
+    spentToday = Number(process.env.CORPUS_ASSUME_SPENT_USD);
+    console.log(`  (CORPUS_ASSUME_SPENT_USD set — pretending $${spentToday.toFixed(2)} is already spent)`);
+  }
+
+  const recent = await get("ai_conversations?select=cost_usd&cost_usd=not.is.null&order=created_at.desc&limit=300");
+  const perCall = recent.length ? recent.reduce((a, r) => a + Number(r.cost_usd ?? 0), 0) / recent.length : 0.05;
+  const projected = perCall * count;
+
+  const [assistant] = await get("assistants?select=spend_cap_usd,spend_cap_action&key=eq.mira");
+  const cap = assistant?.spend_cap_usd != null ? Number(assistant.spend_cap_usd) : null;
+
+  console.log(
+    `spend: $${spentToday.toFixed(2)} used today` +
+      (cap != null ? ` of $${cap.toFixed(2)} (${assistant.spend_cap_action})` : " — no cap set") +
+      ` · this run ≈ $${projected.toFixed(2)} at $${perCall.toFixed(4)}/question`
+  );
+
+  if (cap == null) return;
+  if (spentToday + projected < cap) return;
+
+  const line =
+    `REFUSING: this run would take today's spend to about $${(spentToday + projected).toFixed(2)}, ` +
+    `over the $${cap.toFixed(2)} cap.`;
+  if (!FORCE) {
+    console.error(`\n${line}`);
+    console.error(
+      assistant.spend_cap_action === "refuse"
+        ? "  Crossing it makes MIRA refuse REAL questions for the rest of the Singapore day.\n" +
+          "  Wait for midnight SGT, raise the cap in the console, or pass --force if this run matters more."
+        : "  The cap's action is 'alert', so nothing would break — but the budget is still one budget.\n" +
+          "  Pass --force to go ahead."
+    );
+    process.exit(3);
+  }
+  console.log(`  --force: going ahead anyway. ${line}`);
+}
+
+await guardSpend(questions.length);
 
 // ── fact extraction ────────────────────────────────────────────────────────
 
