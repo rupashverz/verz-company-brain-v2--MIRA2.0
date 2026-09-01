@@ -130,3 +130,102 @@ export function statusFromVerdict(verdict) {
   if (!verdict) return "ok";
   return verdict.failed > 0 ? "degraded" : "ok";
 }
+
+/**
+ * ── ONE RUN OF A SYNC AT A TIME (0196, roadmap 2.4.5.3) ────────────────────
+ *
+ * These two live here rather than in a file of their own for one reason:
+ * every sync script already imports `recordRun` from this module, so taking
+ * the lock costs an existing import and one line at the top of main(). A new
+ * module would be a fifth thing each script has to remember, and the scripts
+ * that forgot would be exactly the ones that could still collide.
+ *
+ * **The collision this prevents is the console button against the crontab**,
+ * not two button presses — the route already dedupes those. Cron runs
+ * `docker compose run --rm brain-sync node scripts/sync-laravel.mjs`, a
+ * different container with no row in `jobs`, so the queue cannot see it and
+ * only a lock both paths take can. Which is why this is called from the SCRIPT
+ * and not from the worker handler: the script is the one thing both paths run.
+ *
+ * ── FAILING OPEN IS THE DECISION, NOT AN OVERSIGHT ─────────────────────────
+ *
+ * An error reaching Supabase, an unapplied 0196, a renamed function — all of
+ * them return `true` and let the sync proceed. A sync that silently stops
+ * running because its bookkeeping was unreachable is worse than a rare
+ * double-run: the double-run leaves evidence in the data and is repairable,
+ * and the silence is neither. Only a genuine `acquired: false` — somebody
+ * else's live lease — stops a run.
+ */
+const SYNC_HOLDER =
+  process.env.SYNC_HOLDER ||
+  process.env.WORKER_ID ||
+  `${process.env.HOSTNAME || "host"}:${process.pid}`;
+
+/**
+ * Take the lock for `connectionKey`, or report who has it.
+ *
+ * Returns { ok, holder, since, reason }. `ok: false` is the only answer a
+ * caller should stop on.
+ */
+export async function acquireSyncSlot(connectionKey, { leaseSeconds = 1800, holder = SYNC_HOLDER } = {}) {
+  try {
+    const supabase = clientFromEnv();
+    if (!supabase) return { ok: true, holder, reason: "no credentials to check the lock with" };
+
+    const { data, error } = await supabase.rpc("acquire_sync_lock", {
+      p_key: connectionKey,
+      p_holder: holder,
+      p_lease_seconds: leaseSeconds,
+    });
+
+    if (error) {
+      // Named rather than swallowed: a missing function is a migration nobody
+      // applied, and that is worth one line of output on every run until
+      // somebody applies it.
+      console.warn(`  (sync lock unavailable for "${connectionKey}": ${error.message} — proceeding without it)`);
+      return { ok: true, holder, reason: error.message };
+    }
+    if (data?.acquired) return { ok: true, holder, since: data.since };
+    return {
+      ok: false,
+      holder: data?.holder ?? "another process",
+      since: data?.since ?? null,
+      reason: `"${connectionKey}" is already being synced by ${data?.holder ?? "another process"}`,
+    };
+  } catch (err) {
+    console.warn(`  (sync lock unavailable for "${connectionKey}": ${err.message ?? err} — proceeding without it)`);
+    return { ok: true, holder, reason: String(err?.message ?? err) };
+  }
+}
+
+/**
+ * Give the lock back. Never throws, for the same reason `recordRun` does not:
+ * a sync that finished correctly must not report a failure because its
+ * bookkeeping could not be cleared. The lease expiry is the backstop if this
+ * never runs at all.
+ */
+export async function releaseSyncSlot(connectionKey, { holder = SYNC_HOLDER } = {}) {
+  try {
+    const supabase = clientFromEnv();
+    if (!supabase) return;
+    await supabase.rpc("release_sync_lock", { p_key: connectionKey, p_holder: holder });
+  } catch {
+    /* the lease expires on its own — see 0196 */
+  }
+}
+
+/**
+ * The one-line form for a sync script: take the lock or leave.
+ *
+ * EXIT 3, not 0 and not 1. Zero would tell cron the sync ran when it did not,
+ * which is the "status column that is always wrong" this file's header
+ * already argues against. One is indistinguishable from a real failure. Three
+ * says something specific happened, and the line above it says what.
+ */
+export async function claimSyncOrExit(connectionKey, options) {
+  const slot = await acquireSyncSlot(connectionKey, options);
+  if (slot.ok) return slot;
+  console.error(`SKIPPED: ${slot.reason}${slot.since ? ` (since ${slot.since})` : ""}.`);
+  console.error("Nothing was written. Re-run once that finishes, or wait for the lease to expire.");
+  process.exit(3);
+}

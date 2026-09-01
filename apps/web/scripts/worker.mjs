@@ -60,13 +60,16 @@ const ONCE = process.argv.includes("--once");
  *
  * `leaseSeconds` must exceed the handler's WORST case. See the header.
  *
- * Deliberately NOT here: the Laravel sync. It runs on cron from this same box
- * and works (exit 0, 19 integrity checks). Moving a working production path
- * onto new infrastructure on the day that infrastructure is born is how you
- * lose both. It becomes a job kind when there is a reason beyond tidiness —
- * wanting its attempts and errors as rows rather than as a log file is a real
- * reason, and it can wait for the queue to have run something less important
- * first.
+ * THE SYNCS USED TO BE DELIBERATELY ABSENT HERE, and the condition that kept
+ * them out has been met rather than waived. The original note read: *"It
+ * becomes a job kind when there is a reason beyond tidiness — wanting its
+ * attempts and errors as rows rather than as a log file is a real reason, and
+ * it can wait for the queue to have run something less important first."*
+ * `connection:test` was that something less important and has run in
+ * production; the reason beyond tidiness is that a failed nightly sync is
+ * currently re-runnable only over SSH, by somebody other than the person who
+ * can see it failed. `sync:run` below, and it spawns the same file cron does
+ * rather than importing it.
  */
 const HANDLERS = {
   /**
@@ -123,7 +126,153 @@ const HANDLERS = {
       return { ...result, key, by: WORKER_ID, ms: Date.now() - started, at: new Date().toISOString() };
     },
   },
+
+  /**
+   * ── sync:run — roadmap 2.4.5.3 / 2.5.1.3 / 2.10.4.1 ─────────────────────
+   *
+   * "Run a sync from the UI." The header of this registry used to say the
+   * Laravel sync was deliberately NOT here, and the condition it set has now
+   * been met, so the reasoning is worth restating rather than deleted:
+   *
+   *   "It becomes a job kind when there is a reason beyond tidiness — wanting
+   *    its attempts and errors as rows rather than as a log file is a real
+   *    reason, and it can wait for the queue to have run something less
+   *    important first."
+   *
+   * `connection:test` was that something less important, and it has run in
+   * production. The reason beyond tidiness is that a sync is currently
+   * re-runnable only over SSH: when a nightly run fails, the person who can
+   * see the failure on `/admin/platform/connections` is not the person with a
+   * shell, and the gap between those two is measured in hours.
+   *
+   * ── IT RUNS THE SAME FILE CRON RUNS, AS A CHILD PROCESS ─────────────────
+   *
+   * Not an import. Three reasons, and the first is the load-bearing one:
+   *
+   *   1. **The sync scripts call `process.exit()`.** Importing one into this
+   *      long-running worker would take the worker down with it on any exit
+   *      path — including the ordinary "another run holds the lock" one.
+   *   2. A crashed sync cannot corrupt the worker's own state or leak a MySQL
+   *      connection into a process that lives for weeks.
+   *   3. It is provably the same code path as the crontab, so a sync that
+   *      works at 02:15 works from the button, and a fix to one is a fix to
+   *      both. The image already carries `scripts/` — the worker and
+   *      brain-sync are built from one Dockerfile precisely so this is true.
+   *
+   * ── THE SCRIPT NAME IS NEVER TAKEN FROM THE PAYLOAD ─────────────────────
+   *
+   * `RUNNABLE_SYNCS` maps a connection KEY to a fixed argv. A payload that
+   * could name a file would make this an arbitrary-command endpoint behind an
+   * admin session, and "the admin console is authenticated" is not an argument
+   * for handing it a shell. An unknown key throws before anything spawns.
+   *
+   * ── EXIT 3 IS NOT A FAILURE ─────────────────────────────────────────────
+   *
+   * `claimSyncOrExit` (0196) exits 3 when another run holds the connection's
+   * lock — the crontab's run, most likely. That is the lock working, so it is
+   * reported as `skipped` and the job SUCCEEDS. Failing it would fill the dead
+   * queue with rows describing correct behaviour, and teach whoever reads that
+   * screen to skim it.
+   */
+  "sync:run": {
+    // Must exceed the worst real run, not the typical one — a short lease
+    // hands the job to a second worker while the first is still running it,
+    // which is the double-delivery `claim_job` exists to prevent, and here it
+    // would mean two syncs. MEASURED from `connection_runs`, 80 runs:
+    // freshdesk max 452s, lark 67s, lark_directory 64s, laravel 15s. 1800s is
+    // four times the worst observed and matches 0196's lease, so the queue and
+    // the lock give up at the same moment rather than one covering for the
+    // other.
+    leaseSeconds: 1800,
+    async run(job) {
+      const key = job.payload?.key;
+      const spec = RUNNABLE_SYNCS[key];
+      if (!spec) {
+        throw new Error(
+          `sync:run has no script for connection '${key}' — add it to RUNNABLE_SYNCS rather than passing a path`
+        );
+      }
+
+      const started = Date.now();
+      const { code, tail } = await runScript(spec.argv, spec.timeoutMs ?? 1_500_000);
+      const ms = Date.now() - started;
+
+      // 3 is the lock refusing, and that is the lock working. See the header.
+      if (code === 3) {
+        return { ok: null, key, skipped: true, detail: tail || "another run holds this connection", ms, by: WORKER_ID };
+      }
+      if (code !== 0) {
+        // Thrown, so the job's own retry and dead-letter handling applies and
+        // the error text lands in `last_error` where the console reads it.
+        throw new Error(`${spec.argv.join(" ")} exited ${code}\n${tail}`);
+      }
+      return { ok: true, key, detail: tail, ms, by: WORKER_ID, at: new Date().toISOString() };
+    },
+  },
 };
+
+/**
+ * Which connections can be run from the console, and with what.
+ *
+ * A FIXED ARGV PER KEY. See the handler header — the payload names a
+ * connection, never a file.
+ *
+ * `live_checks` and `ticket_synthesis` are absent for the same reason
+ * `connection:test` reports them `untestable`: they have no sync script of
+ * their own. `lark_directory` is absent because two scripts write it
+ * (`sync-lark-users` and `sync-lark-group-members`) and running one of them
+ * from a button labelled with the connection's name would do half of what the
+ * label says. That is a UI question, not a queue one, and it is left open
+ * rather than answered wrongly.
+ */
+const RUNNABLE_SYNCS = {
+  laravel: { argv: ["scripts/sync-laravel.mjs"] },
+  lark: { argv: ["scripts/sync-lark.mjs"] },
+  freshdesk: { argv: ["scripts/sync-freshdesk.mjs"] },
+  lark_wiki: { argv: ["scripts/sync-lark-wiki.mjs"] },
+};
+
+/**
+ * Spawn one of the sync scripts and wait for it.
+ *
+ * KEEPS THE TAIL, NOT THE WHOLE LOG. A sync prints thousands of lines and the
+ * result column is read on a web page; the last 4,000 characters carry the
+ * summary and the error, which is what anybody reading this actually wants.
+ * The full output is still in `docker logs`, because stdout is echoed through
+ * rather than swallowed — a job kind whose progress is invisible from the host
+ * is one nobody can debug when the row says only "exited 1".
+ */
+async function runScript(argv, timeoutMs) {
+  const { spawn } = await import("node:child_process");
+  return await new Promise((resolve, reject) => {
+    const child = spawn(process.execPath, argv, { cwd: process.cwd(), env: process.env });
+    let buf = "";
+    const keep = (chunk) => {
+      const s = chunk.toString();
+      process.stdout.write(s);
+      buf = (buf + s).slice(-4000);
+    };
+    child.stdout.on("data", keep);
+    child.stderr.on("data", keep);
+
+    // A hung sync would otherwise hold the lease until the reaper takes it and
+    // hands the same job to another worker — two syncs, which is the one
+    // outcome all of this exists to prevent. Killed well inside the lease.
+    const killer = setTimeout(() => {
+      buf += `\n[worker] killed after ${Math.round(timeoutMs / 1000)}s`;
+      child.kill("SIGKILL");
+    }, timeoutMs);
+
+    child.on("error", (err) => {
+      clearTimeout(killer);
+      reject(err);
+    });
+    child.on("close", (code, signal) => {
+      clearTimeout(killer);
+      resolve({ code: code ?? (signal ? 137 : 1), tail: buf.trim() });
+    });
+  });
+}
 
 /**
  * Per-connection probes. Each returns { ok, detail } or throws.

@@ -38,7 +38,7 @@ import { readFileSync, writeFileSync } from "node:fs";
 import { createClient } from "@supabase/supabase-js";
 import { writeAuditLog } from "./audit-log.mjs";
 import { verifySync } from "./sync-verify.mjs";
-import { recordRun, statusFromVerdict } from "./record-run.mjs";
+import { recordRun, claimSyncOrExit, releaseSyncSlot, statusFromVerdict } from "./record-run.mjs";
 import { classifyTicket } from '../lib/tickets/classify.ts';
 import { canonicalDomain } from "./canonical-domain.mjs";
 import { fetchAllOrdered } from "./paginate.mjs";
@@ -182,6 +182,23 @@ async function fetchFreshdeskTickets(env, limit, monthsBack) {
 async function main() {
   const args = process.argv.slice(2);
   const dryRun = args.includes("--dry-run");
+
+  // ── ONE RUN AT A TIME (0196, roadmap 2.4.5.3) ──────────────────────────
+  //
+  // Taken HERE, in the script, rather than in the console route or the worker
+  // handler, because the script is the one thing both callers run. Cron
+  // invokes this file directly in its own container; the "run now" button
+  // enqueues a job whose handler invokes this same file. A lock either of
+  // them could skip would not be a lock.
+  //
+  // AFTER the dry-run flag is read, deliberately: a dry run writes nothing,
+  // so making it queue behind a real run would stop the one command anybody
+  // reaches for while a sync is misbehaving.
+  //
+  // Fails OPEN — see acquireSyncSlot. Only somebody else's live lease stops
+  // this, and it exits 3 with the holder named rather than 0 (which would
+  // tell cron the sync ran) or 1 (which is indistinguishable from a crash).
+  if (!dryRun) await claimSyncOrExit("freshdesk");
   const full = args.includes("--full");
   const limitArg = args.find((a) => a.startsWith("--limit"));
   const limit = limitArg ? Number(limitArg.split("=")[1] ?? args[args.indexOf(limitArg) + 1]) : null;
@@ -352,7 +369,11 @@ async function main() {
   });
 }
 
-main().catch(async (err) => {
+main()
+  // The lock is released on BOTH paths, and the lease in 0196 is only the
+  // backstop for a process that dies without reaching either.
+  .finally(() => releaseSyncSlot("freshdesk"))
+  .catch(async (err) => {
   console.error("SYNC FAILED:", err);
   // Record the failure, or a sync that has been broken for a week looks
   // identical to one that simply ran a week ago.

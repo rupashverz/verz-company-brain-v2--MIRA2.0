@@ -9,6 +9,13 @@ import { PageHeader, EmptyState } from "@/components/ui/section";
 import { TableWrap, Table, THead, TBody, TR, TH, TD } from "@/components/ui/table";
 import { when } from "@/lib/ui";
 import { TestConnectionButton } from "./test-button";
+import { RunSyncButton } from "./run-button";
+
+/** Mirrors RUNNABLE_SYNCS in scripts/worker.mjs. Deliberately a literal
+ *  rather than a fetch: the worker is the authority on what it can run, and
+ *  the honest way to keep these in step is a check that fails loudly, which
+ *  `npm run eval:runnable-syncs` does, not a lookup that hides a mismatch. */
+const RUNNABLE = new Set(["laravel", "lark", "freshdesk", "lark_wiki"]);
 
 export const dynamic = "force-dynamic";
 
@@ -135,6 +142,17 @@ export default async function ConnectionDetailPage({ params }: { params: { key: 
                 testing here, because Laravel's MySQL host whitelists source
                 IPs and Vercel is not on that list; see the API route. */}
             <TestConnectionButton connectionKey={connection.key} />
+            {/* 2.4.5.3 / 2.5.1.3 / 2.10.4.1 — and only for the connections
+                that HAVE a script. RUNNABLE_SYNCS in worker.mjs is the
+                authority; a button offered for a connection the worker
+                would refuse is a control that looks configured and is not,
+                which this console has already shipped once. `lark_directory`
+                is absent because two scripts write it and running one from a
+                button bearing the connection's name would do half of what
+                the label says. */}
+            {RUNNABLE.has(connection.key) && (
+              <RunSyncButton connectionKey={connection.key} name={connection.name} />
+            )}
           </div>
         }
       />

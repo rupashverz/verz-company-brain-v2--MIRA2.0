@@ -51,7 +51,7 @@ import { execFileSync } from "node:child_process";
 import { readFileSync, writeFileSync } from "node:fs";
 import { createClient } from "@supabase/supabase-js";
 import { writeAuditLog } from "./audit-log.mjs";
-import { recordRun } from "./record-run.mjs";
+import { recordRun, claimSyncOrExit, releaseSyncSlot } from "./record-run.mjs";
 import { connectionScope, assertDepartmentScope } from "./dept-ownership.mjs";
 import {
   scanDocument,
@@ -272,6 +272,14 @@ function sheetTags(markdown) {
 }
 
 async function main() {
+
+  // ── ONE RUN AT A TIME (0196, roadmap 2.4.5.3) ──────────────────────────
+  // Taken in the SCRIPT, because the script is the one thing both callers run
+  // — cron invokes this file directly, and the console's "run now" enqueues a
+  // job whose handler invokes this same file. Skipped on a dry run, which
+  // writes nothing and is the one command anybody reaches for while a sync is
+  // misbehaving. Fails open; see acquireSyncSlot.
+  if (!DRY) await claimSyncOrExit("lark_wiki");
   // WHO OWNS WHAT THIS RUN IS ABOUT TO WRITE — established BEFORE the walk, not
   // after it. Walking 15 documents out of Lark and then discovering there is
   // nowhere legitimate to put them wastes the API calls and, worse, invites the
@@ -602,7 +610,9 @@ function reportCredentials(docs, mode, dry) {
   console.log("════════════════════════════════════════════════════════════════════");
 }
 
-main().catch((err) => {
+main()
+  .finally(() => releaseSyncSlot("lark_wiki"))
+  .catch((err) => {
   console.error("SYNC FAILED:", err.message ?? err);
   process.exit(1);
 });
