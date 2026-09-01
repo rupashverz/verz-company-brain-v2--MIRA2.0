@@ -83,7 +83,40 @@ if (
     hadKey ? "" : "without it this test cannot tell skipping from absence"
   );
 
-  if (hadKey) {
+  /**
+   * ── AND ANTHROPIC HAS TO BE ACTIVE, OR THERE IS NOTHING TO SKIP ──────────
+   *
+   * Added 2026-09-01 after this suite failed for a reason that had nothing to
+   * do with what it tests: Rupash switched Anthropic OFF in the console at
+   * 04:18 and turned OpenRouter on. `pickModel` never offers an inactive
+   * provider, so Anthropic was never attempted, so it never cooled — and the
+   * assertion "it was picked and set aside" reported FAIL for a provider that
+   * was correctly never picked.
+   *
+   * The whole-suite CP8 rule applies to its own preconditions: a test that
+   * cannot reach the behaviour proves nothing about it, and must SAY SO
+   * rather than score it. A red suite that is red because of a routine
+   * configuration change is how a team learns to skim past red suites — the
+   * same conclusion the prompt-cache eval reached about a warm cache today.
+   *
+   * Deliberately not "activate it for the test": provider status is live
+   * routing for 126 people, and a suite that flips it would be changing
+   * production to make itself pass.
+   */
+  const { data: providers } = await (await import("../lib/supabase.ts"))
+    .supabaseService()
+    .from("model_providers")
+    .select("key, status");
+  const anthropicActive = (providers ?? []).some((p) => p.key === "anthropic" && p.status === "active");
+
+  if (hadKey && !anthropicActive) {
+    console.log(
+      "  SKIPPED  the skip-an-unbuildable-provider test  — Anthropic is switched OFF in the console, " +
+        "so it is never picked and there is nothing to skip. Not a failure; re-run when it is active."
+    );
+  }
+
+  if (hadKey && anthropicActive) {
     const saved = process.env.ANTHROPIC_API_KEY;
     const { coolDownProvider, isProviderCooling } = await import("../lib/brain/llm/registry.ts");
 

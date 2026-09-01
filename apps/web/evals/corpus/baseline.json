@@ -1,6 +1,6 @@
 {
   "note": "Reference answers for regression detection, reduced to facts. Regenerate with scripts/corpus-run.mjs --baseline.",
-  "recorded_at": "2026-09-01T03:37:55.990Z",
+  "recorded_at": "2026-09-01T04:10:57.593Z",
   "target": "https://verz-company-brain-v2.vercel.app",
   "count": 87,
   "results": [
@@ -10,101 +10,133 @@
         "dates": [],
         "numbers": [],
         "identifiers": [],
-        "notFound": true,
-        "chars": 508
+        "notFound": false,
+        "chars": 540
       }
     },
     {
       "question": "check SNM's domain, hosting and SSL (ref 1788186515365)",
       "facts": {
         "dates": [
-          "2027-03-01"
+          "2026-11-06",
+          "2027-03-01",
+          "2027-04-06"
         ],
         "numbers": [
+          "10",
           "181",
           "2",
-          "2027",
-          "4"
+          "2599",
+          "29",
+          "3",
+          "30",
+          "3739",
+          "4",
+          "4259",
+          "4452",
+          "5"
         ],
         "identifiers": [
-          "sreenarayanamission.org"
+          "snm.org.sg",
+          "sreenarayanamission.org",
+          "ticket:3739",
+          "ticket:4259",
+          "ticket:4452"
         ],
         "notFound": false,
-        "chars": 1126
+        "chars": 1573
       }
     },
     {
       "question": "check SNM's domain, hosting and SSL (ref 1788187306304)",
       "facts": {
         "dates": [
-          "2027-03-01"
+          "2022-02-25",
+          "2026-11-06",
+          "2027-03-01",
+          "2027-04-06"
         ],
         "numbers": [
+          "10",
           "181",
           "2",
-          "2027",
+          "2.0",
+          "217",
           "2599",
-          "4"
+          "29",
+          "3",
+          "30",
+          "3739",
+          "4",
+          "4259",
+          "4452",
+          "5",
+          "66"
         ],
         "identifiers": [
-          "sreenarayanamission.org"
+          "sreenarayanamission.org",
+          "ticket:3739",
+          "ticket:4259",
+          "ticket:4452"
         ],
         "notFound": false,
-        "chars": 809
+        "chars": 1653
       }
     },
     {
       "question": "Compare Terumo's and Sree Narayana Mission's renewal exposure over the next 12 months and say which needs attention first.",
       "facts": {
         "dates": [
-          "2026-08-31",
-          "2026-09-01",
+          "2023-04-05",
+          "2025-04-06",
+          "2026-04-06",
           "2026-11-06",
           "2027-03-01",
-          "2027-04-06",
-          "2027-08-24",
-          "2027-08-31",
-          "2028-03-25"
+          "2027-04-06"
         ],
         "numbers": [
+          "10",
           "12",
-          "13",
-          "150",
+          "1316",
+          "181",
+          "1893",
           "2",
+          "2024",
           "2025",
-          "2026",
           "2027",
           "217",
+          "24.5",
           "2599",
           "29",
           "3",
           "30",
-          "313",
-          "357",
-          "364",
           "3739",
           "4",
-          "400",
-          "4053",
           "4259",
           "4452",
           "5",
           "6",
           "66",
-          "7",
-          "9"
+          "7"
         ],
         "identifiers": [
+          "snm.org.sg",
+          "sreenarayanamission.org",
           "terumo-asiapacific.ai",
           "terumo-asiapacific.com",
+          "terumo.co.id",
+          "terumo.co.kr",
+          "terumo.co.ph",
+          "terumo.com.au",
+          "terumo.com.vn",
+          "ticket:1316",
+          "ticket:1893",
           "ticket:3739",
-          "ticket:4053",
           "ticket:4259",
-          "ticket:4452",
-          "www.sreenarayanamission.org"
+          "ticket:4452"
         ],
         "notFound": false,
-        "chars": 3380
+        "chars": 2906
       }
     },
     {
@@ -112,17 +144,18 @@
       "facts": {
         "dates": [],
         "numbers": [
+          "10",
           "2",
           "3",
           "4",
-          "9"
+          "5"
         ],
         "identifiers": [
           "gratifygroup.com",
           "peiying.chong"
         ],
         "notFound": false,
-        "chars": 524
+        "chars": 525
       }
     },
     {
@@ -131,10 +164,11 @@
         "dates": [],
         "numbers": [
           "0799",
+          "10",
           "2",
           "3",
           "4",
-          "9",
+          "5",
           "9689"
         ],
         "identifiers": [
@@ -142,7 +176,7 @@
           "kaysasia.com"
         ],
         "notFound": false,
-        "chars": 503
+        "chars": 504
       }
     },
     {
@@ -156,24 +190,27 @@
         "numbers": [
           "10",
           "10.5",
+          "12",
           "2",
-          "4",
+          "5",
           "7",
           "780",
-          "8",
-          "9"
+          "8"
         ],
         "identifiers": [
           "alstern-spec.com",
+          "alstern-specialist.com",
           "einstein-int-edu.com",
+          "fort.com.sg",
           "fort780.com.sg",
           "geoalliance.com.sg",
+          "gmail.com",
           "hinthamart.com.sg",
           "shieldplus.com.sg",
           "simplywills.com.sg"
         ],
-        "notFound": true,
-        "chars": 1501
+        "notFound": false,
+        "chars": 1884
       }
     },
     {
@@ -181,18 +218,18 @@
       "facts": {
         "dates": [],
         "numbers": [
+          "10",
           "2",
           "3",
           "4",
           "5",
-          "62506813",
-          "9"
+          "62506813"
         ],
         "identifiers": [
           "carecorner.org.sg"
         ],
         "notFound": false,
-        "chars": 516
+        "chars": 517
       }
     },
     {
@@ -204,7 +241,7 @@
         ],
         "identifiers": [],
         "notFound": false,
-        "chars": 516
+        "chars": 543
       }
     },
     {
@@ -216,14 +253,14 @@
           "2026-08-15"
         ],
         "numbers": [
-          "11",
+          "10",
           "177",
           "2",
           "2024",
           "2025",
-          "4",
-          "507",
-          "9"
+          "3",
+          "5",
+          "507"
         ],
         "identifiers": [
           "csm-works.com",
@@ -232,43 +269,36 @@
           "stereo.com.sg",
           "ws.com.sg"
         ],
-        "notFound": true,
-        "chars": 1713
+        "notFound": false,
+        "chars": 1643
       }
     },
     {
       "question": "For beautylanguage.com - what is their contract value, and how many service credit hours remain?",
       "facts": {
         "dates": [
-          "2026-05-27",
           "2026-09-24",
           "2027-01-21"
         ],
         "numbers": [
-          "1200",
-          "1260",
+          "10",
           "142",
           "2",
           "21",
-          "24465",
+          "23",
           "2460",
           "2903",
           "3",
           "30",
-          "4",
-          "4384",
           "5",
           "9"
         ],
         "identifiers": [
           "beautylanguage.com",
-          "ticket:24465",
-          "ticket:2903",
-          "ticket:4384",
-          "www.beautylanguage.com"
+          "ticket:2903"
         ],
         "notFound": false,
-        "chars": 1814
+        "chars": 1606
       }
     },
     {
@@ -279,34 +309,21 @@
           "2027-01-21"
         ],
         "numbers": [
-          "1306",
+          "10",
           "142",
-          "2",
-          "2007",
-          "2021",
-          "2026",
+          "2.0",
           "21",
-          "24465",
           "2903",
-          "3",
           "30",
-          "4",
-          "4384",
           "5",
-          "840",
           "9"
         ],
         "identifiers": [
           "beautylanguage.com",
-          "ticket:1306",
-          "ticket:2007",
-          "ticket:24465",
-          "ticket:2903",
-          "ticket:4384",
-          "ticket:840"
+          "ticket:2903"
         ],
-        "notFound": true,
-        "chars": 1571
+        "notFound": false,
+        "chars": 1113
       }
     },
     {
@@ -316,50 +333,40 @@
         "numbers": [],
         "identifiers": [],
         "notFound": false,
-        "chars": 343
+        "chars": 358
       }
     },
     {
       "question": "good ! can help to check the expiry date of SNM",
       "facts": {
         "dates": [
-          "2023-04-05",
-          "2025-04-06",
-          "2026-04-06",
           "2026-11-06",
           "2027-03-01",
           "2027-04-06"
         ],
         "numbers": [
-          "1316",
-          "148",
-          "1893",
+          "10",
+          "181",
           "2",
-          "2.0",
           "217",
           "2599",
           "29",
           "3",
           "3739",
           "4",
-          "412",
           "4259",
           "4452",
           "5",
-          "6",
-          "66",
-          "9"
+          "66"
         ],
         "identifiers": [
-          "ticket:1316",
-          "ticket:1893",
+          "sreenarayanamission.org",
           "ticket:3739",
           "ticket:4259",
-          "ticket:4452",
-          "www.sreenarayanamission.org"
+          "ticket:4452"
         ],
         "notFound": false,
-        "chars": 1399
+        "chars": 1089
       }
     },
     {
@@ -383,16 +390,15 @@
           "2027-03-01"
         ],
         "numbers": [
+          "181",
           "2",
-          "2599",
-          "4",
-          "424"
+          "5"
         ],
         "identifiers": [
-          "www.sreenarayanamission.org"
+          "sreenarayanamission.org"
         ],
         "notFound": false,
-        "chars": 478
+        "chars": 432
       }
     },
     {
@@ -404,23 +410,45 @@
         ],
         "numbers": [
           "28",
-          "4"
+          "454",
+          "5"
         ],
         "identifiers": [
-          "www.effectaudio.com"
+          "effectaudio.com"
         ],
         "notFound": false,
-        "chars": 375
+        "chars": 447
       }
     },
     {
       "question": "how many services verz has with us ?",
       "facts": {
-        "dates": [],
-        "numbers": [],
-        "identifiers": [],
+        "dates": [
+          "2026-09-21"
+        ],
+        "numbers": [
+          "11",
+          "12",
+          "2",
+          "20",
+          "2025",
+          "26",
+          "27",
+          "3",
+          "4",
+          "5",
+          "6",
+          "7"
+        ],
+        "identifiers": [
+          "marahcreative.com",
+          "sg.verzdesign.com",
+          "themes.verzdesign.com",
+          "verzdesign.com",
+          "verzlab.com"
+        ],
         "notFound": false,
-        "chars": 448
+        "chars": 1295
       }
     },
     {
@@ -429,16 +457,14 @@
         "dates": [],
         "numbers": [
           "10",
-          "10.5",
           "2",
           "3",
-          "4",
-          "780",
-          "9"
+          "5",
+          "780"
         ],
         "identifiers": [],
         "notFound": false,
-        "chars": 679
+        "chars": 421
       }
     },
     {
@@ -449,40 +475,46 @@
           "40"
         ],
         "identifiers": [],
-        "notFound": true,
-        "chars": 431
+        "notFound": false,
+        "chars": 581
       }
     },
     {
       "question": "I am talking about terumo renewal records which you have shared below There are 7 Terumo-related records on file, so I need to know which one you mean before pulling renewal details: - Terumo Asia Holdings Pte. Ltd. — infrastructure client (no maintenance contract, but live services; site: terumo-asiapacific.ai) - Terumo Indonesia (2024 MT) — maintained, live maintenance contract (terumo.co.id, terumo.co.ph) - Terumo 4 websites (2024 MT) — no dated records on file (terumo.co.ph) - Terumo Australia — lapsed (terumo.com.au) - Terumo Vietnam — lapsed (terumo.com.vn) - Terumo Korea — lapsed (terumo.co.kr) - Ichimura Masaki — maintained (terumo-asiapacific.com) But I commented that this is wrong data as client renewed all sites and just confirmed last month and starting from 1 sep 2026.",
       "facts": {
         "dates": [
-          "2025-09-01",
+          "2025-10-14",
+          "2025-12-06",
+          "2026-04-15",
           "2026-08-31",
           "2026-09-01",
-          "2027-08-31",
-          "2028-03-25"
+          "2027-08-24",
+          "2027-08-31"
         ],
         "numbers": [
+          "10",
           "13",
-          "150",
           "2",
+          "2024",
           "2025",
           "2026",
           "3",
           "313",
+          "357",
           "364",
+          "3935",
+          "3936",
+          "3937",
           "4",
           "4047",
           "4053",
-          "4739",
           "5",
           "6",
+          "7",
           "9"
         ],
         "identifiers": [
           "bform.terumo.co.th",
-          "terumo-asiapacific.ai",
           "terumo-asiapacific.com",
           "terumo.co.id",
           "terumo.co.kr",
@@ -490,24 +522,26 @@
           "terumo.co.th",
           "terumo.com.au",
           "terumo.com.vn",
+          "ticket:3935",
+          "ticket:3936",
+          "ticket:3937",
           "ticket:4047",
-          "ticket:4053",
-          "ticket:4739",
-          "www.terumo-asiapacific.com",
-          "www.terumo.co.id"
+          "ticket:4053"
         ],
         "notFound": false,
-        "chars": 2605
+        "chars": 3147
       }
     },
     {
       "question": "In two sentences, what does Verz's SOP say about clearing a Cloudflare cache?",
       "facts": {
         "dates": [],
-        "numbers": [],
+        "numbers": [
+          "2.0"
+        ],
         "identifiers": [],
         "notFound": false,
-        "chars": 585
+        "chars": 652
       }
     },
     {
@@ -516,8 +550,8 @@
         "dates": [],
         "numbers": [],
         "identifiers": [],
-        "notFound": true,
-        "chars": 458
+        "notFound": false,
+        "chars": 520
       }
     },
     {
@@ -525,23 +559,22 @@
       "facts": {
         "dates": [
           "2025-10-14",
+          "2026-09-01",
           "2027-08-31"
         ],
         "numbers": [
-          "13",
-          "2026",
+          "10",
+          "2",
+          "3",
           "322",
-          "3936",
-          "4361",
-          "4826",
-          "9"
+          "4",
+          "5"
         ],
         "identifiers": [
-          "terumo.com.au",
-          "ticket:3936"
+          "terumo.com.au"
         ],
         "notFound": false,
-        "chars": 945
+        "chars": 1096
       }
     },
     {
@@ -549,21 +582,22 @@
       "facts": {
         "dates": [
           "2025-10-14",
+          "2026-09-01",
           "2027-08-31"
         ],
         "numbers": [
+          "10",
           "13",
+          "2026",
           "322",
-          "3936",
-          "9"
+          "3936"
         ],
         "identifiers": [
-          "terumo.co.jp",
           "terumo.com.au",
           "ticket:3936"
         ],
         "notFound": false,
-        "chars": 980
+        "chars": 843
       }
     },
     {
@@ -573,70 +607,68 @@
         "numbers": [],
         "identifiers": [],
         "notFound": false,
-        "chars": 260
+        "chars": 270
       }
     },
     {
       "question": "is this website https://www.tipex.com.sg/ hosted by us?",
       "facts": {
         "dates": [
-          "2025-08-19",
           "2027-03-10"
         ],
         "numbers": [
+          "10",
           "2",
+          "2027",
           "3",
           "4",
-          "9"
+          "40",
+          "5"
         ],
         "identifiers": [
           "fortunefood.com.sg",
           "psccorporation.com",
           "tipex.com.sg",
-          "www.topseller.com.sg"
+          "topseller.com.sg"
         ],
         "notFound": false,
-        "chars": 886
+        "chars": 890
       }
     },
     {
       "question": "it is not showing the Terumo 13 websites (2026 MT)\" — WP Maintenance (Secure), 1 Sep 2026 → 31 Aug 2027",
       "facts": {
         "dates": [
-          "2026-08-31",
           "2026-09-01",
           "2027-08-31"
         ],
         "numbers": [
+          "10",
+          "12",
           "13",
-          "150",
-          "2",
+          "2024",
           "2025",
           "2026",
           "313",
           "364",
           "4",
-          "4047",
           "4361",
           "4739",
           "4826",
           "9"
         ],
         "identifiers": [
-          "bform.terumo.co.th",
           "terumo-asiapacific.com",
           "terumo.co.id",
-          "terumo.co.jp",
           "terumo.co.kr",
           "terumo.co.ph",
           "terumo.co.th",
           "terumo.com.au",
           "terumo.com.vn",
-          "ticket:4047",
           "ticket:4739"
         ],
         "notFound": false,
-        "chars": 2152
+        "chars": 2105
       }
     },
     {
@@ -646,7 +678,7 @@
         "numbers": [],
         "identifiers": [],
         "notFound": false,
-        "chars": 487
+        "chars": 499
       }
     },
     {
@@ -655,8 +687,8 @@
         "dates": [],
         "numbers": [],
         "identifiers": [],
-        "notFound": true,
-        "chars": 448
+        "notFound": false,
+        "chars": 600
       }
     },
     {
@@ -666,7 +698,7 @@
         "numbers": [],
         "identifiers": [],
         "notFound": false,
-        "chars": 242
+        "chars": 303
       }
     },
     {
@@ -681,12 +713,16 @@
           "2027-04-06"
         ],
         "numbers": [
+          "0.5",
+          "10",
           "1316",
+          "15.5",
+          "181",
           "1893",
           "2",
-          "2023",
-          "2026",
           "217",
+          "24.5",
+          "25",
           "2599",
           "29",
           "3",
@@ -701,17 +737,15 @@
           "9"
         ],
         "identifiers": [
-          "snm.org.sg",
           "sreenarayanamission.org",
           "ticket:1316",
           "ticket:1893",
           "ticket:3739",
           "ticket:4259",
-          "ticket:4452",
-          "www.sreenarayanamission.org"
+          "ticket:4452"
         ],
         "notFound": false,
-        "chars": 1967
+        "chars": 1868
       }
     },
     {
@@ -723,7 +757,7 @@
         ],
         "identifiers": [],
         "notFound": false,
-        "chars": 256
+        "chars": 386
       }
     },
     {
@@ -735,76 +769,67 @@
           "2027-05-14"
         ],
         "numbers": [
+          "10",
           "2",
           "2118",
           "3",
-          "3384",
-          "4",
+          "46",
           "4621",
-          "6250",
-          "6813",
-          "6978",
-          "8",
-          "8686",
-          "9"
+          "5",
+          "62506813",
+          "69783384",
+          "8686"
         ],
         "identifiers": [
           "carecorner.org.sg",
-          "ticket:4621",
-          "www.carecorner.org.sg"
+          "ticket:4621"
         ],
         "notFound": false,
-        "chars": 2062
+        "chars": 1802
       }
     },
     {
       "question": "Quick check, for tower club, I think we are on VPS hosting for their main website. They want to build a 30th anniversary microsite. Can we deploy another website on the same hosting?",
       "facts": {
         "dates": [
-          "2026-01-28",
-          "2026-05-27",
           "2027-01-29",
           "2027-05-29"
         ],
         "numbers": [
+          "10",
           "10.5",
           "120",
-          "13",
-          "14.5",
+          "150",
           "2",
           "3",
-          "30",
-          "3909",
-          "4",
           "40",
           "4618",
-          "9"
+          "5",
+          "80"
         ],
         "identifiers": [
-          "ticket:3909",
           "ticket:4618",
-          "tower-club.com.sg",
-          "www.tower-club.com.sg"
+          "tower-club.com.sg"
         ],
         "notFound": false,
-        "chars": 1684
+        "chars": 2187
       }
     },
     {
       "question": "SNM domain expiring on which date ?",
       "facts": {
-        "dates": [],
+        "dates": [
+          "2027-03-01"
+        ],
         "numbers": [
-          "2",
-          "3",
-          "4",
-          "9"
+          "181",
+          "5"
         ],
         "identifiers": [
-          "snm.com"
+          "sreenarayanamission.org"
         ],
         "notFound": false,
-        "chars": 438
+        "chars": 856
       }
     },
     {
@@ -816,41 +841,46 @@
           "2027-04-06"
         ],
         "numbers": [
+          "10",
+          "181",
           "2",
-          "217",
           "2599",
+          "29",
           "3",
           "3739",
           "4",
           "4259",
-          "443",
           "4452",
-          "66",
-          "9"
+          "5",
+          "66"
         ],
         "identifiers": [
+          "snm.org.sg",
+          "sreenarayanamission.org",
           "ticket:3739",
           "ticket:4259",
-          "ticket:4452",
-          "www.sreenarayanamission.org"
+          "ticket:4452"
         ],
         "notFound": false,
-        "chars": 942
+        "chars": 929
       }
     },
     {
       "question": "snm hosting expiring on which date ?",
       "facts": {
-        "dates": [],
+        "dates": [
+          "2027-03-01"
+        ],
         "numbers": [
           "2",
-          "3",
-          "4",
-          "9"
+          "2599",
+          "5"
         ],
-        "identifiers": [],
+        "identifiers": [
+          "sreenarayanamission.org"
+        ],
         "notFound": false,
-        "chars": 503
+        "chars": 494
       }
     },
     {
@@ -862,7 +892,7 @@
         ],
         "identifiers": [],
         "notFound": false,
-        "chars": 301
+        "chars": 368
       }
     },
     {
@@ -879,21 +909,19 @@
           "2",
           "26",
           "31",
-          "4",
           "40",
           "4193",
+          "5",
           "6075",
-          "9",
           "9488"
         ],
         "identifiers": [
           "graininternational.com",
           "graininternational.com.sg",
-          "ticket:4193",
-          "www.graininternational.com"
+          "ticket:4193"
         ],
-        "notFound": true,
-        "chars": 1935
+        "notFound": false,
+        "chars": 1879
       }
     },
     {
@@ -908,9 +936,59 @@
           "2027-04-06"
         ],
         "numbers": [
+          "10",
           "1316",
+          "181",
           "1893",
           "2",
+          "2.0",
+          "2023",
+          "2026",
+          "217",
+          "2599",
+          "29",
+          "3",
+          "30",
+          "3739",
+          "4",
+          "4259",
+          "4452",
+          "5",
+          "6",
+          "66",
+          "9"
+        ],
+        "identifiers": [
+          "snm.org.sg",
+          "sreenarayanamission.org",
+          "ticket:1316",
+          "ticket:1893",
+          "ticket:3739",
+          "ticket:4259",
+          "ticket:4452"
+        ],
+        "notFound": false,
+        "chars": 1883
+      }
+    },
+    {
+      "question": "tell me about SNM ?",
+      "facts": {
+        "dates": [
+          "2023-04-05",
+          "2025-04-06",
+          "2026-04-06",
+          "2026-11-06",
+          "2027-03-01",
+          "2027-04-06"
+        ],
+        "numbers": [
+          "10",
+          "1316",
+          "181",
+          "1893",
+          "2",
+          "2.0",
           "2023",
           "2026",
           "217",
@@ -935,56 +1013,10 @@
           "ticket:1893",
           "ticket:3739",
           "ticket:4259",
-          "ticket:4452",
-          "v188189.serveradd.com",
-          "www.sreenarayanamission.org"
+          "ticket:4452"
         ],
         "notFound": false,
-        "chars": 2069
-      }
-    },
-    {
-      "question": "tell me about SNM ?",
-      "facts": {
-        "dates": [
-          "2023-04-05",
-          "2025-04-06",
-          "2026-04-06",
-          "2026-11-06",
-          "2027-03-01",
-          "2027-04-06"
-        ],
-        "numbers": [
-          "1316",
-          "1893",
-          "2",
-          "2026",
-          "217",
-          "2599",
-          "29",
-          "3",
-          "30",
-          "3739",
-          "4",
-          "4259",
-          "4452",
-          "5",
-          "6",
-          "66",
-          "9"
-        ],
-        "identifiers": [
-          "snm.org.sg",
-          "sreenarayanamission.org",
-          "ticket:1316",
-          "ticket:1893",
-          "ticket:3739",
-          "ticket:4259",
-          "ticket:4452",
-          "www.sreenarayanamission.org"
-        ],
-        "notFound": false,
-        "chars": 1872
+        "chars": 1931
       }
     },
     {
@@ -992,27 +1024,28 @@
       "facts": {
         "dates": [
           "2022-02-25",
-          "2025-07-03",
-          "2025-12-04",
+          "2025-04-06",
           "2026-04-06",
           "2026-07-06",
-          "2026-08-01",
           "2026-08-19",
           "2026-08-21",
-          "2026-08-31",
           "2026-10-30",
           "2026-11-06",
           "2027-03-01",
           "2027-04-06"
         ],
         "numbers": [
+          "10",
           "15746",
-          "18",
+          "181",
+          "1893",
           "2",
           "200",
+          "2022",
+          "2025",
           "21445",
-          "21789",
-          "25",
+          "217",
+          "23",
           "2599",
           "29",
           "3",
@@ -1023,33 +1056,32 @@
           "4259",
           "4452",
           "5",
+          "6",
           "60",
           "66",
-          "9",
-          "90",
+          "7",
           "9877"
         ],
         "identifiers": [
           "snm.org.sg",
           "sreenarayanamission.org",
           "ticket:15746",
+          "ticket:1893",
           "ticket:21445",
-          "ticket:21789",
           "ticket:3739",
           "ticket:4259",
           "ticket:4452",
           "v188189.serveradd.com",
-          "www.sreenarayanamission.org"
+          "vodien.com"
         ],
-        "notFound": true,
-        "chars": 3640
+        "notFound": false,
+        "chars": 3461
       }
     },
     {
       "question": "tell me about starflorist ?",
       "facts": {
         "dates": [
-          "2026-08-27",
           "2027-02-12",
           "2027-08-04",
           "2027-08-14"
@@ -1062,6 +1094,8 @@
           "32",
           "32025",
           "32326",
+          "337",
+          "347",
           "4",
           "40",
           "4419",
@@ -1069,7 +1103,6 @@
           "5",
           "6",
           "7",
-          "9",
           "9111",
           "9290"
         ],
@@ -1078,11 +1111,10 @@
           "ticket:32025",
           "ticket:32326",
           "ticket:4419",
-          "ticket:4574",
-          "www.starflorist.com.sg"
+          "ticket:4574"
         ],
-        "notFound": true,
-        "chars": 2217
+        "notFound": false,
+        "chars": 2185
       }
     },
     {
@@ -1090,16 +1122,17 @@
       "facts": {
         "dates": [],
         "numbers": [
+          "10",
           "2",
           "3",
           "4",
-          "9"
+          "5"
         ],
         "identifiers": [
           "kingdee.com"
         ],
         "notFound": false,
-        "chars": 1011
+        "chars": 954
       }
     },
     {
@@ -1115,23 +1148,80 @@
           "112.80",
           "1404",
           "2",
-          "2.0",
-          "4",
-          "6",
+          "2027",
+          "273",
+          "275",
+          "5",
           "96",
           "9630"
         ],
         "identifiers": [
           "live.hk",
-          "pequimcapital.com.sg",
-          "www.pequimcapital.com.sg"
+          "pequimcapital.com.sg"
         ],
         "notFound": false,
-        "chars": 1534
+        "chars": 1665
       }
     },
     {
       "question": "Tell me everything about SNM",
+      "facts": {
+        "dates": [
+          "2023-04-05",
+          "2023-12-28",
+          "2025-04-06",
+          "2025-07-03",
+          "2025-11-06",
+          "2026-04-06",
+          "2026-07-06",
+          "2026-08-21",
+          "2026-11-06",
+          "2027-03-01",
+          "2027-04-06"
+        ],
+        "numbers": [
+          "10",
+          "1316",
+          "15.5",
+          "181",
+          "1893",
+          "2",
+          "2025",
+          "2027",
+          "217",
+          "24.5",
+          "2599",
+          "29",
+          "3",
+          "30",
+          "3739",
+          "4",
+          "4023",
+          "4259",
+          "4452",
+          "5",
+          "6",
+          "66",
+          "9",
+          "9877"
+        ],
+        "identifiers": [
+          "nishani.hassan",
+          "snm.org.sg",
+          "sreenarayanamission.org",
+          "ticket:1316",
+          "ticket:1893",
+          "ticket:3739",
+          "ticket:4259",
+          "ticket:4452",
+          "v188189.serveradd.com"
+        ],
+        "notFound": false,
+        "chars": 3388
+      }
+    },
+    {
+      "question": "tell me everything about SNM?",
       "facts": {
         "dates": [
           "2023-04-05",
@@ -1147,16 +1237,16 @@
           "2027-04-06"
         ],
         "numbers": [
+          "10",
           "1316",
-          "15.5",
           "15746",
+          "181",
           "1893",
           "2",
           "2025",
           "21445",
           "217",
           "24.5",
-          "25",
           "2599",
           "29",
           "3",
@@ -1183,78 +1273,20 @@
           "ticket:21445",
           "ticket:3739",
           "ticket:4259",
-          "ticket:4452",
-          "v188189.serveradd.com",
-          "www.sreenarayanamission.org"
+          "ticket:4452"
         ],
         "notFound": false,
-        "chars": 3081
-      }
-    },
-    {
-      "question": "tell me everything about SNM?",
-      "facts": {
-        "dates": [
-          "2023-04-05",
-          "2025-04-06",
-          "2026-04-06",
-          "2026-11-06",
-          "2027-03-01",
-          "2027-04-06"
-        ],
-        "numbers": [
-          "0.5",
-          "1316",
-          "15.5",
-          "1893",
-          "2",
-          "2.0",
-          "2023",
-          "2026",
-          "217",
-          "24.5",
-          "25",
-          "2599",
-          "29",
-          "3",
-          "30",
-          "3739",
-          "4",
-          "4023",
-          "4259",
-          "4452",
-          "5",
-          "6",
-          "66",
-          "9",
-          "9877"
-        ],
-        "identifiers": [
-          "nishani.hassan",
-          "snm.org.sg",
-          "sreenarayanamission.org",
-          "ticket:1316",
-          "ticket:1893",
-          "ticket:3739",
-          "ticket:4259",
-          "ticket:4452",
-          "www.sreenarayanamission.org"
-        ],
-        "notFound": false,
-        "chars": 2515
+        "chars": 3067
       }
     },
     {
       "question": "tell which which hosting expiring today ?",
       "facts": {
         "dates": [],
-        "numbers": [
-          "30",
-          "7"
-        ],
+        "numbers": [],
         "identifiers": [],
         "notFound": true,
-        "chars": 422
+        "chars": 339
       }
     },
     {
@@ -1262,12 +1294,12 @@
       "facts": {
         "dates": [],
         "numbers": [
+          "10",
           "2",
           "2024",
           "3",
           "4",
-          "7",
-          "9"
+          "5"
         ],
         "identifiers": [
           "terumo-asiapacific.ai",
@@ -1279,7 +1311,7 @@
           "terumo.com.vn"
         ],
         "notFound": false,
-        "chars": 1050
+        "chars": 1072
       }
     },
     {
@@ -1288,12 +1320,10 @@
         "dates": [
           "2026-09-01"
         ],
-        "numbers": [
-          "2.0"
-        ],
+        "numbers": [],
         "identifiers": [],
-        "notFound": true,
-        "chars": 1539
+        "notFound": false,
+        "chars": 1476
       }
     },
     {
@@ -1301,18 +1331,14 @@
       "facts": {
         "dates": [
           "2022-08-16",
-          "2022-08-26",
           "2023-08-25",
-          "2023-09-04",
           "2025-09-04",
           "2026-08-18",
-          "2026-08-31",
-          "2026-10-22"
+          "2026-08-31"
         ],
         "numbers": [
-          "14",
+          "10",
           "2",
-          "200",
           "2024",
           "24",
           "25",
@@ -1320,63 +1346,63 @@
           "4",
           "40",
           "5",
-          "9",
           "92301700"
         ],
         "identifiers": [
-          "cpanel.undergroundwines.com.sg",
-          "suspendedpage.cgi",
           "undergroundwines.com.sg"
         ],
         "notFound": false,
-        "chars": 2571
+        "chars": 1886
       }
     },
     {
       "question": "Websiet name is https://www.carecorner.org.sg/",
       "facts": {
         "dates": [
+          "2024-11-11",
           "2026-05-20",
           "2026-10-17",
           "2027-05-14"
         ],
         "numbers": [
+          "10",
+          "19",
           "2",
-          "20",
-          "2023",
-          "2025",
-          "2026",
+          "2.0",
           "2118",
           "3",
           "4",
-          "42",
-          "50",
+          "5",
+          "69783384",
           "8",
-          "8686",
-          "9"
+          "8686"
         ],
         "identifiers": [
           "carecorner.org.sg"
         ],
         "notFound": false,
-        "chars": 1570
+        "chars": 1648
       }
     },
     {
       "question": "what about kingdee.? com",
       "facts": {
-        "dates": [],
+        "dates": [
+          "2026-08-24",
+          "2027-02-04"
+        ],
         "numbers": [
-          "2",
+          "29",
           "3",
-          "4",
-          "9"
+          "32",
+          "510",
+          "8"
         ],
         "identifiers": [
           "kingdee.com"
         ],
         "notFound": false,
-        "chars": 510
+        "chars": 797
       }
     },
     {
@@ -1389,13 +1415,15 @@
         "numbers": [
           "29",
           "3",
-          "32"
+          "32",
+          "510",
+          "8"
         ],
         "identifiers": [
           "kingdee.com"
         ],
-        "notFound": true,
-        "chars": 640
+        "notFound": false,
+        "chars": 906
       }
     },
     {
@@ -1405,7 +1433,7 @@
         "numbers": [],
         "identifiers": [],
         "notFound": false,
-        "chars": 473
+        "chars": 456
       }
     },
     {
@@ -1420,17 +1448,17 @@
         "numbers": [
           "10",
           "13",
+          "2.0",
           "2026",
           "322",
-          "3936",
-          "9"
+          "3936"
         ],
         "identifiers": [
           "terumo.com.au",
           "ticket:3936"
         ],
         "notFound": false,
-        "chars": 1760
+        "chars": 1771
       }
     },
     {
@@ -1440,32 +1468,39 @@
           "2026-10-17"
         ],
         "numbers": [
-          "4",
-          "46"
+          "2",
+          "336",
+          "46",
+          "5"
         ],
         "identifiers": [
-          "carecorner.org.sg",
-          "www.carecorner.org.sg"
+          "carecorner.org.sg"
         ],
         "notFound": false,
-        "chars": 850
+        "chars": 740
       }
     },
     {
       "question": "What hosting does CareCorner have and when does it expire? (ref 1788190148773)",
       "facts": {
         "dates": [
-          "2026-10-17"
+          "2026-10-17",
+          "2027-05-14"
         ],
         "numbers": [
-          "4",
-          "46"
+          "10",
+          "2",
+          "336",
+          "46",
+          "4621",
+          "5"
         ],
         "identifiers": [
-          "www.carecorner.org.sg"
+          "carecorner.org.sg",
+          "ticket:4621"
         ],
         "notFound": false,
-        "chars": 524
+        "chars": 949
       }
     },
     {
@@ -1475,16 +1510,17 @@
           "2026-10-17"
         ],
         "numbers": [
+          "2027",
           "4",
           "400",
           "46",
           "5"
         ],
         "identifiers": [
-          "www.carecorner.org.sg"
+          "carecorner.org.sg"
         ],
         "notFound": false,
-        "chars": 845
+        "chars": 814
       }
     },
     {
@@ -1494,16 +1530,17 @@
           "2027-03-01"
         ],
         "numbers": [
+          "181",
           "2",
           "2599",
-          "4",
-          "9"
+          "5"
         ],
         "identifiers": [
-          "www.sreenarayanamission.org"
+          "sreenarayanamission.org",
+          "v188189.serveradd.com"
         ],
         "notFound": false,
-        "chars": 514
+        "chars": 525
       }
     },
     {
@@ -1514,16 +1551,16 @@
           "2027-08-31"
         ],
         "numbers": [
+          "10",
           "322",
-          "3936",
-          "9"
+          "3936"
         ],
         "identifiers": [
           "terumo.com.au",
           "ticket:3936"
         ],
         "notFound": false,
-        "chars": 1097
+        "chars": 888
       }
     },
     {
@@ -1535,7 +1572,9 @@
           "2027-04-06"
         ],
         "numbers": [
+          "10",
           "2",
+          "217",
           "2599",
           "29",
           "3",
@@ -1545,16 +1584,16 @@
           "4259",
           "4452",
           "5",
-          "9"
+          "66"
         ],
         "identifiers": [
+          "sreenarayanamission.org",
           "ticket:3739",
           "ticket:4259",
-          "ticket:4452",
-          "www.sreenarayanamission.org"
+          "ticket:4452"
         ],
         "notFound": false,
-        "chars": 1639
+        "chars": 1765
       }
     },
     {
@@ -1563,8 +1602,8 @@
         "dates": [],
         "numbers": [],
         "identifiers": [],
-        "notFound": true,
-        "chars": 424
+        "notFound": false,
+        "chars": 419
       }
     },
     {
@@ -1577,22 +1616,27 @@
         "numbers": [
           "2",
           "3",
+          "3705",
           "4",
+          "4137",
+          "4210",
+          "4834",
           "5",
           "6",
           "7",
-          "8"
+          "702",
+          "8499"
         ],
         "identifiers": [
           "verz1.com",
+          "verzconsulting.com",
           "verzdesign.com",
+          "verzdigital.com",
           "verzlab.com",
-          "verztest.com",
-          "www.verzdesign.com",
-          "www.verzdigital.com"
+          "verztest.com"
         ],
         "notFound": false,
-        "chars": 724
+        "chars": 775
       }
     },
     {
@@ -1604,7 +1648,7 @@
         ],
         "identifiers": [],
         "notFound": false,
-        "chars": 905
+        "chars": 918
       }
     },
     {
@@ -1616,17 +1660,22 @@
         ],
         "identifiers": [],
         "notFound": false,
-        "chars": 1054
+        "chars": 857
       }
     },
     {
       "question": "What is Verz's process for a Cloudflare cache purge?",
       "facts": {
         "dates": [],
-        "numbers": [],
+        "numbers": [
+          "2",
+          "3",
+          "4",
+          "5"
+        ],
         "identifiers": [],
         "notFound": false,
-        "chars": 766
+        "chars": 892
       }
     },
     {
@@ -1638,33 +1687,32 @@
         ],
         "identifiers": [],
         "notFound": false,
-        "chars": 253
+        "chars": 349
       }
     },
     {
       "question": "what services SNM has with us along with their expiry dates and any recent support tickets?",
       "facts": {
         "dates": [
-          "2022-05-05",
           "2023-04-05",
-          "2023-04-06",
           "2023-12-28",
+          "2024-01-22",
           "2025-04-06",
           "2026-04-06",
           "2026-07-06",
           "2026-08-21",
+          "2026-08-24",
           "2026-11-06",
           "2027-03-01",
           "2027-04-06"
         ],
         "numbers": [
+          "10",
           "1316",
-          "148",
+          "181",
           "1893",
           "2",
-          "2.0",
           "217",
-          "24.5",
           "2599",
           "29",
           "3",
@@ -1674,21 +1722,20 @@
           "4259",
           "4452",
           "5",
-          "513",
           "6",
           "66",
           "9"
         ],
         "identifiers": [
+          "sreenarayanamission.org",
           "ticket:1316",
           "ticket:1893",
           "ticket:3739",
           "ticket:4259",
-          "ticket:4452",
-          "www.sreenarayanamission.org"
+          "ticket:4452"
         ],
         "notFound": false,
-        "chars": 2007
+        "chars": 1935
       }
     },
     {
@@ -1697,17 +1744,17 @@
         "dates": [
           "2023-04-05",
           "2025-04-06",
-          "2025-11-06",
           "2026-04-06",
           "2026-11-06",
           "2027-03-01",
           "2027-04-06"
         ],
         "numbers": [
+          "10",
           "1316",
+          "181",
           "1893",
           "2",
-          "2023",
           "217",
           "2599",
           "29",
@@ -1730,11 +1777,10 @@
           "ticket:1893",
           "ticket:3739",
           "ticket:4259",
-          "ticket:4452",
-          "www.sreenarayanamission.org"
+          "ticket:4452"
         ],
         "notFound": false,
-        "chars": 2115
+        "chars": 1670
       }
     },
     {
@@ -1745,18 +1791,21 @@
           "2027-06-03"
         ],
         "numbers": [
-          "112.80",
+          "1404",
           "2",
           "2.0",
-          "4",
-          "96"
+          "273",
+          "275",
+          "5",
+          "96",
+          "9630"
         ],
         "identifiers": [
-          "pequimcapital.com.sg",
-          "www.pequimcapital.com.sg"
+          "live.hk",
+          "pequimcapital.com.sg"
         ],
         "notFound": false,
-        "chars": 1235
+        "chars": 1161
       }
     },
     {
@@ -1767,19 +1816,21 @@
           "2027-06-03"
         ],
         "numbers": [
+          "112.80",
           "2",
           "2.0",
           "2027",
-          "4",
+          "273",
+          "275",
+          "5",
           "96"
         ],
         "identifiers": [
           "live.hk",
-          "pequimcapital.com.sg",
-          "www.pequimcapital.com.sg"
+          "pequimcapital.com.sg"
         ],
         "notFound": false,
-        "chars": 1209
+        "chars": 1624
       }
     },
     {
@@ -1789,18 +1840,18 @@
           "2025-09-03"
         ],
         "numbers": [
+          "10",
           "2",
           "3",
           "363",
           "4",
-          "5",
-          "9"
+          "5"
         ],
         "identifiers": [
           "momentum.asia"
         ],
         "notFound": false,
-        "chars": 601
+        "chars": 602
       }
     },
     {
@@ -1811,18 +1862,19 @@
           "2027-07-28"
         ],
         "numbers": [
-          "111",
+          "112",
           "2",
           "3",
-          "4"
+          "330",
+          "4",
+          "5"
         ],
         "identifiers": [
           "tanwei.com.sg",
-          "www.tanwei.com.sg",
-          "www.tanweimotorcycles.com.sg"
+          "tanweimotorcycles.com.sg"
         ],
         "notFound": false,
-        "chars": 802
+        "chars": 745
       }
     },
     {
@@ -1834,26 +1886,30 @@
           "2027-04-06"
         ],
         "numbers": [
+          "10",
+          "181",
           "2",
           "2027",
           "217",
+          "2599",
           "29",
           "3",
+          "30",
           "3739",
           "4",
           "4259",
           "4452",
-          "66",
-          "9"
+          "5",
+          "66"
         ],
         "identifiers": [
+          "sreenarayanamission.org",
           "ticket:3739",
           "ticket:4259",
-          "ticket:4452",
-          "www.sreenarayanamission.org"
+          "ticket:4452"
         ],
         "notFound": false,
-        "chars": 1072
+        "chars": 1037
       }
     },
     {
@@ -1863,18 +1919,18 @@
           "2027-03-01"
         ],
         "numbers": [
+          "10",
           "181",
           "2",
           "3",
           "4",
-          "5",
-          "9"
+          "5"
         ],
         "identifiers": [
           "sreenarayanamission.org"
         ],
         "notFound": false,
-        "chars": 600
+        "chars": 601
       }
     },
     {
@@ -1884,42 +1940,35 @@
           "2027-03-01"
         ],
         "numbers": [
+          "10",
           "181",
           "2",
           "3",
           "4",
-          "5",
-          "9"
+          "5"
         ],
         "identifiers": [
           "sreenarayanamission.org"
         ],
         "notFound": false,
-        "chars": 600
+        "chars": 601
       }
     },
     {
       "question": "when is the hosting of carecorner expiring ?",
       "facts": {
         "dates": [
-          "2022-10-17",
-          "2026-10-17",
-          "2027-05-14"
+          "2026-10-17"
         ],
         "numbers": [
-          "2",
-          "336",
-          "4",
           "46",
-          "4621",
-          "9"
+          "5"
         ],
         "identifiers": [
-          "ticket:4621",
-          "www.carecorner.org.sg"
+          "carecorner.org.sg"
         ],
         "notFound": false,
-        "chars": 1013
+        "chars": 645
       }
     },
     {
@@ -1931,19 +1980,24 @@
           "2027-05-14"
         ],
         "numbers": [
+          "10",
           "2",
+          "2.0",
+          "2026",
+          "2027",
+          "255",
           "3",
-          "4",
           "46",
           "4621",
-          "9"
+          "5",
+          "8"
         ],
         "identifiers": [
-          "ticket:4621",
-          "www.carecorner.org.sg"
+          "carecorner.org.sg",
+          "ticket:4621"
         ],
         "notFound": false,
-        "chars": 1344
+        "chars": 1773
       }
     },
     {
@@ -1995,7 +2049,7 @@
         "numbers": [],
         "identifiers": [],
         "notFound": false,
-        "chars": 255
+        "chars": 248
       }
     },
     {
@@ -2005,7 +2059,7 @@
         "numbers": [],
         "identifiers": [],
         "notFound": false,
-        "chars": 229
+        "chars": 352
       }
     },
     {
@@ -2013,20 +2067,20 @@
       "facts": {
         "dates": [],
         "numbers": [
+          "10",
           "2",
           "3",
           "4",
           "5",
           "5535",
           "65",
-          "8123",
-          "9"
+          "8123"
         ],
         "identifiers": [
           "tanweiauto.com"
         ],
         "notFound": false,
-        "chars": 512
+        "chars": 513
       }
     },
     {
@@ -2034,14 +2088,13 @@
       "facts": {
         "dates": [],
         "numbers": [
+          "2.0",
           "5",
           "50"
         ],
-        "identifiers": [
-          "care-corner.com"
-        ],
-        "notFound": true,
-        "chars": 895
+        "identifiers": [],
+        "notFound": false,
+        "chars": 890
       }
     }
   ]

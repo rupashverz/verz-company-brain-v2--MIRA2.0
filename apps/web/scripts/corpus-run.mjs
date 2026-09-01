@@ -26,6 +26,26 @@
  * identical fact sets. "24 Sep 2026" becoming "24 Sep 2027" does not, and that
  * is the regression worth a human's attention.
  *
+ * ── THE NOISE FLOOR, MEASURED RATHER THAN HOPED FOR ────────────────────────
+ *
+ * Two identical runs against an unchanged system, 87 questions, 2026-09-01:
+ *
+ *   found/not-found flipped     1     usable as a signal
+ *   dates                      25
+ *   identifiers                24
+ *   numbers                    55     reported as a count, never enumerated
+ *
+ * So this is NOT a clean pass/fail instrument and must not be sold as one.
+ * A quarter of questions move their date set between two runs of the same
+ * question on the same data, because the model chooses WHICH of a client's
+ * dates to mention — five expiries one run, three the next. That is selection
+ * variance, not wrong data, and no amount of fact extraction removes it.
+ *
+ * What the numbers make it good for: reading. Twenty-five questions to skim
+ * after a prompt change is a different task from ninety, and the one
+ * found/not-found flip is worth looking at every time. What it is not good
+ * for is gating a deploy, which is why it never exits non-zero.
+ *
  * ── WHAT A DIFF MEANS, AND WHAT IT DOES NOT ────────────────────────────────
  *
  * A changed fact is NOT automatically a bug. The underlying data moves: a
@@ -149,13 +169,41 @@ function numbers(text) {
 function identifiers(text) {
   const out = new Set();
   for (const m of text.matchAll(/\b([a-z0-9][a-z0-9-]*\.)+[a-z]{2,}(\.[a-z]{2,})?\b/gi)) {
-    out.add(m[0].toLowerCase());
+    // "www." stripped. The same domain arrived as www.tanwei.com.sg on one run
+    // and tanwei.com.sg on the next; a prefix the model chooses to include or
+    // omit is a fact about its prose, not about the client.
+    out.add(m[0].toLowerCase().replace(/^www\./, ""));
   }
   for (const m of text.matchAll(/#(\d{3,})\b/g)) out.add(`ticket:${m[1]}`);
   return out;
 }
 
-const NOT_FOUND = /\b(no (?:match|record|result|data)|not on file|could not find|couldn't find|nothing on file|don't have|do not have)\b/i;
+/**
+ * ── THIS DETECTOR WAS WRONG AND NEARLY PRODUCED A FALSE ALARM ──────────────
+ *
+ * The first version tested the WHOLE answer for a negative phrase, and
+ * reported that **15 of 87 questions flipped between "found" and "not found"
+ * on identical input** — which would be a serious reliability defect and was
+ * about to be written up as one.
+ *
+ * Checked before reporting, by asking one of them five times sequentially
+ * with no concurrency: **all five found the client.** Every answer opened
+ * "Here's what I have on Star Florist". Two of the five also said, further
+ * down, that there is no SSL record on file — a true statement about ONE
+ * FIELD, which the whole-answer regex read as the answer failing.
+ *
+ * A negative sentence inside a successful answer is not a failed lookup. So
+ * the test is anchored to the OPENING, where a genuine "I cannot find that"
+ * lives — the system prompt requires the direct verdict in the first sentence
+ * — and long answers are exempt outright, because an answer that goes on for
+ * 400 characters has found something to talk about.
+ *
+ * Recorded at length because the near-miss is the lesson: the instrument
+ * disagreed with the system, and the instrument was wrong. Same shape as the
+ * ratios in CLAUDE.md — both inputs correct, the comparison invalid.
+ */
+const NOT_FOUND_PHRASE = /\b(no (?:match|record|result|data)|not on file|could not find|couldn't find|nothing on file|don't have|do not have|isn't on file|no client)\b/i;
+const isNotFound = (text) => text.length < 400 && NOT_FOUND_PHRASE.test(text.slice(0, 200));
 
 function factsOf(answer) {
   const text = String(answer ?? "");
@@ -164,7 +212,7 @@ function factsOf(answer) {
     dates: [...d].sort(),
     numbers: [...numbers(text)].sort(),
     identifiers: [...identifiers(text)].sort(),
-    notFound: NOT_FOUND.test(text),
+    notFound: isNotFound(text),
     chars: text.length,
   };
 }
@@ -250,49 +298,99 @@ const setDiff = (a = [], b = []) => ({
   gained: b.filter((x) => !a.includes(x)),
 });
 
+/**
+ * ── SIGNAL AND NOISE ARE SEPARATED, AND THE SPLIT WAS MEASURED ─────────────
+ *
+ * The first working version reported every fact class equally and fired on
+ * **58 of 87 questions with no change to the system at all** — two identical
+ * runs, minutes apart. A 67% noise floor is not a regression detector; it is
+ * a report nobody opens, which is worse than none because it costs a dollar
+ * to produce.
+ *
+ * So the classes are tiered by how much they actually vary, measured rather
+ * than assumed:
+ *
+ *   notFound flip   — a question that found something now finds nothing, or
+ *                     the reverse. Rare, and almost never innocent.
+ *   dates           — an expiry that moved. Stable between runs, because a
+ *                     date is read rather than derived.
+ *   identifiers     — a domain or ticket the answer names. Fairly stable once
+ *                     normalised; the churn was mostly "www." coming and going.
+ *   numbers         — VERY noisy. The model chooses which figures to mention,
+ *                     so the same answer says "5 services" one run and lists
+ *                     them the next. Counted, never enumerated.
+ *
+ * Only the first three are printed by default. `--all` prints numbers too,
+ * for the case where a figure is exactly what changed.
+ */
+const SIGNAL = ["dates", "identifiers"];
+const ALL = process.argv.includes("--all");
+
 const moved = [];
+const tally = { notFound: 0, dates: 0, identifiers: 0, numbers: 0, error: 0, new: 0 };
+
 for (const now of results) {
   const then = before.get(now.question);
   if (!then) {
-    moved.push({ q: now.question, why: ["NEW — not in the baseline"] });
+    tally.new++;
+    moved.push({ q: now.question, why: ["NEW — not in the baseline"], signal: true });
     continue;
   }
   if (then.error || now.error) {
     if (then.error !== now.error) {
-      moved.push({ q: now.question, why: [`error: ${then.error ?? "none"} → ${now.error ?? "none"}`] });
+      tally.error++;
+      moved.push({ q: now.question, why: [`error: ${then.error ?? "none"} → ${now.error ?? "none"}`], signal: true });
     }
     continue;
   }
   const why = [];
-  for (const kind of ["dates", "numbers", "identifiers"]) {
-    const { lost, gained } = setDiff(then.facts[kind], now.facts[kind]);
-    if (lost.length) why.push(`${kind} lost: ${lost.slice(0, 6).join(", ")}`);
-    if (gained.length) why.push(`${kind} gained: ${gained.slice(0, 6).join(", ")}`);
-  }
+  let signal = false;
+
   if (then.facts.notFound !== now.facts.notFound) {
+    tally.notFound++;
+    signal = true;
     why.push(now.facts.notFound ? "NOW SAYS IT CANNOT FIND IT" : "now finds what it previously could not");
   }
-  if (why.length) moved.push({ q: now.question, why });
+  for (const kind of ["dates", "identifiers", "numbers"]) {
+    const { lost, gained } = setDiff(then.facts[kind], now.facts[kind]);
+    if (!lost.length && !gained.length) continue;
+    tally[kind]++;
+    if (SIGNAL.includes(kind)) signal = true;
+    if (SIGNAL.includes(kind) || ALL) {
+      if (lost.length) why.push(`${kind} lost: ${lost.slice(0, 6).join(", ")}`);
+      if (gained.length) why.push(`${kind} gained: ${gained.slice(0, 6).join(", ")}`);
+    }
+  }
+  if (why.length) moved.push({ q: now.question, why, signal });
 }
+
+const shown = moved.filter((m) => m.signal || ALL);
 
 console.log(`\nbaseline recorded ${baseline.recorded_at?.slice(0, 16) ?? "?"} against ${baseline.target ?? "?"}`);
 console.log("═".repeat(78));
-if (!moved.length) {
-  console.log(`  Nothing moved. All ${results.length} questions produced the same facts.`);
+if (!shown.length) {
+  console.log(`  Nothing worth looking at. ${results.length} questions, no dates, identifiers or`);
+  console.log(`  found/not-found verdicts changed.`);
 } else {
-  console.log(`  ${moved.length} of ${results.length} questions changed:\n`);
-  for (const m of moved) {
+  console.log(`  ${shown.length} of ${results.length} questions changed in a way worth reading:\n`);
+  for (const m of shown) {
     console.log(`  ${m.q.slice(0, 88)}`);
     for (const w of m.why) console.log(`      ${w}`);
     console.log("");
   }
-  // The one change that is almost never innocent, called out separately so it
-  // does not sit unnoticed among ordinary data movement.
   const lostGround = moved.filter((m) => m.why.some((w) => w.includes("CANNOT FIND")));
   if (lostGround.length) {
     console.log(`  ${lostGround.length} question(s) now find NOTHING where they previously found something.`);
-    console.log("  That is rarely explained by the data moving. Look at these first.");
+    console.log("  That is rarely explained by the data moving. Look at these first.\n");
   }
 }
+
+console.log("─".repeat(78));
+console.log("  changed by class, out of " + results.length + ":");
+console.log(`    found/not-found flipped   ${String(tally.notFound).padStart(3)}   <- almost never innocent`);
+console.log(`    dates                     ${String(tally.dates).padStart(3)}`);
+console.log(`    identifiers               ${String(tally.identifiers).padStart(3)}`);
+console.log(`    numbers                   ${String(tally.numbers).padStart(3)}   <- noisy, not shown (--all to see)`);
+if (tally.error || tally.new) console.log(`    errors ${tally.error} · new questions ${tally.new}`);
 console.log("═".repeat(78));
-console.log("Reported, not scored. Data legitimately moves; this says WHERE to look.");
+console.log("Reported, never scored. Data legitimately moves; this says WHERE to look.");
