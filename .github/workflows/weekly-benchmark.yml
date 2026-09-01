@@ -1,0 +1,111 @@
+name: Weekly model benchmark
+
+# Roadmap §2.9.3. Rupash's spec: "a provider's performance changes without
+# telling you."
+#
+# 02:00 UTC Sunday is 10:00 Singapore Sunday — a quiet day, after the 01:00 SGT
+# backup and well clear of the weekday syncs, so a run of live questions does
+# not compete with real traffic. Every scheduled job here is written in UTC
+# with the Singapore time in a comment, because GitHub cron has no timezone.
+#
+# ── WHAT THIS IS, AND THE HALF OF 2.9.3 IT IS NOT ─────────────────────────
+#
+# 2.9.3 asks for two things: a benchmark that runs automatically ON MODEL
+# CREATION, and a Re-benchmark button. This delivers neither literally, and
+# delivers the value of both.
+#
+# "On creation" genuinely needs a background queue. A benchmark is minutes of
+# live model calls; it cannot run inside the request that registers a model,
+# and the roadmap says so itself — "2.9.3 needs a background job, not a hook".
+# That queue is 16.D.5 and is not built. The alternative, having the app
+# trigger a workflow, would put a GitHub token with workflow scope inside the
+# application: a new secret and a new trust boundary for a convenience. It
+# waits for the queue.
+#
+# What a SCHEDULE buys instead is the thing the roadmap row justifies itself
+# with: a provider getting slower without telling you. A model measured once at
+# registration and never again reports last month's speed for ever, which is
+# the staleness this is meant to catch. Weekly catches drift; a creation hook
+# does not.
+#
+# `workflow_dispatch` is the Re-benchmark button. It is in a different place
+# than the roadmap imagined, and it is reachable by the one person who would
+# press it.
+#
+# ── IT MEASURES WHAT IS LIVE, NOT WHAT IS REGISTERED ──────────────────────
+#
+# `benchmark-models.mjs` asks /api/brain/ask for a TIER and records which model
+# actually answered, so it measures live routing — including provider status. A
+# provider switched off in the console is not benchmarked, because it is not
+# answering anything. That is right for a drift detector and wrong for a
+# bake-off: comparing two providers head to head needs both active, and is a
+# deliberate act rather than a schedule.
+
+on:
+  schedule:
+    - cron: "0 2 * * 0"
+  workflow_dispatch:
+    inputs:
+      tier:
+        description: "Which complexity to measure (blank = all three)"
+        type: choice
+        options: ["", "cheap", "medium", "strong"]
+        default: ""
+      repeats:
+        description: "Runs per scenario - 3 is the minimum that is not noise"
+        default: "3"
+
+jobs:
+  benchmark:
+    runs-on: ubuntu-latest
+    # Generous on purpose: nine scenarios times three repeats times three tiers
+    # of live model calls, and a slow provider is exactly the case this exists
+    # to catch. A timeout tuned to a fast day fails on the day the answer
+    # matters.
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: apps/web/package-lock.json
+
+      - name: Install
+        working-directory: apps/web
+        run: npm ci
+
+      - name: Benchmark
+        working-directory: apps/web
+        env:
+          NEXT_PUBLIC_SUPABASE_URL: ${{ secrets.NEXT_PUBLIC_SUPABASE_URL }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+          BRAIN_URL: ${{ secrets.BRAIN_URL }}
+          BRAIN_SERVICE_TOKEN: ${{ secrets.BRAIN_SERVICE_TOKEN }}
+        run: |
+          node scripts/benchmark-models.mjs \
+            ${{ inputs.tier && format('--tier {0}', inputs.tier) || '' }} \
+            --repeats ${{ inputs.repeats || '3' }}
+
+      # SAY SO WHEN THIS FAILS. `check:workflows` requires it, and the silence
+      # would be particularly bad here: this job's whole purpose is to notice a
+      # provider getting slower, so a run that dies quietly leaves the exact
+      # blind spot it was built to close, while /admin/models keeps showing the
+      # previous week's numbers as though they were current.
+      - name: Say so in Lark
+        if: failure()
+        working-directory: apps/web
+        env:
+          LARK_APP_ID: ${{ secrets.LARK_APP_ID }}
+          LARK_APP_SECRET: ${{ secrets.LARK_APP_SECRET }}
+          LARK_NOTIFY_OPEN_ID: ${{ secrets.LARK_NOTIFY_OPEN_ID }}
+        run: |
+          node -e "
+          import('./scripts/notify-lark.mjs').then(m => m.notifyLark(process.env, {
+            title: 'Weekly model benchmark',
+            ok: false,
+            lines: ['The model benchmark did not finish.', '/admin/models is still showing the previous run, which now has no date behind it.'],
+            detail: 'Run: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}',
+          }));
+          "
