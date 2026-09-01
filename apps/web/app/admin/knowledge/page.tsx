@@ -40,7 +40,13 @@ export default async function KnowledgePage({
   const [{ data: documents }, { data: conversations }, { data: deleted }] = await Promise.all([
     supabase
       .from("knowledge_documents")
-      .select("id, title, doc_type, source, source_url, content, tags, created_at, updated_at, source_synced_at, deleted_at")
+      // 2.7.5 — `department_key` and `shared_at` are what actually decide who
+      // can read a document (0123's `department_row_visible`). They have
+      // decided it since 16.B.10 and have never been on screen, so "why can
+      // this person not see that SOP?" had no answer here.
+      .select(
+        "id, title, doc_type, source, source_url, content, tags, created_at, updated_at, source_synced_at, deleted_at, department_key, shared_at"
+      )
       .is("deleted_at", null)
       .order("updated_at", { ascending: false }),
     // What people asked that knowledge could plausibly have answered. The

@@ -20,6 +20,10 @@ interface Doc {
   source_url: string | null;
   content: string;
   tags: string[] | null;
+  /** 2.7.5. NULL is not "everyone" — see 0123's own column comment. */
+  department_key?: string | null;
+  /** When it was published company-wide. NULL means owned and unpublished. */
+  shared_at?: string | null;
   created_at: string;
   updated_at: string;
 }
@@ -223,6 +227,37 @@ export function KnowledgeTable({
                   <span>{d.source ?? "manual"}</span>
                   <span>· updated {whenDate(d.updated_at)}</span>
                   {(d.tags ?? []).length > 0 && <span>· {(d.tags ?? []).join(", ")}</span>}
+                </div>
+                {/* ── 2.7.5 — WHO CAN READ THIS ────────────────────────────
+                    The item asks "which assistants may read which documents",
+                    and the honest answer is that assistants do not have
+                    document permissions — PEOPLE do, and the agent answers as
+                    the person who asked. A second, per-assistant ACL would be
+                    a third authority on the same question, and this repository
+                    already knows what two authorities cost.
+
+                    So this renders the model that really decides it (0123):
+                    ownership by department, plus publication. Published is the
+                    common case and says so quietly; owned-and-unpublished is
+                    the one somebody needs to find, so it is the loud one. */}
+                <div className="mt-1 text-[11px] text-muted-foreground">
+                  {d.shared_at ? (
+                    <>
+                      Readable by everyone
+                      {d.department_key ? <> · owned by {d.department_key}</> : null} · published{" "}
+                      {whenDate(d.shared_at)}
+                    </>
+                  ) : d.department_key ? (
+                    <span className="text-warning-foreground">
+                      Readable only by {d.department_key} — owned and not published
+                    </span>
+                  ) : (
+                    <span className="text-warning-foreground">
+                      No owning department and not published, so only someone whose department is
+                      also unset can reach it — 0123 is explicit that a null owner is not
+                      &ldquo;everyone&rdquo;
+                    </span>
+                  )}
                 </div>
               </div>
               <div className="flex shrink-0 items-center gap-2">

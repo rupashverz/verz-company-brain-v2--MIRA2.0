@@ -457,14 +457,14 @@ tr.d3 .tl-tx, tr.d4 .tl-tx { color: var(--muted, #6B6663); }
       <div class="progress">
         <div class="progress-head">
           <span class="progress-pct">87%</span>
-          <span class="progress-say"><b>1054</b> done of <b>1211</b> tracked tasks &middot; <b>147</b> to go (22 part done)</span>
+          <span class="progress-say"><b>1057</b> done of <b>1209</b> tracked tasks &middot; <b>142</b> to go (22 part done)</span>
         </div>
         <div class="bar"><i style="width:87%"></i></div>
         <p class="progress-note">
           <b>10</b> blocked (real work, waiting on something outside this repo)
           ARE divided by, for the same reason retired is not: blocking a task must not
           be able to raise this number either.
-          <b>16</b> gated (designed, waiting on a named trigger) and
+          <b>18</b> gated (designed, waiting on a named trigger) and
           <b>9</b> retired are counted but not divided by &mdash; cancelling work
           must not be able to raise this number, and work that is complete for every
           trigger that has fired must not read as unfinished.
@@ -479,7 +479,7 @@ tr.d3 .tl-tx, tr.d4 .tl-tx { color: var(--muted, #6B6663); }
         <div class="count"><b>22</b><span>sections</span></div>
         <div class="count"><b>130</b><span>headings</span></div>
         <a class="count count-link is-you" href="#roadblocks"><b>20</b><span>waiting on you</span></a>
-        <div class="count"><b>16</b><span>gated on a trigger</span></div>
+        <div class="count"><b>18</b><span>gated on a trigger</span></div>
         <a class="count count-link" href="#phase-g-on-trigger-only-never-ahead"><b>15</b><span>Phase G &middot; on trigger only</span></a>
       </div>
 
@@ -838,13 +838,13 @@ tr.d3 .tl-tx, tr.d4 .tl-tx { color: var(--muted, #6B6663); }
                   <td class="tl-tx">Attach/detach roles per assistant</td>
                 </tr><tr class="d3">
                   <td class="tl-id"><code>2.3.7</code></td>
-                  <td class="tl-st"><span class="st-open">Not started</span></td>
-                  <td class="tl-tx">Approval tiers per role (max_approval_tier exists, unused) — the</td>
+                  <td class="tl-st"><span class="st-gated">Gated</span></td>
+                  <td class="tl-tx">gated — trigger: §6.10 exists* max_approval_tier is read by nothing, because the thing it would gate has not been built. Checked…</td>
                 </tr>
                 </tbody>
               </table>
             </details><details class="tl-sec">
-              <summary>2.4 Assistants <span class="tl-count">32/41</span></summary>
+              <summary>2.4 Assistants <span class="tl-count">33/41</span></summary>
               <table class="tl">
                 <tbody>
                 <tr class="d3">
@@ -993,8 +993,8 @@ tr.d3 .tl-tx, tr.d4 .tl-tx { color: var(--muted, #6B6663); }
                   <td class="tl-tx">The banner RENDERS when there is no cap, rather than hiding.* Its first version showed only when one existed, which made the…</td>
                 </tr><tr class="d4">
                   <td class="tl-id"><code>2.4.6.5</code></td>
-                  <td class="tl-st"><span class="st-open">Not started</span></td>
-                  <td class="tl-tx">Answer quality: thumbs up/down, feeding §6.13</td>
+                  <td class="tl-st"><span class="st-done">Done</span></td>
+                  <td class="tl-tx">DONE 2026-09-01 — and the stat that was here was true and useless. It read 2 / 0, helpful over unhelpful, which cannot tell an…</td>
                 </tr><tr class="d3">
                   <td class="tl-id"><code>2.4.7</code></td>
                   <td class="tl-st"><span class="st-open">Not started</span></td>
@@ -1181,7 +1181,7 @@ tr.d3 .tl-tx, tr.d4 .tl-tx { color: var(--muted, #6B6663); }
                 </tbody>
               </table>
             </details><details class="tl-sec">
-              <summary>2.7 Knowledge <span class="tl-count">7/8</span></summary>
+              <summary>2.7 Knowledge <span class="tl-count">8/8</span></summary>
               <table class="tl">
                 <tbody>
                 <tr class="d3">
@@ -1202,8 +1202,8 @@ tr.d3 .tl-tx, tr.d4 .tl-tx { color: var(--muted, #6B6663); }
                   <td class="tl-tx">Test a query against the real ranking function — the one MIRA and</td>
                 </tr><tr class="d3">
                   <td class="tl-id"><code>2.7.5</code></td>
-                  <td class="tl-st"><span class="st-open">Not started</span></td>
-                  <td class="tl-tx">Which assistants may read which documents</td>
+                  <td class="tl-st"><span class="st-done">Done</span></td>
+                  <td class="tl-tx">DONE 2026-09-01 — and the answer is that ASSISTANTS DO NOT HAVE DOCUMENT PERMISSIONS. People do, and the agent answers as the…</td>
                 </tr><tr class="d3">
                   <td class="tl-id"><code>2.7.6</code></td>
                   <td class="tl-st"><span class="st-done">Done</span></td>
@@ -1369,8 +1369,8 @@ tr.d3 .tl-tx, tr.d4 .tl-tx { color: var(--muted, #6B6663); }
                   <td class="tl-tx">Proved end to end against the live database, not by reading it. Insert, update a permitted column, delete, clean up — plus the…</td>
                 </tr><tr class="d4">
                   <td class="tl-id"><code>2.10.4.6</code></td>
-                  <td class="tl-st"><span class="st-open">Not started</span></td>
-                  <td class="tl-tx">Approval tiers per role (2.3.7, max_approval_tier unused)</td>
+                  <td class="tl-st"><span class="st-gated">Gated</span></td>
+                  <td class="tl-tx">gated — trigger: §6.10 exists* Same item as 2.3.7 seen from the console side, and gated for the same measured reason: the column…</td>
                 </tr><tr class="d4">
                   <td class="tl-id"><code>2.10.4.7</code></td>
                   <td class="tl-st"><span class="st-done">Done</span></td>
@@ -1871,7 +1871,7 @@ tr.d3 .tl-tx, tr.d4 .tl-tx { color: var(--muted, #6B6663); }
                 </tbody>
               </table>
             </details><details class="tl-sec">
-              <summary>5. Knowledge — Plan Phase 3, "ongoing" <span class="tl-count">20/26</span></summary>
+              <summary>5. Knowledge — Plan Phase 3, "ongoing" <span class="tl-count">21/26</span></summary>
               <table class="tl">
                 <tbody>
                 <tr class="d2">
@@ -1976,8 +1976,8 @@ tr.d3 .tl-tx, tr.d4 .tl-tx { color: var(--muted, #6B6663); }
                   <td class="tl-tx">AND THE "Based on:" LINE HAS NEVER ONCE NAMED A KNOWLEDGE DOCUMENT.* Found while measuring 5.9, and distinct from it: 5.9 is…</td>
                 </tr><tr class="d2">
                   <td class="tl-id"><code>5.11</code></td>
-                  <td class="tl-st"><span class="st-open">Not started</span></td>
-                  <td class="tl-tx">NOTHING GATES THE SOURCE REGISTRY, so an unregistered source prints its raw key in the footer. manual is named in a small…</td>
+                  <td class="tl-st"><span class="st-done">Done</span></td>
+                  <td class="tl-tx">GATED 2026-09-01 — npm run eval:source-registry-gate, and the fix was a check rather than a change, because the BEHAVIOUR was…</td>
                 </tr>
                 </tbody>
               </table>
@@ -6092,7 +6092,7 @@ tr.d3 .tl-tx, tr.d4 .tl-tx { color: var(--muted, #6B6663); }
         <table>
           <thead><tr><th>Section</th><th>Done</th><th>Open</th><th></th></tr></thead>
           <tbody>
-          <tr><td>1. Access & identity</td><td class="n">37</td><td class="n">5</td><td class="pcell"><span class="minibar"><i style="width:88%"></i></span> 88%</td></tr><tr><td>2. Admin Console</td><td class="n">88</td><td class="n">22</td><td class="pcell"><span class="minibar"><i style="width:80%"></i></span> 80%</td></tr><tr><td>2.9 Model benchmarking</td><td class="n">5</td><td class="n">0</td><td class="pcell"><span class="minibar"><i style="width:100%"></i></span> 100%</td></tr><tr><td>2.10 Admin console v2 — 🔨 *raised by Rupash 2026-08-17*</td><td class="n">29</td><td class="n">10</td><td class="pcell"><span class="minibar"><i style="width:74%"></i></span> 74%</td></tr><tr><td>2.11 Enterprise-grade sweep</td><td class="n">32</td><td class="n">2</td><td class="pcell"><span class="minibar"><i style="width:94%"></i></span> 94%</td></tr><tr><td>3. Infrastructure</td><td class="n">31</td><td class="n">6</td><td class="pcell"><span class="minibar"><i style="width:84%"></i></span> 84%</td></tr><tr><td>4. Data quality</td><td class="n">8</td><td class="n">2</td><td class="pcell"><span class="minibar"><i style="width:80%"></i></span> 80%</td></tr><tr><td>5. Knowledge — *Plan Phase 3, "ongoing"*</td><td class="n">20</td><td class="n">6</td><td class="pcell"><span class="minibar"><i style="width:77%"></i></span> 77%</td></tr><tr><td>6. MIRA's capability ladder — *Plan Phases 2, 6, 7, 8, 9, 10*</td><td class="n">39</td><td class="n">58</td><td class="pcell"><span class="minibar"><i style="width:40%"></i></span> 40%</td></tr><tr><td>7. Freshdesk AI assistant</td><td class="n">1</td><td class="n">6</td><td class="pcell"><span class="minibar"><i style="width:14%"></i></span> 14%</td></tr><tr><td>8. Commercial / Xero</td><td class="n">0</td><td class="n">6</td><td class="pcell"><span class="minibar"><i style="width:0%"></i></span> 0%</td></tr><tr><td>9. The other Brains</td><td class="n">4</td><td class="n">17</td><td class="pcell"><span class="minibar"><i style="width:19%"></i></span> 19%</td></tr><tr><td>10. Cost staging — *Plan §9*</td><td class="n">2</td><td class="n">5</td><td class="pcell"><span class="minibar"><i style="width:29%"></i></span> 29%</td></tr><tr><td>11. Adoption — *plan §10's third role*</td><td class="n">4</td><td class="n">1</td><td class="pcell"><span class="minibar"><i style="width:80%"></i></span> 80%</td></tr><tr><td>12. The role only Verz can fill — *Plan §10*</td><td class="n">6</td><td class="n">0</td><td class="pcell"><span class="minibar"><i style="width:100%"></i></span> 100%</td></tr><tr><td>13. Money redaction leaked through the byType buckets</td><td class="n">13</td><td class="n">0</td><td class="pcell"><span class="minibar"><i style="width:100%"></i></span> 100%</td></tr><tr><td>15. Platform architecture — Agent / Channel / Reasoner / Model separation</td><td class="n">73</td><td class="n">0</td><td class="pcell"><span class="minibar"><i style="width:100%"></i></span> 100%</td></tr><tr><td>16. The Company Brain platform — speed, learning, and the seams</td><td class="n">662</td><td class="n">9</td><td class="pcell"><span class="minibar"><i style="width:99%"></i></span> 99%</td></tr>
+          <tr><td>1. Access & identity</td><td class="n">37</td><td class="n">5</td><td class="pcell"><span class="minibar"><i style="width:88%"></i></span> 88%</td></tr><tr><td>2. Admin Console</td><td class="n">90</td><td class="n">19</td><td class="pcell"><span class="minibar"><i style="width:83%"></i></span> 83%</td></tr><tr><td>2.9 Model benchmarking</td><td class="n">5</td><td class="n">0</td><td class="pcell"><span class="minibar"><i style="width:100%"></i></span> 100%</td></tr><tr><td>2.10 Admin console v2 — 🔨 *raised by Rupash 2026-08-17*</td><td class="n">29</td><td class="n">9</td><td class="pcell"><span class="minibar"><i style="width:76%"></i></span> 76%</td></tr><tr><td>2.11 Enterprise-grade sweep</td><td class="n">32</td><td class="n">2</td><td class="pcell"><span class="minibar"><i style="width:94%"></i></span> 94%</td></tr><tr><td>3. Infrastructure</td><td class="n">31</td><td class="n">6</td><td class="pcell"><span class="minibar"><i style="width:84%"></i></span> 84%</td></tr><tr><td>4. Data quality</td><td class="n">8</td><td class="n">2</td><td class="pcell"><span class="minibar"><i style="width:80%"></i></span> 80%</td></tr><tr><td>5. Knowledge — *Plan Phase 3, "ongoing"*</td><td class="n">21</td><td class="n">5</td><td class="pcell"><span class="minibar"><i style="width:81%"></i></span> 81%</td></tr><tr><td>6. MIRA's capability ladder — *Plan Phases 2, 6, 7, 8, 9, 10*</td><td class="n">39</td><td class="n">58</td><td class="pcell"><span class="minibar"><i style="width:40%"></i></span> 40%</td></tr><tr><td>7. Freshdesk AI assistant</td><td class="n">1</td><td class="n">6</td><td class="pcell"><span class="minibar"><i style="width:14%"></i></span> 14%</td></tr><tr><td>8. Commercial / Xero</td><td class="n">0</td><td class="n">6</td><td class="pcell"><span class="minibar"><i style="width:0%"></i></span> 0%</td></tr><tr><td>9. The other Brains</td><td class="n">4</td><td class="n">17</td><td class="pcell"><span class="minibar"><i style="width:19%"></i></span> 19%</td></tr><tr><td>10. Cost staging — *Plan §9*</td><td class="n">2</td><td class="n">5</td><td class="pcell"><span class="minibar"><i style="width:29%"></i></span> 29%</td></tr><tr><td>11. Adoption — *plan §10's third role*</td><td class="n">4</td><td class="n">1</td><td class="pcell"><span class="minibar"><i style="width:80%"></i></span> 80%</td></tr><tr><td>12. The role only Verz can fill — *Plan §10*</td><td class="n">6</td><td class="n">0</td><td class="pcell"><span class="minibar"><i style="width:100%"></i></span> 100%</td></tr><tr><td>13. Money redaction leaked through the byType buckets</td><td class="n">13</td><td class="n">0</td><td class="pcell"><span class="minibar"><i style="width:100%"></i></span> 100%</td></tr><tr><td>15. Platform architecture — Agent / Channel / Reasoner / Model separation</td><td class="n">73</td><td class="n">0</td><td class="pcell"><span class="minibar"><i style="width:100%"></i></span> 100%</td></tr><tr><td>16. The Company Brain platform — speed, learning, and the seams</td><td class="n">662</td><td class="n">9</td><td class="pcell"><span class="minibar"><i style="width:99%"></i></span> 99%</td></tr>
           </tbody>
         </table>
       </details>
@@ -6706,8 +6706,7 @@ and a role anybody is on. That last one matters because <code>role_key</code> is
 ON DELETE SET NULL, so the delete would SUCCEED and silently strip every
 capability from everyone on it</li>
 <li>2.3.6 ✅ Attach/detach roles per assistant</li>
-<li>2.3.7 ⬜ Approval tiers per role (<code>max_approval_tier</code> exists, unused) — the
-hook for §6.10</li>
+<li>2.3.7 ⏸ <em>gated — trigger: §6.10 exists</em> <strong><code>max_approval_tier</code> is read by nothing, because the thing it would gate has not been built.</strong> Checked 2026-09-01: the column is written by 0029 and 0033 and appears in no TypeScript, no route and no script. §6.10 (AI actions) is entirely open, and taking actions is on the Phase 2 list Rupash set. Making it editable now would ship a dropdown that changes no behaviour — precisely <code>client.money</code> sitting in the matrix for two days gating nothing, and <code>model_providers.status</code> switching a provider off while it stayed fully selectable. <strong>A control that looks configured and is not is worse than an absent one</strong>, because somebody reads it and believes the system is doing what it says. It becomes a one-line editor on the day an action checks it</li>
 </ul>
 <h3 id="2-4-assistants">2.4 Assistants — 🔨</h3>
 <p>Route is <code>/admin/assistants/[key]</code>, parameterised so TIRA is a row, not a
@@ -6781,7 +6780,7 @@ approval is really asking</li>
 <li><del>2.4.6.4.2</del> ✅ <strong>The banner RENDERS when there is no cap, rather than hiding.</strong> Its first version showed only when one existed, which made the ABSENCE invisible — the exact failure this console already records about <code>client.money</code> gating nothing and <code>channels.config</code> keys nobody read. It now reads <em>&quot;no cap set — nothing limits spend today&quot;</em> with an <code>unset</code> badge</li>
 </ul>
 </li>
-<li>2.4.6.5 ⬜ Answer quality: thumbs up/down, feeding §6.13</li>
+<li><del>2.4.6.5</del> ✅ <strong>DONE 2026-09-01 — and the stat that was here was true and useless.</strong> It read <code>2 / 0</code>, helpful over unhelpful, which cannot tell an agent people are happy with from one <strong>nobody has ever rated</strong>. The value is now how many were RATED, with the split demoted to the note: 0051&#39;s rule in its own words, <em>unrated is never folded into neutral, and the figure that matters is how many were rated at all</em>. Beside it, the signal that needs nobody to press anything — <strong>dead ends</strong>, client searches that found no client, counted on <code>result_rows = 0</code> so a tool that ERRORED is not swept in with one that returned nothing. Derived from the <code>convos</code> query this page already runs rather than a second one: two windows meant to be the same and computed twice is how they come to differ</li>
 </ul>
 </li>
 <li>2.4.7 <strong>Lifecycle</strong> — ⬜<ul>
@@ -6938,7 +6937,7 @@ or imply staleness whenever nobody pressed it</li>
 Dify both call. Shows the actual scores, which run low and lexical (0.78,
 0.62, 0.29, 0.07 can all be correct hits), making it visible why Dify&#39;s
 <code>score_threshold</code> must be 0</li>
-<li>2.7.5 ⬜ Which assistants may read which documents</li>
+<li><del>2.7.5</del> ✅ <strong>DONE 2026-09-01 — and the answer is that ASSISTANTS DO NOT HAVE DOCUMENT PERMISSIONS. People do, and the agent answers as the person who asked.</strong> Building a per-assistant ACL would put a third authority on one question, beside <code>department_row_visible()</code> (0123) and the <code>knowledge</code> capability — and this repository knows what two authorities cost, let alone three. What was genuinely missing was that the model deciding it <strong>had never been on screen</strong>: <code>department_key</code> and <code>shared_at</code> have governed who can read a document since 16.B.10 and the Knowledge page showed neither, so <em>&quot;why can this person not see that SOP?&quot;</em> had no answer here. Each document now states it — published and readable by everyone, or owned by a department and not published, with the second rendered as the warning because it is the one somebody is looking for. A NULL owner is called out explicitly rather than shown blank, because 0123&#39;s own column comment is that <strong>NULL is not &quot;everyone&quot;</strong> and a blank cell reads as exactly that</li>
 <li>2.7.6 ✅ Stale flagging at a year — a stale SOP is a wrong answer waiting to
 be retrieved</li>
 <li>2.7.7 ✅ Recent questions surfaced beside it: what people actually asked and
@@ -7121,7 +7120,7 @@ none of it is audited</li>
 <li><del>2.10.4.5.5</del> ✅ <strong>Proved end to end against the live database, not by reading it.</strong> Insert, update a permitted column, delete, clean up — plus the two that matter most: a column NOT on the allowlist (<code>created_at</code>) and a WHERE key NOT on the key list (<code>topic</code>) were both <strong>refused by the database</strong>, which is what shows the allowlists are live rather than decorative. 7 real routes untouched, 0 test rows left. <code>eval:admin-auth</code> went 88 → <strong>90</strong> on its own, because it reads the route directory rather than a list somebody maintains.</li>
 </ul>
 </li>
-<li>2.10.4.6 ⬜ Approval tiers per role (2.3.7, <code>max_approval_tier</code> unused)</li>
+<li>2.10.4.6 ⏸ <em>gated — trigger: §6.10 exists</em> Same item as 2.3.7 seen from the console side, and gated for the same measured reason: the column is read by nothing today</li>
 <li>2.10.4.7 ✅ <strong>Triage a thumbs-down: mark handled, with a note</strong> (0064). The
 note is required rather than optional — &quot;handled&quot; alone cannot be told apart
 from dismissing a list that had grown annoying</li>
@@ -9120,7 +9119,7 @@ the whole of what R8 still means</p>
 </li>
 <li><p>5.10 ⬜ <strong>AND THE &quot;Based on:&quot; LINE HAS NEVER ONCE NAMED A KNOWLEDGE DOCUMENT.</strong> Found while measuring 5.9, and distinct from it: 5.9 is about the SOURCE line naming the wrong system, this is the RECORD line naming nothing at all. <code>citations.ts</code> gives a knowledge citation <code>match: distinctive(title)</code> — a single value, the document&#39;s whole title — and <code>citationsUsedIn</code> keeps a citation only when one of its distinctive values appears verbatim in the answer text. An answer about the Compliance plan does not contain the string <em>&quot;WordPress Website Maintenance Packages and Prices — Basic, Optimize, Compliance, Secure&quot;</em>, so <strong>every knowledge citation is dropped on every question</strong>, and a reader is never told which document an SOP answer rested on. The wiki SOPs have short titles and fare slightly better, but the three brochures cannot match by construction. Not fixed here: loosening the match rule touches the guarantee the whole module is built on — that a citation is evidence the record was USED — and inventing a looser one deserves its own measurement rather than a change smuggled into a provenance fix</p>
 </li>
-<li><p>5.11 ⬜ <strong>NOTHING GATES THE SOURCE REGISTRY, so an unregistered source prints its raw key in the footer.</strong> <code>manual</code> is named in a small code-level registry (it cannot be a <code>connections</code> row — 5.9.2). A future corpus ingested under some third <code>source</code> resolves to neither, and the footer names it <strong>bare</strong> — no freshness phrase, because there is no run to describe and <code>(no sync recorded)</code> would assert a sync that may not exist. That is the honest failure: it names the right origin awkwardly rather than the wrong one fluently, and an unfamiliar word in the footer is how somebody finds out a source needs registering. <strong>Nothing GATES it</strong>, though — no check asserts that every distinct <code>knowledge_documents.source</code> is either a connection key or registered — so it is written down here rather than left as a hole</p>
+<li><p><del>5.11</del> ✅ <strong>GATED 2026-09-01 — <code>npm run eval:source-registry-gate</code>, and the fix was a check rather than a change, because the BEHAVIOUR was already right.</strong> The item&#39;s own words: naming the right origin awkwardly beats naming the wrong one fluently. What was missing was anything that notices, and this reads every distinct <code>knowledge_documents.source</code> on file and asserts each resolves to a <code>connections</code> key, to <code>CONNECTION_FOR_CITED_SYSTEM</code>, or to <code>NON_CONNECTION_SOURCE_NAMES</code> — <strong>live, not statically</strong>, because an unregistered source is by definition one nobody wrote down and a static check would be blind to exactly the case it exists for. It guards <strong>both directions</strong>: a source with no registry entry, and a registry entry for a source nothing uses, since dead weight reads as coverage. Proven to fire by removing <code>manual</code> from the registry and watching both assertions fail. Today: 19 documents, 2 sources, none unregistered. Original text: <strong>NOTHING GATES THE SOURCE REGISTRY, so an unregistered source prints its raw key in the footer.</strong> <code>manual</code> is named in a small code-level registry (it cannot be a <code>connections</code> row — 5.9.2). A future corpus ingested under some third <code>source</code> resolves to neither, and the footer names it <strong>bare</strong> — no freshness phrase, because there is no run to describe and <code>(no sync recorded)</code> would assert a sync that may not exist. That is the honest failure: it names the right origin awkwardly rather than the wrong one fluently, and an unfamiliar word in the footer is how somebody finds out a source needs registering. <strong>Nothing GATES it</strong>, though — no check asserts that every distinct <code>knowledge_documents.source</code> is either a connection key or registered — so it is written down here rather than left as a hole</p>
 </li>
 </ul>
 <hr>

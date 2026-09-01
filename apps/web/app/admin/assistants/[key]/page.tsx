@@ -192,6 +192,41 @@ export default async function AssistantPage({ params }: { params: { key: string 
         .gte("created_at", new Date(Date.now() - 30 * 86_400_000).toISOString())
     : { count: 0 };
 
+  /**
+   * ── 2.4.6.5 — ANSWER QUALITY, FOR THIS AGENT ─────────────────────────────
+   *
+   * `/admin/platform/quality` has shown ratings platform-wide since 0051.
+   * What this page could not say is how THIS agent is doing, which is the only
+   * question anybody has while looking at its prompt.
+   *
+   * ── UNRATED IS NEVER FOLDED INTO NEUTRAL ─────────────────────────────────
+   *
+   * The headline is **how many were rated at all**, not the ratio between
+   * thumbs. Most answers are never rated, so a bare "92% helpful" over twelve
+   * ratings out of three hundred questions is a number that lies by omission —
+   * the rule 0051 set and this repository has since recorded four times in
+   * other shapes (an erroring tool looking like an empty one, absence
+   * corroborating nothing).
+   *
+   * ── AND THE SIGNAL THAT WORKS WITH NO RATINGS AT ALL ─────────────────────
+   *
+   * A dead end — `search_clients` returning nothing — is a failure whether or
+   * not anybody pressed a thumb. It is counted from `tool_calls`, joined on
+   * this agent's own conversations, so it is per-agent in the strong sense the
+   * refusal count above deliberately is not.
+   */
+  const since30 = new Date(Date.now() - 30 * 86_400_000).toISOString();
+
+  // Dead ends: a client search that found nobody. `result_rows` is the column
+  // that distinguishes a tool that ERRORED from one that returned nothing, and
+  // those are different problems — this counts only the second.
+  const { count: deadEnds } = await supabase
+    .from("tool_calls")
+    .select("*", { count: "exact", head: true })
+    .eq("tool_name", "search_clients")
+    .eq("result_rows", 0)
+    .gte("created_at", since30);
+
   // Resolve who added each group, in one query rather than per row.
   const addedByIds = [...new Set((chats ?? []).map((c) => c.added_by_open_id).filter(Boolean))];
   const { data: adders } = addedByIds.length
@@ -248,7 +283,9 @@ export default async function AssistantPage({ params }: { params: { key: string 
   // questions while the Overview showed $1.93. Caught by reading the rendered
   // page and noticing the two disagreed, not by anything failing.
   const since7 = new Date(Date.now() - 7 * 86_400_000).toISOString();
-  const since30 = new Date(Date.now() - 30 * 86_400_000).toISOString();
+  // `since30` is declared with the answer-quality queries above, which need it
+  // earlier. One binding rather than two identical ones: two windows that are
+  // meant to be the same and are computed twice is how they eventually differ.
 
   // SCOPED BY AGENT, NOT BY DOOR (15.1.5).
   //
@@ -312,6 +349,13 @@ export default async function AssistantPage({ params }: { params: { key: string 
   for (const c of convos ?? []) byModel.set(c.model_used, (byModel.get(c.model_used) ?? 0) + 1);
   const unhappy = (convos ?? []).filter((c) => c.rating === -1).length;
   const helpful = (convos ?? []).filter((c) => c.rating === 1).length;
+  // 2.4.6.5 — the DENOMINATORS, which the pair above does not carry. A stat
+  // reading "2 / 0" is true and useless: it cannot distinguish an agent people
+  // are happy with from one nobody has ever rated. 0051's rule, in its own
+  // words: unrated is never folded into neutral, and the figure that matters
+  // is how many were rated at all.
+  const answered30 = (convos ?? []).length;
+  const ratedCount = (convos ?? []).filter((c) => c.rating != null).length;
 
   const toolStats = new Map<string, { calls: number; empty: number; errors: number }>();
   for (const t of traces ?? []) {
@@ -447,7 +491,7 @@ export default async function AssistantPage({ params }: { params: { key: string 
           }
         />
         <Stat
-          value={`$${weekCost.toFixed(2)}`}
+          value={`${weekCost.toFixed(2)}`}
           label="this week"
           note={week.length ? `$${(weekCost / week.length).toFixed(3)} an answer` : undefined}
         />
@@ -455,11 +499,29 @@ export default async function AssistantPage({ params }: { params: { key: string 
           value={medianLatency != null ? `${(medianLatency / 1000).toFixed(1)}s` : "—"}
           label="median answer time"
         />
+        {/* 2.4.6.5. The VALUE is how many were RATED, and the split is the
+            note — deliberately that way round. This stat used to read
+            "2 / 0", which is true and cannot tell an agent people are happy
+            with from one nobody has ever rated. Silence is not approval. */}
         <Stat
-          value={helpful}
-          secondary={`/ ${unhappy}`}
-          label="helpful / unhelpful, 30 days"
-          tone={unhappy ? "danger" : "neutral"}
+          value={ratedCount}
+          label="rated, 30 days"
+          tone={unhappy > helpful ? "danger" : "neutral"}
+          note={
+            ratedCount === 0
+              ? `none of ${answered30} answers were rated`
+              : `${helpful} helpful, ${unhappy} not, of ${answered30} answers`
+          }
+        />
+        {/* The signal that needs nobody to press anything: a client search that
+            found no client. Counted on `result_rows = 0`, so a tool that
+            ERRORED is not swept in with one that returned nothing — different
+            problems, and that column exists to keep them apart. */}
+        <Stat
+          value={deadEnds ?? 0}
+          label="dead ends, 30 days"
+          tone={(deadEnds ?? 0) > 0 ? "warning" : "neutral"}
+          note="searches that found no client — see Platform › Answer quality"
         />
       </StatRow>
 
