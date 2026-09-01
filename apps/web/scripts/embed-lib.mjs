@@ -101,7 +101,15 @@ function chunkText(text, target = 1500, overlap = 200) {
 
 const sha = (s) => crypto.createHash("sha256").update(String(s ?? ""), "utf8").digest("hex");
 
-async function embedBatch(inputs) {
+// `env` is a PARAMETER, not a module-level binding. It was written as a free
+// variable in 0173's commit and there is no `env` in this module's scope, so
+// every non-dry call threw `ReferenceError: env is not defined` before it sent
+// a byte. Nobody saw it: the 16 documents in the corpus were already embedded
+// when this landed, `--dry` never reaches this function, and hash change
+// detection meant an unchanged corpus never called it either. The first
+// document added after 0173 was the first to hit it — three brochures, on
+// 2026-09-01.
+async function embedBatch(env, inputs) {
   const key = env.OPENROUTER_API_KEY;
   if (!key) throw new Error("OPENROUTER_API_KEY is not set");
   const res = await fetch("https://openrouter.ai/api/v1/embeddings", {
@@ -180,7 +188,7 @@ export async function embedCorpus({ sb, env, all = false, dry = false } = {}) {
     // Batched, but not in one call: a 33 KB document is ~24 chunks and the
     // request stays well inside limits at 16.
     for (let i = 0; i < inputs.length; i += 16) {
-      vectors.push(...(await embedBatch(inputs.slice(i, i + 16))));
+      vectors.push(...(await embedBatch(env, inputs.slice(i, i + 16))));
     }
 
     // Delete first — see the header. An edited document usually chunks to a
