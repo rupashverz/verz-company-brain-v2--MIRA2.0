@@ -285,6 +285,18 @@ export interface ReasonerResult {
    * same reason it does not honour the trace or usage guarantees.
    */
   providerKey?: string;
+  /**
+   * 6.15.5 — dates and amounts in the answer that appear in NO tool result
+   * from this turn.
+   *
+   * Optional, and absent is not "clean": a reasoner that does not compute it
+   * (the Dify handoff cannot — it does not see its own tool results) leaves it
+   * undefined, and `checked: 0` from one that DOES compute it means the answer
+   * quoted no figures at all. Three states, because collapsing them would let
+   * "not checked" render as "checked and fine", which is the shape this
+   * repository has recorded four times.
+   */
+  figureCheck?: { checked: number; unsupported: string[] };
 }
 
 export interface Reasoner {

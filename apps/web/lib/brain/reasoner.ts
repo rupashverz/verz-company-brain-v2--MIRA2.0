@@ -13,6 +13,8 @@ import {
 // What the answer rested on, by RECORD — the sibling of the provenance line,
 // which names systems. See citations.ts.
 import { extractCitations } from "@/lib/brain/citations";
+// 6.15.5. Dates and amounts the answer states that no tool result supports.
+import { checkFigures } from "@/lib/brain/figure-check";
 import { NO_MODEL_SENTINEL } from "@/lib/brain/lane";
 import { ASSISTANT_NAME, ASSISTANT_EXPANSION } from "@/lib/assistant-name";
 // 16.B.19. The surface 16.B.1 named and could not reach — see guard-injection.ts's
@@ -267,6 +269,17 @@ export interface ReasonResult {
    * answer and not the last round's.
    */
   providerKey: string;
+  /**
+   * 6.15.5 — dates and amounts the answer states that appear in NO tool result
+   * from this turn.
+   *
+   * OPTIONAL, and absent is not "clean". Every early return in this loop — the
+   * deadline, the truncation, the give-up — leaves it undefined, and those are
+   * exactly the turns where an answer is least trustworthy. A required field
+   * would have forced a `{ checked: 0 }` onto each of them, which reads as
+   * "checked, nothing to flag" and is a green tick for a check that never ran.
+   */
+  figureCheck?: { checked: number; unsupported: string[] };
 }
 
 /**
@@ -390,6 +403,15 @@ export async function answerQuestion(
   let lastModel: string | null = null;
   const totalUsage: LlmUsage = { inputTokens: 0, outputTokens: 0 };
   const trace: ToolTrace[] = [];
+  /**
+   * 6.15.5 — the RAW tool payloads, for the length of this turn only.
+   *
+   * They are never persisted. `tool_calls` stores a summary and not the
+   * payload, deliberately — 0049's header explains why, and that decision is
+   * not being reversed here. This array exists so the figure check has
+   * something real to compare the answer against, and it dies with the request.
+   */
+  const payloads: string[] = [];
   // 16.A.2. ONE decision for the whole question. Taken here rather than per
   // call so the chain is either complete or absent — a trace missing round 2
   // cannot be replayed at all, so sampling per call would produce a table full
@@ -786,6 +808,7 @@ export async function answerQuestion(
             }
           }
           const payloadJson = JSON.stringify(toolGuard.payload);
+          payloads.push(payloadJson);
           messages.push({
             role: "tool",
             // off reproduces today's exact wire format — see fenceToolResult's
@@ -814,6 +837,10 @@ export async function answerQuestion(
         providerKey: provider.name,
         usage: totalUsage,
         trace,
+        // Computed HERE, because this is the only scope where the answer and
+        // the real tool results are both in hand — the trace carries summaries
+        // and could not answer the question this asks.
+        figureCheck: checkFigures(response.content, payloads, question),
       };
     }
   } catch (e) {

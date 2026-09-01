@@ -43,7 +43,7 @@ export default async function QuestionDetailPage({ params }: { params: { id: str
   const { data: conversation } = await supabase
     .from("ai_conversations")
     .select(
-      "id, channel, question, answer, model_used, latency_ms, cost_usd, input_tokens, output_tokens, cached_input_tokens, rating, rating_note, rated_at, created_at, requested_by_employee_id, client_id"
+      "id, channel, question, answer, model_used, latency_ms, cost_usd, input_tokens, output_tokens, cached_input_tokens, rating, rating_note, rated_at, created_at, requested_by_employee_id, client_id, figure_check"
     )
     .eq("id", params.id)
     .maybeSingle();
@@ -69,6 +69,13 @@ export default async function QuestionDetailPage({ params }: { params: { id: str
 
   const calls = trace ?? [];
   const deadEnds = calls.filter((c) => c.ok && c.result_rows === 0);
+  // Read defensively: the column is jsonb and an older row has NULL, which
+  // must produce an empty list and not a crash on `.unsupported`.
+  const figureFlags: string[] = Array.isArray(
+    (conversation.figure_check as { unsupported?: unknown } | null)?.unsupported
+  )
+    ? ((conversation.figure_check as { unsupported: string[] }).unsupported as string[])
+    : [];
   const errors = calls.filter((c) => !c.ok);
   const toolMs = calls.reduce((n, c) => n + (c.duration_ms ?? 0), 0);
   const totalMs = conversation.latency_ms ?? 0;
@@ -108,6 +115,28 @@ export default async function QuestionDetailPage({ params }: { params: { id: str
             That is a failure whether or not anyone said so, and it has two causes worth separating:
             the record is genuinely not in the Brain, or the search was too narrow to find one that
             is. The arguments below usually make it obvious which.
+          </p>
+        </Callout>
+      )}
+
+      {/* ── 6.15.5 — FIGURES THE TOOLS DID NOT SUPPORT ────────────────────
+          Rendered only when something was flagged. NULL means NOT CHECKED and
+          `checked: 0` means the answer quoted no dates or amounts; neither is
+          a finding, and a green "all figures verified" line on a turn that was
+          never checked is the exact defect this column's three states exist to
+          prevent. Silence here means nothing to say. */}
+      {figureFlags.length > 0 && (
+        <Callout tone="danger" icon={<SearchX className="size-4" />} className="mb-4">
+          <div className="font-medium">
+            {figureFlags.length} figure{figureFlags.length === 1 ? "" : "s"} in this answer appeared
+            in no tool result: {figureFlags.join(", ")}
+          </div>
+          <p className="mt-1">
+            The check compares dates and amounts against everything the tools returned on this turn.
+            It cannot tell a real figure attached to the wrong client from a correct one — but a date
+            that appears nowhere came from somewhere other than a record, and MIRA is instructed
+            never to compute one. Counts are deliberately not checked: the model derives those, so
+            they appear in no payload and flagging them would fire on almost every correct answer.
           </p>
         </Callout>
       )}

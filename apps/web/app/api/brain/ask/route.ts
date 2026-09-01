@@ -905,6 +905,14 @@ export async function POST(req: NextRequest) {
   // absence.
   let tierUsed: string | null = null;
   let providerKey: string | null = null;
+  /**
+   * 6.15.5 / 0198. NULL means NOT CHECKED, never clean — the same three-state
+   * rule as `guard_verdict` two columns along. A reasoner that cannot see its
+   * own tool results (the Dify handoff) leaves this undefined and it stays
+   * NULL, which is the honest answer rather than a green tick for a check that
+   * did not happen.
+   */
+  let figureCheck: { checked: number; unsupported: string[] } | null = null;
   let promptVersionUsed: string | null = null;
   // Empty for the Dify branch and the static introduction, correctly: neither
   // calls a tool, so there is no path to record.
@@ -1335,6 +1343,7 @@ export async function POST(req: NextRequest) {
         // across 127 conversations, all moonshot. The first active Claude row in
         // any tier would have had this reporting moonshot for a Claude answer.
         providerKey = result.providerKey ?? null;
+        figureCheck = result.figureCheck ?? null;
       }
     } catch (e) {
       // Record the path before returning the failure. This is the branch the
@@ -1545,6 +1554,11 @@ ${uncertainty}`;
     // scored" and would then be indistinguishable from a row predating 0174.
     confidence: answerConfidence.score,
     confidence_reasons: answerConfidence.reasons,
+    // 6.15.5 / 0198. Written WITH the row for the same reason `confidence` is:
+    // a follow-up UPDATE would fail independently and leave NULL, which this
+    // column defines as "never checked" and would then be indistinguishable
+    // from a row predating the migration.
+    figure_check: figureCheck,
   };
 
   // RETRY ONCE, THEN SAY SO (15.1.4).
