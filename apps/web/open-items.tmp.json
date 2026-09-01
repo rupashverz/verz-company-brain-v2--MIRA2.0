@@ -1,0 +1,1626 @@
+[
+ {
+  "id": "1.4.6",
+  "mark": "⬜",
+  "h2": "1. Access & identity",
+  "section": "1.4 Lark group chats",
+  "depth": 2,
+  "text": "`im.chat.member.bot.deleted_v1` — not subscribed; the row goes stale"
+ },
+ {
+  "id": "1.6.1.4",
+  "mark": "⬜",
+  "h2": "1. Access & identity",
+  "section": "1.6 Whitelist mode",
+  "depth": 3,
+  "text": "RUPASH'S CALL, and it is now two questions rather than 113.** (a) Should the 40 offshore Gmail accounts and the 25 `verzconsulting.com` accounts hold the same record access as the 47 `verzdesign.com` ones? (b) Of the nine people who genuinely use it, does anyone need `client.money` or `portfolio`? Everything else can stay where it is until somebody asks a question that gets refused — which is a signal `/admin/platform/refusals` already collects."
+ },
+ {
+  "id": "1.7.1",
+  "mark": "⬜",
+  "h2": "1. Access & identity",
+  "section": "1.7 Later",
+  "depth": 2,
+  "text": "Client-facing identity — needed before anything is exposed outside"
+ },
+ {
+  "id": "1.7.2",
+  "mark": "⬜",
+  "h2": "1. Access & identity",
+  "section": "1.7 Later",
+  "depth": 2,
+  "text": "Per-client data restrictions, if account managers should only see"
+ },
+ {
+  "id": "2.1.6",
+  "mark": "⬜",
+  "h2": "2. Admin Console",
+  "section": "2.1 Shell",
+  "depth": 2,
+  "text": "Mobile layout for the admin console** — yes, this is about using"
+ },
+ {
+  "id": "2.3.7",
+  "mark": "⬜",
+  "h2": "2. Admin Console",
+  "section": "2.3 Roles",
+  "depth": 2,
+  "text": "Approval tiers per role (`max_approval_tier` exists, unused) — the"
+ },
+ {
+  "id": "2.4.1",
+  "mark": "\ud83d",
+  "h2": "2. Admin Console",
+  "section": "2.4 Assistants",
+  "depth": 2,
+  "text": "Identity & behaviour** — \udd28 *most of it; 2.4.1.1 and 2.4.1.5 still open*"
+ },
+ {
+  "id": "2.4.1.1",
+  "mark": "⬜",
+  "h2": "2. Admin Console",
+  "section": "2.4 Assistants",
+  "depth": 3,
+  "text": "Edit name, description, status"
+ },
+ {
+  "id": "2.4.1.5",
+  "mark": "⬜",
+  "h2": "2. Admin Console",
+  "section": "2.4 Assistants",
+  "depth": 3,
+  "text": "Diff two versions"
+ },
+ {
+  "id": "2.4.2",
+  "mark": "\ud83d",
+  "h2": "2. Admin Console",
+  "section": "2.4 Assistants",
+  "depth": 2,
+  "text": "Tools** — \udd28 *most of it; 2.4.2.3 and 2.4.2.4 still open*"
+ },
+ {
+  "id": "2.4.2.3",
+  "mark": "⬜",
+  "h2": "2. Admin Console",
+  "section": "2.4 Assistants",
+  "depth": 3,
+  "text": "Re-map a tool to a different permission"
+ },
+ {
+  "id": "2.4.3",
+  "mark": "\ud83d",
+  "h2": "2. Admin Console",
+  "section": "2.4 Assistants",
+  "depth": 2,
+  "text": "Channels (the sister arrangement)** — \udd28"
+ },
+ {
+  "id": "2.4.3.2",
+  "mark": "⬜",
+  "h2": "2. Admin Console",
+  "section": "2.4 Assistants",
+  "depth": 3,
+  "text": "Enable/disable a channel"
+ },
+ {
+  "id": "2.4.3.3",
+  "mark": "\ud83d",
+  "h2": "2. Admin Console",
+  "section": "2.4 Assistants",
+  "depth": 3,
+  "text": "\udd28 DM policy **shown**, read from where it lives. Not editable yet:"
+ },
+ {
+  "id": "2.4.3.4",
+  "mark": "⬜",
+  "h2": "2. Admin Console",
+  "section": "2.4 Assistants",
+  "depth": 3,
+  "text": "Add a channel (API, Freshdesk, email)"
+ },
+ {
+  "id": "2.4.4",
+  "mark": "\ud83d",
+  "h2": "2. Admin Console",
+  "section": "2.4 Assistants",
+  "depth": 2,
+  "text": "Group chats** — \udd28 *most of it; 2.4.4.3 still open*"
+ },
+ {
+  "id": "2.4.4.3",
+  "mark": "⬜",
+  "h2": "2. Admin Console",
+  "section": "2.4 Assistants",
+  "depth": 3,
+  "text": "Show group members — \"who can see these answers\" is the question"
+ },
+ {
+  "id": "2.4.5",
+  "mark": "\ud83d",
+  "h2": "2. Admin Console",
+  "section": "2.4 Assistants",
+  "depth": 2,
+  "text": "Data sources** — \udd28"
+ },
+ {
+  "id": "2.4.5.3",
+  "mark": "⬜",
+  "h2": "2. Admin Console",
+  "section": "2.4 Assistants",
+  "depth": 3,
+  "text": "Run a sync from the UI (needs §3.1)"
+ },
+ {
+  "id": "2.4.5.4",
+  "mark": "⬜",
+  "h2": "2. Admin Console",
+  "section": "2.4 Assistants",
+  "depth": 3,
+  "text": "Link/unlink a source"
+ },
+ {
+  "id": "2.4.5.5",
+  "mark": "⬜",
+  "h2": "2. Admin Console",
+  "section": "2.4 Assistants",
+  "depth": 3,
+  "text": "Row counts per source"
+ },
+ {
+  "id": "2.4.6",
+  "mark": "⬜",
+  "h2": "2. Admin Console",
+  "section": "2.4 Assistants",
+  "depth": 2,
+  "text": "Activity** —"
+ },
+ {
+  "id": "2.4.6.2",
+  "mark": "⬜",
+  "h2": "2. Admin Console",
+  "section": "2.4 Assistants",
+  "depth": 3,
+  "text": "Refusals, per assistant"
+ },
+ {
+  "id": "2.4.6.5",
+  "mark": "⬜",
+  "h2": "2. Admin Console",
+  "section": "2.4 Assistants",
+  "depth": 3,
+  "text": "Answer quality: thumbs up/down, feeding §6.13"
+ },
+ {
+  "id": "2.4.7",
+  "mark": "⬜",
+  "h2": "2. Admin Console",
+  "section": "2.4 Assistants",
+  "depth": 2,
+  "text": "Lifecycle** —"
+ },
+ {
+  "id": "2.4.7.3",
+  "mark": "⬜",
+  "h2": "2. Admin Console",
+  "section": "2.4 Assistants",
+  "depth": 3,
+  "text": "Archive without deleting its history"
+ },
+ {
+  "id": "2.5.1",
+  "mark": "\ud83d",
+  "h2": "2. Admin Console",
+  "section": "2.5 Platform",
+  "depth": 2,
+  "text": "Connections** — \udd28"
+ },
+ {
+  "id": "2.5.1.2",
+  "mark": "⬜",
+  "h2": "2. Admin Console",
+  "section": "2.5 Platform",
+  "depth": 3,
+  "text": "Credential status / test-connection"
+ },
+ {
+  "id": "2.5.1.3",
+  "mark": "⬜",
+  "h2": "2. Admin Console",
+  "section": "2.5 Platform",
+  "depth": 3,
+  "text": "Re-run from the UI (needs §3.1)"
+ },
+ {
+  "id": "2.5.3",
+  "mark": "\ud83d",
+  "h2": "2. Admin Console",
+  "section": "2.5 Platform",
+  "depth": 2,
+  "text": "Audit log** — \udd28 `/admin/platform/audit` *2.5.3.3 still open*"
+ },
+ {
+  "id": "2.5.3.3",
+  "mark": "⬜",
+  "h2": "2. Admin Console",
+  "section": "2.5 Platform",
+  "depth": 3,
+  "text": "Retention policy"
+ },
+ {
+  "id": "2.5.7",
+  "mark": "⬜",
+  "h2": "2. Admin Console",
+  "section": "2.5 Platform",
+  "depth": 2,
+  "text": "Approval queue** —  the human gate for §6.10; nothing needs it yet"
+ },
+ {
+  "id": "2.8.7",
+  "mark": "⬜",
+  "h2": "2. Admin Console",
+  "section": "2.8 Console usability and control",
+  "depth": 2,
+  "text": "Rupash: what roles should exist, and what should each see?** His"
+ },
+ {
+  "id": "2.8.7.4",
+  "mark": "⬜",
+  "h2": "2. Admin Console",
+  "section": "2.8 Console usability and control",
+  "depth": 3,
+  "text": "RUPASH'S CALL. Not touched unilaterally** — role rows carry real people (112 on Staff alone), and collapsing a role means moving everyone on it. The measurement is here so the decision can be made in one sitting rather than by inspecting eight rows."
+ },
+ {
+  "id": "2.6.4",
+  "mark": "⬜",
+  "h2": "2. Admin Console",
+  "section": "2.8 Console usability and control",
+  "depth": 2,
+  "text": "Per-assistant profile (`model_profile` exists, still null globally)"
+ },
+ {
+  "id": "2.6.8.4",
+  "mark": "⛔",
+  "h2": "2. Admin Console",
+  "section": "2.8 Console usability and control",
+  "depth": 3,
+  "text": "ROADBLOCK — the key supplied is an IDENTITY-LINKED key and needs a workspace id.** Every tier and every model returned the same 400: *\"anthropic-workspace-id is required when authenticating with an identity-linked API key; send the id of the workspace this request acts in.\"* **Separated from the adapter in about a minute** by issuing the identical request through plain `curl`, which failed the same way — so this is a property of the key, not of the code. Two ways out, either is fine: give me the **workspace id** (it names a workspace and grants nothing, so it is not a secret), or issue a plain, non-identity-linked API key."
+ },
+ {
+  "id": "2.6.8.7",
+  "mark": "⬜",
+  "h2": "2. Admin Console",
+  "section": "2.8 Console usability and control",
+  "depth": 3,
+  "text": "The benchmark itself still has to run once a key works**, and the comparison already exists rather than needing building: `lib/brain/eval-suite.ts` is the shared definition of a correct answer and `scripts/probe-thinking-quality.mjs` already drives all nine v1 questions through the real tool loop. **Pass rate beside latency and cost**, per §2.9 — Claude is dearer than Kimi at every tier, so a switch has to be earned on answers rather than assumed."
+ },
+ {
+  "id": "2.6.9",
+  "mark": "⬜",
+  "h2": "2. Admin Console",
+  "section": "2.8 Console usability and control",
+  "depth": 2,
+  "text": "PDPA decision on MiniMax.** Plan §5 routes cheap-tier work to a"
+ },
+ {
+  "id": "2.7.5",
+  "mark": "⬜",
+  "h2": "2. Admin Console",
+  "section": "2.7 Knowledge",
+  "depth": 2,
+  "text": "Which assistants may read which documents"
+ },
+ {
+  "id": "2.9.3",
+  "mark": "⬜",
+  "h2": "2.9 Model benchmarking",
+  "section": "2.9 Model benchmarking",
+  "depth": 2,
+  "text": "THE ONLY PIECE LEFT.** Runs automatically on model creation, in the background, plus a"
+ },
+ {
+  "id": "2.10.1.5",
+  "mark": "\ud83d",
+  "h2": "2.10 Admin console v2",
+  "section": "2.10.1 Security",
+  "depth": 3,
+  "text": "\udd28 **An admin action succeeds when its audit row fails.**"
+ },
+ {
+  "id": "2.10.4.1",
+  "mark": "⬜",
+  "h2": "2.10 Admin console v2",
+  "section": "2.10.4 It reports, it does not control",
+  "depth": 3,
+  "text": "Run a sync, back up now, re-check sites, all via `workflow_dispatch`"
+ },
+ {
+  "id": "2.10.4.2",
+  "mark": "⬜",
+  "h2": "2.10 Admin console v2",
+  "section": "2.10.4 It reports, it does not control",
+  "depth": 3,
+  "text": "Test a connection's credentials (2.5.1.2)"
+ },
+ {
+  "id": "2.10.4.6",
+  "mark": "⬜",
+  "h2": "2.10 Admin console v2",
+  "section": "2.10.4 It reports, it does not control",
+  "depth": 3,
+  "text": "Approval tiers per role (2.3.7, `max_approval_tier` unused)"
+ },
+ {
+  "id": "2.10.5.1",
+  "mark": "\ud83d",
+  "h2": "2.10 Admin console v2",
+  "section": "2.10.5 The UI itself",
+  "depth": 3,
+  "text": "\udd28 Tokens, AppShell with a collapsing sidebar, Card, Badge, Stat,"
+ },
+ {
+  "id": "2.10.5.2",
+  "mark": "⬜",
+  "h2": "2.10 Admin console v2",
+  "section": "2.10.5 The UI itself",
+  "depth": 3,
+  "text": "DataTable**: server-side sort, filter and paging, sticky header,"
+ },
+ {
+  "id": "2.10.5.3",
+  "mark": "\ud83d",
+  "h2": "2.10 Admin console v2",
+  "section": "2.10.5 The UI itself",
+  "depth": 3,
+  "text": "\udd28 **Charts that answer a question**, not decoration. First one is"
+ },
+ {
+  "id": "2.10.5.10",
+  "mark": "⬜",
+  "h2": "2.10 Admin console v2",
+  "section": "2.10.5 The UI itself",
+  "depth": 3,
+  "text": "The prompt config editor's markup.** 538 lines, the eval-gate"
+ },
+ {
+  "id": "2.10.5.9a",
+  "mark": "⬜",
+  "h2": "2.10 Admin console v2",
+  "section": "2.10.5 The UI itself",
+  "depth": 3,
+  "text": "A real preview path for the console.** Verifying this needed a"
+ },
+ {
+  "id": "2.10.5.5",
+  "mark": "\ud83d",
+  "h2": "2.10 Admin console v2",
+  "section": "2.10.5 The UI itself",
+  "depth": 3,
+  "text": "\udd28 Soft delete and restore — done for knowledge documents (0062), the only hard DELETE that existed. Nothing else in the console destroys a row yet for anything an admin can destroy."
+ },
+ {
+  "id": "2.10.5.8",
+  "mark": "\ud83d",
+  "h2": "2.10 Admin console v2",
+  "section": "2.10.5 The UI itself",
+  "depth": 3,
+  "text": "\udd28 Mobile, which is 2.1.6. The shell half is **done and measured at"
+ },
+ {
+  "id": "2.11.2.7.3",
+  "mark": "⬜",
+  "h2": "2.11 Enterprise-grade sweep",
+  "section": "2.11.2 Per-page, what to add",
+  "depth": 4,
+  "text": "Questions, mark reviewed — still open, but MY REASON FOR IT WAS WRONG AND IS CORRECTED HERE.** I wrote that `triaged_at`/`triaged_by`/`triage_note` were *\"a column with no reader\"*. **They have one**: 2.10.4.7 and migration 0064 built triage — `app/admin/platform/quality/triage.tsx` and `/api/admin/feedback`. They are null on all 1,893 rows because **there is nothing to triage: zero answers have ever been rated** (6.15.6.1). So the gap is not a missing reader, it is that triage today hangs off a thumbs-down and nothing else. Whether questions need marking reviewed independently of a rating is worth deciding AFTER the Lark buttons produce a first signal — building it now would be designing against an empty table."
+ },
+ {
+  "id": "2.11.3.4",
+  "mark": "⛔",
+  "h2": "2.11 Enterprise-grade sweep",
+  "section": "2.11.3 Detail pages",
+  "depth": 3,
+  "text": "Knowledge document detail with version history — deliberately"
+ },
+ {
+  "id": "2.11.4.7",
+  "mark": "⬜",
+  "h2": "2.11 Enterprise-grade sweep",
+  "section": "2.11.4 The interaction layer every one of those needs",
+  "depth": 3,
+  "text": "Breadcrumbs** once detail pages exist"
+ },
+ {
+  "id": "2.11.4.8",
+  "mark": "⬜",
+  "h2": "2.11 Enterprise-grade sweep",
+  "section": "2.11.4 The interaction layer every one of those needs",
+  "depth": 3,
+  "text": "Global search** (⌘K) across people, clients, documents and"
+ },
+ {
+  "id": "2.11.4.9",
+  "mark": "⬜",
+  "h2": "2.11 Enterprise-grade sweep",
+  "section": "2.11.4 The interaction layer every one of those needs",
+  "depth": 3,
+  "text": "Saved views**: the list state is already in the URL on most"
+ },
+ {
+  "id": "3.0.3",
+  "mark": "⬜",
+  "h2": "3. Infrastructure",
+  "section": "3.0 Infrastructure decisions — discussed 2026-08-17 evening",
+  "depth": 2,
+  "text": "SUPERSEDED BY §16.D.2 — same intent, better mechanism.** The reasoning below is right and stands; the implementation is now an **MCP server** over the nine tools rather than a bespoke endpoint, so any orchestrator consumes them under the same redaction. Original note: build `POST /api/brain/tool` FIRST — it commits to nothing."
+ },
+ {
+  "id": "3.0.6",
+  "mark": "⬜",
+  "h2": "3. Infrastructure",
+  "section": "3.0 Infrastructure decisions — discussed 2026-08-17 evening",
+  "depth": 2,
+  "text": "Keep Vercel for the app, keep Supabase managed.** Moving the app to"
+ },
+ {
+  "id": "3.0.7",
+  "mark": "⏸",
+  "h2": "3. Infrastructure",
+  "section": "3.0 Infrastructure decisions — discussed 2026-08-17 evening",
+  "depth": 2,
+  "text": "️ **On-premise — parked at Rupash's request, 2026-08-17.** Scoped for"
+ },
+ {
+  "id": "3.1.5.4",
+  "mark": "⛔",
+  "h2": "3. Infrastructure",
+  "section": "3.1 The box — ~~⬜~~ ✅ **DONE, and NOT a DigitalOcean droplet** *(corrected 2026-08-29)*",
+  "depth": 3,
+  "text": "ROADBLOCK, and deliberately not decided here: WHERE a secret goes.** Backing this up means putting 36 KB of live database and Redis passwords somewhere. **Not git** — CLAUDE.md already flags the nightly database backup putting real client data in git as a decision Rupash made knowingly, and rotated credentials are a different class again. That leaves an encrypted blob (whose key is then the thing that must not be lost) or his own password manager. **It is a small decision that should be made on purpose rather than by whichever mechanism was nearest.**"
+ },
+ {
+  "id": "3.3.4",
+  "mark": "⬜",
+  "h2": "3. Infrastructure",
+  "section": "3.3 Dify",
+  "depth": 2,
+  "text": "Point its knowledge at our endpoint, `score_threshold` = 0** — no longer BLOCKED now that Dify runs, so it moves from ⛔ to open. Its default of 0.5 discards half the correct hits, and 0173 made that worse rather than better: under rank fusion `score` is a rank position, not a match strength. Needs the Dify admin account claimed first (16.G.3.7)"
+ },
+ {
+  "id": "3.3.5",
+  "mark": "⛔",
+  "h2": "3. Infrastructure",
+  "section": "3.3 Dify",
+  "depth": 2,
+  "text": "Diff the agent template before trusting it"
+ },
+ {
+  "id": "3.5.1",
+  "mark": "⬜",
+  "h2": "3. Infrastructure",
+  "section": "3.5 Production hardening",
+  "depth": 2,
+  "text": "Vercel Pro — **the cap is 120s, not 10s** (measured 2026-08-20 from a real `Vercel Runtime Timeout Error`). It still bites: §16.D.5's async worker exists because multi-agent tasks will exceed it"
+ },
+ {
+  "id": "3.5.2",
+  "mark": "⬜",
+  "h2": "3. Infrastructure",
+  "section": "3.5 Production hardening",
+  "depth": 2,
+  "text": "Supabase Pro, the day real staff depend on it"
+ },
+ {
+  "id": "4.5",
+  "mark": "⬜",
+  "h2": "4. Data quality",
+  "section": "4. Data quality",
+  "depth": 1,
+  "text": "`type_of_hosting` labels — unresolvable from the database; needs the"
+ },
+ {
+  "id": "4.6.4",
+  "mark": "⏸",
+  "h2": "4. Data quality",
+  "section": "4. Data quality",
+  "depth": 2,
+  "text": "gated — trigger: the Address column is repurposed at source, or a second field starts carrying notes* **The field is still dual-purpose, and reclassifying the rows would not stick.** `sync-lark.mjs` writes `address` from Lark’s Address column every run, so moving 31 values into `renew_note` is rule S6 exactly — a one-off fix the sync undoes. The durable fix is at the source, in how that Lark column is used, which is Rupash’s to decide. **The leak it caused is closed regardless**, which is the half that mattered"
+ },
+ {
+  "id": "4.7",
+  "mark": "\ud83d",
+  "h2": "4. Data quality",
+  "section": "4. Data quality",
+  "depth": 1,
+  "text": "\udd28 18 domains on more than one website row, 14 of them spanning more"
+ },
+ {
+  "id": "5.2",
+  "mark": "⬜",
+  "h2": "5. Knowledge — *Plan Phase 3, \"ongoing\"*",
+  "section": "5. Knowledge — *Plan Phase 3, \"ongoing\"*",
+  "depth": 1,
+  "text": "Google Drive ingestion — KIV, Rupash's call"
+ },
+ {
+  "id": "5.4",
+  "mark": "\ud83d",
+  "h2": "5. Knowledge — *Plan Phase 3, \"ongoing\"*",
+  "section": "5. Knowledge — *Plan Phase 3, \"ongoing\"*",
+  "depth": 1,
+  "text": "\udd28 **The maintenance SOP, escalation rules, and what counts as a good"
+ },
+ {
+  "id": "5.5",
+  "mark": "⬜",
+  "h2": "5. Knowledge — *Plan Phase 3, \"ongoing\"*",
+  "section": "5. Knowledge — *Plan Phase 3, \"ongoing\"*",
+  "depth": 1,
+  "text": "Client communication guidelines — needed before §6.7 drafting"
+ },
+ {
+  "id": "5.6",
+  "mark": "⬜",
+  "h2": "5. Knowledge — *Plan Phase 3, \"ongoing\"*",
+  "section": "5. Knowledge — *Plan Phase 3, \"ongoing\"*",
+  "depth": 1,
+  "text": "Troubleshooting guides — the raw material for §6.6 investigation"
+ },
+ {
+  "id": "6.1.5",
+  "mark": "⬜",
+  "h2": "6. MIRA's capability ladder — *Plan Phases 2, 6, 7, 8, 9, 10*",
+  "section": "6.1 Client intelligence",
+  "depth": 2,
+  "text": "Commercial context — needs §8"
+ },
+ {
+  "id": "6.2.4",
+  "mark": "⬜",
+  "h2": "6. MIRA's capability ladder — *Plan Phases 2, 6, 7, 8, 9, 10*",
+  "section": "6.2 Infrastructure intelligence",
+  "depth": 2,
+  "text": "Cloudflare / CDN state — needs the Cloudflare API, not just a probe"
+ },
+ {
+  "id": "6.2.8",
+  "mark": "\ud83d",
+  "h2": "6. MIRA's capability ladder — *Plan Phases 2, 6, 7, 8, 9, 10*",
+  "section": "6.2 Infrastructure intelligence",
+  "depth": 2,
+  "text": "\udd28 **Runs nightly** — `.github/workflows/live-site-checks.yml`, 03:30"
+ },
+ {
+  "id": "6.3.3",
+  "mark": "⬜",
+  "h2": "6. MIRA's capability ladder — *Plan Phases 2, 6, 7, 8, 9, 10*",
+  "section": "6.3 Ticket intelligence",
+  "depth": 2,
+  "text": "Similar-ticket matching (`ticket_similarities` exists, empty) —"
+ },
+ {
+  "id": "6.3.4",
+  "mark": "⬜",
+  "h2": "6. MIRA's capability ladder — *Plan Phases 2, 6, 7, 8, 9, 10*",
+  "section": "6.3 Ticket intelligence",
+  "depth": 2,
+  "text": "Recurring-issue detection beyond what the model spots ad hoc"
+ },
+ {
+  "id": "6.3.5",
+  "mark": "⬜",
+  "h2": "6. MIRA's capability ladder — *Plan Phases 2, 6, 7, 8, 9, 10*",
+  "section": "6.3 Ticket intelligence",
+  "depth": 2,
+  "text": "Previous solutions surfaced with the ticket"
+ },
+ {
+  "id": "6.3.6",
+  "mark": "⬜",
+  "h2": "6. MIRA's capability ladder — *Plan Phases 2, 6, 7, 8, 9, 10*",
+  "section": "6.3 Ticket intelligence",
+  "depth": 2,
+  "text": "Per-client complaint history and sentiment"
+ },
+ {
+  "id": "6.5.1",
+  "mark": "⬜",
+  "h2": "6. MIRA's capability ladder — *Plan Phases 2, 6, 7, 8, 9, 10*",
+  "section": "6.5 Ticket classification",
+  "depth": 2,
+  "text": "Category, urgency, risk on arrival"
+ },
+ {
+  "id": "6.5.2",
+  "mark": "⬜",
+  "h2": "6. MIRA's capability ladder — *Plan Phases 2, 6, 7, 8, 9, 10*",
+  "section": "6.5 Ticket classification",
+  "depth": 2,
+  "text": "Client identification from ticket content"
+ },
+ {
+  "id": "6.5.3",
+  "mark": "⬜",
+  "h2": "6. MIRA's capability ladder — *Plan Phases 2, 6, 7, 8, 9, 10*",
+  "section": "6.5 Ticket classification",
+  "depth": 2,
+  "text": "Sentiment and escalation-risk scoring"
+ },
+ {
+  "id": "6.5.4",
+  "mark": "⬜",
+  "h2": "6. MIRA's capability ladder — *Plan Phases 2, 6, 7, 8, 9, 10*",
+  "section": "6.5 Ticket classification",
+  "depth": 2,
+  "text": "Route to the right person"
+ },
+ {
+  "id": "6.6.1",
+  "mark": "⬜",
+  "h2": "6. MIRA's capability ladder — *Plan Phases 2, 6, 7, 8, 9, 10*",
+  "section": "6.6 Investigation agent",
+  "depth": 2,
+  "text": "Correlate hosting + Cloudflare + SSL + DNS + prior tickets"
+ },
+ {
+  "id": "6.6.2",
+  "mark": "⬜",
+  "h2": "6. MIRA's capability ladder — *Plan Phases 2, 6, 7, 8, 9, 10*",
+  "section": "6.6 Investigation agent",
+  "depth": 2,
+  "text": "Known-incident matching across clients — \"three sites on the same"
+ },
+ {
+  "id": "6.6.3",
+  "mark": "⬜",
+  "h2": "6. MIRA's capability ladder — *Plan Phases 2, 6, 7, 8, 9, 10*",
+  "section": "6.6 Investigation agent",
+  "depth": 2,
+  "text": "Technical diagnosis with a confidence score"
+ },
+ {
+  "id": "6.6.4",
+  "mark": "⬜",
+  "h2": "6. MIRA's capability ladder — *Plan Phases 2, 6, 7, 8, 9, 10*",
+  "section": "6.6 Investigation agent",
+  "depth": 2,
+  "text": "Say what it checked and what it could not — an investigation that"
+ },
+ {
+  "id": "6.7.1",
+  "mark": "⬜",
+  "h2": "6. MIRA's capability ladder — *Plan Phases 2, 6, 7, 8, 9, 10*",
+  "section": "6.7 Drafting",
+  "depth": 2,
+  "text": "Draft a reply, never sent unreviewed"
+ },
+ {
+  "id": "6.7.2",
+  "mark": "⬜",
+  "h2": "6. MIRA's capability ladder — *Plan Phases 2, 6, 7, 8, 9, 10*",
+  "section": "6.7 Drafting",
+  "depth": 2,
+  "text": "Match Verz's tone (needs §5.5)"
+ },
+ {
+  "id": "6.7.3",
+  "mark": "⬜",
+  "h2": "6. MIRA's capability ladder — *Plan Phases 2, 6, 7, 8, 9, 10*",
+  "section": "6.7 Drafting",
+  "depth": 2,
+  "text": "Cite which record each claim came from"
+ },
+ {
+  "id": "6.7.4",
+  "mark": "⬜",
+  "h2": "6. MIRA's capability ladder — *Plan Phases 2, 6, 7, 8, 9, 10*",
+  "section": "6.7 Drafting",
+  "depth": 2,
+  "text": "Learn from what the human edited before sending"
+ },
+ {
+  "id": "6.8.1",
+  "mark": "⬜",
+  "h2": "6. MIRA's capability ladder — *Plan Phases 2, 6, 7, 8, 9, 10*",
+  "section": "6.8 Escalation & handoff",
+  "depth": 2,
+  "text": "Encode the escalation rules (needs §5.4)"
+ },
+ {
+  "id": "6.8.2",
+  "mark": "⬜",
+  "h2": "6. MIRA's capability ladder — *Plan Phases 2, 6, 7, 8, 9, 10*",
+  "section": "6.8 Escalation & handoff",
+  "depth": 2,
+  "text": "Detect when a ticket exceeds the AI's competence"
+ },
+ {
+  "id": "6.8.3",
+  "mark": "⬜",
+  "h2": "6. MIRA's capability ladder — *Plan Phases 2, 6, 7, 8, 9, 10*",
+  "section": "6.8 Escalation & handoff",
+  "depth": 2,
+  "text": "Hand off **with context**, not by dropping the thread"
+ },
+ {
+  "id": "6.8.4",
+  "mark": "⬜",
+  "h2": "6. MIRA's capability ladder — *Plan Phases 2, 6, 7, 8, 9, 10*",
+  "section": "6.8 Escalation & handoff",
+  "depth": 2,
+  "text": "Escalate on client sentiment, not only technical severity"
+ },
+ {
+  "id": "6.8.5",
+  "mark": "⬜",
+  "h2": "6. MIRA's capability ladder — *Plan Phases 2, 6, 7, 8, 9, 10*",
+  "section": "6.8 Escalation & handoff",
+  "depth": 2,
+  "text": "Notify the right person in Lark"
+ },
+ {
+  "id": "6.9.1",
+  "mark": "⬜",
+  "h2": "6. MIRA's capability ladder — *Plan Phases 2, 6, 7, 8, 9, 10*",
+  "section": "6.9 Three support tiers",
+  "depth": 2,
+  "text": "Tier 1 — AI answers directly (simple FAQ)"
+ },
+ {
+  "id": "6.9.2",
+  "mark": "⬜",
+  "h2": "6. MIRA's capability ladder — *Plan Phases 2, 6, 7, 8, 9, 10*",
+  "section": "6.9 Three support tiers",
+  "depth": 2,
+  "text": "Tier 2 — AI drafts, human approves (medium complexity)"
+ },
+ {
+  "id": "6.9.3",
+  "mark": "⬜",
+  "h2": "6. MIRA's capability ladder — *Plan Phases 2, 6, 7, 8, 9, 10*",
+  "section": "6.9 Three support tiers",
+  "depth": 2,
+  "text": "Tier 3 — human handles, AI supports (complex / high-risk)"
+ },
+ {
+  "id": "6.9.4",
+  "mark": "⬜",
+  "h2": "6. MIRA's capability ladder — *Plan Phases 2, 6, 7, 8, 9, 10*",
+  "section": "6.9 Three support tiers",
+  "depth": 2,
+  "text": "The confidence threshold that decides the tier"
+ },
+ {
+  "id": "6.9.5",
+  "mark": "⬜",
+  "h2": "6. MIRA's capability ladder — *Plan Phases 2, 6, 7, 8, 9, 10*",
+  "section": "6.9 Three support tiers",
+  "depth": 2,
+  "text": "Measure how often each tier was the right call"
+ },
+ {
+  "id": "6.10.1",
+  "mark": "⬜",
+  "h2": "6. MIRA's capability ladder — *Plan Phases 2, 6, 7, 8, 9, 10*",
+  "section": "6.10 AI actions",
+  "depth": 2,
+  "text": "Low risk, automatic** — clear cache, check SSL/uptime, update a"
+ },
+ {
+  "id": "6.10.2",
+  "mark": "⬜",
+  "h2": "6. MIRA's capability ladder — *Plan Phases 2, 6, 7, 8, 9, 10*",
+  "section": "6.10 AI actions",
+  "depth": 2,
+  "text": "Medium risk, approval required** — DNS or Cloudflare changes,"
+ },
+ {
+  "id": "6.10.3",
+  "mark": "⬜",
+  "h2": "6. MIRA's capability ladder — *Plan Phases 2, 6, 7, 8, 9, 10*",
+  "section": "6.10 AI actions",
+  "depth": 2,
+  "text": "High risk, always approval** — deploys, database changes,"
+ },
+ {
+  "id": "6.10.4",
+  "mark": "⬜",
+  "h2": "6. MIRA's capability ladder — *Plan Phases 2, 6, 7, 8, 9, 10*",
+  "section": "6.10 AI actions",
+  "depth": 2,
+  "text": "The approval queue (§2.5.7)"
+ },
+ {
+  "id": "6.10.5",
+  "mark": "⬜",
+  "h2": "6. MIRA's capability ladder — *Plan Phases 2, 6, 7, 8, 9, 10*",
+  "section": "6.10 AI actions",
+  "depth": 2,
+  "text": "Verify after execution — an action that reports success without"
+ },
+ {
+  "id": "6.10.6",
+  "mark": "⬜",
+  "h2": "6. MIRA's capability ladder — *Plan Phases 2, 6, 7, 8, 9, 10*",
+  "section": "6.10 AI actions",
+  "depth": 2,
+  "text": "Rollback for every action that has one"
+ },
+ {
+  "id": "6.10.7",
+  "mark": "⬜",
+  "h2": "6. MIRA's capability ladder — *Plan Phases 2, 6, 7, 8, 9, 10*",
+  "section": "6.10 AI actions",
+  "depth": 2,
+  "text": "`ai_actions` audit trail, already contracted in `lib/audit.ts`"
+ },
+ {
+  "id": "6.10.8",
+  "mark": "⬜",
+  "h2": "6. MIRA's capability ladder — *Plan Phases 2, 6, 7, 8, 9, 10*",
+  "section": "6.10 AI actions",
+  "depth": 2,
+  "text": "The write-back decision.** Everything is read-only today and"
+ },
+ {
+  "id": "6.11.1",
+  "mark": "⬜",
+  "h2": "6. MIRA's capability ladder — *Plan Phases 2, 6, 7, 8, 9, 10*",
+  "section": "6.11 Proactive maintenance",
+  "depth": 2,
+  "text": "Daily sweep of domains, hosting, SSL, uptime"
+ },
+ {
+  "id": "6.11.2",
+  "mark": "⬜",
+  "h2": "6. MIRA's capability ladder — *Plan Phases 2, 6, 7, 8, 9, 10*",
+  "section": "6.11 Proactive maintenance",
+  "depth": 2,
+  "text": "AI risk scoring, not just a date comparison"
+ },
+ {
+  "id": "6.11.3",
+  "mark": "⬜",
+  "h2": "6. MIRA's capability ladder — *Plan Phases 2, 6, 7, 8, 9, 10*",
+  "section": "6.11 Proactive maintenance",
+  "depth": 2,
+  "text": "Lark alerts before the client notices"
+ },
+ {
+  "id": "6.11.4",
+  "mark": "⬜",
+  "h2": "6. MIRA's capability ladder — *Plan Phases 2, 6, 7, 8, 9, 10*",
+  "section": "6.11 Proactive maintenance",
+  "depth": 2,
+  "text": "Reconcile with the two reminder systems that already exist** —"
+ },
+ {
+  "id": "6.11.5",
+  "mark": "⬜",
+  "h2": "6. MIRA's capability ladder — *Plan Phases 2, 6, 7, 8, 9, 10*",
+  "section": "6.11 Proactive maintenance",
+  "depth": 2,
+  "text": "Morning digest into Lark (the n8n workflow, §3.4.4)"
+ },
+ {
+  "id": "6.12.1",
+  "mark": "⬜",
+  "h2": "6. MIRA's capability ladder — *Plan Phases 2, 6, 7, 8, 9, 10*",
+  "section": "6.12 Autonomous resolution",
+  "depth": 2,
+  "text": "End-to-end handling of low-risk, high-confidence tickets"
+ },
+ {
+  "id": "6.12.2",
+  "mark": "⬜",
+  "h2": "6. MIRA's capability ladder — *Plan Phases 2, 6, 7, 8, 9, 10*",
+  "section": "6.12 Autonomous resolution",
+  "depth": 2,
+  "text": "Human involvement only on low confidence, high risk, or anything"
+ },
+ {
+  "id": "6.12.3",
+  "mark": "⬜",
+  "h2": "6. MIRA's capability ladder — *Plan Phases 2, 6, 7, 8, 9, 10*",
+  "section": "6.12 Autonomous resolution",
+  "depth": 2,
+  "text": "Document what it did, in the ticket"
+ },
+ {
+  "id": "6.12.4",
+  "mark": "⬜",
+  "h2": "6. MIRA's capability ladder — *Plan Phases 2, 6, 7, 8, 9, 10*",
+  "section": "6.12 Autonomous resolution",
+  "depth": 2,
+  "text": "A kill switch that stops it mid-flight"
+ },
+ {
+  "id": "6.13.1",
+  "mark": "\ud83d",
+  "h2": "6. MIRA's capability ladder — *Plan Phases 2, 6, 7, 8, 9, 10*",
+  "section": "6.13 Learning",
+  "depth": 2,
+  "text": "\udd28 Capture corrections as training signal — the channel exists"
+ },
+ {
+  "id": "6.13.2",
+  "mark": "⬜",
+  "h2": "6. MIRA's capability ladder — *Plan Phases 2, 6, 7, 8, 9, 10*",
+  "section": "6.13 Learning",
+  "depth": 2,
+  "text": "Turn a resolved novel ticket into a knowledge document"
+ },
+ {
+  "id": "6.13.4",
+  "mark": "\ud83d",
+  "h2": "6. MIRA's capability ladder — *Plan Phases 2, 6, 7, 8, 9, 10*",
+  "section": "6.13 Learning",
+  "depth": 2,
+  "text": "\udd28 Grow the eval suite from real failures, not imagined ones. The"
+ },
+ {
+  "id": "6.14.5",
+  "mark": "⬜",
+  "h2": "6. MIRA's capability ladder — *Plan Phases 2, 6, 7, 8, 9, 10*",
+  "section": "6.14 Cost and model orchestration",
+  "depth": 2,
+  "text": "K2.6's cached rate is unpublished, so its cached tokens still bill"
+ },
+ {
+  "id": "6.14.6",
+  "mark": "⬜",
+  "h2": "6. MIRA's capability ladder — *Plan Phases 2, 6, 7, 8, 9, 10*",
+  "section": "6.14 Cost and model orchestration",
+  "depth": 2,
+  "text": "Cache hit rate is ~53%, close to the ceiling for this workload: the"
+ },
+ {
+  "id": "6.15.7",
+  "mark": "⬜",
+  "h2": "6. MIRA's capability ladder — *Plan Phases 2, 6, 7, 8, 9, 10*",
+  "section": "6.15 The harness",
+  "depth": 2,
+  "text": "👍/👎 BUTTONS IN LARK TOO — Rupash, 2026-08-17** (task #80). Today Lark rating is"
+ },
+ {
+  "id": "6.15.4",
+  "mark": "⬜",
+  "h2": "6. MIRA's capability ladder — *Plan Phases 2, 6, 7, 8, 9, 10*",
+  "section": "6.15 The harness",
+  "depth": 2,
+  "text": "Action scaffolding — deliberately NOT built yet.** Approvals,"
+ },
+ {
+  "id": "6.15.5",
+  "mark": "⬜",
+  "h2": "6. MIRA's capability ladder — *Plan Phases 2, 6, 7, 8, 9, 10*",
+  "section": "6.15 The harness",
+  "depth": 2,
+  "text": "Hallucination checks — the trace makes them possible (compare what"
+ },
+ {
+  "id": "6.15.6",
+  "mark": "⬜",
+  "h2": "6. MIRA's capability ladder — *Plan Phases 2, 6, 7, 8, 9, 10*",
+  "section": "6.15 The harness",
+  "depth": 2,
+  "text": "Rating from a Lark **reaction** rather than a reply, which is the"
+ },
+ {
+  "id": "6.15.6.11",
+  "mark": "⛔",
+  "h2": "6. MIRA's capability ladder — *Plan Phases 2, 6, 7, 8, 9, 10*",
+  "section": "6.15 The harness",
+  "depth": 3,
+  "text": "ROADBLOCK — one Lark console step, and until it is taken the buttons render and do nothing.** `npm run lark:doctor` reports the live version subscribing to five events (receive message, bot joins group, and three employee-directory ones) and **no card-action event**. Rupash must subscribe `card.action.trigger` and **RELEASE A NEW VERSION**. The release is the part that gets forgotten: CLAUDE.md already records that configuration lives on the VERSION, not the app, and that `events: []` survived several rounds of \"I approved it\" for exactly this reason."
+ },
+ {
+  "id": "6.16.3",
+  "mark": "⏸",
+  "h2": "6. MIRA's capability ladder — *Plan Phases 2, 6, 7, 8, 9, 10*",
+  "section": "6.16 Answer latency",
+  "depth": 2,
+  "text": "️ **Streaming — HELD by Rupash**, *\"worth revisiting properly rather"
+ },
+ {
+  "id": "6.16.4",
+  "mark": "⬜",
+  "h2": "6. MIRA's capability ladder — *Plan Phases 2, 6, 7, 8, 9, 10*",
+  "section": "6.16 Answer latency",
+  "depth": 2,
+  "text": "Benchmark a faster model on the cheap tier** — recorded on"
+ },
+ {
+  "id": "6.16.7.9",
+  "mark": "⛔",
+  "h2": "6. MIRA's capability ladder — *Plan Phases 2, 6, 7, 8, 9, 10*",
+  "section": "6.16 Answer latency",
+  "depth": 3,
+  "text": "ROADBLOCK — one setting, and it wants one run before it stays.** Deploy, set `BRAIN_THINKING_AUTO=on`, then run `npm run eval:v1` against **production** and keep it only at **9/9**. The local probe's 7/9 is its own ceiling and is not that bar. **Reverting is the same setting**, so the trial costs one run and is instantly undone. Expected: roughly half the wall clock on every simple question — the 14.1% of human traffic the fast lane already measures, plus every classifier call."
+ },
+ {
+  "id": "6.16.8",
+  "mark": "⬜",
+  "h2": "6. MIRA's capability ladder — *Plan Phases 2, 6, 7, 8, 9, 10*",
+  "section": "6.16 Answer latency",
+  "depth": 2,
+  "text": "Split fast and strong across turns** — tool SELECTION is"
+ },
+ {
+  "id": "7.2",
+  "mark": "⬜",
+  "h2": "7. Freshdesk AI assistant",
+  "section": "7. Freshdesk AI assistant",
+  "depth": 1,
+  "text": "Create `cf_verz_client_id` and backfill it — today resolution is by"
+ },
+ {
+  "id": "7.3",
+  "mark": "⬜",
+  "h2": "7. Freshdesk AI assistant",
+  "section": "7. Freshdesk AI assistant",
+  "depth": 1,
+  "text": "AI analysis as a **private note**, never client-visible"
+ },
+ {
+  "id": "7.4",
+  "mark": "⬜",
+  "h2": "7. Freshdesk AI assistant",
+  "section": "7. Freshdesk AI assistant",
+  "depth": 1,
+  "text": "Suggested reply attached to the note"
+ },
+ {
+  "id": "7.5",
+  "mark": "⬜",
+  "h2": "7. Freshdesk AI assistant",
+  "section": "7. Freshdesk AI assistant",
+  "depth": 1,
+  "text": "Similar past tickets attached"
+ },
+ {
+  "id": "7.6",
+  "mark": "⬜",
+  "h2": "7. Freshdesk AI assistant",
+  "section": "7. Freshdesk AI assistant",
+  "depth": 1,
+  "text": "Auto-tagging from §6.5"
+ },
+ {
+  "id": "7.7",
+  "mark": "⬜",
+  "h2": "7. Freshdesk AI assistant",
+  "section": "7. Freshdesk AI assistant",
+  "depth": 1,
+  "text": "Nothing reaches a client without a human pressing send. Not a phase"
+ },
+ {
+  "id": "8.1",
+  "mark": "⬜",
+  "h2": "8. Commercial / Xero",
+  "section": "8. Commercial / Xero",
+  "depth": 1,
+  "text": "Read-only OAuth (30-min tokens, 60-day refresh, 60 calls/min)"
+ },
+ {
+  "id": "8.2",
+  "mark": "⬜",
+  "h2": "8. Commercial / Xero",
+  "section": "8. Commercial / Xero",
+  "depth": 1,
+  "text": "`invoices` / `payments` keyed to clients"
+ },
+ {
+  "id": "8.3",
+  "mark": "⬜",
+  "h2": "8. Commercial / Xero",
+  "section": "8. Commercial / Xero",
+  "depth": 1,
+  "text": "Outstanding balance in client-360"
+ },
+ {
+  "id": "8.4",
+  "mark": "⬜",
+  "h2": "8. Commercial / Xero",
+  "section": "8. Commercial / Xero",
+  "depth": 1,
+  "text": "Payment history and average days-to-pay"
+ },
+ {
+  "id": "8.5",
+  "mark": "⬜",
+  "h2": "8. Commercial / Xero",
+  "section": "8. Commercial / Xero",
+  "depth": 1,
+  "text": "Gate behind the existing `client.money` capability"
+ },
+ {
+  "id": "8.6",
+  "mark": "⬜",
+  "h2": "8. Commercial / Xero",
+  "section": "8. Commercial / Xero",
+  "depth": 1,
+  "text": "Build the token-refresh primitive **once** — Lark (2h), Xero (30m) and"
+ },
+ {
+  "id": "9.1.1",
+  "mark": "⬜",
+  "h2": "9. The other Brains",
+  "section": "9.1 Web Brain",
+  "depth": 2,
+  "text": "Projects and their stages"
+ },
+ {
+  "id": "9.1.2",
+  "mark": "⬜",
+  "h2": "9. The other Brains",
+  "section": "9.1 Web Brain",
+  "depth": 2,
+  "text": "Developers, designers, PMs — who built what"
+ },
+ {
+  "id": "9.1.3",
+  "mark": "⬜",
+  "h2": "9. The other Brains",
+  "section": "9.1 Web Brain",
+  "depth": 2,
+  "text": "Technology per site"
+ },
+ {
+  "id": "9.1.4",
+  "mark": "⬜",
+  "h2": "9. The other Brains",
+  "section": "9.1 Web Brain",
+  "depth": 2,
+  "text": "Project history and handover notes"
+ },
+ {
+  "id": "9.1.5",
+  "mark": "⬜",
+  "h2": "9. The other Brains",
+  "section": "9.1 Web Brain",
+  "depth": 2,
+  "text": "WIRA, or whatever it is called — §2.4.7.1 makes this a row"
+ },
+ {
+  "id": "9.2.1",
+  "mark": "⬜",
+  "h2": "9. The other Brains",
+  "section": "9.2 Sales Brain",
+  "depth": 2,
+  "text": "CRM / leads"
+ },
+ {
+  "id": "9.2.2",
+  "mark": "⬜",
+  "h2": "9. The other Brains",
+  "section": "9.2 Sales Brain",
+  "depth": 2,
+  "text": "Quotations and proposals"
+ },
+ {
+  "id": "9.2.3",
+  "mark": "⬜",
+  "h2": "9. The other Brains",
+  "section": "9.2 Sales Brain",
+  "depth": 2,
+  "text": "Sales history and win/loss"
+ },
+ {
+  "id": "9.2.4",
+  "mark": "⬜",
+  "h2": "9. The other Brains",
+  "section": "9.2 Sales Brain",
+  "depth": 2,
+  "text": "Pricing"
+ },
+ {
+  "id": "9.2.5",
+  "mark": "⬜",
+  "h2": "9. The other Brains",
+  "section": "9.2 Sales Brain",
+  "depth": 2,
+  "text": "The cross-department answer** — sales history *and* maintenance"
+ },
+ {
+  "id": "9.2.6",
+  "mark": "⬜",
+  "h2": "9. The other Brains",
+  "section": "9.2 Sales Brain",
+  "depth": 2,
+  "text": "Renewal and upsell prompts from expiry data"
+ },
+ {
+  "id": "9.3.1",
+  "mark": "⬜",
+  "h2": "9. The other Brains",
+  "section": "9.3 Digital Marketing Brain",
+  "depth": 2,
+  "text": "SEO / SEM / SMM engagements (`maintenance_types` already lists them)"
+ },
+ {
+  "id": "9.3.2",
+  "mark": "⬜",
+  "h2": "9. The other Brains",
+  "section": "9.3 Digital Marketing Brain",
+  "depth": 2,
+  "text": "Campaign performance"
+ },
+ {
+  "id": "9.3.3",
+  "mark": "⬜",
+  "h2": "9. The other Brains",
+  "section": "9.3 Digital Marketing Brain",
+  "depth": 2,
+  "text": "Analytics"
+ },
+ {
+  "id": "9.3.4",
+  "mark": "⬜",
+  "h2": "9. The other Brains",
+  "section": "9.3 Digital Marketing Brain",
+  "depth": 2,
+  "text": "Content calendar"
+ },
+ {
+  "id": "9.4.5",
+  "mark": "⬜",
+  "h2": "9. The other Brains",
+  "section": "9.4 Shared foundations",
+  "depth": 2,
+  "text": "Cross-brain search — one question, every brain"
+ },
+ {
+  "id": "9.4.6",
+  "mark": "⬜",
+  "h2": "9. The other Brains",
+  "section": "9.4 Shared foundations",
+  "depth": 2,
+  "text": "Per-brain knowledge partitions (§2.7.5)"
+ },
+ {
+  "id": "10.2",
+  "mark": "\ud83d",
+  "h2": "10. Cost staging — *Plan §9*",
+  "section": "10. Cost staging — *Plan §9*",
+  "depth": 1,
+  "text": "\udd28 **Stage B, internal production** — ~$75–300/mo. Droplet is the first"
+ },
+ {
+  "id": "10.2.1",
+  "mark": "⬜",
+  "h2": "10. Cost staging — *Plan §9*",
+  "section": "10. Cost staging — *Plan §9*",
+  "depth": 2,
+  "text": "Vercel Pro"
+ },
+ {
+  "id": "10.2.2",
+  "mark": "⬜",
+  "h2": "10. Cost staging — *Plan §9*",
+  "section": "10. Cost staging — *Plan §9*",
+  "depth": 2,
+  "text": "Supabase Pro"
+ },
+ {
+  "id": "10.2.3",
+  "mark": "⛔",
+  "h2": "10. Cost staging — *Plan §9*",
+  "section": "10. Cost staging — *Plan §9*",
+  "depth": 2,
+  "text": "VPS"
+ },
+ {
+  "id": "10.2.4",
+  "mark": "⬜",
+  "h2": "10. Cost staging — *Plan §9*",
+  "section": "10. Cost staging — *Plan §9*",
+  "depth": 2,
+  "text": "Track real AI spend — `spend_cap_usd` exists and is unused"
+ },
+ {
+  "id": "10.3",
+  "mark": "⬜",
+  "h2": "10. Cost staging — *Plan §9*",
+  "section": "10. Cost staging — *Plan §9*",
+  "depth": 1,
+  "text": "Stage C, serious production** — $200–1,000+/mo"
+ },
+ {
+  "id": "10.4",
+  "mark": "⬜",
+  "h2": "10. Cost staging — *Plan §9*",
+  "section": "10. Cost staging — *Plan §9*",
+  "depth": 1,
+  "text": "Re-check vendor pricing at the point of upgrade rather than trusting"
+ },
+ {
+  "id": "11.2",
+  "mark": "⬜",
+  "h2": "11. Adoption — *plan §10's third role*",
+  "section": "11. Adoption — *plan §10's third role*",
+  "depth": 1,
+  "text": "Set a target — e.g. 10 distinct people asking 50+ questions a week by"
+ },
+ {
+  "id": "11.3",
+  "mark": "⬜",
+  "h2": "11. Adoption — *plan §10's third role*",
+  "section": "11. Adoption — *plan §10's third role*",
+  "depth": 1,
+  "text": "Weekly review"
+ },
+ {
+  "id": "11.4",
+  "mark": "⬜",
+  "h2": "11. Adoption — *plan §10's third role*",
+  "section": "11. Adoption — *plan §10's third role*",
+  "depth": 1,
+  "text": "Announce MIRA internally — gated on §1.6, since announcing an assistant"
+ },
+ {
+  "id": "11.5",
+  "mark": "⬜",
+  "h2": "11. Adoption — *plan §10's third role*",
+  "section": "11. Adoption — *plan §10's third role*",
+  "depth": 1,
+  "text": "Collect what people *tried* to ask and MIRA could not answer. The"
+ },
+ {
+  "id": "12.1",
+  "mark": "⬜",
+  "h2": "12. The role only Verz can fill — *Plan §10*",
+  "section": "12. The role only Verz can fill — *Plan §10*",
+  "depth": 1,
+  "text": "Define the maintenance SOP"
+ },
+ {
+  "id": "12.2",
+  "mark": "⬜",
+  "h2": "12. The role only Verz can fill — *Plan §10*",
+  "section": "12. The role only Verz can fill — *Plan §10*",
+  "depth": 1,
+  "text": "Define escalation rules"
+ },
+ {
+  "id": "12.3",
+  "mark": "⬜",
+  "h2": "12. The role only Verz can fill — *Plan §10*",
+  "section": "12. The role only Verz can fill — *Plan §10*",
+  "depth": 1,
+  "text": "Define what the AI is and is not allowed to do"
+ },
+ {
+  "id": "12.4",
+  "mark": "⬜",
+  "h2": "12. The role only Verz can fill — *Plan §10*",
+  "section": "12. The role only Verz can fill — *Plan §10*",
+  "depth": 1,
+  "text": "Define what is authoritative when two systems disagree"
+ },
+ {
+  "id": "12.5",
+  "mark": "⬜",
+  "h2": "12. The role only Verz can fill — *Plan §10*",
+  "section": "12. The role only Verz can fill — *Plan §10*",
+  "depth": 1,
+  "text": "Define what a good answer looks like — without it, §6.13's quality"
+ },
+ {
+  "id": "13.6.6",
+  "mark": "⏸",
+  "h2": "13. Money redaction leaked through the byType buckets",
+  "section": "13. Money redaction leaked through the byType buckets",
+  "depth": 2,
+  "text": "gated — trigger: one of them is implicated in a real wrong answer* **The remaining ~49 unchecked destructures are optional lookups where null degrades to a safe default.** Left rather than swept, because changing 50 call sites at once is how a real one gets missed in the diff — and a mechanical sweep would also add error handling to reads where the absence genuinely IS the answer"
+ },
+ {
+  "id": "15.0.4",
+  "mark": "⏸",
+  "h2": "15. Platform architecture — Agent / Channel / Reasoner / Model separation",
+  "section": "Phase 0 — corrections that are wrong today, with one assistant (about 1.5 days)",
+  "depth": 2,
+  "text": "CHECKED 2026-08-21 — the defect does not reproduce today, and the fix is still worth making.** Traced every path rather than taking the review's word: `lastModel` is seeded from `provider.modelFor(tier)` at :196, and the ONLY return before :222 is the wall-clock bail at :212, guarded by `round > 0`. On round 0 that guard is false, so `provider.chat()` always runs first and `lastModel = response.model` always lands. Both `model: lastModel` returns sit past it. **So no reachable path reports a model that never answered** — the seed is dead on arrival"
+ },
+ {
+  "id": "16.0.6.3",
+  "mark": "\ud83d",
+  "h2": "16. The Company Brain platform — speed, learning, and the seams",
+  "section": "Phase 0, step by step",
+  "depth": 3,
+  "text": "\udd28 **Prove it** — half provable without him"
+ },
+ {
+  "id": "16.0.6.3.2",
+  "mark": "⛔",
+  "h2": "16. The Company Brain platform — speed, learning, and the seams",
+  "section": "Phase 0, step by step",
+  "depth": 4,
+  "text": "Waits on Rupash, correctly.** Adding a site changes what is checked nightly, and the entire point of this design is that he decides. The first click proves the loop"
+ },
+ {
+  "id": "16.0.9.7.1",
+  "mark": "⏸",
+  "h2": "16. The Company Brain platform — speed, learning, and the seams",
+  "section": "Phase 0, step by step",
+  "depth": 4,
+  "text": "The other 42 ticks are NOT audited, and the banner says so.** Auditing them, or deleting the file, is Rupash’s call rather than something to slip into a fix about two tables"
+ },
+ {
+  "id": "16.0.4.3.4",
+  "mark": "⏸",
+  "h2": "16. The Company Brain platform — speed, learning, and the seams",
+  "section": "Phase 0, step by step",
+  "depth": 4,
+  "text": "The token floor's EFFECT is not separately observable today**, and saying so beats claiming it. The only floor recorded is 512 and the only caller that sets a tight cap asks for 512, so the `Math.max` cannot change an outcome until a second model or a second caller disagrees. The code path is one line at one site; what is unproven is that it *bites*"
+ },
+ {
+  "id": "16.A.3.6",
+  "mark": "⛔",
+  "h2": "16. The Company Brain platform — speed, learning, and the seams",
+  "section": "Phase A — speed (the risk that matters)",
+  "depth": 3,
+  "text": "STILL BLOCKED ON A BILLING ACTION, but the diagnosis was WRONG and the fix is smaller than it read** *(re-measured 2026-08-29)*. This said \"OpenRouter is out of credit\". It is not out: `/api/v1/key` answers **`total_credits: 0`, `total_usage: $0.0354`, `is_free_tier: true`** — the account has never been topped up and runs on the free allowance"
+ },
+ {
+  "id": "16.A.3.6.2",
+  "mark": "⛔",
+  "h2": "16. The Company Brain platform — speed, learning, and the seams",
+  "section": "Phase A — speed (the risk that matters)",
+  "depth": 4,
+  "text": "What Rupash actually needs to do: add credit at openrouter.ai/credits.** Any amount clears it — the 402 is about affording 4,096 output tokens on one request, not about a large balance. `npm run eval:openrouter` re-run afterwards proves the failover end to end; it is 43 of 44 today with that one case failing on the 402"
+ },
+ {
+  "id": "16.B.6",
+  "mark": "⏸",
+  "h2": "16. The Company Brain platform — speed, learning, and the seams",
+  "section": "Phase B — security (**now the largest phase, deliberately**)",
+  "depth": 2,
+  "text": "DEFERRED TO PHASE G 2026-08-21 — trigger: the first ACT-tier operation is specified.** The system takes no actions; it is read-only by design and CLAUDE.md records that as deliberate. Building a simulator with nothing to simulate is exactly what this section's own discipline forbids — *a capability ships in the same commit as the code that refuses a request because of it*. Original: Any ACT-tier operation must answer *\"what would happen if\"* before it can answer *\"do it\"* — records affected, value, which need approval, which look risky. Must exist **before** any tool can write"
+ },
+ {
+  "id": "16.B.21",
+  "mark": "\ud83d",
+  "h2": "16. The Company Brain platform — speed, learning, and the seams",
+  "section": "Phase B — security (**now the largest phase, deliberately**)",
+  "depth": 2,
+  "text": "\udd28 **R24 — PDPA erasure that the nightly syncs cannot undo. Migrations 0169 + 0170, wired into both contact-writing syncs and proven on a live run**"
+ },
+ {
+  "id": "16.B.21.9",
+  "mark": "⬜",
+  "h2": "16. The Company Brain platform — speed, learning, and the seams",
+  "section": "Phase B — security (**now the largest phase, deliberately**)",
+  "depth": 3,
+  "text": "Say plainly, where a person can read it, what this does NOT reach.** Source systems (Laravel, Lark and Freshdesk still hold them — only Rupash can act there), `audit_logs` (append-only by design, 0060), free text where a person is named but not keyed, and every published nightly backup. **A PDPA response that says \"erased\" while the record is still in the CRM is a false statement**"
+ },
+ {
+  "id": "16.D.2",
+  "mark": "⏸",
+  "h2": "16. The Company Brain platform — speed, learning, and the seams",
+  "section": "Phase D — the seams",
+  "depth": 2,
+  "text": "DEFERRED TO PHASE G 2026-08-21 — trigger: Phase G's Dify trigger fires, or a second consumer appears.** A protocol surface whose consumers — Dify, LangGraph, an IDE — are themselves all deferred. Same violation as 16.B.6 in better clothes, and the tools do not get harder to expose later. Original: Any orchestrator — Dify, LangGraph, an IDE — then consumes them under the same redaction with no per-consumer integration. Replaces the bespoke token/OpenAPI design with a standard"
+ },
+ {
+  "id": "16.D.3",
+  "mark": "⬜",
+  "h2": "16. The Company Brain platform — speed, learning, and the seams",
+  "section": "Phase D — the seams",
+  "depth": 2,
+  "text": "R44 decided 2026-08-25 — self-hosted, gated on 16.D.5's VPS rather than Langfuse Cloud.** Langfuse as viewer, with `tool_calls` remaining system of record. Traces, prompt versions, datasets, cost. **Do not build ahead of the VPS** — self-hosting was the explicit choice specifically to keep trace data (which carries real, already-redacted client records via 16.A.2's sampled payloads) off a third party, so standing up Cloud instead to avoid the wait would undo the reason the decision was made"
+ },
+ {
+  "id": "16.D.5",
+  "mark": "\ud83d",
+  "h2": "16. The Company Brain platform — speed, learning, and the seams",
+  "section": "Phase D — the seams",
+  "depth": 2,
+  "text": "\udd28 Async queue plus an always-on worker. Removes Vercel's 120s ceiling for long work, and is the only way the Laravel sync can run unattended, because that MySQL host whitelists source IPs. **Host decided 2026-08-28: Rupash's EXISTING 6 vCPU / 12 GB VPS, already running Coolify and an unrelated project.** That reversed the shape of the item — it is no longer \"provision a droplet\" but \"add a workload to a host somebody else is on\", and most of the work below follows from that constraint rather than from the queue"
+ },
+ {
+  "id": "16.D.5.10",
+  "mark": "⬜",
+  "h2": "16. The Company Brain platform — speed, learning, and the seams",
+  "section": "Phase D — the seams",
+  "depth": 3,
+  "text": "HOST EXPOSURE — approved by Rupash to do later, with a hard constraint: the other project must not go down or break.** Measured 2026-08-28, not assumed: `ufw` is **inactive** (no host firewall at all), and `curl http://194.233.66.89:8000/` from outside answered **HTTP 302** — Coolify's admin dashboard is reachable from the open internet with only its login page in front of it, for this box and for the unrelated project on it. Port 8080 did not answer externally"
+ },
+ {
+  "id": "16.D.5.10.1",
+  "mark": "⬜",
+  "h2": "16. The Company Brain platform — speed, learning, and the seams",
+  "section": "Phase D — the seams",
+  "depth": 4,
+  "text": "Two candidate fixes, and the choice is his: enable `ufw` allowing 22/80/443 plus his own address on 8000; or put Coolify behind its own domain through the Traefik that already runs there and stop publishing 8000 on `0.0.0.0`"
+ },
+ {
+  "id": "16.D.5.10.2",
+  "mark": "⬜",
+  "h2": "16. The Company Brain platform — speed, learning, and the seams",
+  "section": "Phase D — the seams",
+  "depth": 4,
+  "text": "Whichever is chosen, it changes the other project's exposure too**, which is why it is a scheduled task rather than something done in passing. Enabling a firewall on a host whose services were never firewalled is exactly the change that takes something down at 2am — the published-port inventory (17 containers, Traefik on 80/443/8080, Coolify on 8000, realtime on 6001-6002) has to be walked first, and the rollback (`ufw disable`) agreed before the enable"
+ },
+ {
+  "id": "16.E.15",
+  "mark": "⏸",
+  "h2": "16. The Company Brain platform — speed, learning, and the seams",
+  "section": "Phase E — learning (**three items now, nine gated 2026-08-21**)",
+  "depth": 2,
+  "text": "gated — needs repeated episodes* **Procedure store — the step where a fresher becomes experienced.** When the same job is done the same way and works N times, name it and reuse it, so the agent applies a known method instead of reasoning from scratch every time. **Promotion requires a human approval, always** — a system that promotes its own patterns unsupervised converges on whatever it did most often, which is not the same as whatever worked"
+ },
+ {
+  "id": "16.E.16",
+  "mark": "⏸",
+  "h2": "16. The Company Brain platform — speed, learning, and the seams",
+  "section": "Phase E — learning (**three items now, nine gated 2026-08-21**)",
+  "depth": 2,
+  "text": "gated — needs 16.E.13 populated* **Synthesis generalised beyond tickets.** 16.E.6 turns resolved tickets into knowledge. This turns *episodes* into knowledge — tasks, processes, corrections and the mistake register — which is the \"writes the SOP for the next person\" step. **Every generated document is marked agent-generated (truth rank 4) and can never be quoted as policy**, the same rule the superseded SLA document already follows"
+ },
+ {
+  "id": "16.E.4",
+  "mark": "⏸",
+  "h2": "16. The Company Brain platform — speed, learning, and the seams",
+  "section": "Phase E — learning (**three items now, nine gated 2026-08-21**)",
+  "depth": 2,
+  "text": "gated* **Five stores, kept apart:** fact (authoritative, sourced) · **belief (agent inference)** · policy (binding) · experience (learned) · memory (contextual). A belief must never be stored or retrieved as a fact — that is the difference between being wrong occasionally and compounding inferences into a private version of reality"
+ },
+ {
+  "id": "16.E.11.18",
+  "mark": "⏸",
+  "h2": "16. The Company Brain platform — speed, learning, and the seams",
+  "section": "Phase E — learning (**three items now, nine gated 2026-08-21**)",
+  "depth": 3,
+  "text": "gated — trigger: the pattern grows beyond the current 1 in 116* **Known noise, left rather than filtered.** *\"is Monwai smart ?\"* is not a business question and now carries *\"check with Maria\"*. Suppressing it means judging which questions are serious, which I would get wrong in the direction that matters — silencing a real one. 1 of 116 turns; revisit if the pattern grows"
+ },
+ {
+  "id": "16.E.12",
+  "mark": "⏸",
+  "h2": "16. The Company Brain platform — speed, learning, and the seams",
+  "section": "Phase E — learning (**three items now, nine gated 2026-08-21**)",
+  "depth": 2,
+  "text": "gated* **Agent versioning as the rollback unit.** `assistant_prompt_versions` versions the prompt, but a learned change may touch tools, routing or thresholds too. Without whole-config versioning a bad promotion cannot be cleanly reverted"
+ },
+ {
+  "id": "16.E.5",
+  "mark": "⏸",
+  "h2": "16. The Company Brain platform — speed, learning, and the seams",
+  "section": "Phase E — learning (**three items now, nine gated 2026-08-21**)",
+  "depth": 2,
+  "text": "gated* Fast and slow loops. Fast is per-task and immediate; slow runs over hundreds of executions. The split is what stops one odd interaction changing behaviour"
+ },
+ {
+  "id": "16.E.17",
+  "mark": "\ud83d",
+  "h2": "16. The Company Brain platform — speed, learning, and the seams",
+  "section": "Phase E — learning (**three items now, nine gated 2026-08-21**)",
+  "depth": 2,
+  "text": "⚠️ **DONE 2026-08-25 — `lib/brain/session-memory.ts`: a proven resolution mechanism for \"what about the hosting?\", built and adversarially verified against a REAL production incident, deliberately NOT wired into `/api/brain/ask`.** Investigated live before designing anything: `ai_conversations` has no `parent_conversation_id`/`thread_id`/`session_id` column of any kind, and `AskRequestBody` has no such field — `conversationId` is `crypto.randomUUID()`, minted fresh on every request (16.A.7's finding, re-confirmed with the live column list). So \"session\" as a caller could name it today does not exist. **One concrete exception found while checking**: `apps/web/app/chat.tsx` already keeps a `Turn[]` array in React state carrying each turn's own `conversationId` (used today only for a \udc4d/👎 rating) — the one caller that already renders a continuous multi-turn thread on screen already holds the exact value an explicit link would need, and never sends it back"
+ },
+ {
+  "id": "16.E.20",
+  "mark": "\ud83d",
+  "h2": "16. The Company Brain platform — speed, learning, and the seams",
+  "section": "Phase E — learning (**three items now, nine gated 2026-08-21**)",
+  "depth": 2,
+  "text": "\udd28 **Wave 5 — provenance and disclosure. Three lanes investigated 2026-08-29; the buildable half shipped, the surfacing half filed**"
+ },
+ {
+  "id": "16.F.5",
+  "mark": "⬜",
+  "h2": "16. The Company Brain platform — speed, learning, and the seams",
+  "section": "Phase F — departments",
+  "depth": 2,
+  "text": "Second department, as proof that a third is configuration rather than a project"
+ },
+ {
+  "id": "16.F.36.3",
+  "mark": "\ud83d",
+  "h2": "16. The Company Brain platform — speed, learning, and the seams",
+  "section": "Phase F — departments",
+  "depth": 3,
+  "text": "**close the loop: a \udc4e plus the correction that follows it should become a taught fact.** MIRA's own downvote reply already asks for exactly the right thing (*\"reply with what you expected instead; that is the part that actually leads to a fix\"*), and the thread fix of 16.F.29 now makes that reply reliably attributable to the answer it corrects. What is missing is the step from that reply to `persistent_memory`, with a human confirming before anything is learned — **an automatic write from chat text into the corpus MIRA answers from is how one annoyed message becomes a permanent false fact**, so the gate is the design, not an afterthought"
+ }
+]

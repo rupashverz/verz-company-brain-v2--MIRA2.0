@@ -166,6 +166,36 @@ jobs:
             # pushing empty commits here and confirming no deployment appeared,
             # while main kept deploying.
             #
+            # *** THAT PARAGRAPH WAS TRUE OF v1 AND FALSE HERE UNTIL 2026-09-01,
+            #     AND IT IS WHY THIS BRANCH KEPT FAILING. ***
+            #
+            # v1 shipped the fix on 2026-08-19. **v2 was forked on 2026-08-20**
+            # and the fork copied this FILE — including the paragraph above,
+            # asserting in the present tense that the file is on the backups
+            # branch. It was not. `git log backups -- apps/web/vercel.json` in
+            # v2 returned nothing from the branch's first commit to its last:
+            # the description of the fix travelled with the file copy and the
+            # branch state, which lives only in v1's `backups` ref, did not.
+            #
+            # So every nightly push here produced exactly the dead deployment
+            # the paragraph above says it prevents, and Rupash got the email.
+            # Proven by asking both repositories what Vercel did with their
+            # newest backup commit, rather than by re-reading this comment:
+            #
+            #   v1  c21dc35   statuses: 0   Vercel never touched it
+            #   v2  8804eae   statuses: 1   failure — Root Directory "apps/web"
+            #                               does not exist
+            #
+            # Fixed on 2026-09-01 by putting the file on v2's backups branch,
+            # byte-identical to v1's, and re-verified the same way: the commit
+            # that added it drew 0 statuses.
+            #
+            # THE GENERAL LESSON, because this fork will keep producing it: a
+            # copied file carries its own PROSE perfectly and carries none of
+            # the state it describes. Anything a comment claims about a branch,
+            # a deployment, a dashboard setting or another repository is a
+            # claim about v1 until checked against v2. Check it; do not read it.
+            #
             # It is branch-scoped — {"backups": false}, not a blanket false — so
             # it cannot stop main deploying under either answer to that question.
             #
