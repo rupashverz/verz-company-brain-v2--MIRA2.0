@@ -505,7 +505,12 @@ export async function POST(req: NextRequest) {
         p_action: "update",
         p_table: "channels",
         p_where: { key: channelKey },
-        p_set: { status: next, updated_at: new Date().toISOString() },
+        // NO `updated_at` HERE. `trg_set_updated_at` fires BEFORE UPDATE on
+        // this table and sets it, and the column is deliberately not in
+        // `admin_writable_fields` — passing it made the RPC refuse the whole
+        // write. CLAUDE.md already records what that column means here:
+        // "when WE last wrote this row", owned by the trigger, not by callers.
+        p_set: { status: next },
         p_actor_type: "employee",
         p_actor_id: actorId,
         p_entity_table: "channels",
