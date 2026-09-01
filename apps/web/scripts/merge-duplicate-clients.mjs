@@ -474,6 +474,69 @@ async function main() {
   }
 
   const emailBacked = toMerge.filter((m) => m.corroboratedByEmail).length;
+  /**
+   * ── THE TWO PATHS MUST NOT DISAGREE SILENTLY (found 2026-09-01) ──────────
+   *
+   * There are two ways a pair reaches `toMerge`. The COMPONENT path runs every
+   * checkpoint in `merge-rules.mjs`. The STUB path does not call
+   * `evaluateMerge` at all — it has its own narrower guards (one target only,
+   * no free-email domains, victim holds no records) and the comment above it
+   * justifies bypassing the CONNECTED-COMPONENT reasoning, which is sound.
+   *
+   * What that comment does not say, and what is true, is that bypassing the
+   * component analysis means bypassing **all ten checkpoints**, not one.
+   *
+   * On live data it already diverges. `Momiko` / `IR CORPORATION PTE LTD
+   * (Duplicate)` sat in BOTH lists in the same run — approved by the stub
+   * path, and held by CP2 on the grounds that the Lark names "ir" and "ir
+   * duplicate" are two different companies. Nothing in the report said so; you
+   * had to compare the two lists by id to notice.
+   *
+   * **In that particular case the stub path is probably right** — "duplicate"
+   * is not a company name, and CP2 is misreading a suffix. That is not the
+   * point. The point is that a pair a checkpoint REFUSED was going to be
+   * merged by another route, and the next disagreement might be the one where
+   * the checkpoint is right. This repository's most expensive recurring defect
+   * is two code paths that can disagree about the same question, and this is
+   * that shape sitting inside the script whose entire job is to be careful.
+   *
+   * So a disagreement is resolved by HOLDING, and the reason names both
+   * verdicts. It is the same direction everything else here fails: an
+   * unrecognised value falls back to the strict path, an ambiguous price
+   * reports rather than guesses, an empty row cannot corroborate. A human can
+   * still settle it with `--approve`, which is exactly what that flag is for.
+   */
+  {
+    const heldIds = new Map(); // clientId -> the reason its group was held
+    for (const g of needsReview) {
+      for (const m of g.members ?? []) heldIds.set(m.id, g.reason);
+    }
+    const kept = [];
+    for (const m of toMerge) {
+      const clash = [m.survivor?.id, m.victim?.id].find((id) => id && heldIds.has(id));
+      if (!clash) {
+        kept.push(m);
+        continue;
+      }
+      needsReview.push({
+        reason:
+          `[CONFLICT] the stub path approved "${m.victim?.name}" -> "${m.survivor?.name}", ` +
+          `and a checkpoint held the same clients: ${heldIds.get(clash)} ` +
+          `Two paths reached opposite verdicts on one pair, so it is held for a person. ` +
+          `Settle it with --approve if the merge is right.`,
+        members: [m.survivor, m.victim].filter(Boolean),
+        sharedDomains: m.sharedDomains ?? [],
+      });
+    }
+    if (kept.length !== toMerge.length) {
+      console.log(
+        `\n  ${toMerge.length - kept.length} merge(s) withdrawn: the stub path and a checkpoint disagreed.`
+      );
+    }
+    toMerge.length = 0;
+    toMerge.push(...kept);
+  }
+
   console.log(`\n  confident merges: ${toMerge.length}`);
   console.log(`    of which also corroborated by a shared contact email domain: ${emailBacked}`);
   console.log(`  held back for review: ${needsReview.length}`);
