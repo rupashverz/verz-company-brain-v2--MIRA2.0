@@ -72,11 +72,56 @@ export function TR({
   );
 }
 
-export function TH({ className, ...props }: React.ThHTMLAttributes<HTMLTableCellElement>) {
+
+/**
+ * ── COLUMN PRIORITY, WHICH IS WHAT MAKES THESE TABLES USABLE ON A PHONE ────
+ *
+ * Roadmap 2.1.6 / 2.10.5.8. The console shell went responsive first — the
+ * sidebar is off canvas below 375px with a hamburger — and the tables did not,
+ * so People's seven columns still ran off the side of the screen.
+ *
+ * THE FIX IS NOT HORIZONTAL SCROLL, which `TableWrap` already provides and
+ * which is exactly the experience being complained about: a table you have to
+ * drag sideways to read hides the columns rather than the other way round, and
+ * nothing tells you they are there.
+ *
+ * NOR IS IT A CARD LAYOUT. Restacking each row as a labelled list doubles the
+ * markup, throws away the alignment that makes a table scannable, and would
+ * have to be done thirteen times. The point of these primitives is that the
+ * chrome is written once.
+ *
+ * So: each column declares the width BELOW WHICH IT IS NOT WORTH SHOWING, and
+ * disappears there. The judgement is per screen and belongs to the screen —
+ * this only supplies the vocabulary. Two rules for using it:
+ *
+ *   - **Never hide the column that identifies the row.** A People table with
+ *     no name is a list of statuses.
+ *   - **Never hide the only column carrying a warning.** If a row is inactive,
+ *     locked, or failing, that has to survive to the narrowest breakpoint, or
+ *     the phone view is quietly more reassuring than the desktop one.
+ *
+ * Tailwind cannot see a class name built at runtime, so these are whole
+ * literals in a lookup rather than an interpolated string — the JIT scan is
+ * textual, and `hidden ${bp}:table-cell` compiles to nothing at all.
+ */
+export type HideBelow = "sm" | "md" | "lg";
+
+const HIDE_BELOW: Record<HideBelow, string> = {
+  sm: "hidden sm:table-cell",
+  md: "hidden md:table-cell",
+  lg: "hidden lg:table-cell",
+};
+
+export function TH({
+  className,
+  hideBelow,
+  ...props
+}: React.ThHTMLAttributes<HTMLTableCellElement> & { hideBelow?: HideBelow }) {
   return (
     <th
       className={cn(
         "px-3 text-left align-middle text-xs font-medium text-muted-foreground",
+        hideBelow && HIDE_BELOW[hideBelow],
         className
       )}
       {...props}
@@ -97,8 +142,17 @@ export function TH({ className, ...props }: React.ThHTMLAttributes<HTMLTableCell
  * The target is 44–56px a row, which is where a table stops being a list of
  * paragraphs and starts being something you can scan.
  */
-export function TD({ className, ...props }: React.TdHTMLAttributes<HTMLTableCellElement>) {
-  return <td className={cn("px-3 py-2 align-middle text-[13px]", className)} {...props} />;
+export function TD({
+  className,
+  hideBelow,
+  ...props
+}: React.TdHTMLAttributes<HTMLTableCellElement> & { hideBelow?: HideBelow }) {
+  return (
+    <td
+      className={cn("px-3 py-2 align-middle text-[13px]", hideBelow && HIDE_BELOW[hideBelow], className)}
+      {...props}
+    />
+  );
 }
 
 /**
@@ -115,6 +169,7 @@ export function SortTH({
   direction,
   onSort,
   className,
+  hideBelow,
 }: {
   label: string;
   field: string;
@@ -122,12 +177,16 @@ export function SortTH({
   direction: "asc" | "desc";
   onSort: (field: string) => void;
   className?: string;
+  /** Forwarded to TH — otherwise a SORTABLE column could never be hidden, and
+   *  a table's header and body would disagree about which columns exist. */
+  hideBelow?: HideBelow;
 }) {
   const Icon = !active ? ChevronsUpDown : direction === "asc" ? ArrowUp : ArrowDown;
   return (
     <TH
       aria-sort={active ? (direction === "asc" ? "ascending" : "descending") : "none"}
       className={className}
+      hideBelow={hideBelow}
     >
       <button
         type="button"

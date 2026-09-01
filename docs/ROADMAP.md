@@ -311,13 +311,9 @@ Information architecture is his: anything that differs per assistant lives under
 - 2.1.5 ✅ Nine routes, all deployed and gated (307 to login unauthenticated):
   Overview · Assistants · Assistants/[key] · People · Roles · Knowledge ·
   Models · Platform · Platform/audit
-- 2.1.6 ⬜ **Mobile layout for the admin console** — yes, this is about using
-  `/admin` on a phone, and today it is not usable on one. The shell is a fixed
-  200px sidebar that does not collapse, so on a 390px screen it eats half the
-  width, and the listing tables (People has 7 columns) scroll sideways off the
-  edge. **Low priority deliberately:** the console is Rupash's own tool, used
-  for approvals and reviews at a desk, and nothing in it is urgent enough to
-  need doing from a phone. MIRA herself is fine on mobile — she lives in Lark.
+- ~~2.1.6~~ ✅ **DONE 2026-09-01, both halves.** The shell went off-canvas earlier (2.10.5.8); the TABLES are this. Measured at three widths rather than assumed: **1280 → all 7 columns, 768 → 6, 375 → 3 (Person, Role, Status), and `document.scrollWidth` equals the viewport at every one.** The fix is COLUMN PRIORITY, not horizontal scroll and not a card layout: scroll is what was already there and is the experience being complained about, since a table you drag sideways hides its columns and says nothing about it; a card layout doubles the markup, throws away the alignment that makes a table scannable, and would have to be written thirteen times. Two rules the primitive enforces by convention and `eval:column-priority` enforces by name — **never hide the column that identifies the row**, and **never hide the only column that can carry a warning**, because a phone view quieter than the desktop one is worse than none.
+  - **A dev-only harness at `/design/tables` is how this was seen at all.** Every console screen is behind Supabase magic-link auth and a server-minted link CANNOT sign a browser in — `exchangeCodeForSession` is PKCE and needs a `code_verifier` the browser stored during its own `signInWithOtp`. So until now nobody could look at a console table at 375px without being Rupash at his own laptop, and *"it should be fine"* is how the sidebar spent weeks eating half the screen. The harness renders the primitives against fixtures, 404s in production **in code** rather than by convention (`middleware.ts` matches four path prefixes and this is not one of them, so a route outside them is public), and caught a real defect on its first run: Tailwind had not regenerated `hidden` at all, so every class was present in the markup and absent from the stylesheet
+  - `eval:column-priority` guards the shear: a header that hides a column where its cell does not slides every row under the wrong heading, **only below that breakpoint**, so nobody developing on a laptop ever sees it. The check is a parity argument rather than a parser — a column appears twice per file, so every breakpoint must occur an EVEN number of times — and it is honest that two columns swapping breakpoints would still pass. It catches the mistake people actually make: editing one list and not the other. Proven by deleting one `hideBelow` and watching it fail with `md×3`
   Worth revisiting if anyone else is ever given admin access
 
 ### 2.2 People — ✅ core, 🔨 at scale
@@ -849,11 +845,7 @@ and the rest gets cheap.
 - 2.10.5.7 ✅ Accessibility as a consequence of the primitives: labels, focus
   states, accessible names on the sort buttons, and status never signalled by
   colour alone
-- 2.10.5.8 🔨 Mobile, which is 2.1.6. The shell half is **done and measured at
-  375px**: the sidebar is off canvas at `x=-256` with a hamburger, slides to
-  `x=0` when opened, closes on navigation, and `document.scrollWidth` equals
-  the viewport so nothing runs off the side. What is left is the TABLES, which
-  is 2.10.5.2 — People has seven columns and still scrolls sideways
+- ~~2.10.5.8~~ ✅ **Mobile, which is 2.1.6 — BOTH halves done 2026-09-01.** The shell half was already measured at 375px: the sidebar off canvas at `x=-256` with a hamburger, sliding to `x=0`, closing on navigation, `document.scrollWidth` equal to the viewport. The tables half is now done too, by column priority rather than by scroll — see 2.1.6 for the measurements at 1280/768/375, the dev-only harness that made them possible, and the shear check
 
 ### 2.10.6 Push, do not wait — ✅ *2026-08-18*
 

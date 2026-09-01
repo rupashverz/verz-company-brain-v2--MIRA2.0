@@ -438,17 +438,27 @@ export function PeopleTable({
               </TH>
               <SortTH label="Person" field="name" active={sortField === "name"} direction={sortDir} onSort={onSort} />
               {cols.isVisible("role") && (
-                <SortTH label="Role" field="role" active={sortField === "role"} direction={sortDir} onSort={onSort} />
+                <SortTH label="Role" field="role" active={sortField === "role"} direction={sortDir} onSort={onSort} hideBelow="sm" />
               )}
               {cols.isVisible("status") && (
                 <SortTH label="Status" field="status" active={sortField === "status"} direction={sortDir} onSort={onSort} />
               )}
-              {cols.isVisible("capabilities") && <TH>Resolved capabilities</TH>}
+              {/* 2.1.6 / 2.10.5.8 — COLUMN PRIORITY, on top of the column
+                   toggle rather than instead of it. The toggle is a person's
+                   choice about their own screen; this is about a screen too
+                   narrow to hold the choice. Seven capability chips are the
+                   widest cell here, so they go first; "Used" and "Added" are
+                   secondary detail. `Person` and `Status` are never hidden —
+                   one identifies the row and the other is the only cell that
+                   can carry a warning, and a phone view that is quietly more
+                   reassuring than the desktop one is worse than no phone
+                   view. */}
+              {cols.isVisible("capabilities") && <TH hideBelow="lg">Resolved capabilities</TH>}
               {cols.isVisible("used") && (
-                <SortTH label="Used" field="used" active={sortField === "used"} direction={sortDir} onSort={onSort} />
+                <SortTH label="Used" field="used" active={sortField === "used"} direction={sortDir} onSort={onSort} hideBelow="md" />
               )}
               {cols.isVisible("added") && (
-                <SortTH label="Added" field="created" active={sortField === "created"} direction={sortDir} onSort={onSort} />
+                <SortTH label="Added" field="created" active={sortField === "created"} direction={sortDir} onSort={onSort} hideBelow="md" />
               )}
             </tr>
           </THead>
@@ -480,7 +490,7 @@ export function PeopleTable({
                   />
                 </TD>
                 {cols.isVisible("role") && (
-                  <TD>
+                  <TD hideBelow="sm">
                     <RoleControl employee={e} roles={roles} {...act(e)} />
                   </TD>
                 )}
@@ -490,7 +500,7 @@ export function PeopleTable({
                   </TD>
                 )}
                 {cols.isVisible("capabilities") && (
-                  <TD>
+                  <TD hideBelow="lg">
                     <CapabilityToggles
                       compact
                       employee={e}
@@ -502,12 +512,12 @@ export function PeopleTable({
                   </TD>
                 )}
                 {cols.isVisible("used") && (
-                  <TD className="whitespace-nowrap text-muted-foreground">
+                  <TD hideBelow="md" className="whitespace-nowrap text-muted-foreground">
                     <Usage employee={e} />
                   </TD>
                 )}
                 {cols.isVisible("added") && (
-                  <TD className="whitespace-nowrap text-xs text-muted-foreground">
+                  <TD hideBelow="md" className="whitespace-nowrap text-xs text-muted-foreground">
                     <History employee={e} />
                   </TD>
                 )}
