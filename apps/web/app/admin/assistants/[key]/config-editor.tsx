@@ -6,7 +6,7 @@ import { History, FlaskConical, Undo2, Lock, LockOpen } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Panel, Callout } from "@/components/ui/panel";
-import { TableWrap, Table, THead, TBody, TR, TH, TD } from "@/components/ui/table";
+import { TableWrap, Table, THead, TBody, TR, TH, TD, Select } from "@/components/ui/table";
 import { when, whenDate } from "@/lib/ui";
 
 interface Tool {
@@ -78,6 +78,7 @@ export function ConfigEditor({
   promptSource,
   introductionSource,
   tools,
+  permissions,
   versions,
   dmPolicy,
 }: {
@@ -88,6 +89,11 @@ export function ConfigEditor({
   promptSource: "database" | "built-in";
   introductionSource: "database" | "built-in";
   tools: Tool[];
+  /** 2.4.2.3 — every permission a tool may be gated on, from the table.
+   *  Passed in rather than fetched here: this is a client component, and a
+   *  hardcoded list would drift from `permissions` the first time one is
+   *  added — which is exactly the drift the indirection exists to avoid. */
+  permissions: Array<{ key: string; description: string | null }>;
   versions: PromptVersion[];
   dmPolicy: { mode: string; allowed: string[]; source: "database" | "environment" | "default" };
 }) {
@@ -537,7 +543,40 @@ export function ConfigEditor({
               {tools.map((t) => (
                 <TR key={t.tool_name}>
                   <TD className="font-mono text-xs">{t.tool_name}</TD>
-                  <TD className="text-xs text-muted-foreground">{t.permission_key}</TD>
+                  {/* 2.4.2.3 — the gate, editable. It was rendered as text
+                      for two months: the table was designed to be data and only
+                      a migration could change it, which is escalation routes
+                      (0180) all over again. Changing it here moves the tool for
+                      EVERY role at once, because a permission belongs to a
+                      capability and the roles matrix is downstream of both — so
+                      the title says so rather than leaving it to be discovered. */}
+                  <TD className="text-xs">
+                    <Select
+                      value={t.permission_key}
+                      disabled={busy === `perm:${t.tool_name}`}
+                      title={`Which permission gates ${t.tool_name}. Changing it changes who can reach the tool, for every role at once.`}
+                      onChange={(e) =>
+                        send(
+                          { action: "remap_tool_permission", toolName: t.tool_name, permissionKey: e.target.value },
+                          `perm:${t.tool_name}`
+                        )
+                      }
+                    >
+                      {/* The tool's CURRENT permission is offered even if it is
+                          not in the list — a value that exists in the row and
+                          not in the dropdown would silently reset on the next
+                          save, and the person would never know they had changed
+                          it. */}
+                      {(permissions.some((p) => p.key === t.permission_key)
+                        ? permissions
+                        : [{ key: t.permission_key, description: null }, ...permissions]
+                      ).map((p) => (
+                        <option key={p.key} value={p.key}>
+                          {p.key}
+                        </option>
+                      ))}
+                    </Select>
+                  </TD>
                   <TD className="w-28 text-right">
                     {/* The state is the LABEL, not a colour — the row reads
                         "enabled" or "off" for the same reason Badge carries a

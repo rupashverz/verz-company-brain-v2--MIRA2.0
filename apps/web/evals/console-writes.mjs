@@ -212,6 +212,25 @@ if (process.env.GATE_OFFLINE === "1" || !URL_ || !KEY) {
     !fields.has("assistants.key"),
     "a writable identity column would let one row be renamed onto another"
   );
+
+  // 0197's three, asserted by name for the same reason as the pair above: the
+  // route reads correct, and the only thing that decides whether the button
+  // works is whether these rows are present.
+  ok(
+    "assistant_tools.permission_key is settable",
+    fields.has("assistant_tools.permission_key"),
+    "2.4.2.3 — without it the remap dropdown is a control that cannot write"
+  );
+  ok(
+    "assistant_sources is addressable by BOTH halves of its key",
+    keys.has("assistant_sources.assistant_key") && keys.has("assistant_sources.connection_key"),
+    "half a composite key would unlink one connection from every assistant, and admin_audited_write only refuses an EMPTY where"
+  );
+  ok(
+    "assistant_sources can be inserted",
+    fields.has("assistant_sources.assistant_key") && fields.has("assistant_sources.connection_key"),
+    "2.4.5.4 — linking is an INSERT of the whole row; the table is nothing but its key"
+  );
 }
 
 console.log("");

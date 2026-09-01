@@ -15,6 +15,7 @@ import { agentsBehind, asChannelKey, type AgentBehindDoor } from "@/lib/brain/ch
 import { ChannelToggle } from "./channel-toggle";
 import { IdentitySettings } from "./identity-settings";
 import { VersionDiff } from "./version-diff";
+import { SourceLinks } from "./source-links";
 import { GroupsTable } from "./groups-table";
 import { EscalationTable } from "./escalation-table";
 import { ConfigEditor } from "./config-editor";
@@ -100,6 +101,15 @@ export default async function AssistantPage({ params }: { params: { key: string 
   // 2.10.4.5 — who this agent names when it cannot answer. Both queries are
   // needed together: the routes, and the directory the picker offers, because
   // 0054's FK means a route may only ever name somebody who really exists.
+  // 2.4.5.4 / 2.4.2.3 — the two vocabularies the editors below offer. Both are
+  // read from their tables rather than hardcoded: a literal list would drift
+  // the first time a connection or a permission is added, and the drift is
+  // invisible because the missing entry simply is not offered.
+  const [{ data: allConnections }, { data: allPermissions }] = await Promise.all([
+    supabase.from("connections").select("key, name").order("name"),
+    supabase.from("permissions").select("key, description").order("key"),
+  ]);
+
   const [{ data: escalationRoutes }, { data: activePeople }] = await Promise.all([
     supabase
       .from("escalation_routes")
@@ -753,6 +763,20 @@ export default async function AssistantPage({ params }: { params: { key: string 
         </Table>
       </TableWrap>
 
+      {/* 2.4.5.4 — under the table rather than a column inside it. Unlinking is
+          not a per-row property like a status badge; it is an action on the
+          SET, and the last-one guard only makes sense where the whole set is
+          visible. */}
+      <SourceLinks
+        assistantKey={key}
+        assistantName={assistant.name}
+        linked={(sources ?? []).map((s) => {
+          const c = s.connections as unknown as { name?: string } | null;
+          return { key: s.connection_key, name: c?.name ?? s.connection_key };
+        })}
+        available={(allConnections ?? []) as Array<{ key: string; name: string }>}
+      />
+
       {/* ---- Verdicts that no longer describe a prompt (16.0.5.5) ----
 
           Rendered rather than merely computed. The digest column would be
@@ -831,6 +855,7 @@ export default async function AssistantPage({ params }: { params: { key: string 
         promptSource={config.promptSource}
         introductionSource={config.introductionSource}
         tools={tools ?? []}
+        permissions={(allPermissions ?? []) as Array<{ key: string; description: string | null }>}
         versions={(versions ?? []).map((v, i) => ({
           id: v.id,
           changed_at: v.changed_at,

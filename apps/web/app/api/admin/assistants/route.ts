@@ -56,6 +56,12 @@ export async function POST(req: NextRequest) {
     systemPrompt?: string | null;
     introduction?: string | null;
     toolName?: string;
+    // 2.4.2.3 — the permission a tool is gated on. Separate from `toolName`
+    // because a remap names both, and reusing one field for two identifiers is
+    // how the wrong one ends up in a WHERE.
+    permissionKey?: string;
+    // 2.4.5.4 — which connection to link or unlink.
+    connectionKey?: string;
     name?: string;
     description?: string;
     copyToolsFrom?: string | null;
@@ -380,6 +386,149 @@ export async function POST(req: NextRequest) {
       p_audit_action: "update",
       p_before: { enabled: tool.enabled },
       p_after: { enabled: !tool.enabled },
+    });
+    if (error) return NextResponse.json({ error: error.message }, { status: 400 });
+    return NextResponse.json({ ok: true });
+  }
+
+  /**
+   * ---- 2.4.2.3 — re-map a tool to a different permission ----
+   *
+   * The tools table has always shown WHICH permission gates each tool and
+   * never been able to change it, so moving `client_360` from `client.read`
+   * to `client.money` was a migration. That is the same shape as escalation
+   * routes (0180): a table designed to be data, editable only by an engineer.
+   *
+   * THE PERMISSION MUST EXIST, and it is checked here rather than left to the
+   * FK. `assistant_tools.permission_key` references `permissions(key) on
+   * delete restrict`, so a bad value is refused either way — but the FK error
+   * says "violates foreign key constraint" and this says which permission was
+   * not found, on a screen where the value came from a dropdown and a failure
+   * therefore means something stranger than a typo.
+   */
+  if (action === "remap_tool_permission") {
+    if (!body.toolName || !body.permissionKey) {
+      return NextResponse.json({ error: "toolName and permissionKey are required" }, { status: 400 });
+    }
+
+    const [{ data: tool }, { data: permission }] = await Promise.all([
+      supabase
+        .from("assistant_tools")
+        .select("permission_key")
+        .eq("assistant_key", assistantKey)
+        .eq("tool_name", body.toolName)
+        .maybeSingle(),
+      supabase.from("permissions").select("key").eq("key", body.permissionKey).maybeSingle(),
+    ]);
+
+    if (!tool) return NextResponse.json({ error: "No such tool on this assistant" }, { status: 404 });
+    if (!permission) {
+      return NextResponse.json({ error: `No permission named "${body.permissionKey}"` }, { status: 400 });
+    }
+    if (tool.permission_key === body.permissionKey) {
+      // Not an error and not a write. An audit row saying a value changed to
+      // itself is noise in the one log that has to stay readable.
+      return NextResponse.json({ ok: true, unchanged: true });
+    }
+
+    const { error } = await supabase.rpc("admin_audited_write", {
+      p_action: "update",
+      p_table: "assistant_tools",
+      // BOTH halves of the composite key. Sending only `tool_name` would remap
+      // that tool on every assistant that has it.
+      p_where: { assistant_key: assistantKey, tool_name: body.toolName },
+      p_set: { permission_key: body.permissionKey },
+      p_actor_type: "employee",
+      p_actor_id: actorId,
+      p_entity_table: "assistant_tools",
+      p_entity_id: `${assistantKey}:${body.toolName}`,
+      p_audit_action: "update",
+      p_before: { permission_key: tool.permission_key },
+      p_after: { permission_key: body.permissionKey },
+    });
+    if (error) return NextResponse.json({ error: error.message }, { status: 400 });
+    return NextResponse.json({ ok: true });
+  }
+
+  /**
+   * ---- 2.4.5.4 — link or unlink a data source ----
+   *
+   * `assistant_sources` is a join table with nothing but its composite key, so
+   * linking is an INSERT and unlinking is a DELETE; there is no soft-delete
+   * column and adding one would be inventing state the table does not have.
+   *
+   * UNLINKING LOSES NOTHING, which is what makes a hard delete right here. The
+   * connection keeps its rows, its run history and its credentials; what goes
+   * is one assistant's permission to read it. Re-linking is the same button.
+   *
+   * IT REFUSES THE LAST SOURCE. An assistant with no sources still answers —
+   * it just answers from nothing, and the failure looks like the model having
+   * gone stupid rather than like a checkbox. `client_360` returning empty for
+   * every client is indistinguishable from a broken database from the chat.
+   */
+  if (action === "link_source" || action === "unlink_source") {
+    if (!body.connectionKey) {
+      return NextResponse.json({ error: "connectionKey is required" }, { status: 400 });
+    }
+
+    const [{ data: connection }, { data: existing }] = await Promise.all([
+      supabase.from("connections").select("key, name").eq("key", body.connectionKey).maybeSingle(),
+      supabase
+        .from("assistant_sources")
+        .select("connection_key")
+        .eq("assistant_key", assistantKey),
+    ]);
+
+    if (!connection) {
+      return NextResponse.json({ error: `No connection named "${body.connectionKey}"` }, { status: 404 });
+    }
+    const linked = new Set((existing ?? []).map((r) => r.connection_key));
+
+    if (action === "link_source") {
+      if (linked.has(body.connectionKey)) return NextResponse.json({ ok: true, unchanged: true });
+      const { error } = await supabase.rpc("admin_audited_write", {
+        p_action: "insert",
+        p_table: "assistant_sources",
+        p_where: null,
+        p_set: { assistant_key: assistantKey, connection_key: body.connectionKey },
+        p_actor_type: "employee",
+        p_actor_id: actorId,
+        p_entity_table: "assistant_sources",
+        p_entity_id: `${assistantKey}:${body.connectionKey}`,
+        p_audit_action: "insert",
+        p_before: null,
+        p_after: { assistant_key: assistantKey, connection_key: body.connectionKey },
+      });
+      if (error) return NextResponse.json({ error: error.message }, { status: 400 });
+      return NextResponse.json({ ok: true });
+    }
+
+    if (!linked.has(body.connectionKey)) return NextResponse.json({ ok: true, unchanged: true });
+    if (linked.size <= 1) {
+      return NextResponse.json(
+        {
+          error:
+            "That is the only source this agent has. Removing it leaves it answering from nothing, which reads like a broken model rather than a setting — link another source first.",
+        },
+        { status: 400 }
+      );
+    }
+
+    const { error } = await supabase.rpc("admin_audited_write", {
+      p_action: "delete",
+      p_table: "assistant_sources",
+      // Both halves. Half a composite key here would unlink this connection
+      // from every assistant, and `admin_audited_write` only refuses an EMPTY
+      // where — it cannot know that one column of two is not enough.
+      p_where: { assistant_key: assistantKey, connection_key: body.connectionKey },
+      p_set: null,
+      p_actor_type: "employee",
+      p_actor_id: actorId,
+      p_entity_table: "assistant_sources",
+      p_entity_id: `${assistantKey}:${body.connectionKey}`,
+      p_audit_action: "delete",
+      p_before: { assistant_key: assistantKey, connection_key: body.connectionKey },
+      p_after: null,
     });
     if (error) return NextResponse.json({ error: error.message }, { status: 400 });
     return NextResponse.json({ ok: true });

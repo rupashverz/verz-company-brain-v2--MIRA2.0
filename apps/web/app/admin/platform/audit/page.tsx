@@ -8,7 +8,7 @@ import { TableWrap, Table, THead, TBody, TR, TH, TD } from "@/components/ui/tabl
 import { ListSearch } from "@/lib/admin/list-controls";
 import { ExportView } from "@/components/admin/export-view";
 import { collectExportIds, EXPORT_CEILING } from "@/lib/admin/export-ids";
-import { when } from "@/lib/ui";
+import { when, whenDate } from "@/lib/ui";
 
 export const dynamic = "force-dynamic";
 
@@ -133,6 +133,32 @@ export default async function AuditPage({
 
   const total = count ?? 0;
 
+  /**
+   * ── 2.5.3.3 — THE RETENTION POLICY, WHICH IS "KEEP EVERYTHING" ───────────
+   *
+   * Stated on the screen rather than implemented as a job, because the only
+   * way to implement it would be to undo the property that makes this log
+   * worth reading. Migration 0060 revokes UPDATE and DELETE from the SERVICE
+   * ROLE itself — verified live, both refused with `permission denied for
+   * table audit_logs` — so a retention job would mean granting DELETE back,
+   * and a log somebody can prune cannot prove anything.
+   *
+   * The number is rendered rather than asserted so the assumption stays
+   * visible. At the measured rate a year is around 150,000 rows, which is
+   * nothing on this database; the trigger to revisit is that figure, not the
+   * calendar. Growth is computed from the OLDEST row rather than from a
+   * hardcoded start date, so the sentence stays true as the log ages.
+   */
+  const [{ count: everCount }, { data: oldestRow }] = await Promise.all([
+    supabase.from("audit_logs").select("id", { count: "exact", head: true }),
+    supabase.from("audit_logs").select("created_at").order("created_at", { ascending: true }).limit(1),
+  ]);
+  const oldest = oldestRow?.[0]?.created_at ?? null;
+  const perDay =
+    everCount && oldest
+      ? Math.round(everCount / Math.max(1, (Date.now() - new Date(oldest).getTime()) / 86_400_000))
+      : null;
+
   // ── 2.11.2.8 — EXPORT THE CURRENT FILTERED VIEW ──────────────────────────
   //
   // The rows the filters match, not the page being looked at — that is what
@@ -169,7 +195,16 @@ export default async function AuditPage({
             Every write anything made: syncs, role changes, group approvals, prompt saves, model
             edits, knowledge edits. <strong className="text-foreground">{total.toLocaleString()}</strong>{" "}
             entries, and none of them can be altered or removed — the table is append-only at the
-            database (migration 0060).
+            database (migration 0060).{" "}
+            {perDay != null && oldest ? (
+              <>
+                <strong className="text-foreground">Nothing is ever deleted</strong>, and that is the
+                retention policy rather than a gap in one: {everCount?.toLocaleString()} rows since{" "}
+                {whenDate(oldest)} is about {perDay.toLocaleString()} a day, so a year is well inside
+                what this database carries without noticing. Pruning would mean granting DELETE back
+                to the service role, and a log somebody can prune cannot prove anything.
+              </>
+            ) : null}
           </>
         }
         actions={
