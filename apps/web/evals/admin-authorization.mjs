@@ -189,5 +189,45 @@ if (liveIndex !== -1 && process.argv[liveIndex + 1]) {
   }
 }
 
+
+// ── 16.F.53 — A SCREEN YOU CANNOT REACH IS A SCREEN THAT DOES NOT EXIST ─────
+//
+// Rupash, 2026-09-01: *"/admin/teaching --> I can't see this page in the
+// backend left navigation."* The immediate cause was an undeployed build, but
+// checking it found the durable one: the sidebar and the command palette keep
+// SEPARATE hardcoded lists, and the palette had drifted seven screens behind —
+// Websites, Renewals, Ticket synthesis, Signals, Architecture, Roadmap and
+// Teaching were all in the sidebar and none was typeable.
+//
+// THE COMPARISON IS ON HREFS, NEVER LABELS. The palette's own header explains
+// why the two lists are separate, and that reasoning is about WORDING: "syncs"
+// is what somebody types, "Connections & syncs" is what a sidebar should read.
+// Coverage is a different claim from wording, and it is the one that had
+// silently stopped being true.
+//
+// This is the same omission shape the rest of this suite is built around: the
+// failure is a missing entry, so the assertion has to be about absence.
+console.log("\nEvery sidebar destination is also reachable by typing");
+{
+  const shell = fs.readFileSync(path.join(webRoot, "components/admin/app-shell.tsx"), "utf8");
+  const palette = fs.readFileSync(path.join(webRoot, "components/admin/command-palette.tsx"), "utf8");
+
+  // NavItem literals only — `{ href: "…", label: "…", icon: … }`. Matching a
+  // bare `href:` would also pick up the sign-out link and any future <Link>,
+  // and a check that fails on things that are not navigation is one somebody
+  // switches off.
+  const navHrefs = [...shell.matchAll(/\{\s*href:\s*"([^"]+)",\s*label:\s*"[^"]*",\s*icon:/g)].map((m) => m[1]);
+  const paletteHrefs = new Set([...palette.matchAll(/\{\s*href:\s*"([^"]+)",\s*label:/g)].map((m) => m[1]));
+
+  // CP8, again: an empty left side passes vacuously and would turn this into a
+  // check that can never fail. Assert the extraction worked before trusting it.
+  check(navHrefs.length >= 20, `the sidebar parse found ${navHrefs.length} destinations`,
+    "if this drops to zero the comparison below passes while checking nothing");
+
+  const missing = navHrefs.filter((h) => !paletteHrefs.has(h));
+  check(missing.length === 0, "no sidebar destination is missing from the command palette",
+    missing.length ? `not typeable: ${missing.join(", ")}` : undefined);
+}
+
 console.log(`\n${checks - failures}/${checks} checks passed`);
 process.exit(failures ? 1 : 0);

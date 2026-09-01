@@ -1236,7 +1236,13 @@ async function handleCardRating(
   return {
     toast: {
       type: "success",
-      content: rating === 1 ? "Thanks — marked helpful." : "Thanks — marked wrong. That is the useful one.",
+      // 16.F.53. The downvote toast asks too, because the toast is what the
+      // person who pressed actually looks at — the card note is seen by the
+      // whole group but is not addressed to anybody in particular.
+      content:
+        rating === 1
+          ? "Thanks — marked helpful."
+          : "Thanks. If you know what it should have said, reply in this thread and it goes for review.",
     },
     // `type: "raw"` replaces the card wholesale, which is what removes the
     // buttons. Rebuilt from the STORED answer rather than from anything the

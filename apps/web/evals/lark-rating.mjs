@@ -92,6 +92,55 @@ ok("the original answer survives the replacement", /17 Oct 2026/.test(ratedText)
 ok("a 👍 reads differently from a 👎",
   /marked helpful/.test(JSON.stringify(ratedCard("x", 1, "Maria"))));
 
+// ── 3b. THE DOWNVOTE ASKS FOR THE CORRECT ANSWER (16.F.53) ──────────────────
+section("§3b  A 👎 invites the correction the capture path is waiting for");
+
+// THE ASYMMETRY IS THE ASSERTION. The text path has asked since 0051
+// (feedbackAcknowledgement: "reply with what you expected instead"); the
+// BUTTON path never did, and the button is the one on every card. So
+// proposeCorrection — armed by a downvote since 16.F.39 — sat waiting for a
+// reply nobody had been invited to write, which is why teaching_corrections
+// held zero rows.
+ok("a 👎 asks the person what it should have said",
+  /reply in this thread/i.test(ratedText),
+  "the capture window opens on the downvote and closes in 30 minutes; an un-asked-for reply never comes");
+ok("…and says the correction is reviewed, not applied",
+  /review/i.test(ratedText) && /approve/i.test(ratedText),
+  "asking somebody for effort without saying where it goes is how a channel stays empty");
+ok("…and names the window rather than implying it",
+  /30 minutes/.test(ratedText),
+  "a reply after FEEDBACK_WINDOW_MINUTES is silently not captured");
+ok("a 👍 does NOT ask for a correction",
+  !/reply in this thread/i.test(JSON.stringify(ratedCard("x", 1, "Maria"))),
+  "an ask on the helpful path is noise, and the negative case is what proves the ask is conditional");
+
+// ── 3c. THE REVIEW QUEUE CAN SAY NO (16.F.53) ───────────────────────────────
+section("§3c  A proposal has an exit other than approval");
+
+// A queue whose only exit is "yes" is not a review step, it is a delay in
+// front of an automatic write. 16.F.39 shipped applyCorrectionId and no way
+// to decline, so clearing a proposal a reviewer disagreed with meant applying
+// it.
+const teachingRoute = fs.readFileSync(
+  new URL("../app/api/admin/teaching/route.ts", import.meta.url), "utf8");
+ok("the route accepts a rejection", /rejectCorrectionId/.test(teachingRoute));
+ok("…and refuses one carrying no reason",
+  /rejectReason is required/.test(teachingRoute),
+  "a cleared queue with no reasons cannot be told from a queue somebody found annoying");
+ok("…and re-asserts the status in the WHERE clause, not only in the read",
+  /\.eq\("status", "queued"\)/.test(teachingRoute),
+  "two reviewers with the page open would otherwise both pass the read and both write");
+ok("…and audits the decision",
+  /writeAuditLog/.test(teachingRoute),
+  "CLAUDE.md names writeAuditLog as belonging on every AI-initiated write");
+
+// THE SCREEN EXISTS. The defect this item fixes was a table with no reader —
+// the same shape as client.money gating nothing for two days.
+ok("an admin screen renders the queue",
+  fs.existsSync(new URL("../app/admin/teaching/page.tsx", import.meta.url)),
+  "teaching_corrections had an API route and a Lark producer and no screen at all");
+
+
 // ── 4. IT STILL HAS TO FIT ──────────────────────────────────────────────────
 section("§4  Buttons do not push a real answer past Lark's patch limit");
 

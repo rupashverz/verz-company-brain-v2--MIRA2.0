@@ -52,14 +52,30 @@ interface Destination {
  * is a tree built for browsing, this is a list built for typing, and the two
  * want different labels — "Connections & syncs" is right in a sidebar and
  * "syncs" is what somebody types.
+ *
+ * ── 16.F.53 — SEPARATE LABELS, NOT SEPARATE COVERAGE ───────────────────────
+ *
+ * That reasoning is about wording and it was being read as licence for a
+ * different SET. Seven screens had drifted out of this list while sitting in
+ * the sidebar — Websites, Renewals, Ticket synthesis, Signals, Architecture,
+ * Roadmap, and Teaching, which is the one that prompted the check. A screen
+ * you cannot type the name of is half-reachable, and nothing said so.
+ *
+ * `evals/admin-authorization.mjs` now asserts that every sidebar destination
+ * appears here. It compares HREFS and never labels, so the paragraph above
+ * still holds: type "syncs", read "Connections & syncs".
  */
 const DESTINATIONS: Destination[] = [
   { href: "/admin", label: "Overview", group: "Go to" },
   { href: "/admin/clients", label: "Clients", group: "Go to" },
+  { href: "/admin/websites", label: "Websites", group: "Go to" },
+  { href: "/admin/renewals", label: "Renewals", group: "Go to" },
   { href: "/admin/assistants", label: "Assistants", group: "Go to" },
   { href: "/admin/people", label: "People", group: "Go to" },
   { href: "/admin/roles", label: "Roles", group: "Go to" },
   { href: "/admin/knowledge", label: "Knowledge", group: "Go to" },
+  { href: "/admin/synthesis", label: "Ticket synthesis", group: "Go to" },
+  { href: "/admin/teaching", label: "Teaching", group: "Go to" },
   { href: "/admin/models", label: "Models", group: "Go to" },
   { href: "/admin/platform", label: "Connections & syncs", group: "Go to" },
   { href: "/admin/platform/site-health", label: "Site health", group: "Go to" },
@@ -68,9 +84,12 @@ const DESTINATIONS: Destination[] = [
   { href: "/admin/platform/templates", label: "Messages", group: "Go to" },
   { href: "/admin/security", label: "Security", group: "Go to" },
   { href: "/admin/activity/questions", label: "Questions", group: "Go to" },
+  { href: "/admin/signals", label: "Signals", group: "Go to" },
   { href: "/admin/platform/quality", label: "Answer quality", group: "Go to" },
   { href: "/admin/activity/refusals", label: "Refusals", group: "Go to" },
   { href: "/admin/platform/audit", label: "Audit log", group: "Go to" },
+  { href: "/admin/architecture", label: "Architecture", group: "Go to" },
+  { href: "/admin/roadmap", label: "Roadmap", group: "Go to" },
 ];
 
 const ICON = {

@@ -474,8 +474,32 @@ export function ratingActions(conversationId: string | null | undefined): unknow
  */
 export function ratedCard(answer: string, rating: 1 | -1, by: string): LarkCard {
   const base = answerCard(answer);
-  const said = rating === 1 ? "👍 marked helpful" : "👎 marked wrong";
-  return card([...base.elements, note(`${said} by ${by}. Thank you — this is what the answers are tuned on.`)]);
+  if (rating === 1) {
+    return card([...base.elements, note(`👍 marked helpful by ${by}. Thank you — this is what the answers are tuned on.`)]);
+  }
+  // ── 16.F.53 — THE DOWNVOTE HAS TO ASK ──────────────────────────────────
+  //
+  // Rupash, 2026-09-01: *"when pressed 👎, system should ask the correct
+  // answer if they know so that it can self correct later."*
+  //
+  // The TEXT path already asked — `feedbackAcknowledgement` has said "reply
+  // with what you expected instead" since 0051. **The BUTTON path never
+  // did**, and the button is the one on every card. So the capture wired in
+  // 16.F.39 was armed by a press that told nobody it had been armed, which
+  // is why `teaching_corrections` held zero rows: the mechanism was waiting
+  // for a reply nobody had been invited to write.
+  //
+  // IT SAYS WHAT HAPPENS NEXT, not just "tell us more". A person asked for
+  // effort deserves to know it reaches a review queue rather than a void —
+  // and the 30 minutes is `FEEDBACK_WINDOW_MINUTES`, quoted rather than
+  // implied, because a reply after it is silently not captured.
+  return card([
+    ...base.elements,
+    note(
+      `👎 marked wrong by ${by}. Thank you — this is the useful one. **If you know what it should have said, reply in this thread** ` +
+        `and it goes to Rupash for review. Nothing changes until he approves it. (Within 30 minutes, or it is not picked up.)`
+    ),
+  ]);
 }
 
 /**

@@ -4,6 +4,7 @@ import * as React from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
+  GraduationCap,
   Activity,
   CalendarClock,
   LayoutDashboard,
@@ -110,6 +111,12 @@ const GROUPS: { heading: string; items: NavItem[] }[] = [
       // only by typing the URL — the same gap the Programme group's own comment
       // already names for Architecture/Roadmap, recurring in a different group.
       { href: "/admin/synthesis", label: "Ticket synthesis", icon: Sparkles },
+      // 16.F.53. Beside Ticket synthesis, for the same reason that one sits
+      // beside Knowledge: both are approval queues that FEED what MIRA reads
+      // from, not the thing being read. And this one shipped the same way —
+      // `teaching_corrections` had an API route and a Lark producer since
+      // 16.F.39 and no screen at all, so the queue was reachable by nobody.
+      { href: "/admin/teaching", label: "Teaching", icon: GraduationCap },
       { href: "/admin/models", label: "Models", icon: Cpu },
     ],
   },
