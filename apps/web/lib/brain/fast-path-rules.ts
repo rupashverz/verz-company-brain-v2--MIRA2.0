@@ -167,7 +167,41 @@ const JUDGEMENT_WORDS_RE =
 // Rule 1 — expiry date for one service line on one resolved site.
 // ---------------------------------------------------------------------------
 
-const EXPIRY_OPENER_RE = /\bwhen\s+(?:does|is|will)\b/i;
+/**
+ * ── WIDENED 2026-09-01 FROM THE REAL CORPUS, NOT FROM IMAGINATION ──────────
+ *
+ * The original opener was `when does|is|will`, and §6.16.5's own note says the
+ * rules should come from reading what people actually asked rather than
+ * guessing the top three. R42's corpus made that possible: of 87 real
+ * questions, the fast path covered 9. Sixteen of the remaining 78 carry expiry
+ * intent, and they are phrased as often without the "when" opener as with it:
+ *
+ *   "hosting of snm expiring on ?"
+ *   "SNM domain expiring on which date ?"
+ *   "What is the domain expiry date of ADJ"
+ *   "what is the expiry of verzdesign.com domain?"
+ *
+ * These are the SAME question the rule already answers, refused on word order.
+ *
+ * ONLY FIVE OF THE SIXTEEN ARE ADDED, and the other eleven are the point of
+ * the exercise. They stay out because they are genuinely different questions:
+ * aggregates across all clients ("which hosting expiring today?", "any records
+ * that expired in 2024 or earlier?"), a follow-up needing the previous turn
+ * ("and when does it expire?"), two asks in one ("what hosting does CareCorner
+ * have AND when does it expire?"), and a comparison ("which of CareCorner's
+ * services expire soonest?"). A fast path that answered those would be fast
+ * and wrong, and a wrong answer in 0.9s is worse than a right one in 20.
+ *
+ * The existing guards do most of that work unchanged — JUDGEMENT_WORDS_RE
+ * still refuses "soonest" and "good", COMPETING_RECORD_TYPE_RE still refuses
+ * "hosting AND maintenance". What the added alternatives deliberately do NOT
+ * match is a bare "expiring" or "expired": `expiring on` and `expiry of|for`
+ * both require the preposition that marks a question about ONE named thing,
+ * which is exactly what separates "snm hosting expiring on?" from "which
+ * hosting expiring today?".
+ */
+const EXPIRY_OPENER_RE =
+  /\bwhen\s+(?:does|is|will)\b|\bexpiring\s+on\b|\bexpiry\s+(?:date\s+)?(?:of|for)\b/i;
 
 // A different RECORD TYPE mentioned alongside the line-type keyword means the
 // question is combining two facts (e.g. "SNM hosting AND MAINTENANCE

@@ -133,6 +133,25 @@ function sectionOne() {
       lineType: "hosting",
       entity: { query: "SNM" },
     },
+    // ADDED 2026-09-01 FROM THE REAL CORPUS (R42), not invented. The opener
+    // was widened to accept the phrasings people actually use, and this is the
+    // one question in the 87 that the widening newly covers. Kept as a case so
+    // a future tightening of the opener cannot silently take it back.
+    //
+    // Worth recording that I predicted FIVE and got ONE: the other four use a
+    // bare client name ("SNM domain expiring on which date ?", "the domain
+    // expiry date of ADJ") and the entity extractor needs something more
+    // resolvable than a short bare name before it will claim a question.
+    // Widening THAT is name-matching over free text, which is what once built
+    // a fictional client out of three unrelated businesses — a different and
+    // much larger decision than a word-order fix.
+    {
+      q: "what is the expiry of verzdesign.com domain?",
+      rule: "expiry",
+      toolName: "website_360",
+      lineType: "domain",
+      entity: { domain: "verzdesign.com" },
+    },
     {
       q: "Contact person of pactrims.org?",
       rule: "contact",
@@ -194,7 +213,14 @@ function sectionOne() {
   // specific reason it must fall through — the same reason a live run would
   // fall through, not a different, weaker one invented for the test.
   const mustNotMatch = [
-    ["good ! can help to check the expiry date of SNM", "no when-does/is/will opener"],
+    // REASON CORRECTED 2026-09-01, and the case still passes. The opener was
+    // widened to accept "expiry date of", so "no opener" stopped being why
+    // this is refused — it is now refused by JUDGEMENT_WORDS_RE matching
+    // "good". A case that passes for a reason its own label no longer
+    // describes is the "checker matches its own documentation" trap this
+    // repository has recorded twice; the assertion was green either way, which
+    // is what makes it worth catching by hand.
+    ["good ! can help to check the expiry date of SNM", "judgement word 'good' - NOT the opener, which now accepts 'expiry date of'"],
     ["When is SNM hosting and maintenance expiring?", "competing record type (maintenance) alongside hosting"],
     ["what services SNM has with us along with their expiry dates and any recent support tickets?", "no opener; list-shaped ('services', 'any recent')"],
     ["How many WordPress Maintenance expiring today? I just need numbers to test your expertise.", "no opener; cross-client count, not one entity"],
