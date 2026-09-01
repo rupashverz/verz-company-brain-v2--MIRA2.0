@@ -9,6 +9,7 @@ import { Stat, StatRow } from "@/components/ui/stat";
 import { PageHeader, EmptyState } from "@/components/ui/section";
 import { TableWrap, Table, THead, TBody, TR, TH, TD } from "@/components/ui/table";
 import { when } from "@/lib/ui";
+import { TestConnectionButton } from "./test-button";
 
 export const dynamic = "force-dynamic";
 
@@ -125,12 +126,19 @@ export default async function ConnectionDetailPage({ params }: { params: { key: 
           connection.last_run_at ? when(connection.last_run_at) : "never"
         }`}
         actions={
-          <Link
-            href="/admin/platform"
-            className="inline-flex items-center gap-1.5 text-[13px] text-muted-foreground hover:text-foreground"
-          >
-            <ArrowLeft className="size-3.5" /> All connections
-          </Link>
+          <div className="flex items-center gap-3">
+            {/* 2.5.1.2 / 2.10.4.2 — the first control on a screen that has only
+                ever reported. It enqueues a job for the VPS worker rather than
+                testing here, because Laravel's MySQL host whitelists source
+                IPs and Vercel is not on that list; see the API route. */}
+            <TestConnectionButton connectionKey={connection.key} />
+            <Link
+              href="/admin/platform"
+              className="inline-flex items-center gap-1.5 text-[13px] text-muted-foreground hover:text-foreground"
+            >
+              <ArrowLeft className="size-3.5" /> All connections
+            </Link>
+          </div>
         }
       />
 

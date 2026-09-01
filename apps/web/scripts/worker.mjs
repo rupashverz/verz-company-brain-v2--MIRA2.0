@@ -82,7 +82,135 @@ const HANDLERS = {
       return { echoed: job.payload ?? null, by: WORKER_ID, at: new Date().toISOString() };
     },
   },
+
+  /**
+   * ── connection:test — roadmap 2.5.1.2 / 2.10.4.2 ─────────────────────────
+   *
+   * "Test a connection's credentials", from the console rather than from an
+   * SSH session. The console has always REPORTED how the last run went and
+   * been unable to ask the question itself.
+   *
+   * THIS IS THE FIRST JOB KIND WITH A REASON TO EXIST ON THIS BOX RATHER THAN
+   * ANYWHERE ELSE, and that reason is Laravel: its MySQL host whitelists
+   * source IPs, so the credentials cannot be verified from Vercel, from a
+   * laptop, or from CI. Only from here. The other connections could be tested
+   * from anywhere; they are handled together because a screen that can check
+   * one credential and not the others teaches you to check elsewhere anyway.
+   *
+   * READ-ONLY, ALWAYS. `SELECT 1`, a one-row agent list, a token mint. A test
+   * that could change anything would be a test nobody dares run, which is the
+   * same as not having one.
+   *
+   * AND IT NEVER REPORTS "ok" FOR SOMETHING IT DID NOT TEST. Two of the seven
+   * connections — `live_checks` and `ticket_synthesis` — are internal jobs
+   * with no external credential to verify. They return `untestable` with the
+   * reason, not `ok`. A green tick for a check that did not happen is the
+   * defect this repository has recorded four times, and it would be
+   * particularly cruel on a screen whose whole purpose is to tell you whether
+   * a credential still works.
+   */
+  "connection:test": {
+    // Generous: a MySQL connect against an unreachable host waits for the TCP
+    // timeout, and that slow case is exactly the one worth reporting rather
+    // than abandoning. Each probe carries its own shorter timeout below.
+    leaseSeconds: 120,
+    async run(job) {
+      const key = job.payload?.key;
+      if (!key) throw new Error("connection:test needs a payload key naming the connection");
+
+      const started = Date.now();
+      const result = await testConnection(key);
+      return { ...result, key, by: WORKER_ID, ms: Date.now() - started, at: new Date().toISOString() };
+    },
+  },
 };
+
+/**
+ * Per-connection probes. Each returns { ok, detail } or throws.
+ *
+ * The timeouts are deliberate and short: this runs behind a button somebody is
+ * watching, and "still spinning" is a worse answer than "could not reach it in
+ * ten seconds". A hung probe would also hold the job lease, which is the one
+ * way this could affect anything else on the queue.
+ */
+async function testConnection(key) {
+  const timeout = (ms, what) =>
+    new Promise((_, rej) => setTimeout(() => rej(new Error(`${what} timed out after ${ms}ms`)), ms));
+
+  const larkToken = async () => {
+    const r = await Promise.race([
+      fetch("https://open.larksuite.com/open-apis/auth/v3/tenant_access_token/internal", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ app_id: env.LARK_APP_ID, app_secret: env.LARK_APP_SECRET }),
+      }),
+      timeout(10_000, "Lark token"),
+    ]);
+    const j = await r.json();
+    if (!j.tenant_access_token) throw new Error(`Lark refused: code ${j.code} ${j.msg ?? ""}`.trim());
+    return { ok: true, detail: `minted a tenant token, expires in ${j.expire}s` };
+  };
+
+  switch (key) {
+    case "laravel": {
+      // THE ONE THAT CAN ONLY BE DONE HERE. mysql2 is already in this image
+      // because sync-laravel.mjs uses it.
+      const mysql = (await import("mysql2/promise")).default;
+      let conn;
+      try {
+        conn = await Promise.race([
+          mysql.createConnection({
+            host: env.LARAVEL_DB_HOST,
+            port: Number(env.LARAVEL_DB_PORT ?? 3306),
+            user: env.LARAVEL_DB_USER,
+            password: env.LARAVEL_DB_PASSWORD,
+            database: env.LARAVEL_DB_NAME,
+            connectTimeout: 10_000,
+          }),
+          timeout(12_000, "MySQL connect"),
+        ]);
+        // SELECT 1 proves the credential. The row count proves the GRANT still
+        // covers the table the sync actually reads — a user who can connect
+        // but has lost SELECT on `maintenances` would otherwise pass a
+        // connection test and fail every sync.
+        const [rows] = await conn.query("select count(*) as n from maintenances");
+        return { ok: true, detail: `connected as ${env.LARAVEL_DB_USER}, ${rows[0].n} maintenance rows readable` };
+      } finally {
+        if (conn) await conn.end().catch(() => {});
+      }
+    }
+
+    case "freshdesk": {
+      const auth = Buffer.from(`${env.FRESHDESK_API_KEY}:X`).toString("base64");
+      const r = await Promise.race([
+        fetch(`https://${env.FRESHDESK_DOMAIN}/api/v2/agents?per_page=1`, {
+          headers: { Authorization: `Basic ${auth}` },
+        }),
+        timeout(10_000, "Freshdesk"),
+      ]);
+      if (!r.ok) throw new Error(`Freshdesk answered HTTP ${r.status}`);
+      const agents = await r.json();
+      return { ok: true, detail: `authenticated against ${env.FRESHDESK_DOMAIN}, ${agents.length} agent row read` };
+    }
+
+    case "lark":
+    case "lark_directory":
+    case "lark_wiki":
+      return await larkToken();
+
+    case "live_checks":
+    case "ticket_synthesis":
+      // NOT ok. See the handler header — these have no external credential,
+      // and saying so is the honest answer.
+      return {
+        ok: null,
+        detail: "no external credential to test — this is an internal job, so its health is its last run, not a login",
+      };
+
+    default:
+      throw new Error(`no probe for connection '${key}' — add one rather than reporting a pass`);
+  }
+}
 
 const env = loadEnvLocal();
 const sb = v2Client(env); // exits 2 if this is not v2's project ref
