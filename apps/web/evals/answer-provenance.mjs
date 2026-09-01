@@ -39,6 +39,9 @@ const CONNS = [
   { key: "lark", name: "Lark renewals Base", last_run_at: hourAgo, last_run_status: "ok" },
   { key: "freshdesk", name: "Freshdesk", last_run_at: hourAgo, last_run_status: "failed" },
   { key: "lark_wiki", name: "Lark Wiki SOP library", last_run_at: null, last_run_status: null },
+  // Registered by 0139 and named here because a knowledge document can now
+  // resolve to it. Zero rows carry this source today — see the note in 6.
+  { key: "ticket_synthesis", name: "Ticket knowledge synthesis", last_run_at: null, last_run_status: null },
 ];
 const SOURCES = new Map([
   ["client_360", ["laravel", "lark", "freshdesk"]],
@@ -122,6 +125,92 @@ section("5. THE WIRING, and where it sits relative to the cache");
   const disclaimerAt = route.indexOf("withDisclaimer(answer)");
   ok("appended BEFORE the cache write, so it is cached with the answer", provAt !== -1 && cacheAt !== -1 && provAt < cacheAt, `provenance@${provAt} < cache@${cacheAt}`);
   ok("and before the disclaimer, which is deliberately after the cache", provAt < disclaimerAt, `provenance@${provAt} < disclaimer@${disclaimerAt}`);
+}
+
+section("6. 5.9 — the ORIGIN named is the document's own, not its system's");
+{
+  // `sop` maps to `lark_wiki` and that stays the default, because 15 of 19
+  // documents are the wiki's. What changed is that a document which knows its
+  // own source is believed instead.
+  const T = [{ toolName: "knowledge_search", ok: true, resultRows: 3 }];
+
+  const wiki = buildProvenanceLine(T, SOURCES, CONNS, [{ system: "sop", sourceKey: "lark_wiki" }]);
+  ok("a wiki SOP still names the Lark Wiki", /Lark Wiki SOP library/.test(wiki ?? ""), wiki ?? "(null)");
+
+  const manual = buildProvenanceLine(T, SOURCES, CONNS, [{ system: "sop", sourceKey: "manual" }]);
+  // THE BUG, INVERTED. This is the exact string Rupash was shown under a
+  // brochure answer: a system the document did not come from.
+  ok("a hand-added document is NOT attributed to the Lark Wiki", !/Lark Wiki/.test(manual ?? ""), manual ?? "(null)");
+  ok("...it is named as what it is", /Verz knowledge base/.test(manual ?? ""), manual ?? "");
+  // "(no sync recorded)" is true of lark_wiki — a real sync that has never
+  // logged a run — and false in spirit here: nothing will ever sync these, so
+  // it would imply a sync merely overdue. Forbids both freshness phrasings,
+  // "(synced …)" and "(no sync recorded)", while allowing "not synced", which
+  // is the denial this line exists to make.
+  ok("...with NO freshness claim, because nothing will ever sync it", !/synced |no sync recorded/.test(manual ?? ""), manual ?? "");
+  ok("...and no time of any kind", !/ago|yesterday|never/.test(manual ?? ""), manual ?? "");
+
+  const synth = buildProvenanceLine(T, SOURCES, CONNS, [{ system: "sop", sourceKey: "ticket_synthesis" }]);
+  ok("a synthesised document names its own connection", /Ticket knowledge synthesis/.test(synth ?? ""), synth ?? "");
+
+  // A citation with no source key falls back to the system default rather than
+  // going silent — old cached traces and documents ingested before the mapper
+  // carried source must still name something true.
+  const legacy = buildProvenanceLine(T, SOURCES, CONNS, [{ system: "sop" }]);
+  ok("a citation with no source key still falls back to the wiki", /Lark Wiki SOP library/.test(legacy ?? ""), legacy ?? "");
+
+  // Mixed retrieval is the real case: 5 documents, 2 origins, both named.
+  const mixed = buildProvenanceLine(T, SOURCES, CONNS, [
+    { system: "sop", sourceKey: "lark_wiki" },
+    { system: "sop", sourceKey: "manual" },
+    { system: "sop", sourceKey: "manual" },
+  ]);
+  ok("both origins are named when an answer drew on both", /Lark Wiki SOP library/.test(mixed) && /Verz knowledge base/.test(mixed), mixed);
+  ok("...and the repeated one is named once", (mixed.match(/Verz knowledge base/g) ?? []).length === 1);
+
+  // A source nobody registered. It must name the right origin awkwardly rather
+  // than the wrong one fluently — and must not claim a sync it cannot have.
+  const unknown = buildProvenanceLine(T, SOURCES, CONNS, [{ system: "sop", sourceKey: "notion" }]);
+  ok("an unregistered source is not attributed to the wiki either", !/Lark Wiki/.test(unknown ?? ""), unknown ?? "");
+  ok("...and makes no sync claim at all", !/sync/.test(unknown ?? ""), unknown ?? "");
+}
+
+section("7. 5.9 — THE FALLBACK, which is the path that actually fired");
+{
+  // Measured against the live corpus 2026-09-01: the brochure question retrieves
+  // 5 documents and `citationsUsedIn` keeps NONE — a knowledge document's only
+  // distinctive value is its whole title, which an answer does not quote. So
+  // `cited` is empty and control reaches the fallback, where `tool_sources`
+  // binds knowledge_search to lark_wiki alone. Fixing only the cited path would
+  // have left the reported footer byte-for-byte unchanged.
+  const RETRIEVED = [
+    { system: "sop", sourceKey: "lark_wiki" },
+    { system: "sop", sourceKey: "manual" },
+    { system: "sop", sourceKey: "manual" },
+  ];
+  const trace = [{ toolName: "knowledge_search", ok: true, resultRows: 3, citations: RETRIEVED }];
+
+  // NOT VACUOUS: assert the precondition first, or this whole section could
+  // pass while testing the cited path by accident.
+  const noCited = buildProvenanceLine(trace, SOURCES, CONNS, []);
+  ok("with NOTHING cited, the fallback is what runs", noCited !== null, noCited ?? "(null)");
+  ok("...and it names the hand-added origin the answer used", /Verz knowledge base/.test(noCited ?? ""), noCited ?? "");
+  ok("...alongside the wiki, which was also in context", /Lark Wiki SOP library/.test(noCited ?? ""), noCited ?? "");
+
+  // The binding is still the answer for every tool whose result names no
+  // origin of its own — nothing about client_360 changes.
+  const client = [{ toolName: "client_360", ok: true, resultRows: 9 }];
+  const line = buildProvenanceLine(client, SOURCES, CONNS, []);
+  ok("a tool whose result names no origin still uses tool_sources", /Laravel maintenance portal/.test(line ?? "") && /Freshdesk/.test(line ?? ""), line ?? "");
+
+  // A knowledge result whose documents were all untitled produces no citations
+  // at all, and must degrade to the declaration rather than to silence.
+  const untitled = [{ toolName: "knowledge_search", ok: true, resultRows: 2 }];
+  ok("a knowledge call that cited nothing falls back to the binding", /Lark Wiki SOP library/.test(buildProvenanceLine(untitled, SOURCES, CONNS, []) ?? ""));
+
+  // The refusals this file exists for are unchanged by any of the above.
+  ok("a fallback still requires the tool to have RETURNED something", buildProvenanceLine([{ toolName: "knowledge_search", ok: true, resultRows: 0, citations: RETRIEVED }], SOURCES, CONNS, []) === null);
+  ok("...and to have succeeded", buildProvenanceLine([{ toolName: "knowledge_search", ok: false, resultRows: 3, citations: RETRIEVED }], SOURCES, CONNS, []) === null);
 }
 
 console.log(`\n${pass} passed, ${fail} failed\n`);

@@ -77,9 +77,13 @@ section("2. THE REFUSALS — what it must never claim");
 
 section("3. SOPs are cited by title, because that is what a person searches");
 {
+  // `source: "manual"` is the LIVE value on this row — the Cloudflare note is
+  // one of the four hand-seeded documents, not a wiki SOP. The fixture carried
+  // no source at all before 5.9, which is how the misattribution stayed
+  // invisible here: the eval agreed with the bug.
   const c = extractCitations("knowledge_search", {
     documents: [
-      { id: "b59578cd-2f2c-491b-bc9d-1448cfa4d43d", title: "Cloudflare cache issues — standard response" },
+      { id: "b59578cd-2f2c-491b-bc9d-1448cfa4d43d", title: "Cloudflare cache issues — standard response", source: "manual" },
       { id: "x", title: "" },
     ],
   });
@@ -88,6 +92,38 @@ section("3. SOPs are cited by title, because that is what a person searches");
   // A uuid is precise and useless — nobody types it into the Lark Wiki.
   ok("does NOT print the uuid", !line?.includes("b59578cd"), line ?? "");
   ok("a document with no title is skipped rather than cited as blank", c.length === 1);
+}
+
+section("3b. 5.9 — a knowledge citation carries the document's OWN origin");
+{
+  // The defect: every knowledge hit was stamped `system: "sop"`, which
+  // `answer-provenance` mapped to `lark_wiki`, so a hand-added brochure was
+  // footed as a Lark Wiki SOP. The fix is per-DOCUMENT, so it is asserted per
+  // document — on one result carrying all three origins the corpus has.
+  const c = extractCitations("knowledge_search", {
+    documents: [
+      { id: "1", title: "Renewal / Invoice SOP", source: "lark_wiki" },
+      { id: "2", title: "WordPress Website Maintenance Packages and Prices", source: "manual" },
+      { id: "3", title: "Recurring Cloudflare 520s on shared hosting", source: "ticket_synthesis" },
+      { id: "4", title: "A document ingested before source was carried", source: null },
+    ],
+  });
+  const bySource = Object.fromEntries(c.map((x) => [x.label.slice(0, 12), x.sourceKey]));
+  ok("a wiki SOP carries lark_wiki", c[0].sourceKey === "lark_wiki", JSON.stringify(bySource));
+  ok("a hand-added brochure carries manual, NOT lark_wiki", c[1].sourceKey === "manual", String(c[1].sourceKey));
+  // Zero rows today, but `synthesis-write.mjs` writes this source and 0139
+  // registers the connection — the same misattribution was waiting for it.
+  ok("a synthesised document carries ticket_synthesis", c[2].sourceKey === "ticket_synthesis", String(c[2].sourceKey));
+
+  // THE REFUSAL. A document whose result carried no source must not be given
+  // one here; the provenance line falls back to the tool's declared binding
+  // rather than this file inventing an origin.
+  ok("a document with NO source carries no key rather than a guessed one", c[3].sourceKey === undefined, String(c[3].sourceKey));
+
+  // The grouping a reader sees is unchanged — 5.9 fixes the named SOURCE, not
+  // the footer's structure, which has its own agreed contract.
+  ok("the reader-facing system is still 'sop' for all of them", c.every((x) => x.system === "sop"));
+  ok("...so the Based-on line is unchanged in shape", renderCitations(c)?.startsWith("Based on:"));
 }
 
 section("4. It stays short enough to sit under an answer");

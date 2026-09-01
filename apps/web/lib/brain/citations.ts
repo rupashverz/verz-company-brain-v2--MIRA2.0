@@ -67,6 +67,28 @@ export interface Citation {
    * so matching on it would confirm every candidate and confirm nothing.
    */
   match?: string[];
+  /**
+   * For a knowledge document, the corpus it actually came from — its own
+   * `knowledge_documents.source`.
+   *
+   * ── WHY `system` CANNOT ANSWER THIS (roadmap 5.9) ──────────────────────────
+   *
+   * `system` is the READER-facing grouping and every knowledge document shares
+   * one: they are all "SOP" in the Based-on line. The provenance line needs a
+   * different fact — which ORIGIN this particular document has — and the two
+   * stopped being the same thing the moment the corpus stopped having one
+   * origin. Today 4 of 19 documents are `manual` (the hand-seeded Cloudflare
+   * note and the three maintenance brochures) and `ticket_synthesis` is a
+   * registered writer with rows still to come.
+   *
+   * Collapsing them is exactly the bug 5.9 names: `sop` mapped to `lark_wiki`,
+   * so a brochure answer was footed "Lark Wiki SOP library" — a system it did
+   * not come from.
+   *
+   * Absent on every non-knowledge citation, where `system` genuinely does
+   * determine the origin and there is nothing per-record to carry.
+   */
+  sourceKey?: string;
 }
 
 const clean = (v: unknown): string => String(v ?? "").trim();
@@ -228,7 +250,20 @@ export function extractCitations(toolName: string, result: unknown): Citation[] 
         // A retrieved SOP is different in kind: the model was GIVEN it as
         // context for this turn, so its use is not in question the way a row
         // inside a 40-record payload is. Its title is the match value.
-        out.push({ system: "sop", label: short(title, 60), match: distinctive(title) });
+        //
+        // `source` is the document's OWN origin and is read rather than
+        // assumed — see `sourceKey` on the interface. `tools.ts` has selected
+        // it since 0126 and has passed it through since the mapper stopped
+        // dropping it; a result that predates that, or a row with a null
+        // source, simply carries no key and the provenance line falls back to
+        // the tool's declared binding rather than inventing an origin.
+        const source = clean(d.source);
+        out.push({
+          system: "sop",
+          label: short(title, 60),
+          match: distinctive(title),
+          ...(source ? { sourceKey: source } : {}),
+        });
       }
       break;
     }
