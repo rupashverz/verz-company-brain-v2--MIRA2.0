@@ -46,6 +46,10 @@ export async function POST(req: NextRequest) {
     action?: string;
     assistantKey?: string;
     chatId?: string;
+    // 2.4.3.2 — the door to pause or resume. Named separately from `key`
+    // because this route already carries an assistantKey and a chatId, and a
+    // third bare `key` would be ambiguous at every call site.
+    channelKey?: string;
     systemPrompt?: string | null;
     introduction?: string | null;
     toolName?: string;
@@ -454,6 +458,66 @@ export async function POST(req: NextRequest) {
     .maybeSingle();
 
   switch (action) {
+    /**
+     * ── 2.4.3.2 — pause or resume a door ─────────────────────────────────
+     *
+     * The reverse of this console's usual defect. `channels.status` used to be
+     * a control the console offered and nothing read — §16.0.5 fixed that end,
+     * so `resolveChannel` now refuses a paused door with `channel_paused` and
+     * the whole ask path honours it. What was missing was any way to SET it:
+     * enforcement with no switch, rather than a switch with no enforcement.
+     *
+     * WHY IT IS WORTH HAVING. Pausing `mira-lark` stops MIRA answering in Lark
+     * within seconds and without a deploy — the control you want during an
+     * incident, when the alternative is a code change and a build.
+     *
+     * NO GUARD AGAINST PAUSING EVERYTHING, DELIBERATELY. The models page
+     * refuses a change that would leave a complexity tier unreachable, because
+     * that state is always a mistake. This is not: "stop answering everywhere,
+     * now" is a legitimate and occasionally urgent instruction, and a console
+     * that refused it would send somebody to the database at the worst moment.
+     * The UI names the consequence instead, which is the right place for it.
+     */
+    case "toggle_channel": {
+      const channelKey = body.channelKey;
+      if (!channelKey) return NextResponse.json({ error: "channelKey is required" }, { status: 400 });
+
+      const { data: channel } = await supabase
+        .from("channels")
+        .select("key, name, status, assistant_key")
+        .eq("key", channelKey)
+        .maybeSingle();
+      if (!channel) return NextResponse.json({ error: `No channel "${channelKey}"` }, { status: 404 });
+
+      // The channel must belong to the assistant whose page asked. Without
+      // this the route would take any channel key from any assistant's screen,
+      // which is a cross-tenant write in a system that is one tenant today and
+      // may not always be.
+      if (channel.assistant_key !== assistantKey) {
+        return NextResponse.json(
+          { error: `Channel "${channelKey}" does not belong to ${assistantKey}` },
+          { status: 400 }
+        );
+      }
+
+      const next = channel.status === "active" ? "paused" : "active";
+      const { error } = await supabase.rpc("admin_audited_write", {
+        p_action: "update",
+        p_table: "channels",
+        p_where: { key: channelKey },
+        p_set: { status: next, updated_at: new Date().toISOString() },
+        p_actor_type: "employee",
+        p_actor_id: actorId,
+        p_entity_table: "channels",
+        p_entity_id: channelKey,
+        p_audit_action: "update",
+        p_before: { status: channel.status },
+        p_after: { status: next },
+      });
+      if (error) return NextResponse.json({ error: error.message }, { status: 400 });
+      return NextResponse.json({ ok: true, status: next });
+    }
+
     case "approve_chat":
     case "block_chat": {
       const status = action === "approve_chat" ? "approved" : "blocked";

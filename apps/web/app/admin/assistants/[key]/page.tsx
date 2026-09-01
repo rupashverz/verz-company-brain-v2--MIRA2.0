@@ -12,6 +12,7 @@ import { supabaseService } from "@/lib/supabase";
 import { getAssistantConfig, promptVersionVerdict } from "@/lib/brain/assistant-config";
 import { shortDigest } from "@/lib/brain/prompt-digest";
 import { agentsBehind, asChannelKey, type AgentBehindDoor } from "@/lib/brain/channels";
+import { ChannelToggle } from "./channel-toggle";
 import { GroupsTable } from "./groups-table";
 import { EscalationTable } from "./escalation-table";
 import { ConfigEditor } from "./config-editor";
@@ -569,6 +570,19 @@ export default async function AssistantPage({ params }: { params: { key: string 
                       : c.kind === "api"
                         ? "Machine callers with a service token: evals, scripts and the scheduled jobs. A person still has to be named for the whitelist to have anything to check."
                         : `Unrecognised kind “${c.kind}” — no description, rather than another door’s.`}
+                </TD>
+                {/* 2.4.3.2. `channels.status` has been ENFORCED since 16.0.5 —
+                    resolveChannel refuses a paused door with `channel_paused` —
+                    and until now there was no way to set it from here, so the
+                    only way to pause Lark was an UPDATE against the database. */}
+                <TD>
+                  <ChannelToggle
+                    assistantKey={key}
+                    channelKey={c.key}
+                    channelName={c.name}
+                    kind={c.kind}
+                    status={c.status}
+                  />
                 </TD>
               </TR>
               );
