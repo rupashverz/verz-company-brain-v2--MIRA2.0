@@ -13,6 +13,7 @@ import { getAssistantConfig, promptVersionVerdict } from "@/lib/brain/assistant-
 import { shortDigest } from "@/lib/brain/prompt-digest";
 import { agentsBehind, asChannelKey, type AgentBehindDoor } from "@/lib/brain/channels";
 import { ChannelToggle } from "./channel-toggle";
+import { IdentitySettings } from "./identity-settings";
 import { GroupsTable } from "./groups-table";
 import { EscalationTable } from "./escalation-table";
 import { ConfigEditor } from "./config-editor";
@@ -713,6 +714,17 @@ export default async function AssistantPage({ params }: { params: { key: string 
           </ul>
         </Callout>
       )}
+
+      {/* ---- Identity (2.4.1.1): who this agent IS, as distinct from what it
+           says (ConfigEditor) and which model answers (AgentSettings). */}
+      <div className="mt-8 max-w-3xl">
+        <IdentitySettings
+          assistantKey={key}
+          name={assistant.name}
+          description={assistant.description}
+          status={assistant.status}
+        />
+      </div>
 
       {/* ---- Model & routing settings (16.F.18) ---- */}
       <div className="mt-8 max-w-3xl">

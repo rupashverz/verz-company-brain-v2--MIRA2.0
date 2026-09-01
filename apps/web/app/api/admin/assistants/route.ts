@@ -50,6 +50,9 @@ export async function POST(req: NextRequest) {
     // because this route already carries an assistantKey and a chatId, and a
     // third bare `key` would be ambiguous at every call site.
     channelKey?: string;
+    // 2.4.1.1 — the agent's own identity. `key` is deliberately absent: 0191
+    // asserts it can never become writable through this path.
+    status?: string;
     systemPrompt?: string | null;
     introduction?: string | null;
     toolName?: string;
@@ -521,6 +524,93 @@ export async function POST(req: NextRequest) {
       });
       if (error) return NextResponse.json({ error: error.message }, { status: 400 });
       return NextResponse.json({ ok: true, status: next });
+    }
+
+    /**
+     * ── 2.4.1.1 — edit name, description and status ──────────────────────
+     *
+     * The three fields a person changes about an agent that are not about
+     * what it says or which model answers: what it is called, what it is for,
+     * and whether it is answering at all.
+     *
+     * `key` IS NOT EDITABLE and 0191 asserts it can never become so. 0154 made
+     * the argument for `models` and it holds identically: a row's own identity
+     * cannot be SETtable through a path that matches on `p_where` and applies
+     * `p_set`, or one row could be renamed onto another's identity and every
+     * foreign key pointing at the old value would follow or break.
+     *
+     * ── RETIRING THE LAST ACTIVE AGENT IS REFUSED. PAUSING IT IS NOT ──────
+     *
+     * A deliberate asymmetry, and the reasoning is the same one that decided
+     * the channel toggle should NOT guard against pausing every door.
+     *
+     * "Pause everything, now" is an emergency instruction with a real use, and
+     * a console that refused it would send somebody to the database at the
+     * worst moment. **"Retire the last agent" has no emergency reading.**
+     * Retirement is decommissioning — the seven specialists were retired in
+     * 16.F.27 and stayed that way — so doing it to the only remaining agent
+     * leaves the system with nothing behind any door and no obvious way back
+     * for whoever finds it.
+     *
+     * So pause is always allowed, retire is refused when it would empty the
+     * roster, and the message names what to do instead.
+     */
+    case "save_identity": {
+      const name = (body.name ?? "").trim();
+      const description = (body.description ?? "").trim();
+      const status = body.status;
+
+      if (!name) return NextResponse.json({ error: "A name is required." }, { status: 400 });
+      if (status && !["active", "paused", "retired"].includes(status)) {
+        return NextResponse.json({ error: `Unknown status "${status}"` }, { status: 400 });
+      }
+
+      const { data: before } = await supabase
+        .from("assistants")
+        .select("name, description, status")
+        .eq("key", assistantKey)
+        .maybeSingle();
+      if (!before) return NextResponse.json({ error: `No assistant "${assistantKey}"` }, { status: 404 });
+
+      if (status === "retired" && before.status !== "retired") {
+        const { count } = await supabase
+          .from("assistants")
+          .select("key", { count: "exact", head: true })
+          .eq("status", "active")
+          .neq("key", assistantKey);
+        if (!count) {
+          return NextResponse.json(
+            {
+              error:
+                `Retiring ${before.name} would leave no active agent, and every door would refuse ` +
+                `every question with nothing on screen to say why. If you mean to stop it answering ` +
+                `for now, set it to Paused instead — that is reversible and says so.`,
+            },
+            { status: 409 }
+          );
+        }
+      }
+
+      // No `updated_at`: `trg_set_updated_at` owns it, and passing it makes
+      // the RPC refuse the whole write — the mistake 16.F.60 records.
+      const set: Record<string, unknown> = { name, description: description || null };
+      if (status) set.status = status;
+
+      const { error } = await supabase.rpc("admin_audited_write", {
+        p_action: "update",
+        p_table: "assistants",
+        p_where: { key: assistantKey },
+        p_set: set,
+        p_actor_type: "employee",
+        p_actor_id: actorId,
+        p_entity_table: "assistants",
+        p_entity_id: assistantKey,
+        p_audit_action: "update",
+        p_before: before,
+        p_after: set,
+      });
+      if (error) return NextResponse.json({ error: error.message }, { status: 400 });
+      return NextResponse.json({ ok: true });
     }
 
     case "approve_chat":
