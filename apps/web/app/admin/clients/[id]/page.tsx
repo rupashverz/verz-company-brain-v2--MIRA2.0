@@ -1,6 +1,5 @@
-import Link from "next/link";
 import { notFound } from "next/navigation";
-import { AlertTriangle, ArrowLeft, ExternalLink } from "lucide-react";
+import { AlertTriangle, ExternalLink } from "lucide-react";
 import { supabaseService } from "@/lib/supabase";
 import { requireAdmin } from "@/lib/admin/guard";
 import { getClient360 } from "@/lib/brain/client360";
@@ -85,11 +84,10 @@ export default async function ClientDetailPage({ params }: { params: { id: strin
             ? websites.map((w) => w.domain).filter(Boolean).join(" · ")
             : "No website on record."
         }
-        actions={
-          <Link href="/admin/clients" className="inline-flex items-center gap-1 text-xs text-brand hover:underline">
-            <ArrowLeft className="size-3" /> All clients
-          </Link>
-        }
+        crumbs={[
+          { label: "Clients", href: "/admin/clients" },
+          { label: client.name ?? "Client" },
+        ]}
       />
 
       {/* The live findings come first, because they OVERRIDE the record and

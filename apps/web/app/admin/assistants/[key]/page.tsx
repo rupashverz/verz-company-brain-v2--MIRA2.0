@@ -345,6 +345,10 @@ export default async function AssistantPage({ params }: { params: { key: string 
   return (
     <>
       <PageHeader
+        crumbs={[
+          { label: "Agents", href: "/admin/assistants" },
+          { label: assistant.name },
+        ]}
         title={
           <span className="flex flex-wrap items-center gap-2">
             {assistant.name}

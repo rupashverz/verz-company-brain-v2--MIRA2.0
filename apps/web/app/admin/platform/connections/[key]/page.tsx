@@ -1,6 +1,5 @@
-import Link from "next/link";
 import { notFound } from "next/navigation";
-import { AlertTriangle, ArrowLeft, Clock } from "lucide-react";
+import { AlertTriangle, Clock } from "lucide-react";
 import { supabaseService } from "@/lib/supabase";
 import { requireAdmin } from "@/lib/admin/guard";
 import { Panel, Callout } from "@/components/ui/panel";
@@ -125,6 +124,10 @@ export default async function ConnectionDetailPage({ params }: { params: { key: 
         description={`${connection.kind} · ${connection.schedule ?? "manual"} · last run ${
           connection.last_run_at ? when(connection.last_run_at) : "never"
         }`}
+        crumbs={[
+          { label: "Platform", href: "/admin/platform" },
+          { label: connection.name },
+        ]}
         actions={
           <div className="flex items-center gap-3">
             {/* 2.5.1.2 / 2.10.4.2 — the first control on a screen that has only
@@ -132,12 +135,6 @@ export default async function ConnectionDetailPage({ params }: { params: { key: 
                 testing here, because Laravel's MySQL host whitelists source
                 IPs and Vercel is not on that list; see the API route. */}
             <TestConnectionButton connectionKey={connection.key} />
-            <Link
-              href="/admin/platform"
-              className="inline-flex items-center gap-1.5 text-[13px] text-muted-foreground hover:text-foreground"
-            >
-              <ArrowLeft className="size-3.5" /> All connections
-            </Link>
           </div>
         }
       />

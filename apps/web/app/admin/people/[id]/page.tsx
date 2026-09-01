@@ -1,6 +1,5 @@
-import Link from "next/link";
 import { notFound } from "next/navigation";
-import { ArrowLeft, Check, Minus } from "lucide-react";
+import { Check, Minus } from "lucide-react";
 import { supabaseService } from "@/lib/supabase";
 import { requireAdmin } from "@/lib/admin/guard";
 import { PageHeader } from "@/components/ui/section";
@@ -135,11 +134,10 @@ export default async function PersonDetailPage({ params }: { params: { id: strin
         description={
           (emails ?? []).map((m) => m.email).join(" · ") || person.email || "No email address on record."
         }
-        actions={
-          <Link href="/admin/people" className="inline-flex items-center gap-1 text-xs text-brand hover:underline">
-            <ArrowLeft className="size-3" /> All people
-          </Link>
-        }
+        crumbs={[
+          { label: "People", href: "/admin/people" },
+          { label: person.full_name ?? "Person" },
+        ]}
       />
 
       <StatRow>

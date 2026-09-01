@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { ArrowLeft, ThumbsUp, ThumbsDown, AlertTriangle, SearchX } from "lucide-react";
+import { ThumbsUp, ThumbsDown, AlertTriangle, SearchX } from "lucide-react";
 import { supabaseService } from "@/lib/supabase";
 import { requireAdmin } from "@/lib/admin/guard";
 import { PageHeader } from "@/components/ui/section";
@@ -78,14 +78,11 @@ export default async function QuestionDetailPage({ params }: { params: { id: str
       <PageHeader
         title="Question"
         description={conversation.question ?? "(no question text recorded)"}
-        actions={
-          <Link
-            href="/admin/activity/questions"
-            className="inline-flex items-center gap-1 text-xs text-brand hover:underline"
-          >
-            <ArrowLeft className="size-3" /> All questions
-          </Link>
-        }
+        crumbs={[
+          { label: "Activity", href: "/admin/activity" },
+          { label: "Questions", href: "/admin/activity/questions" },
+          { label: "This question" },
+        ]}
       />
 
       {conversation.rating === -1 && (

@@ -79,6 +79,13 @@ export default async function WebsitePage({ params }: { params: { id: string } }
               "Not linked to any client"
             )
           }
+          crumbs={[
+            { label: "Websites", href: "/admin/websites" },
+            // The domain, not the id: the id is in the URL and means nothing
+            // to a reader, and a crumb saying "Website" would tell them only
+            // what they can already see from the heading.
+            { label: site.website.domain ?? site.website.primary_url ?? "Website" },
+          ]}
           actions={<Badge tone={STATUS_TONE[status] ?? "neutral"}>{STATUS_LABEL[status] ?? status}</Badge>}
         />
       </div>
