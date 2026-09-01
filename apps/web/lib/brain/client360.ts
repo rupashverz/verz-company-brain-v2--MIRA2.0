@@ -148,6 +148,47 @@ export async function getClient360(supabase: SupabaseClient, id: string, scope?:
     ? await supabase.from("service_lines").select("*").in("id", coverageLineIds).order("expires_at", { ascending: true })
     : { data: [] as never[] };
 
+  /**
+   * ── HOW MANY DAYS UNTIL IT EXPIRES, SUPPLIED RATHER THAN LEFT TO THE MODEL ──
+   *
+   * FOUND BY THE REGRESSION CORPUS ON ITS FIRST REAL RUN (R42, 2026-09-01).
+   * "When does Tan Wei Auto's domain expire?" asked twice, same data, minutes
+   * apart, produced the same two dates and TWO DIFFERENT DAY COUNTS for one of
+   * them: "350 days" and "486 days" for 2027-07-28. From that day the true
+   * figure is 330. Both answers were wrong, one by 47%.
+   *
+   * The cause is a gap, not a hallucination. `expiring_services` reads
+   * `v_service_expiry` and gets `days_until_expiry` handed to it. This
+   * function reads the raw `service_lines` table, which has no such column —
+   * it is computed in the view — so the model received a date and no day
+   * count, and did the arithmetic itself. Date arithmetic across a year
+   * boundary is exactly the thing a language model should never be asked for,
+   * and nothing in the answer marks the number as derived rather than read.
+   *
+   * READ FROM THE VIEW, NOT RECOMPUTED HERE. The expression is
+   * `expires_at - (now() at time zone 'Asia/Singapore')::date` (0025), and the
+   * timezone half of that is load-bearing: `current_date` is the SESSION's
+   * date and Supabase's session is UTC, so for the eight hours between
+   * Singapore midnight and 08:00 SGT a JS twin would be one day out. This
+   * repository already keeps one hand-maintained JS/SQL twin
+   * (`canonical_domain`) and it needs a dedicated parity check to stay honest;
+   * a second query is cheaper than a second implementation.
+   *
+   * A line absent from the view is one deleted at source (0067 excludes them),
+   * and it correctly gets no day count — "expired 400 days ago" about a record
+   * that no longer exists is not a useful sentence.
+   */
+  const { data: expiryRows } = coverageLineIds.length
+    ? await supabase.from("v_service_expiry").select("id, days_until_expiry").in("id", coverageLineIds)
+    : { data: [] as never[] };
+  const daysById = new Map(
+    (expiryRows ?? []).map((r) => [r.id as string, r.days_until_expiry as number | null])
+  );
+  for (const line of serviceLines ?? []) {
+    const d = daysById.get((line as { id: string }).id);
+    if (d != null) (line as Record<string, unknown>).days_until_expiry = d;
+  }
+
   // Lines deleted in Lark are split out, not filtered away (migration 0067).
   //
   // v_service_expiry excludes them outright, which is right for the digest
