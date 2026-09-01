@@ -276,6 +276,30 @@ export function buildEvalQuestions(actual?: FixtureDates): EvalQuestion[] {
  * assumption that seed.sql was run once and never touched.
  */
 export function fixtureTickets() {
+  /**
+   * ── EVERY FIELD THE READ PATH FILTERS ON MUST BE SET HERE ────────────────
+   *
+   * This re-assertion exists because a full-history Freshdesk sync collides on
+   * these `freshdesk_ticket_id` values — 12345 and 12410 are real ids at Verz —
+   * and overwrites the fixture underneath the suite. It has always upserted the
+   * fields it knew about, and an upsert LEAVES EVERYTHING ELSE ALONE.
+   *
+   * **That went wrong on 2026-09-01 and cost an hour.** `source_class` was
+   * added by 0088 and `client_360` began filtering on it in 16.0.7.2.2 — human
+   * tickets only, because 40% of the table is automated mail and the five most
+   * recent tickets for a monitored client were five copies of "Monitor is UP".
+   * The real sync had written these two rows with `requester_email`
+   * `alert@uptimerobot.com` and `no-reply@verzdesign.com`, so both were
+   * classified `machine` and `client_360` correctly returned nothing. Q6 then
+   * failed with *"ABC Pte Ltd has no tickets on file"*, which reads exactly
+   * like a regression in the product and was a stale fixture.
+   *
+   * **A guard written against the columns of its era does not cover a column
+   * added later**, and the failure is silent in the worst direction: the suite
+   * accuses working code. Both fields are now asserted, and the rule for
+   * anybody adding a filter to `client_360`'s ticket query is to add the
+   * column here in the same change.
+   */
   return [
     {
       freshdesk_ticket_id: "12345",
@@ -285,6 +309,11 @@ export function fixtureTickets() {
       status: "resolved",
       priority: "medium",
       category: "bug",
+      // A person at the client, not a monitor. Without this the sync's own
+      // `alert@uptimerobot.com` survives the upsert.
+      requester_email: "john@abc.com",
+      source_class: "human",
+      source_class_rule: "eval fixture — asserted, not inferred",
       created_at: new Date(Date.now() - 40 * 86400000).toISOString(),
       resolved_at: new Date(Date.now() - 39 * 86400000).toISOString(),
     },
@@ -296,6 +325,9 @@ export function fixtureTickets() {
       status: "open",
       priority: "high",
       category: "performance",
+      requester_email: "john@abc.com",
+      source_class: "human",
+      source_class_rule: "eval fixture — asserted, not inferred",
       created_at: new Date(Date.now() - 2 * 86400000).toISOString(),
     },
   ];

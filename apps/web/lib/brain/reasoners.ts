@@ -87,6 +87,16 @@ const direct: Reasoner = {
       usage: r.usage,
       trace: r.trace,
       providerKey: r.providerKey,
+      // 6.15.5. FORWARDED, and it was not on the first attempt — this seam
+      // rebuilds the result field by field, so a field the loop computes and
+      // this object does not name is silently dropped. It shipped that way,
+      // and `figure_check` was NULL on every row of a run that had computed it
+      // correctly: the column read "not checked" about answers that were.
+      //
+      // The same shape this file's own header records about `usage`, which the
+      // reasoner returned and the route threw away, leaving every cost figure
+      // an estimate. A seam that enumerates is a seam that forgets.
+      figureCheck: r.figureCheck,
       // Guarantee 5. `answerQuestion` does not read the prompt version — the
       // caller resolves it and passes the resulting prompt — so the seam
       // carries it back rather than inventing a lookup the loop does not do.

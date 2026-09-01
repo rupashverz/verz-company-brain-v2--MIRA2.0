@@ -124,5 +124,45 @@ try {
 }
 ok("garbage in does not throw", !threw, "a flag is a courtesy on top of a working answer");
 
+/**
+ * ── 6. THE SEAMS MUST FORWARD IT, WHICH IS WHERE IT ACTUALLY BROKE ────────
+ *
+ * The check computed correctly and `figure_check` was NULL on every row of the
+ * run that computed it, because `reasoners.ts` rebuilds the result field by
+ * field and did not name this one. A seam that ENUMERATES is a seam that
+ * forgets — the same defect this repository already records about `usage`,
+ * which the reasoner returned and the route threw away, leaving every cost
+ * figure an estimate.
+ *
+ * Read as text rather than executed: both files reach for the `@/lib` alias,
+ * which raw Node cannot resolve, and `check-eval-imports` exists to keep it
+ * that way. Three named hops, because a green unit test on the extractor says
+ * nothing about whether the verdict survives to the database.
+ */
+import { readFileSync as _read } from "node:fs";
+const src = (p) => _read(new URL(p, import.meta.url), "utf8");
+
+console.log("\n6. The verdict must survive every hop to the database\n");
+ok(
+  "the reasoner attaches it to its result",
+  /figureCheck:\s*checkFigures\(/.test(src("../lib/brain/reasoner.ts")),
+  "computed where the answer and the real tool payloads are both in hand"
+);
+ok(
+  "the reasoner SEAM forwards it",
+  /figureCheck:\s*r\.figureCheck/.test(src("../lib/brain/reasoners.ts")),
+  "this is the hop that dropped it, and nothing else would have noticed"
+);
+ok(
+  "the route reads it off the result",
+  /figureCheck\s*=\s*result\.figureCheck/.test(src("../app/api/brain/ask/route.ts")),
+  ""
+);
+ok(
+  "the route writes it with the conversation row",
+  /figure_check:\s*figureCheck/.test(src("../app/api/brain/ask/route.ts")),
+  "written WITH the row, not patched in after — a follow-up UPDATE can fail on its own and leave NULL, which this column defines as 'never checked'"
+);
+
 console.log(`\n${fail === 0 ? "all checks passed" : `${fail} failed`}`);
 process.exitCode = fail === 0 ? 0 : 1;
