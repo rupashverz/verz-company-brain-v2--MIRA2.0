@@ -14,6 +14,7 @@ import { shortDigest } from "@/lib/brain/prompt-digest";
 import { agentsBehind, asChannelKey, type AgentBehindDoor } from "@/lib/brain/channels";
 import { ChannelToggle } from "./channel-toggle";
 import { IdentitySettings } from "./identity-settings";
+import { VersionDiff } from "./version-diff";
 import { GroupsTable } from "./groups-table";
 import { EscalationTable } from "./escalation-table";
 import { ConfigEditor } from "./config-editor";
@@ -126,6 +127,60 @@ export default async function AssistantPage({ params }: { params: { key: string 
       .not("full_name", "is", null)
       .order("full_name"),
   ]);
+
+  /**
+   * ── 2.4.5.5 — HOW MANY ROWS EACH SOURCE ACTUALLY PUT HERE ────────────────
+   *
+   * The panel below has always shown when a sync last RAN and whether it
+   * succeeded. Neither answers the question somebody actually has when a
+   * client looks wrong: did anything arrive. A sync that runs nightly, exits
+   * zero and writes nothing looks identical to a healthy one on this screen —
+   * the same shape as an erroring tool and an empty one being
+   * indistinguishable, which CLAUDE.md already records costing four bugs.
+   *
+   * The mapping lives here rather than in the database because it is a fact
+   * about what each SCRIPT writes, and the scripts are in this repository. A
+   * connection with no entry shows no count rather than a zero: "not counted
+   * here" and "empty" are different, and only one of them is alarming.
+   */
+  const SOURCE_ROW_TABLE: Record<string, string> = {
+    laravel: "maintenance_plans",
+    lark: "service_lines",
+    freshdesk: "tickets",
+    lark_wiki: "knowledge_documents",
+    lark_directory: "employees",
+  };
+  const sourceCounts = new Map<string, number | null>(
+    await Promise.all(
+      (sources ?? []).map(async (src) => {
+        const table = SOURCE_ROW_TABLE[src.connection_key as string];
+        if (!table) return [src.connection_key as string, null] as [string, number | null];
+        const { count } = await supabase.from(table).select("*", { count: "exact", head: true });
+        return [src.connection_key as string, count ?? null] as [string, number | null];
+      })
+    )
+  );
+
+  /**
+   * ── 2.4.6.2 — REFUSALS, FOR THIS AGENT ───────────────────────────────────
+   *
+   * `access_refusals` records the CHANNEL, not the assistant — correctly, since
+   * a refusal happens at the door before any agent is chosen. So this counts
+   * refusals arriving through this agent's own doors, which is the closest
+   * true statement the data supports, and the description says so rather than
+   * implying the number is per-agent in a stronger sense than it is.
+   *
+   * Thirty days, because a refusal count with no window only ever grows and
+   * therefore stops meaning anything.
+   */
+  const doorKinds = (channels ?? []).map((c) => c.kind).filter(Boolean) as string[];
+  const { count: refusalCount } = doorKinds.length
+    ? await supabase
+        .from("access_refusals")
+        .select("*", { count: "exact", head: true })
+        .in("channel", doorKinds)
+        .gte("created_at", new Date(Date.now() - 30 * 86_400_000).toISOString())
+    : { count: 0 };
 
   // Resolve who added each group, in one query rather than per row.
   const addedByIds = [...new Set((chats ?? []).map((c) => c.added_by_open_id).filter(Boolean))];
@@ -366,6 +421,20 @@ export default async function AssistantPage({ params }: { params: { key: string 
           value={week.length}
           label="questions this week"
           note={`${new Set(week.map((c) => c.requested_by_employee_id).filter(Boolean)).size} people asked`}
+        />
+        {/* 2.4.6.2 — refusals through this agent's doors. Counted on CHANNEL
+            because that is what access_refusals records, and the note says so
+            rather than letting the figure read as more precisely per-agent
+            than the data supports. */}
+        <Stat
+          value={refusalCount ?? 0}
+          label="refusals, 30 days"
+          tone={(refusalCount ?? 0) > 0 ? "warning" : "neutral"}
+          note={
+            doorKinds.length
+              ? `people turned away at ${doorKinds.join(", ")}`
+              : "no doors registered"
+          }
         />
         <Stat
           value={`$${weekCost.toFixed(2)}`}
@@ -654,6 +723,15 @@ export default async function AssistantPage({ params }: { params: { key: string 
                 <TD className="text-xs text-muted-foreground">
                   {c?.last_run_at ? `last ran ${when(c.last_run_at)}` : "never run"}
                 </TD>
+                {/* 2.4.5.5 — rows on file from this source. `null` means "not
+                    counted here" and renders as an em dash, never as 0: a
+                    source nobody counts and a source that delivered nothing
+                    are different facts, and only the second is a problem. */}
+                <TD className="text-xs tabular-nums text-muted-foreground">
+                  {sourceCounts.get(s.connection_key) != null
+                    ? `${sourceCounts.get(s.connection_key)!.toLocaleString()} rows`
+                    : "—"}
+                </TD>
                 <TD>
                   {c?.last_run_status ? (
                     <Badge tone={c.last_run_status === "ok" ? "success" : "danger"}>
@@ -778,6 +856,22 @@ export default async function AssistantPage({ params }: { params: { key: string 
         }))}
         dmPolicy={dmPolicy}
       />
+
+      {/* 2.4.1.5 — what actually changed between two saved prompts. Placed
+          under the versions list because that list is where somebody notices
+          two versions worth comparing. */}
+      <div className="mt-8 max-w-3xl">
+        <VersionDiff
+          versions={(versions ?? []).map((v) => ({
+            id: v.id,
+            changed_at: v.changed_at,
+            system_prompt: v.system_prompt,
+            label: `${whenDate(v.changed_at)}${
+              versionAuthors[v.changed_by as string] ? ` · ${versionAuthors[v.changed_by as string]}` : ""
+            }${v.id === assistant.live_prompt_version_id ? " · live" : ""}`,
+          }))}
+        />
+      </div>
 
       <p className="mt-8 text-xs text-muted-foreground">
         Reachable by {(roles ?? []).length} role{(roles ?? []).length === 1 ? "" : "s"} · see{" "}

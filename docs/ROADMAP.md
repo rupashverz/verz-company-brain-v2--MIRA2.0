@@ -353,7 +353,7 @@ Information architecture is his: anything that differs per assistant lives under
 Route is `/admin/assistants/[key]`, parameterised so TIRA is a row, not a
 copied page.
 
-- 2.4.1 **Identity & behaviour** — 🔨 *most of it; 2.4.1.1 and 2.4.1.5 still open*
+- 2.4.1 **Identity & behaviour** — ✅ *complete*
   - ~~2.4.1.1~~ ✅ **Edit name, description and status — see 16.F.61.** `key` is deliberately absent and 0191 asserts it can never become writable: renaming the key is a migration, renaming the agent is a text box
   - 2.4.1.2 ✅ Edit the system prompt. The TypeScript constant is the **floor**:
     NULL means "use the built-in", so reverting is clearing a field
@@ -362,7 +362,7 @@ copied page.
     `live_prompt_version_id` at the existing row rather than writing a new one,
     so a known-good prompt does not become "untested" at the moment somebody is
     reaching for it because everything else went wrong (0050)
-  - 2.4.1.5 ⬜ Diff two versions
+  - ~~2.4.1.5~~ ✅ **DONE 2026-09-01.** A LINE diff, not a word diff and not a library: these prompts are ~7,000 characters of one-rule-per-line, so changes arrive as whole lines, and a word-level diff of two long prose blocks reads worse than the two texts side by side. Unchanged lines collapse to three lines of context either side — a three-line edit inside seven thousand characters is otherwise the hardest thing on the page to find. Identical prompts say so explicitly rather than rendering blank, because a version can be saved with only its introduction changed
   - 2.4.1.6 ✅ **Test a prompt version against the nine v1 questions**, from the
     page, with per-question results and a one-click way back to the last version
     that passed. See §6.15.2 — this is the only detector there is for a prompt
@@ -399,10 +399,10 @@ copied page.
     `ok` on success alone leaves a crashed sync showing its last success
   - 2.4.5.3 ⬜ Run a sync from the UI (needs §3.1)
   - 2.4.5.4 ⬜ Link/unlink a source
-  - 2.4.5.5 ⬜ Row counts per source
-- 2.4.6 **Activity** — ⬜
+  - ~~2.4.5.5~~ ✅ **DONE 2026-09-01 — and the point is that a sync which runs, exits zero and writes NOTHING looked identical to a healthy one.** Last-run time and status were already here; neither answers the question somebody actually has when a client looks wrong. Which table each connection writes is a fact about the SCRIPTS in this repository, so the map lives in the page rather than the database; a connection with no entry shows a dash and never `0`, because *not counted here* and *empty* are different and only one of them is alarming
+- 2.4.6 **Activity** — 🔨 *all but 2.4.6.5, answer quality*
   - ~~2.4.6.1~~ ✅ **DONE 2026-08-29.** Asker and latency were already on `/admin/activity/questions`; **tools used** now joins them as a per-row count, loaded for the VISIBLE PAGE only — reading every trace to render fifty rows would read the whole of `tool_calls`, the largest table here after tickets
-  - 2.4.6.2 ⬜ Refusals, per assistant
+  - ~~2.4.6.2~~ ✅ **DONE 2026-09-01.** Refusals over 30 days for the doors this agent stands behind, counted by the channel KINDS bound to it rather than by assistant — a refusal happens before an agent is chosen, so it is never attributed to one. Rendered as a warning above zero and plain at zero: a refusal is not a fault, it is the access layer working, and colouring it red would train people to ignore it
   - ~~2.4.6.3~~ ✅ **DONE 2026-08-29 — and what was missing was the FINDING, not the error text.** Every tool error has been on the question detail page since 16.A.2; there was no way to locate a failed turn without opening fifty one at a time. The tools column now marks them (`2 of 6 failed`) rather than counting them in, because *"6 tools"* and *"6 tools, two of which errored"* are different turns and only one needs looking at
   - ~~2.4.6.4~~ ⚠️ **DONE 2026-08-29 — and putting it on screen showed there is NO CAP.** Cost is now a per-question column (four decimals: a question costs ~$0.005, so two would round most of them to $0.00 and make the column useless), plus a running **spend today against the cap**, on the Singapore day boundary the cap itself uses — a UTC day would show a different number from the one doing the refusing, for eight hours daily
     - ~~2.4.6.4.1~~ ⚠️ **`spend_cap_usd` is NULL on all EIGHT assistants, so `limits.ts` skips the check entirely and nothing caps anything today.** Measured, not read off the schema. That is roadmap 10.2.4 (*"spend_cap_usd exists and is unused"*) seen from the other side, and it means 13.6’s hardening of that query protects a future state rather than a current one — worth having, and worth saying plainly rather than implying the cap works
