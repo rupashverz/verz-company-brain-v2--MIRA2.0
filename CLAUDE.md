@@ -292,7 +292,26 @@ what the other session overwrites. Append a new numbered section rather than
 threading changes through someone else's; two sessions editing the same
 paragraph is the one conflict this arrangement still allows.
 
-**Currently claimed: nothing.** The admin-console-v2 worktree finished and was
+**CLAIMED 2026-09-01 — two sessions are live in THIS checkout right now, and
+neither is in a worktree.** Discovered the way this section predicts: files on
+disk that this session did not write (`package-brochures.ts`, three `_tmp-*`
+scripts, a modified `teaching/route.ts`), then four commits appearing in the
+log between two of my own.
+
+| Session | Scope | Do not touch |
+|---|---|---|
+| A (16.F.53, 5.8, 5.9) | the learning loop's human gate, the brochure corpus, the answer footer | `app/admin/teaching/*`, `app/api/admin/teaching/*`, `lib/brain/teaching.ts`, `lib/brain/package-brochures.ts`, §5.x and §6.13 in the roadmap |
+| B (16.F.52, and this claim) | the regression corpus, §2.9.3 auto-benchmark, §6.16 latency | `evals/corpus/*`, `scripts/corpus-*.mjs`, §2.9 and §6.16 in the roadmap |
+
+**Both sessions must commit by explicit path, never `git add -A`.** That is
+what stops one sweeping up the other's half-finished work, which is the exact
+loss this section records from 2026-08-27. Verified before the first such
+commit that no earlier commit today had already done it.
+
+**Delete this table when the second session closes.** A stale claim is worse
+than no claim — this file has already carried one for four days.
+
+The admin-console-v2 worktree finished and was
 merged; its branch and worktree were deleted 2026-08-19, so `main` is the only
 line of work and no directory is off limits. **A stale claim is worse than no
 claim** — this table sat here after the branch was gone, telling a future
