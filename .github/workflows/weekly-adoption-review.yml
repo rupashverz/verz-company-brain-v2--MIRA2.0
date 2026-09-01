@@ -1,0 +1,88 @@
+name: Weekly adoption review
+
+# Roadmap §11.2 and §11.3, delivered rather than waited for.
+#
+# 01:00 UTC Monday is 09:00 Singapore Monday — the start of the working week,
+# reporting on a week that is over rather than one in progress. Every scheduled
+# job in this repo is written in UTC with the Singapore time in a comment,
+# because GitHub cron has no timezone and a job that silently runs at 17:00
+# local is a job nobody notices is wrong.
+#
+# IT SENDS EVERY WEEK, AND THAT IS THE DIFFERENCE FROM THE DAILY DIGEST.
+# `daily-digest.yml` deliberately sends nothing when nothing is wrong, because
+# a daily all-clear trains the reader to archive it unread. That rule is right
+# for FAULTS and wrong for a TREND: the week reach falls is a week with nothing
+# broken to report, so an exception-based adoption message would go quiet
+# exactly when it has something to say — and "no news" would be
+# indistinguishable from "nobody used it".
+#
+# WHY IT EXISTS AT ALL. Measured 2026-09-01, thirty days after whitelist mode
+# went live: 4 distinct people had ever asked MIRA anything, against 126
+# whitelisted staff. The Overview had been reporting that correctly the whole
+# time, on a page nobody had opened.
+
+on:
+  schedule:
+    - cron: "0 1 * * 1"
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: "Print the message instead of sending it"
+        type: boolean
+        default: false
+
+jobs:
+  review:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: apps/web/package-lock.json
+
+      - name: Install
+        working-directory: apps/web
+        run: npm ci
+
+      - name: Send the review
+        working-directory: apps/web
+        env:
+          NEXT_PUBLIC_SUPABASE_URL: ${{ secrets.NEXT_PUBLIC_SUPABASE_URL }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+          LARK_APP_ID: ${{ secrets.LARK_APP_ID }}
+          LARK_APP_SECRET: ${{ secrets.LARK_APP_SECRET }}
+          LARK_NOTIFY_OPEN_ID: ${{ secrets.LARK_NOTIFY_OPEN_ID }}
+        run: node scripts/send-adoption-review.mjs ${{ inputs.dry_run && '--dry-run' || '' }}
+
+      # SAY SO WHEN THIS FAILS — added because `check:workflows` refused the
+      # first version of this file, which is the gate doing its job.
+      #
+      # The silence here is worse than for the daily digest, not better. That
+      # one is exception-based: no message can mean "nothing to report", so a
+      # quiet week is ambiguous either way. THIS review always sends, so its
+      # absence has exactly one meaning — and the reader learns to treat a
+      # missing Monday message as "adoption was zero" rather than "the job
+      # broke", which is the wrong lesson to teach about the one figure that
+      # decides whether this project worked.
+      #
+      # `notifyLark` never throws and returns false when it could not deliver,
+      # so a broken alert cannot turn one failure into two.
+      - name: Say so in Lark
+        if: failure()
+        working-directory: apps/web
+        env:
+          LARK_APP_ID: ${{ secrets.LARK_APP_ID }}
+          LARK_APP_SECRET: ${{ secrets.LARK_APP_SECRET }}
+          LARK_NOTIFY_OPEN_ID: ${{ secrets.LARK_NOTIFY_OPEN_ID }}
+        run: |
+          node -e "
+          import('./scripts/notify-lark.mjs').then(m => m.notifyLark(process.env, {
+            title: 'MIRA weekly adoption review',
+            ok: false,
+            lines: ['The Monday adoption review did not send.', 'This one always sends, so a missing message would otherwise read as zero adoption rather than a broken job.'],
+            detail: 'Run: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}',
+          }));
+          "

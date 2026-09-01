@@ -78,6 +78,28 @@ export async function POST(req: NextRequest) {
   if (value !== null && existing.value_type === "boolean" && !["true", "false"].includes(value)) {
     return NextResponse.json({ error: `${existing.label} must be true or false` }, { status: 400 });
   }
+  // ── 0190 — 'number', validated in the change that introduces it ──────────
+  //
+  // Before this, exactly two value types were checked and everything else fell
+  // through as free text. A target stored as "ten" would have saved without
+  // complaint and then read as zero for ever: a control that looks configured
+  // and is not, which is the failure this repository has now recorded four
+  // times (`client.money` gating nothing, three `channels.config` keys with no
+  // reader, a provider switched on with no key, a tier with no rows).
+  //
+  // So the type and its validator arrive together, the same rule CLAUDE.md
+  // states for a config KEY and its reader.
+  //
+  // Whole numbers only, and non-negative. Every numeric setting this system
+  // has is a count of something — people, questions — and there is no such
+  // thing as 2.5 people or -3 questions. Rejecting those here is cheaper than
+  // every reader having to decide what they would mean.
+  if (value !== null && existing.value_type === "number" && !/^\d+$/.test(value.trim())) {
+    return NextResponse.json(
+      { error: `${existing.label} must be a whole number, zero or greater.` },
+      { status: 400 }
+    );
+  }
 
   // The write and its audit row are one Postgres transaction (0076): if the
   // audit insert fails, the value change rolls back with it, rather than the

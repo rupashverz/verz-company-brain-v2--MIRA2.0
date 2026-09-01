@@ -456,10 +456,10 @@ tr.d3 .tl-tx, tr.d4 .tl-tx { color: var(--muted, #6B6663); }
       </p>
       <div class="progress">
         <div class="progress-head">
-          <span class="progress-pct">84%</span>
-          <span class="progress-say"><b>974</b> done of <b>1160</b> tracked tasks &middot; <b>176</b> to go (23 part done)</span>
+          <span class="progress-pct">85%</span>
+          <span class="progress-say"><b>983</b> done of <b>1161</b> tracked tasks &middot; <b>168</b> to go (23 part done)</span>
         </div>
-        <div class="bar"><i style="width:84%"></i></div>
+        <div class="bar"><i style="width:85%"></i></div>
         <p class="progress-note">
           <b>10</b> blocked (real work, waiting on something outside this repo)
           ARE divided by, for the same reason retired is not: blocking a task must not
@@ -514,7 +514,7 @@ tr.d3 .tl-tx, tr.d4 .tl-tx { color: var(--muted, #6B6663); }
       <p class="doingnow idle"><b>Nothing in hand right now.</b> Next up: <code>1.4.6</code> im.chat.member.bot.deleted_v1 — not subscribed; the row goes stale</p>
 
       <details class="tasklist" open>
-        <summary>Every task, 1184 of them</summary>
+        <summary>Every task, 1185 of them</summary>
         <p class="tl-note">
           Generated from the same lines the bar counts, so the two cannot disagree.
           <b>Part done</b> means started and unfinished — it does <em>not</em> mean somebody is
@@ -2679,7 +2679,7 @@ tr.d3 .tl-tx, tr.d4 .tl-tx { color: var(--muted, #6B6663); }
                 </tbody>
               </table>
             </details><details class="tl-sec">
-              <summary>11. Adoption — plan §10's third role <span class="tl-count">1/5</span></summary>
+              <summary>11. Adoption — plan §10's third role <span class="tl-count">4/5</span></summary>
               <table class="tl">
                 <tbody>
                 <tr class="d2">
@@ -2688,47 +2688,51 @@ tr.d3 .tl-tx, tr.d4 .tl-tx { color: var(--muted, #6B6663); }
                   <td class="tl-tx">Questions visible in the console</td>
                 </tr><tr class="d2">
                   <td class="tl-id"><code>11.2</code></td>
-                  <td class="tl-st"><span class="st-open">Not started</span></td>
-                  <td class="tl-tx">Set a target — e.g. 10 distinct people asking 50+ questions a week by</td>
+                  <td class="tl-st"><span class="st-done">Done</span></td>
+                  <td class="tl-tx">Set a target — and it is a SETTING, not a constant. BRAIN_ADOPTION_TARGET_PEOPLE (10) and BRAIN_ADOPTION_TARGET_QUESTIONS (50),…</td>
                 </tr><tr class="d2">
                   <td class="tl-id"><code>11.3</code></td>
-                  <td class="tl-st"><span class="st-open">Not started</span></td>
-                  <td class="tl-tx">Weekly review</td>
+                  <td class="tl-st"><span class="st-done">Done</span></td>
+                  <td class="tl-tx">Weekly review, pushed rather than waited for. weekly-adoption-review.yml, 09:00 SGT Monday: reach and questions against target,…</td>
                 </tr><tr class="d2">
                   <td class="tl-id"><code>11.4</code></td>
                   <td class="tl-st"><span class="st-open">Not started</span></td>
-                  <td class="tl-tx">Announce MIRA internally — gated on §1.6, since announcing an assistant</td>
+                  <td class="tl-tx">Announce MIRA internally — DRAFTED, waiting on Rupash to send: docs/MIRA_ANNOUNCEMENT.md. The §1.6 gate opened 2026-08-15 and…</td>
                 </tr><tr class="d2">
                   <td class="tl-id"><code>11.5</code></td>
-                  <td class="tl-st"><span class="st-open">Not started</span></td>
-                  <td class="tl-tx">Collect what people tried to ask and MIRA could not answer. The</td>
+                  <td class="tl-st"><span class="st-done">Done</span></td>
+                  <td class="tl-tx">Already built, and listing it as open was the error.** /admin/platform/quality has listed every question where search_clients…</td>
                 </tr>
                 </tbody>
               </table>
             </details><details class="tl-sec">
-              <summary>12. The role only Verz can fill — Plan §10 <span class="tl-count">0/5</span></summary>
+              <summary>12. The role only Verz can fill — Plan §10 <span class="tl-count">6/6</span></summary>
               <table class="tl">
                 <tbody>
                 <tr class="d2">
                   <td class="tl-id"><code>12.1</code></td>
-                  <td class="tl-st"><span class="st-open">Not started</span></td>
-                  <td class="tl-tx">Define the maintenance SOP</td>
+                  <td class="tl-st"><span class="st-done">Done</span></td>
+                  <td class="tl-tx">The maintenance SOP was never a writing job. sync-lark-wiki.mjs already ingests 15 documents / 127 KB from the Support Team…</td>
                 </tr><tr class="d2">
                   <td class="tl-id"><code>12.2</code></td>
-                  <td class="tl-st"><span class="st-open">Not started</span></td>
-                  <td class="tl-tx">Define escalation rules</td>
+                  <td class="tl-st"><span class="st-done">Done</span></td>
+                  <td class="tl-tx">Escalation rules were already encoded and live** — escalation_routes, seven rows, migration 0054, appended to the prompt at…</td>
                 </tr><tr class="d2">
                   <td class="tl-id"><code>12.3</code></td>
-                  <td class="tl-st"><span class="st-open">Not started</span></td>
-                  <td class="tl-tx">Define what the AI is and is not allowed to do</td>
+                  <td class="tl-st"><span class="st-done">Done</span></td>
+                  <td class="tl-tx">What the AI may do, stated plainly: today it cannot write anything, anywhere. Verified in code — Laravel SELECT-only, Lark…</td>
                 </tr><tr class="d2">
                   <td class="tl-id"><code>12.4</code></td>
-                  <td class="tl-st"><span class="st-open">Not started</span></td>
-                  <td class="tl-tx">Define what is authoritative when two systems disagree</td>
+                  <td class="tl-st"><span class="st-done">Done</span></td>
+                  <td class="tl-tx">THIS ONE HAD NOTHING BEHIND IT AND IS NOW WIRED. The 5,632-character system prompt said dates in tool results were authoritative…</td>
+                </tr><tr class="d3">
+                  <td class="tl-id"><code>12.4.1</code></td>
+                  <td class="tl-st"><span class="st-done">Done</span></td>
+                  <td class="tl-tx">eval:operating-rules asserts it on the prompt a REQUEST resolves, not on the constant — and names which source it read, because…</td>
                 </tr><tr class="d2">
                   <td class="tl-id"><code>12.5</code></td>
-                  <td class="tl-st"><span class="st-open">Not started</span></td>
-                  <td class="tl-tx">Define what a good answer looks like — without it, §6.13's quality</td>
+                  <td class="tl-st"><span class="st-done">Done</span></td>
+                  <td class="tl-tx">What a good answer looks like, collected from the five files it was scattered across — grounded in a tool result, boundary…</td>
                 </tr>
                 </tbody>
               </table>
@@ -5884,7 +5888,7 @@ tr.d3 .tl-tx, tr.d4 .tl-tx { color: var(--muted, #6B6663); }
         <table>
           <thead><tr><th>Section</th><th>Done</th><th>Open</th><th></th></tr></thead>
           <tbody>
-          <tr><td>1. Access & identity</td><td class="n">37</td><td class="n">5</td><td class="pcell"><span class="minibar"><i style="width:88%"></i></span> 88%</td></tr><tr><td>2. Admin Console</td><td class="n">74</td><td class="n">37</td><td class="pcell"><span class="minibar"><i style="width:67%"></i></span> 67%</td></tr><tr><td>2.9 Model benchmarking</td><td class="n">4</td><td class="n">1</td><td class="pcell"><span class="minibar"><i style="width:80%"></i></span> 80%</td></tr><tr><td>2.10 Admin console v2 — 🔨 *raised by Rupash 2026-08-17*</td><td class="n">28</td><td class="n">11</td><td class="pcell"><span class="minibar"><i style="width:72%"></i></span> 72%</td></tr><tr><td>2.11 Enterprise-grade sweep</td><td class="n">29</td><td class="n">5</td><td class="pcell"><span class="minibar"><i style="width:85%"></i></span> 85%</td></tr><tr><td>3. Infrastructure</td><td class="n">31</td><td class="n">6</td><td class="pcell"><span class="minibar"><i style="width:84%"></i></span> 84%</td></tr><tr><td>4. Data quality</td><td class="n">8</td><td class="n">2</td><td class="pcell"><span class="minibar"><i style="width:80%"></i></span> 80%</td></tr><tr><td>5. Knowledge — *Plan Phase 3, "ongoing"*</td><td class="n">12</td><td class="n">4</td><td class="pcell"><span class="minibar"><i style="width:75%"></i></span> 75%</td></tr><tr><td>6. MIRA's capability ladder — *Plan Phases 2, 6, 7, 8, 9, 10*</td><td class="n">39</td><td class="n">58</td><td class="pcell"><span class="minibar"><i style="width:40%"></i></span> 40%</td></tr><tr><td>7. Freshdesk AI assistant</td><td class="n">1</td><td class="n">6</td><td class="pcell"><span class="minibar"><i style="width:14%"></i></span> 14%</td></tr><tr><td>8. Commercial / Xero</td><td class="n">0</td><td class="n">6</td><td class="pcell"><span class="minibar"><i style="width:0%"></i></span> 0%</td></tr><tr><td>9. The other Brains</td><td class="n">4</td><td class="n">17</td><td class="pcell"><span class="minibar"><i style="width:19%"></i></span> 19%</td></tr><tr><td>10. Cost staging — *Plan §9*</td><td class="n">1</td><td class="n">6</td><td class="pcell"><span class="minibar"><i style="width:14%"></i></span> 14%</td></tr><tr><td>11. Adoption — *plan §10's third role*</td><td class="n">1</td><td class="n">4</td><td class="pcell"><span class="minibar"><i style="width:20%"></i></span> 20%</td></tr><tr><td>12. The role only Verz can fill — *Plan §10*</td><td class="n">0</td><td class="n">5</td><td class="pcell"><span class="minibar"><i style="width:0%"></i></span> 0%</td></tr><tr><td>13. Money redaction leaked through the byType buckets</td><td class="n">13</td><td class="n">0</td><td class="pcell"><span class="minibar"><i style="width:100%"></i></span> 100%</td></tr><tr><td>15. Platform architecture — Agent / Channel / Reasoner / Model separation</td><td class="n">73</td><td class="n">0</td><td class="pcell"><span class="minibar"><i style="width:100%"></i></span> 100%</td></tr><tr><td>16. The Company Brain platform — speed, learning, and the seams</td><td class="n">619</td><td class="n">10</td><td class="pcell"><span class="minibar"><i style="width:98%"></i></span> 98%</td></tr>
+          <tr><td>1. Access & identity</td><td class="n">37</td><td class="n">5</td><td class="pcell"><span class="minibar"><i style="width:88%"></i></span> 88%</td></tr><tr><td>2. Admin Console</td><td class="n">74</td><td class="n">37</td><td class="pcell"><span class="minibar"><i style="width:67%"></i></span> 67%</td></tr><tr><td>2.9 Model benchmarking</td><td class="n">4</td><td class="n">1</td><td class="pcell"><span class="minibar"><i style="width:80%"></i></span> 80%</td></tr><tr><td>2.10 Admin console v2 — 🔨 *raised by Rupash 2026-08-17*</td><td class="n">28</td><td class="n">11</td><td class="pcell"><span class="minibar"><i style="width:72%"></i></span> 72%</td></tr><tr><td>2.11 Enterprise-grade sweep</td><td class="n">29</td><td class="n">5</td><td class="pcell"><span class="minibar"><i style="width:85%"></i></span> 85%</td></tr><tr><td>3. Infrastructure</td><td class="n">31</td><td class="n">6</td><td class="pcell"><span class="minibar"><i style="width:84%"></i></span> 84%</td></tr><tr><td>4. Data quality</td><td class="n">8</td><td class="n">2</td><td class="pcell"><span class="minibar"><i style="width:80%"></i></span> 80%</td></tr><tr><td>5. Knowledge — *Plan Phase 3, "ongoing"*</td><td class="n">12</td><td class="n">4</td><td class="pcell"><span class="minibar"><i style="width:75%"></i></span> 75%</td></tr><tr><td>6. MIRA's capability ladder — *Plan Phases 2, 6, 7, 8, 9, 10*</td><td class="n">39</td><td class="n">58</td><td class="pcell"><span class="minibar"><i style="width:40%"></i></span> 40%</td></tr><tr><td>7. Freshdesk AI assistant</td><td class="n">1</td><td class="n">6</td><td class="pcell"><span class="minibar"><i style="width:14%"></i></span> 14%</td></tr><tr><td>8. Commercial / Xero</td><td class="n">0</td><td class="n">6</td><td class="pcell"><span class="minibar"><i style="width:0%"></i></span> 0%</td></tr><tr><td>9. The other Brains</td><td class="n">4</td><td class="n">17</td><td class="pcell"><span class="minibar"><i style="width:19%"></i></span> 19%</td></tr><tr><td>10. Cost staging — *Plan §9*</td><td class="n">1</td><td class="n">6</td><td class="pcell"><span class="minibar"><i style="width:14%"></i></span> 14%</td></tr><tr><td>11. Adoption — *plan §10's third role*</td><td class="n">4</td><td class="n">1</td><td class="pcell"><span class="minibar"><i style="width:80%"></i></span> 80%</td></tr><tr><td>12. The role only Verz can fill — *Plan §10*</td><td class="n">6</td><td class="n">0</td><td class="pcell"><span class="minibar"><i style="width:100%"></i></span> 100%</td></tr><tr><td>13. Money redaction leaked through the byType buckets</td><td class="n">13</td><td class="n">0</td><td class="pcell"><span class="minibar"><i style="width:100%"></i></span> 100%</td></tr><tr><td>15. Platform architecture — Agent / Channel / Reasoner / Model separation</td><td class="n">73</td><td class="n">0</td><td class="pcell"><span class="minibar"><i style="width:100%"></i></span> 100%</td></tr><tr><td>16. The Company Brain platform — speed, learning, and the seams</td><td class="n">619</td><td class="n">10</td><td class="pcell"><span class="minibar"><i style="width:98%"></i></span> 98%</td></tr>
           </tbody>
         </table>
       </details>
@@ -9457,26 +9461,34 @@ the plan&#39;s figures</li>
 channel, asker and latency, so this costs a query.</p>
 <ul>
 <li>11.1 ✅ Questions visible in the console</li>
-<li>11.2 ⬜ Set a target — e.g. 10 distinct people asking 50+ questions a week by
-end of month 3</li>
-<li>11.3 ⬜ Weekly review</li>
-<li>11.4 ⬜ Announce MIRA internally — gated on §1.6, since announcing an assistant
-that then refuses people is worse than announcing it late</li>
-<li>11.5 ⬜ Collect what people <em>tried</em> to ask and MIRA could not answer. The
-highest-value input to §5 and §6</li>
+<li><del>11.2</del> ✅ <strong>Set a target — and it is a SETTING, not a constant.</strong> <code>BRAIN_ADOPTION_TARGET_PEOPLE</code> (10) and <code>BRAIN_ADOPTION_TARGET_QUESTIONS</code> (50), migration 0190, editable at Platform → Settings. The numbers are §11.2&#39;s own worked example rather than a new invention. <strong>0190 also had to introduce <code>value_type = &#39;number&#39;</code></strong>, and its validator ships in the same commit: <code>settings</code> had only ever validated <code>enum</code> and <code>boolean</code>, so a target saved as &quot;ten&quot; would have read as zero for ever — a control that looks configured and is not, this project&#39;s most-repeated defect. The column CHECK refused the first attempt, which is the constraint doing exactly its job</li>
+<li><del>11.3</del> ✅ <strong>Weekly review, pushed rather than waited for.</strong> <code>weekly-adoption-review.yml</code>, 09:00 SGT Monday: reach and questions against target, week-on-week, first-time askers, ratings, and what MIRA could not ground. <strong>It always sends, unlike the daily digest, and that is the one real design decision here.</strong> The daily digest is silent when nothing is wrong because an all-clear trains the reader to archive it unread — right for FAULTS, wrong for a TREND. The week reach falls is a week with nothing broken to report, so an exception-based version would go quiet exactly when it mattered, and &quot;no news&quot; would be indistinguishable from &quot;nobody used it&quot;<ul>
+<li><del>11.3.1</del> ⚠️ <strong>IT FOUND A MEASUREMENT ERROR IN ITS OWN FIRST DRAFT.</strong> That draft filtered humans with <code>channel_key !== &quot;mira-api&quot;</code> and reported <strong>308 questions where there are 128</strong>: the eval suite also runs THROUGH the Lark door, so 170 of those rows are <code>source = &#39;eval&#39;</code> on <code>mira-lark</code>. A proxy standing in for a property that has its own column, overstating adoption in the flattering direction — precisely what the Overview&#39;s own comment warns against, rebuilt by the code written to avoid it. <code>eval:adoption</code> now asserts the two genuinely disagree on real data, and says so rather than passing if they ever agree (CP8)</li>
+</ul>
+</li>
+<li>11.4 ⬜ Announce MIRA internally — <strong>DRAFTED, waiting on Rupash to send</strong>: <code>docs/MIRA_ANNOUNCEMENT.md</code>. The §1.6 gate opened 2026-08-15 and nothing has gone out since; 4 people have asked 128 questions against 126 whitelisted. The draft carries the two checks that decide whether it lands — the 👍/👎 buttons still do nothing until 6.15.6.11&#39;s Lark console step is taken, and MIRA answers DMs from an allowlist of one, so announcing to all 126 as it stands would produce a wave of refusals rather than adoption</li>
+<li><del>11.5</del> ✅ <strong>Already built, and listing it as open was the error.</strong> <code>/admin/platform/quality</code> has listed every question where <code>search_clients</code> returned nothing since §6.15, and <code>/admin/signals</code> carries <code>learning_signals</code>. What was missing was never capture but DELIVERY, which 11.3 now does: the weekly review names the dead ends rather than waiting for somebody to open the page</li>
 </ul>
 <p>A Brain nobody asks questions of is a failed project regardless of the schema.</p>
 <hr>
 <h2 id="12-the-role-only-verz-can-fill-plan-10">12. The role only Verz can fill — <em>Plan §10</em></h2>
 <p>The plan is explicit that this is as important as the engineering, and it is the
 gate on §6.5 onward.</p>
+<p><strong>DRAFTED 2026-09-01 as <code>docs/OPERATING_RULES.md</code> — R8, the roadmap&#39;s most
+blocking item, described as &quot;a document&quot; and treated as one.</strong> Written rather
+than asked for, because four of the five were already true of the running
+system and interviewing somebody about their own software is the slow way to
+find that out. Four decisions are genuinely open and are marked OPEN in the
+document; everything else states what the system does and names the evidence.</p>
 <ul>
-<li>12.1 ⬜ Define the maintenance SOP</li>
-<li>12.2 ⬜ Define escalation rules</li>
-<li>12.3 ⬜ Define what the AI is and is not allowed to do</li>
-<li>12.4 ⬜ Define what is authoritative when two systems disagree</li>
-<li>12.5 ⬜ Define what a good answer looks like — without it, §6.13&#39;s quality
-tracking has no pass criteria</li>
+<li><del>12.1</del> ✅ <strong>The maintenance SOP was never a writing job.</strong> <code>sync-lark-wiki.mjs</code> already ingests 15 documents / 127 KB from the Support Team Knowledge Base, and MIRA answers process questions from them. The rule written down is that the Lark Wiki is the SOP of record, a superseded document is marked rather than deleted, and only what was pointed at is ingested. <strong>OPEN: whether the coverage is right</strong> — and the honest test for that is §11.5&#39;s record of what people asked and MIRA could not answer, which needs users first</li>
+<li><del>12.2</del> ✅ <strong>Escalation rules were already encoded and live</strong> — <code>escalation_routes</code>, seven rows, migration 0054, appended to the prompt at request time so a prompt edit cannot delete them. Written down with the two properties that are decisions rather than implementation: it is a table so a role change is not a deploy, and topic is separate from reason, because routing uncertainty to the supervisor would send her everything</li>
+<li><del>12.3</del> ✅ <strong>What the AI may do, stated plainly: today it cannot write anything, anywhere.</strong> Verified in code — Laravel <code>SELECT</code>-only, Lark read-only, Freshdesk read plus a webhook into our own database. <strong>OPEN: whether that stays true</strong>, since the plan anticipates two additive writes (a Lark reply, and a human-approved private note on a ticket). A hard &quot;never write anything&quot; rule would rescope phases 5 and 6, and that is a business decision nobody has made</li>
+<li><del>12.4</del> ✅ <strong>THIS ONE HAD NOTHING BEHIND IT AND IS NOW WIRED.</strong> The 5,632-character system prompt said dates in tool results were authoritative and said <strong>nothing at all</strong> about which SYSTEM wins when two disagree — so every conflict was settled by whatever the model felt like, on every answer, invisibly. Found by grepping the live prompt rather than by reading the roadmap. Laravel owns plans and man-hours, the Lark Base owns renewals, Freshdesk owns tickets, and <strong>client identity is OURS</strong> — neither source models it, so a recorded merge outranks a name in either. Where nobody owns the fact: say they disagree and give both, never pick silently and never average, the same rule <code>computeCost</code> follows for a model priced twice<ul>
+<li><del>12.4.1</del> ✅ <code>eval:operating-rules</code> asserts it on the prompt a REQUEST resolves, not on the constant — and names which source it read, because <code>assistants.mira.system_prompt</code> is empty today so the floor ships, and the day somebody saves a prompt in the console the eval must follow it rather than keep checking a file nothing uses</li>
+</ul>
+</li>
+<li><del>12.5</del> ✅ <strong>What a good answer looks like, collected from the five files it was scattered across</strong> — grounded in a tool result, boundary answered first, the paid/free hours distinction named, lifecycle not status, source named where sources could disagree, ask rather than pick, and short. <strong>And explicitly NOT measured by whether anyone pressed a button</strong>: 2 of 128 answers have ever been rated, so the dead end remains the signal that works. <strong>OPEN: the regression corpus</strong> (R42) — 141 real questions already sit in <code>ai_conversations</code> and promoting them is what turns &quot;the answers seem good&quot; into a number that moves</li>
 </ul>
 <hr>
 <h2 id="13-money-redaction-leaked-through-the-bytype-buckets-fixed-2">13. Money redaction leaked through the byType buckets — ✅ <em>fixed 2026-08-18, worktree <code>objective-nightingale-204f97</code></em></h2>

@@ -2928,13 +2928,11 @@ The half that is not code. `ai_conversations` already logs every question with
 channel, asker and latency, so this costs a query.
 
 - 11.1 ✅ Questions visible in the console
-- 11.2 ⬜ Set a target — e.g. 10 distinct people asking 50+ questions a week by
-  end of month 3
-- 11.3 ⬜ Weekly review
-- 11.4 ⬜ Announce MIRA internally — gated on §1.6, since announcing an assistant
-  that then refuses people is worse than announcing it late
-- 11.5 ⬜ Collect what people *tried* to ask and MIRA could not answer. The
-  highest-value input to §5 and §6
+- ~~11.2~~ ✅ **Set a target — and it is a SETTING, not a constant.** `BRAIN_ADOPTION_TARGET_PEOPLE` (10) and `BRAIN_ADOPTION_TARGET_QUESTIONS` (50), migration 0190, editable at Platform → Settings. The numbers are §11.2's own worked example rather than a new invention. **0190 also had to introduce `value_type = 'number'`**, and its validator ships in the same commit: `settings` had only ever validated `enum` and `boolean`, so a target saved as "ten" would have read as zero for ever — a control that looks configured and is not, this project's most-repeated defect. The column CHECK refused the first attempt, which is the constraint doing exactly its job
+- ~~11.3~~ ✅ **Weekly review, pushed rather than waited for.** `weekly-adoption-review.yml`, 09:00 SGT Monday: reach and questions against target, week-on-week, first-time askers, ratings, and what MIRA could not ground. **It always sends, unlike the daily digest, and that is the one real design decision here.** The daily digest is silent when nothing is wrong because an all-clear trains the reader to archive it unread — right for FAULTS, wrong for a TREND. The week reach falls is a week with nothing broken to report, so an exception-based version would go quiet exactly when it mattered, and "no news" would be indistinguishable from "nobody used it"
+  - ~~11.3.1~~ ⚠️ **IT FOUND A MEASUREMENT ERROR IN ITS OWN FIRST DRAFT.** That draft filtered humans with `channel_key !== "mira-api"` and reported **308 questions where there are 128**: the eval suite also runs THROUGH the Lark door, so 170 of those rows are `source = 'eval'` on `mira-lark`. A proxy standing in for a property that has its own column, overstating adoption in the flattering direction — precisely what the Overview's own comment warns against, rebuilt by the code written to avoid it. `eval:adoption` now asserts the two genuinely disagree on real data, and says so rather than passing if they ever agree (CP8)
+- 11.4 ⬜ Announce MIRA internally — **DRAFTED, waiting on Rupash to send**: `docs/MIRA_ANNOUNCEMENT.md`. The §1.6 gate opened 2026-08-15 and nothing has gone out since; 4 people have asked 128 questions against 126 whitelisted. The draft carries the two checks that decide whether it lands — the 👍/👎 buttons still do nothing until 6.15.6.11's Lark console step is taken, and MIRA answers DMs from an allowlist of one, so announcing to all 126 as it stands would produce a wave of refusals rather than adoption
+- ~~11.5~~ ✅ **Already built, and listing it as open was the error.** `/admin/platform/quality` has listed every question where `search_clients` returned nothing since §6.15, and `/admin/signals` carries `learning_signals`. What was missing was never capture but DELIVERY, which 11.3 now does: the weekly review names the dead ends rather than waiting for somebody to open the page
 
 A Brain nobody asks questions of is a failed project regardless of the schema.
 
@@ -2945,12 +2943,19 @@ A Brain nobody asks questions of is a failed project regardless of the schema.
 The plan is explicit that this is as important as the engineering, and it is the
 gate on §6.5 onward.
 
-- 12.1 ⬜ Define the maintenance SOP
-- 12.2 ⬜ Define escalation rules
-- 12.3 ⬜ Define what the AI is and is not allowed to do
-- 12.4 ⬜ Define what is authoritative when two systems disagree
-- 12.5 ⬜ Define what a good answer looks like — without it, §6.13's quality
-  tracking has no pass criteria
+**DRAFTED 2026-09-01 as `docs/OPERATING_RULES.md` — R8, the roadmap's most
+blocking item, described as "a document" and treated as one.** Written rather
+than asked for, because four of the five were already true of the running
+system and interviewing somebody about their own software is the slow way to
+find that out. Four decisions are genuinely open and are marked OPEN in the
+document; everything else states what the system does and names the evidence.
+
+- ~~12.1~~ ✅ **The maintenance SOP was never a writing job.** `sync-lark-wiki.mjs` already ingests 15 documents / 127 KB from the Support Team Knowledge Base, and MIRA answers process questions from them. The rule written down is that the Lark Wiki is the SOP of record, a superseded document is marked rather than deleted, and only what was pointed at is ingested. **OPEN: whether the coverage is right** — and the honest test for that is §11.5's record of what people asked and MIRA could not answer, which needs users first
+- ~~12.2~~ ✅ **Escalation rules were already encoded and live** — `escalation_routes`, seven rows, migration 0054, appended to the prompt at request time so a prompt edit cannot delete them. Written down with the two properties that are decisions rather than implementation: it is a table so a role change is not a deploy, and topic is separate from reason, because routing uncertainty to the supervisor would send her everything
+- ~~12.3~~ ✅ **What the AI may do, stated plainly: today it cannot write anything, anywhere.** Verified in code — Laravel `SELECT`-only, Lark read-only, Freshdesk read plus a webhook into our own database. **OPEN: whether that stays true**, since the plan anticipates two additive writes (a Lark reply, and a human-approved private note on a ticket). A hard "never write anything" rule would rescope phases 5 and 6, and that is a business decision nobody has made
+- ~~12.4~~ ✅ **THIS ONE HAD NOTHING BEHIND IT AND IS NOW WIRED.** The 5,632-character system prompt said dates in tool results were authoritative and said **nothing at all** about which SYSTEM wins when two disagree — so every conflict was settled by whatever the model felt like, on every answer, invisibly. Found by grepping the live prompt rather than by reading the roadmap. Laravel owns plans and man-hours, the Lark Base owns renewals, Freshdesk owns tickets, and **client identity is OURS** — neither source models it, so a recorded merge outranks a name in either. Where nobody owns the fact: say they disagree and give both, never pick silently and never average, the same rule `computeCost` follows for a model priced twice
+  - ~~12.4.1~~ ✅ `eval:operating-rules` asserts it on the prompt a REQUEST resolves, not on the constant — and names which source it read, because `assistants.mira.system_prompt` is empty today so the floor ships, and the day somebody saves a prompt in the console the eval must follow it rather than keep checking a file nothing uses
+- ~~12.5~~ ✅ **What a good answer looks like, collected from the five files it was scattered across** — grounded in a tool result, boundary answered first, the paid/free hours distinction named, lifecycle not status, source named where sources could disagree, ask rather than pick, and short. **And explicitly NOT measured by whether anyone pressed a button**: 2 of 128 answers have ever been rated, so the dead end remains the signal that works. **OPEN: the regression corpus** (R42) — 141 real questions already sit in `ai_conversations` and promoting them is what turns "the answers seem good" into a number that moves
 
 ---
 
