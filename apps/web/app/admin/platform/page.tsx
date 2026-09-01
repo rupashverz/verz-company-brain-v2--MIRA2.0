@@ -143,6 +143,14 @@ export default async function PlatformPage() {
             note: "Nightly to GitHub, and CSV or JSON on demand",
           },
           {
+            // 16.B.21.9. On this index rather than buried in a script's
+            // output, because the person who needs it is the one drafting the
+            // reply to a data-subject request, and they are here.
+            href: "/admin/platform/reach",
+            title: "What erasure reaches",
+            note: "Suppression is not deletion — read before replying to a request",
+          },
+          {
             href: "/admin/activity/questions",
             title: "Questions",
             note: "Everything asked, on every channel",
