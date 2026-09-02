@@ -14,6 +14,7 @@
  * Offline: pure functions over a card object, no network and no credentials, so
  * it runs in CI and in the pre-push hook like the rest of the card suite.
  */
+import { readFileSync } from "node:fs";
 import assert from "node:assert";
 import fs from "node:fs";
 import path from "node:path";
@@ -172,3 +173,53 @@ console.log("═".repeat(78));
 console.log(`  ${pass} passed, ${fail} failed`);
 assert.equal(typeof pass, "number");
 process.exitCode = fail === 0 ? 0 : 1;
+
+/**
+ * ── BOTH DELIVERY SHAPES, BECAUSE THE APP IS SUBSCRIBED TO BOTH ───────────
+ *
+ * Lark lists card callbacks separately from events, and MIRA 2.0 carries
+ * `card.action.trigger` (v2) AND `card.action.trigger_v1` (legacy). Lark picks
+ * which to send; the endpoint does not get to assume.
+ *
+ * The legacy shape has NO header and NO `event`, so the v2-only branch never
+ * ran for it: an authenticated press fell past every handler and was acked as
+ * an unrecognised message. **A button that records nothing is worse than no
+ * button** — it takes a real opinion and drops it silently.
+ *
+ * Read as text, because the route reaches for the `@/lib` alias raw Node
+ * cannot resolve. What is asserted is the DISCRIMINATOR and the identity rule,
+ * which are the two things a rewrite could quietly break.
+ */
+{
+  const routeSrc = readFileSync(
+    new URL("../app/api/integrations/lark/webhook/route.ts", import.meta.url),
+    "utf8"
+  );
+  section("Both card delivery shapes");
+
+  ok(
+    "the legacy shape is detected at all",
+    /const legacyCard = !body\.header && typeof \(body as \{ action\?: unknown \}\)\.action === "object"/.test(routeSrc),
+    "no header plus a top-level `action` is what a v1 card callback looks like"
+  );
+  ok(
+    "the card branch fires on EITHER shape",
+    /if \(eventType === "card\.action\.trigger" \|\| legacyCard\)/.test(routeSrc),
+    "v2 by event_type, legacy by shape"
+  );
+  ok(
+    "the legacy fallback takes the presser from Lark's own top-level open_id",
+    /operator: \{ open_id: flat\.open_id \}/.test(routeSrc),
+    "Lark fills this in; it is the legacy equivalent of event.operator.open_id"
+  );
+  ok(
+    "identity is NEVER read from action.value, in either shape",
+    !/value\?\.(open_id|user_id|operator)/.test(routeSrc),
+    "action.value is echoed back verbatim from the card and is client-supplied — 6.15.6.7"
+  );
+  ok(
+    "the v2 path is unchanged when a header IS present",
+    /const ev = \(body\.event as/.test(routeSrc),
+    "the fallback applies only when body.event is absent"
+  );
+}

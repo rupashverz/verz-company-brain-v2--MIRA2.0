@@ -45,6 +45,15 @@ function loadEnvLocal() {
 
 let failures = 0;
 const ok = (label, detail) => console.log(`  PASS  ${label}${detail ? ` — ${detail}` : ""}`);
+/**
+ * Something this script CANNOT check, said out loud.
+ *
+ * Not a PASS and not a FAIL: it is a gap in what the API exposes, and printing
+ * nothing would make the gap indistinguishable from a clean result. That is
+ * exactly how a roadblock came to instruct Rupash to subscribe a callback he
+ * had already subscribed.
+ */
+const note = (label, detail) => console.log(`  NOTE  ${label}${detail ? ` — ${detail}` : ""}`);
 const bad = (label, detail, fix) => {
   failures++;
   console.log(`  FAIL  ${label}${detail ? ` — ${detail}` : ""}`);
@@ -107,6 +116,33 @@ if (token) {
           `events: ${JSON.stringify(events)}`,
           "Events & Callbacks -> Event Configuration -> Events added -> add im.message.receive_v1, THEN release a new version"
         );
+
+      // ── AND THE CALLBACK LIST IS NOT IN HERE AT ALL (2026-09-02) ─────────
+      //
+      // This check reads `events` off the published version, which is every
+      // field the API offers: ability, app_id, app_name, avatar_url,
+      // back_home_url, common_categories, create_time, description,
+      // event_infos, events, i18n, publish_time, remark, scopes, status,
+      // version, version_id. **There is no callbacks field.**
+      //
+      // Lark's console lists CALLBACK subscriptions separately from EVENT
+      // subscriptions, and `card.action.trigger` — the 👍/👎 button press —
+      // is a callback. So this script cannot see it, and on 2026-09-01 its
+      // silence was read as absence: the roadmap recorded a roadblock asking
+      // Rupash to subscribe something he had already subscribed. He sent a
+      // screenshot proving it.
+      //
+      // **A check that cannot see a thing must say so, not omit it.** An
+      // omission is indistinguishable from a pass, which is the defect this
+      // repository records under "absence corroborating nothing" — and here it
+      // cost a wrong instruction to the one person who could act on it.
+      note(
+        "card callbacks are NOT visible to this script",
+        "the app_versions API exposes `events` and no callbacks field at all — check " +
+          "Events & Callbacks -> Callback subscriptions in the console by eye. " +
+          "MIRA 2.0 carries card.action.trigger AND card.action.trigger_v1 (legacy); the " +
+          "webhook handles both shapes since 2026-09-02."
+      );
 
       const scopes = (live.scopes ?? []).map((s) => s.scope ?? s);
       const need = [

@@ -326,13 +326,50 @@ export async function POST(req: NextRequest) {
   // Lark fills in. The same rule as the whole access layer: *a trusted caller
   // naming a person is asking on behalf of that person*, and the id you act on
   // is the one the platform vouched for.
-  if (eventType === "card.action.trigger") {
-    const ev = body.event as
+  //
+  // ── TWO DELIVERY SHAPES, AND THE APP IS SUBSCRIBED TO BOTH (2026-09-02) ──
+  //
+  // Lark's console lists card callbacks SEPARATELY from events, and MIRA 2.0
+  // carries two of them: `card.action.trigger` (v2) and
+  // `card.action.trigger_v1` (legacy). Lark picks; this endpoint does not get
+  // to assume.
+  //
+  //   v2      { schema, header: { event_type }, event: { operator, action } }
+  //   legacy  { open_id, token, action: { value }, open_message_id, … }
+  //
+  // The legacy shape has NO header and NO `event`, so `eventType` is empty and
+  // this branch never ran for it — the press was authenticated, fell past every
+  // handler, and was acked as an unrecognised message. **A button that records
+  // nothing is worse than no button**: it takes a real opinion from a real
+  // person and drops it silently, which is the exact defect 6.15.6.6 guards
+  // against by not rendering buttons when there is no id to rate.
+  //
+  // NOTE ON DIAGNOSIS: six refusals reading `bad_token: event_type=unknown`
+  // were consistent with this shape and are NOT proof of it — a token was
+  // present and did not match, which this branch cannot cause. The key-shape
+  // recording added to `recordRejection` is what will settle it on the next
+  // press. Handling both shapes is correct regardless of what those six were.
+  const legacyCard = !body.header && typeof (body as { action?: unknown }).action === "object";
+  if (eventType === "card.action.trigger" || legacyCard) {
+    const flat = body as unknown as {
+      open_id?: string;
+      action?: { value?: { kind?: string; conversation_id?: string; rating?: number } };
+    };
+    const ev = (body.event as
       | {
           operator?: { open_id?: string };
           action?: { value?: { kind?: string; conversation_id?: string; rating?: number } };
         }
-      | undefined;
+      | undefined) ?? {
+      // THE OPERATOR IS STILL TAKEN FROM THE PLATFORM, NOT THE PAYLOAD'S
+      // `value`. In the legacy shape Lark puts the presser's id at the top
+      // level as `open_id`; that is Lark's field, filled in by Lark, and is
+      // the same guarantee `event.operator.open_id` gives in v2. What must
+      // never become the source of identity is `action.value`, which is
+      // echoed back verbatim from the card and is therefore client-supplied.
+      operator: { open_id: flat.open_id },
+      action: flat.action,
+    };
     const value = ev?.action?.value;
     const rating = value?.rating === 1 ? 1 : value?.rating === -1 ? -1 : null;
     const conversationId = String(value?.conversation_id ?? "").trim();
