@@ -619,3 +619,71 @@ export function isActiveInLark(user: LarkUser): boolean {
   if (s.is_activated === false) return false;
   return true;
 }
+
+/**
+ * Everyone in a group chat — roadmap 2.4.4.3.
+ *
+ * ── WHY THIS IS AN ACCESS QUESTION, NOT A ROSTER ──────────────────────────
+ *
+ * The item's own words: *"who can see these answers is the question approval
+ * is really asking."* Approving a group is not approving the people who ask in
+ * it — the whitelist already handles that, per asker, on every message. It is
+ * approving **everyone who will READ the reply**, and nothing in this system
+ * has ever been able to name them.
+ *
+ * That gap is real and one-directional: `/api/brain/ask` checks the ASKER, and
+ * MIRA's answer then lands in the chat where every member sees it. A suspended
+ * contractor — the five `@dotsquares.com` / `@expericia.com` accounts
+ * CLAUDE.md's sync rule deliberately parks outside the whitelist — cannot ask
+ * MIRA anything and can read every answer she gives in a group they are in.
+ *
+ * ── PAGINATED, BECAUSE `member_total` AND `items.length` ARE NOT THE SAME ──
+ *
+ * Lark returns 20 members a page by default and reports `member_total`
+ * separately. Reading `items.length` as the size of the group would understate
+ * any chat with 21 people in it, and understating who can see an answer is the
+ * one direction this must not fail in. Capped, because an unbounded loop
+ * against a chat with thousands of members is a page nobody can render either.
+ *
+ * Returns [] rather than throwing: this decorates an approval screen that must
+ * still work when Lark is unreachable, and the caller renders "could not read"
+ * rather than an empty group — the distinction `client_360`'s null-vs-empty
+ * rule already makes everywhere else here.
+ */
+export async function getChatMembers(
+  chatId: string,
+  maxPages = 5
+): Promise<{ members: Array<{ openId: string; name: string | null }>; total: number | null; truncated: boolean } | null> {
+  try {
+    const members: Array<{ openId: string; name: string | null }> = [];
+    let pageToken: string | undefined;
+    let total: number | null = null;
+    let pages = 0;
+
+    do {
+      const qs = new URLSearchParams({ page_size: "100", member_id_type: "open_id" });
+      if (pageToken) qs.set("page_token", pageToken);
+      const data = await larkGet<{
+        items?: Array<{ member_id?: string; name?: string }>;
+        page_token?: string;
+        has_more?: boolean;
+        member_total?: number;
+      }>(`/open-apis/im/v1/chats/${encodeURIComponent(chatId)}/members?${qs}`);
+
+      for (const it of data.items ?? []) {
+        if (it.member_id) members.push({ openId: it.member_id, name: it.name?.trim() || null });
+      }
+      // Read from the FIRST page and keep it: Lark reports the whole-group
+      // total on every page, and taking the last one would be the same number
+      // written more times.
+      if (total === null && typeof data.member_total === "number") total = data.member_total;
+      pageToken = data.has_more ? data.page_token : undefined;
+      pages++;
+    } while (pageToken && pages < maxPages);
+
+    return { members, total, truncated: Boolean(pageToken) };
+  } catch (err) {
+    console.warn(`[lark] could not read members of ${chatId}:`, err);
+    return null;
+  }
+}

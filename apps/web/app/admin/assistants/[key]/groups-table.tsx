@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { AlertTriangle } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
+import { ChatMembers } from "./chat-members";
 import { EmptyState } from "@/components/ui/section";
 import { TableWrap, Table, THead, TBody, TR, TH, TD } from "@/components/ui/table";
 import { whenDate } from "@/lib/ui";
@@ -104,6 +105,11 @@ export function GroupsTable({
                       {c.note}
                     </p>
                   )}
+                  {/* 2.4.4.3 — under the group's own name, because it is a
+                      fact ABOUT this group rather than an action on it, and
+                      because the approve/block buttons are what the trailing
+                      cell is for. */}
+                  <ChatMembers chatId={c.chat_id} chatName={c.name ?? "this group"} />
                 </TD>
                 <TD>
                   <Badge tone={c.status === "approved" ? "success" : "danger"}>{c.status}</Badge>

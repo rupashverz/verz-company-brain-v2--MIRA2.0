@@ -386,8 +386,11 @@ copied page.
 - 2.4.4 **Group chats** — 🔨 *most of it; 2.4.4.3 still open*
   - 2.4.4.1 ✅ List with status, who added it, message count, last used
   - 2.4.4.2 ✅ Approve / block / forget, audited
-  - 2.4.4.3 ⬜ Show group members — "who can see these answers" is the question
-    approval is really asking
+  - ~~2.4.4.3~~ ⚠️ **DONE 2026-09-01 — and the item is an ACCESS question wearing a roster's clothes, which is why it was worth building rather than listing eight names.** Approving a group is not approving the people who ASK in it; the whitelist does that per person on every message. It is approving everyone who will READ the reply, and nothing here could name them. **The gap is structural, not a bug**: `/api/brain/ask` checks the asker, the answer lands in the chat, and every member sees it — so a person the access layer would REFUSE can read every answer MIRA gives in a group they are in. Making the answering path check the audience instead would mean refusing in any group holding one unrecognised person, which silences her almost everywhere. So this is information for whoever approves, not a new gate
+    - 2.4.4.3.1 ✅ **FOUR STATES, not "staff / not staff".** `suspended` is in the directory and deliberately outside the whitelist — the five `@dotsquares.com` / `@expericia.com` accounts CLAUDE.md's sync rule parks there, and the case that actually matters: **cannot ask, can read.** `inactive` is marked not-here, `unknown` has no `employees` row at all. Collapsing them would hide the one that is a decision rather than an oddity, and the summary leads with the count of people who can read and could not ask rather than with the roster
+    - 2.4.4.3.2 ✅ **The scope was verified before anything was written**, not shipped and discovered as a 403: `im:chat.members:read` is on MIRA 2.0's live version, and a real call against both approved chats returns 200. Paginated on `has_more` and capped, with Lark's own `member_total` kept SEPARATE from `items.length` — reading the array length as the size of the group would understate a chat of 21 people, and understating who can see an answer is the one direction this must not fail in
+    - 2.4.4.3.3 ✅ **MEASURED ON THE REAL GROUPS, and the answer today is clean:** *Maintenance Team* 8 of 8 and *[taskforce] company brain* 7 of 7 are all on the staff list, **0 who cannot ask.** Worth recording as a baseline — the value of this control is the day that stops being true, and it would previously have stopped being true with nothing on screen to say so
+    - 2.4.4.3.4 ⚠️ **A comment written into the route was WRONG and was corrected by checking.** It reasoned that MIRA's own bot id would classify as `unknown` and put a permanent warning on every group, and proposed a special case. Lark's member endpoint under `member_id_type=open_id` lists USERS: member_total 7 and 8, exactly 7 and 8 rows, zero outside the directory. **The special case would have been code defending against something that does not happen**
 - 2.4.5 **Data sources** — 🔨
   - 2.4.5.1 ✅ Listed per assistant with schedule
   - 2.4.5.2 ✅ Real last-run status. The point is recording **failures**: writing
@@ -826,12 +829,9 @@ and the rest gets cheap.
   production, which is how the misattributed cost tile was found. A fixture
   route is still worth having for pure design review, but it is a convenience
   rather than the only way to see anything. Original note kept below.
-- 2.10.5.9a ⬜ **A real preview path for the console.** Verifying this needed a
-  throwaway fixture page, because `/admin` needs an admin session and nothing
-  in the repo mints one any more (`.session-cookie.txt` is in `.gitignore` and
-  the script that made it is gone). Standing the guard down locally to take a
-  screenshot is the wrong instinct and was correctly refused. Options are a
-  Storybook-style route behind the same guard, or a fixture session helper
+- ~~2.10.5.9a~~ ✅ **DONE 2026-09-01 — `/design/tables`, the Storybook-style route this row named as the first option.** The problem it states is exactly right and was confirmed again while building it: `/admin` needs an admin session, and a server-minted magic link CANNOT create one — `exchangeCodeForSession` is PKCE and needs a `code_verifier` the browser stored during its own `signInWithOtp`. Tried, and it bounces to /login every time.
+  - 2.10.5.9a.1 ⚠️ **IT IS DEV-ONLY IN CODE RATHER THAN BEHIND THE ADMIN GUARD, and the difference is worth stating because this row proposed the guard.** `middleware.ts` matches four path prefixes and this is not one of them, so a route outside them is PUBLIC — putting it "behind the same guard" would have meant adding it to the matcher, which is a change to the auth surface for a fixture page. Instead it renders no real data and `notFound()`s when `NODE_ENV === "production"`, as the first statement in the file. The guard idea was better in the abstract and worse in this codebase
+  - 2.10.5.9a.2 ✅ **It earned its keep on the first run**, which is the argument for having built it: every `hideBelow` class was present in the markup and absent from the stylesheet, because the dev server's Tailwind had not regenerated. That reads exactly like a broken CSS rule and is not one, and no amount of reading the code would have shown it. Original note: a fixture session helper was the other option and is not needed
 - 2.10.5.4 ✅ Toasts and undo in place of `setError` plus a full
   `router.refresh()`; typed confirmation with blast radius shown ("this role is
   held by 41 people") in place of `window.confirm` and `prompt`
