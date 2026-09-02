@@ -1847,6 +1847,31 @@ record is wrong" as a downvote, and worse than collecting no ratings at all.
 Unverified before promising: whether the Lark message event carries the thread
 parent id. That is the one thing the fix rests on.
 
+### 2.12.11.1 The same gate killed the CONVERSATION — found 2026-09-02
+
+Rupash: *"when somebody tag MIRA in the group then MIRA reply in thread and then
+when the same person reply in the same thread where MIRA reply without Tagging
+MIRA then MIRA doesn't reply."*
+
+**This is §2.12.11 a second time, and the fix for §2.12.11 is the reason it
+survived.** That fix was written for feedback SPECIFICALLY — `detectFeedback`
+had to return a token before the exception applied — so inside one thread it let
+"thanks" through and dropped "and what about the hosting?", from the same person,
+seconds apart. The narrow fix solved the reported symptom and left the defect.
+
+**The defect is that the gate asks "is MIRA being addressed?" of one message in
+isolation.** Inside a thread she is already answering in, the THREAD is the
+address; nobody re-introduces themselves to continue a conversation they are in.
+Fixed as the general case, because a third shape — a correction, a "no, I meant
+the other one" — would otherwise have arrived later as a third bug report.
+
+- 2.12.11.1 ✅ **The exception now covers the thread, not one message shape.** An unmentioned group message is heard when there is an ANSWERED turn from the SAME person somewhere in that thread, in that chat, inside the window. Feedback keeps working because it is a strict subset — and which of the two a message is stays `detectFeedback`'s decision, made once further down, not re-decided at the gate
+- 2.12.11.2 ✅ **Four conditions, failing closed on every one**, including a PostgREST `error` that is destructured rather than read as "no such thread" — here that trap would silence MIRA rather than merely lose context
+- 2.12.11.3 ⚠️ **A SECOND, LATENT BUG FELL OUT OF WIDENING THE QUERY.** §2.12.11 matched `message_id = threadRoot` alone, so its 30-minute window was measured from the thread's OPENER: ask at 10:00, ask again at 10:35, type "wrong" at 10:36, and the root sits outside the window so the rating was dropped — indistinguishable, from the chat, from a rating nobody gave. Matching the root OR any reply measures from the last thing MIRA actually said, which is what both callers meant all along
+- 2.12.11.4 ✅ **The window is 240 minutes and it was MEASURED, with the measurement's limits stated.** Across the 6 same-person thread follow-ups on record the median gap is 5.7 minutes and the longest 107; **30 minutes — the feedback window, the obvious value to reuse — would have dropped 2 of the 6.** It is a different question from feedback: "am I still talking to MIRA" outlives "was that answer right". **The sample is CENSORED and the constant says so** — those 6 got through, meaning they were tagged; every follow-up this bug ate left no row at all, the same blindness §2.12.11 had, for the same reason
+- 2.12.11.5 ✅ **`npm run eval:thread-follow-up`, and it was run against the OLD deploy first.** Cases 1-2 (no thread; somebody else's thread) PASSED against the unfixed code and case 3 FAILED — reproducing Rupash's report against live production and proving the suite can tell the fix from the bug. `lark-mention-gate.mjs` shipped once refusing MIRA herself with both its refusal cases green; this is that lesson applied before shipping rather than after
+- 2.12.11.6 ⛔ **SAME PERSON is a deliberate narrowing, not an oversight.** A colleague joining somebody else's thread may be addressing MIRA, and may as easily be addressing the person who asked. Rupash's report is about the asker's own follow-up and that case is unambiguous; widening is one clause, while un-widening means having already answered messages nobody sent. If colleagues start needing it, that is a decision with a name rather than a default nobody chose
+
 ### 2.12.12 The command palette — ✅ 2026-08-18
 
 ⌘K (Ctrl+K, and `/`) opens a search over clients, people, knowledge documents

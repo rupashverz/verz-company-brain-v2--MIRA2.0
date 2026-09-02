@@ -104,6 +104,32 @@ interface LarkMessageEvent {
 }
 
 /**
+ * How long a thread MIRA answered stays addressed to her, for the person who
+ * asked it — see the exception inside the mention gate below.
+ *
+ * MEASURED, and the sample is small enough that saying so is part of the
+ * answer. Across the 6 same-person thread follow-ups on record (2026-09-02)
+ * the median gap was 5.7 minutes and the longest 107; **30 minutes — the
+ * feedback window, the obvious value to reuse — would have dropped 2 of the
+ * 6**, and 4 hours covers all of them. It is deliberately NOT
+ * `FEEDBACK_WINDOW_MINUTES`, because it answers a different question: "am I
+ * still talking to MIRA" outlives "was that answer right".
+ *
+ * AND THE SAMPLE IS CENSORED, which is the half worth writing down. Those 6
+ * are follow-ups that GOT THROUGH, meaning their sender did tag MIRA. Every
+ * follow-up that hit the bug this constant exists to fix was dropped before
+ * the event claim and left no row at all, so the real distribution of intended
+ * follow-ups cannot be read off this table — the same blindness the 2026-08-18
+ * feedback gap had, for exactly the same reason. Revisit once rows exist that
+ * could only have arrived by this path.
+ */
+const THREAD_FOLLOW_UP_WINDOW_MINUTES = 240;
+
+function threadFollowUpWindowStart(): string {
+  return new Date(Date.now() - THREAD_FOLLOW_UP_WINDOW_MINUTES * 60_000).toISOString();
+}
+
+/**
  * Strip the @-mention placeholders Lark puts in message text.
  *
  * Lark sends "@_user_1 when does abc.com expire?" with the real names in a
@@ -468,66 +494,105 @@ export async function POST(req: NextRequest) {
         // a busy group must not turn one broken call into thousands of rows.
         await recordRejection("bot_identity_unavailable", "cannot verify whether MIRA was mentioned");
       }
-      // ---- The one exception: feedback inside MIRA's own thread ----------
+      // ---- The exception: a message inside MIRA's own thread -------------
       //
-      // WHY THIS EXISTS. This gate had a side effect nobody looked for: it
-      // killed feedback in groups entirely, and 49 of the 53 real human
-      // questions are in groups. 432 conversations carried ZERO ratings and it
-      // read as apathy. It was not — a bare "wrong" mentions nobody, so it was
-      // dropped here, BEFORE the event claim, leaving no row at all. Not
-      // answered, not rejected, no trace. Rupash proved it on 2026-08-18 by
-      // sending one. Roadmap §2.12.11.
+      // WHY THIS EXISTS. The gate above has a side effect nobody looked for,
+      // and it has now been found twice — the same defect, reported by two
+      // different symptoms two weeks apart.
       //
-      // Neither this gate nor the detector was wrong on its own. The order was:
-      // feedback is the one message shape deliberately addressed to NOBODY.
-      // You do not @-mention a bot to tell it that it was wrong.
+      // 2026-08-18 (§2.12.11) it was FEEDBACK. A bare "wrong" mentions nobody,
+      // so it was dropped here, BEFORE the event claim, leaving no row at all:
+      // not answered, not rejected, no trace. 432 conversations carried zero
+      // ratings and it read as apathy. It was not.
+      //
+      // 2026-09-02 it was the CONVERSATION. Rupash: *"when somebody tag MIRA in
+      // the group then MIRA reply in thread and then when the same person reply
+      // in the same thread where MIRA reply without tagging MIRA then MIRA
+      // doesn't reply."* The 2026-08-18 fix was written for feedback
+      // SPECIFICALLY — `detectFeedback(question)` had to return a token — so a
+      // follow-up QUESTION in MIRA's own thread went exactly the way the
+      // ratings had, silently and with nothing recorded to say it happened.
+      //
+      // **Both are one defect.** The mention gate decides "is MIRA being
+      // addressed?" by looking at a single message in isolation, and inside a
+      // thread she is already answering in, the THREAD is the address. Nobody
+      // re-introduces themselves to continue a conversation they are in.
+      //
+      // Fixing the general case rather than the second symptom is the point: a
+      // third shape — a correction, a "no, I meant the other one" — would
+      // otherwise have arrived later as a third bug report.
       //
       // THE THREAD IS WHAT MAKES THIS SAFE, and it is why the exception is not
-      // simply "accept a bare token anywhere in an approved group". That looser
-      // version would catch every "thanks" somebody types to a colleague thirty
-      // seconds after MIRA answers — the same class of error as reading "the
-      // hosting record is wrong" as a downvote, and worse than collecting no
-      // ratings at all. A message inside the thread MIRA is answering in is
-      // unambiguously about that answer.
+      // "accept anything unmentioned in an approved group". That looser version
+      // catches every message a colleague types to another colleague, which is
+      // Rupash's ORIGINAL report — Maria writing to Poonam — and is the bug
+      // this gate exists to fix. The scope here is one thread MIRA
+      // demonstrably answered.
       //
-      // FOUR CONDITIONS, all required, and it fails closed on every one:
-      //   - the whole message is a feedback token (detectFeedback, unchanged)
-      //   - it is a threaded reply, so root_id exists
-      //   - that root is a question WE answered, in THIS chat
-      //   - by the SAME person, within the same window the rating lookup uses
-      //     — `feedbackWindowStart()`, shared, not a second copy of 30
+      // FOUR CONDITIONS, all required, failing closed on every one:
+      //   - it is a threaded reply, so root_id or parent_id exists
+      //   - somewhere in THAT thread, in THIS chat, is a question WE answered
+      //   - asked by the SAME person now replying
+      //   - and recently — THREAD_FOLLOW_UP_WINDOW_MINUTES, measured, see above
       //
-      // Nothing new is stored and no migration is needed: lark_events already
-      // holds message_id, chat_id and sender_id per question. The lookup is
-      // bounded by created_at, which is the table's index.
+      // SAME PERSON IS A DELIBERATE NARROWING, not an oversight. A colleague
+      // joining somebody else's thread may well be addressing MIRA — and may
+      // just as easily be addressing the person who asked. Rupash's report is
+      // about the asker's own follow-up, that case is unambiguous, and
+      // widening later is one clause where UN-widening means having already
+      // answered messages nobody sent. Fail closed, the direction every other
+      // gate in this file fails.
+      //
+      // THE QUERY IS BROADER THAN THE ONE IT REPLACES, AND THAT FIXES A SECOND
+      // BUG. The feedback version matched `message_id = threadRoot` alone, so
+      // its window was measured from the thread's OPENER — a thread running
+      // longer than 30 minutes could not be rated on its newest answer at all.
+      // Ask at 10:00, ask again at 10:35, type "wrong" at 10:36: the root sits
+      // outside the window and the rating was dropped, which looks from the
+      // chat exactly like a rating nobody gave. Matching the root OR any reply
+      // measures from the last thing MIRA actually said, which is what both
+      // callers meant all along. Same `.or()` shape and same index as the
+      // thread-context lookup further down.
+      //
+      // Nothing new is stored and no migration is needed: 0183 already put
+      // `thread_root_id` on lark_events, with the index this reads.
       // 16.F.29: resolved once at the top of the handler now, not here.
       const threadRoot = threadRootId;
       const feedbackShaped = detectFeedback(question);
-      if (feedbackShaped && threadRoot && chatId && senderId) {
-        // 15.0.1: the SAME window the rating lookup uses, imported rather than
-        // restated. The comment above used to say "the same 30 minutes" beside
-        // a second copy of the number, which is the drift already half done.
-        const windowStart = feedbackWindowStart();
-        const { data: parentEvent } = await supabase
+      let threadIsOurs = false;
+      if (threadRoot && chatId && senderId) {
+        const { data: priorTurn, error: priorErr } = await supabase
           .from("lark_events")
           .select("event_id")
-          .eq("message_id", threadRoot)
           .eq("chat_id", chatId)
           .eq("sender_id", senderId)
           .eq("status", "answered")
-          .gte("created_at", windowStart)
+          .or(`thread_root_id.eq.${threadRoot},message_id.eq.${threadRoot}`)
+          .gte("created_at", threadFollowUpWindowStart())
+          .order("created_at", { ascending: false })
+          .limit(1)
           .maybeSingle();
-        if (parentEvent) {
-          console.info(
-            "[lark/webhook] bare feedback inside MIRA's own thread — allowed without a mention",
-            JSON.stringify({ root: threadRoot, chat: chatId })
-          );
-          // Fall through: the access checks, the event claim and the existing
-          // rating branch all run exactly as they would for a mentioned
-          // message. This exception decides only whether the message is HEARD.
+        // `error` is destructured because PostgREST answers a bad column with
+        // null data and no throw, and that reads exactly like "no such thread".
+        // Here it would silence MIRA rather than merely lose context, so the
+        // failure gets a line of its own.
+        if (priorErr) {
+          console.warn("[lark/webhook] thread ownership lookup failed", priorErr.message);
         } else {
-          return NextResponse.json({ ok: true, ignored: "feedback token, but not in a thread we answered" });
+          threadIsOurs = !!priorTurn;
         }
+      }
+
+      if (threadIsOurs) {
+        console.info(
+          "[lark/webhook] unmentioned message inside MIRA's own thread — allowed",
+          JSON.stringify({ root: threadRoot, chat: chatId, feedback: feedbackShaped })
+        );
+        // Fall through: the access checks, the event claim, and then EITHER the
+        // rating branch or the answer path, exactly as for a mentioned message.
+        // This exception decides only whether the message is HEARD. Which of
+        // the two it is remains detectFeedback's call, made once further down,
+        // and is not re-decided here.
       } else {
         // A feedback-shaped message with no thread id at all is the case worth
         // seeing, because it is indistinguishable in the data from nobody
@@ -536,6 +601,16 @@ export async function POST(req: NextRequest) {
         if (feedbackShaped && !threadRoot) {
           console.info(
             "[lark/webhook] feedback-shaped group message with no thread id — ignored, and this is the line to check if ratings stop arriving"
+          );
+        } else if (threadRoot) {
+          // A threaded reply that is NOT in a thread we answered for this
+          // person: somebody else's thread, or ours gone stale. Logged apart
+          // from ordinary chatter because it is the exact shape a too-short
+          // window would produce, and otherwise nobody would ever learn that
+          // 240 minutes was the wrong number.
+          console.info(
+            "[lark/webhook] threaded reply outside MIRA's own thread — ignored",
+            JSON.stringify({ root: threadRoot, chat: chatId })
           );
         }
         return NextResponse.json({ ok: true, ignored: "not mentioned in a group chat" });
