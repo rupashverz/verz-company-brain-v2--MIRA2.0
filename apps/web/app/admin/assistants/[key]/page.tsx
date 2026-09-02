@@ -16,6 +16,7 @@ import { ChannelToggle } from "./channel-toggle";
 import { IdentitySettings } from "./identity-settings";
 import { VersionDiff } from "./version-diff";
 import { SourceLinks } from "./source-links";
+import { RoleAccess } from "./role-access";
 import { GroupsTable } from "./groups-table";
 import { EscalationTable } from "./escalation-table";
 import { ConfigEditor } from "./config-editor";
@@ -101,6 +102,29 @@ export default async function AssistantPage({ params }: { params: { key: string 
   // 2.10.4.5 — who this agent names when it cannot answer. Both queries are
   // needed together: the routes, and the directory the picker offers, because
   // 0054's FK means a route may only ever name somebody who really exists.
+  /**
+   * Every role, with the two facts that make a grant decision readable: how
+   * many capabilities it holds, and how many people are on it.
+   *
+   * The capability count is what tells an inert role apart from an ungranted
+   * one — `suspended` holds nothing, so granting it reach changes nothing real
+   * because the capability gate refuses first. Without that number on screen,
+   * the two states look identical and the one role that exists to REFUSE would
+   * appear to have been handed access.
+   */
+  const [{ data: allRoles }, { data: allRoleCaps }, { data: roleHeadcount }] = await Promise.all([
+    supabase.from("roles").select("key, name, is_system").order("key"),
+    supabase.from("role_capabilities").select("role_key"),
+    supabase.from("employees").select("role_key"),
+  ]);
+  const grantedRoleKeys = new Set((roles ?? []).map((r) => r.role_key));
+  const capsByRole = new Map<string, number>();
+  for (const r of allRoleCaps ?? []) capsByRole.set(r.role_key, (capsByRole.get(r.role_key) ?? 0) + 1);
+  const peopleByRole = new Map<string, number>();
+  for (const e of roleHeadcount ?? []) {
+    if (e.role_key) peopleByRole.set(e.role_key, (peopleByRole.get(e.role_key) ?? 0) + 1);
+  }
+
   // 2.4.5.4 / 2.4.2.3 — the two vocabularies the editors below offer. Both are
   // read from their tables rather than hardcoded: a literal list would drift
   // the first time a connection or a permission is added, and the drift is
@@ -959,6 +983,27 @@ export default async function AssistantPage({ params }: { params: { key: string 
           }))}
         />
       </div>
+
+      {/* ---- Who may address this agent ----
+          This was a read-only line pointing at /admin/roles, which has no
+          control either — the two screens pointed at each other while
+          `toggle_role` sat unused in the API. See role-access.tsx. */}
+      <SectionHeader
+        title="Which roles may ask"
+        description={`Reach is the second of two gates: a person also needs the capability their question touches. Granting a role here does not widen what it can see — only which agent it may address. A new role reaches nothing until it is granted (migration 0109).`}
+      />
+      <RoleAccess
+        assistantKey={key}
+        assistantName={assistant.name}
+        roles={(allRoles ?? []).map((r) => ({
+          key: r.key,
+          name: r.name,
+          is_system: Boolean(r.is_system),
+          granted: grantedRoleKeys.has(r.key),
+          capabilityCount: capsByRole.get(r.key) ?? 0,
+          people: peopleByRole.get(r.key) ?? 0,
+        }))}
+      />
 
       <p className="mt-8 text-xs text-muted-foreground">
         Reachable by {(roles ?? []).length} role{(roles ?? []).length === 1 ? "" : "s"} · see{" "}
