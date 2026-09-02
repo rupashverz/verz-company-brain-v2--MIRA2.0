@@ -2,7 +2,7 @@
 /**
  * A follow-up inside MIRA's own thread must be heard WITHOUT a fresh @-mention.
  *
- *   node evals/lark-thread-follow-up.mjs
+ *   npm run eval:thread-follow-up
  *   BRAIN_URL=http://localhost:3001 node evals/lark-thread-follow-up.mjs
  *
  * Rupash, 2026-09-02: *"when somebody tag MIRA in the group then MIRA reply in
@@ -22,9 +22,24 @@
  * `lark-mention-gate.mjs` says it in its own header: *"a gate that correctly
  * refuses everything is indistinguishable from a gate that works"* — its first
  * version refused MIRA herself and both refusal cases passed, which is what
- * made it look finished. The exception being added here has exactly that
- * shape. Its refusal cases (1 and 2) pass against the OLD code too. Only case
- * 3 can tell the fix from the bug.
+ * made it look finished. The exception added here has exactly that shape: its
+ * refusal cases (1 and 2) pass against the OLD code too. Only case 3 can tell
+ * the fix from the bug, and it was run against the old deploy first to prove
+ * that it does — 2 passed, case 3 failed, reproducing the report.
+ *
+ * ── LIVE, AND THEREFORE SKIPPED IN CI AND IN gate:push ────────────────────
+ *
+ * It posts to a deployed webhook and writes a fixture row, so it follows the
+ * contract every live suite in `gate` follows (16.C.5): `loadEnvLocal()`
+ * returns no credentials under GATE_OFFLINE=1 or where there is no
+ * `.env.local`, and this file prints SKIPPED and exits 0.
+ *
+ * **The first version of this file exited 1 instead, and broke CI on the very
+ * commit that fixed the bug.** It was modelled on `lark-mention-gate.mjs`,
+ * which exits 1 on a missing token quite correctly — because that suite is NOT
+ * in `gate`. Copying a credential guard is copying an assumption about who
+ * runs it. CLAUDE.md's `ci.yml` comment had already called it: *"if this step
+ * ever fails for a missing env var, that is the bug."*
  *
  * ── IT WRITES ONE ROW AND DELETES IT ──────────────────────────────────────
  *
@@ -34,50 +49,32 @@
  * carry an `eval-` prefix so a crashed run leaves something searchable rather
  * than something anonymous.
  */
-import { readFileSync } from "node:fs";
-import { createClient } from "@supabase/supabase-js";
+import { loadEnvLocal, v2Client } from "../scripts/corpus-measure.mjs";
 
-const env = { ...process.env };
-try {
-  for (const line of readFileSync(new URL("../.env.local", import.meta.url), "utf8").split("\n")) {
-    const m = line.match(/^([A-Z0-9_]+)=(.*)$/);
-    if (m && !env[m[1]]) env[m[1]] = m[2].trim();
-  }
-} catch {
-  /* CI supplies them directly */
-}
+const env = loadEnvLocal();
 
-// Live suite: it posts to a deployed webhook and writes a fixture row, so it
-// self-skips under the flag CI sets rather than failing for want of secrets.
-if (env.GATE_OFFLINE === "1") {
-  console.log("eval:thread-follow-up — skipped (GATE_OFFLINE=1)");
+// BRAIN_URL is REQUIRED rather than defaulted. Every eval here that defaults it
+// defaults to v1's hostname, and this session may not touch v1 — a suite that
+// silently measures production while passing is the trap CLAUDE.md records
+// twice. No URL means skip, not "guess a URL".
+const BASE = env.BRAIN_URL;
+const TOKEN = env.LARK_VERIFICATION_TOKEN;
+const missing = [
+  ["BRAIN_URL", BASE],
+  ["LARK_VERIFICATION_TOKEN", TOKEN],
+  ["NEXT_PUBLIC_SUPABASE_URL", env.NEXT_PUBLIC_SUPABASE_URL],
+  ["SUPABASE_SERVICE_ROLE_KEY", env.SUPABASE_SERVICE_ROLE_KEY],
+]
+  .filter(([, v]) => !v)
+  .map(([k]) => k);
+
+if (missing.length) {
+  console.log(`eval:thread-follow-up — SKIPPED (no ${missing.join(", ")})`);
   process.exit(0);
 }
 
-const BASE = env.BRAIN_URL || "https://verz-company-brain-v2.vercel.app";
-const TOKEN = env.LARK_VERIFICATION_TOKEN;
-const SUPABASE_URL = env.NEXT_PUBLIC_SUPABASE_URL;
-const SERVICE_KEY = env.SUPABASE_SERVICE_ROLE_KEY;
-for (const [name, v] of [
-  ["LARK_VERIFICATION_TOKEN", TOKEN],
-  ["NEXT_PUBLIC_SUPABASE_URL", SUPABASE_URL],
-  ["SUPABASE_SERVICE_ROLE_KEY", SERVICE_KEY],
-]) {
-  if (!v) {
-    console.error(`${name} is required`);
-    process.exit(1);
-  }
-}
-
-// Every script here that writes names its target first. This one writes a
-// fixture row, so the rule applies to it too.
-const ref = SUPABASE_URL.match(/https:\/\/([a-z0-9]+)\./)?.[1];
-if (ref !== "jevlmkmfchxuwpuehmgy") {
-  console.error(`REFUSING: ${ref} is not v2`);
-  process.exit(2);
-}
-
-const supabase = createClient(SUPABASE_URL, SERVICE_KEY, { auth: { persistSession: false } });
+// Asserts the project ref is v2 and exits 2 otherwise — this suite writes.
+const supabase = v2Client(env);
 
 const STAMP = Date.now();
 const CHAT = "oc_eval_chat_not_approved";
