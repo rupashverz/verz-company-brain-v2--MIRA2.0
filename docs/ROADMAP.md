@@ -819,11 +819,10 @@ and the rest gets cheap.
     stays a server component with zero client JavaScript: hover text is a
     native SVG `<title>` and the same numbers repeat in a screen-reader table,
     so the chart is never the only way to reach them
-- 2.10.5.10 ⬜ **The prompt config editor's markup.** 538 lines, the eval-gate
-  flow and the revert path inside it. Its colours are already tokens so it
-  themes correctly; what is left is turning its inline layout into the shared
-  primitives. Deliberately not rushed at the end of a long session — this is the
-  screen where a mistake changes what MIRA says to 126 people
+- ~~2.10.5.10~~ ✅ **ALREADY DONE — measured 2026-09-01 rather than assumed from the row, and it is the SEVENTH stale not-started item found this week.** The row says *"what is left is turning its inline layout into the shared primitives"*. Counted in the file: **7 `Panel`s, 3 `TableWrap`/`Table` sets, 12 `Button`s, 9 `Badge`s, 2 `Callout`s, 8 `TH` / 11 `TD`, 1 `Select` — against SIX raw `<div>`s and ZERO inline hex colours.**
+  - 2.10.5.10.1 ✅ **All six divs were read, not counted.** A flex column wrapper, two flex rows holding buttons, and three text blocks INSIDE a `TD` (the question, the expected answer, the reason). None is an unconverted content block; each is layout of the kind a primitive would only wrap in ceremony. CLAUDE.md's own rule for this — `grep -r '#[0-9a-fA-F]{3,6}' app/admin` staying at zero — passes on this file
+  - 2.10.5.10.2 ✅ **The two things the row was protecting are intact and were checked:** the eval-gate flow (`eval_status` across untested/passed/failed/stale, rendered per version) and the revert path (`revert_prompt`, with `lastGood` excluding the live version and requiring `passed`). Both still read from the primitives
+  - 2.10.5.10.3 ⚠️ **AND THE ROW'S CAUTION WAS RIGHT, WHICH IS WHY THIS WAS CHECKED BEFORE IT WAS TOUCHED.** *"Deliberately not rushed at the end of a long session — this is the screen where a mistake changes what MIRA says to 126 people."* The correct response to that warning was to measure whether the work was needed at all, not to do it carefully. It was not needed. **Seven rows this week described work that already existed**, and every one of them cost the same thing: reading the roadmap as evidence instead of grepping first
 - 2.10.5.9 ✅ **A real preview path for the console** — no longer needed the way
   it was framed. Rupash signed in and the console can now be read directly on
   production, which is how the misattributed cost tile was found. A fixture
