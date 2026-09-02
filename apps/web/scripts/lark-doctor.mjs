@@ -300,8 +300,60 @@ if (token) {
       );
     }
     if (rejected.length) {
-      console.log(`\n  NOTE  ${rejected.length} refused deliveries recorded — these are real attempts that failed auth:`);
-      for (const r of rejected.slice(0, 3)) console.log(`        ${r.created_at.slice(0, 19)}  ${r.error}`);
+      /**
+       * ── "REAL ATTEMPTS THAT FAILED AUTH" WAS WRONG, AND IT MISLED (2026-09-02)
+       *
+       * This line used to call every refusal a real failed-auth attempt. Six of
+       * them were read that way, written into the roadmap as evidence the 👍/👎
+       * buttons were unreachable, and turned into an instruction for Rupash to
+       * subscribe a callback he had already subscribed.
+       *
+       * They were the opposite of a problem. MIRA 2.0 subscribes to BOTH
+       * `card.action.trigger` (v2) and `card.action.trigger_v1` (legacy), so one
+       * button press is delivered TWICE: the v2 copy authenticates and records
+       * the rating, the legacy copy carries a token that does not match and is
+       * refused. **Measured: 8 ratings, and 8 of 8 have a refusal within five
+       * seconds — the correlation holds in both directions.**
+       *
+       * So a refusal in that shape is the harmless half of a SUCCESSFUL press.
+       * Reporting it as an attack signal is worse than not reporting it: the
+       * point of this line is that a real forged request stands out, and a
+       * permanent stream of benign noise is how a real one gets skimmed past.
+       */
+      // THREE BUCKETS, NOT TWO, because the evidence only exists from
+      // 2026-09-02: `recordRejection` began storing the payload's key names
+      // that day. An older row reading `bad_token: event_type=unknown` with no
+      // keys is the same TEXT a card duplicate produces and carries nothing to
+      // prove it — so it is reported as UNCLASSIFIABLE rather than sorted into
+      // either pile. Guessing it benign would hide a real forged request;
+      // calling it an attack is the mistake this whole block exists to undo.
+      const CARD_KEYS = /keys=.*open_message_id/;
+      const NO_EVIDENCE = /bad_token: event_type=unknown$/;
+      const dupes = rejected.filter((r) => CARD_KEYS.test(r.error ?? ""));
+      const unknown = rejected.filter((r) => !CARD_KEYS.test(r.error ?? "") && NO_EVIDENCE.test(r.error ?? ""));
+      const real = rejected.filter(
+        (r) => !CARD_KEYS.test(r.error ?? "") && !NO_EVIDENCE.test(r.error ?? "")
+      );
+
+      if (dupes.length) {
+        note(
+          `${dupes.length} refusal(s) are the LEGACY DUPLICATE of a successful button press`,
+          "MIRA 2.0 subscribes to card.action.trigger AND card.action.trigger_v1, so each press " +
+            "arrives twice; the v2 copy records the rating and the legacy copy is refused on its " +
+            "token. Harmless, and worth removing at the source: delete the legacy callback."
+        );
+      }
+      if (unknown.length) {
+        note(
+          `${unknown.length} refusal(s) predate key-shape recording and cannot be classified`,
+          "same text a card duplicate produces, with nothing stored to prove it either way. " +
+            "Every one is before 2026-09-02; anything after that date carries its key names."
+        );
+      }
+      if (real.length) {
+        console.log(`\n  NOTE  ${real.length} refused deliveries that are NOT card duplicates — worth reading:`);
+        for (const r of real.slice(0, 3)) console.log(`        ${r.created_at.slice(0, 19)}  ${r.error}`);
+      }
     }
   }
 }
