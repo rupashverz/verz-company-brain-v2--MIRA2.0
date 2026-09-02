@@ -1,0 +1,99 @@
+/**
+ * Which Lark identity a sync script runs as — decided in ONE place.
+ *
+ * ── WHY THIS IS A MODULE AND NOT TWO COPIES OF A ONE-LINER ────────────────
+ *
+ * `sync-lark.mjs` carried this as a private `larkIdentityArgs()`. When the
+ * wiki sync was automated (2026-09-02) it needed the same decision, and a
+ * second copy of "how do we authenticate to Lark" is the shape this
+ * repository keeps getting burned by — two callers ranking one corpus
+ * differently, two definitions of what date is correct, two copies of the
+ * feedback window. Authentication is a worse place for it than most, because
+ * the two copies would diverge silently and only under the identity you are
+ * not testing with.
+ *
+ * ── THE TWO SYNCS HAVE DIFFERENT POLICIES, AND THAT IS THE POINT ──────────
+ *
+ * They are not duplicates to be merged into one behaviour; they are at
+ * different stages of the same migration, and `requireBot` says which:
+ *
+ *   `sync-lark.mjs`      requireBot: true   — Base access moved to the app
+ *                        entirely (2026-08-15, `base:record:read` + the app
+ *                        added as a Base collaborator). The workflow comment
+ *                        is explicit that no user-identity path is left to
+ *                        accidentally take: a bad config must fail loudly,
+ *                        not fall back to a browser OAuth prompt that would
+ *                        hang a runner until its timeout killed it.
+ *
+ *   `sync-lark-wiki.mjs` requireBot: LARK_WIKI_AS_BOT === "1" — MID-
+ *                        MIGRATION. It has run under Rupash's own OAuth since
+ *                        it was written, and forcing bot before the app holds
+ *                        the scopes would break the working manual sync in
+ *                        order to fix the automated one. The workflow sets
+ *                        that variable; a laptop does not, and keeps the user
+ *                        session.
+ *
+ * **THE SWITCH IS AN EXPLICIT VARIABLE, NOT `LARK_CLI_PROFILE`, AND THAT WAS
+ * A BUG BEFORE IT WAS A DESIGN.** The first version gated on the profile
+ * being set, on the reasoning that only CI sets one. `.env.local` sets it
+ * too — so the very first local dry-run silently switched identity and failed
+ * on a scope, breaking a working manual sync to automate it. A switch has to
+ * be something a caller turns ON for this purpose, never a variable that
+ * happens to correlate with the environment you had in mind.
+ *
+ * **FLIP THE WIKI SYNC TO `requireBot: true` ONCE BOTH SCOPES ARE RELEASED
+ * AND ONE NIGHTLY RUN HAS GONE GREEN**, then delete `LARK_WIKI_AS_BOT`.
+ * Leaving it conditional forever is how the divergence below becomes
+ * permanent. The two scopes, MEASURED against `cli_aa0cc727d379ded2` on
+ * 2026-09-02 by running the sync rather than by reading the API docs:
+ * `docx:document:readonly` (`docs +fetch`, the 14 SOPs) and
+ * `sheets:spreadsheet:read` (`sheets +workbook-info`, the Domain & Hosting
+ * price table, which is a Lark SHEET and needs its own reader). The wiki
+ * scopes are already granted — `+node-get` and `+node-list` both passed.
+ *
+ * ── THE DIVERGENCE IS REAL AND IS NOT PRETENDED AWAY ──────────────────────
+ *
+ * While a script can run as either identity, a bug reachable only under bot
+ * identity does not appear on a laptop. What holds that down is that
+ * `LARK_CLI_PROFILE=<profile> node scripts/<sync>.mjs` reproduces CI's
+ * identity locally — which is how the wiki sync's missing scope was found
+ * before it ever ran nightly, rather than as a red job at 03:00.
+ *
+ * ── SCOPES LIVE ON THE RELEASED VERSION, NOT ON THE APP ───────────────────
+ *
+ * A scope granted and not re-released leaves the live app on the old
+ * snapshot — the trap that once left MIRA with `events: []` through several
+ * rounds of "I approved it". A 99991672 is never fixed in this file.
+ *
+ * `lark-cli` names the app id and every missing scope in that error, so the
+ * error IS the instruction — read it rather than guessing which scope a call
+ * needs. Measured 2026-09-02 against `cli_aa0cc727d379ded2`: `wiki +node-get`
+ * and `wiki +node-list` already passed and `docs +fetch` did not, which is
+ * three different answers for three calls in one script.
+ */
+
+/**
+ * The identity flags to append to every `lark-cli` invocation.
+ *
+ * @param {Record<string, string | undefined>} env
+ * @param {{ requireBot?: boolean }} [opts]
+ * @returns {string[]} `[]` whenever `requireBot` is false — the profile is
+ *   irrelevant then. Otherwise `["--as","bot"]`, plus `--profile` if one is
+ *   configured to say which app.
+ */
+export function larkIdentityArgs(env, opts = {}) {
+  // `requireBot` ALONE decides the identity. `LARK_CLI_PROFILE` only says
+  // WHICH app once bot has been chosen — it is not the switch, and the first
+  // version of this file wrongly used it as one. See the header.
+  if (!opts.requireBot) return [];
+  const profile = env?.LARK_CLI_PROFILE;
+  return ["--as", "bot", ...(profile ? ["--profile", profile] : [])];
+}
+
+/** True when this process will talk to Lark as the app rather than as a
+ * person. Exported so a script can say which identity it ran under in its own
+ * log — a sync that fails on a permission should not leave you guessing whose
+ * permission it was. */
+export function isBotIdentity(env, opts = {}) {
+  return Boolean(opts.requireBot);
+}

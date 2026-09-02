@@ -52,6 +52,7 @@ import { readFileSync, writeFileSync } from "node:fs";
 import { createClient } from "@supabase/supabase-js";
 import { writeAuditLog } from "./audit-log.mjs";
 import { recordRun, claimSyncOrExit, releaseSyncSlot } from "./record-run.mjs";
+import { larkIdentityArgs, isBotIdentity } from "./lark-identity.mjs";
 import { connectionScope, assertDepartmentScope } from "./dept-ownership.mjs";
 import {
   scanDocument,
@@ -59,6 +60,21 @@ import {
   piiMode,
   PII_SCANNER_VERSION,
 } from "../lib/brain/pii-scan.ts";
+
+/**
+ * Run as the APP rather than as a person. Set by the nightly workflow only.
+ *
+ * Default off, so this file behaves on a laptop exactly as it did before the
+ * automation work — user identity, Rupash's own OAuth. See
+ * scripts/lark-identity.mjs for why the switch is an explicit variable and
+ * not `LARK_CLI_PROFILE` (which `.env.local` also sets, and which therefore
+ * flipped identity on a laptop the one time it was used as the switch).
+ *
+ * Read from `process.env` rather than the merged `env`, deliberately: this
+ * is a property of HOW the script was invoked, not a credential, and it must
+ * not become settable by a stray line in `.env.local`.
+ */
+const WIKI_AS_BOT = process.env.LARK_WIKI_AS_BOT === "1";
 
 /** The `connections` row this sync ingests through. */
 const CONNECTION_KEY = "lark_wiki";
@@ -117,7 +133,13 @@ const supabase = createClient(env.NEXT_PUBLIC_SUPABASE_URL, env.SUPABASE_SERVICE
 });
 
 function cli(args) {
-  const out = execFileSync("npx", ["@larksuite/cli@latest", ...args], {
+  // IDENTITY IS APPENDED HERE, ONCE, rather than at the three call sites.
+  // Missing it on one call is not a visible bug: that call would silently use
+  // a different identity from its neighbours, and under CI's bot profile the
+  // user session simply does not exist, so it would fail on whichever call
+  // was forgotten — a permission error that looks like a scope problem and is
+  // a plumbing one. See scripts/lark-identity.mjs.
+  const out = execFileSync("npx", ["@larksuite/cli@latest", ...args, ...larkIdentityArgs(env, { requireBot: WIKI_AS_BOT })], {
     encoding: "utf8",
     shell: true,
     maxBuffer: 64 * 1024 * 1024,

@@ -181,6 +181,46 @@ jobs:
             fi
           done
 
+      # ── 4.9 — THE SOPs, NIGHTLY (added 2026-09-02) ──────────────────────
+      #
+      # Rupash: *"how to also automate this sync every night like other
+      # sync"*. It was the last manual one, and the reason was real: it ran
+      # under his own lark-cli OAuth, and a user session is Device Flow — it
+      # blocks on a browser, which cannot happen on a runner.
+      #
+      # **THE REASON HAD ALSO ROTTED, AND ONLY MEASURING SHOWED IT.**
+      # CLAUDE.md said "MIRA has no wiki scopes and should never need any".
+      # Probed against `cli_aa0cc727d379ded2` on 2026-09-02: `wiki +node-get`
+      # and `wiki +node-list` BOTH already pass as the app. Two of the three
+      # calls needed nothing at all.
+      #
+      # OFF UNTIL THE REPOSITORY VARIABLE IS SET, deliberately. Two scopes are
+      # still missing — `docx:document:readonly` (the 14 SOPs) and
+      # `sheets:spreadsheet:read` (the Domain & Hosting price table, which is
+      # a Lark SHEET) — so until they are granted AND a version is released,
+      # this step would fail every night at 03:00. A job that is red nightly
+      # for a known reason trains everyone to stop reading it, which costs
+      # more than the sync it was meant to protect. Set `LARK_WIKI_SYNC` to
+      # `1` under Settings → Secrets and variables → Actions → Variables to
+      # turn it on; no code change, and nothing else in this file moves.
+      #
+      # LAST, AFTER THE REVIEW QUEUES, on purpose. This sync FAILS LOUDLY when
+      # the PII scanner finds a credential (16.B.2) — correctly, because
+      # redacting our copy does not rotate the key. Placed earlier, that
+      # deliberate failure would stop Freshdesk and Lark from syncing at all,
+      # turning one wiki page's leaked password into a day of stale client
+      # data.
+      - name: Sync Lark Wiki
+        if: vars.LARK_WIKI_SYNC == '1'
+        working-directory: apps/web
+        env:
+          # The explicit switch — NOT LARK_CLI_PROFILE, which .env.local also
+          # sets, so it says nothing about which environment this is. See
+          # scripts/lark-identity.mjs for the local dry-run that proved the
+          # difference before this was wired up.
+          LARK_WIKI_AS_BOT: "1"
+        run: node scripts/sync-lark-wiki.mjs
+
       - name: Remove credentials
         if: always()
         working-directory: apps/web

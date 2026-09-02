@@ -52,6 +52,7 @@ import { execFileSync } from "node:child_process";
 import { createClient } from "@supabase/supabase-js";
 import { writeAuditLog } from "./audit-log.mjs";
 import { verifySync } from "./sync-verify.mjs";
+import { larkIdentityArgs as sharedLarkIdentityArgs } from "./lark-identity.mjs";
 import { recordRun, claimSyncOrExit, releaseSyncSlot, statusFromVerdict } from "./record-run.mjs";
 import { loadSuppressions, isSuppressed } from "./suppression.mjs";
 import { canonicalDomain, hasKnownSuffix } from "./canonical-domain.mjs";
@@ -307,8 +308,13 @@ function classifyLineType(description, provider) {
  * caller (LARK_CLI_PROFILE); the app secret is never passed on the
  * command line, where it would show up in a process list.
  */
+// Moved to scripts/lark-identity.mjs (2026-09-02) so the wiki sync cannot
+// drift from it. `requireBot` preserves this file's own invariant exactly:
+// there is no user-identity path here to accidentally take, and a bad config
+// must fail loudly rather than fall back to a browser OAuth prompt that would
+// hang a runner. Verified identical output for both env shapes before landing.
 function larkIdentityArgs(env) {
-  return ["--as", "bot", ...(env.LARK_CLI_PROFILE ? ["--profile", env.LARK_CLI_PROFILE] : [])];
+  return sharedLarkIdentityArgs(env, { requireBot: true });
 }
 
 /**

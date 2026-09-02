@@ -1553,8 +1553,30 @@ R7 was never a writing job. `scripts/sync-lark-wiki.mjs` ingests **15 documents,
 price table, which is a Lark **sheet** and needed its own reader.
 
 - **Under Rupash's own lark-cli OAuth**, not MIRA's bot identity — the SOPs land
-  in our database once and MIRA answers from there. MIRA has no wiki scopes and
-  should never need any.
+  in our database once and MIRA answers from there. ~~MIRA has no wiki scopes and
+  should never need any.~~ **THAT LAST CLAUSE IS FALSE AS OF 2026-09-02, AND WAS
+  ALREADY FALSE BEFORE ANYONE CHECKED (3.2.6).** Probed against
+  `cli_aa0cc727d379ded2`: `wiki +node-get` and `wiki +node-list` BOTH already
+  pass as the app — two of this sync's three lark-cli calls need nothing at all.
+  Only `docs +fetch` (`docx:document:readonly`) and the price table's
+  `sheets +workbook-info` (`sheets:spreadsheet:read`) are missing, and a
+  bot-identity dry run walks the whole tree, finds all 14 documents and skips
+  the 1 bitable correctly before failing on exactly those. **A documented
+  constraint is a claim with a date on it**; this one stopped being true and
+  nothing said so, which is the only reason the sync stayed manual.
+  - **The nightly step exists** in `scheduled-sync.yml`, gated OFF on repository
+    variable `LARK_WIKI_SYNC` until those two scopes are granted AND a version
+    released — a job that is red nightly for a known reason trains everyone to
+    stop reading it, which would bury 3.2.5's failure alerts.
+  - **The identity switch is `LARK_WIKI_AS_BOT`, never `LARK_CLI_PROFILE`.**
+    Gating on the profile is the obvious move and is wrong: `.env.local` sets it
+    too, so the first local dry run silently switched identity and failed on a
+    scope. `scripts/lark-identity.mjs` is the one place either sync decides.
+  - **The user session is a 7-DAY ROLLING window, not a fixed expiry** — the
+    refresh token moves forward each time it is used, so this sync keeps working
+    only while somebody keeps running it by hand, and the first week nobody does
+    is the week it stops. Recovery needs a browser Device Flow login, which is
+    exactly what cannot happen on a runner.
 - **Identity is the wiki node token**, so a rename in Lark updates the row.
 - **Only what he pointed at.** That space also holds "Work In Progress" and a
   node literally called "Ignore".
