@@ -18,13 +18,26 @@ export default async function RolesPage() {
 
   const supabase = supabaseService();
 
-  const [{ data: capabilities }, { data: roles }, { data: rc }, { data: ra }, { data: counts }] =
+  const [
+    { data: capabilities },
+    { data: roles },
+    { data: rc },
+    { data: ra },
+    { data: counts },
+    { data: assistants },
+  ] =
     await Promise.all([
       supabase.from("capabilities").select("key, label, description").order("sort_order"),
       supabase.from("roles").select("key, name, description, is_system, is_default").order("key"),
       supabase.from("role_capabilities").select("role_key, capability_key"),
       supabase.from("role_assistants").select("role_key, assistant_key"),
       supabase.from("employees").select("role_key"),
+      // 16.F.27 retired seven of the eight agents and left `role_assistants`
+      // intact as the rollback record — correctly. But this page joined on the
+      // KEY alone, so every role listed eight agents of which seven no longer
+      // answer, and the screen read as outdated. It was: the DATA is a rollback
+      // record and the PAGE was presenting it as current reach.
+      supabase.from("assistants").select("key, name, status"),
     ]);
 
   const assistantsByRole: Record<string, string[]> = {};
@@ -55,6 +68,7 @@ export default async function RolesPage() {
         capabilities={capabilities ?? []}
         roleCapabilities={rc ?? []}
         assistantsByRole={assistantsByRole}
+        assistants={(assistants ?? []) as Array<{ key: string; name: string; status: string }>}
         peopleByRole={peopleByRole}
       />
 

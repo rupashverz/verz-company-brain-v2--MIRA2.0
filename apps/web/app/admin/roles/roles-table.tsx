@@ -35,12 +35,15 @@ export function RolesTable({
   capabilities,
   roleCapabilities,
   assistantsByRole,
+  assistants,
   peopleByRole,
 }: {
   roles: { key: string; name: string; description: string | null; is_system: boolean; is_default: boolean }[];
   capabilities: { key: string; label: string; description: string | null }[];
   roleCapabilities: { role_key: string; capability_key: string }[];
   assistantsByRole: Record<string, string[]>;
+  /** Identity and status for every agent, so a RETIRED one is never shown as reach. */
+  assistants: { key: string; name: string; status: string }[];
   peopleByRole: Record<string, number>;
 }) {
   const router = useRouter();
@@ -250,7 +253,82 @@ export function RolesTable({
                 })}
 
                 <TD className="text-center text-muted-foreground">
-                  {(assistantsByRole[role.key] ?? []).join(", ") || "—"}
+                  {(() => {
+                    /**
+                     * ── A RETIRED AGENT IS NOT REACH (2026-09-02) ────────────
+                     *
+                     * This cell joined the raw keys, so every role read "mira,
+                     * records, tickets, renewals, hosting, domains, ssl,
+                     * troubleshooting" — one live agent and SEVEN retired since
+                     * 16.F.27. The page was called outdated and the page was
+                     * the thing at fault: those rows are deliberately kept as
+                     * the rollback record, and rendering them as current reach
+                     * is what made them look stale.
+                     *
+                     * Live agents are named, retired ones are COUNTED and said
+                     * out loud. Hiding them entirely would make the rollback
+                     * record invisible, which is the opposite mistake.
+                     */
+                    const keys = assistantsByRole[role.key] ?? [];
+                    const meta = new Map(assistants.map((a) => [a.key, a]));
+                    const live = keys.filter((k) => meta.get(k)?.status === "active");
+                    const gone = keys.length - live.length;
+                    const retiredNote =
+                      gone > 0 ? `${gone} retired link${gone === 1 ? "" : "s"} kept for rollback` : "";
+
+                    /**
+                     * NO AGENT IS A REAL STATE WITH A REAL FIX, not a dash.
+                     * 0109 made this deliberate: a new role reaches nothing
+                     * until somebody grants it, precisely so an auto-grant
+                     * cannot silently hand every role whatever the create
+                     * function hardcoded. Its own words — "the refusal names
+                     * its own fix". A bare em dash turned that decision into
+                     * what looks like a gap, which is exactly how the three
+                     * roles created this morning read as broken.
+                     */
+                    if (!live.length) {
+                      /**
+                       * ── AND A ROLE THAT HOLDS NOTHING REACHES NOTHING ON
+                       *    PURPOSE — caught before shipping ────────────────
+                       *
+                       * `suspended` is the case: a system role with zero
+                       * capabilities, whose entire job is that its holders can
+                       * do nothing. Telling an administrator to "grant it an
+                       * agent" would be advice to break the one role that
+                       * exists to refuse — and CLAUDE.md records five people
+                       * parked there deliberately, the outside agencies the
+                       * sync rule keeps off the whitelist.
+                       *
+                       * Decided on the DATA (holds no capability) rather than
+                       * on the key `suspended`, so a second inert role added
+                       * later is described correctly without editing this.
+                       */
+                      const holdsNothing = !capabilities.some((c) =>
+                        has.has(`${role.key}|${c.key}`)
+                      );
+                      if (holdsNothing) {
+                        return (
+                          <span className="text-muted-foreground">
+                            reaches no agent, by design — this role holds no capabilities
+                          </span>
+                        );
+                      }
+                      return (
+                        <span className="text-warning-foreground">
+                          reaches no agent — grant it on the agent&rsquo;s own page
+                          {retiredNote ? ` (${retiredNote})` : ""}
+                        </span>
+                      );
+                    }
+                    return (
+                      <>
+                        {live.map((k) => meta.get(k)?.name ?? k).join(", ")}
+                        {retiredNote ? (
+                          <span className="text-muted-foreground"> · {retiredNote}</span>
+                        ) : null}
+                      </>
+                    );
+                  })()}
                 </TD>
                 <TD className="text-center tabular">{peopleByRole[role.key] ?? 0}</TD>
               </TR>
