@@ -90,8 +90,53 @@ const BASELINE = path.resolve(here, "..", "evals", "corpus", "baseline.json");
 const RECORD = process.argv.includes("--baseline");
 const limitArg = process.argv.indexOf("--limit");
 const LIMIT = limitArg > -1 ? Number(process.argv[limitArg + 1]) : Infinity;
-const CONCURRENCY = 6;
+/**
+ * ── `--concurrency N` ─────────────────────────────────────────────────────
+ *
+ * Six was a constant, and on 2026-09-01 it MANUFACTURED THE FAILURE IT THEN
+ * REPORTED: Moonshot answered the burst with 429 "the engine is currently
+ * overloaded", failover went to OpenRouter, and OpenRouter refused with 402.
+ * **39 of 87 questions errored**, and the baseline written from that run was
+ * one this script's own warning correctly calls useless — *"a baseline
+ * recorded during an outage would report every later run as a regression."*
+ *
+ * The finding is real and worth having (see `npm run probe:providers`), but a
+ * measurement instrument should not be the thing under measurement. Six still
+ * being the default is deliberate: it is what the existing baseline was
+ * recorded at, and quietly changing it would make this run and that one
+ * incomparable — which is the population error this repository records three
+ * times. Lower it explicitly when you want a clean run.
+ */
+const cArg = process.argv.indexOf("--concurrency");
+const CONCURRENCY = cArg > -1 ? Math.max(1, Number(process.argv[cArg + 1])) : 6;
 const FORCE = process.argv.includes("--force");
+/**
+ * ── `--tier cheap|medium|strong` (roadmap 6.16.4.2) ────────────────────────
+ *
+ * Forces every question onto one tier instead of letting the router choose.
+ * Service-caller only, which is why it works from here and not from a browser:
+ * `/api/brain/ask` honours `body.tier` when `identity.isServiceCaller`.
+ *
+ * WHAT IT IS FOR. 6.16.4 measured the cheap tier answering the NINE v1
+ * questions 4-5x faster at 9/9, and then said plainly that nine questions
+ * about one fixture client cannot decide a routing change — the population
+ * that can is this corpus, 87 real questions people actually asked. This flag
+ * is what makes that run possible without touching live routing for anybody
+ * else, which reordering the model registry would have done.
+ *
+ * IT IS RECORDED IN THE BASELINE FILE. A baseline captured on a forced tier
+ * and compared against a run on another one is a comparison between two
+ * different systems wearing the same name, and nothing in the file would have
+ * said so.
+ */
+const tierArg = process.argv.indexOf("--tier");
+const TIER = tierArg > -1 ? process.argv[tierArg + 1] : null;
+if (TIER && !["cheap", "medium", "strong"].includes(TIER)) {
+  console.error(`--tier must be cheap, medium or strong (got "${TIER}")`);
+  process.exit(1);
+}
+if (TIER) console.log(`tier: FORCED to ${TIER} (the router is not choosing)`);
+else console.log("tier: router's choice, as in production");
 
 for (const line of fs.readFileSync(path.resolve(here, "..", ".env.local"), "utf8").split("\n")) {
   const m = line.match(/^\s*([A-Z0-9_]+)\s*=\s*(.*)$/);
@@ -337,7 +382,7 @@ async function ask(question) {
     const r = await fetch(`${BASE}/api/brain/ask`, {
       method: "POST",
       headers: { "content-type": "application/json", "x-brain-service-token": TOKEN },
-      body: JSON.stringify({ question }),
+      body: JSON.stringify(TIER ? { question, tier: TIER } : { question }),
     });
     const j = await r.json();
     const answer = j.answer ?? "";
@@ -381,6 +426,9 @@ if (RECORD) {
         note: "Reference answers for regression detection, reduced to facts. Regenerate with scripts/corpus-run.mjs --baseline.",
         recorded_at: new Date().toISOString(),
         target: BASE,
+        // See --tier's comment: a baseline that does not say which tier
+        // produced it can be diffed against a different one silently.
+        tier: TIER ?? "router",
         count: results.length,
         results: results.map(({ question, facts, error }) => ({ question, facts, error })),
       },
@@ -403,6 +451,34 @@ if (!fs.existsSync(BASELINE)) {
   process.exit(1);
 }
 const baseline = JSON.parse(fs.readFileSync(BASELINE, "utf8"));
+
+/**
+ * SAY SO WHEN THE TWO SIDES WERE PRODUCED BY DIFFERENT SYSTEMS.
+ *
+ * A baseline recorded on the router's choice, diffed against a run forced to
+ * one tier, is not a regression report — it is a comparison between two
+ * configurations, and every difference it prints is expected. That is a
+ * legitimate thing to want (it is exactly what 6.16.4.2 asks for) and an
+ * illegitimate thing to READ AS A REGRESSION, so it is announced at the top
+ * rather than left for somebody to work out from the numbers.
+ *
+ * Older baselines carry no `tier` field at all. Absent is reported as
+ * "unrecorded" and never as "router": this file has too many entries about a
+ * missing value being read as a benign one.
+ */
+const baselineTier = baseline.tier ?? null;
+const runTier = TIER ?? "router";
+if (baselineTier === null) {
+  console.log(
+    "\n  NOTE  this baseline predates tier recording, so which tier produced it is UNRECORDED — not 'the router'."
+  );
+} else if (baselineTier !== runTier) {
+  console.log(
+    `\n  ⚠  BASELINE TIER ${baselineTier} vs THIS RUN ${runTier} — this is a CONFIGURATION COMPARISON, not a regression report.`
+  );
+  console.log("     Every difference below is a difference between two systems. Read it that way.");
+}
+
 const before = new Map(baseline.results.map((r) => [r.question, r]));
 
 const setDiff = (a = [], b = []) => ({
