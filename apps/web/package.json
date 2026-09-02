@@ -218,7 +218,8 @@
     "eval:runnable-syncs": "node evals/runnable-syncs.mjs",
     "eval:source-registry-gate": "node evals/source-registry-gate.mjs",
     "eval:column-priority": "node evals/column-priority.mjs",
-    "eval:figure-check": "node evals/figure-check.mjs"
+    "eval:figure-check": "node evals/figure-check.mjs",
+    "measure:cache": "node scripts/measure-cache.mjs"
   },
   "dependencies": {
     "@ai-sdk/anthropic": "^4.0.46",

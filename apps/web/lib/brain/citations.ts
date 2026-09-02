@@ -68,6 +68,34 @@ export interface Citation {
    */
   match?: string[];
   /**
+   * WHAT KIND OF EVIDENCE THIS IS — roadmap 5.10.
+   *
+   * `quoted` (the default, and every record citation): a distinctive value
+   * from this row appears verbatim in the answer, so the answer demonstrably
+   * used it. That is the guarantee this module is built on and it is not
+   * being loosened.
+   *
+   * `retrieved`: the model was HANDED this document as context for this turn
+   * and there were few enough of them that "it informed the answer" is a fair
+   * statement. It is a WEAKER claim, and it is rendered as a weaker claim
+   * rather than smuggled in beside the strong ones.
+   *
+   * ── WHY THIS EXISTS AT ALL ──────────────────────────────────────────────
+   *
+   * Measured for 5.10: **the "Based on:" line had never once named a knowledge
+   * document.** The match value was the document's whole title, and an answer
+   * about the Compliance plan does not contain the string "WordPress Website
+   * Maintenance Packages and Prices — Basic, Optimize, Compliance, Secure".
+   * Every knowledge citation was dropped on every question, so a reader was
+   * never told which SOP an answer rested on.
+   *
+   * The obvious fix — matching looser strings from the body — was rejected:
+   * an SOP answer PARAPHRASES, so verbatim matching would still miss almost
+   * everything, and every string short enough to hit would be short enough to
+   * hit the wrong document. **So the claim changed instead of the evidence.**
+   */
+  evidence?: "quoted" | "retrieved";
+  /**
    * For a knowledge document, the corpus it actually came from — its own
    * `knowledge_documents.source`.
    *
@@ -111,6 +139,17 @@ function dateForms(v: unknown): string[] {
   const yr = d.getUTCFullYear();
   return [iso.slice(0, 10), `${day} ${mon} ${yr}`, `${mon} ${day}, ${yr}`];
 }
+
+/**
+ * Above this many retrieved documents, a knowledge citation must earn its
+ * place the same way a record does.
+ *
+ * Three, because `knowledge_search` returns the top matches and a question
+ * answered from four or more SOPs at once is not one anybody can attribute to
+ * a document anyway. Chosen as the point where "the model was given this"
+ * stops being a fair claim, not tuned to make a number look good.
+ */
+const RETRIEVED_EVIDENCE_MAX = 3;
 
 /** Values distinctive enough to prove a record was used. Never the client name. */
 function distinctive(...vals: unknown[]): string[] {
@@ -241,7 +280,15 @@ export function extractCitations(toolName: string, result: unknown): Citation[] 
       break;
 
     case "knowledge_search": {
-      for (const d of arr("documents")) {
+      // HOW MANY CAME BACK IS THE WHOLE GATE. The "it was handed to the
+      // model" argument holds for two or three documents and dissolves for
+      // twenty: at that point the model is picking from a pile again, which
+      // is the case the verbatim rule exists for. Above the threshold these
+      // fall back to matching on the title and are dropped exactly as before
+      // — a weaker line, honestly weaker.
+      const docs = arr("documents");
+      const handedFew = docs.length > 0 && docs.length <= RETRIEVED_EVIDENCE_MAX;
+      for (const d of docs) {
         const title = clean(d.title);
         if (!title) continue;
         // The TITLE is the ref here, because that is what a person types into
@@ -261,7 +308,10 @@ export function extractCitations(toolName: string, result: unknown): Citation[] 
         out.push({
           system: "sop",
           label: short(title, 60),
+          // Kept, and still the strong path: an answer that names the document
+          // is quoted evidence and is rendered as such.
           match: distinctive(title),
+          ...(handedFew ? { evidence: "retrieved" as const } : {}),
           ...(source ? { sourceKey: source } : {}),
         });
       }
@@ -348,9 +398,11 @@ export function citationsUsedIn(answer: string, citations: readonly Citation[]):
   return citations.filter((c) => {
     const values = c.match ?? [];
     // A citation with no distinctive values cannot prove itself, so it is
-    // dropped rather than kept on the benefit of the doubt.
-    if (values.length === 0) return false;
-    return values.some((v) => v.length >= 4 && text.includes(v.toLowerCase()));
+    // dropped rather than kept on the benefit of the doubt — UNLESS it carries
+    // `retrieved`, which is a different and weaker claim that does not rest on
+    // the answer text at all. See the field's own comment.
+    if (values.some((v) => v.length >= 4 && text.includes(v.toLowerCase()))) return true;
+    return c.evidence === "retrieved";
   });
 }
 
@@ -389,7 +441,12 @@ export function renderCitations(citations: readonly Citation[], max = 6): string
   const shown = unique.slice(0, max);
   const parts = shown.map((c) => {
     const sys = SYSTEM_LABEL[c.system];
-    return c.ref ? `${sys} ${c.ref} (${c.label})` : `${sys}: ${c.label}`;
+    // MARKED, because the two claims are different and a reader who cannot
+    // tell them apart is being told the weaker one is the stronger one. Four
+    // words rather than a symbol: a footnote glyph in a Lark message is a
+    // thing nobody looks up.
+    const how = c.evidence === "retrieved" ? " — retrieved for this question" : "";
+    return (c.ref ? `${sys} ${c.ref} (${c.label})` : `${sys}: ${c.label}`) + how;
   });
 
   const extra = unique.length - shown.length;

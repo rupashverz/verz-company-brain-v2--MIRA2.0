@@ -207,5 +207,76 @@ section("6. IT CITES WHAT THE ANSWER SAYS, not what the tool returned");
   ok("an empty answer cites nothing", citationsUsedIn("", all).length === 0);
 }
 
+
+/**
+ * ── 5.10 — KNOWLEDGE DOCUMENTS, WHICH HAD NEVER ONCE BEEN CITED ───────────
+ *
+ * Measured before the fix: the match value was the document's whole title, and
+ * an answer about the Compliance plan does not contain the string "WordPress
+ * Website Maintenance Packages and Prices — Basic, Optimize, Compliance,
+ * Secure". So every knowledge citation was dropped on every question and a
+ * reader was never told which SOP an answer rested on.
+ *
+ * The fix changes the CLAIM rather than loosening the evidence, and these
+ * cases are here to hold that line: a retrieved document is cited and SAYS it
+ * was retrieved; a record still has to be quoted; and a knowledge_search that
+ * comes back with a pile of documents falls back to the strict rule, because
+ * "the model was handed this" stops being fair at that point.
+ */
+{
+  console.log("\n5.10 — retrieved SOPs, and the line that separates them from quoted records\n");
+  const doc = (title) => ({ title, content: "…", source: "lark_wiki" });
+  const few = extractCitations("knowledge_search", {
+    documents: [doc("How to clear a Cloudflare cache"), doc("SSL renewal SOP")],
+  });
+  ok("a knowledge_search returning a few documents produces citations", few.length === 2, `${few.length}`);
+  ok(
+    "…marked as RETRIEVED, not as quoted",
+    few.every((c) => c.evidence === "retrieved"),
+    few.map((c) => c.evidence ?? "quoted").join(", ")
+  );
+
+  const answer = "Purge the zone from the Cloudflare dashboard, then re-test with a hard refresh.";
+  const kept = citationsUsedIn(answer, few);
+  ok(
+    "…and they SURVIVE an answer that paraphrases rather than quotes the title",
+    kept.length === 2,
+    "this is the whole defect: the answer never repeats a 70-character SOP title"
+  );
+  const line = renderCitations(kept);
+  ok(
+    "…and the rendered line says which kind of evidence it is",
+    /retrieved for this question/.test(line ?? ""),
+    "a reader who cannot tell the two claims apart is being told the weaker one is the stronger one"
+  );
+
+  const many = extractCitations("knowledge_search", {
+    documents: [doc("A"), doc("B"), doc("C"), doc("D")],
+  });
+  ok(
+    "ABOVE the threshold the weak claim is withdrawn",
+    many.every((c) => c.evidence === undefined),
+    "four documents is the model picking from a pile again, which is what the verbatim rule is for"
+  );
+  ok(
+    "…so a paraphrasing answer cites none of them",
+    citationsUsedIn(answer, many).length === 0,
+    "honestly weaker, rather than quietly looser"
+  );
+
+  // AND THE GUARANTEE FOR RECORDS IS UNCHANGED — asserted here rather than
+  // assumed from the sections above, because this change edits the shared
+  // filter and a regression would show up as MORE citations, which reads
+  // like an improvement.
+  const lark = extractCitations("client_360", {
+    service_lines: [{ lark_record_id: "recZZZ", domain_linked: "example.com", plan_name: "Business 40" }],
+  });
+  ok(
+    "a record still has to be QUOTED to be cited",
+    citationsUsedIn("Nothing in this answer names that line.", lark).length === 0,
+    "the strong guarantee is untouched"
+  );
+}
+
 console.log(`\n${pass} passed, ${fail} failed\n`);
 process.exitCode = fail === 0 ? 0 : 1;
