@@ -70,6 +70,7 @@
 {"table_name":"message_templates","column_name":"updated_by"}
 {"table_name":"model_providers","column_name":"status"}
 {"table_name":"model_providers","column_name":"updated_at"}
+{"table_name":"models","column_name":"cached_input_cost_per_mtok"}
 {"table_name":"models","column_name":"fallback_order"}
 {"table_name":"models","column_name":"input_cost_per_mtok"}
 {"table_name":"models","column_name":"min_completion_tokens"}
