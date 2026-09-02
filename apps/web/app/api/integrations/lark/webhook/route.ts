@@ -131,16 +131,53 @@ function cleanQuestion(text: string): string {
  * dedupe work. Failures here are swallowed — a diagnostic that can break the
  * endpoint is worse than no diagnostic.
  */
-async function recordRejection(reason: string, detail?: string) {
+/**
+ * ── IT RECORDS THE PAYLOAD'S SHAPE, AND ONLY ITS SHAPE (2026-09-02) ────────
+ *
+ * This used to record a reason and an event type, and on 2026-09-01 that was
+ * not enough to answer a direct question. Six refusals read `bad_token:
+ * event_type=unknown` — a token present, no `header.event_type`, no `type` —
+ * which rules OUT a v2 `card.action.trigger` (that would have recorded its own
+ * type) and is consistent with Lark's legacy card callback, with several other
+ * things, and with a forged request. **Consistent with is not evidence of**,
+ * and there was nothing stored to settle it.
+ *
+ * So the TOP-LEVEL KEY NAMES are recorded now. `open_id,token,action` and
+ * `schema,header,event` are different senders at a glance, and the difference
+ * is the whole diagnosis.
+ *
+ * **KEYS, NEVER VALUES.** A rejected payload is by definition unauthenticated
+ * and may be hostile, and a real one carries a verification token and a
+ * person's open_id. Logging values would put a live secret in a table the
+ * console renders. Same rule `tool_calls` already follows — summaries, never
+ * payloads — for a different reason and with the same result.
+ *
+ * ── AND THE DEDUPE NO LONGER SWALLOWS A SECOND, DIFFERENT REFUSAL ─────────
+ *
+ * `event_id` was `rejected:<reason>:<minute>`, so two refusals of the same
+ * reason in one minute collided on the primary key and the second was silently
+ * dropped. That is right for a retry storm and wrong for two different senders
+ * — and it was found the moment two test payloads of different shapes produced
+ * one row. The shape is in the key now, so a repeat still collapses and a
+ * DIFFERENT payload does not.
+ */
+async function recordRejection(reason: string, detail?: string, body?: unknown) {
   try {
     const minute = new Date().toISOString().slice(0, 16); // YYYY-MM-DDTHH:MM
+    const keys =
+      body && typeof body === "object" && !Array.isArray(body)
+        ? Object.keys(body as Record<string, unknown>).sort().slice(0, 12).join(",")
+        : "";
+    // Bounded and hashed into the id rather than concatenated: a long or
+    // adversarial key list must not become a long primary key.
+    const shape = keys ? keys.slice(0, 60) : "no-keys";
     await supabaseService()
       .from("lark_events")
       .insert({
-        event_id: `rejected:${reason}:${minute}`,
+        event_id: `rejected:${reason}:${shape}:${minute}`.slice(0, 200),
         event_type: "rejected",
         status: "rejected",
-        error: detail ? `${reason}: ${detail}`.slice(0, 500) : reason,
+        error: `${reason}: ${detail ?? ""}${keys ? ` | keys=${keys}` : ""}`.slice(0, 500),
       });
   } catch {
     /* diagnostics must never take the endpoint down */
@@ -223,7 +260,7 @@ export async function POST(req: NextRequest) {
         : token
           ? "bad_token"
           : "no_token_in_request";
-    await recordRejection(reason, `event_type=${body.header?.event_type ?? body.type ?? "unknown"}`);
+    await recordRejection(reason, `event_type=${body.header?.event_type ?? body.type ?? "unknown"}`, body);
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
 

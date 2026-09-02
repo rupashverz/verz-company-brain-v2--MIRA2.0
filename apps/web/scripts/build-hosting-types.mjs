@@ -109,7 +109,7 @@ if (extra.length) {
   console.log(`\n  (${extra.join(", ")} are in the dropdown and on no plan — kept, they are still real options.)`);
 }
 
-const next = "0200";
+const next = "0201";
 const sql = `-- Verz Company Brain — ${next}: what Laravel's hosting type integers mean.
 --
 -- Roadmap 4.5, open since 2026-08-15 and closed with data Rupash supplied from
