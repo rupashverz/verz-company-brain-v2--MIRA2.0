@@ -1230,6 +1230,45 @@ at it.
   and a change there would silence MIRA in a way indistinguishable from nobody
   asking.
 
+**...EXCEPT INSIDE A THREAD SHE IS ALREADY ANSWERING IN (2026-09-02). The rule
+above still holds for every message that starts something; it does not hold for
+one that continues.** Rupash: *"when somebody tag MIRA in the group then MIRA
+reply in thread and then when the same person reply in the same thread where
+MIRA reply without Tagging MIRA then MIRA doesn't reply."*
+
+**This is the SECOND side effect of this gate, and the fix for the first is why
+it survived.** 2026-08-18 found the gate silently eating group FEEDBACK and
+fixed it for feedback specifically — `detectFeedback` had to return a token
+before the exception applied. So inside one thread the gate let "thanks" through
+and dropped "and what about the hosting?", from the same person, seconds apart.
+Both are one defect: **the gate decides "is MIRA being addressed?" from a single
+message in isolation, and inside a thread she is already answering in, the
+THREAD is the address.** Nobody re-introduces themselves to continue a
+conversation they are in.
+
+- **Four conditions, all required, failing closed on each**: a threaded reply;
+  an ANSWERED turn somewhere in that thread, in that chat; by the SAME person;
+  within `THREAD_FOLLOW_UP_WINDOW_MINUTES` (240). Feedback keeps working as a
+  strict subset, and which of the two a message is stays `detectFeedback`'s
+  call, made once further down, not re-decided at the gate.
+- **SAME PERSON is a deliberate narrowing.** A colleague joining somebody else's
+  thread may be addressing MIRA or may be addressing the asker. Widening is one
+  clause; un-widening means having already answered messages nobody sent.
+- **Widening the query fixed a second, latent bug.** The feedback version
+  matched the thread ROOT alone, so its 30-minute window ran from the OPENER: a
+  thread older than 30 minutes could not be rated on its newest answer at all.
+  Root OR any reply measures from the last thing MIRA actually said.
+- **240 is measured and the constant states the measurement's limits** — p50
+  5.7 min, max 107, and 30 minutes would have dropped 2 of the 6 follow-ups on
+  record. **The sample is CENSORED**: those 6 got through, so they were tagged;
+  every follow-up this bug ate left no row, the same blindness the feedback gap
+  had.
+- **`npm run eval:thread-follow-up`, and it was run against the OLD deploy
+  first** — cases 1-2 passed and case 3 failed, reproducing the report against
+  production. That ordering is not optional here: read the next section, where
+  this same gate once shipped refusing MIRA herself with both refusal cases
+  green.
+
 **TOKENS ARE UNREACHABLE WITHOUT PASSING THREE GATES.** Rupash asked directly,
 worried that an unauthorised person could make MIRA spend money by provoking
 refusals. Traced and confirmed: the model is reached only after (1) MIRA was
