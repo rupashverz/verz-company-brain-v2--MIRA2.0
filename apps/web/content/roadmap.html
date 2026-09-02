@@ -457,11 +457,11 @@ tr.d3 .tl-tx, tr.d4 .tl-tx { color: var(--muted, #6B6663); }
       <div class="progress">
         <div class="progress-head">
           <span class="progress-pct">89%</span>
-          <span class="progress-say"><b>1087</b> done of <b>1224</b> tracked tasks &middot; <b>126</b> to go (21 part done)</span>
+          <span class="progress-say"><b>1093</b> done of <b>1232</b> tracked tasks &middot; <b>126</b> to go (23 part done)</span>
         </div>
         <div class="bar"><i style="width:89%"></i></div>
         <p class="progress-note">
-          <b>11</b> blocked (real work, waiting on something outside this repo)
+          <b>13</b> blocked (real work, waiting on something outside this repo)
           ARE divided by, for the same reason retired is not: blocking a task must not
           be able to raise this number either.
           <b>22</b> gated (designed, waiting on a named trigger) and
@@ -514,7 +514,7 @@ tr.d3 .tl-tx, tr.d4 .tl-tx { color: var(--muted, #6B6663); }
       <p class="doingnow idle"><b>Nothing in hand right now.</b> Next up: <code>1.4.6</code> im.chat.member.bot.deleted_v1 — not subscribed; the row goes stale</p>
 
       <details class="tasklist" open>
-        <summary>Every task, 1255 of them</summary>
+        <summary>Every task, 1263 of them</summary>
         <p class="tl-note">
           Generated from the same lines the bar counts, so the two cannot disagree.
           <b>Part done</b> means started and unfinished — it does <em>not</em> mean somebody is
@@ -1840,7 +1840,7 @@ tr.d3 .tl-tx, tr.d4 .tl-tx { color: var(--muted, #6B6663); }
                 </tbody>
               </table>
             </details><details class="tl-sec">
-              <summary>4. Data quality <span class="tl-count">8/11</span></summary>
+              <summary>4. Data quality <span class="tl-count">10/14</span></summary>
               <table class="tl">
                 <tbody>
                 <tr class="d2">
@@ -1861,8 +1861,20 @@ tr.d3 .tl-tx, tr.d4 .tl-tx { color: var(--muted, #6B6663); }
                   <td class="tl-tx">Four sister-company families — split, per *"you can mark them</td>
                 </tr><tr class="d2">
                   <td class="tl-id"><code>4.5</code></td>
-                  <td class="tl-st"><span class="st-open">Not started</span></td>
-                  <td class="tl-tx">type_of_hosting labels — unresolvable from the database; needs the</td>
+                  <td class="tl-st"><span class="st-part">Part done</span></td>
+                  <td class="tl-tx">type_of_hosting labels — EVERYTHING BUT THE LABELS IS BUILT, and the "unresolvable" claim is now MEASURED rather than asserted.**…</td>
+                </tr><tr class="d3">
+                  <td class="tl-id"><code>4.5.2</code></td>
+                  <td class="tl-st"><span class="st-done">Done</span></td>
+                  <td class="tl-tx">The shape of what is missing, measured: 13 distinct values over 3,358** plans (1,210 more are null), range 1..15 with 9 and 14…</td>
+                </tr><tr class="d3">
+                  <td class="tl-id"><code>4.5.3</code></td>
+                  <td class="tl-st"><span class="st-done">Done</span></td>
+                  <td class="tl-tx">A GENERATOR, NOT AN EMPTY TABLE. Creating hosting_types now and filling it later would be a control that looks configured and is…</td>
+                </tr><tr class="d3">
+                  <td class="tl-id"><code>4.5.4</code></td>
+                  <td class="tl-st"><span class="st-blocked">Blocked</span></td>
+                  <td class="tl-tx">WHAT RUPASH NEEDS TO SEND — one paste.* Open the Laravel admin page with the Type of Hosting Plan* dropdown, right-click it →…</td>
                 </tr><tr class="d3">
                   <td class="tl-id"><code>4.6.2</code></td>
                   <td class="tl-st"><span class="st-done">Done</span></td>
@@ -2045,7 +2057,7 @@ tr.d3 .tl-tx, tr.d4 .tl-tx { color: var(--muted, #6B6663); }
                 </tbody>
               </table>
             </details><details class="tl-sec">
-              <summary>6.2 Infrastructure intelligence <span class="tl-count">6/8</span></summary>
+              <summary>6.2 Infrastructure intelligence <span class="tl-count">10/13</span></summary>
               <table class="tl">
                 <tbody>
                 <tr class="d3">
@@ -2062,8 +2074,28 @@ tr.d3 .tl-tx, tr.d4 .tl-tx { color: var(--muted, #6B6663); }
                   <td class="tl-tx">Live DNS (A and CNAME) via live_site_check</td>
                 </tr><tr class="d3">
                   <td class="tl-id"><code>6.2.4</code></td>
-                  <td class="tl-st"><span class="st-open">Not started</span></td>
-                  <td class="tl-tx">Cloudflare / CDN state — needs the Cloudflare API, not just a probe</td>
+                  <td class="tl-st"><span class="st-part">Part done</span></td>
+                  <td class="tl-tx">Cloudflare / CDN state — the adapter and the probe are BUILT and inert until a token exists.** lib/integrations/cloudflare.ts +…</td>
+                </tr><tr class="d4">
+                  <td class="tl-id"><code>6.2.4.1</code></td>
+                  <td class="tl-st"><span class="st-done">Done</span></td>
+                  <td class="tl-tx">SIZED BEFORE ASKING FOR A CREDENTIAL, 2026-09-01: 12 of 147 live client domains resolve to Cloudflare nameservers — 8% — and Lark…</td>
+                </tr><tr class="d4">
+                  <td class="tl-id"><code>6.2.4.2</code></td>
+                  <td class="tl-st"><span class="st-done">Done</span></td>
+                  <td class="tl-tx">WHY AN API AND NOT A PROBE, concretely. Cloudflare is the one layer an outside probe cannot see through. A 200 with a valid…</td>
+                </tr><tr class="d4">
+                  <td class="tl-id"><code>6.2.4.3</code></td>
+                  <td class="tl-st"><span class="st-done">Done</span></td>
+                  <td class="tl-tx">The probe asks THREE questions, because the first two are not enough. Is the token valid (/user/tokens/verify) · can it list…</td>
+                </tr><tr class="d4">
+                  <td class="tl-id"><code>6.2.4.4</code></td>
+                  <td class="tl-st"><span class="st-done">Done</span></td>
+                  <td class="tl-tx">Inert, and it SAYS so rather than returning empty. No token means configured: false with the reason, never an empty zone list —…</td>
+                </tr><tr class="d4">
+                  <td class="tl-id"><code>6.2.4.5</code></td>
+                  <td class="tl-st"><span class="st-blocked">Blocked</span></td>
+                  <td class="tl-tx">WHAT RUPASH NEEDS TO CREATE — a READ-ONLY token.* dash.cloudflare.com → My Profile → API Tokens → Create Token → Custom token.…</td>
                 </tr><tr class="d3">
                   <td class="tl-id"><code>6.2.5</code></td>
                   <td class="tl-st"><span class="st-done">Done</span></td>
@@ -6168,7 +6200,7 @@ tr.d3 .tl-tx, tr.d4 .tl-tx { color: var(--muted, #6B6663); }
         <table>
           <thead><tr><th>Section</th><th>Done</th><th>Open</th><th></th></tr></thead>
           <tbody>
-          <tr><td>1. Access & identity</td><td class="n">37</td><td class="n">5</td><td class="pcell"><span class="minibar"><i style="width:88%"></i></span> 88%</td></tr><tr><td>2. Admin Console</td><td class="n">95</td><td class="n">16</td><td class="pcell"><span class="minibar"><i style="width:86%"></i></span> 86%</td></tr><tr><td>2.9 Model benchmarking</td><td class="n">5</td><td class="n">0</td><td class="pcell"><span class="minibar"><i style="width:100%"></i></span> 100%</td></tr><tr><td>2.10 Admin console v2 — 🔨 *raised by Rupash 2026-08-17*</td><td class="n">36</td><td class="n">5</td><td class="pcell"><span class="minibar"><i style="width:88%"></i></span> 88%</td></tr><tr><td>2.11 Enterprise-grade sweep</td><td class="n">32</td><td class="n">1</td><td class="pcell"><span class="minibar"><i style="width:97%"></i></span> 97%</td></tr><tr><td>3. Infrastructure</td><td class="n">31</td><td class="n">6</td><td class="pcell"><span class="minibar"><i style="width:84%"></i></span> 84%</td></tr><tr><td>4. Data quality</td><td class="n">8</td><td class="n">2</td><td class="pcell"><span class="minibar"><i style="width:80%"></i></span> 80%</td></tr><tr><td>5. Knowledge — *Plan Phase 3, "ongoing"*</td><td class="n">23</td><td class="n">4</td><td class="pcell"><span class="minibar"><i style="width:85%"></i></span> 85%</td></tr><tr><td>6. MIRA's capability ladder — *Plan Phases 2, 6, 7, 8, 9, 10*</td><td class="n">54</td><td class="n">52</td><td class="pcell"><span class="minibar"><i style="width:51%"></i></span> 51%</td></tr><tr><td>7. Freshdesk AI assistant</td><td class="n">1</td><td class="n">6</td><td class="pcell"><span class="minibar"><i style="width:14%"></i></span> 14%</td></tr><tr><td>8. Commercial / Xero</td><td class="n">0</td><td class="n">6</td><td class="pcell"><span class="minibar"><i style="width:0%"></i></span> 0%</td></tr><tr><td>9. The other Brains</td><td class="n">4</td><td class="n">17</td><td class="pcell"><span class="minibar"><i style="width:19%"></i></span> 19%</td></tr><tr><td>10. Cost staging — *Plan §9*</td><td class="n">2</td><td class="n">5</td><td class="pcell"><span class="minibar"><i style="width:29%"></i></span> 29%</td></tr><tr><td>11. Adoption — *plan §10's third role*</td><td class="n">4</td><td class="n">1</td><td class="pcell"><span class="minibar"><i style="width:80%"></i></span> 80%</td></tr><tr><td>12. The role only Verz can fill — *Plan §10*</td><td class="n">6</td><td class="n">0</td><td class="pcell"><span class="minibar"><i style="width:100%"></i></span> 100%</td></tr><tr><td>13. Money redaction leaked through the byType buckets</td><td class="n">13</td><td class="n">0</td><td class="pcell"><span class="minibar"><i style="width:100%"></i></span> 100%</td></tr><tr><td>15. Platform architecture — Agent / Channel / Reasoner / Model separation</td><td class="n">73</td><td class="n">0</td><td class="pcell"><span class="minibar"><i style="width:100%"></i></span> 100%</td></tr><tr><td>16. The Company Brain platform — speed, learning, and the seams</td><td class="n">663</td><td class="n">8</td><td class="pcell"><span class="minibar"><i style="width:99%"></i></span> 99%</td></tr>
+          <tr><td>1. Access & identity</td><td class="n">37</td><td class="n">5</td><td class="pcell"><span class="minibar"><i style="width:88%"></i></span> 88%</td></tr><tr><td>2. Admin Console</td><td class="n">95</td><td class="n">16</td><td class="pcell"><span class="minibar"><i style="width:86%"></i></span> 86%</td></tr><tr><td>2.9 Model benchmarking</td><td class="n">5</td><td class="n">0</td><td class="pcell"><span class="minibar"><i style="width:100%"></i></span> 100%</td></tr><tr><td>2.10 Admin console v2 — 🔨 *raised by Rupash 2026-08-17*</td><td class="n">36</td><td class="n">5</td><td class="pcell"><span class="minibar"><i style="width:88%"></i></span> 88%</td></tr><tr><td>2.11 Enterprise-grade sweep</td><td class="n">32</td><td class="n">1</td><td class="pcell"><span class="minibar"><i style="width:97%"></i></span> 97%</td></tr><tr><td>3. Infrastructure</td><td class="n">31</td><td class="n">6</td><td class="pcell"><span class="minibar"><i style="width:84%"></i></span> 84%</td></tr><tr><td>4. Data quality</td><td class="n">10</td><td class="n">2</td><td class="pcell"><span class="minibar"><i style="width:83%"></i></span> 83%</td></tr><tr><td>5. Knowledge — *Plan Phase 3, "ongoing"*</td><td class="n">23</td><td class="n">4</td><td class="pcell"><span class="minibar"><i style="width:85%"></i></span> 85%</td></tr><tr><td>6. MIRA's capability ladder — *Plan Phases 2, 6, 7, 8, 9, 10*</td><td class="n">58</td><td class="n">52</td><td class="pcell"><span class="minibar"><i style="width:53%"></i></span> 53%</td></tr><tr><td>7. Freshdesk AI assistant</td><td class="n">1</td><td class="n">6</td><td class="pcell"><span class="minibar"><i style="width:14%"></i></span> 14%</td></tr><tr><td>8. Commercial / Xero</td><td class="n">0</td><td class="n">6</td><td class="pcell"><span class="minibar"><i style="width:0%"></i></span> 0%</td></tr><tr><td>9. The other Brains</td><td class="n">4</td><td class="n">17</td><td class="pcell"><span class="minibar"><i style="width:19%"></i></span> 19%</td></tr><tr><td>10. Cost staging — *Plan §9*</td><td class="n">2</td><td class="n">5</td><td class="pcell"><span class="minibar"><i style="width:29%"></i></span> 29%</td></tr><tr><td>11. Adoption — *plan §10's third role*</td><td class="n">4</td><td class="n">1</td><td class="pcell"><span class="minibar"><i style="width:80%"></i></span> 80%</td></tr><tr><td>12. The role only Verz can fill — *Plan §10*</td><td class="n">6</td><td class="n">0</td><td class="pcell"><span class="minibar"><i style="width:100%"></i></span> 100%</td></tr><tr><td>13. Money redaction leaked through the byType buckets</td><td class="n">13</td><td class="n">0</td><td class="pcell"><span class="minibar"><i style="width:100%"></i></span> 100%</td></tr><tr><td>15. Platform architecture — Agent / Channel / Reasoner / Model separation</td><td class="n">73</td><td class="n">0</td><td class="pcell"><span class="minibar"><i style="width:100%"></i></span> 100%</td></tr><tr><td>16. The Company Brain platform — speed, learning, and the seams</td><td class="n">663</td><td class="n">8</td><td class="pcell"><span class="minibar"><i style="width:99%"></i></span> 99%</td></tr>
           </tbody>
         </table>
       </details>
@@ -9102,8 +9134,13 @@ undo than to decide.</p>
 <li>4.3 ✅ The bundle split — applied, 606 new clients, 902 companies unbundled</li>
 <li>4.4 ✅ Four sister-company families — split, per <em>&quot;you can mark them
 seperate for now&quot;</em></li>
-<li>4.5 ⬜ <code>type_of_hosting</code> labels — unresolvable from the database; needs the
-dropdown&#39;s <code>value=</code> attributes</li>
+<li>4.5 🔨 <strong><code>type_of_hosting</code> labels — EVERYTHING BUT THE LABELS IS BUILT, and the &quot;unresolvable&quot; claim is now MEASURED rather than asserted.</strong> <code>npm run hosting-types &lt;file&gt;</code> takes the Laravel dropdown and writes the migration; nothing exists until it runs.<ul>
+<li>4.5.1 ⚠️ <strong>WHY THE DATA CANNOT SUPPLY THEM, tried 2026-09-01 and worth writing down.</strong> <code>type_of_projects</code> WAS derived without the PHP, by correlating against <code>maintenance_types</code> titles — WordPress-named plans land on raw 1 (98.9%), Shopify-named on raw 3 (99.4%). The same technique against Lark&#39;s hosting lines cannot work: <strong>Lark records the PROVIDER, Laravel records a PLAN TIER.</strong> <code>service_lines.plan_name</code> and <code>.provider</code> hold identical values on every hosting line — 1,002 &quot;GCE Hosting&quot;, 974 &quot;Vodien&quot;, a tail of 15 one-offs — so &quot;GCE Hosting&quot; is the top co-occurrence for raw 1, 2, 4, 5, 10, 11 AND 12 alike, at 43–100%, because it is the top answer for everything. <strong>Two systems recording different facts cannot corroborate each other</strong></li>
+<li>4.5.2 ✅ <strong>The shape of what is missing, measured:</strong> 13 distinct values over <strong>3,358</strong> plans (1,210 more are null), range 1..15 with 9 and 14 never used. The heavy ones are 4 (1,381 plans), 1 (830), 3 (391), 15 (344), 12 (193)</li>
+<li>4.5.3 ✅ <strong>A GENERATOR, NOT AN EMPTY TABLE.</strong> Creating <code>hosting_types</code> now and filling it later would be a control that looks configured and is not — the defect this file records five times. So the script parses the pasted <code>&lt;select&gt;</code> (the <code>value=&quot;N&quot;</code> attributes ARE the integers, which is why the HTML beats a typed list: a list conveys ORDER, and order is an assumption) or a JSON map, and prints migration 0200. It <strong>REFUSES</strong> if any value present on a real plan has no label, because a lookup that cannot name a value 830 plans carry would turn an honest integer into a blank on <code>client_360</code>, and blank reads as &quot;none&quot;. Both paths proven against a fixture</li>
+<li>4.5.4 ⛔ <strong>WHAT RUPASH NEEDS TO SEND — one paste.</strong> Open the Laravel admin page with the <em>Type of Hosting Plan</em> dropdown, right-click it → <strong>Inspect</strong>, right-click the highlighted <code>&lt;select&gt;</code> → <strong>Copy → Copy outerHTML</strong>, save it to a file, and it is one command from there</li>
+</ul>
+</li>
 <li><del>4.6</del> ⚠️ <strong>MEASURED 2026-08-29, and the interesting half was a MONEY LEAK rather than a tidiness problem.</strong> The field is dual-purpose as recorded: <strong>1,476 service lines carry an address</strong>, and <strong>31 of those hold a price</strong> instead — <em>&quot;1 Account - $96.00 per year&quot;</em>, <em>&quot;Based Price / acc - $100.33&quot;</em>, <em>&quot;$348.00 / Upgrading to Linode 40&quot;</em><ul>
 <li><del>4.6.1</del> ⚠️ <strong><code>address</code> is free text and not a MONEY_FIELD, so field-level redaction could not see it.</strong> Proven against production BEFORE fixing: a staff member without <code>client.money</code> received <code>contract_value</code> and <code>price</code> correctly stripped and <strong>$348.00, $96.00 and $972.00 still in the body</strong>. Removing a KEY protects a contract value that is a named column; it does nothing about a price written inside a string</li>
 <li><del>4.6.2</del> ✅ <strong>Adding <code>address</code> to MONEY_FIELDS would have been the WRONG fix</strong> — it strips <strong>1,351 real postal addresses</strong> to hide 31 prices. The channel is the problem, not the column, so <code>stripDeep</code> now walks string VALUES through 16.E.6’s proven money-text patterns instead of growing a second key list. Verified live: without the capability, no dollar amounts and the placeholder present; with it, <code>$348.00 · $96.00 · $972.00</code> intact</li>
@@ -9236,7 +9273,14 @@ Money; Sales gained tickets and knowledge</li>
 </li>
 <li><p>6.2.3 ✅ Live DNS (A and CNAME) via <code>live_site_check</code></p>
 </li>
-<li><p>6.2.4 ⬜ Cloudflare / CDN state — needs the Cloudflare API, not just a probe</p>
+<li><p>6.2.4 🔨 <strong>Cloudflare / CDN state — the adapter and the probe are BUILT and inert until a token exists.</strong> <code>lib/integrations/cloudflare.ts</code> + <code>npm run probe:cloudflare</code>.</p>
+<ul>
+<li>6.2.4.1 ✅ <strong>SIZED BEFORE ASKING FOR A CREDENTIAL, 2026-09-01: 12 of 147 live client domains resolve to Cloudflare nameservers — 8%</strong> — and Lark independently records <strong>11 <code>CloudFlare Pro</code> service lines</strong>, which corroborates it from the other side. So this covers about a dozen zones, not the estate, and that is on the record so a thin result is not later read as a broken integration</li>
+<li>6.2.4.2 ✅ <strong>WHY AN API AND NOT A PROBE, concretely.</strong> Cloudflare is the one layer an outside probe cannot see through. A 200 with a valid certificate says nothing about <strong>Development Mode</strong> left on (caching bypassed, origin takes every hit, and it expires by itself which is why nobody notices), or <strong>SSL = flexible</strong> — which serves the BROWSER a padlock over an unencrypted origin hop and looks perfect from outside. Those two plus <code>always_use_https</code>, <code>min_tls_version</code> and <code>browser_cache_ttl</code> are what the probe reads</li>
+<li>6.2.4.3 ✅ <strong>The probe asks THREE questions, because the first two are not enough.</strong> Is the token valid (<code>/user/tokens/verify</code>) · can it list zones (a valid token with no <code>Zone:Read</code> passes the first) · <strong>are those OUR clients&#39; zones</strong> (a token on the wrong account passes both and is useless). Stopping at the first is exactly the mistake <code>probe:providers</code> made twice today — a check that succeeds on a request nobody makes</li>
+<li>6.2.4.4 ✅ <strong>Inert, and it SAYS so rather than returning empty.</strong> No token means <code>configured: false</code> with the reason, never an empty zone list — the same null-vs-empty rule <code>client_360</code> and <code>connection:test</code> already follow. Nothing is registered as a MIRA tool yet, deliberately: a tool that answers &quot;not configured&quot; is the control-that-looks-configured defect again. <strong>GET only</strong>, so CLAUDE.md&#39;s never-write-to-a-source rule holds by construction</li>
+<li>6.2.4.5 ⛔ <strong>WHAT RUPASH NEEDS TO CREATE — a READ-ONLY token.</strong> dash.cloudflare.com → <em>My Profile → API Tokens → Create Token → Custom token</em>. Permissions: <strong>Zone · Zone · Read</strong> and <strong>Zone · Zone Settings · Read</strong>, nothing else. Zone Resources: <em>Include · All zones from an account · (the Verz account)</em>. Then <code>CLOUDFLARE_API_TOKEN</code> into <code>apps/web/.env.local</code> and the Vercel project. <code>npm run probe:cloudflare</code> prints these steps itself when the token is absent</li>
+</ul>
 </li>
 <li><p>6.2.5 ✅ Reachability and HTTP status, including the redirect chain</p>
 </li>

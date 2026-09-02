@@ -220,7 +220,9 @@
     "eval:column-priority": "node evals/column-priority.mjs",
     "eval:figure-check": "node evals/figure-check.mjs",
     "measure:cache": "node scripts/measure-cache.mjs",
-    "probe:providers": "node scripts/probe-providers.mjs"
+    "probe:providers": "node scripts/probe-providers.mjs",
+    "probe:cloudflare": "node scripts/probe-cloudflare.mjs",
+    "hosting-types": "node scripts/build-hosting-types.mjs"
   },
   "dependencies": {
     "@ai-sdk/anthropic": "^4.0.46",
