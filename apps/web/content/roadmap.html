@@ -479,7 +479,7 @@ tr.d3 .tl-tx, tr.d4 .tl-tx { color: var(--muted, #6B6663); }
       <div class="counts">
         <div class="count"><b>22</b><span>sections</span></div>
         <div class="count"><b>131</b><span>headings</span></div>
-        <a class="count count-link is-you" href="#roadblocks"><b>14</b><span>waiting on you</span></a>
+        <a class="count count-link is-you" href="#roadblocks"><b>7</b><span>waiting on you</span></a>
         <div class="count"><b>22</b><span>gated on a trigger</span></div>
         <a class="count count-link" href="#phase-g-on-trigger-only-never-ahead"><b>15</b><span>Phase G &middot; on trigger only</span></a>
       </div>
@@ -496,13 +496,6 @@ tr.d3 .tl-tx, tr.d4 .tl-tx { color: var(--muted, #6B6663); }
         <li><b>R39</b> &mdash; The VPS now EXISTS (R5 closed 2026-08-28) — what is left is Playwright on it, and your list of which forms matter.</li>
         <li><b>R40</b> &mdash; Prove the test email ARRIVED, not just that the site sent it.</li>
         <li><b>R41</b> &mdash; Forms that only exist after a click (JavaScript-built popups).</li>
-        <li><b>R21</b> &mdash; Two-factor: the switch now EXISTS (0066), and the recommendation is not to use it yet.</li>
-        <li><b>R23</b> &mdash; Are the session limits right?</li>
-        <li><b>R24</b> &mdash; PDPA: there is no way to export or erase one person's data.</li>
-        <li><b>R16</b> &mdash; The nightly backup now puts real client data in git — names, emails, phone numbers, contract values, on a private branch of a private repo.</li>
-        <li><b>R45</b> &mdash; Which department is second — Sales, Web or Digital Marketing. §9 holds what each would need to know; the choice decides which one gets built as proof that a third is configuration</li>
-        <li><b>R46</b> &mdash; Does any client contract forbid external processing?</li>
-        <li><b>R49</b> &mdash; What does "erase" mean at the source systems? 16.B.21 suppresses our copy and the syncs can no longer re-create it.</li>
         </ol>
       </div>
 
@@ -6580,8 +6573,8 @@ for the record, struck through.</p>
 <td>§2.12.1 — and it is the prerequisite for real step-up auth before export</td>
 </tr>
 <tr>
-<td>R21</td>
-<td><strong>Two-factor: the switch now EXISTS (0066), and the recommendation is not to use it yet.</strong> Rupash asked how mandatory would be turned on and off, which it could not be — enforcement followed enrolment and nothing else. <code>BRAIN_MFA_REQUIRED</code> is now a setting (<code>off</code> / <code>admins</code>) on Platform → Settings, audited like every other change, enforced in <code>requireAdmin()</code> rather than middleware, and impossible to switch on from an account with no factor of its own. <strong>What is still open is the decision, and the advice is: leave it off while there is one administrator</strong> — it protects nothing today (he is already enrolled) and adds a way to be locked out. Turn it on the day a second person holds <code>admin</code>. <strong>The real gap is recovery</strong>: save the TOTP secret in a password manager, or enrol the same secret on a second device, so the Supabase dashboard is a backstop rather than the only door</td>
+<td><del>R21</del></td>
+<td><strong>DECIDED 2026-09-03: STAYS OFF FOR NOW, Rupash will enable it himself later</strong> — <em>“I will on it later”</em>. Closed as a decision rather than left open, because the switch is built and the only remaining act is his. <strong>Before turning it on, have a recovery method that is not this laptop</strong>: he is the sole administrator, and <code>BRAIN_MFA_REQUIRED=admins</code> enforces in <code>requireAdmin()</code>, so a lost authenticator locks the only person who can unlock it. Original: <strong>the switch now EXISTS (0066), and the recommendation was not to use it yet.</strong> Rupash asked how mandatory would be turned on and off, which it could not be — enforcement followed enrolment and nothing else. <code>BRAIN_MFA_REQUIRED</code> is now a setting (<code>off</code> / <code>admins</code>) on Platform → Settings, audited like every other change, enforced in <code>requireAdmin()</code> rather than middleware, and impossible to switch on from an account with no factor of its own. <strong>What is still open is the decision, and the advice is: leave it off while there is one administrator</strong> — it protects nothing today (he is already enrolled) and adds a way to be locked out. Turn it on the day a second person holds <code>admin</code>. <strong>The real gap is recovery</strong>: save the TOTP secret in a password manager, or enrol the same secret on a second device, so the Supabase dashboard is a backstop rather than the only door</td>
 <td>a decision, plus two minutes</td>
 <td>§2.12.1</td>
 </tr>
@@ -6592,14 +6585,14 @@ for the record, struck through.</p>
 <td>§2.12.1 — detection rather than a block</td>
 </tr>
 <tr>
-<td>R23</td>
-<td><strong>Are the session limits right?</strong> Four hours idle, seven days absolute. Both are guesses at what suits one person working through the day, and both are env-overridable (<code>BRAIN_IDLE_TIMEOUT_MINUTES</code>, <code>BRAIN_SESSION_MAX_MINUTES</code>). Tell me if being signed out at four hours is annoying rather than reassuring</td>
+<td><del>R23</del></td>
+<td><strong>CONFIRMED 2026-09-03 — four hours idle and seven days absolute are right.</strong> Rupash: <em>“Okay”</em>. They were guesses when written, and are now a checked judgement rather than an unexamined default; both stay env-overridable (<code>BRAIN_IDLE_TIMEOUT_MINUTES</code>, <code>BRAIN_SESSION_MAX_MINUTES</code>) if that ever changes. Original question: <strong>are the session limits right?</strong> Four hours idle, seven days absolute. Both are guesses at what suits one person working through the day, and both are env-overridable (<code>BRAIN_IDLE_TIMEOUT_MINUTES</code>, <code>BRAIN_SESSION_MAX_MINUTES</code>). Tell me if being signed out at four hours is annoying rather than reassuring</td>
 <td>a judgement</td>
 <td>§2.12.1</td>
 </tr>
 <tr>
-<td>R24</td>
-<td><strong>PDPA: there is no way to export or erase one person&#39;s data.</strong> This database holds thousands of named contacts at client companies — names, emails, phone numbers — and nothing in the console can answer &quot;send me everything you hold on me&quot; or &quot;delete it&quot;. That is a legal exposure rather than a feature gap, and whether it matters is a business call rather than mine</td>
+<td><del>R24</del></td>
+<td><strong>DECIDED 2026-09-03: NOT BUILDING IT — Rupash accepts the exposure.</strong> <em>“accept the exposure”</em>. <strong>This closes as an ACCEPTED RISK, not as a solved problem, and the row says so in those words</strong> so nobody later reads a struck id as “handled”. What remains true: the database holds <strong>5,142 contacts</strong> — names, emails, phone numbers — at client companies, and nothing in the console can answer <em>“send me everything you hold on me”</em> or <em>“delete it”</em>. That is a legal question rather than a feature gap, and it was his call to make. <strong>REOPEN THE MOMENT A REQUEST ARRIVES</strong>, because at that point the work becomes urgent and unbudgeted; <code>data_subject_suppressions</code> (16.B.21) already exists as the half that would do the suppressing. Original: <strong>PDPA: there is no way to export or erase one person&#39;s data.</strong> This database holds thousands of named contacts at client companies — names, emails, phone numbers — and nothing in the console can answer &quot;send me everything you hold on me&quot; or &quot;delete it&quot;. That is a legal exposure rather than a feature gap, and whether it matters is a business call rather than mine</td>
 <td>a decision</td>
 <td>§2.12.7</td>
 </tr>
@@ -6616,8 +6609,8 @@ for the record, struck through.</p>
 <td>§2.12.5 — you have already ruled that Laravel&#39;s templates stay untouched</td>
 </tr>
 <tr>
-<td>R16</td>
-<td><strong>The nightly backup now puts real client data in git</strong> — names, emails, phone numbers, contract values, on a private branch of a private repo. You asked for GitHub backups and that is what it is; anyone with read access to the repo can now read every client record. Alternative is a separate private repo with its own access list</td>
+<td><del>R16</del></td>
+<td><strong>DECIDED 2026-09-03: KEEP IT IN GIT.</strong> Rupash: <em>“keep as repo is private”</em>. So repository access is now, explicitly and knowingly, the only thing between every client record and the internet — which is a decision somebody made rather than a default nobody reviewed, and that is the difference this row exists to record. <strong>The alternatives were offered and declined</strong>: a separate private repo with its own access list (so a code collaborator is not automatically a data collaborator), or encrypted object storage. <strong>REOPEN IF</strong> anyone is granted read access to this repository who should not read client data — today that population is one person, and the decision is only as safe as that stays true. Original finding: <strong>the nightly backup puts real client data in git</strong> — names, emails, phone numbers, contract values, on a private branch of a private repo. You asked for GitHub backups and that is what it is; anyone with read access to the repo can now read every client record. Alternative is a separate private repo with its own access list</td>
 <td>a decision</td>
 <td>nothing blocked either way</td>
 </tr>
@@ -6658,14 +6651,14 @@ for the record, struck through.</p>
 <td>16.D.3, gated on 16.D.5</td>
 </tr>
 <tr>
-<td>R45</td>
-<td><strong>Which department is second</strong> — Sales, Web or Digital Marketing. §9 holds what each would need to know; the choice decides which one gets built as proof that a third is configuration</td>
+<td><del>R45</del></td>
+<td><strong>DECIDED 2026-09-03: SALES IS SECOND, and not to be built yet.</strong> Rupash: <em>“Sales will be second but no need to build now”</em>. The choice is what this row asked for; the timing is separate and stays his. <strong>It matters beyond Sales</strong>: the second department is the proof that a third is configuration rather than a rebuild, so when it is built the test is not “does Sales work” but “how much code did Sales need”. §9 holds what it would need to know. Original: <strong>which department is second</strong> — Sales, Web or Digital Marketing — Sales, Web or Digital Marketing. §9 holds what each would need to know; the choice decides which one gets built as proof that a third is configuration</td>
 <td>a decision</td>
 <td>16.F.5</td>
 </tr>
 <tr>
-<td>R46</td>
-<td><strong>Does any client contract forbid external processing?</strong> If yes, local models stop being a Phase G trigger and become a Phase D requirement, which changes the VPS spec from 2 GB to a GPU host. Asked now because it is the one answer that would reshape the plan</td>
+<td><del>R46</del></td>
+<td><strong>ANSWERED 2026-09-03: NO.</strong> Rupash: <em>“no”</em>. <strong>This was the one answer that could have reshaped the plan and it does not.</strong> Local models stay a Phase G option rather than becoming a Phase D requirement, so the VPS spec stays a small box instead of a GPU host, and the cost profile is unchanged. Recorded because a future session weighing local inference will want to know this was ASKED and answered rather than never considered. Original: <strong>does any client contract forbid external processing?</strong> If yes, local models stop being a Phase G trigger and become a Phase D requirement, which changes the VPS spec from 2 GB to a GPU host. Asked now because it is the one answer that would reshape the plan</td>
 <td>a decision</td>
 <td>ADR §12, Phase G</td>
 </tr>
@@ -6682,8 +6675,8 @@ for the record, struck through.</p>
 <td>—</td>
 </tr>
 <tr>
-<td>R49</td>
-<td><strong>What does &quot;erase&quot; mean at the source systems?</strong> 16.B.21 suppresses our copy and the syncs can no longer re-create it. Laravel, Lark and Freshdesk still hold the person, and only you can act there. A PDPA response saying &quot;erased&quot; while the record is still in the CRM is a false statement, so the console needs to say which of the two it did — and that wording is a business decision rather than a technical one</td>
+<td><del>R49</del></td>
+<td><strong>DECIDED 2026-09-03: NEVER DELETE AT SOURCE.</strong> Rupash: <em>“don’t delete from source as I don’t want to touch the source”</em>. <strong>Consistent with this system’s founding rule</strong> — nothing is ever written back to Laravel, Lark or Freshdesk — and it settles the wording question this row asked: any future erasure is a TWO-STEP one, and must be described as <em>“removed from the Brain; still present in Laravel, Lark and Freshdesk”</em>. <strong>A response that says “erased” would be a false statement</strong>, and that sentence is the whole point of the row. Largely moot while R24 stands (nothing is being built), but the policy is now recorded rather than left to be re-decided under time pressure. Original: <strong>what does “erase” mean at the source systems?</strong> 16.B.21 suppresses our copy and the syncs can no longer re-create it. Laravel, Lark and Freshdesk still hold the person, and only you can act there. A PDPA response saying &quot;erased&quot; while the record is still in the CRM is a false statement, so the console needs to say which of the two it did — and that wording is a business decision rather than a technical one</td>
 <td>a decision</td>
 <td>16.B.21.9, and the wording of any response to a real request</td>
 </tr>
