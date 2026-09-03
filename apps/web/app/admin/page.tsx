@@ -297,9 +297,16 @@ export default async function AdminOverview() {
       href: "/admin/knowledge",
       severity: "medium",
     });
-  } else if (wikiPulledDaysAgo > 30) {
+  } else if (wikiPulledDaysAgo > 2) {
+    // WAS `> 30`, AND SAID THE SYNC HAD NO SCHEDULE (corrected 2026-09-03).
+    // Both halves were written when the wiki sync was genuinely manual, and
+    // both stopped being true when it went nightly (§3.2.6). A 30-day
+    // threshold on a DAILY sync is not a warning, it is a month of silence:
+    // by the time it fires the SOP corpus has been stale for four weeks and
+    // MIRA has been answering policy questions from it the whole time. Two
+    // days is one missed night plus slack.
     attention.push({
-      text: `SOPs last pulled from Lark ${Math.round(wikiPulledDaysAgo)} days ago — this sync has no schedule, so the corpus is only as current as the last manual run`,
+      text: `SOPs last pulled from Lark ${Math.round(wikiPulledDaysAgo)} days ago — this sync runs nightly at 03:00, so more than a day means it has stopped`,
       href: "/admin/knowledge",
       severity: "medium",
     });

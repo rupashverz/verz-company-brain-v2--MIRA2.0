@@ -1,0 +1,96 @@
+name: Daily sync report
+# Roadmap §3.2.7.
+#
+# 22:30 UTC is 06:30 Singapore — after the last overnight sync (live site
+# checks, 05:30) and before the working day, so the answer is waiting rather
+# than arriving mid-morning. Every scheduled job in this repo is written in UTC
+# with the Singapore time in a comment, because GitHub cron has no timezone and
+# a job that silently runs at 14:30 local is a job nobody notices is wrong.
+#
+# ONE MESSAGE, ALWAYS SENT. Rupash, 2026-09-03: *"when the sync is done for all
+# these then will MIRA inform me in just one message (not multiple messages)
+# that the sync has successfully happened, or if any sync not done then also
+# inform?"* The five existing `if: failure()` steps cover the failures — one
+# message per workflow, at five different times of night — and say nothing at
+# all when everything worked. The two states he asked about are exactly the two
+# that were not reported.
+#
+# IT READS STATE, NOT WORKFLOW OUTCOMES, and that is the whole design. A step
+# inside a workflow cannot report that the workflow never ran: GitHub's cron is
+# best-effort and skips under load, and a job disabled, renamed or malformed
+# simply stops. An `if: failure()` step in a job that never started is not a
+# failed alert, it is no alert — silence indistinguishable from success. So the
+# script reads `connections.last_run_at`, which every sync writes on finishing,
+# and reports STALE separately from FAILED because they need different
+# responses.
+#
+# THIS JOB IS THEREFORE ALSO THE ONE THAT MUST NOT FAIL SILENTLY ITSELF, which
+# is why it carries its own failure step like every other scheduled workflow.
+# Nothing watches the watcher; that is a known limit, not an oversight.
+on:
+  schedule:
+    - cron: "30 22 * * *" # 06:30 Singapore
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: "Print the message instead of sending it"
+        type: boolean
+        default: false
+
+concurrency:
+  group: daily-sync-report
+  cancel-in-progress: false
+
+jobs:
+  report:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          # 22, matching every other scheduled job here: @supabase/supabase-js
+          # needs a native WebSocket, which Node 20 does not have.
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: apps/web/package-lock.json
+
+      - name: Install dependencies
+        working-directory: apps/web
+        run: npm ci
+
+      - name: Send the report
+        working-directory: apps/web
+        env:
+          NEXT_PUBLIC_SUPABASE_URL: ${{ secrets.NEXT_PUBLIC_SUPABASE_URL }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+          LARK_APP_ID: ${{ secrets.LARK_APP_ID }}
+          LARK_APP_SECRET: ${{ secrets.LARK_APP_SECRET }}
+          LARK_NOTIFY_OPEN_ID: ${{ secrets.LARK_NOTIFY_OPEN_ID }}
+        run: node scripts/send-sync-report.mjs ${{ inputs.dry_run && '--dry-run' || '' }}
+
+      # SAY SO WHEN THIS FAILS — §3.2.5. A report that cannot reach Lark is
+      # itself a silent failure, and this is the one job whose silence would be
+      # read as "everything synced".
+      - name: Say so in Lark
+        if: failure()
+        working-directory: apps/web
+        env:
+          LARK_APP_ID: ${{ secrets.LARK_APP_ID }}
+          LARK_APP_SECRET: ${{ secrets.LARK_APP_SECRET }}
+          LARK_NOTIFY_OPEN_ID: ${{ secrets.LARK_NOTIFY_OPEN_ID }}
+        run: |
+          node --input-type=module -e "
+          import('./scripts/notify-lark.mjs').then(m => m.notifyLark(process.env, {
+            ok: false,
+            title: 'Daily sync report',
+            lines: [
+              'The 06:30 sync roll-up did not run, so this morning nothing checked whether the overnight syncs worked.',
+              'That is not the same as a sync having failed — it means nobody looked.',
+              'Check /admin/platform for last-run times.'
+            ],
+            detail: '${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}'
+          }));
+          "
