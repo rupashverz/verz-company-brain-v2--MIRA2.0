@@ -131,6 +131,7 @@ jobs:
           FRESHDESK_DOMAIN=${{ secrets.FRESHDESK_DOMAIN }}
           FRESHDESK_API_KEY=${{ secrets.FRESHDESK_API_KEY }}
           LARK_CLI_PROFILE=${{ secrets.LARK_APP_ID }}
+          OPENROUTER_API_KEY=${{ secrets.OPENROUTER_API_KEY }}
           EOF
 
       - name: Sync Freshdesk
