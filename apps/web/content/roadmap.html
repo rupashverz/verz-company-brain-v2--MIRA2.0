@@ -490,7 +490,7 @@ tr.d3 .tl-tx, tr.d4 .tl-tx { color: var(--muted, #6B6663); }
         Work continues around them; each one names what it is holding up.</p>
         <ol>
         <li><b>R8</b> &mdash; THE DOCUMENT EXISTS AND IS GATED — what is left is two decisions, not drafting (re-scoped 2026-09-03 after Rupash said yes to a draft).</li>
-        <li><b>R39</b> &mdash; The VPS now EXISTS (R5 closed 2026-08-28) — what is left is Playwright on it, and your list of which forms matter.</li>
+        <li><b>R39</b> &mdash; PLAYWRIGHT IS INSTALLED AND PROVEN; BROWSER MODE IS OFF PENDING A FORM SELECTOR (2026-09-03).</li>
         <li><b>R40</b> &mdash; Prove the test email ARRIVED, not just that the site sent it.</li>
         <li><b>R41</b> &mdash; Forms that only exist after a click (JavaScript-built popups).</li>
         </ol>
@@ -6541,9 +6541,15 @@ for the record, struck through.</p>
 </tr>
 <tr>
 <td>R39</td>
-<td><strong>The VPS now EXISTS (R5 closed 2026-08-28) — what is left is Playwright on it, and your list of which forms matter.</strong> <em>This item used to read &quot;stand up the VPS, then switch the forms&quot;; that half is done.</em> Direct POST proves the handler and the mail send and runs today on GitHub Actions; it cannot see front-end failure — a form widget that stopped rendering, a submit button wired to a script that throws — because it never executes the page&#39;s JavaScript. The browser method is <strong>built and tested and inert</strong>: <code>npm i playwright &amp;&amp; npx playwright install chromium</code> on a machine that can run Chromium, then set individual forms to <em>Real browser</em> in the console. No code change. Until then those forms report <em>&quot;not attempted — needs Playwright&quot;</em>, never a silent pass</td>
-<td>a server</td>
-<td>§2.12.26</td>
+<td><strong>PLAYWRIGHT IS INSTALLED AND PROVEN; BROWSER MODE IS OFF PENDING A FORM SELECTOR</strong> <em>(2026-09-03)</em>. The checker itself was already written — <code>lib/site-health/browser-check.mjs</code>, an optional dynamic import reporting a missing Playwright as <em>“not attempted, here is why”</em> rather than as a broken form. <strong>What was left was the browser, and it is now installed WHERE THE CHECKER RUNS — GitHub Actions, not the VPS.</strong> The roadmap said VPS; that was written when the VPS was the only place anything ran unattended and stopped being true the day <code>live-site-checks.yml</code> took over the site checks — the same stale-premise shape as <em>“the Lark sync cannot be scheduled anywhere”</em>. No client site whitelists by IP (the one reason the Laravel sync genuinely cannot leave the VPS), and the VPS is shared with a different live project, so ≈400 MB of Chromium and a second cron there buys nothing. <code>continue-on-error</code> on the install step, so a runner problem degrades to the POST check instead of raising a false alarm on somebody’s website. <strong>PROVEN AGAINST A LIVE FORM before wiring: real navigation, 5 fields filled, submitted, success detected, 26.4s.</strong></td>
+<td>done, except the selector below</td>
+<td>R40, R41</td>
+</tr>
+<tr>
+<td>R39.1</td>
+<td>⚠️ <strong>AND IT IMMEDIATELY FOUND SOMETHING BETTER THAN ITSELF: NEITHER CHECK RECORDS WHICH FORM IT SUBMITTED.</strong> Marking one form <code>method: “browser”</code> produced <code>form_broken</code> on a site the POST check calls healthy — same URL, same night: POST said <em>“the site sent the enquiry”</em> with the plugin naming <code>wp_mail, phpmailer, contact_form_7</code>, browser said <em>“the site accepted the submission, but no email send was observed on any monitored path”</em>. <strong>Neither is wrong.</strong> Read directly in a browser, <code>seo.verzdesign.com</code> carries <strong>TWO Contact Form 7 forms on its homepage and THREE on <code>/contact-us/</code></strong> (<code>f21580</code>, <code>f21590</code>, <code>f254</code>), all 5–6 fields — so the two checks can each have submitted a DIFFERENT form and their verdicts are not comparable. A watchlist entry names a URL, not a form, and neither path records the id it used. <strong>The fix is a selector on the form entry</strong> (the CF7 id, or a CSS selector) so both methods target the same named form and a disagreement means something. Browser mode is reverted to <code>post</code> until then, because a nightly red on a question nobody has answered is how a job stops being read — the same argument that gated the wiki sync. <strong>Worth Rupash’s eye either way: if those two homepage forms are not both configured to send mail, one of them is showing visitors a success message and dropping the enquiry</strong>, which is exactly the failure this feature exists to catch and cannot yet prove</td>
+<td>a selector, then re-enable</td>
+<td>R40</td>
 </tr>
 <tr>
 <td>R40</td>

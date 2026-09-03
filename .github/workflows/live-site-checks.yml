@@ -77,6 +77,38 @@ jobs:
         working-directory: apps/web
         run: npm ci
 
+      # ── R39: THE BROWSER, AND WHY IT IS HERE AND NOT ON THE VPS ──────────
+      #
+      # The roadmap said "Playwright on the VPS". That was written when the VPS
+      # was the only place anything could run unattended, and it stopped being
+      # true the day this workflow started doing the site checks on GitHub —
+      # the same stale-premise shape as "the Lark sync cannot be scheduled
+      # anywhere", which was also false by the time anyone re-read it.
+      #
+      # Running it here instead, deliberately:
+      #   - the checker ALREADY runs here, so the browser goes where the code
+      #     is rather than the code moving to the browser;
+      #   - the VPS is SHARED with a different live project of Rupash's, and
+      #     ~400 MB of Chromium plus a second cron on that box buys nothing;
+      #   - no client site whitelists by IP, which is the one reason the
+      #     Laravel sync genuinely cannot leave the VPS.
+      #
+      # `--with-deps` installs the system libraries Chromium needs on a bare
+      # runner; without it the browser downloads fine and then fails to launch,
+      # which reads as a site problem rather than a runner problem.
+      #
+      # ONLY CHROMIUM. The default installs three engines and roughly triples
+      # the download for browsers no form check uses.
+      #
+      # IF THIS STEP FAILS THE RUN STILL GOES AHEAD. `browser-check.mjs`
+      # reports a missing Playwright as "not attempted, here is why" rather
+      # than as a broken form — so a runner problem degrades to the POST check
+      # instead of raising a false alarm on somebody's website.
+      - name: Install the browser for form checks
+        continue-on-error: true
+        working-directory: apps/web
+        run: npx playwright install --with-deps chromium
+
       - name: Reconcile live sites against recorded expiry
         working-directory: apps/web
         env:
