@@ -181,8 +181,50 @@ if (onDemand.length) {
   lines.push(`On demand, not scheduled: ${onDemand.map((c) => c.name).join(", ")}`);
 }
 
+// ── WHAT IS STILL WAITING ON RUPASH ────────────────────────────────────────
+//
+// Rupash, 2026-09-03: *"ensure to check or mark items done in the roadmap as
+// well ... and this should be updated regularly."*
+//
+// TWO DIFFERENT STALENESS PROBLEMS, and only one of them was already solved.
+// `roadmap:check` is a hard CI gate, so the SERVED PAGE can never be older
+// than `docs/ROADMAP.md` — edit the markdown without regenerating and the
+// build fails. What nothing watched is the second gap: **the markdown going
+// stale against reality.** Three items were found closed-in-fact but open-on-
+// paper in a single afternoon (R36's settings already set, R47 half done,
+// R12's figures superseded by a decision made the day before).
+//
+// A count in a message he already receives is the smallest thing that makes
+// "regularly" mechanical instead of a promise. It does not verify that any
+// item is still true — nothing can do that automatically — but a number that
+// never moves is itself the signal, and it is in front of him daily rather
+// than only when he thinks to ask.
+//
+// FAILS OPEN. An unreadable or moved ROADMAP.md drops the line rather than
+// breaking the sync report, because the report's own job is more important
+// than this addition to it.
+try {
+  const roadmap = readFileSync(new URL("../../../docs/ROADMAP.md", import.meta.url), "utf8");
+  // An OPEN request row starts `| R<n> |`; a closed one is struck, `| ~~R<n>~~`.
+  // Counted from the same text the page is generated from, so this figure and
+  // the page cannot disagree.
+  const open = (roadmap.match(/^\| R\d+ \|/gm) ?? []).length;
+  const closed = (roadmap.match(/^\| ~~R\d+~~ \|/gm) ?? []).length;
+  if (open || closed) {
+    lines.push("");
+    lines.push(`Roadmap: ${open} item${open === 1 ? "" : "s"} still waiting on you, ${closed} closed`);
+  }
+} catch (err) {
+  // WARNS RATHER THAN GOING SILENT. The first version of this block had the
+  // path wrong by one level — scripts/ + "../.." lands in apps/, not the repo
+  // root — and this catch swallowed it perfectly: the report rendered, looked
+  // right, and simply had no roadmap line. Fail-open is correct here, but a
+  // silent fail-open hides its own defect, so it says so.
+  console.warn("[sync-report] roadmap count unavailable:", err.message);
+}
+
 lines.push("");
-lines.push("Detail: /admin/platform");
+lines.push("Detail: /admin/platform  ·  what needs you: /admin/roadmap");
 
 const report = {
   ok: bad.length === 0,

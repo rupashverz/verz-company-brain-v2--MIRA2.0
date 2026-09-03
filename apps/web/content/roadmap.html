@@ -479,7 +479,7 @@ tr.d3 .tl-tx, tr.d4 .tl-tx { color: var(--muted, #6B6663); }
       <div class="counts">
         <div class="count"><b>22</b><span>sections</span></div>
         <div class="count"><b>131</b><span>headings</span></div>
-        <a class="count count-link is-you" href="#roadblocks"><b>17</b><span>waiting on you</span></a>
+        <a class="count count-link is-you" href="#roadblocks"><b>14</b><span>waiting on you</span></a>
         <div class="count"><b>22</b><span>gated on a trigger</span></div>
         <a class="count count-link" href="#phase-g-on-trigger-only-never-ahead"><b>15</b><span>Phase G &middot; on trigger only</span></a>
       </div>
@@ -490,19 +490,16 @@ tr.d3 .tl-tx, tr.d4 .tl-tx { color: var(--muted, #6B6663); }
         Work continues around them; each one names what it is holding up.</p>
         <ol>
         <li><b>R8</b> &mdash; Define escalation rules, what the AI may do, what is authoritative, and what a good answer looks like</li>
-        <li><b>R30</b> &mdash; ANSWERED 2026-08-18, and the answer is a defect — see §2.12.11.</li>
         <li><b>R36</b> &mdash; Set the two form-submission settings, if you want submissions tested.</li>
         <li><b>R37</b> &mdash; Convert People's filters to URL-driven state, the same pattern the other six list screens already use (readListState/listHref, done 2026-08-16).</li>
         <li><b>R38</b> &mdash; Install the monitoring plugin on each client site you want form-testing on.</li>
         <li><b>R39</b> &mdash; The VPS now EXISTS (R5 closed 2026-08-28) — what is left is Playwright on it, and your list of which forms matter.</li>
         <li><b>R40</b> &mdash; Prove the test email ARRIVED, not just that the site sent it.</li>
         <li><b>R41</b> &mdash; Forms that only exist after a click (JavaScript-built popups).</li>
-        <li><b>R35</b> &mdash; ~~Give me the site list~~ — SUPERSEDED BY 16.0.6, 2026-08-21.</li>
         <li><b>R21</b> &mdash; Two-factor: the switch now EXISTS (0066), and the recommendation is not to use it yet.</li>
         <li><b>R23</b> &mdash; Are the session limits right?</li>
         <li><b>R24</b> &mdash; PDPA: there is no way to export or erase one person's data.</li>
         <li><b>R16</b> &mdash; The nightly backup now puts real client data in git — names, emails, phone numbers, contract values, on a private branch of a private repo.</li>
-        <li><b>R42</b> &mdash; ~~Half a day confirming the golden corpus.~~ BUILT 2026-09-01, and it did NOT need a human to say what the right answer is — see 16.F.52.</li>
         <li><b>R45</b> &mdash; Which department is second — Sales, Web or Digital Marketing. §9 holds what each would need to know; the choice decides which one gets built as proof that a third is configuration</li>
         <li><b>R46</b> &mdash; Does any client contract forbid external processing?</li>
         <li><b>R49</b> &mdash; What does "erase" mean at the source systems? 16.B.21 suppresses our copy and the syncs can no longer re-create it.</li>
@@ -6505,8 +6502,8 @@ for the record, struck through.</p>
 <td>§2.10.4.7</td>
 </tr>
 <tr>
-<td>R30</td>
-<td><strong>ANSWERED 2026-08-18, and the answer is a defect — see §2.12.11. Group feedback is impossible.</strong> Rupash asked MIRA twice in a group (both answered) and replied a bare “wrong”. It produced <strong>no row of any kind</strong> — not a rating, not a rejection. The mention gate added 2026-08-17 returns before the event is claimed, so an un-mentioned group message leaves no trace. Before that gate, a bare “wrong” in an approved group was processed. <strong>That is why 432 conversations carry zero ratings: not apathy, a gate doing its job with a side effect nobody looked for</strong>, and 49 of the 53 real human questions are in groups. Remaining decision: whether to accept feedback tokens inside the thread MIRA already replies in — see the section for why that shape and not a looser one</td>
+<td><del>R30</del></td>
+<td><strong>CLOSED 2026-09-02 — the defect this row reported is FIXED, see §2.12.11.1.</strong> The mention gate now makes an exception inside a thread MIRA is already answering in, which restores group feedback AND the follow-up questions that were being dropped with it; <code>npm run eval:thread-follow-up</code> guards it, and was run against the OLD deploy first to prove it could fail. Original finding, kept because the reasoning is why the fix has the shape it does: <strong>ANSWERED 2026-08-18, and the answer was a defect. Group feedback is impossible.</strong> Rupash asked MIRA twice in a group (both answered) and replied a bare “wrong”. It produced <strong>no row of any kind</strong> — not a rating, not a rejection. The mention gate added 2026-08-17 returns before the event is claimed, so an un-mentioned group message leaves no trace. Before that gate, a bare “wrong” in an approved group was processed. <strong>That is why 432 conversations carry zero ratings: not apathy, a gate doing its job with a side effect nobody looked for</strong>, and 49 of the 53 real human questions are in groups. Remaining decision: whether to accept feedback tokens inside the thread MIRA already replies in — see the section for why that shape and not a looser one</td>
 <td>a decision, then a small change</td>
 <td>§2.12.11</td>
 </tr>
@@ -6571,7 +6568,7 @@ for the record, struck through.</p>
 <td>§2.12.26</td>
 </tr>
 <tr>
-<td>R35</td>
+<td><del>R35</del></td>
 <td><del><strong>Give me the site list</strong></del> — <strong>SUPERSEDED BY 16.0.6, 2026-08-21.</strong> Asking again for a hand-made list of 3,583 domains was never going to produce one. The watchlist is now <em>derived</em> from live service lines and you remove entries instead. The <strong>forms</strong> half still stands, because only you know which forms matter. Original: The watchlist is empty, so the nightly check currently does nothing — which is not the same as everything being healthy, and the run says so rather than reporting success. Add them at Platform → Site health, or send the list and I will load it</td>
 <td>a list</td>
 <td>§2.12.16</td>
@@ -6643,7 +6640,7 @@ for the record, struck through.</p>
 <td>✅</td>
 </tr>
 <tr>
-<td>R42</td>
+<td><del>R42</del></td>
 <td><del><strong>Half a day confirming the golden corpus.</strong></del> <strong>BUILT 2026-09-01, and it did NOT need a human to say what the right answer is — see 16.F.52.</strong> A regression corpus detects CHANGE; only an oracle judges correctness, and <code>eval-suite.ts</code>&#39;s nine graded questions already are the oracle. <code>npm run corpus:build</code> freezes the real questions (87, not the 141 this row claimed — that figure counted all sources), <code>corpus:baseline</code> records them, <code>corpus:diff</code> reports what moved. <strong>It found a real bug on its first run.</strong> What remains for a human is reading the diff after a change, which is minutes, not a review session</td>
 <td>—</td>
 <td>closed</td>
