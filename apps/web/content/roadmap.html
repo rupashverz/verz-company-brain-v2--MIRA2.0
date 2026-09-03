@@ -479,7 +479,7 @@ tr.d3 .tl-tx, tr.d4 .tl-tx { color: var(--muted, #6B6663); }
       <div class="counts">
         <div class="count"><b>22</b><span>sections</span></div>
         <div class="count"><b>131</b><span>headings</span></div>
-        <a class="count count-link is-you" href="#roadblocks"><b>20</b><span>waiting on you</span></a>
+        <a class="count count-link is-you" href="#roadblocks"><b>19</b><span>waiting on you</span></a>
         <div class="count"><b>22</b><span>gated on a trigger</span></div>
         <a class="count count-link" href="#phase-g-on-trigger-only-never-ahead"><b>15</b><span>Phase G &middot; on trigger only</span></a>
       </div>
@@ -507,7 +507,6 @@ tr.d3 .tl-tx, tr.d4 .tl-tx { color: var(--muted, #6B6663); }
         <li><b>R45</b> &mdash; Which department is second — Sales, Web or Digital Marketing. §9 holds what each would need to know; the choice decides which one gets built as proof that a third is configuration</li>
         <li><b>R46</b> &mdash; Does any client contract forbid external processing?</li>
         <li><b>R47</b> &mdash; Make the two repositories private, and decide what to do about what is already published.</li>
-        <li><b>R48</b> &mdash; Rotate the Lark Base token. connections.ndjson in the published backup carries the lark row's config, holding base_token — a document capability, not just a name.</li>
         <li><b>R49</b> &mdash; What does "erase" mean at the source systems? 16.B.21 suppresses our copy and the syncs can no longer re-create it.</li>
         </ol>
       </div>
@@ -6682,10 +6681,10 @@ for the record, struck through.</p>
 <td>R16, and any honest answer to a PDPA access request</td>
 </tr>
 <tr>
-<td>R48</td>
-<td><strong>Rotate the Lark Base token.</strong> <code>connections.ndjson</code> in the published backup carries the <code>lark</code> row&#39;s <code>config</code>, holding <code>base_token</code> — a document capability, not just a name. It has been publicly readable for the same period as everything else in R47. The model provider keys are safe by contrast: <code>model_providers</code> stores only <code>api_key_env</code>, the variable NAME, which was the right design</td>
-<td>you, in Lark</td>
-<td>nothing, but it is the one live credential in there</td>
+<td><del>R48</del></td>
+<td><del>Rotate the Lark Base token</del> — <strong>WITHDRAWN 2026-09-03. It is not a credential, and this item asserted that it was.</strong> Rupash asked for rotation steps; checking before writing them found there is nothing to rotate. <code>base_token</code> is the Base&#39;s <strong>document id, the string in its own URL</strong>, and three independent measurements say it grants nothing on its own: unauthenticated the API answers <strong>HTTP 400</strong>; with a bogus bearer, <strong><code>99991663 Invalid access token</code></strong>; and the Base&#39;s own sharing is <strong><code>link_share_entity: &quot;closed&quot;</code>, <code>external_access: false</code></strong> — so the URL containing it opens for nobody outside the tenant. Reading it still needs a valid Lark access token AND that identity added as a Base collaborator, which is the <code>91403</code> gate CLAUDE.md already records from 2026-08-15. <strong>The database carries no credential at all</strong>: only the <code>lark</code> row has any config (<code>table_id</code>, <code>base_token</code> — both URL identifiers), every other connection&#39;s is empty, <code>model_providers</code> stores only <code>api_key_env</code>, and no <code>settings</code> value is credential-shaped. <strong>The wrong half was the word &quot;capability&quot;</strong> — an identifier that appears in a URL was read as a secret because it is long and opaque, and &quot;rotate it&quot; then followed without anyone asking whether it <em>could</em> be rotated. It cannot: changing it means creating a different Base and re-pointing every sync. <strong>R47 is the real exposure and no rotation touches it</strong> — what went out was the client data itself</td>
+<td>nothing</td>
+<td>—</td>
 </tr>
 <tr>
 <td>R49</td>
