@@ -3,6 +3,7 @@ import { supabaseService } from "@/lib/supabase";
 import { PeopleTable } from "./people-table";
 import { requireAdmin } from "@/lib/admin/guard";
 import { PageHeader } from "@/components/ui/section";
+import { readListState } from "@/lib/admin/list-controls";
 
 export const dynamic = "force-dynamic";
 
@@ -15,11 +16,36 @@ export const dynamic = "force-dynamic";
  * adjustments are applied. Showing only the role is how someone ends up
  * surprised that a deny they set months ago is still in force.
  */
-export default async function PeoplePage() {
+export default async function PeoplePage({
+  searchParams,
+}: {
+  searchParams: Record<string, string | string[] | undefined>;
+}) {
   // Guarded here as well as in the layout: a shared layout is not
   // re-rendered on client-side navigation, so a check that lives only
   // there stops running after the first load (§2.10.1.3).
   await requireAdmin();
+
+  // ── R37: SEARCH, FILTERS, SORT AND PAGE LIVE IN THE URL ─────────────────
+  //
+  // People was the last of the seven list screens still holding these in React
+  // state. That is why saved views (§2.12.20) deliberately skipped it: a saved
+  // view of People would have opened the UNFILTERED list, which reads as the
+  // saved view being broken rather than as a parameter that was never in the
+  // link to begin with.
+  //
+  // `readListState` is the same reader the other six use, so the URL contract
+  // is identical rather than merely similar — one definition of what `q`,
+  // `sort`, `dir`, `page` and `per` mean, not a seventh that drifts.
+  //
+  // `role` and `status` are this page's OWN params and travel as `extra`
+  // through every control. Without that, paging or sorting would silently drop
+  // the active filter and return the full list — the failure `listHref`'s own
+  // comment records from when `ListFilters` first shipped.
+  const state = readListState(searchParams, { sort: "name" });
+  const one = (v: string | string[] | undefined) => (Array.isArray(v) ? v[0] : v) ?? "";
+  const roleFilter = one(searchParams.role);
+  const statusFilter = one(searchParams.status);
 
   const supabase = supabaseService();
 
@@ -74,6 +100,9 @@ export default async function PeoplePage() {
       )}
 
       <PeopleTable
+        state={state}
+        roleFilter={roleFilter}
+        statusFilter={statusFilter}
         employees={employees ?? []}
         roles={roles ?? []}
         capabilities={capabilities ?? []}

@@ -20,12 +20,18 @@ import {
   TR,
   TH,
   TD,
-  SortTH,
-  Pager,
   Toolbar,
   Input,
   Select,
 } from "@/components/ui/table";
+import {
+  type ListState,
+  listHref,
+  ListSearch,
+  ListFilters,
+  SortableTh,
+  Pager,
+} from "@/lib/admin/list-controls";
 
 /**
  * Rows per page on the People screen.
@@ -34,7 +40,6 @@ import {
  * the console. 25 keeps a page under a hundred interactive elements, which is
  * the difference between instant and noticeable on a laptop.
  */
-const PER_PAGE = 25;
 
 interface Employee {
   id: string;
@@ -101,7 +106,13 @@ export function PeopleTable({
   adjustments,
   emails,
   resolved,
+  state,
+  roleFilter,
+  statusFilter,
 }: {
+  state: ListState;
+  roleFilter: string;
+  statusFilter: string;
   employees: Employee[];
   roles: Role[];
   capabilities: Capability[];
@@ -113,14 +124,24 @@ export function PeopleTable({
   const toast = useToast();
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [query, setQuery] = useState("");
-  const [roleFilter, setRoleFilter] = useState("");
-  const [statusFilter, setStatusFilter] = useState("");
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [bulkRole, setBulkRole] = useState("");
-  const [sortField, setSortField] = useState("name");
-  const [sortDir, setSortDir] = useState<"asc" | "desc">("asc");
-  const [page, setPage] = useState(1);
+
+  // R37: these six used to be useState. They are the URL now, so a filtered
+  // view is a link — which is what saved views needed and what a colleague
+  // asking "which 17 people are Project Manager" can be sent.
+  //
+  // FILTERING STILL HAPPENS HERE, not on the server, and that is deliberate:
+  // bulk selection and Export both act on the whole MATCHING set rather than
+  // the visible page, so moving the filter server-side would have quietly
+  // narrowed both to 25 rows. The URL contract is what R37 asked for; where the
+  // rows get filtered is an implementation detail underneath it.
+  const BASE = "/admin/people";
+  const extra = { role: roleFilter, status: statusFilter };
+  const query = state.q;
+  const sortField = state.sort ?? "name";
+  const sortDir = state.dir;
+  const page = state.page;
 
   const adjustmentFor = (employeeId: string, capabilityKey: string) =>
     adjustments.find((a) => a.employee_id === employeeId && a.capability_key === capabilityKey);
@@ -175,9 +196,9 @@ export function PeopleTable({
     return String(av).localeCompare(String(bv), undefined, { sensitivity: "base" }) * factor;
   });
 
-  const pages = Math.max(1, Math.ceil(sorted.length / PER_PAGE));
+  const pages = Math.max(1, Math.ceil(sorted.length / state.perPage));
   const safePage = Math.min(page, pages);
-  const visible = sorted.slice((safePage - 1) * PER_PAGE, safePage * PER_PAGE);
+  const visible = sorted.slice((safePage - 1) * state.perPage, safePage * state.perPage);
 
   // Selection is scoped to what is on screen. "Select all" after filtering to
   // one role must not quietly also hold the 90 people the filter removed —
@@ -191,12 +212,6 @@ export function PeopleTable({
    * starts ascending and returns to page 1 — page 3 of a different ordering is
    * a different set of people, and landing there looks like the filter broke.
    */
-  function onSort(field: string) {
-    setSortDir(sortField === field && sortDir === "asc" ? "desc" : "asc");
-    setSortField(field);
-    setPage(1);
-  }
-
   function toggleAll() {
     const next = new Set(selected);
     if (allVisibleSelected) visibleIds.forEach((id) => next.delete(id));
@@ -305,61 +320,6 @@ export function PeopleTable({
 
   const toolbar = (
     <Toolbar>
-        <Input
-          value={query}
-          onChange={(ev) => {
-            setQuery(ev.target.value);
-            setPage(1);
-          }}
-          placeholder="Search name or email…"
-          aria-label="Search people by name or email"
-          className="w-56"
-        />
-        <Select
-          value={roleFilter}
-          onChange={(ev) => {
-            setRoleFilter(ev.target.value);
-            setPage(1);
-          }}
-          aria-label="Filter by role"
-        >
-          <option value="">All roles</option>
-          {roles.map((r) => (
-            <option key={r.key} value={r.key}>
-              {r.name} ({employees.filter((e) => e.role_key === r.key).length})
-            </option>
-          ))}
-        </Select>
-        <Select
-          value={statusFilter}
-          onChange={(ev) => {
-            setStatusFilter(ev.target.value);
-            setPage(1);
-          }}
-          aria-label="Filter by status"
-        >
-          <option value="">Any status</option>
-          <option value="active">Active</option>
-          <option value="inactive">Inactive</option>
-          <option value="no_lark">Not linked to Lark</option>
-          <option value="no_email">No email address</option>
-        </Select>
-        <span className="text-xs text-muted-foreground tabular">
-          {matching.length} of {employees.length}
-        </span>
-        {(q || roleFilter || statusFilter) && (
-          <Button
-            variant="link"
-            size="sm"
-            onClick={() => {
-              setQuery("");
-              setRoleFilter("");
-              setStatusFilter("");
-            }}
-          >
-            clear
-          </Button>
-        )}
         <span className="ml-auto">
           <ColumnPicker
             columns={PEOPLE_COLUMNS}
@@ -372,8 +332,54 @@ export function PeopleTable({
     </Toolbar>
   );
 
+  // The counts on the role chips are of the WHOLE directory, not of the
+  // current filter — a chip reading "Sales (7)" that changed to "(0)" once you
+  // filtered by something else would be describing the filter rather than the
+  // directory, which is the opposite of what a filter control is for.
+  const controls = (
+    <>
+      <ListSearch
+        basePath={BASE}
+        state={state}
+        placeholder="Search name or email…"
+        total={employees.length}
+        shown={matching.length}
+        extra={extra}
+      />
+      <div className="mt-3">
+        <ListFilters
+          basePath={BASE}
+          state={state}
+          extra={extra}
+          groups={[
+            {
+              key: "role",
+              label: "Role",
+              options: roles.map((r) => ({
+                value: r.key,
+                label: r.name,
+                count: employees.filter((e) => e.role_key === r.key).length,
+              })),
+            },
+            {
+              key: "status",
+              label: "Status",
+              options: [
+                { value: "active", label: "Active" },
+                { value: "inactive", label: "Inactive" },
+                { value: "no_lark", label: "Not linked to Lark" },
+                { value: "no_email", label: "No email address" },
+              ],
+            },
+          ]}
+        />
+      </div>
+    </>
+  );
+
   return (
     <>
+      {controls}
       {error && (
         <div
           role="alert"
@@ -436,12 +442,12 @@ export function PeopleTable({
                   aria-label="Select everyone currently shown"
                 />
               </TH>
-              <SortTH label="Person" field="name" active={sortField === "name"} direction={sortDir} onSort={onSort} />
+              <SortableTh label="Person" field="name" basePath={BASE} state={state} extra={extra} />
               {cols.isVisible("role") && (
-                <SortTH label="Role" field="role" active={sortField === "role"} direction={sortDir} onSort={onSort} hideBelow="sm" />
+                <SortableTh label="Role" field="role" basePath={BASE} state={state} extra={extra} hideBelow="sm" />
               )}
               {cols.isVisible("status") && (
-                <SortTH label="Status" field="status" active={sortField === "status"} direction={sortDir} onSort={onSort} />
+                <SortableTh label="Status" field="status" basePath={BASE} state={state} extra={extra} />
               )}
               {/* 2.1.6 / 2.10.5.8 — COLUMN PRIORITY, on top of the column
                    toggle rather than instead of it. The toggle is a person's
@@ -455,10 +461,10 @@ export function PeopleTable({
                    view. */}
               {cols.isVisible("capabilities") && <TH hideBelow="lg">Resolved capabilities</TH>}
               {cols.isVisible("used") && (
-                <SortTH label="Used" field="used" active={sortField === "used"} direction={sortDir} onSort={onSort} hideBelow="md" />
+                <SortableTh label="Used" field="used" basePath={BASE} state={state} extra={extra} hideBelow="md" />
               )}
               {cols.isVisible("added") && (
-                <SortTH label="Added" field="created" active={sortField === "created"} direction={sortDir} onSort={onSort} hideBelow="md" />
+                <SortableTh label="Added" field="created" basePath={BASE} state={state} extra={extra} hideBelow="md" />
               )}
             </tr>
           </THead>
@@ -584,7 +590,7 @@ export function PeopleTable({
         ))}
       </div>
 
-      <Pager page={safePage} pages={pages} total={sorted.length} perPage={PER_PAGE} onPage={setPage} />
+      <Pager basePath={BASE} state={state} total={sorted.length} extra={extra} />
 
       <AddPerson
         roles={roles}

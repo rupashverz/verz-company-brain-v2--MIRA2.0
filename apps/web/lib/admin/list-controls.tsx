@@ -1,4 +1,6 @@
 import Link from "next/link";
+import { cn } from "@/lib/ui";
+import { HIDE_BELOW, type HideBelow } from "@/components/ui/table";
 import { ChevronsUpDown, ArrowUp, ArrowDown } from "lucide-react";
 
 /**
@@ -112,6 +114,7 @@ export function SortableTh({
   state,
   style,
   extra,
+  hideBelow,
 }: {
   label: string;
   field: string;
@@ -120,6 +123,12 @@ export function SortableTh({
   style?: React.CSSProperties;
   /** The page's own filter params, so sorting does not clear the filter. */
   extra?: Record<string, string>;
+  /** Hide this column below a breakpoint, matching `TH`/`TD`. Added when
+   *  People moved to URL state (R37): its Role, Used and Added columns were
+   *  already hidden on small screens by `SortTH`, and converting without this
+   *  would have silently un-hidden three columns on a phone — a regression
+   *  nothing would have failed on, because more content is never an error. */
+  hideBelow?: HideBelow;
 }) {
   const active = state.sort === field;
   // Clicking the active column flips it; clicking a new one starts ascending.
@@ -129,7 +138,10 @@ export function SortableTh({
   return (
     <th
       aria-sort={active ? (state.dir === "asc" ? "ascending" : "descending") : "none"}
-      className="px-3 text-left align-middle text-xs font-medium text-muted-foreground"
+      className={cn(
+        "px-3 text-left align-middle text-xs font-medium text-muted-foreground",
+        hideBelow && HIDE_BELOW[hideBelow]
+      )}
       style={style}
     >
       {/*

@@ -479,7 +479,7 @@ tr.d3 .tl-tx, tr.d4 .tl-tx { color: var(--muted, #6B6663); }
       <div class="counts">
         <div class="count"><b>22</b><span>sections</span></div>
         <div class="count"><b>131</b><span>headings</span></div>
-        <a class="count count-link is-you" href="#roadblocks"><b>7</b><span>waiting on you</span></a>
+        <a class="count count-link is-you" href="#roadblocks"><b>4</b><span>waiting on you</span></a>
         <div class="count"><b>22</b><span>gated on a trigger</span></div>
         <a class="count count-link" href="#phase-g-on-trigger-only-never-ahead"><b>15</b><span>Phase G &middot; on trigger only</span></a>
       </div>
@@ -490,9 +490,6 @@ tr.d3 .tl-tx, tr.d4 .tl-tx { color: var(--muted, #6B6663); }
         Work continues around them; each one names what it is holding up.</p>
         <ol>
         <li><b>R8</b> &mdash; Define escalation rules, what the AI may do, what is authoritative, and what a good answer looks like</li>
-        <li><b>R36</b> &mdash; Set the two form-submission settings, if you want submissions tested.</li>
-        <li><b>R37</b> &mdash; Convert People's filters to URL-driven state, the same pattern the other six list screens already use (readListState/listHref, done 2026-08-16).</li>
-        <li><b>R38</b> &mdash; Install the monitoring plugin on each client site you want form-testing on.</li>
         <li><b>R39</b> &mdash; The VPS now EXISTS (R5 closed 2026-08-28) — what is left is Playwright on it, and your list of which forms matter.</li>
         <li><b>R40</b> &mdash; Prove the test email ARRIVED, not just that the site sent it.</li>
         <li><b>R41</b> &mdash; Forms that only exist after a click (JavaScript-built popups).</li>
@@ -6525,20 +6522,20 @@ for the record, struck through.</p>
 <td>§2.12.17</td>
 </tr>
 <tr>
-<td>R36</td>
-<td><strong>Set the two form-submission settings, if you want submissions tested.</strong> At Platform → Settings: turn <code>SITE_CHECK_SUBMIT_FORMS</code> on, and put a real Verz address in <code>SITE_CHECK_TEST_EMAIL</code> — that address is where the test messages land, and reading them is the ONLY way to learn whether a form that accepts a submission actually delivers it. Then mark the individual forms on the watchlist. All three are needed; any one missing means nothing is submitted</td>
+<td><del>R36</del></td>
+<td><strong>DONE, verified against live runs 2026-09-03.</strong> Rupash: <em>“two are sufficient for now”</em>. Both settings were already set (<code>SITE_CHECK_SUBMIT_FORMS</code> on, <code>SITE_CHECK_TEST_EMAIL</code> = a real mailbox) and the third part — marking the individual forms — is now done too: <strong>3 forms across 2 sites, every one with <code>submit: true</code></strong>. Checked by reading <code>form_check_runs</code> rather than the settings: <strong>45 runs, and the latest of all three is <code>submit_accepted=true, confident=true</code></strong>. Original: <strong>set the two form-submission settings, if you want submissions tested.</strong> At Platform → Settings: turn <code>SITE_CHECK_SUBMIT_FORMS</code> on, and put a real Verz address in <code>SITE_CHECK_TEST_EMAIL</code> — that address is where the test messages land, and reading them is the ONLY way to learn whether a form that accepts a submission actually delivers it. Then mark the individual forms on the watchlist. All three are needed; any one missing means nothing is submitted</td>
 <td>a decision and an address</td>
 <td>§2.12.17</td>
 </tr>
 <tr>
-<td>R37</td>
-<td><strong>Convert People&#39;s filters to URL-driven state</strong>, the same pattern the other six list screens already use (<code>readListState</code>/<code>listHref</code>, done 2026-08-16). Today its search/role/status filters are plain React state, which is why saved views (§2.12.20) deliberately does not cover it — a saved view there would open the unfiltered list and look broken. Real, separate work; not a decision, an estimate is enough to schedule it</td>
+<td><del>R37</del></td>
+<td><strong>DONE 2026-09-03 — People is the seventh and last list screen on URL state.</strong> Its search, role and status filters, sort and page were React state, which is why saved views (§2.12.20) deliberately skipped it: a saved view of People would have opened the UNFILTERED list, reading as a broken saved view rather than as a parameter that was never in the link. Now <code>readListState</code>/<code>listHref</code> — the SAME reader the other six use, so the URL contract is identical rather than merely similar. <strong><code>SortableTh</code> gained <code>hideBelow</code> first</strong>, because People’s Role, Used and Added columns were already hidden on small screens and converting without it would have silently UN-hidden three columns on a phone — a regression nothing would have failed on, since more content is never an error. <code>HIDE_BELOW</code> is exported from <code>table.tsx</code> rather than copied, and that matters more than usual: Tailwind’s JIT scans for whole literals, so a drifted copy would emit no class at all instead of failing. <strong>Filtering still happens client-side, deliberately</strong>: bulk selection and Export act on the whole MATCHING set, so moving it server-side would have quietly narrowed both to the visible 25. Original: <strong>convert People&#39;s filters to URL-driven state</strong>, the same pattern the other six list screens already use (<code>readListState</code>/<code>listHref</code>, done 2026-08-16). Today its search/role/status filters are plain React state, which is why saved views (§2.12.20) deliberately does not cover it — a saved view there would open the unfiltered list and look broken. Real, separate work; not a decision, an estimate is enough to schedule it</td>
 <td>development time</td>
 <td>§2.12.20</td>
 </tr>
 <tr>
-<td>R38</td>
-<td><strong>Install the monitoring plugin on each client site you want form-testing on.</strong> Two files per site, and only you have the access: copy <code>integrations/wordpress/verz-health-check.php</code> (v2.1.0) into <code>wp-content/mu-plugins/</code>, then press <strong>Generate key</strong> on that site&#39;s row in the console and paste the line it gives you into that site&#39;s <code>wp-config.php</code>. Nothing goes into Vercel, GitHub or <code>.env.local</code> any more — keys are per site and live in the database (0081). <strong>Press <em>Check this site&#39;s setup</em> afterwards</strong>: it reports Ready, Partly ready, or Not ready with the real reason, rather than letting you assume. Runbook: <code>docs/site-health-runbook.html</code></td>
+<td><del>R38</del></td>
+<td><strong>DONE on two sites and confirmed WORKING 2026-09-03.</strong> Rupash: <em>“yes, I did for two and working”</em>, and the data agrees rather than merely not contradicting: every run carries <code>confirmed_by = “site plugin (wp_mail, phpmailer, contact_…)”</code>, <strong>so the plugin is observing the site’s ACTUAL mail call</strong> rather than the check inferring delivery from an HTTP 200. That is a materially stronger signal than the direct POST alone, and it is most of what R40 was asking for. Original: <strong>install the monitoring plugin on each client site you want form-testing on.</strong> Two files per site, and only you have the access: copy <code>integrations/wordpress/verz-health-check.php</code> (v2.1.0) into <code>wp-content/mu-plugins/</code>, then press <strong>Generate key</strong> on that site&#39;s row in the console and paste the line it gives you into that site&#39;s <code>wp-config.php</code>. Nothing goes into Vercel, GitHub or <code>.env.local</code> any more — keys are per site and live in the database (0081). <strong>Press <em>Check this site&#39;s setup</em> afterwards</strong>: it reports Ready, Partly ready, or Not ready with the real reason, rather than letting you assume. Runbook: <code>docs/site-health-runbook.html</code></td>
 <td>file access to each client site</td>
 <td>§2.12.22, §2.12.26</td>
 </tr>
