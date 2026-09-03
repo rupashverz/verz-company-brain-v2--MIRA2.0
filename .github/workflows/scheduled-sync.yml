@@ -74,6 +74,27 @@ jobs:
     # rate limit and can take a while.
     timeout-minutes: 45
 
+    # ── THE WIKI-SYNC FLAG, READ FROM EITHER NAMESPACE ──────────────────────
+    #
+    # `LARK_WIKI_SYNC` is a FLAG, not a credential, so it belongs in
+    # Settings → Secrets and variables → Actions → **Variables**. It was first
+    # created on the **Secrets** tab — the two live on one page, one click
+    # apart — and the step's `if: vars.LARK_WIKI_SYNC` therefore matched
+    # nothing.
+    #
+    # **THE FAILURE WAS SILENT, WHICH IS WHY THIS FALLBACK EXISTS.** A step
+    # whose `if` is false is not an error: the job goes green, the sync never
+    # runs, and the SOPs quietly stop refreshing — the exact shape 3.2.5 built
+    # failure alerts to prevent, arriving through the one door those alerts
+    # cannot see, because nothing failed.
+    #
+    # Reading both is not indecision about where it belongs; it is refusing to
+    # let a one-click difference turn the feature off with no symptom. Move it
+    # to Variables and DELETE the secret — a secret holding "1" also gets
+    # log-masked, which turns every literal 1 in this job's output into "***".
+    env:
+      WIKI_SYNC_FLAG: ${{ vars.LARK_WIKI_SYNC || secrets.LARK_WIKI_SYNC }}
+
     steps:
       - uses: actions/checkout@v4
 
@@ -202,7 +223,10 @@ jobs:
       # for a known reason trains everyone to stop reading it, which costs
       # more than the sync it was meant to protect. Set `LARK_WIKI_SYNC` to
       # `1` under Settings → Secrets and variables → Actions → Variables to
-      # turn it on; no code change, and nothing else in this file moves.
+      # turn it on; no code change, and nothing else in this file moves. The
+      # job-level `WIKI_SYNC_FLAG` above also accepts it from the Secrets tab,
+      # because that is where it landed the first time and the miss was
+      # invisible.
       #
       # LAST, AFTER THE REVIEW QUEUES, on purpose. This sync FAILS LOUDLY when
       # the PII scanner finds a credential (16.B.2) — correctly, because
@@ -211,7 +235,7 @@ jobs:
       # turning one wiki page's leaked password into a day of stale client
       # data.
       - name: Sync Lark Wiki
-        if: vars.LARK_WIKI_SYNC == '1'
+        if: env.WIKI_SYNC_FLAG == '1'
         working-directory: apps/web
         env:
           # The explicit switch — NOT LARK_CLI_PROFILE, which .env.local also
