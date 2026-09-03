@@ -479,7 +479,7 @@ tr.d3 .tl-tx, tr.d4 .tl-tx { color: var(--muted, #6B6663); }
       <div class="counts">
         <div class="count"><b>22</b><span>sections</span></div>
         <div class="count"><b>131</b><span>headings</span></div>
-        <a class="count count-link is-you" href="#roadblocks"><b>19</b><span>waiting on you</span></a>
+        <a class="count count-link is-you" href="#roadblocks"><b>18</b><span>waiting on you</span></a>
         <div class="count"><b>22</b><span>gated on a trigger</span></div>
         <a class="count count-link" href="#phase-g-on-trigger-only-never-ahead"><b>15</b><span>Phase G &middot; on trigger only</span></a>
       </div>
@@ -506,7 +506,6 @@ tr.d3 .tl-tx, tr.d4 .tl-tx { color: var(--muted, #6B6663); }
         <li><b>R42</b> &mdash; ~~Half a day confirming the golden corpus.~~ BUILT 2026-09-01, and it did NOT need a human to say what the right answer is — see 16.F.52.</li>
         <li><b>R45</b> &mdash; Which department is second — Sales, Web or Digital Marketing. §9 holds what each would need to know; the choice decides which one gets built as proof that a third is configuration</li>
         <li><b>R46</b> &mdash; Does any client contract forbid external processing?</li>
-        <li><b>R47</b> &mdash; Make the two repositories private, and decide what to do about what is already published.</li>
         <li><b>R49</b> &mdash; What does "erase" mean at the source systems? 16.B.21 suppresses our copy and the syncs can no longer re-create it.</li>
         </ol>
       </div>
@@ -6675,10 +6674,10 @@ for the record, struck through.</p>
 <td>ADR §12, Phase G</td>
 </tr>
 <tr>
-<td>R47</td>
-<td><strong>Make the two repositories private, and decide what to do about what is already published.</strong> Measured unauthenticated on 2026-08-28: both <code>verz-company-brain</code> and <code>verz-company-brain-v2</code> answer <code>visibility=public</code>, and <code>raw.githubusercontent.com/.../backups/nightly/contacts.ndjson</code> returns HTTP 200 with 1,599,244 bytes — 5,132 contacts with names, emails and phone numbers, plus 3,292 contract values and all 126 staff records, downloadable with no account. Live since 2026-08-16 on v1. <strong>You saw this and chose to handle visibility yourself later</strong>, so this row exists to keep it visible rather than to re-argue it. Two things flipping visibility does NOT fix: history accumulates, so deleting <code>nightly/</code> removes nothing already published; and v1&#39;s <code>v2.0.0-db</code>/<code>v3.0.0-db</code> tags are not ancestors of that branch and hold further full snapshots pinned permanently</td>
-<td>you, on GitHub</td>
-<td>R16, and any honest answer to a PDPA access request</td>
+<td><del>R47</del></td>
+<td><del>Make the two repositories private, and decide what to do about what is already published</del> — <strong>CLOSED 2026-09-03 on Rupash&#39;s instruction, after both halves were measured rather than assumed.</strong> <em>(1) Visibility: DONE and verified UNAUTHENTICATED</em> — <code>api.github.com</code> and <code>raw.githubusercontent.com</code> both answer <strong>HTTP 404</strong> for either repository and for <code>backups/nightly/contacts.ndjson</code>. <em>(2) Credentials: NOTHING TO ROTATE</em> — all <strong>84 files / 76 MB</strong> of the published backup scanned for AWS keys, bearer tokens, private keys, JWTs and any <code>password</code>/<code>secret</code>/<code>token</code> field. <strong>One hit</strong>, and it is <code>evals/teaching.mjs</code>&#39;s own <code>TEST-PROOF-eval-teaching</code> fixture, already redacted by the PII scanner before it was written. <code>model_providers</code> stores only <code>api_key_env</code>; every connection config but <code>lark</code>&#39;s is empty; no <code>settings</code> value is credential-shaped. R48&#39;s premise fell with this. <em>(3) Exposure window: A RANGE, NOT A NUMBER</em> — <strong>17 days maximum</strong> (16 Aug, v1&#39;s first backup commit → 2 Sep, private) and <strong>5 days confirmed</strong> (28 Aug, the day public visibility was actually observed). The exact moment it turned public is unrecoverable, and <strong>CLAUDE.md records the repo as created private</strong>, which contradicts the 28 Aug measurement — something changed visibility and nothing logged it. <em>(4) Evidence of access: WEAK, AND SAYS SO</em> — GitHub&#39;s 14-day traffic covers the window. Clone counts are dominated by CI (every workflow run clones from a fresh machine and counts as a unique cloner), so the meaningful figure is <strong>unique VIEWERS: 3 on v1, 2 on v2</strong>, consistent with Rupash alone. Not proof: a crawler cloning without browsing leaves no view, and GitHub never names a cloner. <strong>THE NOTIFICATION QUESTION WAS A DECISION, NOT AN OVERSIGHT.</strong> What was exposed, counted: <strong>5,142 contacts with name, email AND phone</strong>, 3,490 clients, 4,576 maintenance plans, 6,231 service lines, 30,956 tickets, 126 staff. PDPA&#39;s scale limb is normally read at 500 individuals; 5,142 is an order of magnitude past it, while the harm limb is weaker (business contact details — no NRIC, financial or health data). Rupash closed this on 2026-09-03 with those numbers in front of him. <strong>Recorded this precisely so the record can never read as &quot;nobody looked&quot;</strong> — and the offer stands: the factual pack (dates, counts, field lists, traffic evidence) is an hour&#39;s work if an adviser ever asks. <strong>REOPEN IF</strong> evidence of third-party access appears, or the assessment is revisited. <strong>R16 IS NOT CLOSED BY THIS</strong> — the nightly backup still writes all of it into a git repo, and repository access is now the only thing between that data and the internet. One further residual, unchanged: v1&#39;s <code>v2.0.0-db</code>/<code>v3.0.0-db</code> tags are not ancestors of the backups branch and pin further full snapshots permanently — inside a private repo now, but still more copies than anyone would choose</td>
+<td>done</td>
+<td>R16 still open</td>
 </tr>
 <tr>
 <td><del>R48</del></td>
