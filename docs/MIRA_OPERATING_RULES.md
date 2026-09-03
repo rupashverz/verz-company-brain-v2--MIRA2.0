@@ -1,4 +1,34 @@
-# MIRA's operating rules — DRAFT for Rupash
+# MIRA's operating rules — SUPERSEDED 2026-09-03
+
+> **READ [`OPERATING_RULES.md`](OPERATING_RULES.md) INSTEAD.** That document
+> covers the same five definitions, was drafted on 2026-09-01 against the
+> RUNNING system rather than against intent, and is the one `npm run
+> eval:operating-rules` gates. This file is kept for its reasoning and for the
+> record of what was asked and when — not as a statement of current rules.
+>
+> **TWO DOCUMENTS OVER ONE SET OF DEFINITIONS IS THE DEFECT THIS REPOSITORY
+> KEEPS RECORDING** — two callers ranking one corpus, two definitions of what
+> date is correct, two copies of the feedback window. It is worse here than in
+> code, because nothing fails when two policy documents drift: they simply both
+> read as authoritative, and whichever one you happen to open is the one you
+> believe. Hence one file gated and one file marked.
+>
+> **WHAT MOVED, RATHER THAN BEING DROPPED.** This file's two open questions
+> were the only content not carried forward, so they now live in
+> `OPERATING_RULES.md` beside its own:
+>
+> - **YOUR CALL 5 — what must MIRA never discuss at all?** Still open. It is
+>   the last unanswered question in R8.
+> - **YOUR CALL 6 — who may correct MIRA?** **ANSWERED BY CONSTRUCTION, and
+>   verified on 2026-09-03 rather than assumed:** `/admin/teaching` is behind
+>   `requireAdmin` and `/api/admin/teaching` behind `requireAdminApi`, so
+>   anyone can flag an answer and only an administrator can turn a flag into
+>   something MIRA repeats. That is exactly the recommendation this file made,
+>   and it shipped without the question ever being formally closed.
+
+---
+
+## Original draft, 2026-08-16
 
 **Status: my draft, not yet Verz policy.** Rupash asked me to write this rather
 than keep asking for it (2026-08-16: *"I will need your advise on this and you

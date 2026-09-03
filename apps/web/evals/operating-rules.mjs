@@ -143,8 +143,42 @@ if (
     /Status: DRAFT/.test(text),
     "R8 closes when a person owns it, not when a file exists"
   );
-  const opens = (text.match(/\*\*OPEN \(\d of 4\)/g) ?? []).length;
-  ok("…with the genuinely open decisions marked as open", opens === 4, `${opens} marked`);
+  // ── WHY THIS NO LONGER PINS THE COUNT (2026-09-03) ──────────────────────
+  //
+  // It asserted `opens === 4` against a hardcoded `\d of 4`. That encodes the
+  // NUMBER of open decisions, which is the one thing about this document
+  // guaranteed to change: answering a question or migrating one in breaks the
+  // check, and the check is then "fixed" by editing the number — which is a
+  // test that follows the document instead of holding it to anything.
+  //
+  // It fired on exactly that: two questions migrated in from the superseded
+  // MIRA_OPERATING_RULES.md, one of them answered, and a correct edit went red.
+  //
+  // What actually matters is that the document still MARKS its open decisions
+  // rather than quietly reading as settled, and that the marking is coherent.
+  // So: every marker shares one denominator, and the numbers run 1..m with no
+  // gaps and no duplicates — which catches the real failure (a decision
+  // silently dropped, leaving 1,2,4 of 5) without caring how many there are.
+  const marks = [...text.matchAll(/\*\*(OPEN|ANSWERED) \((\d+) of (\d+)\)/g)].map((m) => ({
+    kind: m[1],
+    n: Number(m[2]),
+    of: Number(m[3]),
+  }));
+  const denominators = new Set(marks.map((m) => m.of));
+  const numbers = marks.map((m) => m.n).sort((a, b) => a - b);
+  const expected = marks.length ? Array.from({ length: marks[0].of }, (_, i) => i + 1) : [];
+  const coherent =
+    marks.length > 0 &&
+    denominators.size === 1 &&
+    numbers.length === expected.length &&
+    numbers.every((n, i) => n === expected[i]);
+  ok(
+    "…with the genuinely open decisions marked, and numbered coherently",
+    coherent,
+    marks.length
+      ? `${marks.filter((m) => m.kind === "OPEN").length} open, ${marks.filter((m) => m.kind === "ANSWERED").length} answered, numbered ${numbers.join(",")} of ${[...denominators].join("/")}`
+      : "no decision markers at all"
+  );
 }
 
 console.log("");

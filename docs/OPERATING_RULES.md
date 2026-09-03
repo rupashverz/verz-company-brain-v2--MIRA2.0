@@ -34,7 +34,7 @@ So the rule is not "write an SOP". It is:
 - **Only what was pointed at is ingested.** The same Lark space holds "Work In
   Progress" and a node called "Ignore", and neither is synced.
 
-**OPEN (1 of 4): is the coverage right?** 15 documents is what exists, not
+**OPEN (1 of 6): is the coverage right?** 15 documents is what exists, not
 necessarily what is needed. The honest test is not a review of the list — it is
 §11.5, the record of what people asked and MIRA could not answer. That record
 needs users before it can name a gap, which is why this sits behind Wave 1's
@@ -96,7 +96,7 @@ What MIRA may not do, and the rules that keep it that way:
   low/medium/high, with medium and high always requiring human approval
   regardless of the AI's confidence.
 
-**OPEN (2 of 4): does that stay true?** The programme plan anticipates two
+**OPEN (2 of 6): does that stay true?** The programme plan anticipates two
 additive writes later — a Lark reply (built) and an AI-drafted private note on
 a Freshdesk ticket, human-approved, never client-visible. If Verz wants a hard
 "never write anything anywhere" rule, phases 5 and 6 need rescoping. That is a
@@ -173,7 +173,7 @@ scattered across five files and one roadmap section.
 dead end — a client search that returned nothing is a failure whether or not
 anybody said so — and that is what `/admin/platform/quality` reports.
 
-**OPEN (3 of 4): the regression corpus.** 141 distinct real questions already
+**OPEN (3 of 6): the regression corpus.** 141 distinct real questions already
 sit in `ai_conversations`. Promoting them into a graded corpus (R42, roughly
 half a day) converts "the answers seem good" into a number that moves when a
 change helps or hurts. Nothing else in Wave 2 can be honestly measured without
@@ -183,11 +183,31 @@ it.
 
 ## The fourth open decision
 
-**OPEN (4 of 4): who owns this document.** These rules govern what MIRA tells
+**OPEN (4 of 6): what must MIRA never discuss at all?** *(Migrated 2026-09-03
+from `MIRA_OPERATING_RULES.md`, which is now superseded — it was the one
+question in that draft still unanswered.)* The assumption on file is salaries,
+HR matters, anything about a colleague's employment, and Verz's own commercials
+with suppliers. **MIRA holds none of that data**, so this is not about leakage:
+it is about what she should refuse to SPECULATE on. A model asked "is Poonam
+paid more than Maria" has no record to quote and will otherwise reason from the
+question itself, which is the failure mode a refusal list exists to prevent.
+
+**OPEN (5 of 6): who owns this document.** These rules govern what MIRA tells
 126 people about real clients. Written here they are engineering artefacts;
 they become policy when someone at Verz owns them and reviews them. That is a
 decision about people, not code, and it is the only one on this page that
 cannot be drafted on your behalf.
+
+**ANSWERED (6 of 6) BY CONSTRUCTION — who may correct MIRA.** Asked in the
+superseded draft as YOUR CALL 6, with the recommendation *"anyone can flag,
+only an administrator can turn a flag into something MIRA repeats — otherwise
+one confident colleague becomes a source of truth."* **That is what shipped,
+and it was verified on 2026-09-03 rather than recalled:** `/admin/teaching` is
+behind `requireAdmin`, `/api/admin/teaching` behind `requireAdminApi`, and
+feedback itself is open to any whitelisted person in Lark or the web chat. The
+question closed without anyone closing it, which is worth writing down — an
+open question answered by construction reads, in a list of open questions,
+exactly like one nobody got to.
 
 ---
 
