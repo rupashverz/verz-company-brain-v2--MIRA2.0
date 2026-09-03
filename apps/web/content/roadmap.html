@@ -479,7 +479,7 @@ tr.d3 .tl-tx, tr.d4 .tl-tx { color: var(--muted, #6B6663); }
       <div class="counts">
         <div class="count"><b>22</b><span>sections</span></div>
         <div class="count"><b>131</b><span>headings</span></div>
-        <a class="count count-link is-you" href="#roadblocks"><b>18</b><span>waiting on you</span></a>
+        <a class="count count-link is-you" href="#roadblocks"><b>17</b><span>waiting on you</span></a>
         <div class="count"><b>22</b><span>gated on a trigger</span></div>
         <a class="count count-link" href="#phase-g-on-trigger-only-never-ahead"><b>15</b><span>Phase G &middot; on trigger only</span></a>
       </div>
@@ -490,7 +490,6 @@ tr.d3 .tl-tx, tr.d4 .tl-tx { color: var(--muted, #6B6663); }
         Work continues around them; each one names what it is holding up.</p>
         <ol>
         <li><b>R8</b> &mdash; Define escalation rules, what the AI may do, what is authoritative, and what a good answer looks like</li>
-        <li><b>R12</b> &mdash; Pick a role model: keep nine, or cut to the four that exist.</li>
         <li><b>R30</b> &mdash; ANSWERED 2026-08-18, and the answer is a defect — see §2.12.11.</li>
         <li><b>R36</b> &mdash; Set the two form-submission settings, if you want submissions tested.</li>
         <li><b>R37</b> &mdash; Convert People's filters to URL-driven state, the same pattern the other six list screens already use (readListState/listHref, done 2026-08-16).</li>
@@ -6464,10 +6463,10 @@ for the record, struck through.</p>
 <td>✅</td>
 </tr>
 <tr>
-<td>R12</td>
-<td><strong>Pick a role model: keep nine, or cut to the four that exist.</strong> Measured live 2026-08-29, not quoted from a migration: <strong>126 people sit in FOUR roles</strong> — <code>staff</code> 112, <code>maintenance</code> 8, <code>suspended</code> 5, <code>super_admin</code> 1. The other five (<code>support</code>, <code>sales</code>, <code>viewer</code>, <code>project_manager</code>, <code>digital_marketing</code>) have <strong>zero holders</strong>. Worse, <strong>four role names share one identical capability set</strong>: <code>maintenance</code>, <code>sales</code>, <code>project_manager</code> and <code>digital_marketing</code> all hold exactly records+money+renewals+tickets+portfolio+knowledge, so nine roles express only <strong>six distinct sets</strong>. <strong>What the escalation table (0054) knows that the roles do not</strong>, and it is already proven as an organising model because 0152 derived the seven Maintenance agents from it: (1) Jen handles maintenance-plan renewals and Janice handles domain/hosting/SSL/email renewals — <strong>two different remits under one undifferentiated <code>renewals</code> capability</strong>; (2) Elly is the supervisor for risk and <strong>there is no supervisor role at all</strong>, no tier between <code>maintenance</code> and <code>super_admin</code>; (3) the three Freshdesk agents (Maria, Poonam, Akashdeep) are the real support function, and <code>support</code> — the role named for them — has nobody in it. <strong>The cheapest honest option</strong> is to delete the four empty duplicates, split <code>renewals</code> into contract vs service, and add a supervisor tier — but deleting a role is a decision about people, not a refactor, so it is yours</td>
-<td>a decision</td>
-<td>§2.8.7, and the default for new joiners</td>
+<td><del>R12</del></td>
+<td><del>Pick a role model: keep nine, or cut to the four that exist</del> — <strong>DECIDED 2026-09-03: KEEP ALL NINE, UNCHANGED.</strong> Rupash: <em>&quot;Leave as it is as I have some other plans for these roles in future&quot;</em> — given for both halves, the three identical roles and the two empty ones. <strong>THE QUESTION THIS ROW ASKED IS NO LONGER THE LIVE ONE, so it was re-measured before being put to him rather than quoted forward.</strong> The original text said 126 people sat in FOUR roles with five empty; after the 2026-09-02 role work, <strong>seven of nine have holders</strong>: <code>staff</code> 76, <code>sg_staff</code>/Project Manager 17, <code>team_leader</code> 9, <code>suspended</code> 8, <code>maintenance</code> 8, <code>sales</code> 7, <code>super_admin</code> 1, with only <code>viewer</code> and <code>admin</code> at zero. <strong>The real finding was different and sharper than &quot;nine or four&quot;: three role NAMES grant an identical 7-capability set</strong> — Project Manager, Maintenance and Sales, <strong>32 people across three names at one level of access</strong> — and <code>admin</code> duplicates <code>super_admin</code> exactly. <strong>A name that promises a distinction the permissions do not make is the <code>client.money</code> shape in a different table</strong>, so this is recorded rather than merely closed: the duplication is now a KNOWN and INTENDED state, not an unnoticed one. The roles are placeholders for a structure Rupash intends to build, which is a legitimate reason to hold a name whose access is not yet distinct — and the honest cost is that today the console shows three roles that read as tiers and are not. <strong>REOPEN WHEN</strong> those plans land, or when someone is told a role restricts something it does not. Nothing was changed: no migration, no capability edit, nobody moved</td>
+<td>done</td>
+<td>—</td>
 </tr>
 <tr>
 <td><del>R14</del></td>
