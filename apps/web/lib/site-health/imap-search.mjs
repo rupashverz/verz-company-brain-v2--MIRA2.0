@@ -249,14 +249,32 @@ export async function inspectOurMessage(cfg, phrase = "Automated health check") 
     const uid = uids[uids.length - 1];
     const body = await imap.send(`UID FETCH ${uid} (BODY.PEEK[])`).catch(() => "");
     const raw = String(body);
-    const enc = raw.match(/Content-Transfer-Encoding:\s*([A-Za-z0-9-]+)/i)?.[1] ?? "none declared";
-    let text = raw;
-    if (/base64/i.test(enc)) {
-      const b64 = raw.split(/\r?\n\r?\n/).slice(1).join("").replace(/[^A-Za-z0-9+/=]/g, "");
-      try { text = Buffer.from(b64, "base64").toString("utf8"); } catch { /* leave raw */ }
-    } else if (/quoted-printable/i.test(enc)) {
-      text = raw.replace(/=\r?\n/g, "").replace(/=([0-9A-Fa-f]{2})/g, (_, h) => String.fromCharCode(parseInt(h, 16)));
+    // ── DECODE EVERYTHING, DO NOT TRUST THE HEADER ──────────────────────
+    //
+    // The first version read Content-Transfer-Encoding and branched on it.
+    // It captured "mime-version" -- the NEXT header's name, because s* had
+    // eaten the line break past an empty value -- so neither decoder ran, the
+    // raw bytes were searched, and the report confidently said the reference
+    // was absent. A base64 body produces byte-for-byte that same output.
+    //
+    // A diagnostic that cannot tell "absent" from "encoded" is worse than no
+    // diagnostic, because it is believed. So this decodes every plausible
+    // representation and searches all of them: quoted-printable applied to
+    // the whole message, plus every base64-looking run decoded on its own.
+    // Cheap, and it cannot produce a false 'absent'.
+    const enc = (raw.match(/Content-Transfer-Encoding:[ \t]*([A-Za-z0-9-]+)/i) || [])[1] || "none declared";
+    const parts = [raw];
+    parts.push(
+      raw.replace(/=\r?\n/g, "").replace(/=([0-9A-Fa-f]{2})/g, (_, h) => String.fromCharCode(parseInt(h, 16)))
+    );
+    for (const run of raw.match(/(?:[A-Za-z0-9+/]{60,}={0,2}\r?\n?){2,}/g) || []) {
+      try {
+        parts.push(Buffer.from(run.replace(/[^A-Za-z0-9+/=]/g, ""), "base64").toString("utf8"));
+      } catch {
+        /* not base64 after all */
+      }
     }
+    const text = parts.join("\n---\n");
     const m = text.match(/Check\s*ref\s*:?\s*([A-Za-z0-9-]{4,40})/i);
     return {
       found: true,
@@ -264,6 +282,16 @@ export async function inspectOurMessage(cfg, phrase = "Automated health check") 
       encoding: enc,
       hasCheckRefWords: /Check\s*ref/i.test(text),
       ref: m ? m[1] : null,
+      // WHAT THE BODY ACTUALLY CARRIES, from our own sentence onward. This is
+      // the sentence this checker submits, so printing what follows it prints
+      // our text and nobody else's -- and it is the only thing that settles
+      // whether the reference is missing or merely unfindable.
+      afterOurSentence: (() => {
+        const at = text.search(/Please ignore this message/i);
+        if (at < 0) return null;
+        return text.slice(at, at + 160).replace(/\s+/g, " ").trim();
+      })(),
+      carriesOurSentence: /Please ignore this message/i.test(text),
       bytes: raw.length,
     };
   } finally {

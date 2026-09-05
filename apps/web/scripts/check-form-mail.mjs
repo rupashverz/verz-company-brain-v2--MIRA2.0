@@ -234,6 +234,8 @@ if (counts.inbox === 0 && counts.spam === 0) {
             `    read one: encoding=${seen.encoding}, ${seen.bytes} bytes, carries the words 'Check ref'=${seen.hasCheckRefWords}`
           );
           console.log(`    the reference IN the delivered message: ${seen.ref ?? "(none present)"}`);
+          console.log(`    body carries our own sentence: ${seen.carriesOurSentence}`);
+          if (seen.afterOurSentence) console.log(`    what follows it: ${seen.afterOurSentence}`);
           if (!seen.ref) {
             console.log("    So the site's mail template is not carrying the message body through. Matching on it cannot work.");
           } else {
