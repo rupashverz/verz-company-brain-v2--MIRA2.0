@@ -41,7 +41,7 @@
  */
 import { createClient } from "@supabase/supabase-js";
 import { readFileSync } from "node:fs";
-import { findRefs } from "../lib/site-health/imap-search.mjs";
+import { findRefs, probeMailbox } from "../lib/site-health/imap-search.mjs";
 
 const DRY = process.argv.includes("--dry-run");
 const SINCE_HOURS = Number(
@@ -177,6 +177,51 @@ console.log("");
 console.log(`  inbox ${counts.inbox} · spam ${counts.spam} · not found ${counts.missing}`);
 if (counts.spam > 0) {
   console.log("  SPAM IS A REAL FAILURE: those enquiries reach nobody, and the site looks healthy.");
+}
+
+// ── NOTHING FOUND IS TWO DIFFERENT ANSWERS ───────────────────────────────
+//
+// The first live run reported five NOT FOUND and there was no way to tell
+// whether three client forms had silently stopped delivering or this script
+// was searching wrongly -- opposite problems, one urgent, and the report read
+// the same either way. That is the vacuous pass, and a monitoring script is
+// the worst place to ship one.
+//
+// So when NOTHING matched, say what the mailbox actually holds. Recognisably
+// ours but no reference matched means the SEARCH is wrong. Nothing of ours at
+// all means the MAIL is not arriving, which is the finding worth waking
+// somebody for.
+if (counts.inbox === 0 && counts.spam === 0) {
+  try {
+    const probe = await probeMailbox({
+      host: env.FORM_MAIL_HOST || "imap.gmail.com",
+      user: env.FORM_MAIL_USER,
+      pass: env.FORM_MAIL_PASS,
+      folders: env.FORM_MAIL_FOLDERS ? env.FORM_MAIL_FOLDERS.split(",").map((s) => s.trim()) : undefined,
+    });
+    console.log("");
+    console.log("  Nothing matched, so: what is actually in the mailbox?");
+    let ours = 0;
+    for (const f of probe) {
+      if (f.error) {
+        console.log(`    ${f.folder}: could not be opened - ${f.error}`);
+        continue;
+      }
+      ours += f.ours || 0;
+      console.log(
+        `    ${f.folder}: ${f.exists} message(s), ${f.recent24h} in the last 24h, ${f.ours} matching \"Automated health check\"`
+      );
+    }
+    console.log("");
+    if (ours > 0) {
+      console.log("  THE MAIL IS ARRIVING AND THE SEARCH IS NOT FINDING IT. This is a bug here, not a site fault.");
+    } else {
+      console.log("  NO HEALTH-CHECK MAIL IN THE MAILBOX AT ALL. The sites report sending it; nothing is landing.");
+      console.log("  That is the deliverability failure this check exists to catch - or the mailbox is not the recipient.");
+    }
+  } catch (err) {
+    console.warn(`  could not probe the mailbox: ${err.message}`);
+  }
 }
 
 if (DRY) {

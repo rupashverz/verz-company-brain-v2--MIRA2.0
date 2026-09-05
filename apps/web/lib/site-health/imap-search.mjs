@@ -116,9 +116,21 @@ export async function findRefs(cfg, refs) {
       for (const ref of outstanding) {
         // UID SEARCH so the number is stable if the mailbox is expunged
         // between the search and the fetch.
-        const res = await imap.send(`UID SEARCH TEXT ${q(ref)}`).catch(() => "");
-        const line = String(res).match(/^\* SEARCH([^\r\n]*)/m);
-        const uids = line ? line[1].trim().split(/\s+/).filter(Boolean) : [];
+        // TEXT first: it is the standard and works on any IMAP server.
+        // X-GM-RAW second, because Gmail maps IMAP SEARCH onto its own
+        // engine and the two do not always agree about what counts as a
+        // word inside a message body -- an 8-character hex reference is
+        // exactly the token that can fall between them. Trying only one and
+        // reporting NOT FOUND would blame a client's website for a search
+        // quirk, which is the most expensive kind of wrong answer here.
+        let uids = [];
+        for (const cmd of [`UID SEARCH TEXT ${q(ref)}`, `UID SEARCH X-GM-RAW ${q(ref)}`]) {
+          const res = await imap.send(cmd).catch(() => "");
+          const line = String(res).match(/^\* SEARCH([^\r\n]*)/m);
+          uids = line ? line[1].trim().split(/\s+/).filter(Boolean) : [];
+          if (uids.length) break;
+          if (!/gmail/i.test(host)) break;
+        }
         if (!uids.length) continue;
         const uid = uids[uids.length - 1];
 
@@ -139,4 +151,61 @@ export async function findRefs(cfg, refs) {
   }
 
   return found;
+}
+
+/**
+ * WHAT IS IN THE MAILBOX AT ALL.
+ *
+ * "0 of 5 references found" reads identically whether a site is silently
+ * failing to deliver or this search is asking the wrong question -- and those
+ * need opposite responses. One is a client emergency; the other is a bug in
+ * here. A report that cannot tell them apart is the vacuous pass this
+ * repository keeps writing about, and it produced exactly that on the first
+ * live run: five NOT FOUND with no way to know which kind of wrong it was.
+ *
+ * So when nothing matches, count what the folder actually holds. Messages
+ * present and recognisably ours, but no reference matched, means the SEARCH
+ * is wrong. No health-check messages at all means the MAIL is not arriving,
+ * which is the finding R40 exists to produce.
+ */
+export async function probeMailbox(cfg, phrase = "Automated health check") {
+  const host = cfg.host || "imap.gmail.com";
+  const folders = cfg.folders && cfg.folders.length ? cfg.folders : ["INBOX", "[Gmail]/Spam"];
+  const out = [];
+
+  const socket = await new Promise((resolve, reject) => {
+    const s = tls.connect({ host, port: PORT, servername: host }, () => resolve(s));
+    s.setTimeout(TIMEOUT_MS, () => s.destroy(new Error("IMAP connect timed out")));
+    s.once("error", reject);
+  });
+  const imap = new Imap(socket);
+  await new Promise((r) => setTimeout(r, 200));
+
+  try {
+    await imap.send(`LOGIN ${q(cfg.user)} ${q(cfg.pass)}`);
+    for (const folder of folders) {
+      const row = { folder, exists: null, recent24h: null, ours: null, error: null };
+      try {
+        const sel = await imap.send(`SELECT ${q(folder)}`);
+        row.exists = Number(String(sel).match(/^\* (\d+) EXISTS/m)?.[1] ?? 0);
+        const d = new Date(Date.now() - 86_400_000);
+        const MON = ["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
+        const since = String(d.getUTCDate()).padStart(2, "0") + "-" + MON[d.getUTCMonth()] + "-" + d.getUTCFullYear();
+        const count = async (cmd) => {
+          const r = await imap.send(cmd).catch(() => "");
+          const line = String(r).match(/^\* SEARCH([^\r\n]*)/m);
+          return line ? line[1].trim().split(/\s+/).filter(Boolean).length : 0;
+        };
+        row.recent24h = await count(`UID SEARCH SINCE ${since}`);
+        row.ours = await count(`UID SEARCH TEXT ${q(phrase)}`);
+      } catch (err) {
+        row.error = err.message;
+      }
+      out.push(row);
+    }
+    await imap.send("LOGOUT").catch(() => {});
+  } finally {
+    socket.destroy();
+  }
+  return out;
 }
