@@ -48,6 +48,10 @@ on:
         description: "How many domains to check at once. Higher risks the hosts rate-limiting us, which reads back as a false outage."
         required: false
         default: "8"
+      mail_min_age_minutes:
+        description: "How old a form run must be before the mailbox is searched for it. Leave empty for the safe default of 120 minutes; set 1 to prove the mail path works against a run you just made."
+        required: false
+        default: ""
 
 concurrency:
   group: live-site-checks
@@ -125,6 +129,12 @@ jobs:
       # SKIPS CLEANLY with no mailbox configured, and does not fail the run: a
       # monitoring job that goes red for want of an optional feature is a job
       # people learn to ignore.
+      #
+      # `mail_min_age_minutes` exists for the same reason send-sync-report.mjs
+      # carries --stale-after-hours: a path that has only ever been exercised
+      # on a schedule nobody watched is indistinguishable from one that does
+      # not work. Dispatching with 1 proves the login, the search and the match
+      # against a run made minutes ago. The schedule never passes it.
       - name: Look for last night's test enquiries in the monitoring mailbox
         continue-on-error: true
         working-directory: apps/web
@@ -133,7 +143,7 @@ jobs:
           SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
           FORM_MAIL_USER: ${{ secrets.FORM_MAIL_USER }}
           FORM_MAIL_PASS: ${{ secrets.FORM_MAIL_PASS }}
-        run: node scripts/check-form-mail.mjs
+        run: node scripts/check-form-mail.mjs ${{ inputs.mail_min_age_minutes && format('--min-age-minutes={0}', inputs.mail_min_age_minutes) || '' }}
 
       - name: Reconcile live sites against recorded expiry
         working-directory: apps/web
