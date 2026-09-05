@@ -33,6 +33,21 @@ export interface FormRun {
   recipient: string | null;
   via: string | null;
   method: string | null;
+  // R39. Which form this run actually submitted, out of how many were on
+  // the page. Null on every row written before migration 0202, which is why
+  // the cell renders a dash rather than pretending to know.
+  form_ref: string | null;
+  form_ref_source: string | null;
+  forms_on_page: number | null;
+  form_chosen_by: string | null;
+  form_ref_missed: boolean | null;
+  check_ref: string | null;
+  // R40. Where the test enquiry was found in the monitoring mailbox.
+  // mail_checked_at null means the mailbox has not been looked in yet,
+  // which is NOT the same as the message not arriving.
+  mail_folder: string | null;
+  mail_arrived_at: string | null;
+  mail_checked_at: string | null;
 }
 
 /**
@@ -183,7 +198,7 @@ export function FormsPanel({
                       <Table>
                         <THead>
                           <tr>
-                            {["When", "Result", "What happened", "How"].map((h) => (
+                            {["When", "Result", "Which form", "What happened", "How"].map((h) => (
                               <TH key={h}>{h}</TH>
                             ))}
                           </tr>
@@ -195,11 +210,15 @@ export function FormsPanel({
                               <TD>
                                 <Verdict run={r} />
                               </TD>
+                              <TD className="whitespace-nowrap text-xs">
+                                <WhichForm run={r} />
+                              </TD>
                               <TD className="text-xs text-muted-foreground">
                                 {r.error ?? r.submit_detail ?? (r.has_form ? "renders" : "no form found")}
                                 {r.recipient && (
                                   <span className="block text-muted-foreground/80">to {r.recipient}</span>
                                 )}
+                                <MailArrival run={r} />
                               </TD>
                               <TD className="whitespace-nowrap text-xs text-muted-foreground">
                                 {r.checked_scope ?? "—"}
@@ -227,6 +246,82 @@ export function FormsPanel({
  * protected form reads as broken every night, or how an untested one reads as
  * healthy.
  */
+/**
+ * WHICH FORM THIS RUN SUBMITTED — the column that makes two verdicts on one
+ * URL comparable.
+ *
+ * The night browser mode was switched on for one form, the two methods
+ * disagreed on the same URL and neither could be believed, because that page
+ * carries three Contact Form 7 forms and nothing recorded which one was
+ * filled. This cell is that record.
+ *
+ * "1 of 3" is not decoration: on a single-form page the ref is uninteresting,
+ * and on a three-form page it is the whole difference between a comparable
+ * verdict and an uninterpretable one.
+ */
+function WhichForm({ run }: { run: FormRun }) {
+  if (!run.form_ref) {
+    return (
+      <span className="text-muted-foreground/70" title="Recorded from migration 0202 onward; this run predates it, or submitted nothing.">
+        &mdash;
+      </span>
+    );
+  }
+  const total = run.forms_on_page ?? null;
+  return (
+    <span className="block">
+      <span className="tabular" title={run.form_ref_source ?? undefined}>
+        {run.form_ref}
+      </span>
+      {total !== null && total > 1 && (
+        <span className="block text-muted-foreground/80">
+          1 of {total} on the page
+          {run.form_chosen_by === "selector" ? " · named by the watchlist" : " · chosen automatically"}
+        </span>
+      )}
+      {run.form_ref_missed === true && (
+        <span className="block text-amber-600 dark:text-amber-500">
+          the named form was not on the page
+        </span>
+      )}
+    </span>
+  );
+}
+
+/**
+ * R40 — whether the enquiry reached a mailbox a person reads.
+ *
+ * Everything above this line proves the SITE sent the message. Between that
+ * and somebody reading it sit an SMTP relay, SPF/DKIM alignment, a spam
+ * folder and possibly an abandoned mailbox.
+ *
+ * THREE STATES AND A FOURTH THAT IS NOT ONE. Inbox, spam and never-arrived
+ * are three different problems; "not looked at yet" is not a verdict and
+ * renders as nothing at all, because a row whose mailbox has not been
+ * searched must not read like a row where nothing was found. Spam is called
+ * out in words rather than left as a folder name: it is the failure most
+ * likely to be quietly true, and the only one nobody can see by looking at
+ * the website.
+ */
+function MailArrival({ run }: { run: FormRun }) {
+  if (!run.mail_checked_at) return null;
+  if (run.mail_folder === "inbox") {
+    return <span className="block text-muted-foreground/80">the email arrived in the mailbox</span>;
+  }
+  if (run.mail_folder === "spam") {
+    return (
+      <span className="block text-amber-600 dark:text-amber-500">
+        the email went to SPAM &mdash; enquiries from this form reach nobody
+      </span>
+    );
+  }
+  return (
+    <span className="block text-red-600 dark:text-red-500">
+      the site sent it, but no email carrying the reference arrived
+    </span>
+  );
+}
+
 function Verdict({ run }: { run: FormRun }) {
   if (run.loaded === false) return <Badge tone="danger">page failed</Badge>;
   if (run.has_form === false) return <Badge tone="danger">no form on page</Badge>;

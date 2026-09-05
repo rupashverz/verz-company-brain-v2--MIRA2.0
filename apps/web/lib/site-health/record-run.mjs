@@ -101,10 +101,49 @@ export async function recordFormRuns(supabase, result, scope) {
     via: f.submission ? f.submission.via ?? f.submission.blockedBy ?? null : null,
     confirmed_by: f.submission ? f.submission.confirmedBy ?? null : null,
     method: f.method ?? null,
+    // WHICH FORM, and out of how many. Null for a render-only check, which
+    // submitted nothing and therefore chose nothing.
+    form_ref: f.submission ? f.submission.formRef ?? null : null,
+    form_ref_source: f.submission ? f.submission.formRefSource ?? null : null,
+    forms_on_page: f.submission ? f.submission.formsOnPage ?? null : null,
+    form_chosen_by: f.submission ? f.submission.formChosenBy ?? null : null,
+    form_ref_missed: f.submission ? f.submission.formRefMissed ?? null : null,
+    check_ref: f.submission ? f.submission.checkRef ?? null : null,
   }));
 
+  // ── A DEPLOY CAN LAND BEFORE ITS MIGRATION DOES ────────────────────────
+  //
+  // Vercel ships on push; `supabase db push` is a separate command somebody
+  // runs. Between the two, an insert naming a column that does not exist yet
+  // fails ENTIRELY -- and this function's only failure mode is a console line
+  // nobody reads, so a whole night of form history would go missing quietly
+  // while every check still reported green.
+  //
+  // So: try the full row, and if PostgREST says a column is unknown, write the
+  // row WITHOUT the new columns and say so. Degrading to the old shape is the
+  // correct outcome; losing the night is not.
+  const NEW_IN_0202 = [
+    "form_ref",
+    "form_ref_source",
+    "forms_on_page",
+    "form_chosen_by",
+    "form_ref_missed",
+    "check_ref",
+  ];
+
   try {
-    const { error } = await supabase.from("form_check_runs").insert(rows);
+    let { error } = await supabase.from("form_check_runs").insert(rows);
+    if (error && (error.code === "PGRST204" || /column .* does not exist|find the '.*' column/i.test(error.message || ""))) {
+      const trimmed = rows.map((r) => {
+        const copy = { ...r };
+        for (const k of NEW_IN_0202) delete copy[k];
+        return copy;
+      });
+      console.warn(
+        `[site-health] form_check_runs is missing migration 0202 -- writing ${result.domain} without which-form columns (${error.message})`
+      );
+      ({ error } = await supabase.from("form_check_runs").insert(trimmed));
+    }
     if (error) {
       console.error(`[site-health] form history not written for ${result.domain}: ${error.message}`);
       return 0;

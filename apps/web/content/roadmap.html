@@ -479,7 +479,7 @@ tr.d3 .tl-tx, tr.d4 .tl-tx { color: var(--muted, #6B6663); }
       <div class="counts">
         <div class="count"><b>22</b><span>sections</span></div>
         <div class="count"><b>131</b><span>headings</span></div>
-        <a class="count count-link is-you" href="#roadblocks"><b>4</b><span>waiting on you</span></a>
+        <a class="count count-link is-you" href="#roadblocks"><b>2</b><span>waiting on you</span></a>
         <div class="count"><b>22</b><span>gated on a trigger</span></div>
         <a class="count count-link" href="#phase-g-on-trigger-only-never-ahead"><b>15</b><span>Phase G &middot; on trigger only</span></a>
       </div>
@@ -489,9 +489,7 @@ tr.d3 .tl-tx, tr.d4 .tl-tx { color: var(--muted, #6B6663); }
         <p>Everything below is blocked on a decision or an access only you can give.
         Work continues around them; each one names what it is holding up.</p>
         <ol>
-        <li><b>R8</b> &mdash; THE DOCUMENT EXISTS AND IS GATED — what is left is two decisions, not drafting (re-scoped 2026-09-03 after Rupash said yes to a draft).</li>
-        <li><b>R39</b> &mdash; PLAYWRIGHT IS INSTALLED AND PROVEN; BROWSER MODE IS OFF PENDING A FORM SELECTOR (2026-09-03).</li>
-        <li><b>R40</b> &mdash; Prove the test email ARRIVED, not just that the site sent it.</li>
+        <li><b>R40</b> &mdash; BUILT 2026-09-05 — waiting only on the mailbox credentials.</li>
         <li><b>R41</b> &mdash; Forms that only exist after a click (JavaScript-built popups).</li>
         </ol>
       </div>
@@ -6426,10 +6424,10 @@ for the record, struck through.</p>
 <td>✅</td>
 </tr>
 <tr>
-<td>R8</td>
-<td><strong>THE DOCUMENT EXISTS AND IS GATED — what is left is two decisions, not drafting</strong> <em>(re-scoped 2026-09-03 after Rupash said yes to a draft)</em>. Going to write it found it already written <strong>twice</strong>: <code>docs/OPERATING_RULES.md</code> covers all four of this row’s questions — escalation, what the AI may do, what is authoritative, what a good answer looks like — drafted 2026-09-01 against the RUNNING system and gated by <code>npm run eval:operating-rules</code>; <code>docs/MIRA_OPERATING_RULES.md</code> was an earlier draft over the same ground. <strong>Two documents over one set of definitions is the defect this repository keeps recording, and it is worse here than in code: nothing fails when two policy documents drift, they simply both read as authoritative.</strong> The older one is now marked SUPERSEDED and its two unanswered questions migrated rather than dropped. <strong>ONE of those closed on inspection: “who may correct MIRA” is ANSWERED BY CONSTRUCTION</strong> — <code>/admin/teaching</code> is behind <code>requireAdmin</code> and <code>/api/admin/teaching</code> behind <code>requireAdminApi</code>, so anyone may flag and only an administrator may turn a flag into something MIRA repeats, which is exactly what that draft recommended. It shipped without the question ever being closed, and <strong>an open question answered by construction reads, in a list of open questions, exactly like one nobody got to</strong>. <strong>WHAT IS ACTUALLY LEFT, both his:</strong> (a) <em>what must MIRA never discuss at all</em> — assumed salaries, HR, a colleague’s employment and Verz’s supplier commercials; she holds none of that, so this governs what she refuses to SPECULATE on rather than what could leak; (b) <em>who owns this document</em> — written here these are engineering artefacts and they become policy when a person at Verz owns and reviews them, which is the one thing on the page that cannot be drafted on his behalf</td>
-<td>two decisions</td>
-<td><strong>§6.5 onward — everything autonomous.</strong> Gates more than R5 does</td>
+<td><del>R8</del></td>
+<td><strong>CLOSED 2026-09-05. Both decisions made, and the document is now OWNED rather than drafted.</strong> <em>(a) What must MIRA never discuss at all</em> — <strong>nothing is listed; her own judgement governs</strong>, and Rupash chose that with the argument against it in front of him. The question was never leakage: <strong>she holds no salary, HR, employment or supplier-commercial data at all</strong>, so a list would have governed what she SPECULATES on. <strong>What actually holds the line today is the tool surface, and that was measured rather than assumed</strong>: <code>tickets.assigned_agent_id</code> EXISTS in the data and <strong>no tool in <code>lib/brain/tools.ts</code> exposes it</strong>, so “how many tickets did Poonam close” is unanswerable by construction — not forbidden, just unsurfaced. <strong>That makes it a tripwire, not a rule: the day somebody adds ticket analytics exposing an agent field, per-agent performance becomes answerable SILENTLY, as a side effect of a reasonable feature rather than a decision anybody made.</strong> Written into the document so that moment is recognisable when it arrives. <em>(b) Who owns the document</em> — <strong>Rupash Kumar, reviewed every six months or whenever a department is added; next review 2027-03-05.</strong> <code>docs/OPERATING_RULES.md</code> is now <strong>Status: IN FORCE</strong>, and <code>eval:operating-rules</code> moved with it: it asserted <code>Status: DRAFT</code> (correct while nobody owned it) and now asserts an OWNER and a REVIEW DATE exist and parse — strictly more than DRAFT proved, and not satisfiable by editing a status line. <strong>The overdue reminder is deliberately NOT a CI failure</strong>: a build going red over a documentation date is how a job stops being read (the same argument that kept browser mode off in R39.1), so <code>send-sync-report.mjs</code> carries the line in the 06:30 message instead, proven to fire with <code>--as-of=</code>. Three decisions remain marked OPEN in that document; <strong>none of them gates anything</strong> — two are measurements waiting to be taken and the third is R42</td>
+<td>done</td>
+<td>§6.5 onward is unblocked</td>
 </tr>
 <tr>
 <td><del>R9</del></td>
@@ -6540,21 +6538,21 @@ for the record, struck through.</p>
 <td>§2.12.22, §2.12.26</td>
 </tr>
 <tr>
-<td>R39</td>
+<td><del>R39</del></td>
 <td><strong>PLAYWRIGHT IS INSTALLED AND PROVEN; BROWSER MODE IS OFF PENDING A FORM SELECTOR</strong> <em>(2026-09-03)</em>. The checker itself was already written — <code>lib/site-health/browser-check.mjs</code>, an optional dynamic import reporting a missing Playwright as <em>“not attempted, here is why”</em> rather than as a broken form. <strong>What was left was the browser, and it is now installed WHERE THE CHECKER RUNS — GitHub Actions, not the VPS.</strong> The roadmap said VPS; that was written when the VPS was the only place anything ran unattended and stopped being true the day <code>live-site-checks.yml</code> took over the site checks — the same stale-premise shape as <em>“the Lark sync cannot be scheduled anywhere”</em>. No client site whitelists by IP (the one reason the Laravel sync genuinely cannot leave the VPS), and the VPS is shared with a different live project, so ≈400 MB of Chromium and a second cron there buys nothing. <code>continue-on-error</code> on the install step, so a runner problem degrades to the POST check instead of raising a false alarm on somebody’s website. <strong>PROVEN AGAINST A LIVE FORM before wiring: real navigation, 5 fields filled, submitted, success detected, 26.4s.</strong></td>
-<td>done, except the selector below</td>
+<td>done — R39.1 carries the rest</td>
 <td>R40, R41</td>
 </tr>
 <tr>
 <td>R39.1</td>
-<td>⚠️ <strong>AND IT IMMEDIATELY FOUND SOMETHING BETTER THAN ITSELF: NEITHER CHECK RECORDS WHICH FORM IT SUBMITTED.</strong> Marking one form <code>method: “browser”</code> produced <code>form_broken</code> on a site the POST check calls healthy — same URL, same night: POST said <em>“the site sent the enquiry”</em> with the plugin naming <code>wp_mail, phpmailer, contact_form_7</code>, browser said <em>“the site accepted the submission, but no email send was observed on any monitored path”</em>. <strong>Neither is wrong.</strong> Read directly in a browser, <code>seo.verzdesign.com</code> carries <strong>TWO Contact Form 7 forms on its homepage and THREE on <code>/contact-us/</code></strong> (<code>f21580</code>, <code>f21590</code>, <code>f254</code>), all 5–6 fields — so the two checks can each have submitted a DIFFERENT form and their verdicts are not comparable. A watchlist entry names a URL, not a form, and neither path records the id it used. <strong>The fix is a selector on the form entry</strong> (the CF7 id, or a CSS selector) so both methods target the same named form and a disagreement means something. Browser mode is reverted to <code>post</code> until then, because a nightly red on a question nobody has answered is how a job stops being read — the same argument that gated the wiki sync. <strong>Worth Rupash’s eye either way: if those two homepage forms are not both configured to send mail, one of them is showing visitors a success message and dropping the enquiry</strong>, which is exactly the failure this feature exists to catch and cannot yet prove</td>
-<td>a selector, then re-enable</td>
+<td>⚠ <strong>BOTH CHECKS NOW RECORD WHICH FORM THEY SUBMITTED — shipped 2026-09-05, waiting on one night&#39;s data.</strong> Rupash chose the measure-first option: <em>“I make both checks record the form id they used, run one night, and the console then shows you ‘we submitted f21580 on the homepage’”</em>, rather than asking him to look ids up in wp-admin. <strong>The original finding stands and was the whole problem:</strong> marking one form <code>method: “browser”</code> produced <code>form_broken</code> on a site the POST check calls healthy — same URL, same night, POST reporting the site sent the enquiry with the plugin naming <code>wp_mail, phpmailer, contact_form_7</code>, browser reporting no send observed. <strong>Neither was wrong.</strong> <code>seo.verzdesign.com</code> carries <strong>TWO Contact Form 7 forms on its homepage and THREE on <code>/contact-us/</code></strong>, verified again on 2026-09-05 against the live markup: <code>cf7:21580</code> and <code>cf7:21590</code> on the homepage, <code>cf7:254</code>, <code>cf7:21580</code>, <code>cf7:21590</code> on <code>/contact-us/</code>. A watchlist entry names a URL; a URL is not a form. <strong>WHAT SHIPPED:</strong> the “which form is the contact form” heuristic existed TWICE — once in <code>parseForm()</code>, once in <code>browser-check.mjs</code> — and the second copy had missed a fix the first one got, with a comment telling the next person to change both. <strong>A comment is not a mechanism</strong>; both now select through <code>lib/site-health/form-ref.mjs</code>, and <code>eval:form-selection</code> asserts against both files&#39; source that neither keeps its own copy. Every run records <code>form_ref</code>, <code>forms_on_page</code>, <code>form_chosen_by</code> and <code>form_ref_missed</code> (0202), the console shows <em>“cf7:21580 · 1 of 3 on the page”</em>, and an entry may now carry a <code>ref</code> — a selector that MISSES is reported rather than silently falling back to a clean pass. <strong>NEXT:</strong> one night&#39;s run, Rupash confirms the ids the console names, then browser mode goes back on for those forms. <strong>Still worth his eye and still unproven either way: if those two homepage forms are not both configured to send mail, one of them shows visitors a success message and drops the enquiry</strong></td>
+<td>one night&#39;s data, then confirm</td>
 <td>R40</td>
 </tr>
 <tr>
 <td>R40</td>
-<td><strong>Prove the test email ARRIVED, not just that the site sent it.</strong> A pass today means the site handed the message to its mail layer — between that and somebody reading it sit an SMTP relay, SPF/DKIM alignment, a spam folder and possibly an abandoned mailbox. Closing it means routing test messages to a monitoring mailbox the Brain reads over IMAP and matching the run reference each submission already carries. Naming the recipient on every pass narrows it in practice, which is why this is worth doing and not urgent</td>
-<td>a mailbox, and IMAP access to it</td>
+<td><strong>BUILT 2026-09-05 — waiting only on the mailbox credentials.</strong> Rupash chose to build it: <em>“Then a pass means a human could have read this”</em>, and named <code>verzaiagent@gmail.com</code> as the dedicated mailbox. <strong>THE MISSING LINK WAS SMALLER THAN THE ROW SUGGESTED AND ALSO INVISIBLE:</strong> every test submission already printed <code>Check ref: &lt;8 hex&gt;</code> into the message body — <strong>and then threw the value away</strong>, so an arriving email carrying it could never be matched to the run that sent it. The browser path was worse: it minted <code>browser-&lt;Math.random&gt;</code> in a different shape entirely, which nothing could look up, and put no form label in the message at all, so two forms on one site produced byte-identical submissions — the duplicate-suppression trap the POST path had already been fixed for once. Both now emit one reference shape, and <code>check_ref</code> is stored (0202). <strong>WHAT IT DOES:</strong> <code>check-form-mail.mjs</code> searches the monitoring mailbox over IMAP for each reference and records <strong>three outcomes, not two — inbox, spam, and never arrived</strong>. Spam is the one worth building for: it is the failure most likely to be quietly true, the only one nobody can see by looking at the website, and Gmail’s “All Mail” excludes it, so a naive search would report a quarantined enquiry as MISSING. <strong>NO NEW DEPENDENCY</strong>: <code>SEARCH TEXT</code> makes the mail server do the matching, which removes MIME, quoted-printable and charset handling entirely — the half where a hand-rolled client would actually break, and where a library would then need mailparser on top. <strong>RUNS THE NEXT NIGHT, NOT DURING THE CHECK</strong>: ten minutes is an ordinary delivery delay and blocking on it would multiply the run’s wall-clock by the number of forms; the script refuses runs younger than two hours <strong>in the script rather than by step order</strong>, because the most alarming thing it can say should not depend on a convention. <code>mail_checked_at</code> keeps “not looked yet” distinct from “looked and not there” (0203), and an unreachable mailbox marks NOTHING — an expired password must not write “never arrived” against a hundred healthy forms. <strong>WHAT IS LEFT:</strong> IMAP on, an app password, and two GitHub secrets</td>
+<td><code>FORM_MAIL_USER</code> + <code>FORM_MAIL_PASS</code></td>
 <td>§2.12.26</td>
 </tr>
 <tr>
@@ -6684,25 +6682,31 @@ for the record, struck through.</p>
 <td>16.B.21.9, and the wording of any response to a real request</td>
 </tr>
 </tbody></table></div>
-<p><strong>Nineteen open</strong> — R5, R8, R12, R16, R21, R23, R24, R25, R30, R35, R36, R37,
-R38, R39, R40, R41, R42, R45, R46. <strong>Recount this line when adding a row; it said &quot;five open&quot;
+<p><strong>Eight open</strong> — R5, R24, R25, R30, R35, R39.1, R40, R42. <strong>Recount this line when adding a row; it said &quot;five open&quot;
 for three days after R35–R41 were added</strong>, which is the same failure as a
 struck-through item still reading OPEN (see R28): a stale summary costs the
 same attention as a real one, and this one pointed the wrong way — it made a
 growing list look settled. <em>(R43, R44 answered 2026-08-25 — see their own rows.)</em></p>
-<p>Of the sixteen, seven are decisions and nothing else (<strong>R8</strong>, R12, R16, R21,
-R23, R24, R30), seven need something obtained or set (R5, R25, R35, R36, R38,
-R39, R40), and two are development time rather than thinking (R37, R41).</p>
+<p>Of the eight, <strong>only two are waiting on Rupash</strong>: R40 needs the mailbox app
+password, and R39.1 needs him to confirm the form ids the console will name
+after tonight&#39;s run. <strong>R24 and R30 are accepted risks rather than open
+questions</strong> and are kept visible on purpose. The rest are R5 (a stable IP),
+R25/R35 (things to obtain) and R42 (development time).</p>
+<p><strong>R8 CLOSED 2026-09-05</strong>, which is the line this section spent three weeks
+saying was the most important one on the page. It gated everything from §6.5
+onward and nothing on that ladder is blocked by rules any more.</p>
 <p><em>Closed on 2026-08-17:</em> <strong>R17</strong> applied (4 clients merged, 15/15 checks passing)
 and <strong>R15</strong> closed on his instruction — <em>&quot;ignore it&quot;</em>. Dead domains still surface
 inside an answer about those clients, per the R10 ruling; they are simply not
 being chased.</p>
-<p><strong>R8 is the single most important thing on this page</strong>, and the only one gating
-everything autonomous. The escalation table already answered one of its six
-questions; the other five are in
-<a href="MIRA_OPERATING_RULES.md">MIRA_OPERATING_RULES.md</a> and none needs more than a
-sentence. It is also <em>easier</em> to answer now than a week ago, because there are
-real traces, ratings and dead ends to look at instead of an abstraction.</p>
+<p><strong>R8 WAS the single most important thing on this page and it is now closed</strong>
+(2026-09-05). Of its six questions, one was answered by the escalation table,
+one turned out to have been <strong>answered by construction</strong> and never marked — an
+open question answered by construction reads, in a list of open questions,
+exactly like one nobody got to — and the last two were Rupash&#39;s: no topic
+refusal list, and he owns the document. The rules live in
+<a href="OPERATING_RULES.md">OPERATING_RULES.md</a>, which is <strong>IN FORCE</strong> rather than a
+draft; <a href="MIRA_OPERATING_RULES.md">MIRA_OPERATING_RULES.md</a> is superseded.</p>
 <p><strong>Nothing on my side is waiting on any of these.</strong> Everything mechanical that
 could be built without Rupash&#39;s rules has been built: data in and verified,
 access control live, console complete, and MIRA now observable, testable and
@@ -6730,7 +6734,7 @@ mattered.</p>
 </tr>
 <tr>
 <td>§6.5+ Everything autonomous</td>
-<td><strong>R8 rules.</strong> R7 knowledge is done</td>
+<td><del>R8 rules</del> — <strong>UNBLOCKED 2026-09-05.</strong> R7 knowledge was already done</td>
 </tr>
 <tr>
 <td>§7 Freshdesk AI</td>

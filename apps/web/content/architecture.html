@@ -1144,13 +1144,13 @@ should be fast" answered latency when the point was ordering.
   <section>
     <div class="sec-head col">
       <p class="eyebrow">11 &middot; Open</p>
-      <h2>Three decisions still yours</h2>
+      <h2>Two decisions still yours, and one that is answered</h2>
     </div>
     <div class="scroll">
       <table>
         <thead><tr><th>Decision</th><th>Why it matters</th><th>What it changes</th></tr></thead>
         <tbody>
-          <tr><td><b>Data residency</b></td><td>Does any client contract forbid external processing? Moonshot is a Chinese company; <code>api.moonshot.ai</code> is its international endpoint.</td><td>Decides between a regional API deployment, a hybrid local model for money-bearing responses, or fully local. Nothing else in this document moves.</td></tr>
+          <tr><td><b>Data residency</b> &mdash; <b>ANSWERED 3 Sep 2026: no</b></td><td>Asked because Moonshot is a Chinese company and <code>api.moonshot.ai</code> is its international endpoint. Rupash: <i>&ldquo;no&rdquo;</i> &mdash; no client contract forbids external processing.</td><td><b>Nothing.</b> Local models stay a Phase G option instead of becoming a Phase D requirement, so the VPS spec stays a small box rather than a GPU host and the cost profile is unchanged. Recorded rather than deleted: this was the one answer that could have reshaped the plan, and a future session weighing local inference should know it was asked. Roadmap R46.</td></tr>
           <tr><td><b>The empty strong tier</b></td><td>Only <code>cheap</code> and <code>medium</code> rows exist in <code>models</code>. Every hard question silently downgrades and logs it as an incident.</td><td>A cost decision, not an engineering one. The same gap exists in both v1 and v2.</td></tr>
           <tr><td><b>Who builds flows</b></td><td>If only one person ever opens the Dify canvas, five containers buy nothing that code would not.</td><td>Confirms or reverses the orchestrator choice. Deferrable until a department asks.</td></tr>
         </tbody>
@@ -1159,6 +1159,8 @@ should be fast" answered latency when the point was ordering.
   </section>
 
   <footer class="col">
+    <b>What MIRA is allowed to say is no longer an open question.</b> <code>docs/OPERATING_RULES.md</code> has been <b>IN FORCE since 5 September 2026</b>, owned by Rupash and reviewed every six months &mdash; that was roadmap R8, which gated everything autonomous from &sect;6.5 onward. It carries no topic refusal list, by decision: MIRA holds no salary, HR, employment or supplier-commercial data, so such a list would have governed what she speculates on rather than what she could reveal. What actually keeps per-agent performance unanswerable today is the tool surface &mdash; <code>tickets.assigned_agent_id</code> exists in the data and no tool exposes it &mdash; which makes it a tripwire rather than a rule, and it is written down as one.
+    <br><br>
     Full reasoning and rejected options live in <code>docs/ARCHITECTURE_DECISION.md</code>; the trackable task list is <code>docs/ROADMAP.md</code> &sect;16, eight phases and 148 items, with &sect;15 absorbed as Phase 0.
     Measurements taken 20 August 2026 against the live v2 database.
   </footer>

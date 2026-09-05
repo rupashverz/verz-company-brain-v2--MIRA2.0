@@ -1,0 +1,154 @@
+/**
+ * R39 — WHICH FORM DID THE CHECK SUBMIT?
+ *
+ *   node evals/form-selection.mjs
+ *
+ * ── WHY THIS EXISTS ────────────────────────────────────────────────────────
+ *
+ * Two checks, one URL, opposite verdicts, same night. POST said the site sent
+ * the enquiry and named wp_mail / PHPMailer / contact_form_7 as its witness;
+ * the browser said the submission was accepted and no send was observed.
+ *
+ * The reason neither could be believed is that seo.verzdesign.com carries TWO
+ * Contact Form 7 forms on its homepage and THREE on /contact-us/, and neither
+ * method recorded which one it filled. A watchlist entry names a URL. A URL
+ * is not a form.
+ *
+ * So what has to hold is not "the picker works". It is:
+ *
+ *   1. BOTH methods use the SAME picker. They used to carry two copies of the
+ *      heuristic, and one copy had a fix the other had missed -- the exact
+ *      shape of defect that produced the uninterpretable night. A comment
+ *      saying "change one, change the other" is not a mechanism.
+ *   2. The choice is REPORTED, always, including when nothing identifies the
+ *      form -- because "we could not tell which form" and "we did not look"
+ *      must not render the same.
+ *   3. A selector that MISSES does not read as a clean pass.
+ *
+ * OFFLINE. Fixtures are the real markup shapes, not the live site: this must
+ * keep failing for the right reason on a day the site is down.
+ */
+import fs from "node:fs";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+import { pickForm, formRef, refMatches, FORM_MARKERS } from "../lib/site-health/form-ref.mjs";
+
+let pass = 0;
+let fail = 0;
+const ok = (name, cond, detail = "") => {
+  if (cond) {
+    pass++;
+    console.log(`  PASS  ${name}${detail ? `  — ${detail}` : ""}`);
+  } else {
+    fail++;
+    console.log(`  FAIL  ${name}${detail ? `  — ${detail}` : ""}`);
+  }
+};
+
+console.log("FORM SELECTION — R39, which form was submitted");
+console.log("═".repeat(78));
+
+// ── The fixtures ───────────────────────────────────────────────────────────
+// Shaped like seo.verzdesign.com's homepage: a search box first (the trap the
+// POST path was fixed for and the browser path never was), then two CF7 forms
+// whose real ids are 21580 and 21590.
+const search = `<form role="search" action="/"><input name="s" type="search"><input type="submit"></form>`;
+const cf7 = (id) =>
+  `<form class="wpcf7-form" action="/#wpcf7-f${id}-o1">` +
+  `<input type="hidden" name="_wpcf7" value="${id}">` +
+  `<input type="hidden" name="_wpcf7_unit_tag" value="wpcf7-f${id}-p12-o1">` +
+  `<input type="email" name="your-email"><textarea name="your-message"></textarea>` +
+  `<input type="submit" value="Send"></form>`;
+const page = [search, cf7(21580), cf7(21590)];
+
+// ── 1. The search box is not the contact form ──────────────────────────────
+const plain = pickForm(page);
+ok("the search box is not chosen", plain.index === 1, `chose index ${plain.index}, ref ${plain.ref}`);
+ok("…and it says how it chose", plain.how === "marker" && plain.total === 3, `how=${plain.how}, ${plain.total} forms on the page`);
+
+// ── 2. The ref is the CF7 form id, which is what survives an edit ───────────
+ok("the ref is the Contact Form 7 form id", plain.ref === "cf7:21580", plain.ref);
+ok(
+  "…and the second form is distinguishable from the first",
+  formRef(page[2])?.ref === "cf7:21590",
+  "two forms on one page must not collapse to one name"
+);
+
+// ── 3. A selector points both methods at the SAME form ─────────────────────
+const wanted = pickForm(page, "f21590");
+ok("a selector wins over the heuristic", wanted.ref === "cf7:21590" && wanted.index === 2, `${wanted.ref} via ${wanted.how}`);
+ok("…and is recorded as chosen BY the selector", wanted.how === "selector" && wanted.missed === false);
+
+// Four spellings of the same form, because the console shows one and the site
+// shows another and a person types a third. Rejecting those would make the
+// feature feel broken for the one person it exists to serve.
+for (const spelling of ["21590", "f21590", "cf7:21590", "wpcf7-f21590-p12-o1"]) {
+  ok(`"${spelling}" finds the same form`, pickForm(page, spelling).ref === "cf7:21590");
+}
+ok("a DIFFERENT id does not match", refMatches("21580", "cf7:21590") === false, "forgiving is not the same as indiscriminate");
+
+// ── 4. A selector that misses must not read as a clean pass ────────────────
+const missed = pickForm(page, "cf7:999999");
+ok("a selector naming a form that is gone reports missed", missed.missed === true, `fell back to ${missed.ref}`);
+ok("…but still returns a real form so the site is checked", missed.index >= 0 && missed.ref !== null);
+
+// ── 5. Never silent ────────────────────────────────────────────────────────
+const anon = pickForm([`<form action="/x"><input name="a"><input type="submit"></form>`]);
+ok("a form with nothing to identify it still gets a ref", Boolean(anon.ref), anon.ref);
+ok("…and the ref says it is positional or weak", /^index:|^action:/.test(anon.ref), anon.refSource);
+ok("an empty page returns no form rather than index 0", pickForm([]).index === -1);
+
+// ── 6. THE DUPLICATION IS ACTUALLY GONE ────────────────────────────────────
+//
+// The point of the module. Asserted against the SOURCE of both callers,
+// because the failure being prevented is a future edit re-forking the
+// heuristic -- which no behavioural test on today's code can catch.
+const here = path.dirname(fileURLToPath(import.meta.url));
+const src = (f) => fs.readFileSync(path.resolve(here, "..", "lib", "site-health", f), "utf8");
+const post = src("full-check.mjs");
+const browser = src("browser-check.mjs");
+
+ok("the POST path selects through the shared picker", /pickForm\(/.test(post) && /from ["']\.\/form-ref\.mjs["']/.test(post));
+ok("the browser path selects through the same one", /pickForm\(/.test(browser) && /from ['"]\.\/form-ref\.mjs['"]/.test(browser));
+
+const literal = /_wpcf7\|wpforms\|gform_/;
+ok(
+  "neither keeps its own copy of the marker list",
+  !literal.test(post) && !literal.test(browser),
+  "one definition in form-ref.mjs, used twice"
+);
+// Against the REAL fixture, not a hand-written sample. The first draft of this
+// line asserted FORM_MARKERS matched `class="wpcf7-form"` and it does not --
+// the list keys on the hidden `_wpcf7` field, which is the thing actually
+// present in CF7 markup and the reason the heuristic works at all.
+ok(
+  "…and that one definition is the list both used to carry",
+  FORM_MARKERS.test(cf7(21580)) && !FORM_MARKERS.test(search),
+  "matches a real CF7 form and not the search box"
+);
+
+// ── 7. The check reference survives the call ───────────────────────────────
+//
+// R40's precondition, and it was missing: both paths printed "Check ref: xxx"
+// into the message body and then threw the value away, so an email carrying
+// it could never be matched back to the run that sent it.
+ok(
+  "the POST path returns the reference it printed into the message",
+  /checkRef: ref/.test(post),
+  "an arrived email is matched on this"
+);
+ok(
+  "the browser path returns one in the same shape",
+  /const checkRef = randomUUID\(\)/.test(browser) && /checkRef,/.test(browser),
+  "it used to mint browser-<Math.random>, which nothing could look up"
+);
+ok(
+  "…and names the form in its message, as the POST path already did",
+  /formLabel/.test(browser),
+  "two forms on one site produced byte-identical browser submissions"
+);
+
+console.log("");
+console.log("═".repeat(78));
+console.log(`  ${pass} passed, ${fail} failed`);
+if (fail > 0) process.exitCode = 1;

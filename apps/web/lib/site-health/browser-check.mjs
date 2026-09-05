@@ -28,6 +28,7 @@
  */
 
 import { randomUUID } from 'node:crypto';
+import { pickForm } from './form-ref.mjs';
 
 const UA = 'VerzCompanyBrain-HealthCheck/1.0 (+admin console)';
 const NAV_TIMEOUT = 20_000;
@@ -110,12 +111,21 @@ function testFileBuffer(kind) {
  */
 export async function submitFormInBrowser(url, opts) {
   const email = opts && opts.email;
+  // ONE REFERENCE SHAPE ACROSS BOTH METHODS. This path used to mint its own
+  // `browser-xxxxxx` out of Math.random while the POST path used the first 8
+  // hex of its run token: two spellings of the same idea, and an email
+  // carrying one of them cannot be found by code looking for the other.
+  const checkRef = randomUUID().replace(/-/g, '').slice(0, 8);
+  // AND THE LABEL, which this path never put in the message at all: two forms
+  // on one site produced byte-identical browser submissions, which is exactly
+  // the duplicate-suppression trap the POST path already fixed once.
+  const label = opts && opts.formLabel ? ` (${opts.formLabel})` : '';
   // Same reasoning as the POST path, including NO URL in the body: a link is
   // exactly what a contact form's content filters exist to reject, and one
   // real client form refused a message for containing one.
   const message =
     ((opts && opts.message) || 'Automated health check from Verz. Please ignore this message.') +
-    `\n\nCheck ref: browser-${Math.random().toString(36).slice(2, 8)}`;
+    `\n\nCheck ref: ${checkRef}${label}`;
   const personName = (opts && opts.name) || 'Verz Health Check';
   const secret = (opts && opts.secret) || null;
   const wpRoot = (opts && opts.wpRoot) || null;
@@ -169,17 +179,31 @@ export async function submitFormInBrowser(url, opts) {
     if (total === 0) {
       return { attempted: false, reason: 'no form element on the rendered page' };
     }
-    let form = all.first();
+    // CHOSEN BY THE SHARED PICKER, not by a second copy of the same rules.
+    // The comment here used to say `change one, change the other` -- and the
+    // fix for `the first form is usually the search box` had landed in only
+    // one of them. A comment is not a mechanism.
+    //
+    // Read from the RENDERED DOM rather than the source HTML, which is the
+    // whole reason this path exists: a form built by JavaScript is here and
+    // is not in what the POST path fetches.
+    const outers = [];
     for (let i = 0; i < total; i++) {
-      const outer = await all
-        .nth(i)
-        .evaluate((el) => el.outerHTML)
-        .catch(() => '');
-      if (/_wpcf7|wpforms|gform_|elementor-form|nf-form/i.test(outer)) {
-        form = all.nth(i);
-        break;
-      }
+      outers.push(await all.nth(i).evaluate((el) => el.outerHTML).catch(() => ''));
     }
+    const picked = pickForm(outers, (opts && opts.formRef) || null);
+    const form = all.nth(Math.max(picked.index, 0));
+    // Carried onto every verdict below, so a disagreement with the POST
+    // check on the same URL can be read as a real disagreement instead of
+    // two methods possibly filling two different forms.
+    const refFacts = {
+      formRef: picked.ref,
+      formRefSource: picked.refSource,
+      formsOnPage: picked.total,
+      formChosenBy: picked.how,
+      formRefMissed: picked.missed,
+      checkRef,
+    };
 
     // ---- Fill, by the same name/type guesses the POST path uses -----------
     const inputs = await form.locator('input, textarea, select').all();
@@ -228,7 +252,7 @@ export async function submitFormInBrowser(url, opts) {
     const before = page.url();
     const submit = form.locator('input[type=submit], button[type=submit], button:not([type])').first();
     if ((await submit.count()) === 0) {
-      return { attempted: false, reason: 'no submit control found on the form' };
+      return { ...refFacts, attempted: false, reason: 'no submit control found on the form' };
     }
     await submit.click({ timeout: 10_000 }).catch(() => {});
     await page.waitForTimeout(6_000);
@@ -240,6 +264,7 @@ export async function submitFormInBrowser(url, opts) {
     const confirmed = await confirmViaPlugin(url, secret, runToken, wpRoot);
     if (confirmed) {
       return {
+        ...refFacts,
         attempted: true,
         accepted: confirmed.accepted,
         fieldsFilled: filled,
@@ -257,6 +282,7 @@ export async function submitFormInBrowser(url, opts) {
     const accepted = looksAccepted && !looksRejected;
 
     return {
+      ...refFacts,
       attempted: true,
       accepted,
       fieldsFilled: filled,

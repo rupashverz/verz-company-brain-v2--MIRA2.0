@@ -46,6 +46,7 @@
 import { connect as tlsConnect } from "node:tls";
 import { resolve4, resolveNs, resolveMx } from "node:dns/promises";
 import { randomUUID } from "node:crypto";
+import { pickForm } from "./form-ref.mjs";
 
 const TIMEOUT_MS = 8000;
 const UA = "VerzCompanyBrain-HealthCheck/1.0 (+admin console)";
@@ -240,7 +241,7 @@ export async function checkForm(url) {
 // ---------------------------------------------------------------------------
 
 /** Pull the RIGHT <form> out of a page, with its fields. Regex, and honest about it. */
-function parseForm(html, pageUrl) {
+function parseForm(html, pageUrl, wantRef = null) {
   const blocks = [...html.matchAll(/<form\b[^>]*>[\s\S]*?<\/form>/gi)].map((x) => x[0]);
   if (!blocks.length) return null;
 
@@ -249,8 +250,14 @@ function parseForm(html, pageUrl) {
   // form — and taking the first one meant submitting a search. Prefer the one
   // that is recognisably a contact form; fall back to the first only when
   // nothing identifies itself.
-  const block =
-    blocks.find((b) => /_wpcf7|wpforms|gform_|elementor-form|nf-form/i.test(b)) ?? blocks[0];
+  // The choosing now lives in form-ref.mjs, SHARED with the browser path, and
+  // it reports what it chose. The two methods disagreed on one URL and nobody
+  // could tell whether they had even filled the same form; two identical
+  // copies of this heuristic -- one of which had missed a fix the other got --
+  // is how that happened. `wantRef` is the watchlist entry's selector when it
+  // has one.
+  const picked = pickForm(blocks, wantRef);
+  const block = blocks[picked.index];
 
   const attr = (name) => {
     const re = new RegExp('<form\\b[^>]*?\\b' + name + '\\s*=\\s*["\']([^"\']*)["\']', 'i');
@@ -317,6 +324,14 @@ function parseForm(html, pageUrl) {
     method: (attr('method') || 'post').toLowerCase(),
     enctype: (attr('enctype') || '').toLowerCase(),
     fields,
+    // WHICH form this is, out of how many, and how it was chosen. Carried on
+    // every submission result so a verdict can be COMPARED with the other
+    // method's rather than merely read.
+    ref: picked.ref,
+    refSource: picked.refSource,
+    formsOnPage: picked.total,
+    chosenBy: picked.how,
+    refMissed: picked.missed,
   };
 }
 
@@ -597,8 +612,20 @@ export async function submitForm(url, opts) {
     };
   }
 
-  const form = parseForm(html, pageUrl);
+  const form = parseForm(html, pageUrl, (opts && opts.formRef) || null);
   if (!form) return { attempted: false, reason: 'no form element found to submit' };
+
+  // WHICH FORM, carried on every verdict from here down. A pass that cannot
+  // name the form it submitted cannot be compared with the browser check's
+  // verdict on the same URL, which is the defect this closes.
+  const refFacts = () => ({
+    formRef: form.ref,
+    formRefSource: form.refSource,
+    formsOnPage: form.formsOnPage,
+    formChosenBy: form.chosenBy,
+    formRefMissed: form.refMissed,
+    checkRef: ref,
+  });
 
   // Contact Form 7 does not accept a plain POST to the page; it has its own
   // REST endpoint and answers with a status WORD, which is a far better
@@ -650,7 +677,7 @@ export async function submitForm(url, opts) {
           : confirmed
             ? confirmed.detail
             : cf7Reason || 'HTTP ' + res.status;
-      return {
+      return { ...refFacts(),
         attempted: true,
         accepted: confirmed ? confirmed.accepted : status === 'mail_sent',
         status,
@@ -685,7 +712,7 @@ export async function submitForm(url, opts) {
     // to be Contact Form 7's alone.
     const confirmed = await confirmMailOutcome(pageUrl, secret, runToken, res.headers, wpRoot);
     if (confirmed) {
-      return {
+      return { ...refFacts(),
         attempted: true,
         accepted: confirmed.accepted,
         status: res.status,
@@ -699,7 +726,7 @@ export async function submitForm(url, opts) {
     }
 
     const accepted = res.ok && looksAccepted && !looksRejected;
-    return {
+    return { ...refFacts(),
       attempted: true,
       accepted,
       status: res.status,
@@ -718,7 +745,7 @@ export async function submitForm(url, opts) {
       via: captcha ? 'monitor exemption' : 'no captcha',
     };
   } catch (err) {
-    return { attempted: true, accepted: false, detail: 'submission failed: ' + (err && err.message ? err.message : err) };
+    return { ...refFacts(), attempted: true, accepted: false, detail: 'submission failed: ' + (err && err.message ? err.message : err) };
   }
 }
 
@@ -884,6 +911,12 @@ export async function fullCheck(domain, { forms = [], submit = null } = {}) {
           // Named so two forms on one site produce distinguishable messages
           // without a URL in the body.
           formLabel: (typeof f === "object" && f && f.label) || null,
+          // THE SELECTOR, when the watchlist entry carries one. Optional on
+          // purpose: nothing has one today, and both methods still RECORD
+          // which form they chose without it. Recording first is what lets
+          // the console say "we submitted cf7:21580 on the homepage" instead
+          // of asking somebody to go and look the id up in wp-admin.
+          formRef: (typeof f === "object" && f && (f.ref || f.selector)) || null,
         };
         entry.method = method;
         if (method === "browser") {

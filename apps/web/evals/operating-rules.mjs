@@ -138,11 +138,48 @@ if (
   const doc = path.resolve(here, "..", "..", "..", "docs", "OPERATING_RULES.md");
   const text = fs.existsSync(doc) ? fs.readFileSync(doc, "utf8") : "";
   ok("the five definitions are written down", text.length > 2000, `${text.length} chars`);
+  // ── WHAT THIS ASSERTED UNTIL 2026-09-05, AND WHY IT CHANGED ─────────────
+  //
+  // It asserted `Status: DRAFT`, with the note "R8 closes when a person owns
+  // it, not when a file exists". That was the right check while nobody owned
+  // it: a document declaring itself final before anyone had signed it off
+  // would have been the wrong kind of done.
+  //
+  // Rupash signed it off and took ownership on 2026-09-05, so the assertion
+  // has to move to the thing it was standing in for. NOT flipped to match the
+  // new text -- that would be a test following the document again, which this
+  // file has already been caught doing once. An OWNER and a REVIEW DATE are
+  // strictly more than DRAFT ever proved: they are the two facts that make
+  // this policy rather than an engineering artefact, and neither can be
+  // satisfied by editing a status line.
+  const owner = text.match(/Owner:\s*([^\n.]+?)\s*\./);
   ok(
-    "…and marked DRAFT pending sign-off, not presented as settled",
-    /Status: DRAFT/.test(text),
-    "R8 closes when a person owns it, not when a file exists"
+    "the document names a person who owns it",
+    Boolean(owner && owner[1].trim().length > 2),
+    owner ? owner[1].trim() : "no owner line"
   );
+
+  const review = text.match(/Next review:\s*(\d{4}-\d{2}-\d{2})/);
+  const reviewDate = review ? new Date(review[1]) : null;
+  ok(
+    "…and a review date that parses",
+    Boolean(reviewDate) && !Number.isNaN(reviewDate?.getTime()),
+    review ? review[1] : "no review date"
+  );
+
+  // ── OVERDUE IS A WARNING, NOT A FAILURE, AND THAT IS DELIBERATE ─────────
+  //
+  // Failing the build when a policy review falls due would stop deploys over
+  // a documentation date. That is exactly the argument that kept browser form
+  // checks off until R39 had a selector: a nightly red on a question nobody
+  // has answered is how a job stops being read.
+  //
+  // The reminder reaches a PERSON instead -- send-sync-report.mjs carries a
+  // line in the 06:30 message once the date passes. A build log is not a
+  // person.
+  if (reviewDate && !Number.isNaN(reviewDate.getTime()) && reviewDate.getTime() < Date.now()) {
+    console.log(`  NOTE  the operating-rules review fell due on ${review[1]} — the morning report will say so`);
+  }
   // ── WHY THIS NO LONGER PINS THE COUNT (2026-09-03) ──────────────────────
   //
   // It asserted `opens === 4` against a hardcoded `\d of 4`. That encodes the

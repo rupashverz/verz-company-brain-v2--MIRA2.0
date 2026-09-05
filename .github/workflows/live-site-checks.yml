@@ -109,6 +109,32 @@ jobs:
         working-directory: apps/web
         run: npx playwright install --with-deps chromium
 
+      # ── R40: DID LAST NIGHT'S TEST ENQUIRIES ACTUALLY ARRIVE? ────────────
+      #
+      # BEFORE the checks, not after, and the reason is the whole design. A
+      # form check proves the site handed the message to its mail layer; this
+      # proves a person could have read it. Mail is asynchronous, so it looks
+      # at runs that are at least two hours old -- put after the checks it
+      # would examine submissions seconds after they were sent and report
+      # every one of them as never arrived.
+      #
+      # The script ALSO enforces that minimum age itself, because a step order
+      # is a convention and the most alarming output this system can produce
+      # should not depend on one.
+      #
+      # SKIPS CLEANLY with no mailbox configured, and does not fail the run: a
+      # monitoring job that goes red for want of an optional feature is a job
+      # people learn to ignore.
+      - name: Look for last night's test enquiries in the monitoring mailbox
+        continue-on-error: true
+        working-directory: apps/web
+        env:
+          NEXT_PUBLIC_SUPABASE_URL: ${{ secrets.NEXT_PUBLIC_SUPABASE_URL }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+          FORM_MAIL_USER: ${{ secrets.FORM_MAIL_USER }}
+          FORM_MAIL_PASS: ${{ secrets.FORM_MAIL_PASS }}
+        run: node scripts/check-form-mail.mjs
+
       - name: Reconcile live sites against recorded expiry
         working-directory: apps/web
         env:

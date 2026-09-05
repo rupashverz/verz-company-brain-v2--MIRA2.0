@@ -223,6 +223,46 @@ try {
   console.warn("[sync-report] roadmap count unavailable:", err.message);
 }
 
+// ── THE OPERATING-RULES REVIEW, WHEN IT FALLS DUE (R8, 2026-09-05) ────────
+//
+// Rupash owns docs/OPERATING_RULES.md and reviews it every six months or
+// whenever a department is added. A review date with nothing watching it is a
+// date, not a commitment.
+//
+// DELIBERATELY NOT A CI FAILURE. eval:operating-rules asserts the date exists
+// and parses, and stops there: a build going red because a documentation
+// review is due would stop deploys over a calendar, and a nightly red on a
+// question nobody has answered is how a job stops being read -- the same
+// argument that kept browser form checks off until R39 had a selector.
+//
+// So the reminder arrives HERE, in a message a person already opens every
+// morning, and it says how overdue rather than merely that it is.
+try {
+  const rules = readFileSync(new URL("../../../docs/OPERATING_RULES.md", import.meta.url), "utf8");
+  const m = rules.match(/Next review:\s*(\d{4}-\d{2}-\d{2})/);
+  if (m) {
+    // The same override the staleness alarm carries, for the same reason: a
+    // reminder that has never fired is indistinguishable from one that
+    // cannot. `--as-of=2027-04-01` proves this line appears. The workflow
+    // never passes it.
+    const asOf = process.argv.find((x) => x.startsWith("--as-of="))?.split("=")[1];
+    const now = asOf ? new Date(asOf).getTime() : Date.now();
+    const days = Math.floor((now - new Date(m[1]).getTime()) / 86_400_000);
+    if (days >= 0) {
+      lines.push("");
+      lines.push(
+        `Operating rules: review was due ${m[1]}` +
+          (days === 0 ? " (today)" : ` (${days} day${days === 1 ? "" : "s"} ago)`) +
+          " - docs/OPERATING_RULES.md"
+      );
+    }
+  }
+} catch (err) {
+  // Same rule as the roadmap block above: fail open, but SAY SO. A silent
+  // fail-open hides its own defect, and this file has already shipped one.
+  console.warn("[sync-report] operating-rules review date unavailable:", err.message);
+}
+
 lines.push("");
 lines.push("Detail: /admin/platform  ·  what needs you: /admin/roadmap");
 

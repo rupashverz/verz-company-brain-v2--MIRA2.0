@@ -1,6 +1,13 @@
 # Operating rules — the five definitions
 
-**Status: DRAFT for Rupash's sign-off. Roadmap §12, blocker R8.**
+**Status: IN FORCE. Owner: Rupash Kumar. Signed off 2026-09-05.
+Next review: 2027-03-05, or sooner if a department is added.**
+
+R8 asked two things this document could not answer for itself, and both were
+answered on 2026-09-05. They are recorded below as decisions 4 and 5 rather
+than removed, because a decision that leaves no trace reads later exactly like
+a question nobody got to — which is the failure this document already
+caught once, in the question that had been answered by construction.
 
 R8 has been the roadmap's single most-blocking item since it was written, and
 it is described there as "a document". This is that document — **drafted rather
@@ -11,8 +18,22 @@ own software.
 **Read this as a proposal to correct, not a questionnaire.** Where the system
 already behaves a certain way, that behaviour is stated as the rule and the
 evidence is named. Where there is a genuine decision nobody has made, it is
-marked **OPEN** and left open. There are four of those, and they are the only
-places your input is actually required.
+marked **OPEN** and left open.
+
+**Three remain, and none of them blocks anything.** Two are measurements
+waiting to be taken rather than judgements waiting to be made — whether the
+15 documents are the right 15, and whether the two-department assumption holds
+— and the third is the regression corpus (R42), which is development time.
+**The two that gated R8 were both answered on 2026-09-05 and are recorded
+below as decisions 4 and 5**, alongside the one that turned out to have been
+answered by construction.
+
+**A COUNT IS NOT PINNED ANYWHERE.** `eval:operating-rules` used to assert
+there were exactly four, which meant answering one broke the check and the
+check was then "fixed" by editing the number — a test following the
+document instead of holding it to anything. What it asserts now is that the
+markers are COHERENT: one denominator, numbered 1..n, no gaps. That catches a
+decision silently dropped without caring how many there are.
 
 ---
 
@@ -181,22 +202,54 @@ it.
 
 ---
 
-## The fourth open decision
+## The two decisions R8 was waiting on
 
-**OPEN (4 of 6): what must MIRA never discuss at all?** *(Migrated 2026-09-03
-from `MIRA_OPERATING_RULES.md`, which is now superseded — it was the one
-question in that draft still unanswered.)* The assumption on file is salaries,
-HR matters, anything about a colleague's employment, and Verz's own commercials
-with suppliers. **MIRA holds none of that data**, so this is not about leakage:
-it is about what she should refuse to SPECULATE on. A model asked "is Poonam
-paid more than Maria" has no record to quote and will otherwise reason from the
-question itself, which is the failure mode a refusal list exists to prevent.
+**ANSWERED (4 of 6) BY DECISION — what must MIRA never discuss at all?**
+*(Migrated 2026-09-03 from `MIRA_OPERATING_RULES.md`, now superseded; decided
+2026-09-05.)* **There is no topic refusal list. MIRA's own judgement governs
+what she declines**, and Rupash chose that knowing the argument against it.
 
-**OPEN (5 of 6): who owns this document.** These rules govern what MIRA tells
-126 people about real clients. Written here they are engineering artefacts;
-they become policy when someone at Verz owns them and reviews them. That is a
-decision about people, not code, and it is the only one on this page that
-cannot be drafted on your behalf.
+The question was never about leakage. **MIRA holds no salary, HR, employment or
+supplier-commercial data at all**, so a refusal list would have governed what
+she is willing to SPECULATE on, not what she could reveal. Asked "is Poonam paid
+more than Maria" she has no record to quote and reasons from the question
+itself, which is the failure mode such a list exists to prevent.
+
+**WHAT ACTUALLY HOLDS THE LINE TODAY IS THE TOOL SURFACE, NOT A POLICY, AND
+THAT IS WORTH KNOWING PRECISELY.** `tickets.assigned_agent_id` EXISTS in the
+data. **No tool in `lib/brain/tools.ts` exposes it**, so "how many tickets did
+Poonam close last month" is unanswerable by construction — not because
+anything forbids it, but because nothing surfaces the column. Measured
+2026-09-05 rather than assumed.
+
+**So this is a tripwire and not a rule: the day somebody adds ticket analytics
+that expose an agent field, per-agent performance becomes answerable, and it
+becomes answerable SILENTLY — as a side effect of a reasonable feature
+rather than as a decision anybody made.** That is the moment to re-open this,
+and it is written down here so that moment is recognisable when it arrives.
+
+Deliberately NOT built: a refusal list, and the logging of refusals that would
+have come with it. Both remain available, and the logging is the more
+interesting half — what people ask that MIRA declines is a signal about the
+team that nothing else in this system collects.
+
+**ANSWERED (5 of 6) BY DECISION — who owns this document.** *(Decided
+2026-09-05.)* **Rupash Kumar owns it, and reviews it every six months or
+whenever a department is added — whichever comes first. Next review:
+2027-03-05.**
+
+These rules govern what MIRA tells 126 people about real clients. Written here
+they were engineering artefacts; **an owner and a review date are what turns
+them into policy**, and neither could be drafted on his behalf.
+
+The review date is not decoration and it is not enforced by CI either.
+`npm run eval:operating-rules` asserts the owner and the date EXIST and parse;
+it does not fail when the date passes. A build going red because a policy
+review is due is how a job stops being read — the same argument that kept
+browser mode off until R39 had a selector. **The reminder goes to a person
+instead: `send-sync-report.mjs` carries a line in the 06:30 message once the
+review falls due**, which reaches somebody who can act on it rather than a
+build log nobody opens.
 
 **ANSWERED (6 of 6) BY CONSTRUCTION — who may correct MIRA.** Asked in the
 superseded draft as YOUR CALL 6, with the recommendation *"anyone can flag,
