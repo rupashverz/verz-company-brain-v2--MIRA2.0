@@ -31,7 +31,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { pickForm, formRef, refMatches, FORM_MARKERS } from "../lib/site-health/form-ref.mjs";
+import { pickForm, formRef, refMatches, FORM_MARKERS, taggedAddress } from "../lib/site-health/form-ref.mjs";
 
 let pass = 0;
 let fail = 0;
@@ -146,6 +146,42 @@ ok(
   "…and names the form in its message, as the POST path already did",
   /formLabel/.test(browser),
   "two forms on one site produced byte-identical browser submissions"
+);
+
+// ── 8. THE REFERENCE HAS TO SURVIVE THE SITE'S MAIL TEMPLATE ───────────────
+//
+// Measured on 2026-09-05 against three live Verz forms: the mailbox was
+// reachable, the mail arrived, nothing was in spam, and the submitted body
+// was NOT IN THE DELIVERED MESSAGE after decoding it every way it can be
+// encoded. A notification email is a template the site owner writes, and one
+// that omits the message tag simply does not carry it.
+//
+// So the reference also goes in the address, where it lands in a header no
+// template can drop -- and IMAP TEXT search already covers headers.
+ok(
+  "the reference is carried in the address, not only the body",
+  taggedAddress("verzaiagent@gmail.com", "a1b2c3d4") === "verzaiagent+a1b2c3d4@gmail.com",
+  taggedAddress("verzaiagent@gmail.com", "a1b2c3d4")
+);
+ok(
+  "…and an address somebody already tagged is left alone",
+  taggedAddress("box+mine@gmail.com", "a1b2c3d4") === "box+mine@gmail.com",
+  "a second + changes which mailbox it reaches on some providers"
+);
+ok(
+  "…and a domain where sub-addressing is not certain keeps the plain address",
+  taggedAddress("someone@verzdesign.com", "a1b2c3d4") === "someone@verzdesign.com",
+  "an address a provider rejects would turn a healthy form into a nightly failure"
+);
+ok(
+  "…and nonsense in gives the same nonsense back rather than a broken address",
+  taggedAddress("notanemail", "a1b2c3d4") === "notanemail" &&
+    taggedAddress("verzaiagent@gmail.com", null) === "verzaiagent@gmail.com"
+);
+ok(
+  "both paths submit the tagged address, not the plain one",
+  post.includes("fillFields(form.fields, { email: replyTo") && browser.includes("el.fill(replyTo)"),
+  "filling the plain address would put the reference nowhere the mail keeps it"
 );
 
 console.log("");

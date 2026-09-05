@@ -46,7 +46,7 @@
 import { connect as tlsConnect } from "node:tls";
 import { resolve4, resolveNs, resolveMx } from "node:dns/promises";
 import { randomUUID } from "node:crypto";
-import { pickForm } from "./form-ref.mjs";
+import { pickForm, taggedAddress } from "./form-ref.mjs";
 
 const TIMEOUT_MS = 8000;
 const UA = "VerzCompanyBrain-HealthCheck/1.0 (+admin console)";
@@ -579,6 +579,11 @@ export async function submitForm(url, opts) {
   // them, and the reference is still what ties an arrived email back to the
   // run row that recorded it.
   const ref = (runToken || randomUUID().replace(/-/g, '')).slice(0, 8);
+  // THE REFERENCE ALSO GOES IN THE ADDRESS, because the body reference was
+  // measured on 2026-09-05 not to survive the sites' own mail templates.
+  // Kept in the body too: two places cost nothing, and a site that rejects a
+  // tagged address must not lose the reference entirely.
+  const replyTo = taggedAddress(email, ref);
   const label = opts && opts.formLabel ? ` (${opts.formLabel})` : '';
   const message =
     ((opts && opts.message) || 'Automated health check from Verz. Please ignore this message.') +
@@ -639,7 +644,11 @@ export async function submitForm(url, opts) {
   // urlencoded here meant every CF7 site failed before validation even ran,
   // and the failure looked like a broken form rather than a wrong request.
   const forceMultipart = Boolean(cf7 && cf7.value) || form.enctype === 'multipart/form-data';
-  const body = fillFields(form.fields, { email, message, name, forceMultipart });
+  // `replyTo` rather than `email`: the tagged address is what goes INTO the
+  // form, so it becomes the enquirer's address on the message the site sends
+  // and lands in a header no template can drop. It is delivered to the same
+  // mailbox, and falls back to the plain address wherever tagging is not safe.
+  const body = fillFields(form.fields, { email: replyTo, message, name, forceMultipart });
   // fetch sets its own multipart boundary, so the content-type must be left
   // alone for FormData — setting it by hand produces a boundary-less header
   // and the server reads an empty body.

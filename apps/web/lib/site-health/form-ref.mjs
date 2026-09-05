@@ -146,3 +146,49 @@ export function pickForm(blocks, wanted = null) {
   const idx = blocks.findIndex((b) => FORM_MARKERS.test(b));
   return idx >= 0 ? { ...at(idx), how: "marker", missed: false } : { ...at(0), how: "first", missed: false };
 }
+
+/**
+ * PUT THE REFERENCE WHERE A MAIL TEMPLATE CANNOT DROP IT.
+ *
+ * ── WHAT THE FIRST LIVE RUN MEASURED (2026-09-05) ──────────────────────────
+ *
+ * Every test submission printed `Check ref: <8 hex>` into the message body,
+ * and the mailbox check then looked for it. It never found one. The mailbox
+ * was reachable, the mail was arriving, nothing was in spam -- and after
+ * decoding the delivered message every way it can be encoded, THE SUBMITTED
+ * BODY WAS NOT IN IT AT ALL.
+ *
+ * That is not a fault in the sites. A contact form's notification is a
+ * TEMPLATE the site owner writes, and a template that does not include the
+ * message tag simply does not carry it. Matching on the body assumed every
+ * site in the world lays its email out the way we do.
+ *
+ * ── SO THE REFERENCE MOVES INTO THE ADDRESS ────────────────────────────────
+ *
+ * `verzaiagent+a1b2c3d4@gmail.com` is delivered to `verzaiagent@gmail.com`
+ * and appears in the message HEADERS -- To, or Reply-To, or both. Headers are
+ * not a template: they are how the message was addressed, so they survive any
+ * layout the site chose. IMAP `SEARCH TEXT` covers headers as well as body,
+ * so nothing about the search has to change.
+ *
+ * ── AND WHY THIS IS NOT DEFAULT-ON FOR EVERY ADDRESS ───────────────────────
+ *
+ * Sub-addressing is valid under RFC 5233 but not universal, and an address a
+ * provider rejects would turn a healthy form into a nightly failure -- the
+ * expensive direction. Gmail and Google Workspace are the case that is certain
+ * and the case in use here, so that is what it is enabled for. Anything else
+ * keeps the plain address and the body reference, exactly as before.
+ */
+export function taggedAddress(email, ref) {
+  if (!email || !ref) return email;
+  const at = email.lastIndexOf("@");
+  if (at < 1) return email;
+  const local = email.slice(0, at);
+  const domain = email.slice(at + 1).toLowerCase();
+  // Never double-tag: an address somebody already tagged is theirs, and
+  // appending a second + would change which mailbox it reaches on providers
+  // that read only the first tag.
+  if (local.includes("+")) return email;
+  if (!/^(gmail|googlemail)\.com$/.test(domain) && !/\.?google\.com$/.test(domain)) return email;
+  return `${local}+${ref}@${email.slice(at + 1)}`;
+}

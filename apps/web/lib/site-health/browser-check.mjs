@@ -28,7 +28,7 @@
  */
 
 import { randomUUID } from 'node:crypto';
-import { pickForm } from './form-ref.mjs';
+import { pickForm, taggedAddress } from './form-ref.mjs';
 
 const UA = 'VerzCompanyBrain-HealthCheck/1.0 (+admin console)';
 const NAV_TIMEOUT = 20_000;
@@ -119,6 +119,9 @@ export async function submitFormInBrowser(url, opts) {
   // AND THE LABEL, which this path never put in the message at all: two forms
   // on one site produced byte-identical browser submissions, which is exactly
   // the duplicate-suppression trap the POST path already fixed once.
+  // Same reasoning as the POST path: the body reference was measured not to
+  // survive the sites' own mail templates, so it also goes in the address.
+  const replyTo = taggedAddress(email, checkRef);
   const label = opts && opts.formLabel ? ` (${opts.formLabel})` : '';
   // Same reasoning as the POST path, including NO URL in the body: a link is
   // exactly what a contact form's content filters exist to reject, and one
@@ -222,7 +225,7 @@ export async function submitFormInBrowser(url, opts) {
           const required = (await el.getAttribute('required')) !== null;
           if (required || /consent|agree|privacy|terms|policy/.test(name)) await el.check({ force: true });
         } else if (type === 'email' || /e-?mail/.test(name)) {
-          await el.fill(email);
+          await el.fill(replyTo);
         } else if (type === 'tel' || /phone|mobile|contact-?number/.test(name)) {
           await el.fill('+6580000000');
         } else if (/company|organisation|organization/.test(name)) {
