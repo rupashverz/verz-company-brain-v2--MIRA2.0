@@ -41,7 +41,7 @@
  */
 import { createClient } from "@supabase/supabase-js";
 import { readFileSync } from "node:fs";
-import { findRefs, probeMailbox } from "../lib/site-health/imap-search.mjs";
+import { findRefs, probeMailbox, inspectOurMessage } from "../lib/site-health/imap-search.mjs";
 
 const DRY = process.argv.includes("--dry-run");
 const SINCE_HOURS = Number(
@@ -215,6 +215,34 @@ if (counts.inbox === 0 && counts.spam === 0) {
     console.log("");
     if (ours > 0) {
       console.log("  THE MAIL IS ARRIVING AND THE SEARCH IS NOT FINDING IT. This is a bug here, not a site fault.");
+      // And WHICH of the two search faults it is. The reference is either not
+      // in the delivered message, or it is there and the server will not match
+      // it -- opposite fixes, so the message itself is read rather than
+      // reasoned about. Narrow output by design: the reference, the transfer
+      // encoding, and nothing else.
+      try {
+        const seen = await inspectOurMessage({
+          host: env.FORM_MAIL_HOST || "imap.gmail.com",
+          user: env.FORM_MAIL_USER,
+          pass: env.FORM_MAIL_PASS,
+          folders: env.FORM_MAIL_FOLDERS ? env.FORM_MAIL_FOLDERS.split(",").map((s) => s.trim()) : undefined,
+        });
+        if (!seen.found) {
+          console.log("    (could not re-open one of our messages to read it)");
+        } else {
+          console.log(
+            `    read one: encoding=${seen.encoding}, ${seen.bytes} bytes, carries the words 'Check ref'=${seen.hasCheckRefWords}`
+          );
+          console.log(`    the reference IN the delivered message: ${seen.ref ?? "(none present)"}`);
+          if (!seen.ref) {
+            console.log("    So the site's mail template is not carrying the message body through. Matching on it cannot work.");
+          } else {
+            console.log("    So the reference IS delivered and the server's search is not matching it.");
+          }
+        }
+      } catch (err) {
+        console.warn(`    could not read one of our messages: ${err.message}`);
+      }
     } else {
       console.log("  NO HEALTH-CHECK MAIL IN THE MAILBOX AT ALL. The sites report sending it; nothing is landing.");
       console.log("  That is the deliverability failure this check exists to catch - or the mailbox is not the recipient.");

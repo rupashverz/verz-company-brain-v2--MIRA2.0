@@ -209,3 +209,64 @@ export async function probeMailbox(cfg, phrase = "Automated health check") {
   }
   return out;
 }
+
+/**
+ * READ ONE OF OUR OWN TEST MESSAGES AND SAY WHAT IS ACTUALLY IN IT.
+ *
+ * The probe established that the mail arrives and the reference search does
+ * not find it. That still leaves two possibilities with opposite fixes: the
+ * reference is not IN the delivered message (the site's mail template drops
+ * the body), or it is there and the server's search will not match it.
+ *
+ * Guessing between those is how a monitoring tool acquires a second bug on
+ * top of its first, so this fetches a message and reports what it finds.
+ *
+ * DELIBERATELY NARROW OUTPUT. It returns the reference it can see, the
+ * transfer encoding, and whether the literal words "Check ref" appear -- not
+ * the message. These are our own test enquiries today, but this function will
+ * outlive that assumption, and a diagnostic that prints mailbox contents into
+ * a build log is one configuration change away from printing a client's.
+ */
+export async function inspectOurMessage(cfg, phrase = "Automated health check") {
+  const host = cfg.host || "imap.gmail.com";
+  const folder = (cfg.folders && cfg.folders[0]) || "INBOX";
+
+  const socket = await new Promise((resolve, reject) => {
+    const s = tls.connect({ host, port: PORT, servername: host }, () => resolve(s));
+    s.setTimeout(TIMEOUT_MS, () => s.destroy(new Error("IMAP connect timed out")));
+    s.once("error", reject);
+  });
+  const imap = new Imap(socket);
+  await new Promise((r) => setTimeout(r, 200));
+
+  try {
+    await imap.send(`LOGIN ${q(cfg.user)} ${q(cfg.pass)}`);
+    await imap.send(`SELECT ${q(folder)}`);
+    const r = await imap.send(`UID SEARCH TEXT ${q(phrase)}`).catch(() => "");
+    const line = String(r).match(/^\* SEARCH([^\r\n]*)/m);
+    const uids = line ? line[1].trim().split(/\s+/).filter(Boolean) : [];
+    if (!uids.length) return { found: false };
+    const uid = uids[uids.length - 1];
+    const body = await imap.send(`UID FETCH ${uid} (BODY.PEEK[])`).catch(() => "");
+    const raw = String(body);
+    const enc = raw.match(/Content-Transfer-Encoding:\s*([A-Za-z0-9-]+)/i)?.[1] ?? "none declared";
+    let text = raw;
+    if (/base64/i.test(enc)) {
+      const b64 = raw.split(/\r?\n\r?\n/).slice(1).join("").replace(/[^A-Za-z0-9+/=]/g, "");
+      try { text = Buffer.from(b64, "base64").toString("utf8"); } catch { /* leave raw */ }
+    } else if (/quoted-printable/i.test(enc)) {
+      text = raw.replace(/=\r?\n/g, "").replace(/=([0-9A-Fa-f]{2})/g, (_, h) => String.fromCharCode(parseInt(h, 16)));
+    }
+    const m = text.match(/Check\s*ref\s*:?\s*([A-Za-z0-9-]{4,40})/i);
+    return {
+      found: true,
+      uid,
+      encoding: enc,
+      hasCheckRefWords: /Check\s*ref/i.test(text),
+      ref: m ? m[1] : null,
+      bytes: raw.length,
+    };
+  } finally {
+    socket.destroy();
+  }
+}
