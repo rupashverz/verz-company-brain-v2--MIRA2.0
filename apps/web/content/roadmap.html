@@ -479,7 +479,7 @@ tr.d3 .tl-tx, tr.d4 .tl-tx { color: var(--muted, #6B6663); }
       <div class="counts">
         <div class="count"><b>22</b><span>sections</span></div>
         <div class="count"><b>131</b><span>headings</span></div>
-        <a class="count count-link is-you" href="#roadblocks"><b>2</b><span>waiting on you</span></a>
+        <a class="count count-link is-you" href="#roadblocks"><b>1</b><span>waiting on you</span></a>
         <div class="count"><b>22</b><span>gated on a trigger</span></div>
         <a class="count count-link" href="#phase-g-on-trigger-only-never-ahead"><b>15</b><span>Phase G &middot; on trigger only</span></a>
       </div>
@@ -489,7 +489,6 @@ tr.d3 .tl-tx, tr.d4 .tl-tx { color: var(--muted, #6B6663); }
         <p>Everything below is blocked on a decision or an access only you can give.
         Work continues around them; each one names what it is holding up.</p>
         <ol>
-        <li><b>R40</b> &mdash; BUILT 2026-09-05 — waiting only on the mailbox credentials.</li>
         <li><b>R41</b> &mdash; Forms that only exist after a click (JavaScript-built popups).</li>
         </ol>
       </div>
@@ -6550,9 +6549,9 @@ for the record, struck through.</p>
 <td>R40</td>
 </tr>
 <tr>
-<td>R40</td>
-<td><strong>BUILT 2026-09-05 — waiting only on the mailbox credentials.</strong> Rupash chose to build it: <em>“Then a pass means a human could have read this”</em>, and named <code>verzaiagent@gmail.com</code> as the dedicated mailbox. <strong>THE MISSING LINK WAS SMALLER THAN THE ROW SUGGESTED AND ALSO INVISIBLE:</strong> every test submission already printed <code>Check ref: &lt;8 hex&gt;</code> into the message body — <strong>and then threw the value away</strong>, so an arriving email carrying it could never be matched to the run that sent it. The browser path was worse: it minted <code>browser-&lt;Math.random&gt;</code> in a different shape entirely, which nothing could look up, and put no form label in the message at all, so two forms on one site produced byte-identical submissions — the duplicate-suppression trap the POST path had already been fixed for once. Both now emit one reference shape, and <code>check_ref</code> is stored (0202). <strong>WHAT IT DOES:</strong> <code>check-form-mail.mjs</code> searches the monitoring mailbox over IMAP for each reference and records <strong>three outcomes, not two — inbox, spam, and never arrived</strong>. Spam is the one worth building for: it is the failure most likely to be quietly true, the only one nobody can see by looking at the website, and Gmail’s “All Mail” excludes it, so a naive search would report a quarantined enquiry as MISSING. <strong>NO NEW DEPENDENCY</strong>: <code>SEARCH TEXT</code> makes the mail server do the matching, which removes MIME, quoted-printable and charset handling entirely — the half where a hand-rolled client would actually break, and where a library would then need mailparser on top. <strong>RUNS THE NEXT NIGHT, NOT DURING THE CHECK</strong>: ten minutes is an ordinary delivery delay and blocking on it would multiply the run’s wall-clock by the number of forms; the script refuses runs younger than two hours <strong>in the script rather than by step order</strong>, because the most alarming thing it can say should not depend on a convention. <code>mail_checked_at</code> keeps “not looked yet” distinct from “looked and not there” (0203), and an unreachable mailbox marks NOTHING — an expired password must not write “never arrived” against a hundred healthy forms. <strong>WHAT IS LEFT:</strong> IMAP on, an app password, and two GitHub secrets</td>
-<td><code>FORM_MAIL_USER</code> + <code>FORM_MAIL_PASS</code></td>
+<td><del>R40</del></td>
+<td><strong>BUILT AND PROVEN END TO END, 2026-09-05 — and it caught a real failure on its first working run.</strong> Rupash chose to build it: <em>“Then a pass means a human could have read this”</em>, and supplied <code>verzaiagent@gmail.com</code> with an app password. <strong>THE FIRST WORKING RUN: <code>wp.verzinc.com</code> Contact Us → INBOX; <code>seo.verzdesign.com</code> <code>/contact-us/</code> (<code>cf7:254</code>) → SPAM.</strong> That second one is exactly the failure this exists to find — the form renders, accepts, the plugin confirms the real <code>wp_mail</code> call, every check on the console is green, <strong>and the enquiry reaches nobody.</strong> <em>(Honest caveat that does not cancel it: twenty near-identical automated submissions went out from these sites within one hour of testing, which is itself spam-shaped. The verdict is real; the volume is a confound, and one clean night settles which.)</em> <strong>GETTING THERE TOOK THREE WRONG ANSWERS, ALL OF THEM MEASURED RATHER THAN ARGUED.</strong> <em>(1)</em> The reference was printed into the message body and then DISCARDED — five submissions a night carrying an id nothing stored. Fixed, stored as <code>check_ref</code> (0202). <em>(2)</em> With it stored, the first live run reported <strong>five NOT FOUND</strong>, which reads identically whether three client forms had stopped delivering or the search was wrong — a vacuous pass shipped into a monitoring script. It now reports what the mailbox HOLDS when nothing matches, which answered it immediately: <strong>mail arriving, 0 in spam, the fault ours.</strong> <em>(3)</em> The diagnostic that then said <em>“the reference is absent from the delivered mail”</em> was itself wrong — it read <code>Content-Transfer-Encoding</code> and captured <code>mime-version</code>, the NEXT header&#39;s name, so neither decoder ran and a base64 body would have produced that same output. Decoding every representation gave the real answer: <strong>the submitted body is not in the delivered message at all.</strong> <strong>THAT IS NOT A SITE FAULT.</strong> A notification email is a template the site owner writes, and one that omits the message tag does not carry it; matching on the body assumed every site lays its email out the way we would. <strong>So the reference moved into the ADDRESS</strong> — <code>verzaiagent+&lt;ref&gt;@gmail.com</code>, delivered to the same mailbox, landing in headers no template can drop, and IMAP <code>SEARCH TEXT</code> already covers headers. Confirmed reaching the sites: the plugin now reports <code>to: verzaiagent+ce4f7e2f@gmail.com</code>. Gmail/Workspace only — sub-addressing is RFC 5233 but not universal, and an address a provider rejects would turn a healthy form into a nightly failure. <strong>Runs the next night, refuses runs younger than two hours in the SCRIPT rather than by step order, marks nothing when the mailbox is unreachable, and keeps “not looked yet” distinct from “looked and not there” (0203).</strong></td>
+<td>done</td>
 <td>§2.12.26</td>
 </tr>
 <tr>
@@ -6682,14 +6681,15 @@ for the record, struck through.</p>
 <td>16.B.21.9, and the wording of any response to a real request</td>
 </tr>
 </tbody></table></div>
-<p><strong>Eight open</strong> — R5, R24, R25, R30, R35, R39.1, R40, R42. <strong>Recount this line when adding a row; it said &quot;five open&quot;
+<p><strong>Seven open</strong> — R5, R24, R25, R30, R35, R39.1, R42. <strong>Recount this line when adding a row; it said &quot;five open&quot;
 for three days after R35–R41 were added</strong>, which is the same failure as a
 struck-through item still reading OPEN (see R28): a stale summary costs the
 same attention as a real one, and this one pointed the wrong way — it made a
 growing list look settled. <em>(R43, R44 answered 2026-08-25 — see their own rows.)</em></p>
-<p>Of the eight, <strong>only two are waiting on Rupash</strong>: R40 needs the mailbox app
-password, and R39.1 needs him to confirm the form ids the console will name
-after tonight&#39;s run. <strong>R24 and R30 are accepted risks rather than open
+<p>Of the seven, <strong>only one is waiting on Rupash</strong>: R39.1 needs him to confirm
+the three form ids the checks now name. <strong>R40 closed the same day it was
+asked for</strong> — mailbox, app password, and a working deliverability check that
+found a form landing in spam on its first run. <strong>R24 and R30 are accepted risks rather than open
 questions</strong> and are kept visible on purpose. The rest are R5 (a stable IP),
 R25/R35 (things to obtain) and R42 (development time).</p>
 <p><strong>R8 CLOSED 2026-09-05</strong>, which is the line this section spent three weeks
