@@ -361,6 +361,32 @@ ok(
   "a route outside middleware's matcher is public"
 );
 
+// ── 13. THE BROWSER PATH MUST NOT BE WORSE THAN THE CHEAP ONE ─────────────
+//
+// The fill loop skips fields Playwright cannot see, which is right. Nothing
+// checked the total afterwards, so a form whose fields are ALL invisible --
+// the ordinary shape of a closed popup -- was submitted empty, refused by the
+// site for missing required fields, and reported as a broken form. The direct
+// POST method gets that same page right, because it reads raw HTML and never
+// applies CSS. Measured on live client sites 2026-09-07: 32 of 58 reachable
+// sites carry a popup with a form already in the HTML, which is exactly that
+// case.
+ok(
+  "a form where nothing could be filled is NOT submitted",
+  browser.includes("if (filled === 0)"),
+  "an empty submission comes back refused, and reads as the client's fault"
+);
+ok(
+  "…and it says whether the fields were absent or merely invisible",
+  browser.includes("hiddenFields"),
+  "a form with no fields and a form inside a closed popup are different answers"
+);
+ok(
+  "…reported as not attempted rather than as a failure",
+  browser.slice(browser.indexOf("if (filled === 0)")).slice(0, 400).includes("attempted: false"),
+  "three states, not two -- the rule the whole checker is built on"
+);
+
 console.log("");
 console.log("═".repeat(78));
 console.log(`  ${pass} passed, ${fail} failed`);

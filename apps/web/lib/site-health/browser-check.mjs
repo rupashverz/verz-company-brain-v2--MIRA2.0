@@ -211,11 +211,17 @@ export async function submitFormInBrowser(url, opts) {
     // ---- Fill, by the same name/type guesses the POST path uses -----------
     const inputs = await form.locator('input, textarea, select').all();
     let filled = 0;
+    // Counted separately so the reason can say WHY nothing was filled: a form
+    // with no fields and a form whose fields are all hidden are different.
+    let hiddenFields = 0;
     for (const el of inputs) {
       const type = ((await el.getAttribute('type')) || 'text').toLowerCase();
       const name = ((await el.getAttribute('name')) || '').toLowerCase();
       if (!name || ['submit', 'button', 'image', 'reset', 'hidden'].includes(type)) continue;
-      if (!(await el.isVisible().catch(() => false)) && type !== 'file') continue;
+      if (!(await el.isVisible().catch(() => false)) && type !== 'file') {
+        hiddenFields++;
+        continue;
+      }
 
       try {
         if (type === 'file') {
@@ -253,6 +259,32 @@ export async function submitFormInBrowser(url, opts) {
 
     // ---- Submit ------------------------------------------------------------
     const before = page.url();
+    // ── NEVER SUBMIT A FORM WE FILLED NOTHING INTO ──────────────────────
+    //
+    // The gate above skips fields Playwright cannot see, which is right: a
+    // field a visitor cannot reach is not one this should be typing into.
+    // But nothing checked the total afterwards, so a form whose fields are
+    // ALL invisible -- the ordinary shape of a closed popup -- was submitted
+    // empty, refused by the site for missing required fields, and reported
+    // as a BROKEN FORM. The direct POST method handles that same page
+    // correctly, because it reads raw HTML and never applies CSS.
+    //
+    // So the browser path would have been WORSE than the cheap one on a case
+    // the cheap one already gets right, and it would have looked like the
+    // client's fault. Three states, not two: this is 'not attempted, and
+    // here is why', which is what the whole checker is built on.
+    if (filled === 0) {
+      return {
+        ...refFacts,
+        attempted: false,
+        fieldsFilled: 0,
+        hiddenFields,
+        reason: hiddenFields
+          ? `the form has ${hiddenFields} field(s) and none of them are visible - it is probably inside a popup that has not been opened (see R41)`
+          : 'no fillable fields were found on the form',
+      };
+    }
+
     const submit = form.locator('input[type=submit], button[type=submit], button:not([type])').first();
     if ((await submit.count()) === 0) {
       return { ...refFacts, attempted: false, reason: 'no submit control found on the form' };
