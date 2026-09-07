@@ -233,6 +233,61 @@ if (!rowsChecked) {
   );
 }
 
+/* ── THE "N OPEN" SUMMARY, AGAINST THE TABLE IT SUMMARISES ────────────────
+
+   Written by hand, and wrong twice. It read "five open" for three days after
+   R35-R41 were added, and on 2026-09-07 it read "six open - R5, R24, R25,
+   R30, R35, R42" when every one of those was already struck through in the
+   table directly above it.
+
+   Both times it cost the attention a real item costs, and pointed the wrong
+   way: first a growing list looked settled, then a finished one looked busy.
+   The line already carried an instruction to recount when adding a row. An
+   instruction to the next person is not a mechanism, which is the lesson the
+   rest of this repository keeps re-learning.
+
+   An OPEN request row is `| R<n> |`; a closed one is struck, `| ~~R<n>~~ |`.
+   Sub-numbered rows (R39.1) are deliberately not counted, because the page
+   that renders this figure does not count them either -- two different
+   answers to "how many are open" is the defect, not the number. */
+const openRows = [...md.matchAll(/^\| (R\d+) \|/gm)].map((m) => m[1]);
+const summaryLine = md.match(/^\*\*(\w+) open\b([^\n]*)/m);
+if (!summaryLine) {
+  problems.push(
+    'the "N open" summary line is gone.\n' +
+      "        It is the first thing anybody reads under the request table. If it\n" +
+      "        moved, fix this check; if it was deleted, that is the thing to notice."
+  );
+} else {
+  const WORDS = {
+    zero: 0, none: 0, one: 1, two: 2, three: 3, four: 4, five: 5, six: 6,
+    seven: 7, eight: 8, nine: 9, ten: 10, eleven: 11, twelve: 12,
+    thirteen: 13, fourteen: 14, fifteen: 15, sixteen: 16, seventeen: 17,
+    eighteen: 18, nineteen: 19, twenty: 20,
+  };
+  const claimed = WORDS[summaryLine[1].toLowerCase()] ?? Number(summaryLine[1]);
+  if (!Number.isFinite(claimed)) {
+    problems.push(`the summary says "${summaryLine[1]} open" and this check cannot read that as a number.`);
+  } else if (claimed !== openRows.length) {
+    problems.push(
+      `the summary says ${claimed} open; the table has ${openRows.length} unstruck request row(s): ${openRows.join(", ") || "none"}.`
+    );
+  }
+
+  /* The NAMES too, when it lists them. A plausible count naming the wrong
+     rows is exactly how the 2026-09-07 version survived being re-edited. */
+  const named = [...(summaryLine[2] ?? "").matchAll(/R\d+/g)].map((m) => m[0]);
+  const missing = openRows.filter((r) => !named.includes(r));
+  const phantom = named.filter((r) => !openRows.includes(r));
+  if (named.length && (missing.length || phantom.length)) {
+    problems.push(
+      'the "N open" summary names the wrong rows.\n' +
+        (phantom.length ? `        it lists ${phantom.join(", ")}, struck through in the table.\n` : "") +
+        (missing.length ? `        it omits ${missing.join(", ")}, which are open.` : "")
+    );
+  }
+}
+
 if (!problems.length) {
   console.log("ok    no contradictions: every done parent has done children, no duplicate ids");
   process.exit(0);
