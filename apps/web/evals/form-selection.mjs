@@ -423,6 +423,37 @@ ok(
   "8nalytics.com, 169 KB and healthy, was called a block page by an argument that was never measured"
 );
 
+// ── 15. THE BROWSER METHOD IS USABLE, AND ITS OWN MISTAKES ARE ITS OWN ────
+//
+// Both methods run against the same named form now, and on 2026-09-07 they
+// still disagreed: POST said the site sent the enquiry with plugin
+// confirmation, the browser said no send was observed. The browser was wrong,
+// and for a reason worth keeping: fill fULLName and your-email on that page,
+// read them straight back and they hold; read them four seconds later and both
+// are EMPTY. The page re-renders its own form. Contact Form 7 duly answered
+// "validation_failed: fULLName", and the check reported that as the client's
+// form being broken.
+ok(
+  "what the form plugin replied is read, not just the page wording",
+  browser.includes("pluginVerdict"),
+  "CF7 answers with a status word and the exact fields it rejected"
+);
+ok(
+  "…and a validation failure we caused is NOT reported as a site fault",
+  browser.includes("validation_failed") && browser.includes("says nothing about the form"),
+  "a monitoring tool that reports its own mistakes as somebody else's is worse than none"
+);
+ok(
+  "…nor is being caught by the site's anti-spam layer",
+  browser.includes("'spam'"),
+  "that is a compliment to the site, not a defect in it"
+);
+ok(
+  "values are re-applied immediately before the click",
+  browser.includes("const [el, want] of typed") && browser.includes("refilled++"),
+  "a form that clears itself is ordinary - sliders, tabs and popups all do it"
+);
+
 console.log("");
 console.log("═".repeat(78));
 console.log(`  ${pass} passed, ${fail} failed`);

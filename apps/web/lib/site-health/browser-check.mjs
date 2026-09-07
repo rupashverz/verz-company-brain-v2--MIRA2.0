@@ -161,6 +161,31 @@ export async function submitFormInBrowser(url, opts) {
     });
     const page = await context.newPage();
 
+    // ── LISTEN TO WHAT THE FORM PLUGIN ACTUALLY SAYS ────────────────────
+    //
+    // Contact Form 7 answers its own AJAX submission with a status WORD and
+    // the exact fields it rejected. That is the difference between a site
+    // fault and ours, and this path was throwing it away: on 2026-09-07 the
+    // browser check submitted seo.verzdesign.com's homepage form and CF7
+    // replied `validation_failed`, `fULLName: Please fill out this field` --
+    // a field THIS CHECKER had failed to fill. The verdict it produced was
+    // "the site accepted the submission, but no email send was observed",
+    // which reads as the client's form being broken. It is not; the form is
+    // fine and the same page passes the direct POST method.
+    //
+    // A monitoring tool that reports its own mistakes as somebody else's
+    // fault is worse than one that reports nothing.
+    let pluginVerdict = null;
+    page.on('response', async (res) => {
+      if (!/contact-form-7\/v1\/contact-forms\/\d+\/feedback/.test(res.url())) return;
+      try {
+        const j = await res.json();
+        if (j && j.status) pluginVerdict = j;
+      } catch {
+        /* not JSON; the page-wording fallback still applies */
+      }
+    });
+
     const response = await page.goto(url, { waitUntil: 'domcontentloaded', timeout: NAV_TIMEOUT });
     if (!response || response.status() >= 400) {
       return {
@@ -214,6 +239,8 @@ export async function submitFormInBrowser(url, opts) {
     // Counted separately so the reason can say WHY nothing was filled: a form
     // with no fields and a form whose fields are all hidden are different.
     let hiddenFields = 0;
+    // Every text value set, kept so it can be CHECKED before submitting.
+    const typed = [];
     for (const el of inputs) {
       const type = ((await el.getAttribute('type')) || 'text').toLowerCase();
       const name = ((await el.getAttribute('name')) || '').toLowerCase();
@@ -232,14 +259,19 @@ export async function submitFormInBrowser(url, opts) {
           if (required || /consent|agree|privacy|terms|policy/.test(name)) await el.check({ force: true });
         } else if (type === 'email' || /e-?mail/.test(name)) {
           await el.fill(replyTo);
+          typed.push([el, replyTo]);
         } else if (type === 'tel' || /phone|mobile|contact-?number/.test(name)) {
           await el.fill('+6580000000');
+          typed.push([el, '+6580000000']);
         } else if (/company|organisation|organization/.test(name)) {
           await el.fill('Verz Design (automated check)');
+          typed.push([el, 'Verz Design (automated check)']);
         } else if (/name/.test(name)) {
           await el.fill(personName);
+          typed.push([el, personName]);
         } else if (/subject|title/.test(name)) {
           await el.fill('Automated health check - please ignore');
+          typed.push([el, 'Automated health check - please ignore']);
         } else {
           const tag = await el.evaluate((n) => n.tagName.toLowerCase());
           if (tag === 'select') {
@@ -248,6 +280,7 @@ export async function submitFormInBrowser(url, opts) {
             if (count > 1) await el.selectOption({ index: 1 });
           } else {
             await el.fill(message);
+            typed.push([el, message]);
           }
         }
         filled++;
@@ -259,6 +292,34 @@ export async function submitFormInBrowser(url, opts) {
 
     // ---- Submit ------------------------------------------------------------
     const before = page.url();
+    // ── THE PAGE MAY HAVE EMPTIED THE FORM AGAIN ────────────────────────
+    //
+    // Measured on seo.verzdesign.com, 2026-09-07: fill fULLName and
+    // your-email, read them straight back and both hold; read them again four
+    // seconds later and BOTH ARE EMPTY. Something on that page re-renders the
+    // form -- a slider, an animation, a theme script. The check filled five
+    // fields, waited, submitted, and Contact Form 7 answered
+    // `validation_failed: fULLName Please fill out this field`.
+    //
+    // The old verdict for that was "the site accepted the submission, but no
+    // email send was observed", which reads as the client's form being broken.
+    // It is not: the same form passes the direct POST method every night.
+    //
+    // A form that clears itself is ORDINARY -- sliders, tabs and popups all do
+    // it -- so this is not a workaround for one site. Values are re-applied
+    // immediately before the click, which is the only moment that matters.
+    let refilled = 0;
+    for (const [el, want] of typed) {
+      try {
+        if ((await el.inputValue()) !== want) {
+          await el.fill(want);
+          refilled++;
+        }
+      } catch {
+        /* the field went away entirely; the submit below will report it */
+      }
+    }
+
     // ── NEVER SUBMIT A FORM WE FILLED NOTHING INTO ──────────────────────
     //
     // The gate above skips fields Playwright cannot see, which is right: a
@@ -296,6 +357,36 @@ export async function submitFormInBrowser(url, opts) {
     const navigated = page.url() !== before;
 
     // The site's own account first, the page's wording only as a fallback.
+    // ── OUR FAULT, OR THE SITE'S? THE FORM PLUGIN ALREADY SAID. ─────────
+    //
+    // Read BEFORE the site-plugin confirmation, because it answers a
+    // different and prior question: whether the submission was ever a fair
+    // test. `validation_failed` means required fields arrived empty, and
+    // this checker fills fields by guessing at their names -- so the
+    // overwhelmingly likely cause is that it missed one, not that the form
+    // is broken. `spam` means an anti-spam layer caught us, which is a
+    // compliment to the site.
+    //
+    // Either way the honest verdict is NOT ATTEMPTED, naming the fields, so
+    // nobody is sent to look at a working form. Measured on
+    // seo.verzdesign.com 2026-09-07: CF7 replied validation_failed on
+    // `fULLName`, and the old code reported "no email send was observed".
+    if (pluginVerdict && pluginVerdict.status && pluginVerdict.status !== 'mail_sent') {
+      const bad = (pluginVerdict.invalid_fields || []).map((f) => f.field).filter(Boolean);
+      if (pluginVerdict.status === 'validation_failed' || pluginVerdict.status === 'spam') {
+        return {
+          ...refFacts,
+          attempted: false,
+          fieldsFilled: filled,
+          formPluginStatus: pluginVerdict.status,
+          reason:
+            pluginVerdict.status === 'spam'
+              ? "the site's anti-spam layer rejected this automated submission - the form itself was never tested"
+              : `the form rejected the submission because ${bad.length ? bad.join(', ') : 'required field(s)'} arrived empty, which this checker failed to fill - it says nothing about the form`,
+        };
+      }
+    }
+
     const confirmed = await confirmViaPlugin(url, secret, runToken, wpRoot);
     if (confirmed) {
       return {
