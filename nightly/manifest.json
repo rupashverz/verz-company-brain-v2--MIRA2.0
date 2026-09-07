@@ -1,7 +1,7 @@
 {
-  "taken_at": "2026-09-06T18:57:33.553Z",
+  "taken_at": "2026-09-07T20:24:56.277Z",
   "supabase_url": "https://jevlmkmfchxuwpuehmgy.supabase.co",
-  "git_commit": "f21d4c516e368a527b69d390e5b8c587b48a77fd",
+  "git_commit": "e219fca100ea3fbbb9bf7c04ddbd0ce8331164ad",
   "git_tag": null,
   "latest_migration": "0203_form_mail_arrival.sql",
   "tables": [
@@ -40,10 +40,10 @@
     {
       "table": "ai_conversations",
       "orderBy": "id",
-      "expected": 3550,
-      "written": 3550,
+      "expected": 3563,
+      "written": 3563,
       "complete": true,
-      "bytes": 7354874
+      "bytes": 7376471
     },
     {
       "table": "ai_decisions",
@@ -56,10 +56,10 @@
     {
       "table": "answer_cache",
       "orderBy": "key",
-      "expected": 57,
-      "written": 57,
+      "expected": 61,
+      "written": 61,
       "complete": true,
-      "bytes": 114406
+      "bytes": 122071
     },
     {
       "table": "assistant_calls",
@@ -83,7 +83,7 @@
       "expected": 6,
       "written": 6,
       "complete": true,
-      "bytes": 2774
+      "bytes": 2775
     },
     {
       "table": "assistant_links",
@@ -128,10 +128,10 @@
     {
       "table": "audit_logs",
       "orderBy": "id",
-      "expected": 8535,
-      "written": 8535,
+      "expected": 8929,
+      "written": 8929,
       "complete": true,
-      "bytes": 5887476
+      "bytes": 6228690
     },
     {
       "table": "capabilities",
@@ -176,10 +176,10 @@
     {
       "table": "connection_runs",
       "orderBy": "id",
-      "expected": 126,
-      "written": 126,
+      "expected": 135,
+      "written": 135,
       "complete": true,
-      "bytes": 31506
+      "bytes": 33783
     },
     {
       "table": "connections",
@@ -283,7 +283,7 @@
       "expected": 126,
       "written": 126,
       "complete": true,
-      "bytes": 63423
+      "bytes": 63484
     },
     {
       "table": "episodes",
@@ -304,10 +304,10 @@
     {
       "table": "form_check_runs",
       "orderBy": "id",
-      "expected": 83,
-      "written": 83,
+      "expected": 95,
+      "written": 95,
       "complete": true,
-      "bytes": 64409
+      "bytes": 73500
     },
     {
       "table": "hosting_types",
@@ -347,15 +347,15 @@
       "expected": 19,
       "written": 19,
       "complete": true,
-      "bytes": 279167
+      "bytes": 279168
     },
     {
       "table": "lark_events",
       "orderBy": "event_id",
-      "expected": 153,
-      "written": 153,
+      "expected": 166,
+      "written": 166,
       "complete": true,
-      "bytes": 79983
+      "bytes": 87086
     },
     {
       "table": "learning_candidates",
@@ -376,10 +376,10 @@
     {
       "table": "maintenance_plans",
       "orderBy": "id",
-      "expected": 4577,
-      "written": 4577,
+      "expected": 4582,
+      "written": 4582,
       "complete": true,
-      "bytes": 5846764
+      "bytes": 5853598
     },
     {
       "table": "maintenance_types",
@@ -387,7 +387,7 @@
       "expected": 23,
       "written": 23,
       "complete": true,
-      "bytes": 5755
+      "bytes": 5756
     },
     {
       "table": "message_templates",
@@ -515,7 +515,7 @@
       "expected": 6239,
       "written": 6239,
       "complete": true,
-      "bytes": 6208526
+      "bytes": 6208991
     },
     {
       "table": "settings",
@@ -544,10 +544,10 @@
     {
       "table": "site_check_runs",
       "orderBy": "id",
-      "expected": 58,
-      "written": 58,
+      "expected": 66,
+      "written": 66,
       "complete": true,
-      "bytes": 62441
+      "bytes": 71030
     },
     {
       "table": "site_checks",
@@ -555,7 +555,7 @@
       "expected": 4,
       "written": 4,
       "complete": true,
-      "bytes": 4473
+      "bytes": 4895
     },
     {
       "table": "site_watchlist",
@@ -592,10 +592,10 @@
     {
       "table": "teaching_corrections",
       "orderBy": "id",
-      "expected": 1,
-      "written": 1,
+      "expected": 2,
+      "written": 2,
       "complete": true,
-      "bytes": 1137
+      "bytes": 2482
     },
     {
       "table": "ticket_notes",
@@ -616,18 +616,18 @@
     {
       "table": "tickets",
       "orderBy": "id",
-      "expected": 31128,
-      "written": 31128,
+      "expected": 31170,
+      "written": 31170,
       "complete": true,
-      "bytes": 18603456
+      "bytes": 18628301
     },
     {
       "table": "tool_calls",
       "orderBy": "id",
-      "expected": 3366,
-      "written": 3366,
+      "expected": 3380,
+      "written": 3380,
       "complete": true,
-      "bytes": 3896789
+      "bytes": 3903606
     },
     {
       "table": "tool_sources",
@@ -670,6 +670,6 @@
       "bytes": 1176374
     }
   ],
-  "total_rows": 75080,
+  "total_rows": 75595,
   "complete": true
 }
