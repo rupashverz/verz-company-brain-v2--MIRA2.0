@@ -198,6 +198,16 @@ ok(
 // collapsing the fourth state back into the third, and no fixture of today's
 // code would notice.
 ok(
+  "the block threshold sits between the measured interstitial and the real pages",
+  post.includes("25_000"),
+  "interstitial 11.9-12.0 KB; real pages 88.8-293.9 KB; the first threshold was 8 KB and let all three through"
+);
+ok(
+  "…and a page with no WordPress markup at all counts regardless of size",
+  post.includes("!looksWordPress"),
+  "a real page on these sites carries wp-content in dozens of places"
+);
+ok(
   "a 200 with no form markup is checked for being a block or challenge page",
   post.includes("looksBlocked") && /captcha|access denied|rate limit/i.test(post),
   "a 4 KB block page and a real page that lost its form are opposite problems"

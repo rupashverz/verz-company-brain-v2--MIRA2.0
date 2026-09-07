@@ -261,10 +261,24 @@ export async function checkForm(url) {
     const pageTitle = titleOf(html);
     const pageH1 = h1Of(html);
     const looksWordPress = /wp-content|wp-includes|wp-json/i.test(html);
+    // MEASURED, not guessed. The interstitial the runner was served came to
+    // 12,046 / 12,036 / 11,874 bytes on three different pages of two
+    // unrelated sites. The real pages, fetched minutes later once the
+    // throttling lifted, are 293,896 / 282,279 / 88,793. There is an order
+    // of magnitude of empty space between those two clusters, and 25 KB
+    // sits in the middle of it -- the first threshold was 8 KB, chosen
+    // before any of this had been measured, and it let all three through.
+    //
+    // The WordPress test is the stronger half and needs no number at all: a
+    // real page on any WordPress site carries wp-content in dozens of
+    // places, so a page without it is not that site's page. Either signal
+    // alone is enough, because both mean the same thing -- we were not
+    // served what a visitor is served, so we know nothing about the form.
     const looksBlocked =
       !hasForm &&
-      (bytes < 8000 ||
-        /captcha|are you a robot|access denied|forbidden|rate limit|too many requests|cloudflare|ddos|security check|checking your browser/i.test(
+      (bytes < 25_000 ||
+        !looksWordPress ||
+        /captcha|are you a robot|access denied|forbidden|rate limit|too many requests|cloudflare|ddos|security check|checking your browser|request blocked|unusual traffic/i.test(
           html.slice(0, 4000)
         ));
     return {
