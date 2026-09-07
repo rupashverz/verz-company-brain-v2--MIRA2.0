@@ -252,6 +252,15 @@ export async function checkForm(url) {
     // hand. A real WordPress page runs to tens of kilobytes; anything under
     // 8 KB with no form in it is not a page that lost its form.
     const bytes = html.length;
+    // WHAT WAS SERVED, in three public attributes of the page. Enough to
+    // recognise an interstitial and not enough to be a data leak: a title,
+    // an h1, and whether the markup looks like WordPress at all. A real page
+    // on any of these sites carries wp-content in dozens of places.
+    const titleOf = (h) => (h.match(/<title[^>]*>([^<]{0,120})/i) || [])[1]?.trim() ?? null;
+    const h1Of = (h) => (h.match(/<h1[^>]*>([\s\S]{0,120}?)<\/h1>/i) || [])[1]?.replace(/<[^>]*>/g, "").trim() ?? null;
+    const pageTitle = titleOf(html);
+    const pageH1 = h1Of(html);
+    const looksWordPress = /wp-content|wp-includes|wp-json/i.test(html);
     const looksBlocked =
       !hasForm &&
       (bytes < 8000 ||
@@ -264,6 +273,9 @@ export async function checkForm(url) {
       hasForm,
       status: probe.status,
       bytes,
+      pageTitle,
+      pageH1,
+      looksWordPress,
       // Not a form verdict. A page we were not properly served cannot say
       // anything about the form on it, in either direction.
       blocked: looksBlocked,

@@ -30,7 +30,7 @@
  */
 import fs from "node:fs";
 import path from "node:path";
-import { fileURLToPath } from "node:url";
+import { fileURLToPath, pathToFileURL } from "node:url";
 import { pickForm, formRef, refMatches, FORM_MARKERS, taggedAddress } from "../lib/site-health/form-ref.mjs";
 
 let pass = 0;
@@ -219,6 +219,29 @@ ok(
     .includes("form_not_seen"),
   "the row a person reads has to say which kind of wrong it is"
 );
+
+// ── 10. THE CHECKER ITSELF STILL LOADS ────────────────────────────────────
+//
+// Everything above reads these two files as TEXT, which is right for asserting
+// that a heuristic was not forked -- and it means a SYNTAX ERROR in either one
+// passes this suite. That was not hypothetical: on 2026-09-07 a broken regex
+// went into full-check.mjs and the gate reported 32 passed. Nothing else in
+// the gate imports them either, because they are dynamic-import-only server
+// code, so a site checker that cannot parse would have shipped green.
+//
+// Importing costs one await and closes it. Playwright stays out of the graph:
+// browser-check.mjs imports it lazily, inside the function.
+for (const mod of ["full-check.mjs", "browser-check.mjs", "form-ref.mjs", "record-run.mjs", "imap-search.mjs"]) {
+  let loaded = false;
+  let why = "";
+  try {
+    await import(pathToFileURL(path.resolve(here, "..", "lib", "site-health", mod)).href);
+    loaded = true;
+  } catch (err) {
+    why = err?.message ?? String(err);
+  }
+  ok(`${mod} parses and loads`, loaded, why);
+}
 
 console.log("");
 console.log("═".repeat(78));
