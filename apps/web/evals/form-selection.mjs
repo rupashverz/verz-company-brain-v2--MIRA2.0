@@ -210,11 +210,6 @@ ok(
   "interstitial 11.9-12.0 KB; real pages 88.8-293.9 KB; the first threshold was 8 KB and let all three through"
 );
 ok(
-  "…and a page with no WordPress markup at all counts regardless of size",
-  post.includes("!looksWordPress"),
-  "a real page on these sites carries wp-content in dozens of places"
-);
-ok(
   "a 200 with no form markup is checked for being a block or challenge page",
   post.includes("looksBlocked") && /captcha|access denied|rate limit/i.test(post),
   "a 4 KB block page and a real page that lost its form are opposite problems"
@@ -385,6 +380,47 @@ ok(
   "…reported as not attempted rather than as a failure",
   browser.slice(browser.indexOf("if (filled === 0)")).slice(0, 400).includes("attempted: false"),
   "three states, not two -- the rule the whole checker is built on"
+);
+
+// ── 14. A FORM THAT ONLY EXISTS AFTER A CLICK (R41) ───────────────────────
+//
+// Rupash only wants the sites HE adds to the watchlist checked, which makes
+// R41 not a project but a reporting problem: the day a watched site has one of
+// these, the check must SAY so rather than call the client's form broken or
+// quietly pass. Verified against live pages 2026-09-07 -- 8nalytics.com now
+// reports form_after_click, 8mrealestate.com still reports form_broken, and
+// seo.verzdesign.com is unaffected.
+ok(
+  "a page with no <form> but a form plugin is recognised, not called broken",
+  post.includes("builtByScript"),
+  "the markup is created when a visitor clicks; reading the page can never find it"
+);
+ok(
+  "…and the render check stops being asked of a form it cannot read",
+  post.includes("const readable = checked.filter"),
+  '"did it render" always answers no for a script-built form, which read as form_broken'
+);
+ok(
+  "…leaving the site UNESTABLISHED rather than passing or failing",
+  post.includes("untestable.length && submissionsFailed.length === 0"),
+  "passing would be the vacuous one: green while the enquiry form went untested"
+);
+ok(
+  "…under its own finding, ranked below the real faults",
+  post.indexOf('result.finding = "form_broken"') < post.indexOf('result.finding = "form_after_click"'),
+  "it says a form could not be tested, never that it is broken"
+);
+ok(
+  "…and the console words it that way",
+  fs
+    .readFileSync(path.resolve(here, "..", "app", "admin", "platform", "site-health", "findings-table.tsx"), "utf8")
+    .includes("form_after_click"),
+  "a site whose form was never tested must not render like one that passed"
+);
+ok(
+  "the unmeasured WordPress signal is gone from the block test",
+  !post.includes("!looksWordPress"),
+  "8nalytics.com, 169 KB and healthy, was called a block page by an argument that was never measured"
 );
 
 console.log("");

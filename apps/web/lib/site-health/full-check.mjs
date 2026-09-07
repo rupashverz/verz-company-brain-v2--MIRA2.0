@@ -269,15 +269,21 @@ export async function checkForm(url) {
     // sits in the middle of it -- the first threshold was 8 KB, chosen
     // before any of this had been measured, and it let all three through.
     //
-    // The WordPress test is the stronger half and needs no number at all: a
-    // real page on any WordPress site carries wp-content in dozens of
-    // places, so a page without it is not that site's page. Either signal
-    // alone is enough, because both mean the same thing -- we were not
-    // served what a visitor is served, so we know nothing about the form.
+    // THE WORDPRESS TEST WAS REMOVED ON 2026-09-07, THE DAY AFTER IT WAS
+    // ADDED. It read: a real page on these sites carries wp-content in dozens
+    // of places, so a page without it is not that site's page. That is true
+    // of the sites it was written against and false in general -- a client
+    // site on any other platform trips it. `8nalytics.com`, 169 KB and
+    // perfectly healthy, came back as "probably a block or cached page".
+    //
+    // It went in as the stronger half of this test on the strength of an
+    // argument rather than a measurement, next to a threshold that HAD been
+    // measured. The size test came from the real numbers and stays; this one
+    // never had any and goes. `looksWordPress` is still recorded, because
+    // knowing what was served is worth having -- it is just not a verdict.
     const looksBlocked =
       !hasForm &&
       (bytes < 25_000 ||
-        !looksWordPress ||
         /captcha|are you a robot|access denied|forbidden|rate limit|too many requests|cloudflare|ddos|security check|checking your browser|request blocked|unusual traffic/i.test(
           html.slice(0, 4000)
         ));
@@ -687,7 +693,33 @@ export async function submitForm(url, opts) {
   }
 
   const form = parseForm(html, pageUrl, (opts && opts.formRef) || null);
-  if (!form) return { attempted: false, reason: 'no form element found to submit' };
+  // ── A FORM THAT IS BUILT WHEN SOMEBODY CLICKS (R41) ────────────────────
+  //
+  // No <form> in the HTML, but the page is plainly carrying a form plugin's
+  // assets or a popup framework: the markup is created by JavaScript when a
+  // trigger is clicked, so reading the page can never find it. Confirmed on
+  // a live client site 2026-09-07 -- zero forms in the DOM, click the
+  // enquiry button, one form appears.
+  //
+  // WHY THIS NEEDED SAYING OUT LOUD. `hasForm` is true here, because it
+  // accepts a plugin marker as well as a tag, so the page passes the render
+  // check; and a submission that was never ATTEMPTED is not counted as
+  // failed. So the site came out OK while its enquiry form was not tested at
+  // all, and the only trace was 'no form element found to submit' buried in
+  // one row's detail. That is the vacuous pass, and the whole reason nobody
+  // should have to remember R41 exists.
+  if (!form) {
+    const builtByScript =
+      /wpcf7|gform_wrapper|elementor-form|ninja-forms|wpforms|hs-form/i.test(html) ||
+      /pum-|popmake|elementor-popup|data-elementor-open|data-bs-toggle=["']modal|data-toggle=["']modal/i.test(html);
+    return {
+      attempted: false,
+      builtByScript,
+      reason: builtByScript
+        ? 'this page has no <form> in its HTML but is running a form plugin, so the form is built when a visitor clicks something - reading the page cannot test it, and the browser method cannot open it yet (R41)'
+        : 'no form element found to submit',
+    };
+  }
 
   // WHICH FORM, carried on every verdict from here down. A pass that cannot
   // name the form it submitted cannot be compared with the browser check's
@@ -1035,15 +1067,34 @@ export async function fullCheck(domain, { forms = [], submit = null } = {}) {
     // and a check that does that twice stops being read at all -- which is
     // the same argument that kept browser mode off until R39 had a selector.
     const blocked = checked.filter((r) => r.blocked);
-    const rendered = checked.every((r) => r.loaded && r.hasForm);
+    // RENDERED IS ASKED ONLY OF FORMS THAT COULD BE READ. A form built by
+    // script when a visitor clicks has no <form> in the HTML by definition, so
+    // asking "did it render" of it always answers no -- and the site came out
+    // form_broken with its enquiry form working perfectly. Verified against
+    // 8nalytics.com on 2026-09-07: exactly that.
+    const readable = checked.filter((r) => !(r.submission && r.submission.builtByScript));
+    const rendered = readable.every((r) => r.loaded && r.hasForm);
     const submissionsTried = checked.filter((r) => r.submission && r.submission.attempted);
     const submissionsFailed = submissionsTried.filter((r) => !r.submission.accepted);
+    // A FORM WE WERE ASKED TO TEST AND COULD NOT IS NOT A PASS. Marked for
+    // submission, and the form is built by script when somebody clicks: the
+    // page renders, nothing was attempted, nothing failed, and the site came
+    // out green while its enquiry form went untested. Not a failure either --
+    // the form is probably fine -- so it gets its own state, like every other
+    // "we could not establish this" in here.
+    const untestable = checked.filter((r) => r.submission && r.submission.builtByScript);
+    result.forms_untestable = untestable.length;
     result.forms_blocked = blocked.length;
     result.forms_ok = !checked.length
       ? null
       : blocked.length
         ? null
-        : rendered && submissionsFailed.length === 0;
+        : // A form nobody could reach leaves the site UNESTABLISHED, never
+          // passing and never failing. Passing would be the vacuous one --
+          // green while the enquiry form was not tested at all.
+          untestable.length && submissionsFailed.length === 0
+          ? null
+          : rendered && submissionsFailed.length === 0;
   }
 
   // ---- The headline ------------------------------------------------------
@@ -1076,6 +1127,10 @@ export async function fullCheck(domain, { forms = [], submit = null } = {}) {
   // was our own request volume being throttled, not two clients' websites
   // failing in the same hour.
   else if (result.forms_blocked > 0) result.finding = "form_not_seen";
+  // BELOW both, for the same reason: this says only that a form could not be
+  // tested, never that it is broken. It exists so the site does not read as
+  // fully checked when one of its forms was never reached (R41).
+  else if (result.forms_untestable > 0) result.finding = "form_after_click";
   else if (result.cert_days_remaining != null && result.cert_days_remaining <= 21) result.finding = "cert_expiring";
   else result.finding = "ok";
 

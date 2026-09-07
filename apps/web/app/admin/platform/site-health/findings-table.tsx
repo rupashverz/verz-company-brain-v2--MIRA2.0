@@ -37,6 +37,11 @@ export const LABELS: Record<string, { text: string; tone: "danger" | "warning" }
   // the one night it happened meant a stripped or throttled response rather
   // than two clients losing their forms in the same hour.
   form_not_seen: { text: "form not visible to us tonight", tone: "warning" },
+  // Not a fault, and worded so nobody reads it as one. The form is built by
+  // JavaScript when a visitor clicks something, so reading the page cannot
+  // reach it. Shown rather than swallowed: a site whose enquiry form was
+  // never tested must not render identically to one that passed.
+  form_after_click: { text: "form opens on click — not tested", tone: "warning" },
   // Kept so rows from the old sweep still read correctly
   no_dns_but_active: { text: "domain does not resolve", tone: "danger" },
   live_but_expired: { text: "live, recorded expired", tone: "warning" },

@@ -479,7 +479,7 @@ tr.d3 .tl-tx, tr.d4 .tl-tx { color: var(--muted, #6B6663); }
       <div class="counts">
         <div class="count"><b>22</b><span>sections</span></div>
         <div class="count"><b>131</b><span>headings</span></div>
-        <a class="count count-link is-you" href="#roadblocks"><b>1</b><span>waiting on you</span></a>
+        <a class="count count-link is-you" href="#roadblocks"><b>0</b><span>waiting on you</span></a>
         <div class="count"><b>22</b><span>gated on a trigger</span></div>
         <a class="count count-link" href="#phase-g-on-trigger-only-never-ahead"><b>15</b><span>Phase G &middot; on trigger only</span></a>
       </div>
@@ -489,7 +489,7 @@ tr.d3 .tl-tx, tr.d4 .tl-tx { color: var(--muted, #6B6663); }
         <p>Everything below is blocked on a decision or an access only you can give.
         Work continues around them; each one names what it is holding up.</p>
         <ol>
-        <li><b>R41</b> &mdash; Forms that only exist after a click (JavaScript-built popups).</li>
+        
         </ol>
       </div>
 
@@ -6561,9 +6561,9 @@ for the record, struck through.</p>
 <td>§2.12.26</td>
 </tr>
 <tr>
-<td>R41</td>
-<td><strong>Forms that only exist after a click (JavaScript-built popups).</strong> A popup whose markup is already in the page HTML and merely hidden by CSS is checked correctly today — the direct method reads raw HTML and never applies CSS, so hidden and visible are indistinguishable to it, which covers Popup Maker, most Elementor popups and most theme modals. A popup whose form is <strong>built or fetched by JavaScript when the trigger is clicked</strong> has no <code>&lt;form&gt;</code> in the HTML at all and reports <em>&quot;no form element found to submit&quot;</em>: honest, but a gap. Closing it needs the browser method to click the trigger, wait, then locate the form — and the visibility gate in <code>browser-check.mjs</code> must stop skipping fields that are invisible only because the popup is shut, or the browser path will be <strong>worse</strong> than the direct one on the CSS-hidden case it already handles. Blocked behind R39; writing it before a VPS exists means shipping untested code</td>
-<td>the VPS from R39 first</td>
+<td><del>R41</del></td>
+<td><strong>RE-SCOPED AND CLOSED 2026-09-07 — it was never a project, it was a reporting problem.</strong> Rupash: <em>“I only need you to check the websites forms that I add in the WatchList”</em>, which settles it: <strong>nothing here needs building until a site HE adds has this shape, and then the only thing that must happen is that the check SAYS SO</strong> rather than guessing at a popup nightly. <strong>THE ROW&#39;S OWN BLOCKERS WERE BOTH STALE:</strong> <em>“blocked behind R39”</em> (closed — Playwright runs on Actions) and <em>“writing it before a VPS exists means shipping untested code”</em> (the VPS premise died when the checks moved to Actions). <strong>AND ITS PREMISE WAS ONLY HALF RIGHT.</strong> The case is real — confirmed in a real browser on a live client site: <strong>zero forms in the DOM, click the enquiry trigger, one form appears</strong> — but of three candidates the trigger heuristic worked on ONE. One trigger would not click, one matched no sensible word list. <strong>Guessing which element opens a popup would be wrong regularly, on a nightly job, about somebody&#39;s contact form</strong>, which is the R39.1 lesson exactly. <strong>WHAT SHIPPED INSTEAD:</strong> a page with no <code>&lt;form&gt;</code> but a form plugin or popup framework running is now recognised as <strong>built by script</strong>, reported as <code>form_after_click</code>, and leaves the site <strong>UNESTABLISHED — never passing, never failing.</strong> Before this it did BOTH wrong things: <code>hasForm</code> accepts a plugin marker, so such a page passed the render check and a never-attempted submission counted as no failure — <strong>green while the enquiry form was not tested at all</strong> — and where the marker was absent it came out <strong><code>form_broken</code>, blaming a client for a working form.</strong> Verified live: <code>8nalytics.com</code> → <code>form_after_click</code>, <code>8mrealestate.com</code> (genuinely no form) → still <code>form_broken</code>, <code>seo.verzdesign.com</code> → unaffected. <strong>TWO DEFECTS FELL OUT OF LOOKING:</strong> the browser path skipped invisible fields and never checked the total, so a form inside a closed popup was <strong>submitted empty and reported refused</strong> — worse than the cheap method on a case the cheap method already handles; and R39.2&#39;s <code>!looksWordPress</code> block signal, added on an argument rather than a measurement the day before, <strong>called a healthy 169 KB non-WordPress client page a block page.</strong> Removed; the size threshold that WAS measured stays. <strong>If a watched site ever needs the trigger clicked, the console will name it and the build is a day — as a second dropdown beside the form picker, the system showing and Rupash choosing</strong></td>
+<td>nothing — reopens itself if a watched site needs it</td>
 <td>§2.12.26</td>
 </tr>
 <tr>
@@ -6687,7 +6687,7 @@ for the record, struck through.</p>
 <td>16.B.21.9, and the wording of any response to a real request</td>
 </tr>
 </tbody></table></div>
-<p><strong>One open — R41</strong>, and nothing on this page is waiting on Rupash.
+<p><strong>Nothing open</strong>, and nothing on this page is waiting on Rupash.
 <strong>THIS LINE IS NOW CHECKED BY <code>roadmap:consistent</code> AGAINST THE TABLE ITSELF,
 because writing it by hand went wrong twice.</strong> It said &quot;five open&quot; for three
 days after R35–R41 were added, and on 2026-09-07 it read &quot;six open&quot; listing
@@ -6697,8 +6697,8 @@ a real item, and this one pointed the wrong way both times: first it made a
 growing list look settled, then it made a finished one look busy. The failure
 is the same one R28 records, and telling the next person to recount was never
 going to fix it. <em>(R43, R44 answered 2026-08-25 — see their own rows.)</em></p>
-<p><strong>R41 is blocked on nothing but time</strong> — it is the JavaScript-built popup case, and it was deliberately left until the browser method it depends on was proven. Of everything else,
-<strong>none is waiting on Rupash.</strong> R39.1&#39;s outstanding question —
+<p><strong>R41 closed on 2026-09-07 by being re-scoped rather than built</strong> — see its row.
+<strong>None is waiting on Rupash.</strong> R39.1&#39;s outstanding question —
 which form on a page carrying three — stopped being a question the day the
 screen started offering the answer; <strong>R40 closed the same day it was asked
 for</strong>, mailbox, app password, and a deliverability check that found a form
