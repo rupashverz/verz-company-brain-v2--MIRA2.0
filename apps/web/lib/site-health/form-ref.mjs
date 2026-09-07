@@ -192,3 +192,92 @@ export function taggedAddress(email, ref) {
   if (!/^(gmail|googlemail)\.com$/.test(domain) && !/\.?google\.com$/.test(domain)) return email;
   return `${local}+${ref}@${email.slice(at + 1)}`;
 }
+
+/**
+ * EVERY FORM ON A PAGE, DESCRIBED WELL ENOUGH TO CHOOSE BETWEEN.
+ *
+ * ── WHY A LIST AND NOT JUST THE ONE WE PICKED ──────────────────────────────
+ *
+ * The check already records which form it submitted. That answers "what did
+ * you do", and it left the harder half to a conversation: somebody still had
+ * to go into wp-admin, find the Contact Form 7 ids, and tell us which one is
+ * the enquiry form. Rupash's correction, and it is the right one: the system
+ * should FIND the forms and offer them, so the choice is made where the
+ * decision belongs and not in a chat message.
+ *
+ * ── WHAT MAKES A FORM RECOGNISABLE TO A PERSON ─────────────────────────────
+ *
+ * Not its id. `cf7:21580` and `cf7:21590` are equally meaningless on a screen,
+ * and picking between them by number is how the wrong one gets chosen
+ * confidently. So each entry carries what a human actually recognises: the
+ * words on the submit button, the field labels, how many fields it has, and
+ * the nearest heading above it. A "Subscribe" button over one email field is
+ * a newsletter, and nobody needs to be told which id that is.
+ *
+ * Regex, and honest about it, exactly as parseForm() is. A DOM parse would be
+ * more precise and would still not tell anybody which form matters.
+ */
+export function listForms(html) {
+  const blocks = [...String(html ?? "").matchAll(/<form\b[^>]*>[\s\S]*?<\/form>/gi)];
+  return blocks.map((m, index) => {
+    const block = m[0];
+    const r = formRef(block);
+
+    // Fields a person fills, which is not the same as fields the form has:
+    // hidden inputs are most of a CF7 form and describe nothing.
+    const fields = [];
+    for (const tag of block.match(/<(input|textarea|select)\b[^>]*>/gi) || []) {
+      const type = (tag.match(/\btype\s*=\s*["']([^"']+)["']/i) || [])[1]?.toLowerCase() ?? "text";
+      const name = (tag.match(/\bname\s*=\s*["']([^"']+)["']/i) || [])[1];
+      if (!name || ["hidden", "submit", "button", "image", "reset"].includes(type)) continue;
+      fields.push(name);
+    }
+
+    // The words on the button. The single most recognisable thing about a
+    // form, and the one a person reads on the site itself.
+    const submitText =
+      (block.match(/<(?:button)[^>]*type\s*=\s*["']submit["'][^>]*>([\s\S]{0,60}?)<\/button>/i) || [])[1] ??
+      (block.match(/<input[^>]*type\s*=\s*["']submit["'][^>]*\bvalue\s*=\s*["']([^"']{0,60})["']/i) || [])[1] ??
+      (block.match(/<button[^>]*>([\s\S]{0,60}?)<\/button>/i) || [])[1] ??
+      null;
+
+    // The nearest heading ABOVE the form in the source. Crude — source order
+    // is not visual order — so it is offered as a hint and labelled as one,
+    // never as the form's name.
+    const before = String(html).slice(0, m.index);
+    const headings = [...before.matchAll(/<h[1-4][^>]*>([\s\S]{0,80}?)<\/h[1-4]>/gi)];
+    const nearestHeading = headings.length
+      ? headings[headings.length - 1][1].replace(/<[^>]*>/g, "").replace(/\s+/g, " ").trim() || null
+      : null;
+
+    return {
+      index,
+      ref: r?.ref ?? `index:${index}`,
+      refSource: r?.source ?? "position on the page — nothing in the markup identifies this form",
+      identified: Boolean(r),
+      fieldCount: fields.length,
+      fields: fields.slice(0, 8),
+      submitText: submitText ? submitText.replace(/<[^>]*>/g, "").replace(/\s+/g, " ").trim().slice(0, 40) || null : null,
+      nearestHeading: nearestHeading ? nearestHeading.slice(0, 60) : null,
+      // What the automatic choice WOULD be, so the screen can mark it rather
+      // than making somebody guess whether choosing nothing is safe.
+      isAutoChoice: false,
+    };
+  });
+}
+
+/**
+ * The list, with the form the checker would choose on its own marked.
+ *
+ * Marked rather than merely ordered: "choose automatically" has to be an
+ * informed option, and it is not informed if the screen cannot say which form
+ * that means today.
+ */
+export function describeForms(html) {
+  const forms = listForms(html);
+  if (!forms.length) return forms;
+  const blocks = [...String(html ?? "").matchAll(/<form\b[^>]*>[\s\S]*?<\/form>/gi)].map((x) => x[0]);
+  const picked = pickForm(blocks, null);
+  if (picked.index >= 0 && forms[picked.index]) forms[picked.index].isAutoChoice = true;
+  return forms;
+}

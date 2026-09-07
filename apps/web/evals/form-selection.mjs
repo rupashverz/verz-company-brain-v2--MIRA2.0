@@ -31,7 +31,14 @@
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
-import { pickForm, formRef, refMatches, FORM_MARKERS, taggedAddress } from "../lib/site-health/form-ref.mjs";
+import {
+  pickForm,
+  formRef,
+  refMatches,
+  FORM_MARKERS,
+  taggedAddress,
+  describeForms,
+} from "../lib/site-health/form-ref.mjs";
 
 let pass = 0;
 let fail = 0;
@@ -252,6 +259,107 @@ for (const mod of ["full-check.mjs", "browser-check.mjs", "form-ref.mjs", "recor
   }
   ok(`${mod} parses and loads`, loaded, why);
 }
+
+// ── 11. THE ADMIN CAN SEE THE FORMS AND CHOOSE ONE ────────────────────────
+//
+// Rupash, 2026-09-07: "system should check and show the Form ID which Admin
+// can select if the page has more than one form". Recording which form was
+// submitted answered "what did you do" and still left somebody opening
+// wp-admin to find out whether it was the right one.
+const page11 = search + cf7(21580) + cf7(21590);
+const described = describeForms(page11);
+ok("every form on the page is listed, not only the chosen one", described.length === 3, `${described.length} forms`);
+ok(
+  "…and exactly one is marked as the automatic choice",
+  described.filter((f) => f.isAutoChoice).length === 1 &&
+    described.find((f) => f.isAutoChoice)?.ref === "cf7:21580",
+  '"choose automatically" is only an informed option if the screen can say which form that is'
+);
+ok(
+  "…marked by the SAME picker the checker uses",
+  described.find((f) => f.isAutoChoice)?.index === pickForm([search, cf7(21580), cf7(21590)]).index,
+  "a second copy of the rules is the duplication this whole feature sits downstream of"
+);
+ok(
+  "each entry carries what a PERSON recognises, not just an id",
+  described.every((f) => typeof f.fieldCount === "number") &&
+    described.some((f) => f.submitText) &&
+    described[1].fields.includes("your-email"),
+  "cf7:21580 and cf7:21590 are equally meaningless on a screen"
+);
+ok(
+  "the search box is listed too rather than hidden",
+  described[0].ref.startsWith("action:") || described[0].ref.startsWith("index:"),
+  "hiding it would make the numbering disagree with the page somebody is looking at"
+);
+
+// The chosen ref has to survive the only write path into site_watchlist.forms.
+// `submit` was silently dropped there once, which made submission testing
+// unsettable through the API by anyone who explicitly asked for it.
+const watchlistRoute = fs.readFileSync(
+  path.resolve(here, "..", "app", "api", "admin", "site-watchlist", "route.ts"),
+  "utf8"
+);
+ok(
+  "the chosen form survives the save path",
+  watchlistRoute.includes("ref: o?.ref?.trim() || null"),
+  "this mapper rebuilds each entry field by field; anything unnamed is dropped silently"
+);
+ok(
+  "…and the checker reads it back",
+  post.includes("f.ref || f.selector"),
+  "a selector nothing reads is a setting that lies"
+);
+
+// ── 12. THE PICKER IS ONE COMPONENT, GUARDED, AND LOOKABLE-AT ─────────────
+const picker = fs.readFileSync(path.resolve(here, "..", "components", "site-health", "form-picker.tsx"), "utf8");
+const scanRoute = fs.readFileSync(
+  path.resolve(here, "..", "app", "api", "admin", "site-forms", "route.ts"),
+  "utf8"
+);
+
+ok(
+  "the scan endpoint is admin-guarded before it fetches anything",
+  scanRoute.indexOf("requireAdminApi") < scanRoute.indexOf("await fetch("),
+  "it fetches whatever URL it is handed, from a server holding service-role credentials"
+);
+ok(
+  "…and only over http or https",
+  scanRoute.includes("^https?:$"),
+  "an allowlist, not a denylist, for a fetch of an attacker-supplied string"
+);
+ok(
+  "…and it uses the SAME picker to mark the automatic choice",
+  scanRoute.includes("describeForms"),
+  "a second copy of the rules is the defect this feature sits downstream of"
+);
+ok(
+  "a page that was blocked does not also claim there are no forms",
+  picker.includes("state.forms && !state.blocked"),
+  "seeing it rendered caught this: it said 'probably a block page' and then asserted 'no forms found'"
+);
+ok(
+  "a choice saved earlier stays selectable before any scan",
+  picker.includes("(saved earlier)"),
+  "otherwise opening the dialog silently resets it to automatic"
+);
+ok(
+  "…and a result is dropped when the URL it belongs to changes",
+  picker.includes("scannedFor"),
+  "one page's forms offered under another page's address is a wrong answer saved on purpose"
+);
+ok(
+  "the picker can be looked at without signing in",
+  fs.existsSync(path.resolve(here, "..", "app", "design", "site-forms", "page.tsx")),
+  "every admin screen is behind magic-link auth, and PKCE means a minted link cannot sign a browser in"
+);
+ok(
+  "…and that harness is off in production, in code",
+  fs
+    .readFileSync(path.resolve(here, "..", "app", "design", "site-forms", "page.tsx"), "utf8")
+    .includes('process.env.NODE_ENV === "production"'),
+  "a route outside middleware's matcher is public"
+);
 
 console.log("");
 console.log("═".repeat(78));

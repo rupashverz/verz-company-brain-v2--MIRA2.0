@@ -103,17 +103,33 @@ export async function POST(req: NextRequest) {
   // front-end breakage, needs the VPS). Anything unrecognised falls back to
   // 'post' rather than being stored verbatim — an unknown value would read as
   // configured while doing nothing.
-  let forms: Array<{ url: string; label: string | null; submit: boolean; method: "post" | "browser" }> | null = null;
+  // `ref` IS PRESERVED FOR THE SAME REASON `submit` HAD TO BE. This mapper
+  // rebuilds each entry field by field, so anything not named here is dropped
+  // silently -- which is exactly how `submit` came to be unsettable through
+  // the only write path into this column. `ref` names WHICH form on a page
+  // the check should target, and a page here can carry three.
+  let forms: Array<{
+    url: string;
+    label: string | null;
+    submit: boolean;
+    method: "post" | "browser";
+    ref: string | null;
+  }> | null = null;
   if (Array.isArray(body.forms)) {
     forms = body.forms
       .map((f) => {
-        if (typeof f === "string") return { url: f.trim(), label: null, submit: false, method: "post" as const };
-        const o = f as { url?: string; label?: string; submit?: boolean; method?: string };
+        if (typeof f === "string")
+          return { url: f.trim(), label: null, submit: false, method: "post" as const, ref: null };
+        const o = f as { url?: string; label?: string; submit?: boolean; method?: string; ref?: string };
         return {
           url: (o?.url ?? "").trim(),
           label: o?.label?.trim() || null,
           submit: o?.submit === true,
           method: o?.method === "browser" ? ("browser" as const) : ("post" as const),
+          // Empty string means "choose automatically" and is stored as null,
+          // so the two are one state rather than two that behave the same and
+          // read differently.
+          ref: o?.ref?.trim() || null,
         };
       })
       .filter((f) => f.url.length > 0);

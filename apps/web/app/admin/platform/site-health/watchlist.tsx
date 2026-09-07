@@ -13,12 +13,13 @@ import { EmptyState } from "@/components/ui/section";
 import { useToast } from "@/components/ui/toast";
 import { useConfirm } from "@/components/ui/confirm";
 import { when, whenDate } from "@/lib/ui";
+import { FormPicker } from "@/components/site-health/form-picker";
 
 export interface WatchedSite {
   domain: string;
   label: string | null;
   active: boolean;
-  forms: Array<{ url: string; label: string | null; submit?: boolean; method?: string }> | null;
+  forms: Array<{ url: string; label: string | null; submit?: boolean; method?: string; ref?: string | null }> | null;
   created_at: string;
   client_name: string | null;
   last_finding: string | null;
@@ -33,6 +34,9 @@ interface FormDraftRow {
   label: string;
   submit: boolean;
   method: "post" | "browser";
+  // WHICH form on that page. Empty means "choose automatically", which is the
+  // right default and the only answer a single-form page needs.
+  ref: string;
 }
 
 interface InspectResult {
@@ -168,6 +172,7 @@ export function Watchlist({
         label: f.label ?? "",
         submit: f.submit === true,
         method: f.method === "browser" ? "browser" : "post",
+        ref: f.ref ?? "",
       }))
     );
     // Cleared, not carried over: a result from the previous site rendered
@@ -183,7 +188,13 @@ export function Watchlist({
     setSaving(true);
     try {
       const forms = draft
-        .map((f) => ({ url: f.url.trim(), label: f.label.trim() || null, submit: f.submit, method: f.method }))
+        .map((f) => ({
+          url: f.url.trim(),
+          label: f.label.trim() || null,
+          submit: f.submit,
+          method: f.method,
+          ref: f.ref.trim() || null,
+        }))
         .filter((f) => f.url.length > 0);
       const res = await fetch("/api/admin/site-watchlist", {
         method: "POST",
@@ -562,9 +573,11 @@ export function Watchlist({
               Forms checked on {editingDomain}
             </DialogPrimitive.Title>
             <DialogPrimitive.Description className="mt-1.5 text-[13px] leading-relaxed text-muted-foreground">
-              Each address needs its own contact/enquiry page — the checker only reads the first{" "}
-              <code>&lt;form&gt;</code> on whatever URL you give it. Leave the list empty and nothing
-              is checked here; that is a real answer for a site with no form, not a gap.
+              Each address needs its own contact/enquiry page. Where a page carries more than one
+              form, press <b>Find forms</b> and pick the one that matters — every check records
+              which form it submitted, so a verdict only means something when both agree which form
+              is meant. Leave the list empty and nothing is checked here; that is a real answer for
+              a site with no form, not a gap.
             </DialogPrimitive.Description>
 
             <div className="mt-3 flex flex-col gap-2">
@@ -612,6 +625,12 @@ export function Watchlist({
                     </label>
                   </div>
 
+                  <FormPicker
+                    url={row.url}
+                    value={row.ref}
+                    onChange={(ref) => setDraft((d) => d.map((r, j) => (j === i ? { ...r, ref } : r)))}
+                  />
+
                   {/* Only shown once submission is on — the method is
                       meaningless for a render-only check, and an always-visible
                       control implies a choice that is not being made. */}
@@ -649,7 +668,7 @@ export function Watchlist({
                 size="sm"
                 variant="outline"
                 className="self-start"
-                onClick={() => setDraft((d) => [...d, { url: "", label: "", submit: false, method: "post" }])}
+                onClick={() => setDraft((d) => [...d, { url: "", label: "", submit: false, method: "post", ref: "" }])}
               >
                 <Plus className="size-3.5" /> Add a form
               </Button>
