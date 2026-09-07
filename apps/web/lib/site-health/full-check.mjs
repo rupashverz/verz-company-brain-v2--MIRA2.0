@@ -229,7 +229,50 @@ export async function checkForm(url) {
     const hasForm =
       /<form[\s>]/i.test(html) ||
       /wpcf7|gform_wrapper|elementor-form|ninja-forms|wpforms|hs-form/i.test(html);
-    return { url, loaded: true, hasForm, status: probe.status, error: hasForm ? null : "no form element found on the page" };
+    // ── "NO FORM" IS TWO ANSWERS AND ONLY ONE OF THEM IS THE SITE'S FAULT ──
+    //
+    // On the night of 2026-09-06 all three watched forms across TWO
+    // UNRELATED SITES reported `no form element found on the page`, with
+    // HTTP 200, and both sites were flagged form_broken in Lark. Fetched
+    // again by hand the next morning, with this checker's own user agent,
+    // every form was present: 2 on the homepage, 3 on each contact page.
+    //
+    // Two unrelated sites do not lose their forms on the same night and get
+    // them back by morning. What changed was the RESPONSE SERVED TO THE
+    // RUNNER -- a WAF, a rate limiter or a cache handing back a stripped
+    // page with a 200 on it, most likely provoked by this checker's own
+    // testing volume that afternoon.
+    //
+    // A full page that genuinely lost its form and a 4 KB block page are
+    // opposite problems: one is a client emergency, the other is us being
+    // throttled. Reporting them identically is what put two false alarms in
+    // front of Rupash, and a form check that cries wolf stops being read.
+    //
+    // The page is not re-fetched to learn this -- the bytes are already in
+    // hand. A real WordPress page runs to tens of kilobytes; anything under
+    // 8 KB with no form in it is not a page that lost its form.
+    const bytes = html.length;
+    const looksBlocked =
+      !hasForm &&
+      (bytes < 8000 ||
+        /captcha|are you a robot|access denied|forbidden|rate limit|too many requests|cloudflare|ddos|security check|checking your browser/i.test(
+          html.slice(0, 4000)
+        ));
+    return {
+      url,
+      loaded: true,
+      hasForm,
+      status: probe.status,
+      bytes,
+      // Not a form verdict. A page we were not properly served cannot say
+      // anything about the form on it, in either direction.
+      blocked: looksBlocked,
+      error: hasForm
+        ? null
+        : looksBlocked
+          ? `the page answered 200 with only ${bytes} bytes and no form markup - we were probably served a block, challenge or cached page rather than the real one`
+          : "no form element found on the page",
+    };
   } catch (err) {
     return { url, loaded: true, hasForm: null, status: probe.status, error: String(err?.message ?? err) };
   }
@@ -946,10 +989,35 @@ export async function fullCheck(domain, { forms = [], submit = null } = {}) {
     // form is one — so counting that as a failure would raise a false alarm
     // every night forever. It renders, so it passes the render check, and the
     // submission is recorded as "not attempted, and here is why".
+
+    // ── AND A PAGE WE WERE NOT SERVED IS NOT A VERDICT AT ALL ──────────
+    //
+    // FOUR states, because the third was still collapsing into the wrong
+    // one. On 2026-09-06 all three watched forms across two unrelated sites
+    // came back without form markup on a 200, both sites were flagged
+    // form_broken in Lark, and by morning every form was present again when
+    // fetched by hand with this checker's own user agent.
+    //
+    // Two unrelated sites do not lose their forms on one night and get them
+    // back by breakfast. We were served a stripped page -- a WAF, a rate
+    // limiter or a cache -- most likely provoked by this checker's own
+    // testing volume hours earlier.
+    //
+    // So a blocked page yields forms_ok = NULL, not false. Null renders as
+    // "not established" and raises nothing. Reporting it as a broken form
+    // sends somebody to a client's website to look at a form that is fine,
+    // and a check that does that twice stops being read at all -- which is
+    // the same argument that kept browser mode off until R39 had a selector.
+    const blocked = checked.filter((r) => r.blocked);
     const rendered = checked.every((r) => r.loaded && r.hasForm);
     const submissionsTried = checked.filter((r) => r.submission && r.submission.attempted);
     const submissionsFailed = submissionsTried.filter((r) => !r.submission.accepted);
-    result.forms_ok = !checked.length ? null : rendered && submissionsFailed.length === 0;
+    result.forms_blocked = blocked.length;
+    result.forms_ok = !checked.length
+      ? null
+      : blocked.length
+        ? null
+        : rendered && submissionsFailed.length === 0;
   }
 
   // ---- The headline ------------------------------------------------------
@@ -975,6 +1043,13 @@ export async function fullCheck(domain, { forms = [], submit = null } = {}) {
   // exact failure the 520-finding sweep died of.
   else if (result.mx_ok === false && expectsMail(siteKey)) result.finding = "no_mx";
   else if (result.forms_ok === false) result.finding = "form_broken";
+  // NOT a finding, and deliberately BELOW form_broken so a real broken form
+  // on another page of the same site still wins. This says only "we could
+  // not see the form tonight" -- which is worth showing on the console and
+  // is not worth waking anybody for, because the one time it happened it
+  // was our own request volume being throttled, not two clients' websites
+  // failing in the same hour.
+  else if (result.forms_blocked > 0) result.finding = "form_not_seen";
   else if (result.cert_days_remaining != null && result.cert_days_remaining <= 21) result.finding = "cert_expiring";
   else result.finding = "ok";
 

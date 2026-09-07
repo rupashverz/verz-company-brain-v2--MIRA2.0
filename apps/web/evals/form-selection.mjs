@@ -184,6 +184,42 @@ ok(
   "filling the plain address would put the reference nowhere the mail keeps it"
 );
 
+// ── 9. A PAGE WE WERE NOT SERVED IS NOT A BROKEN FORM ─────────────────────
+//
+// 2026-09-06: all three watched forms across TWO UNRELATED SITES reported
+// "no form element found on the page" on HTTP 200, both sites were flagged
+// form_broken in Lark, and by morning every form was present again when
+// fetched by hand with this checker's own user agent. Two unrelated sites do
+// not lose their forms on one night and get them back by breakfast -- we were
+// served a stripped page, most likely throttled after this checker's own
+// testing volume hours earlier.
+//
+// Asserted against the SOURCE, because the failure is a future edit
+// collapsing the fourth state back into the third, and no fixture of today's
+// code would notice.
+ok(
+  "a 200 with no form markup is checked for being a block or challenge page",
+  post.includes("looksBlocked") && /captcha|access denied|rate limit/i.test(post),
+  "a 4 KB block page and a real page that lost its form are opposite problems"
+);
+ok(
+  "…and a blocked page makes forms_ok null rather than false",
+  post.includes("blocked.length") && post.includes("? null"),
+  "null renders as not established and raises nothing; false wakes somebody"
+);
+ok(
+  "…with its own finding, ranked BELOW form_broken",
+  post.indexOf('result.finding = "form_broken"') < post.indexOf('result.finding = "form_not_seen"'),
+  "a real broken form elsewhere on the same site must still win the headline"
+);
+ok(
+  "…and the console words it as being about us, not about the site",
+  fs
+    .readFileSync(path.resolve(here, "..", "app", "admin", "platform", "site-health", "findings-table.tsx"), "utf8")
+    .includes("form_not_seen"),
+  "the row a person reads has to say which kind of wrong it is"
+);
+
 console.log("");
 console.log("═".repeat(78));
 console.log(`  ${pass} passed, ${fail} failed`);

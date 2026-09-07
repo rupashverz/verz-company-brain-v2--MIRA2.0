@@ -32,6 +32,11 @@ export const LABELS: Record<string, { text: string; tone: "danger" | "warning" }
   cert_expiring: { text: "certificate expiring", tone: "warning" },
   no_mx: { text: "no mail records", tone: "danger" },
   form_broken: { text: "contact form failing", tone: "danger" },
+  // WARNING, not danger, and worded as a statement about US rather than the
+  // site. The page answered 200 and carried no form markup at all, which on
+  // the one night it happened meant a stripped or throttled response rather
+  // than two clients losing their forms in the same hour.
+  form_not_seen: { text: "form not visible to us tonight", tone: "warning" },
   // Kept so rows from the old sweep still read correctly
   no_dns_but_active: { text: "domain does not resolve", tone: "danger" },
   live_but_expired: { text: "live, recorded expired", tone: "warning" },
