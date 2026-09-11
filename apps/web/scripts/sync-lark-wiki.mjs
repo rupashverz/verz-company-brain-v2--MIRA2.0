@@ -139,11 +139,43 @@ function cli(args) {
   // user session simply does not exist, so it would fail on whichever call
   // was forgotten — a permission error that looks like a scope problem and is
   // a plumbing one. See scripts/lark-identity.mjs.
-  const out = execFileSync("npx", ["@larksuite/cli@latest", ...args, ...larkIdentityArgs(env, { requireBot: WIKI_AS_BOT })], {
-    encoding: "utf8",
-    shell: true,
-    maxBuffer: 64 * 1024 * 1024,
-  });
+  // ── THE CLI'S OWN ANSWER SURVIVES A NON-ZERO EXIT ────────────────────
+  //
+  // execFileSync throws on a non-zero exit, and its message is the COMMAND
+  // it ran. lark-cli, meanwhile, prints a perfectly good JSON explanation on
+  // stdout and then exits 1 -- so the explanation was being thrown away and
+  // the sync reported its own command line back at us.
+  //
+  // On 2026-09-10 that cost a night: the wiki sync failed, the 06:30 report
+  // said `Command failed: npx @larksuite/cli@latest wiki +node-list ...`,
+  // and the actual reason -- `code 20008, The user does not exist` -- was
+  // sitting in the discarded stdout. A failure that cannot say why is a
+  // failure somebody has to reproduce before they can even start.
+  let out;
+  try {
+      out = execFileSync("npx", ["@larksuite/cli@latest", ...args, ...larkIdentityArgs(env, { requireBot: WIKI_AS_BOT })], {
+      encoding: "utf8",
+      shell: true,
+      maxBuffer: 64 * 1024 * 1024,
+    });
+  } catch (err) {
+    // Whatever the CLI managed to say, in preference to the command line.
+    const said = String(err?.stdout ?? "") + String(err?.stderr ?? "");
+    const at = said.indexOf("{");
+    let why = said.slice(0, 400);
+    if (at !== -1) {
+      try {
+        const j = JSON.parse(said.slice(at));
+        why = JSON.stringify(j.error ?? j).slice(0, 400);
+      } catch {
+        /* not JSON after all; the raw text is still better than nothing */
+      }
+    }
+    // The profile name is masked in CI logs because it is stored as a secret,
+    // so it must not be reintroduced here through an error message.
+    const safe = why.replace(/--profiles+S+/g, "--profile <redacted>");
+    throw new Error(`lark-cli ${args.slice(0, 2).join(" ")} failed: ${safe || "no output at all"}`);
+  }
   const start = out.indexOf("{");
   if (start === -1) throw new Error(`no JSON in output: ${out.slice(0, 200)}`);
   const parsed = JSON.parse(out.slice(start));

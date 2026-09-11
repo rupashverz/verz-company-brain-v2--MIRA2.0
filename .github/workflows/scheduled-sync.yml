@@ -178,7 +178,25 @@ jobs:
             --app-id "${{ secrets.LARK_APP_ID }}" \
             --app-secret-stdin \
             --brand lark
-          lark-cli config show
+          # ── A DIAGNOSTIC MUST NOT BE ABLE TO FAIL THE JOB ─────────────
+          #
+          # `config show` prints the app id and a redacted secret, which is
+          # why it is here: it makes this log say what was configured. It also
+          # makes a call to Lark, and on 2026-09-10 that call started answering
+          # `code 20008, The user does not exist` and exiting 1 -- with no
+          # change on our side, the same CLI version (1.0.94, published
+          # 2026-09-07) that ran clean on the 8th and 9th.
+          #
+          # Under `bash -e` that killed the whole job at a line whose only
+          # purpose is to print something. Sync Lark, Sync Lark Wiki and the
+          # review queues were all SKIPPED because a diagnostic exited
+          # non-zero.
+          #
+          # So its exit code is no longer load-bearing. The credentials it
+          # describes are proven or disproven by the syncs that follow, each of
+          # which fails loudly with its own reason. `config init` above still
+          # gates the job, because that one actually does something.
+          lark-cli config show || echo "NOTE: config show exited non-zero; the syncs below are the real test of these credentials"
 
       - name: Sync Lark
         working-directory: apps/web
