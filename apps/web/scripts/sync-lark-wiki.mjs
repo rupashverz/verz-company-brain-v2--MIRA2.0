@@ -168,6 +168,30 @@ function cli(args) {
   return parsed.data;
 }
 
+/**
+ * Three attempts at one lark-cli call, with widening waits.
+ *
+ * Deliberately narrow: it wraps a SINGLE document fetch, not the whole walk,
+ * so a retry costs one request rather than re-reading the tree. The last
+ * error is re-thrown unchanged, so a document that truly cannot be read still
+ * reaches `unreadable` with its real reason.
+ */
+async function withRetry(fn, attempts = 3) {
+  let last;
+  for (let i = 0; i < attempts; i++) {
+    try {
+      return fn();
+    } catch (err) {
+      last = err;
+      if (i < attempts - 1) {
+        console.log(`  retrying (${i + 1}/${attempts - 1}) — ${String(err.message ?? err).slice(0, 90)}`);
+        await new Promise((r) => setTimeout(r, 1500 * (i + 1)));
+      }
+    }
+  }
+  throw last;
+}
+
 /** Collect every node under a root, depth-first, carrying the path for context. */
 function collect(node, trail, acc) {
   const path = [...trail, node.title];
@@ -365,6 +389,8 @@ async function main() {
   const credentialDocs = [];
 
   const seen = [];
+  // Documents the walk found and could not read. See the recordRun below.
+  const unreadable = [];
   for (const root of ROOTS) {
     console.log(`\nWalking ${root.label ?? root.url}`);
     const rootNode = cli(["wiki", "+node-get", "--node-token", root.url]);
@@ -376,9 +402,30 @@ async function main() {
     for (const n of docs) {
       let content;
       try {
-        content = n.obj_type === "sheet" ? fetchSheet(n.obj_token, n.title) : fetchDoc(n.obj_token);
+        // ── RETRIED, BECAUSE THE SAME FETCH WORKS A MOMENT LATER ───────
+        //
+        // On 2026-09-11, seven of fifteen documents failed with
+        // `code 20008 The user does not exist` on a GitHub runner, while
+        // the other eight succeeded in the same run with the same
+        // credentials -- and every one of them fetched cleanly as bot from
+        // a laptop minutes afterwards. An error that one call gets and the
+        // next does not is transient by definition, whatever Lark chooses
+        // to call it.
+        //
+        // Three attempts, widening waits. NOT unlimited: a document that is
+        // genuinely gone must still end up in `unreadable` rather than
+        // holding the sync open, and a retry loop that hides a permanent
+        // fault is the same silent-degradation bug one level down.
+        content = await withRetry(() =>
+          n.obj_type === "sheet" ? fetchSheet(n.obj_token, n.title) : fetchDoc(n.obj_token)
+        );
         if (!content.trim()) { console.log(`  SKIP  ${n.title} — empty`); continue; }
       } catch (e) {
+        // COUNTED, not just printed. A document that could not be fetched is
+        // the difference between ingesting the knowledge base and ingesting
+        // half of it, and on 2026-09-11 that difference was invisible: seven
+        // of fifteen failed and the run recorded status "ok".
+        unreadable.push({ title: n.title, why: String(e).slice(0, 160) });
         console.log(`  SKIP  ${n.title} — ${String(e).slice(0, 120)}`);
         continue;
       }
@@ -546,9 +593,27 @@ async function main() {
   //
   // recordRun never throws (record-run.mjs), so this cannot turn a
   // successful ingest into a failed one.
+  // ── HALF A KNOWLEDGE BASE IS NOT A SUCCESSFUL SYNC ────────────────────
+  //
+  // On 2026-09-11 seven of fifteen documents failed to fetch, each with
+  // `code 20008 The user does not exist`, and each was skipped and logged.
+  // The run then recorded status "ok" with "8 document(s), 73621 chars", and
+  // the morning report showed a green tick. **MIRA answers SOP questions from
+  // these**, so for one night she was missing the SLA, the pricelist, the
+  // renewal SOP and the ticket etiquette, and nothing said so.
+  //
+  // Skipping a document that cannot be read is right: one bad document must
+  // not cost the other fourteen. Reporting that as success is not. The count
+  // goes in the summary either way, so a partial ingest is visible on the
+  // Platform screen and in the 06:30 message rather than only in a job log
+  // nobody opens.
   await recordRun("lark_wiki", {
-    status: "ok",
-    summary: `${seen.length} document(s), ${totalChars} chars`,
+    status: unreadable.length ? "degraded" : "ok",
+    summary:
+      `${seen.length} document(s), ${totalChars} chars` +
+      (unreadable.length
+        ? `; ${unreadable.length} could NOT be read: ${unreadable.map((u) => u.title).slice(0, 6).join(", ")}`
+        : ""),
   });
 
   await writeAuditLog(supabase, {

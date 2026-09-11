@@ -162,6 +162,35 @@ ok(
   "an overnight sync that completed is not an overnight sync failure"
 );
 
+// ── AND A PARTIAL INGEST IS NOT A SUCCESSFUL SYNC ─────────────────────────
+//
+// 2026-09-11: seven of fifteen wiki documents failed to fetch, each was
+// skipped and logged, and the run then recorded status "ok" with "8
+// document(s)". The morning report showed a green tick. MIRA answers SOP
+// questions from these, so for one night she was missing the SLA, the
+// pricelist, the renewal SOP and the ticket etiquette, and nothing said so.
+const wiki = fs.readFileSync(path.join(scripts, "sync-lark-wiki.mjs"), "utf8");
+ok(
+  "documents that could not be read are counted, not only printed",
+  wiki.includes("unreadable.push"),
+  "the difference between ingesting the knowledge base and half of it"
+);
+ok(
+  "…and a partial ingest records degraded rather than ok",
+  wiki.includes('status: unreadable.length ? "degraded" : "ok"'),
+  "skipping one bad document is right; calling that a success is not"
+);
+ok(
+  "…and says which ones, in the summary the report reads",
+  wiki.includes("could NOT be read"),
+  "visible on the Platform screen and at 06:30, not only in a job log"
+);
+ok(
+  "a single fetch is retried before being given up on",
+  wiki.includes("withRetry(") && wiki.includes("attempts = 3"),
+  "eight succeeded and seven failed in one run, on the same credentials"
+);
+
 console.log("");
 console.log("═".repeat(78));
 console.log(`  ${pass} passed, ${fail} failed`);
