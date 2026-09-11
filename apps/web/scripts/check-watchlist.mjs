@@ -226,11 +226,29 @@ async function main() {
     console.error(`  (${results.length - historyWritten} history rows could not be written)`);
   }
 
-  const flagged = results.filter((r) => r.finding !== "ok");
+  // ── A SITE WE COULD NOT SEE IS NOT A FLAGGED SITE ─────────────────────
+  //
+  // `form_not_seen` and `form_after_click` were both introduced to stop this
+  // check calling a working client form broken, and both say the same thing:
+  // we could not establish anything about that form tonight. Counting them as
+  // flags rebuilt the false alarm one layer up -- on 2026-09-11 the 06:30
+  // report read "Live site reconciliation FAILED, 1 flagged
+  // (seo.verzdesign.com form_not_seen)", which is the machine reporting its
+  // own blind spot as somebody's website being broken.
+  //
+  // They are still SHOWN, on their own line, because a form that has not been
+  // tested for a week is worth knowing about. They just do not make the run
+  // read as a fault.
+  const NOT_A_FAULT = new Set(["form_not_seen", "form_after_click"]);
+  const unestablished = results.filter((r) => NOT_A_FAULT.has(r.finding));
+  const flagged = results.filter((r) => r.finding !== "ok" && !NOT_A_FAULT.has(r.finding));
   const summary =
     `${results.length} watched site${results.length === 1 ? "" : "s"} checked: ` +
     `${flagged.length} flagged` +
-    (flagged.length ? ` (${flagged.slice(0, 4).map((f) => `${f.domain} ${f.finding}`).join(", ")}${flagged.length > 4 ? ", …" : ""})` : "");
+    (flagged.length ? ` (${flagged.slice(0, 4).map((f) => `${f.domain} ${f.finding}`).join(", ")}${flagged.length > 4 ? ", …" : ""})` : "") +
+    (unestablished.length
+      ? `; ${unestablished.length} not established (${unestablished.slice(0, 3).map((f) => `${f.domain} ${f.finding}`).join(", ")})`
+      : "");
   console.log("\n" + summary);
 
   // 'degraded' rather than 'failed' when sites are flagged: the run did its

@@ -128,6 +128,40 @@ for (const f of ["sync-lark.mjs", "sync-lark-wiki.mjs"]) {
   );
 }
 
+// ── AND THE SAME DISTINCTION MUST SURVIVE TWO MORE LAYERS ─────────────────
+//
+// form_not_seen exists so a page we could not see is not reported as a broken
+// client form. On 2026-09-11 it was, twice over: check-watchlist counted it as
+// a flagged site, and send-sync-report turned the resulting 'degraded' into
+// FAILED. The 06:30 message opened with "Overnight sync FAILED" because one
+// form could not be seen.
+//
+// A red headline that is sometimes only a site finding is how a daily report
+// stops being opened, which is the argument every other alarm in here follows.
+const watchlist = fs.readFileSync(path.join(scripts, "check-watchlist.mjs"), "utf8");
+const report = fs.readFileSync(path.join(scripts, "send-sync-report.mjs"), "utf8");
+
+ok(
+  "a not-established finding is not counted as a flagged site",
+  watchlist.includes("NOT_A_FAULT") && watchlist.includes("form_not_seen"),
+  "counting it rebuilt the false alarm one layer up"
+);
+ok(
+  "…and is still shown, rather than hidden",
+  watchlist.includes("not established ("),
+  "a form untested for a week is worth knowing about; it is just not a fault"
+);
+ok(
+  "'degraded' is its own state in the morning report, not 'failed'",
+  report.includes('state = "degraded"') && report.includes('r.state !== "degraded"'),
+  "check-watchlist records degraded deliberately: the run did its job"
+);
+ok(
+  "…and the headline is about the syncs, not the sites",
+  report.includes("OK, with findings"),
+  "an overnight sync that completed is not an overnight sync failure"
+);
+
 console.log("");
 console.log("═".repeat(78));
 console.log(`  ${pass} passed, ${fail} failed`);

@@ -126,12 +126,29 @@ const rows = scheduled.map((c) => {
   let state;
   if (!ranAt) state = "never";
   else if (hoursAgo > STALE_AFTER_HOURS) state = "stale";
+  // ── DEGRADED IS NOT FAILED, AND FLATTENING THEM COSTS THE ALARM ───────
+  //
+  // `check-watchlist.mjs` records 'degraded' on purpose, and says why in its
+  // own comment: the run did its job, some sites have findings, and failing
+  // there "would make a broken sync and a broken client site look like the
+  // same event". This line then collapsed exactly that distinction, so on
+  // 2026-09-11 the report opened with "Overnight sync FAILED" because one
+  // watched form could not be seen.
+  //
+  // A red headline that is sometimes only a site finding is how a daily
+  // report stops being read, which is the same argument that governs every
+  // other alarm in here.
+  else if (c.last_run_status === "degraded") state = "degraded";
   else if (c.last_run_status && c.last_run_status !== "ok") state = "failed";
   else state = "ok";
   return { ...c, hoursAgo, state };
 });
 
-const bad = rows.filter((r) => r.state !== "ok");
+// BAD means the sync itself is wrong: it failed, never ran, or has stopped
+// running. 'degraded' is a third thing -- it ran, and it found something --
+// so it is reported in its own right rather than counted as a sync problem.
+const bad = rows.filter((r) => r.state !== "ok" && r.state !== "degraded");
+const degraded = rows.filter((r) => r.state === "degraded");
 const ok = rows.filter((r) => r.state === "ok");
 
 /** "3h ago", "2 days ago" — a duration reads faster than a timestamp here. */
@@ -147,7 +164,11 @@ const lines = [];
 // THE COUNT FIRST, because this is read from a notification preview. "7 of 7
 // synced" is the whole message on a good morning.
 if (bad.length === 0) {
-  lines.push(`All ${rows.length} syncs ran. Nothing needs you.`);
+  lines.push(
+    degraded.length
+      ? `All ${rows.length} syncs ran. ${degraded.length} found something worth a look.`
+      : `All ${rows.length} syncs ran. Nothing needs you.`
+  );
 } else {
   lines.push(
     `${bad.length} of ${rows.length} did not: ${bad.map((b) => b.name).join(", ")}`
@@ -168,6 +189,13 @@ for (const r of bad) {
   if (r.last_run_summary) lines.push(`     ${String(r.last_run_summary).slice(0, 120)}`);
 }
 if (bad.length) lines.push("");
+
+// Amber, not red, and worded as a finding rather than a failure.
+for (const r of degraded) {
+  lines.push(`🟠 ${r.name} — ran, with findings`);
+  if (r.last_run_summary) lines.push(`     ${String(r.last_run_summary).slice(0, 160)}`);
+}
+if (degraded.length) lines.push("");
 
 for (const r of ok) {
   lines.push(`✅ ${r.name} — ${ago(r.hoursAgo)}`);
@@ -266,6 +294,9 @@ try {
 lines.push("");
 lines.push("Detail: /admin/platform  ·  what needs you: /admin/roadmap");
 
+// The headline is about the SYNCS. A run that completed and found something
+// on a client's website is not an overnight sync failure, and saying it is
+// puts a red flag on the one message that has to stay worth opening.
 const report = {
   ok: bad.length === 0,
   title: "Overnight sync",
@@ -273,7 +304,8 @@ const report = {
 };
 
 if (DRY) {
-  console.log(`${report.ok ? "✅" : "🔴"} ${report.title} ${report.ok ? "OK" : "FAILED"}`);
+  const mark = bad.length ? "🔴 FAILED" : degraded.length ? "🟠 OK, with findings" : "✅ OK";
+  console.log(`${mark} — ${report.title}`);
   console.log(lines.join("\n"));
   console.log("\n(dry run — nothing sent)");
   process.exit(0);
