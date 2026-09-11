@@ -100,6 +100,34 @@ if (unused.length) {
   console.log(`  NOTE  permitted but no longer written: ${unused.join(", ")} — kept for rows already stored`);
 }
 
+// ── AND THE OTHER HALF OF THE SAME NIGHT ──────────────────────────────────
+//
+// The wiki sync failed on 2026-09-10 and reported its own command line back
+// instead of the reason, because execFileSync throws with the command as its
+// message while lark-cli prints a JSON explanation on stdout and exits 1.
+// There were TWO callers written that way and fixing one would have left the
+// other, which is the duplication this repository keeps paying for.
+const scripts = path.resolve(here, "..", "scripts");
+const shared = fs.readFileSync(path.join(scripts, "lark-identity.mjs"), "utf8");
+ok(
+  "one definition reads what the CLI actually said",
+  /export function larkCliError/.test(shared),
+  "the reason lives in err.stdout, which every caller was discarding"
+);
+ok(
+  "…and it redacts the profile, which CI holds as a secret",
+  shared.includes("--profile <redacted>"),
+  "an error message must not reintroduce a value the workflow log masks"
+);
+for (const f of ["sync-lark.mjs", "sync-lark-wiki.mjs"]) {
+  const src = fs.readFileSync(path.join(scripts, f), "utf8");
+  ok(
+    `${f} uses it rather than keeping its own copy`,
+    src.includes("larkCliError(err, args)"),
+    "two copies is how one of them keeps a fix the other missed"
+  );
+}
+
 console.log("");
 console.log("═".repeat(78));
 console.log(`  ${pass} passed, ${fail} failed`);

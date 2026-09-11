@@ -52,7 +52,7 @@ import { readFileSync, writeFileSync } from "node:fs";
 import { createClient } from "@supabase/supabase-js";
 import { writeAuditLog } from "./audit-log.mjs";
 import { recordRun, claimSyncOrExit, releaseSyncSlot } from "./record-run.mjs";
-import { larkIdentityArgs, isBotIdentity } from "./lark-identity.mjs";
+import { larkIdentityArgs, isBotIdentity, larkCliError } from "./lark-identity.mjs";
 import { connectionScope, assertDepartmentScope } from "./dept-ownership.mjs";
 import {
   scanDocument,
@@ -159,22 +159,7 @@ function cli(args) {
       maxBuffer: 64 * 1024 * 1024,
     });
   } catch (err) {
-    // Whatever the CLI managed to say, in preference to the command line.
-    const said = String(err?.stdout ?? "") + String(err?.stderr ?? "");
-    const at = said.indexOf("{");
-    let why = said.slice(0, 400);
-    if (at !== -1) {
-      try {
-        const j = JSON.parse(said.slice(at));
-        why = JSON.stringify(j.error ?? j).slice(0, 400);
-      } catch {
-        /* not JSON after all; the raw text is still better than nothing */
-      }
-    }
-    // The profile name is masked in CI logs because it is stored as a secret,
-    // so it must not be reintroduced here through an error message.
-    const safe = why.replace(/--profiles+S+/g, "--profile <redacted>");
-    throw new Error(`lark-cli ${args.slice(0, 2).join(" ")} failed: ${safe || "no output at all"}`);
+    throw larkCliError(err, args);
   }
   const start = out.indexOf("{");
   if (start === -1) throw new Error(`no JSON in output: ${out.slice(0, 200)}`);

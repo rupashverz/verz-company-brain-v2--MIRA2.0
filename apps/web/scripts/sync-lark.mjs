@@ -52,7 +52,7 @@ import { execFileSync } from "node:child_process";
 import { createClient } from "@supabase/supabase-js";
 import { writeAuditLog } from "./audit-log.mjs";
 import { verifySync } from "./sync-verify.mjs";
-import { larkIdentityArgs as sharedLarkIdentityArgs } from "./lark-identity.mjs";
+import { larkIdentityArgs as sharedLarkIdentityArgs, larkCliError } from "./lark-identity.mjs";
 import { recordRun, claimSyncOrExit, releaseSyncSlot, statusFromVerdict } from "./record-run.mjs";
 import { loadSuppressions, isSuppressed } from "./suppression.mjs";
 import { canonicalDomain, hasKnownSuffix } from "./canonical-domain.mjs";
@@ -336,9 +336,16 @@ function larkIdentityArgs(env) {
 function runLarkNdjson(args, tmpFile) {
   const manifestFile = tmpFile.replace(/\.ndjson$/, ".manifest.json");
   try {
-    const stdout = JSON.parse(
-      execFileSync("npx", args, { encoding: "utf8", maxBuffer: 1024 * 1024 * 64, shell: true })
-    );
+    // The CLI's own explanation survives a non-zero exit. Without this the
+    // thrown message is the command line, which is how a wiki sync failure
+    // spent a night saying nothing (see larkCliError).
+    let raw;
+    try {
+      raw = execFileSync("npx", args, { encoding: "utf8", maxBuffer: 1024 * 1024 * 64, shell: true });
+    } catch (err) {
+      throw larkCliError(err, args);
+    }
+    const stdout = JSON.parse(raw);
     const records = readFileSync(tmpFile, "utf8")
       .trim()
       .split("\n")

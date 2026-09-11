@@ -97,3 +97,52 @@ export function larkIdentityArgs(env, opts = {}) {
 export function isBotIdentity(env, opts = {}) {
   return Boolean(opts.requireBot);
 }
+
+/**
+ * WHAT THE CLI SAID, IN PREFERENCE TO WHAT WE ASKED IT.
+ *
+ * ── THE NIGHT THIS COST ───────────────────────────────────────────────────
+ *
+ * `execFileSync` throws when a command exits non-zero, and its message is the
+ * COMMAND LINE it ran. lark-cli, meanwhile, prints a perfectly good JSON
+ * explanation on stdout and THEN exits 1. So every caller was catching the
+ * question and throwing away the answer.
+ *
+ * On 2026-09-10 the wiki sync failed and the 06:30 report said:
+ *
+ *   Command failed: npx @larksuite/cli@latest wiki +node-list --space-id ...
+ *
+ * which is the script quoting its own command line back. The real reason,
+ * `code 20008, The user does not exist`, was sitting in the discarded stdout
+ * and took reading the raw Actions log to find. A failure that cannot say why
+ * is one somebody has to reproduce before they can begin.
+ *
+ * ── WHY IT LIVES HERE AND NOT IN EACH SYNC ────────────────────────────────
+ *
+ * Because there were two copies of the caller and only one got fixed first,
+ * which is the duplication this repository keeps paying for -- the contact
+ * form heuristic existed twice and the second copy had missed a fix the first
+ * one got. One definition, used by both.
+ *
+ * @param {unknown} err the error execFileSync threw
+ * @param {string[]} args the arguments that were passed, for naming the call
+ * @returns {Error} carrying the CLI's own explanation, profile redacted
+ */
+export function larkCliError(err, args = []) {
+  const said = String(err?.stdout ?? "") + String(err?.stderr ?? "");
+  const at = said.indexOf("{");
+  let why = said.slice(0, 400);
+  if (at !== -1) {
+    try {
+      const parsed = JSON.parse(said.slice(at));
+      why = JSON.stringify(parsed.error ?? parsed).slice(0, 400);
+    } catch {
+      /* not JSON after all; the raw text still beats the command line */
+    }
+  }
+  // THE PROFILE IS A SECRET IN CI, masked in the workflow log, so it must not
+  // be reintroduced through an error message that gets printed or notified.
+  const safe = why.replace(/--profile\s+\S+/g, "--profile <redacted>");
+  const called = args.filter((a) => !a.startsWith("--") && !a.startsWith("@")).slice(0, 2).join(" ");
+  return new Error(`lark-cli ${called || "call"} failed: ${safe || "no output at all"}`);
+}
