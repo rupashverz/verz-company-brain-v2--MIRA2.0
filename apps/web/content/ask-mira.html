@@ -1,0 +1,386 @@
+<title>Ask MIRA</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Poppins:wght@500;600&family=Inter:wght@400;500;600&display=swap">
+<style>
+  :root {
+    --paper:      #FAF8F6;
+    --surface:    #FFFFFF;
+    --ink:        #2B2827;
+    --ink-soft:   #6E6763;
+    --ink-faint:  #9A928C;
+    --rule:       #E6E0DA;
+    --orange:     #D9631F;
+    --teal:       #0F8E83;
+    --teal-wash:  #E9F4F2;
+    --deep:       #33302E;
+    --deep-ink:   #EDE8E3;
+    --deep-soft:  #A9A19B;
+    --deep-rule:  #4A4643;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      --paper:     #1C1A19;
+      --surface:   #232120;
+      --ink:       #EDE8E3;
+      --ink-soft:  #A9A19B;
+      --ink-faint: #7E7773;
+      --rule:      #383431;
+      --orange:    #F08E52;
+      --teal:      #3FBFB0;
+      --teal-wash: #1E2B29;
+      --deep:      #2C2A28;
+      --deep-ink:  #EDE8E3;
+      --deep-soft: #A9A19B;
+      --deep-rule: #454140;
+    }
+  }
+  :root[data-theme="dark"] {
+    --paper:     #1C1A19;
+    --surface:   #232120;
+    --ink:       #EDE8E3;
+    --ink-soft:  #A9A19B;
+    --ink-faint: #7E7773;
+    --rule:      #383431;
+    --orange:    #F08E52;
+    --teal:      #3FBFB0;
+    --teal-wash: #1E2B29;
+    --deep:      #2C2A28;
+    --deep-ink:  #EDE8E3;
+    --deep-soft: #A9A19B;
+    --deep-rule: #454140;
+  }
+
+  * { box-sizing: border-box; }
+
+  body {
+    margin: 0;
+    background: var(--paper);
+    color: var(--ink);
+    font-family: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    font-size: 15px;
+    line-height: 1.55;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  .wrap {
+    max-width: 1360px;
+    margin: 0 auto;
+    padding: 56px 28px 96px;
+    display: flex;
+    flex-direction: column;
+    gap: 44px;
+  }
+
+  .masthead { display: flex; flex-direction: column; gap: 18px; }
+
+  .kicker {
+    font-size: 11px;
+    font-weight: 600;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    color: var(--teal);
+  }
+
+  h1 {
+    font-family: Poppins, Inter, sans-serif;
+    font-weight: 600;
+    font-size: clamp(34px, 5.2vw, 52px);
+    line-height: 1.05;
+    letter-spacing: -0.02em;
+    margin: 0;
+    text-wrap: balance;
+  }
+  h1 .dim { color: var(--ink-faint); }
+
+  .standfirst {
+    max-width: 60ch;
+    font-size: 17px;
+    line-height: 1.6;
+    color: var(--ink-soft);
+    margin: 0;
+  }
+  .standfirst strong { color: var(--ink); font-weight: 600; }
+
+  .reach {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px 28px;
+    align-items: baseline;
+    padding: 16px 20px;
+    background: var(--teal-wash);
+    border-left: 3px solid var(--teal);
+    border-radius: 2px;
+    font-size: 14.5px;
+  }
+  .reach b { font-weight: 600; }
+
+  .grid {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 0;
+    border-top: 1px solid var(--rule);
+    border-left: 1px solid var(--rule);
+  }
+  /* 4 -> 2 -> 1, never 3: an odd count over 8 cards strands a cell. */
+  @media (max-width: 1180px) { .grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+  @media (max-width: 640px)  { .grid { grid-template-columns: minmax(0, 1fr); } }
+
+  .cat {
+    background: var(--surface);
+    border-right: 1px solid var(--rule);
+    border-bottom: 1px solid var(--rule);
+    padding: 22px 22px 26px;
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+  }
+
+  .cat h2 {
+    font-family: Poppins, Inter, sans-serif;
+    font-size: 15px;
+    font-weight: 600;
+    letter-spacing: -0.005em;
+    margin: 0;
+    display: flex;
+    align-items: center;
+    gap: 9px;
+  }
+  .cat h2 .ic {
+    font-size: 17px;
+    line-height: 1;
+    /* Emoji render at their own colour, so the accent has to come back
+       somewhere or the orange leaves the page entirely. It moves to the
+       question dashes below. */
+  }
+
+  ul.qs { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 9px; }
+
+  ul.qs li {
+    position: relative;
+    padding-left: 18px;
+    font-size: 14.5px;
+    line-height: 1.5;
+    color: var(--ink);
+  }
+  ul.qs li::before {
+    content: "";
+    position: absolute;
+    left: 0;
+    top: 0.62em;
+    width: 8px;
+    height: 1px;
+    background: var(--orange);
+    opacity: 0.55;
+  }
+
+  .note {
+    /* Grid rows are equal height, so a note that follows its list directly
+       lands at a different height in every card. Bottom-aligned, they read as
+       one band across the row instead of four ragged blocks. */
+    margin-top: auto;
+    font-size: 13px;
+    line-height: 1.5;
+    color: var(--ink-soft);
+    border-top: 1px solid var(--rule);
+    padding-top: 12px;
+    margin-bottom: 0;
+  }
+  .note b { color: var(--ink); font-weight: 600; }
+
+  .pair {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+    gap: 28px;
+    max-width: 1000px;
+  }
+
+  .block h3 {
+    font-family: Poppins, Inter, sans-serif;
+    font-size: 13px;
+    font-weight: 600;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    margin: 0 0 16px;
+    color: var(--ink-soft);
+  }
+
+  ol.tips { margin: 0; padding: 0 0 0 1.1em; display: flex; flex-direction: column; gap: 12px; font-size: 14.5px; }
+  ol.tips li { padding-left: 4px; }
+  ol.tips li::marker { color: var(--orange); font-weight: 600; }
+  ol.tips b { font-weight: 600; }
+
+  .limits {
+    background: var(--deep);
+    color: var(--deep-ink);
+    padding: 26px 28px 28px;
+    border-radius: 2px;
+  }
+  .limits h3 { color: var(--deep-soft); margin-bottom: 18px; }
+  .limits ul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
+  .limits li {
+    font-size: 14.5px;
+    line-height: 1.5;
+    padding: 11px 0;
+    border-top: 1px solid var(--deep-rule);
+  }
+  .limits li:first-child { border-top: 0; padding-top: 0; }
+  .limits li b { font-weight: 600; }
+  .limits li span { color: var(--deep-soft); }
+
+  footer {
+    border-top: 1px solid var(--rule);
+    padding-top: 20px;
+    font-size: 13px;
+    color: var(--ink-soft);
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px 24px;
+  }
+  footer b { color: var(--ink); font-weight: 600; }
+
+  @media (max-width: 600px) {
+    .wrap { padding: 36px 18px 64px; gap: 34px; }
+    .cat { padding: 20px 20px 24px; }
+  }
+</style>
+
+<div class="wrap">
+
+  <header class="masthead">
+    <div class="kicker">Verz &middot; Maintenance</div>
+    <h1>Ask MIRA <span class="dim">anything about a client</span></h1>
+    <p class="standfirst">
+      MIRA (Maintenance Intelligence &amp; Records Assistant) reads our real
+      client records: the maintenance portal, the renewals Base and Freshdesk.
+      <strong>Ask questions naturally, in your own words.</strong> These are
+      just examples, not fixed commands.
+    </p>
+    <div class="reach">
+      <span><b>How to reach her:</b> @MIRA in the Maintenance Team group</span>
+      <span><b>She is read-only.</b> She cannot change anything, anywhere</span>
+    </div>
+  </header>
+
+  <section class="grid">
+
+    <div class="cat">
+      <h2><span class="ic" aria-hidden="true">🔎</span> Find a client</h2>
+      <ul class="qs">
+        <li>Do we have a client called Tan Wei Auto?</li>
+        <li>Who owns beautylanguage.com?</li>
+        <li>Is Care Corner still a client?</li>
+        <li>Find the client for tanweiauto.com.sg</li>
+        <li>Which clients have a contact called Michelle?</li>
+      </ul>
+      <p class="note"><b>Start here if you get stuck.</b> Most client records are
+      filed under a contact person's name, not the company's. The domain is the
+      one identifier that is reliably right.</p>
+    </div>
+
+    <div class="cat">
+      <h2><span class="ic" aria-hidden="true">📋</span> The full picture</h2>
+      <ul class="qs">
+        <li>Everything on file for beautylanguage.com</li>
+        <li>Give me the full picture on Vulcan Shield before I call them</li>
+        <li>What does Tan Wei Auto have with us, with every expiry and note?</li>
+        <li>Summarise Ucommune: domain, hosting, maintenance, contacts, open tickets</li>
+      </ul>
+      <p class="note">The one to use before a call. One question, every record we hold.</p>
+    </div>
+
+    <div class="cat">
+      <h2><span class="ic" aria-hidden="true">🌐</span> Domains</h2>
+      <ul class="qs">
+        <li>When does verzdesign.com's domain expire?</li>
+        <li>Who is the registrar for their domain?</li>
+        <li>Which domains are expiring in the next 30 days?</li>
+        <li>Any domains already expired that we haven't renewed?</li>
+        <li>Is there a renewal note on Ucommune's domain?</li>
+      </ul>
+    </div>
+
+    <div class="cat">
+      <h2><span class="ic" aria-hidden="true">🖥️</span> Hosting</h2>
+      <ul class="qs">
+        <li>What hosting plan is Tan Wei Auto on?</li>
+        <li>When does their hosting expire?</li>
+        <li>Which hosting lines expire in the next 60 days?</li>
+        <li>Who provides the hosting for beautylanguage.com?</li>
+      </ul>
+    </div>
+
+    <div class="cat">
+      <h2><span class="ic" aria-hidden="true">🛠️</span> Maintenance</h2>
+      <ul class="qs">
+        <li>Is Tan Wei Auto's maintenance still active?</li>
+        <li>What plan are they on and when does it end?</li>
+        <li>Which contracts are ending in the next 30 days?</li>
+        <li>Have they renewed before, or is this their first term?</li>
+      </ul>
+    </div>
+
+    <div class="cat">
+      <h2><span class="ic" aria-hidden="true">⏱️</span> Service hours</h2>
+      <ul class="qs">
+        <li>How many hours do they have left, paid or free?</li>
+        <li>Which contracts end in 60 days with hours still unused?</li>
+        <li>Which 5 clients have the most unused paid credits expiring soonest?</li>
+        <li>Who is about to run out of hours?</li>
+      </ul>
+      <p class="note"><b>She always says paid or free.</b> Bought hours and bundled
+      hours are the same number meaning two different things.</p>
+    </div>
+
+    <div class="cat">
+      <h2><span class="ic" aria-hidden="true">👤</span> Contacts</h2>
+      <ul class="qs">
+        <li>Who is our contact at Tan Wei Auto?</li>
+        <li>What is their email address?</li>
+        <li>Is there more than one contact on file for them?</li>
+      </ul>
+    </div>
+
+    <div class="cat">
+      <h2><span class="ic" aria-hidden="true">🎫</span> Freshdesk tickets</h2>
+      <ul class="qs">
+        <li>What did Tan Wei Auto last raise with us?</li>
+        <li>Are there any open tickets?</li>
+        <li>How many tickets have they raised this year?</li>
+        <li>Show me their domain-related tickets</li>
+      </ul>
+      <p class="note"><b>Subject, status, priority and dates only.</b> We don't hold
+      the conversation itself, so she can't quote what was said inside a ticket.</p>
+    </div>
+
+    </section>
+
+  <section class="pair">
+    <div class="block">
+      <h3>Four things that make her easier to use</h3>
+      <ol class="tips">
+        <li><b>Spelling and spacing don't matter.</b> &ldquo;CareCorner&rdquo; finds Care Corner.</li>
+        <li><b>Ask by domain when you're unsure of the name.</b> Usually the fastest way in.</li>
+        <li><b>Follow-ups work.</b> Ask &ldquo;and their hosting?&rdquo; straight after and she knows who you mean.</li>
+        <li><b>Wrong answer? Press &#128078;.</b> Then say what the right answer is, in the same chat. The thumbs-down flags it; the correction is what teaches her. Every one gets reviewed and folded back in, so the same mistake does not come back.</li>
+      </ol>
+    </div>
+
+    <div class="block limits">
+      <h3>What she can't do</h3>
+      <ul>
+        <li><b>Change anything.</b> <span>Read-only in every system, the portal, Freshdesk and the Base included.</span></li>
+        <li><b>Invoices and payments.</b> <span>Not connected. She will say she doesn't know rather than guess.</span></li>
+        <li><b>Quote the text inside a ticket.</b> <span>We hold the ticket's details, not its conversation.</span></li>
+        <li><b>Show prices to everyone.</b> <span>Contract values depend on your role. If you can't see them, she tells you who to ask.</span></li>
+        <li><b>Invent a client.</b> <span>If she can't find one, it isn't on file under that name.</span></li>
+      </ul>
+    </div>
+  </section>
+
+  <footer>
+    <span><b>Verz Design</b> &middot; internal reference</span>
+    <span>Answers are AI-generated from our records. Check anything you are about to act on.</span>
+  </footer>
+
+</div>
