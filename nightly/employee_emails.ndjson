@@ -122,8 +122,10 @@
 {"id":"d1b55176-afed-4a81-966e-95fed7896ecc","employee_id":"0dff16a9-1317-4dd3-9044-7575dac326f2","email":"akash@verzconsulting.com","is_primary":true,"source":"manual","created_at":"2026-08-15T12:13:56.492937+00:00"}
 {"id":"d29630b7-df9b-43d0-bca5-8817cdb8c531","employee_id":"b1a0eaf2-df35-4640-b95d-ecc596d61c31","email":"vincent@verzdesign.com","is_primary":true,"source":"manual","created_at":"2026-08-15T12:13:56.492937+00:00"}
 {"id":"d36dede7-f4d1-489b-a309-fd93d855113e","employee_id":"a6552d21-0f64-4621-a3ae-da3684ffdeee","email":"animesh@verzdesign.com","is_primary":true,"source":"manual","created_at":"2026-08-15T12:13:56.492937+00:00"}
+{"id":"d3c1f93e-26d3-42ba-9ed6-1dd020ba0a9b","employee_id":"ead9a921-e4a6-42f2-a22f-7d4a0cfa9d6d","email":"rutuj@verzconsulting.com","is_primary":true,"source":"manual","created_at":"2026-09-30T23:49:16.436858+00:00"}
 {"id":"d62cfa81-d74d-4607-8d21-5471a65fbc12","employee_id":"3b7201b4-2522-45b4-aa11-01a161193e63","email":"vivek@verzconsulting.com","is_primary":false,"source":"lark","created_at":"2026-08-20T04:59:09.572283+00:00"}
 {"id":"d7bdb459-e9d6-49d7-9232-c5763f4f7942","employee_id":"822d9181-8fb5-4e83-b5f3-31d6bea0ec38","email":"shreya.verz@gmail.com","is_primary":true,"source":"manual","created_at":"2026-08-15T12:13:56.492937+00:00"}
+{"id":"d99664c1-4f95-4399-bb93-f60e0790f7ae","employee_id":"d645f43b-cb62-4939-bf7e-388801a0d89b","email":"joe@verzdesign.com","is_primary":true,"source":"manual","created_at":"2026-10-01T00:53:54.236612+00:00"}
 {"id":"dc12a2ca-148f-4028-af0b-e18ec884252e","employee_id":"035ce641-8048-4682-ab53-ef6e02a31382","email":"irah@verzdesign.com","is_primary":true,"source":"manual","created_at":"2026-08-15T12:13:56.492937+00:00"}
 {"id":"dd2d4184-a649-4f47-b93e-2c78ae8e7ae5","employee_id":"3f5c815a-5efe-4f2f-ad03-44b2695e6470","email":"nikunj.verz@gmail.com","is_primary":true,"source":"manual","created_at":"2026-08-15T12:13:56.492937+00:00"}
 {"id":"ddfae90c-75d0-4af8-ba2a-bf3f1395b9eb","employee_id":"89b1d116-b5a7-4f91-8a5e-3716edd3bfc9","email":"verz.harsh@gmail.com","is_primary":true,"source":"manual","created_at":"2026-08-15T12:13:56.492937+00:00"}
