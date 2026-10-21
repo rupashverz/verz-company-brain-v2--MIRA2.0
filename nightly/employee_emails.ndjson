@@ -140,6 +140,7 @@
 {"id":"e65100b6-a4b2-495c-890e-f7a5af078c13","employee_id":"ea4f8fdf-0672-40fb-9951-c3f702e367c1","email":"tianmeng@verzdesign.com","is_primary":true,"source":"manual","created_at":"2026-08-15T12:13:56.492937+00:00"}
 {"id":"e6fe9c36-c420-4217-a730-6f227f988604","employee_id":"c487c58a-26c6-4782-b0a6-9d625519c4d0","email":"akashdeep23.verz@gmail.com","is_primary":true,"source":"manual","created_at":"2026-08-15T12:13:56.840631+00:00"}
 {"id":"e755e31d-4cc4-4c80-990b-d37a7a4cde96","employee_id":"58f500ce-ae58-4e15-843b-fc71fa80a0cd","email":"grace@verzconsulting.com","is_primary":true,"source":"manual","created_at":"2026-08-15T12:13:56.492937+00:00"}
+{"id":"e82fdc9e-e07f-4f9c-acdd-a319f005fae1","employee_id":"ac26d5fe-bf29-4773-9784-37bcc2deef1b","email":"medha@verzconsulting.com","is_primary":true,"source":"manual","created_at":"2026-10-21T03:19:02.966493+00:00"}
 {"id":"e841ceaf-5c5e-4499-9e12-5300457a6e18","employee_id":"821047b9-95fe-4a60-9556-cf9de8066cd5","email":"josh@verzconsulting.com","is_primary":true,"source":"manual","created_at":"2026-08-15T12:13:56.492937+00:00"}
 {"id":"ee23d882-e4a0-45e3-93cc-2498f45ab725","employee_id":"89d2a70c-6274-435a-80bc-980ae3f6d019","email":"szekai@verzdesign.com","is_primary":true,"source":"manual","created_at":"2026-08-15T12:13:56.492937+00:00"}
 {"id":"ee66d0ca-dbdb-47d8-b07c-0daada9c0cc8","employee_id":"2a9f6b5b-4aba-4ed1-bdb1-bda5feadcddf","email":"rupash@verzdesign.com","is_primary":true,"source":"manual","created_at":"2026-08-15T10:26:59.196926+00:00"}

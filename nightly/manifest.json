@@ -1,5 +1,5 @@
 {
-  "taken_at": "2026-10-20T20:21:26.047Z",
+  "taken_at": "2026-10-21T20:30:08.432Z",
   "supabase_url": "https://jevlmkmfchxuwpuehmgy.supabase.co",
   "git_commit": "7f019322df64cf37484df82e3620bc2b233a0004",
   "git_tag": null,
@@ -128,10 +128,10 @@
     {
       "table": "audit_logs",
       "orderBy": "id",
-      "expected": 18909,
-      "written": 18909,
+      "expected": 19298,
+      "written": 19298,
       "complete": true,
-      "bytes": 14819685
+      "bytes": 15161567
     },
     {
       "table": "capabilities",
@@ -168,18 +168,18 @@
     {
       "table": "clients",
       "orderBy": "id",
-      "expected": 3510,
-      "written": 3510,
+      "expected": 3511,
+      "written": 3511,
       "complete": true,
-      "bytes": 1089674
+      "bytes": 1089978
     },
     {
       "table": "connection_runs",
       "orderBy": "id",
-      "expected": 406,
-      "written": 406,
+      "expected": 412,
+      "written": 412,
       "complete": true,
-      "bytes": 102350
+      "bytes": 103856
     },
     {
       "table": "connections",
@@ -192,10 +192,10 @@
     {
       "table": "contacts",
       "orderBy": "id",
-      "expected": 5193,
-      "written": 5193,
+      "expected": 5194,
+      "written": 5194,
       "complete": true,
-      "bytes": 1616392
+      "bytes": 1616706
     },
     {
       "table": "corpus_expectations",
@@ -272,18 +272,18 @@
     {
       "table": "employee_emails",
       "orderBy": "id",
-      "expected": 153,
-      "written": 153,
+      "expected": 154,
+      "written": 154,
       "complete": true,
-      "bytes": 33113
+      "bytes": 33331
     },
     {
       "table": "employees",
       "orderBy": "id",
-      "expected": 133,
-      "written": 133,
+      "expected": 134,
+      "written": 134,
       "complete": true,
-      "bytes": 67401
+      "bytes": 67890
     },
     {
       "table": "episodes",
@@ -304,10 +304,10 @@
     {
       "table": "form_check_runs",
       "orderBy": "id",
-      "expected": 224,
-      "written": 224,
+      "expected": 227,
+      "written": 227,
       "complete": true,
-      "bytes": 183106
+      "bytes": 185704
     },
     {
       "table": "hosting_types",
@@ -376,10 +376,10 @@
     {
       "table": "maintenance_plans",
       "orderBy": "id",
-      "expected": 4649,
-      "written": 4649,
+      "expected": 4650,
+      "written": 4650,
       "complete": true,
-      "bytes": 5949983
+      "bytes": 5952489
     },
     {
       "table": "maintenance_types",
@@ -387,7 +387,7 @@
       "expected": 23,
       "written": 23,
       "complete": true,
-      "bytes": 5756
+      "bytes": 5734
     },
     {
       "table": "message_templates",
@@ -512,10 +512,10 @@
     {
       "table": "service_lines",
       "orderBy": "id",
-      "expected": 6270,
-      "written": 6270,
+      "expected": 6271,
+      "written": 6271,
       "complete": true,
-      "bytes": 6239978
+      "bytes": 6237309
     },
     {
       "table": "settings",
@@ -544,10 +544,10 @@
     {
       "table": "site_check_runs",
       "orderBy": "id",
-      "expected": 152,
-      "written": 152,
+      "expected": 154,
+      "written": 154,
       "complete": true,
-      "bytes": 194145
+      "bytes": 197221
     },
     {
       "table": "site_checks",
@@ -616,10 +616,10 @@
     {
       "table": "tickets",
       "orderBy": "id",
-      "expected": 32850,
-      "written": 32850,
+      "expected": 32926,
+      "written": 32926,
       "complete": true,
-      "bytes": 19670967
+      "bytes": 19717615
     },
     {
       "table": "tool_calls",
@@ -664,12 +664,12 @@
     {
       "table": "websites",
       "orderBy": "id",
-      "expected": 3632,
-      "written": 3632,
+      "expected": 3633,
+      "written": 3633,
       "complete": true,
-      "bytes": 1181850
+      "bytes": 1182163
     }
   ],
-  "total_rows": 88197,
+  "total_rows": 88680,
   "complete": true
 }
