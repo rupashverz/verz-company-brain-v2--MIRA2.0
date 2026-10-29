@@ -1,5 +1,5 @@
 {
-  "taken_at": "2026-10-28T21:35:34.030Z",
+  "taken_at": "2026-10-29T21:38:47.618Z",
   "supabase_url": "https://jevlmkmfchxuwpuehmgy.supabase.co",
   "git_commit": "7f019322df64cf37484df82e3620bc2b233a0004",
   "git_tag": null,
@@ -128,10 +128,10 @@
     {
       "table": "audit_logs",
       "orderBy": "id",
-      "expected": 22009,
-      "written": 22009,
+      "expected": 22398,
+      "written": 22398,
       "complete": true,
-      "bytes": 17512023
+      "bytes": 17843784
     },
     {
       "table": "capabilities",
@@ -176,10 +176,10 @@
     {
       "table": "connection_runs",
       "orderBy": "id",
-      "expected": 453,
-      "written": 453,
+      "expected": 459,
+      "written": 459,
       "complete": true,
-      "bytes": 114187
+      "bytes": 115735
     },
     {
       "table": "connections",
@@ -187,15 +187,15 @@
       "expected": 7,
       "written": 7,
       "complete": true,
-      "bytes": 3393
+      "bytes": 3434
     },
     {
       "table": "contacts",
       "orderBy": "id",
-      "expected": 5206,
-      "written": 5206,
+      "expected": 5210,
+      "written": 5210,
       "complete": true,
-      "bytes": 1620493
+      "bytes": 1621706
     },
     {
       "table": "corpus_expectations",
@@ -256,10 +256,10 @@
     {
       "table": "employee_channel_identities",
       "orderBy": "id",
-      "expected": 134,
-      "written": 134,
+      "expected": 135,
+      "written": 135,
       "complete": true,
-      "bytes": 38187
+      "bytes": 38472
     },
     {
       "table": "employee_departments",
@@ -272,18 +272,18 @@
     {
       "table": "employee_emails",
       "orderBy": "id",
-      "expected": 155,
-      "written": 155,
+      "expected": 156,
+      "written": 156,
       "complete": true,
-      "bytes": 33557
+      "bytes": 33774
     },
     {
       "table": "employees",
       "orderBy": "id",
-      "expected": 135,
-      "written": 135,
+      "expected": 136,
+      "written": 136,
       "complete": true,
-      "bytes": 68508
+      "bytes": 69004
     },
     {
       "table": "episodes",
@@ -304,10 +304,10 @@
     {
       "table": "form_check_runs",
       "orderBy": "id",
-      "expected": 248,
-      "written": 248,
+      "expected": 251,
+      "written": 251,
       "complete": true,
-      "bytes": 203901
+      "bytes": 206375
     },
     {
       "table": "hosting_types",
@@ -347,7 +347,7 @@
       "expected": 19,
       "written": 19,
       "complete": true,
-      "bytes": 279196
+      "bytes": 279198
     },
     {
       "table": "lark_events",
@@ -376,10 +376,10 @@
     {
       "table": "maintenance_plans",
       "orderBy": "id",
-      "expected": 4666,
-      "written": 4666,
+      "expected": 4669,
+      "written": 4669,
       "complete": true,
-      "bytes": 5975369
+      "bytes": 5980267
     },
     {
       "table": "maintenance_types",
@@ -387,7 +387,7 @@
       "expected": 23,
       "written": 23,
       "complete": true,
-      "bytes": 5756
+      "bytes": 5734
     },
     {
       "table": "message_templates",
@@ -515,7 +515,7 @@
       "expected": 6283,
       "written": 6283,
       "complete": true,
-      "bytes": 6252509
+      "bytes": 6253546
     },
     {
       "table": "settings",
@@ -544,10 +544,10 @@
     {
       "table": "site_check_runs",
       "orderBy": "id",
-      "expected": 168,
-      "written": 168,
+      "expected": 170,
+      "written": 170,
       "complete": true,
-      "bytes": 218767
+      "bytes": 221722
     },
     {
       "table": "site_checks",
@@ -555,7 +555,7 @@
       "expected": 4,
       "written": 4,
       "complete": true,
-      "bytes": 5024
+      "bytes": 4903
     },
     {
       "table": "site_watchlist",
@@ -616,10 +616,10 @@
     {
       "table": "tickets",
       "orderBy": "id",
-      "expected": 33434,
-      "written": 33434,
+      "expected": 33491,
+      "written": 33491,
       "complete": true,
-      "bytes": 20036555
+      "bytes": 20070604
     },
     {
       "table": "tool_calls",
@@ -670,6 +670,6 @@
       "bytes": 1183101
     }
   ],
-  "total_rows": 92081,
+  "total_rows": 92548,
   "complete": true
 }
