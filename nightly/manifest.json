@@ -1,5 +1,5 @@
 {
-  "taken_at": "2026-11-01T21:00:36.874Z",
+  "taken_at": "2026-11-02T23:50:36.221Z",
   "supabase_url": "https://jevlmkmfchxuwpuehmgy.supabase.co",
   "git_commit": "7f019322df64cf37484df82e3620bc2b233a0004",
   "git_tag": null,
@@ -128,10 +128,10 @@
     {
       "table": "audit_logs",
       "orderBy": "id",
-      "expected": 22703,
-      "written": 22703,
+      "expected": 23023,
+      "written": 23023,
       "complete": true,
-      "bytes": 18100687
+      "bytes": 18377638
     },
     {
       "table": "capabilities",
@@ -176,10 +176,10 @@
     {
       "table": "connection_runs",
       "orderBy": "id",
-      "expected": 477,
-      "written": 477,
+      "expected": 481,
+      "written": 481,
       "complete": true,
-      "bytes": 120252
+      "bytes": 121251
     },
     {
       "table": "connections",
@@ -304,10 +304,10 @@
     {
       "table": "form_check_runs",
       "orderBy": "id",
-      "expected": 260,
-      "written": 260,
+      "expected": 263,
+      "written": 263,
       "complete": true,
-      "bytes": 214140
+      "bytes": 216738
     },
     {
       "table": "hosting_types",
@@ -379,7 +379,7 @@
       "expected": 4681,
       "written": 4681,
       "complete": true,
-      "bytes": 5995662
+      "bytes": 5995588
     },
     {
       "table": "maintenance_types",
@@ -544,10 +544,10 @@
     {
       "table": "site_check_runs",
       "orderBy": "id",
-      "expected": 176,
-      "written": 176,
+      "expected": 178,
+      "written": 178,
       "complete": true,
-      "bytes": 230950
+      "bytes": 234026
     },
     {
       "table": "site_checks",
@@ -616,10 +616,10 @@
     {
       "table": "tickets",
       "orderBy": "id",
-      "expected": 33546,
-      "written": 33546,
+      "expected": 33588,
+      "written": 33588,
       "complete": true,
-      "bytes": 20106000
+      "bytes": 20129921
     },
     {
       "table": "tool_calls",
@@ -670,6 +670,6 @@
       "bytes": 1184362
     }
   ],
-  "total_rows": 92967,
+  "total_rows": 93338,
   "complete": true
 }
