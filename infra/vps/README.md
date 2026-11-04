@@ -72,7 +72,7 @@ Everything `bootstrap.sh` would have provisioned — Docker, Compose — is
 already present. What remains:
 
 ```bash
-git clone https://github.com/rupashverz/verz-company-brain-v2.git /opt/verz-brain
+git clone https://github.com/rupashverz/verz-company-brain-v2--MIRA2.0.git /opt/verz-brain
 cd /opt/verz-brain/infra/vps
 cp sync.env.example sync.env && chmod 600 sync.env   # then fill it in
 docker compose --profile manual build brain-sync

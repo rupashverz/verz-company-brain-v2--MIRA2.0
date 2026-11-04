@@ -18,7 +18,7 @@ rewritten, because the reasoning in it is what makes it worth keeping.
 |---|---|---|
 | Supabase | `ykrlztftkfzpgulyulgk` | **`jevlmkmfchxuwpuehmgy`** |
 | Vercel | verz-company-brain.vercel.app | **verz-company-brain-v2.vercel.app** |
-| GitHub | rupashverz/verz-company-brain | **rupashverz/verz-company-brain-v2** |
+| GitHub | rupashverz/verz-company-brain | **rupashverz/verz-company-brain-v2--MIRA2.0** |
 | Lark app | MIRA, `cli_aaf5e328dc389ee6` | **MIRA 2.0, `cli_aa0cc727d379ded2`** |
 
 - **NOTHING IN THIS TREE MAY WRITE TO v1. Fixes travel v1 → v2 only.**
@@ -976,7 +976,7 @@ Actions and a billing cap. **All five were green the whole time, on both Node
 **Ask the COMMIT what checked it, not the workflow what it ran:**
 
 ```
-gh api repos/rupashverz/verz-company-brain-v2/commits/<full-sha>/check-runs \n  --jq '.check_runs[] | "(.name) (.status) (.conclusion)"'
+gh api repos/rupashverz/verz-company-brain-v2--MIRA2.0/commits/<full-sha>/check-runs \n  --jq '.check_runs[] | "(.name) (.status) (.conclusion)"'
 ```
 
 That is the same shape as the trap already recorded here about short shas: an

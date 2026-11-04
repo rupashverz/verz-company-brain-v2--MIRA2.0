@@ -8,7 +8,7 @@ Verified from outside the account, unauthenticated, not read from a document:
 
 ```
 curl -o /dev/null -w "%{http_code}\n" \
-  https://api.github.com/repos/rupashverz/verz-company-brain-v2
+  https://api.github.com/repos/rupashverz/verz-company-brain-v2--MIRA2.0
 200
 ```
 

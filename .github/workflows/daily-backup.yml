@@ -24,7 +24,7 @@ name: Daily backup
 # It is false and was false when written. Verified unauthenticated, with the
 # token unset:
 #
-#   api.github.com/repos/rupashverz/verz-company-brain-v2  -> visibility=public
+#   api.github.com/repos/rupashverz/verz-company-brain-v2--MIRA2.0  -> visibility=public
 #   api.github.com/repos/rupashverz/verz-company-brain     -> visibility=public
 #   raw.githubusercontent.com/.../backups/nightly/contacts.ndjson
 #     -> HTTP 200, Content-Length 1,599,244
