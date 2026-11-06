@@ -1,5 +1,5 @@
 {
-  "taken_at": "2026-11-05T22:37:37.746Z",
+  "taken_at": "2026-11-06T22:00:34.355Z",
   "supabase_url": "https://jevlmkmfchxuwpuehmgy.supabase.co",
   "git_commit": "7f019322df64cf37484df82e3620bc2b233a0004",
   "git_tag": null,
@@ -40,10 +40,10 @@
     {
       "table": "ai_conversations",
       "orderBy": "id",
-      "expected": 3642,
-      "written": 3642,
+      "expected": 3646,
+      "written": 3646,
       "complete": true,
-      "bytes": 7523966
+      "bytes": 7532503
     },
     {
       "table": "ai_decisions",
@@ -56,10 +56,10 @@
     {
       "table": "answer_cache",
       "orderBy": "key",
-      "expected": 112,
-      "written": 112,
+      "expected": 116,
+      "written": 116,
       "complete": true,
-      "bytes": 220558
+      "bytes": 228975
     },
     {
       "table": "assistant_calls",
@@ -128,10 +128,10 @@
     {
       "table": "audit_logs",
       "orderBy": "id",
-      "expected": 23972,
-      "written": 23972,
+      "expected": 24287,
+      "written": 24287,
       "complete": true,
-      "bytes": 19193050
+      "bytes": 19467471
     },
     {
       "table": "capabilities",
@@ -176,10 +176,10 @@
     {
       "table": "connection_runs",
       "orderBy": "id",
-      "expected": 502,
-      "written": 502,
+      "expected": 509,
+      "written": 509,
       "complete": true,
-      "bytes": 126622
+      "bytes": 128391
     },
     {
       "table": "connections",
@@ -187,7 +187,7 @@
       "expected": 7,
       "written": 7,
       "complete": true,
-      "bytes": 3387
+      "bytes": 3391
     },
     {
       "table": "contacts",
@@ -283,7 +283,7 @@
       "expected": 137,
       "written": 137,
       "complete": true,
-      "bytes": 69495
+      "bytes": 69494
     },
     {
       "table": "episodes",
@@ -304,10 +304,10 @@
     {
       "table": "form_check_runs",
       "orderBy": "id",
-      "expected": 272,
-      "written": 272,
+      "expected": 275,
+      "written": 275,
       "complete": true,
-      "bytes": 224541
+      "bytes": 227137
     },
     {
       "table": "hosting_types",
@@ -347,15 +347,15 @@
       "expected": 19,
       "written": 19,
       "complete": true,
-      "bytes": 279196
+      "bytes": 279194
     },
     {
       "table": "lark_events",
       "orderBy": "event_id",
-      "expected": 245,
-      "written": 245,
+      "expected": 249,
+      "written": 249,
       "complete": true,
-      "bytes": 128358
+      "bytes": 130550
     },
     {
       "table": "learning_candidates",
@@ -379,7 +379,7 @@
       "expected": 4685,
       "written": 4685,
       "complete": true,
-      "bytes": 6000396
+      "bytes": 5999889
     },
     {
       "table": "maintenance_types",
@@ -387,7 +387,7 @@
       "expected": 23,
       "written": 23,
       "complete": true,
-      "bytes": 5756
+      "bytes": 5730
     },
     {
       "table": "message_templates",
@@ -515,7 +515,7 @@
       "expected": 6289,
       "written": 6289,
       "complete": true,
-      "bytes": 6259957
+      "bytes": 6259518
     },
     {
       "table": "settings",
@@ -544,10 +544,10 @@
     {
       "table": "site_check_runs",
       "orderBy": "id",
-      "expected": 184,
-      "written": 184,
+      "expected": 186,
+      "written": 186,
       "complete": true,
-      "bytes": 243268
+      "bytes": 246344
     },
     {
       "table": "site_checks",
@@ -568,10 +568,10 @@
     {
       "table": "sync_locks",
       "orderBy": "connection_key",
-      "expected": 1,
-      "written": 1,
+      "expected": 0,
+      "written": 0,
       "complete": true,
-      "bytes": 150
+      "bytes": 0
     },
     {
       "table": "synthesis_candidates",
@@ -616,18 +616,18 @@
     {
       "table": "tickets",
       "orderBy": "id",
-      "expected": 33734,
-      "written": 33734,
+      "expected": 33776,
+      "written": 33776,
       "complete": true,
-      "bytes": 20219130
+      "bytes": 20245873
     },
     {
       "table": "tool_calls",
       "orderBy": "id",
-      "expected": 3499,
-      "written": 3499,
+      "expected": 3504,
+      "written": 3504,
       "complete": true,
-      "bytes": 3970828
+      "bytes": 3973237
     },
     {
       "table": "tool_sources",
@@ -670,6 +670,6 @@
       "bytes": 1185996
     }
   ],
-  "total_rows": 94512,
+  "total_rows": 94897,
   "complete": true
 }
