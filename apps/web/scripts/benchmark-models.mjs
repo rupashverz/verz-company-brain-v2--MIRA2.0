@@ -75,7 +75,12 @@ const pct = (xs, p) => {
 
 async function main() {
   const env = loadEnvLocal();
-  const baseUrl = env.BRAIN_BASE_URL || "https://verz-company-brain.vercel.app";
+  // No default: the old fallback was v1's production host, and the workflow
+  // sets BRAIN_URL, not BRAIN_BASE_URL, so a run with the token present would
+  // have benchmarked v1 and recorded it against v2's models.
+  const baseUrl = env.BRAIN_BASE_URL || env.BRAIN_URL;
+  if (!baseUrl) throw new Error("BRAIN_BASE_URL (or BRAIN_URL) not set; refusing to guess which deployment to measure");
+  console.log(`Benchmarking ${baseUrl}`);
   const serviceToken = env.BRAIN_SERVICE_TOKEN;
   if (!serviceToken) throw new Error("BRAIN_SERVICE_TOKEN not found in .env.local");
 

@@ -151,15 +151,36 @@ function cli(args) {
   // and the actual reason -- `code 20008, The user does not exist` -- was
   // sitting in the discarded stdout. A failure that cannot say why is a
   // failure somebody has to reproduce before they can even start.
+  // ── A RATE LIMIT IS RETRIED HERE, AND NOTHING ELSE IS ────────────────
+  //
+  // On 2026-11-11 a run died on the very first `wiki +node-list` with
+  // `rate_limit, code 429, retryable: true` -- the tenant token endpoint was
+  // busy because several workflows had been dispatched at once -- and the
+  // whole sync was lost over a condition Lark itself labels retryable. This
+  // is the one place every call passes through (the tree walk has no retry
+  // of its own), so the wait is here. It is synchronous because `collect`
+  // recurses synchronously. Any other failure still throws on the first try:
+  // retrying a scope or permission error only delays the real message.
+  const RATE_LIMIT_ATTEMPTS = 5;
   let out;
-  try {
+  for (let attempt = 1; ; attempt++) {
+    try {
       out = execFileSync("npx", ["@larksuite/cli@latest", ...args, ...larkIdentityArgs(env, { requireBot: WIKI_AS_BOT })], {
-      encoding: "utf8",
-      shell: true,
-      maxBuffer: 64 * 1024 * 1024,
-    });
-  } catch (err) {
-    throw larkCliError(err, args);
+        encoding: "utf8",
+        shell: true,
+        maxBuffer: 64 * 1024 * 1024,
+      });
+      break;
+    } catch (err) {
+      const wrapped = larkCliError(err, args);
+      const limited = /rate_limit|"code":\s*429/.test(wrapped.message);
+      if (!limited || attempt >= RATE_LIMIT_ATTEMPTS) throw wrapped;
+      // 5s, 10s, 20s, 40s plus up to 2s of jitter, so a second sync that was
+      // refused at the same moment does not come back at the same moment.
+      const waitMs = 5000 * 2 ** (attempt - 1) + Math.floor(Math.random() * 2000);
+      console.log(`  Lark rate limit (attempt ${attempt}/${RATE_LIMIT_ATTEMPTS}), waiting ${Math.round(waitMs / 1000)}s`);
+      Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, waitMs);
+    }
   }
   const start = out.indexOf("{");
   if (start === -1) throw new Error(`no JSON in output: ${out.slice(0, 200)}`);
