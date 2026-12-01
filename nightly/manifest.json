@@ -1,5 +1,5 @@
 {
-  "taken_at": "2026-12-01T01:25:34.790Z",
+  "taken_at": "2026-12-01T07:34:57.278Z",
   "supabase_url": "https://jevlmkmfchxuwpuehmgy.supabase.co",
   "git_commit": "7f019322df64cf37484df82e3620bc2b233a0004",
   "git_tag": null,
@@ -128,10 +128,10 @@
     {
       "table": "audit_logs",
       "orderBy": "id",
-      "expected": 29650,
-      "written": 29650,
+      "expected": 29812,
+      "written": 29812,
       "complete": true,
-      "bytes": 24067274
+      "bytes": 24207979
     },
     {
       "table": "capabilities",
@@ -616,10 +616,10 @@
     {
       "table": "tickets",
       "orderBy": "id",
-      "expected": 34659,
-      "written": 34659,
+      "expected": 34676,
+      "written": 34676,
       "complete": true,
-      "bytes": 20793241
+      "bytes": 20803105
     },
     {
       "table": "tool_calls",
@@ -670,6 +670,6 @@
       "bytes": 1187887
     }
   ],
-  "total_rows": 101439,
+  "total_rows": 101618,
   "complete": true
 }
