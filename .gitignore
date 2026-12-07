@@ -82,3 +82,6 @@ apps/web/.session-cookie.txt
 # unignored for weeks in a repository that turned out to be public.
 /apps/web/subject-export.json
 /apps/web/subject-export-*.json
+
+# Built by infra/cpanel/build-bundle.sh; the sources beside it are tracked
+/infra/cpanel/*.tar.gz

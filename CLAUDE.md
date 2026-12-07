@@ -1,5 +1,8 @@
 # Verz Company Brain — context for Claude Code
 
+**New here, or on a new machine? Read [`HANDOVER.md`](HANDOVER.md) first.** It
+has the state as of 7 December 2026, the setup steps and the open items.
+
 This file is auto-loaded by Claude Code. Read it before making changes —
 it captures decisions already made so you don't re-litigate them.
 

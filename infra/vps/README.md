@@ -1,5 +1,9 @@
 # The VPS
 
+> **Being retired (December 2026).** The Laravel sync now runs on the cPanel
+> host: see [`../cpanel/README.md`](../cpanel/README.md). What follows is history,
+> and still describes the worker behind the console's two "run" buttons.
+
 Almost everything in this programme is serverless — the app is on Vercel, the
 database is Supabase, the Freshdesk and Lark syncs are GitHub Actions. This
 directory is for the work that genuinely cannot be.

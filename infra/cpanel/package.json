@@ -1,0 +1,9 @@
+{
+  "name": "brain-sync-cpanel",
+  "private": true,
+  "description": "The Laravel sync only. Runs on the Laravel cPanel host, where MySQL is local.",
+  "dependencies": {
+    "@supabase/supabase-js": "2.112.3",
+    "mysql2": "3.23.3"
+  }
+}

@@ -5427,3 +5427,10 @@ parked, and that is now a measurement rather than an assumption.
 A reasoners table before the interface exists. A generic channel plugin framework before the second channel kind is chosen. A fourth model tier. Vision, structured-output or streaming capability columns before a caller refuses a request because of them. Per-agent model binding before two agents genuinely need different models. Keycloak while Supabase Auth serves 126 people. A Python rewrite of a working TypeScript API. Kubernetes.
 
 **Discipline, carried forward:** a capability column ships in the same commit as the code that refuses a request because of it.
+
+## 17. Handover and the move off the VPS — *December 2026*
+
+State, setup and open items are in [`HANDOVER.md`](../HANDOVER.md).
+
+- The Laravel sync runs on the cPanel host ([`infra/cpanel`](../infra/cpanel/README.md)); the VPS is being retired.
+- Open: GitHub billing is refusing every scheduled job, the cPanel sync has skipped nights, and the console's two "run" buttons have no worker.
