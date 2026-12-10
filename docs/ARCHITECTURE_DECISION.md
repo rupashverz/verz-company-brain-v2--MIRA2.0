@@ -238,7 +238,7 @@ INGESTION       SYNC          │ QUEUE        │ VERIFICATION  │ PARSING
                 19 checks     │ 16.D.5 · VPS │ 2 sites       │ Phase G
                    ▲
 SOURCES         Laravel │ Lark Base │ Freshdesk │ Lark Wiki │ Xero
-                MySQL   │ renewals  │ tickets   │ SOPs      │ later
+                MySQL   │ renewals  │ tickets   │ SOPs      │ planned 18.1
                 ▸ read-only, ONE direction. Nothing is ever written back.
 
 OBSERVABILITY   spans every layer above: tool_calls is the system of record,

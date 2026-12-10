@@ -2976,7 +2976,10 @@ quantity is noise, and I read it as signal twice.
 - 7.5 ⬜ Similar past tickets attached
 - 7.6 ⬜ Auto-tagging from §6.5
 - 7.7 ⬜ Nothing reaches a client without a human pressing send. Not a phase
-  gate — a standing rule
+  gate — a standing rule. **TO BE AMENDED, direction from Rupash 2026-12-10:**
+  replies to clients may go out automatically when MIRA is confident, and
+  everything else goes to a human agent. This rule stays in force until §18.5
+  has measured that a confidence gate can be trusted, and §18.6 records the change.
 
 ---
 
@@ -3088,7 +3091,7 @@ document; everything else states what the system does and names the evidence.
 
 - ~~12.1~~ ✅ **The maintenance SOP was never a writing job.** `sync-lark-wiki.mjs` already ingests 15 documents / 127 KB from the Support Team Knowledge Base, and MIRA answers process questions from them. The rule written down is that the Lark Wiki is the SOP of record, a superseded document is marked rather than deleted, and only what was pointed at is ingested. **OPEN: whether the coverage is right** — and the honest test for that is §11.5's record of what people asked and MIRA could not answer, which needs users first
 - ~~12.2~~ ✅ **Escalation rules were already encoded and live** — `escalation_routes`, seven rows, migration 0054, appended to the prompt at request time so a prompt edit cannot delete them. Written down with the two properties that are decisions rather than implementation: it is a table so a role change is not a deploy, and topic is separate from reason, because routing uncertainty to the supervisor would send her everything
-- ~~12.3~~ ✅ **What the AI may do, stated plainly: today it cannot write anything, anywhere.** Verified in code — Laravel `SELECT`-only, Lark read-only, Freshdesk read plus a webhook into our own database. **OPEN: whether that stays true**, since the plan anticipates two additive writes (a Lark reply, and a human-approved private note on a ticket). A hard "never write anything" rule would rescope phases 5 and 6, and that is a business decision nobody has made
+- ~~12.3~~ ✅ **What the AI may do, stated plainly: today it cannot write anything, anywhere.** Verified in code — Laravel `SELECT`-only, Lark read-only, Freshdesk read plus a webhook into our own database. **OPEN: whether that stays true**, since the plan anticipates two additive writes (a Lark reply, and a human-approved private note on a ticket). A hard "never write anything" rule would rescope phases 5 and 6, and that is a business decision nobody has made **Update 2026-12-10: Rupash has directed automatic client replies for confident cases, see §18.**
 - ~~12.4~~ ✅ **THIS ONE HAD NOTHING BEHIND IT AND IS NOW WIRED.** The 5,632-character system prompt said dates in tool results were authoritative and said **nothing at all** about which SYSTEM wins when two disagree — so every conflict was settled by whatever the model felt like, on every answer, invisibly. Found by grepping the live prompt rather than by reading the roadmap. Laravel owns plans and man-hours, the Lark Base owns renewals, Freshdesk owns tickets, and **client identity is OURS** — neither source models it, so a recorded merge outranks a name in either. Where nobody owns the fact: say they disagree and give both, never pick silently and never average, the same rule `computeCost` follows for a model priced twice
   - ~~12.4.1~~ ✅ `eval:operating-rules` asserts it on the prompt a REQUEST resolves, not on the constant — and names which source it read, because `assistants.mira.system_prompt` is empty today so the floor ships, and the day somebody saves a prompt in the console the eval must follow it rather than keep checking a file nothing uses
 - ~~12.5~~ ✅ **What a good answer looks like, collected from the five files it was scattered across** — grounded in a tool result, boundary answered first, the paid/free hours distinction named, lifecycle not status, source named where sources could disagree, ask rather than pick, and short. **And explicitly NOT measured by whether anyone pressed a button**: 2 of 128 answers have ever been rated, so the dead end remains the signal that works. **OPEN: the regression corpus** (R42) — 141 real questions already sit in `ai_conversations` and promoting them is what turns "the answers seem good" into a number that moves
@@ -3903,7 +3906,9 @@ Already itemised in §15; the sub-tasks are those items and are not restated her
   - ~~16.0.5.1.3.1~~ ✅ **How the wrong version got written, because the shape recurs.** I read the `ai_conversations.channel` distribution — api/lark/web, no `web_ui` — and concluded nothing sent it. That is a distribution, not a caller. **Grepping for what SENDS the field is one command**, and I ran it two hours after replacing the ternary with strict validation, when the web console had been returning **400 on every question** the whole time. Fixed in `beb6ac6` with an alias (`web_ui -> web`) rather than a loosened check, and `chat.tsx` now sends `web` so the alias has an end date
   - ~~16.0.5.1.3.2~~ ✅ **The rule that would have caught it: strict validation on a caller-supplied value needs the callers enumerated first.** What was wrong was treating one of our own historical spellings as a typo
   - ~~16.0.5.1.3.3~~ ✅ **And a third unverified claim, corrected the same day.** The line above originally ended *"`"lark "` with a trailing space must still be refused"* — written into a code comment and a commit message without being run. **It is not refused: it is trimmed**, and `"lark "` answers 200. Tested against production this time: `slack`, `teams`, `web_v2` and empty are all 400; `web_ui` maps to `web`; `"lark "` trims
-  - ~~16.0.5.1.3.4~~ ✅ **The trimming is RIGHT and stays**, and this repo paid for that rule already: `BRAIN_ACCESS_MODE` once sat at `"whitelist"` because PowerShell appends a carriage return when it pipes, `"whitelist" === "whitelist"` is false, and **access control was switched off while every listing showed it on**. A channel kind arriving with stray whitespace is that hazard again. **The pattern worth naming: three times today I described what a check does instead of running it** — the struck-id regex, the ternary, and this
+  - ~~16.0.5.1.3.4~~ ✅ **The trimming is RIGHT and stays**, and this repo paid for that rule already: `BRAIN_ACCESS_MODE` once sat at `"whitelist
+"` because PowerShell appends a carriage return when it pipes, `"whitelist
+" === "whitelist"` is false, and **access control was switched off while every listing showed it on**. A channel kind arriving with stray whitespace is that hazard again. **The pattern worth naming: three times today I described what a check does instead of running it** — the struck-id regex, the ternary, and this
   - ~~16.0.5.1.4~~ ✅ **Four distinct refusal reasons, not one.** `channel_unknown` (a bug, the fix is a row) · `channel_paused` (a decision) · `assistant_paused` (a wider decision) · `assistant_retired` (permanent). *"Access denied"* for an unregistered door sends somebody hunting a permission that was never the problem. **This also closes the promise 15.0.8 left** — and closes it differently: the note said `no_channel_access` would come back to `AccessDecision`, and it came back as four reasons elsewhere instead. Recorded in `access.ts` rather than tidied, because a note saying *done* when something else was done is how a reader ends up hunting a member that is not there
   - ~~16.0.5.1.5~~ ✅ **Fails closed, with one deliberate exception.** An unresolvable channel refuses; a database ERROR does not. A lookup that could not run has not discovered a decision — it has failed — and refusing every question because the channels table blinked would turn a read blip into an outage. **The opposite of `access.ts`, where a resolver error DENIES**, and the difference is what is at stake: there a wrong answer leaks a contract value, here it serves a question through a door that is almost certainly fine
   - ~~16.0.5.1.6~~ ✅ **`ai_conversations.channel_key` starts meaning what its name says.** Measured: of the rows carrying a value, **every one duplicated `channel`** — the KIND — in a column named as though it referenced `channels.key`. That is `laravel_client_id` again, and a column reading like a foreign key gets joined on eventually. Backfilled where unambiguous (one assistant, one row per kind); a second assistant would have made it a guess, and it would have been left alone
@@ -5434,3 +5439,47 @@ State, setup and open items are in [`HANDOVER.md`](../HANDOVER.md).
 
 - The Laravel sync runs on the cPanel host ([`infra/cpanel`](../infra/cpanel/README.md)); the VPS is being retired.
 - Open: GitHub billing is refusing every scheduled job, the cPanel sync has skipped nights, and the console's two "run" buttons have no worker.
+
+---
+
+## 18. Ticket troubleshooting with Xero, and confidence-gated replies — ⬜ *Rupash's direction, 2026-12-10*
+
+**What was decided.** MIRA will connect to Xero so it can check invoices and
+payments while troubleshooting a ticket from a client. On each ticket it either
+replies to the client itself, when it is confident, or hands the ticket to a
+human agent, when it is not, attaching its analysis and a troubleshooting report
+so the agent starts from findings and not from scratch.
+
+**This was announced before it was built.** The published case study
+([`docs/case-study/mira-case-study.html`](case-study/mira-case-study.html))
+describes it as "in development". Nothing in this section is built.
+
+**It changes a standing rule.** §7.7 says nothing reaches a client without a
+human pressing send, and §12.3 records that today the AI writes nothing
+anywhere. Automatic replies are the first client-visible write, and a reply is a
+write to Freshdesk. The ARCHITECTURE_DECISION line "nothing is ever written back"
+stops being true for that one path when this ships.
+
+- 18.1 ⬜ **Xero, read-only, for ticket troubleshooting.** The access itself is
+  §8.1 to §8.6, already planned. This item records the new dependency: invoices
+  and payments are looked at when a ticket concerns billing, a suspension or a
+  renewal. Behind `client.money`, so staff without it never see the figures.
+- 18.2 ⬜ **The troubleshooting step.** On a new client ticket, gather the client
+  record, hosting, domain and SSL, ticket history, SOPs, a live site check and
+  the Xero position, then produce an analysis. Builds on §7.3 to §7.5.
+- 18.3 ⬜ **Routing on confidence.** Confident goes to an automatic reply; anything
+  else goes to a human agent.
+- 18.4 ⬜ **The handoff report.** What MIRA checked, what it found, what it could
+  not determine and the suggested next step. The human's outcome is recorded and
+  fed to the learning loop (§16.E), so each handoff improves the next decision.
+- 18.5 ⬜ **Define what "confident" means before anything depends on it.** The
+  score that exists today (migration 0174, §16.E.11) measures whether an answer
+  rested on any evidence. §16.E.11.3 records that it is not a correctness score,
+  and a confidently wrong answer built on a full client record scores well.
+  **Proposed approach, not yet agreed:** run in shadow mode first, where MIRA
+  drafts and a human sends, and record how often the human changes the draft.
+  Enable automatic replies only for ticket categories with a measured agreement
+  rate that Rupash accepts.
+- 18.6 ⬜ **Record the rule change.** Amend §7.7 and §12.3, and update the
+  blueprint and ARCHITECTURE_DECISION lines that say nothing is written back,
+  in the same commit that turns the first automatic reply on.
