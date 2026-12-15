@@ -146,3 +146,59 @@ export function larkCliError(err, args = []) {
   const called = args.filter((a) => !a.startsWith("--") && !a.startsWith("@")).slice(0, 2).join(" ");
   return new Error(`lark-cli ${called || "call"} failed: ${safe || "no output at all"}`);
 }
+
+/**
+ * IS THIS LARK SAYING "TOO BUSY, ASK AGAIN"?
+ *
+ * Matches the explanation `larkCliError` puts in the message, so pass it the
+ * error a call threw AFTER it has been through `larkCliError`. Anything else
+ * (a missing scope, a permission, a bad id) is NOT a rate limit and must fail
+ * on the first try: retrying a real error only delays the real message.
+ */
+export function isLarkRateLimit(err) {
+  return /rate_limit|"code":\s*429/.test(String(err?.message ?? err));
+}
+
+function waitSync(ms) {
+  Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms);
+}
+
+/**
+ * RUN ONE lark-cli CALL, AND ASK AGAIN IF LARK SAYS IT IS BUSY.
+ *
+ * ── WHY THIS LIVES HERE ────────────────────────────────────────────────────
+ *
+ * On 2026-11-11 the wiki sync died on its first call with
+ * `rate_limit, code 429, retryable: true` -- the tenant token endpoint was
+ * busy -- and got a retry. The main Lark sync did not, and from 2026-12-15 it
+ * failed the same way on every run, at its first call, losing the whole night
+ * over a condition Lark itself labels retryable. Two copies of the caller, one
+ * of them fixed: the same shape as `larkCliError` above, so the retry lives in
+ * the same file and both callers use it.
+ *
+ * `call` must throw the error AFTER `larkCliError` has wrapped it, because
+ * that wrapper is what puts Lark's own explanation in the message.
+ *
+ * Synchronous on purpose: both callers are inside synchronous code and the
+ * calls are execFileSync. Waits 5s, 10s, 20s, 40s plus up to 2s of jitter, so
+ * a second run refused at the same moment does not come back at the same
+ * moment. Five attempts, then the last error is thrown unchanged.
+ *
+ * @param {() => T} call one lark-cli invocation
+ * @param {{attempts?: number, log?: (s: string) => void, wait?: (ms: number) => void}} [opts]
+ * @returns {T}
+ * @template T
+ */
+export function retryOnLarkRateLimit(call, opts = {}) {
+  const { attempts = 5, log = console.log, wait = waitSync } = opts;
+  for (let attempt = 1; ; attempt++) {
+    try {
+      return call();
+    } catch (err) {
+      if (!isLarkRateLimit(err) || attempt >= attempts) throw err;
+      const waitMs = 5000 * 2 ** (attempt - 1) + Math.floor(Math.random() * 2000);
+      log(`  Lark rate limit (attempt ${attempt}/${attempts}), waiting ${Math.round(waitMs / 1000)}s`);
+      wait(waitMs);
+    }
+  }
+}

@@ -52,7 +52,7 @@ import { readFileSync, writeFileSync } from "node:fs";
 import { createClient } from "@supabase/supabase-js";
 import { writeAuditLog } from "./audit-log.mjs";
 import { recordRun, claimSyncOrExit, releaseSyncSlot } from "./record-run.mjs";
-import { larkIdentityArgs, isBotIdentity, larkCliError } from "./lark-identity.mjs";
+import { larkIdentityArgs, isBotIdentity, larkCliError, retryOnLarkRateLimit } from "./lark-identity.mjs";
 import { connectionScope, assertDepartmentScope } from "./dept-ownership.mjs";
 import {
   scanDocument,
@@ -161,27 +161,18 @@ function cli(args) {
   // of its own), so the wait is here. It is synchronous because `collect`
   // recurses synchronously. Any other failure still throws on the first try:
   // retrying a scope or permission error only delays the real message.
-  const RATE_LIMIT_ATTEMPTS = 5;
-  let out;
-  for (let attempt = 1; ; attempt++) {
+  // The wait itself lives in lark-identity.mjs, shared with sync-lark.mjs.
+  const out = retryOnLarkRateLimit(() => {
     try {
-      out = execFileSync("npx", ["@larksuite/cli@latest", ...args, ...larkIdentityArgs(env, { requireBot: WIKI_AS_BOT })], {
+      return execFileSync("npx", ["@larksuite/cli@latest", ...args, ...larkIdentityArgs(env, { requireBot: WIKI_AS_BOT })], {
         encoding: "utf8",
         shell: true,
         maxBuffer: 64 * 1024 * 1024,
       });
-      break;
     } catch (err) {
-      const wrapped = larkCliError(err, args);
-      const limited = /rate_limit|"code":\s*429/.test(wrapped.message);
-      if (!limited || attempt >= RATE_LIMIT_ATTEMPTS) throw wrapped;
-      // 5s, 10s, 20s, 40s plus up to 2s of jitter, so a second sync that was
-      // refused at the same moment does not come back at the same moment.
-      const waitMs = 5000 * 2 ** (attempt - 1) + Math.floor(Math.random() * 2000);
-      console.log(`  Lark rate limit (attempt ${attempt}/${RATE_LIMIT_ATTEMPTS}), waiting ${Math.round(waitMs / 1000)}s`);
-      Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, waitMs);
+      throw larkCliError(err, args);
     }
-  }
+  });
   const start = out.indexOf("{");
   if (start === -1) throw new Error(`no JSON in output: ${out.slice(0, 200)}`);
   const parsed = JSON.parse(out.slice(start));
