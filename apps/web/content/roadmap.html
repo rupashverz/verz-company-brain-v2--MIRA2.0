@@ -8706,6 +8706,15 @@ or counted for. Each form is testable on its own from the detail page,
 because the whole-site button re-runs DNS, TLS and every OTHER form to
 answer a question about one, and each of those submissions lands in a real
 client&#39;s inbox.</p>
+<p><strong>THE SITE HISTORY PAGE FAILED FOR EXACTLY THE SITES WORTH OPENING — FIXED
+2026-12-16.</strong> <code>/admin/platform/site-health/detail</code> showed &quot;This screen did not
+load&quot; for any site with a non-passing check in its history. The page is
+server-rendered and read <code>LABELS</code> out of <code>findings-table.tsx</code>, a <code>&quot;use client&quot;</code> file, which the server cannot look inside; it only looks a label up
+when a check did not pass, so a healthy site loaded and hid it. Typecheck,
+lint and build all passed, because the page is rendered per request. <code>LABELS</code>
+now lives in <code>labels.ts</code>; the same mistake, latent, in <code>list-controls.tsx</code>
+(<code>HIDE_BELOW</code>) moved to <code>components/ui/hide-below.ts</code>. <code>npm run check:client-imports</code> is in the gate and was run against the unfixed code
+first, where it named both.</p>
 <p><strong>FOUR FALSE ALARMS, ALL OF WHICH WOULD HAVE TAUGHT PEOPLE TO IGNORE THE
 LIST</strong> — the failure mode that killed the 520-finding sweep:</p>
 <ul>

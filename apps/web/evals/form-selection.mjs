@@ -227,7 +227,7 @@ ok(
 ok(
   "…and the console words it as being about us, not about the site",
   fs
-    .readFileSync(path.resolve(here, "..", "app", "admin", "platform", "site-health", "findings-table.tsx"), "utf8")
+    .readFileSync(path.resolve(here, "..", "app", "admin", "platform", "site-health", "labels.ts"), "utf8")
     .includes("form_not_seen"),
   "the row a person reads has to say which kind of wrong it is"
 );
@@ -413,7 +413,7 @@ ok(
 ok(
   "…and the console words it that way",
   fs
-    .readFileSync(path.resolve(here, "..", "app", "admin", "platform", "site-health", "findings-table.tsx"), "utf8")
+    .readFileSync(path.resolve(here, "..", "app", "admin", "platform", "site-health", "labels.ts"), "utf8")
     .includes("form_after_click"),
   "a site whose form was never tested must not render like one that passed"
 );

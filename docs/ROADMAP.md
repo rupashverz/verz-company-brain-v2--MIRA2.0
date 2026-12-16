@@ -1716,6 +1716,18 @@ because the whole-site button re-runs DNS, TLS and every OTHER form to
 answer a question about one, and each of those submissions lands in a real
 client's inbox.
 
+**THE SITE HISTORY PAGE FAILED FOR EXACTLY THE SITES WORTH OPENING — FIXED
+2026-12-16.** `/admin/platform/site-health/detail` showed "This screen did not
+load" for any site with a non-passing check in its history. The page is
+server-rendered and read `LABELS` out of `findings-table.tsx`, a `"use
+client"` file, which the server cannot look inside; it only looks a label up
+when a check did not pass, so a healthy site loaded and hid it. Typecheck,
+lint and build all passed, because the page is rendered per request. `LABELS`
+now lives in `labels.ts`; the same mistake, latent, in `list-controls.tsx`
+(`HIDE_BELOW`) moved to `components/ui/hide-below.ts`. `npm run
+check:client-imports` is in the gate and was run against the unfixed code
+first, where it named both.
+
 **FOUR FALSE ALARMS, ALL OF WHICH WOULD HAVE TAUGHT PEOPLE TO IGNORE THE
 LIST** — the failure mode that killed the 520-finding sweep:
 

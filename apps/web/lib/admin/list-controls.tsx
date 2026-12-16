@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { cn } from "@/lib/ui";
-import { HIDE_BELOW, type HideBelow } from "@/components/ui/table";
+import { HIDE_BELOW, type HideBelow } from "@/components/ui/hide-below";
 import { ChevronsUpDown, ArrowUp, ArrowDown } from "lucide-react";
 
 /**

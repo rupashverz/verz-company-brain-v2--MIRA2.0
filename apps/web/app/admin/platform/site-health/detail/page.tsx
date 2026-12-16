@@ -6,7 +6,7 @@ import { Panel } from "@/components/ui/panel";
 import { Badge } from "@/components/ui/badge";
 import { TableWrap, Table, THead, TBody, TR, TH, TD } from "@/components/ui/table";
 import { when, whenDate } from "@/lib/ui";
-import { LABELS } from "../findings-table";
+import { LABELS } from "../labels";
 import { FormsPanel, type FormRun, type ConfiguredForm } from "../forms-panel";
 
 export const dynamic = "force-dynamic";
